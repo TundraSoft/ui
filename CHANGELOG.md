@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.32.1](https://github.com/TundraSoft/ui/compare/v0.32.0...v0.32.1) (2026-11-30)
+
+
+### Bug Fixes
+
+* Brevily UI audit — ScrollSteps fade-in, Reveal after a jump, Figure clip, RowActions menu, chart legend + integer ticks, sidebar drawer ([#116](https://github.com/TundraSoft/ui/issues/116)) ([a1093dc](https://github.com/TundraSoft/ui/commit/a1093dcb3c440b723f1d569af10a168df28d1805))
+
 ## [0.32.0](https://github.com/TundraSoft/ui/compare/v0.31.1...v0.32.0) (2026-11-16)
 
 
