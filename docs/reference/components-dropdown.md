@@ -33,6 +33,9 @@ top); every Dropdown is searchable unless `searchable: false`.
 | `searchPlaceholder` | `string` |  | Placeholder of the search box. @default "Search…" |
 | `searchLabel` | `string` |  | Accessible name of the search box. @default "Search items" |
 | `emptyText` | `string` |  | Shown when nothing matches the search. @default "No matches." |
+| `triggerAttrs` | `Attrs` |  | Extra attributes on the trigger button (an `aria-label` for an icon trigger, a `data-*` hook). The trigger's own `data-toggle`, `aria-expanded` and `aria-controls` cannot be replaced; `class` merges. |
+| `panelAttrs` | `Attrs` |  | Extra attributes on the panel (a `role` and `aria-label`, a `data-*` hook); `class` merges. |
+| `focusFirst` | `boolean` |  | Opened from the keyboard, move focus to the panel's first item (when there is no search box to take it). @default false |
 | `attrs` | `Attrs` |  |  |
 
 ## Usage
@@ -169,6 +172,6 @@ Classes defined by `components/dropdown/dropdown.css` — structural, token-driv
 
 `components/dropdown/dropdown.js` ships in `ui.js` (delegated on `document`, re-initialised after a rAPId swap).
 
-Attributes it reads or writes: `data-action`, `data-dropdown-clip`, `data-dropdown-empty`, `data-dropdown-item`, `data-dropdown-opened`, `data-dropdown-search`, `data-table`, `data-toggle`.
+Attributes it reads or writes: `data-action`, `data-dropdown-clip`, `data-dropdown-empty`, `data-dropdown-focus-first`, `data-dropdown-item`, `data-dropdown-opened`, `data-dropdown-search`, `data-table`, `data-toggle`.
 
 Events: `html:focus-within`.

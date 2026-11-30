@@ -185,6 +185,31 @@ export function entry(_routes: DemoRoutes, _state: CatalogueState): CatalogueEnt
         }),
       ),
       caseOf(
+        'ScrollSteps — transition: "fade-in": the outgoing picture goes at once and only the new one fades in, so pictures of different sizes never blend ("crossfade" is the default) (#cat-scroll-steps-fade)',
+        ScrollSteps({
+          id: "cat-scroll-steps-fade",
+          height: "sm",
+          transition: "fade-in",
+          label: "Fade-in steps",
+          steps: [
+            {
+              content: html`
+                <h3>A small picture</h3>
+                <p>A short card on the stage.</p>
+              `,
+              media: stepMedia("Small"),
+            },
+            {
+              content: html`
+                <h3>A tall picture</h3>
+                <p>A mockup of another size: it never shows through the card.</p>
+              `,
+              media: html`<span class="cat-mockup" role="img" aria-label="A phone mockup"></span>`,
+            },
+          ],
+        }),
+      ),
+      caseOf(
         "ScrollSteps — height md / lg · stage start · a step without media keeps the last one · dim: false keeps every step at full text colour (#cat-scroll-steps-md)",
         html`
           ${ScrollSteps({

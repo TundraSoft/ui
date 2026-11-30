@@ -100,7 +100,12 @@ export type ChartSeries = readonly number[] | readonly { name?: string; data: re
  *
  * - `"number"` — grouped, at most 2 decimals (12,000.5). The default for
  *   the value axis, so a float never prints as `12000.000001`.
- * - `"integer"` — grouped, rounded (12,001).
+ * - `"integer"` — grouped, rounded (12,001). On a line, area, bar,
+ *   scatter or histogram chart the value axis also gets whole-number ticks
+ *   — a whole `stepSize` (1, 2, 5, 10…) with `min`/`max` on it; bars
+ *   start at 0, and so does a line or area whose values come near it —
+ *   unless `options` sets the axis's
+ *   `min`, `max`, `stepSize` or `tickAmount` itself.
  * - `"compact"` — 12K, 3.4M.
  * - `"percent"` — a ratio as a percentage (0.25 → 25%).
  * - `"currency:USD"` — any ISO 4217 code ($12,000.00).
@@ -217,8 +222,9 @@ export function chartOptions(props: ChartProps): Obj {
 /**
  * An ApexCharts chart. Renders an empty `.chart` box carrying the
  * options as JSON; chart.js draws it, follows the page's light/dark
- * mode, and re-inits after a rAPId swap. See `APEXCHARTS` for loading
- * the engine.
+ * mode, and re-inits after a rAPId swap. Each legend toggle is named by
+ * its series ("Mobile — visible. Press Enter or Space to toggle."). See
+ * `APEXCHARTS` for loading the engine.
  */
 export function Chart(props: ChartProps): Html {
   if (props.options) warnFunctions(props.options, props.id);

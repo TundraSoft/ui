@@ -2,6 +2,7 @@ import { type Html, html } from "@tundralibs/rapid/ui";
 import { type Attrs, classAttrs, mergeAttrs, renderAttrs } from "../../shared/attrs.ts";
 import { cx } from "../../shared/classnames.ts";
 import { Icon } from "../../shared/icons.ts";
+import { Dropdown } from "../dropdown/dropdown.ts";
 
 export type DataTableColumn<T> = {
   key: string;
@@ -201,9 +202,20 @@ export type RowAction = {
   attrs?: Attrs;
 };
 
+/**
+ * How a row's actions open. `strip`: an in-row strip over the row's
+ * values. `menu`: a Dropdown anchored to the kebab, over the rows below.
+ */
+export type RowActionsDisplay = "strip" | "menu";
+
 export type RowActionsProps = {
-  /** Base id; the strip is `<id>-strip`. Derive it from the row key (§4). */
+  /**
+   * Base id. Derive it from the row key (§4). The strip is `<id>-strip`;
+   * the menu is the Dropdown `<id>-menu`, its panel `<id>-menu-panel`.
+   */
   id: string;
+  /** @default "strip" — see {@link RowActionsDisplay}. */
+  display?: RowActionsDisplay;
   /** Accessible name of the group, e.g. "Actions for INV-2048". */
   label: string;
   items: RowAction[];
@@ -213,9 +225,14 @@ export type RowActionsProps = {
   csrfField?: string;
 };
 
-/** One strip item: a link, a POST form, or a bare button. */
-function rowItem(i: RowAction, props: RowActionsProps): Html {
-  const cls = cx("btn btn--sm", i.danger && "btn--danger");
+/** One item: a link, a POST form, or a bare button. */
+function rowItem(i: RowAction, props: RowActionsProps, menu = false): Html {
+  const cls = cx(
+    "btn btn--sm",
+    i.danger && "btn--danger",
+    menu && "btn--ghost data-table__row-menu-item",
+    menu && i.danger && "data-table__row-menu-item--danger",
+  );
   const attrs: Attrs = mergeAttrs(i.attrs, { "data-confirm": i.confirm });
   if (i.href) return html`<a ${classAttrs(cls, { ...attrs, href: i.href })}>${i.label}</a>`;
   if (!i.post) return html`<button type="button" ${classAttrs(cls, attrs)}>${i.label}</button>`;
@@ -238,7 +255,8 @@ function rowItem(i: RowAction, props: RowActionsProps): Html {
 }
 
 /**
- * Row actions as an in-row strip instead of a floating menu: the kebab
+ * Row actions as an in-row strip (or, with `display: "menu"`, an anchored
+ * Dropdown — see {@link RowActionsDisplay}): the kebab
  * opens a row-height ink strip of labelled buttons anchored at the row's
  * end (it covers the row's values while open, nothing moves, nothing
  * floats), with a close button; Escape and an outside click close it and
@@ -250,6 +268,7 @@ function rowItem(i: RowAction, props: RowActionsProps): Html {
  * swapped with `target`) or are bare buttons; any may `confirm` first.
  */
 export function RowActions(props: RowActionsProps): Html {
+  if (props.display === "menu") return rowMenu(props);
   const stripId = `${props.id}-strip`;
   const plain = props.items.filter((i) => !i.danger);
   const danger = props.items.filter((i) => i.danger);
@@ -273,6 +292,39 @@ export function RowActions(props: RowActionsProps): Html {
             { size: 14 },
           )}</button></div>
   `;
+}
+
+/**
+ * `display: "menu"`: the kit's Dropdown, anchored at the kebab's end, its
+ * panel a named group of the same items (danger last, after a rule). The
+ * kebab keeps `data-row-actions` pointing at the panel, so a script that
+ * reads a row's actions from there (a phone action sheet) still finds the
+ * `a`/`button` items and the group's `aria-label`.
+ */
+function rowMenu(props: RowActionsProps): Html {
+  const id = `${props.id}-menu`;
+  const plain = props.items.filter((i) => !i.danger);
+  const danger = props.items.filter((i) => i.danger);
+  const li = (i: RowAction) => html`<li>${rowItem(i, props, true)}</li>`;
+  return Dropdown({
+    id,
+    trigger: html`${Icon("kebab", { size: 16 })}<span class="sr-only">${props.label}</span>`,
+    triggerClass: "btn btn--ghost btn--sm btn--icon",
+    triggerAttrs: { "data-row-actions": `#${id}-panel` },
+    panelAttrs: {
+      class: "data-table__row-menu",
+      role: "group",
+      "aria-label": props.label,
+      "data-row-actions-menu": "",
+    },
+    align: "end",
+    searchable: false,
+    focusFirst: true,
+    attrs: { class: "data-table__row-menu-root" },
+    content: html`<ul class="data-table__row-menu-list">${plain.map(li)}${
+      danger.length ? html`<li class="data-table__row-menu-sep" aria-hidden="true"></li>${danger.map(li)}` : ""
+    }</ul>`,
+  });
 }
 
 /** Stringify a cell without ever printing `[object Object]`. */

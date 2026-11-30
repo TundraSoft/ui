@@ -106,6 +106,14 @@ Two readability defaults need no props. The value axis always formats as `"numbe
 thinned to fit (`xaxis.tickAmount`), instead of a fan of −45° ones; an explicit `xaxis.tickAmount` in `options` turns
 that off. Bar charts keep the engine's own behaviour, which ignores `tickAmount` on a category axis.
 
+**Counts get whole-number ticks.** With `format: "integer"` on a line, area, bar, scatter or histogram chart, the value
+axis steps by a whole number (1, 2, 5, 10…) with its minimum and maximum on a step — bars from 0, and a line or area
+from 0 when its values come near it — so a count of 1 sits on its own gridline instead of a rounded label on 0.8.
+Setting `min`, `max`, `stepSize` or `tickAmount` for that axis in `options` turns it off.
+
+**Legend toggles are named by their series**: "Mobile — visible. Press Enter or Space to toggle." chart.js keeps that
+label after every toggle and redraw.
+
 ---
 
 ## Theming

@@ -6,7 +6,10 @@
  *    again on the way out. Inside a `[data-reveal-stagger]` group each
  *    child is numbered (`--reveal-index`, CSSOM) so the stylesheet delays
  *    it by that many steps. Blocks already on screen at init reveal at
- *    once; under reduced motion everything reveals immediately.
+ *    once, and so does any block above the viewport — at init (a page
+ *    opened at an anchor) and whenever the page jumps past one without
+ *    it ever crossing the viewport; under reduced motion everything
+ *    reveals immediately.
  *
  * 2. Parallax: `[data-parallax="0.2"]` blocks drift against the scroll
  *    by that fraction of their distance from the viewport's centre —
@@ -44,18 +47,51 @@
     el.classList.add("is-revealed");
   }
 
+  // Blocks still waiting for their first reveal (not `data-reveal-repeat`).
+  const pending = new Set();
+
+  function revealed(el) {
+    reveal(el);
+    if (el.hasAttribute("data-reveal-repeat")) return;
+    pending.delete(el);
+    revealObserver?.unobserve(el);
+  }
+
+  // A jump (an anchor link, Home, a scrollbar drag) can carry a block from
+  // below the viewport to above it without it ever intersecting, so the
+  // observer never fires for it — and a fade block would stay invisible.
+  // Anything whose top is above the viewport has been passed: reveal it.
+  // Runs on every observer callback and when a scroll settles.
+  function sweep() {
+    for (const el of pending) {
+      if (!el.isConnected) {
+        pending.delete(el);
+        continue;
+      }
+      if (el.getBoundingClientRect().top < 0) revealed(el);
+    }
+  }
+
   const revealObserver = hasIO
     ? new IntersectionObserver((entries) => {
       for (const e of entries) {
-        if (e.isIntersecting) {
-          reveal(e.target);
-          if (!e.target.hasAttribute("data-reveal-repeat")) revealObserver.unobserve(e.target);
-        } else if (e.target.hasAttribute("data-reveal-repeat")) {
-          e.target.classList.remove("is-revealed");
-        }
+        if (e.isIntersecting) revealed(e.target);
+        else if (e.target.hasAttribute("data-reveal-repeat")) e.target.classList.remove("is-revealed");
       }
+      sweep();
     }, { rootMargin: "0px 0px -10% 0px", threshold: 0.05 })
     : null;
+
+  let sweepTimer = 0;
+  const scheduleSweep = () => {
+    if (!pending.size) return;
+    clearTimeout(sweepTimer);
+    sweepTimer = setTimeout(sweep, 100);
+  };
+  if (revealObserver) {
+    addEventListener("scroll", scheduleSweep, { passive: true });
+    addEventListener("hashchange", () => requestAnimationFrame(sweep));
+  }
 
   const watched = new WeakSet();
   function initReveal(root) {
@@ -70,9 +106,14 @@
         return;
       }
       const r = el.getBoundingClientRect();
-      // Already on screen (or above it): no reason to wait for a scroll.
-      if (r.top < innerHeight && r.bottom > 0) reveal(el);
-      if (r.top < innerHeight && r.bottom > 0 && !el.hasAttribute("data-reveal-repeat")) return;
+      // Already on screen, or above it (a page opened at an anchor further
+      // down): no reason to wait for a scroll.
+      const repeat = el.hasAttribute("data-reveal-repeat");
+      if (r.top < innerHeight && (r.bottom > 0 || !repeat)) {
+        reveal(el);
+        if (!repeat) return;
+      }
+      if (!repeat) pending.add(el);
       revealObserver.observe(el);
     });
   }

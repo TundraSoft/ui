@@ -12,6 +12,13 @@ export type FigureProps = {
   caption?: string | Html;
   align?: FigureAlign;
   size?: FigureSize;
+  /**
+   * Clip the media to the figure's rounded box (and paint the sunken
+   * ground behind it). `false` leaves the media as it is drawn — for media
+   * that carries its own shape, radius, outline or shadow (a device
+   * mockup, a rounded card), which the clip would cut square. @default true
+   */
+  clip?: boolean;
   attrs?: Attrs;
 };
 
@@ -23,6 +30,7 @@ export function Figure(props: FigureProps): Html {
       props.attrs,
       props.align && props.align !== "start" && `figure--${props.align}`,
       props.size && `figure--${props.size}`,
+      props.clip === false && "figure--unclipped",
     )
   }><div class="figure__media">${props.media}</div>${
     props.caption && html`<figcaption class="figure__caption">${props.caption}</figcaption>`

@@ -1,5 +1,5 @@
-import { type Html, html } from "@tundralibs/rapid/ui";
-import { type Attrs, classAttrs, mergeAttrs } from "../../shared/attrs.ts";
+import { type Html, html, raw } from "@tundralibs/rapid/ui";
+import { type Attrs, classAttrs, mergeAttrs, renderAttrs } from "../../shared/attrs.ts";
 import { cx } from "../../shared/classnames.ts";
 import { Icon } from "../../shared/icons.ts";
 
@@ -25,6 +25,19 @@ export type DropdownProps = {
   searchLabel?: string;
   /** Shown when nothing matches the search. @default "No matches." */
   emptyText?: string;
+  /**
+   * Extra attributes on the trigger button (an `aria-label` for an icon
+   * trigger, a `data-*` hook). The trigger's own `data-toggle`,
+   * `aria-expanded` and `aria-controls` cannot be replaced; `class` merges.
+   */
+  triggerAttrs?: Attrs;
+  /** Extra attributes on the panel (a `role` and `aria-label`, a `data-*` hook); `class` merges. */
+  panelAttrs?: Attrs;
+  /**
+   * Opened from the keyboard, move focus to the panel's first item (when
+   * there is no search box to take it). @default false
+   */
+  focusFirst?: boolean;
   attrs?: Attrs;
 };
 
@@ -46,15 +59,33 @@ export function Dropdown(props: DropdownProps): Html {
   const triggerClass = props.triggerClass ?? (plain ? "btn btn--outline" : undefined);
   const trigger = plain ? html`${props.trigger}${Icon("chevronDown", { size: 14 })}` : props.trigger;
 
-  return html`<div${classAttrs("dropdown", mergeAttrs(props.attrs, { id: props.id }))}><button type="button" class="${
-    cx("dropdown__trigger", triggerClass)
-  }" data-toggle="#${panelId}" aria-expanded="false" aria-controls="${panelId}">${trigger}</button><div class="${panelClass}" id="${panelId}" data-toggle-panel hidden>${
-    search(props)
-  }<div class="dropdown__body">${props.content}</div>${
-    props.searchable === false
-      ? ""
-      : html`<p class="dropdown__empty" data-dropdown-empty hidden>${props.emptyText ?? "No matches."}</p>`
-  }</div></div>`;
+  // Extra attributes go after the dropdown's own, which they cannot replace.
+  const extra = (attrs: Attrs | undefined, reserved: string[]): Attrs => {
+    const rest: Attrs = { ...attrs };
+    for (const name of ["class", ...reserved]) delete rest[name];
+    return rest;
+  };
+  const buttonAttrs = renderAttrs({
+    type: "button",
+    class: cx("dropdown__trigger", triggerClass, props.triggerAttrs?.class),
+    "data-toggle": `#${panelId}`,
+    "aria-expanded": "false",
+    "aria-controls": panelId,
+    ...extra(props.triggerAttrs, ["type", "data-toggle", "aria-expanded", "aria-controls"]),
+  });
+  const panelAttrs = renderAttrs({
+    class: cx(panelClass, props.panelAttrs?.class),
+    id: panelId,
+    ...extra(props.panelAttrs, ["id", "data-toggle-panel", "hidden"]),
+  });
+  const focusFirst = props.focusFirst ? raw(" data-dropdown-focus-first") : "";
+  const button = html`<button${buttonAttrs}>${trigger}</button>`;
+  const empty = props.searchable === false
+    ? ""
+    : html`<p class="dropdown__empty" data-dropdown-empty hidden>${props.emptyText ?? "No matches."}</p>`;
+  const body = html`${search(props)}<div class="dropdown__body">${props.content}</div>${empty}`;
+  const panel = html`<div${panelAttrs} data-toggle-panel${focusFirst} hidden>${body}</div>`;
+  return html`<div${classAttrs("dropdown", mergeAttrs(props.attrs, { id: props.id }))}>${button}${panel}</div>`;
 }
 
 // `form` names no form, so the box has no form owner: a Dropdown inside a

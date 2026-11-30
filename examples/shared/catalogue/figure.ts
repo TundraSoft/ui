@@ -45,6 +45,21 @@ export function entry(_routes: DemoRoutes, _state: CatalogueState): CatalogueEnt
         )
       ),
       caseOf("no caption", Figure({ size: "sm", media: picture("fig-plain") })),
+      caseOf(
+        "clip: false — media with its own shape keeps it (a mockup's outline ring), beside the default clip that cuts it square (#cat-figure-unclipped)",
+        html`
+          <div class="cat-row">${Figure({
+            clip: false,
+            media: html`<span class="cat-mockup" role="img" aria-label="A phone mockup"></span>`,
+            caption: "clip: false",
+            attrs: { id: "cat-figure-unclipped" },
+          })}${Figure({
+            media: html`<span class="cat-mockup" role="img" aria-label="A phone mockup"></span>`,
+            caption: "default (clipped)",
+            attrs: { id: "cat-figure-clipped" },
+          })}</div>
+        `,
+      ),
     ],
   };
 }

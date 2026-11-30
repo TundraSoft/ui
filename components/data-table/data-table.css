@@ -814,3 +814,46 @@ th[aria-sort] .data-table__sort {
     border-bottom: none;
   }
 }
+
+/* ---------------------------------------------- row actions as a menu
+   RowActions({ display: "menu" }): a Dropdown at the kebab, its items
+   full-width rows like a menu's, the destructive one last in the danger
+   colour (text, not a filled button). */
+.data-table__row-menu-list {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.data-table__row-menu-list .data-table__row-action-form {
+  display: block;
+}
+
+.data-table__row-menu .data-table__row-menu-item {
+  width: 100%;
+  justify-content: flex-start;
+  color: var(--color-text);
+  font-weight: var(--font-weight-normal);
+  white-space: nowrap;
+}
+
+.data-table__row-menu .data-table__row-menu-item--danger,
+.data-table__row-menu .data-table__row-menu-item--danger:hover {
+  background: transparent;
+  border-color: transparent;
+  color: var(--color-danger);
+  filter: none;
+}
+
+.data-table__row-menu .data-table__row-menu-item--danger:hover {
+  background: var(--color-surface-sunken);
+}
+
+.data-table__row-menu-sep {
+  height: var(--border-width);
+  margin-block: var(--space-1);
+  background: var(--color-border-subtle, var(--color-border));
+}

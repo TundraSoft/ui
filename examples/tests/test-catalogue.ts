@@ -1427,6 +1427,7 @@ async function brevilyDesignFixes(group: string): Promise<void> {
       JSON.stringify(wide.order) ===
         JSON.stringify([
           "sidebar__brand",
+          "sidebar__close",
           "sidebar__collapse-toggle",
           "sidebar__head",
           "sidebar__nav",
@@ -2168,6 +2169,267 @@ async function playbookAsks(group: string): Promise<void> {
       );
       await h.close();
     }
+  }
+}
+
+/**
+ * The Brevily UI audit (psionic-ventures/brevily#314, 2026-11-30): ScrollSteps
+ * `transition: "fade-in"`, Reveal after a jump, Figure `clip: false`,
+ * RowActions `display: "menu"`, chart legend names and integer ticks, the
+ * sidebar drawer's resize and close button. One block per page.
+ */
+async function auditAsks(group: string): Promise<void> {
+  const open = async (name: string, width: number, height = 900, hash = "") => {
+    const p = await browser.newPage();
+    await p.emulateMediaFeatures([{ name: "prefers-color-scheme", value: "light" }]);
+    await p.setViewport({ width, height });
+    p.on("pageerror", (e) => fail(`${fileOf(name)} (audit): pageerror: ${e}`));
+    await p.goto(`file://${root}/${fileOf(name)}${hash}`, { waitUntil: "networkidle0", timeout: 30000 });
+    return p;
+  };
+  const frames = (p: Page, n = 2) =>
+    p.evaluate((n) =>
+      new Promise<void>((done) => {
+        const step = (left: number) => (left ? requestAnimationFrame(() => step(left - 1)) : done());
+        step(n);
+      }), n);
+
+  if (group === "marketing") {
+    // Reveal: a jump straight past blocks reveals them (no observer
+    // callback ever fires for a block that never intersects).
+    const p = await open("reveal", 1440);
+    const below = await p.$$eval(
+      "[data-reveal]:not([data-reveal-repeat])",
+      (els) =>
+        els.filter((el) => el.getBoundingClientRect().top > innerHeight && !el.classList.contains("is-revealed"))
+          .length,
+    );
+    await p.evaluate(() => scrollTo({ top: document.documentElement.scrollHeight, behavior: "instant" }));
+    await pause(900);
+    const passed = await p.$$eval(
+      "[data-reveal]:not([data-reveal-repeat])",
+      (els) =>
+        els.filter((el) => el.getBoundingClientRect().bottom < 0).map((el) => ({
+          revealed: el.classList.contains("is-revealed"),
+          opacity: getComputedStyle(el).opacity,
+          transform: getComputedStyle(el).transform,
+        })),
+    );
+    check(
+      below > 0 && passed.length >= below &&
+        passed.every((b) => b.revealed && b.opacity === "1" && b.transform === "none"),
+      `marketing: Reveal leaves blocks a jump passed unrevealed (${JSON.stringify({ below, passed })})`,
+    );
+    await p.close();
+
+    // Opened at an anchor below the blocks: they are revealed too.
+    const a = await open("reveal", 1440, 900, "#cat-scroll-steps-lg");
+    await pause(900);
+    const above = await a.$$eval(
+      "[data-reveal]:not([data-reveal-repeat])",
+      (els) =>
+        els.filter((el) => el.getBoundingClientRect().bottom < 0).map((el) => el.classList.contains("is-revealed")),
+    );
+    check(
+      above.length > 0 && above.every(Boolean),
+      `marketing: Reveal leaves blocks above an anchor unrevealed (${JSON.stringify(above)})`,
+    );
+    await a.close();
+
+    // ScrollSteps: fade-in hides the outgoing picture at once; the default
+    // crossfade still fades it out.
+    const s = await open("reveal", 1440);
+    const swap = async (id: string) => {
+      await s.$eval(`#${id} [data-scroll-step="1"] .scroll-steps__text`, (el) => {
+        const r = el.getBoundingClientRect();
+        scrollBy({ top: r.top + r.height / 2 - innerHeight / 2, behavior: "instant" });
+      });
+      await frames(s, 3);
+      return s.$eval(`#${id}`, (el) => {
+        const media = [...el.querySelectorAll<HTMLElement>("[data-scroll-step-media]")];
+        const style = media.map((m) => getComputedStyle(m));
+        return {
+          current: el.querySelector("[aria-current=step]")?.getAttribute("data-scroll-step"),
+          outgoing: { opacity: Number(style[0].opacity), visibility: style[0].visibility },
+          incoming: { opacity: Number(style[1].opacity), visibility: style[1].visibility },
+        };
+      });
+    };
+    // Each stage needs its section in view first, so the step observer runs.
+    await s.$eval("#cat-scroll-steps-fade", (el) => el.scrollIntoView({ behavior: "instant" }));
+    await pause(300);
+    const fade = await swap("cat-scroll-steps-fade");
+    check(
+      fade.current === "1" && fade.outgoing.opacity === 0 && fade.outgoing.visibility === "hidden" &&
+        fade.incoming.visibility === "visible" && fade.incoming.opacity < 1,
+      `marketing: ScrollSteps fade-in still blends the outgoing picture (${JSON.stringify(fade)})`,
+    );
+    await s.$eval("#cat-scroll-steps", (el) => el.scrollIntoView({ behavior: "instant" }));
+    await pause(300);
+    const cross = await swap("cat-scroll-steps");
+    check(
+      cross.current === "1" && cross.outgoing.opacity > 0 && cross.outgoing.visibility === "visible",
+      `marketing: ScrollSteps crossfade no longer fades the outgoing picture (${JSON.stringify(cross)})`,
+    );
+    await s.close();
+  }
+
+  if (group === "cards") {
+    const p = await open("figure", 1440);
+    const media = await p.$$eval(
+      "#cat-figure-unclipped .figure__media, #cat-figure-clipped .figure__media",
+      (els) =>
+        els.map((el) => {
+          const st = getComputedStyle(el);
+          return { overflow: st.overflow, radius: st.borderTopLeftRadius, ground: st.backgroundColor };
+        }),
+    );
+    const [bare, clipped] = media;
+    check(
+      bare?.overflow === "visible" && bare.radius === "0px" && bare.ground === "rgba(0, 0, 0, 0)" &&
+        clipped?.overflow === "hidden" && clipped.radius !== "0px",
+      `cards: Figure clip: false still clips its media (${JSON.stringify(media)})`,
+    );
+    await p.close();
+  }
+
+  if (group === "data") {
+    const p = await open("data-table", 1440);
+    await p.$eval("#cat-dt-menu", (el) => el.scrollIntoView({ block: "center", behavior: "instant" }));
+    const kebab = "#cat-dt-menu tbody tr:first-child [data-row-actions]";
+    await p.click(kebab);
+    await pause(300);
+    const menu = await p.$eval(kebab, (k) => {
+      const panel = document.querySelector<HTMLElement>(k.getAttribute("data-row-actions")!)!;
+      const kr = k.getBoundingClientRect();
+      const pr = panel.getBoundingClientRect();
+      const items = [...panel.querySelectorAll<HTMLElement>("a, button")];
+      const danger = panel.querySelector(".data-table__row-menu-item--danger")!;
+      return {
+        open: !panel.hidden && k.getAttribute("aria-expanded") === "true",
+        isDropdown: panel.classList.contains("dropdown__panel") && panel.hasAttribute("data-row-actions-menu"),
+        role: panel.getAttribute("role"),
+        label: panel.getAttribute("aria-label"),
+        items: items.map((i) => i.textContent!.trim()),
+        anchored: pr.top >= kr.bottom - 1 && pr.top - kr.bottom < 12 && Math.abs(pr.right - kr.right) < 12,
+        inView: pr.left >= 0 && pr.right <= innerWidth,
+        strips: document.querySelectorAll("#cat-dt-menu .data-table__row-actions").length,
+        dangerGround: getComputedStyle(danger).backgroundColor,
+      };
+    });
+    check(
+      menu.open && menu.isDropdown && menu.role === "group" && !!menu.label?.startsWith("Actions for") &&
+        menu.items.join("|") === "Edit|Duplicate|Pause|Delete" && menu.anchored && menu.inView && menu.strips === 0 &&
+        menu.dangerGround === "rgba(0, 0, 0, 0)",
+      `data: RowActions display "menu" is not an anchored dropdown of the items (${JSON.stringify(menu)})`,
+    );
+    await p.keyboard.press("Escape");
+    await pause(300);
+    const closed = await p.$eval(kebab, (k) => ({
+      hidden: document.querySelector<HTMLElement>(k.getAttribute("data-row-actions")!)!.hidden,
+      focus: document.activeElement === k,
+    }));
+    check(closed.hidden && closed.focus, `data: RowActions menu Escape (${JSON.stringify(closed)})`);
+    // From the keyboard, focus lands on the first item.
+    await p.focus(kebab);
+    await p.keyboard.press("Enter");
+    await pause(300);
+    const first = await p.evaluate(() => document.activeElement?.textContent?.trim());
+    check(first === "Edit", `data: RowActions menu opened from the keyboard focuses "${first}", not the first item`);
+    await p.keyboard.press("Escape");
+    await p.close();
+  }
+
+  if (group === "charts") {
+    const p = await open("chart", 1440);
+    await pause(1500);
+    const ticks = await p.evaluate(() => {
+      const scale = (id: string) => {
+        // deno-lint-ignore no-explicit-any
+        const el = document.getElementById(id) as any;
+        const result: number[] = el?.chart?.w?.globals?.yAxisScale?.[0]?.result ?? [];
+        return result;
+      };
+      return { counts: scale("cat-chart-counts"), visits: scale("cat-chart-iformat") };
+    });
+    check(
+      ticks.counts.length > 1 && ticks.counts[0] === 0 && ticks.counts.every(Number.isInteger) &&
+        ticks.visits.length > 1 && ticks.visits.every(Number.isInteger),
+      `charts: format "integer" left fractional ticks (${JSON.stringify(ticks)})`,
+    );
+    const names = () =>
+      p.$$eval("#cat-chart-counts .apexcharts-legend-series", (items) =>
+        items.map((i) => ({
+          text: i.querySelector(".apexcharts-legend-text")?.textContent,
+          label: i.getAttribute("aria-label"),
+        })));
+    const before = await names();
+    check(
+      before.length === 2 &&
+        before.every((n) => n.label === `${n.text} — visible. Press Enter or Space to toggle.`),
+      `charts: legend toggles are not named by their series (${JSON.stringify(before)})`,
+    );
+    await p.click("#cat-chart-counts .apexcharts-legend-series");
+    await pause(600);
+    const after = await names();
+    check(
+      after[0]?.label === `${after[0]?.text} — hidden. Press Enter or Space to toggle.` &&
+        after[1]?.label === `${after[1]?.text} — visible. Press Enter or Space to toggle.`,
+      `charts: a toggled legend item lost its name (${JSON.stringify(after)})`,
+    );
+    await p.close();
+  }
+
+  if (group === "navigation") {
+    // A desktop window narrowed past the breakpoint: the sidebar is off at
+    // once, no slide over the content.
+    const p = await open("sidebar", 1280);
+    const desk = await p.$eval("#site-sidebar .sidebar__close", (el) => getComputedStyle(el).display);
+    await p.setViewport({ width: 375, height: 800 });
+    await frames(p, 2);
+    const narrowed = await p.$eval("#site-sidebar", (el) => ({
+      running: el.getAnimations().length,
+      visibility: getComputedStyle(el).visibility,
+    }));
+    check(
+      desk === "none" && narrowed.running === 0 && narrowed.visibility === "hidden",
+      `navigation: sidebar animates across the breakpoint (${JSON.stringify({ desk, narrowed })})`,
+    );
+    // Opening and closing still slide; the drawer's × closes it from the
+    // keyboard and hands focus back to the toggle.
+    await p.click(".layout__drawer-toggle");
+    await frames(p, 2);
+    const opening = await p.$eval("#site-sidebar", (el) => ({
+      open: el.classList.contains("is-open"),
+      running: el.getAnimations().length,
+    }));
+    await pause(400);
+    const close = await p.$eval("#site-sidebar .sidebar__close", (el) => {
+      const r = el.getBoundingClientRect();
+      return { shown: r.width > 0 && r.right <= innerWidth, label: el.getAttribute("aria-label") };
+    });
+    await p.focus("#site-sidebar .sidebar__close");
+    await p.keyboard.press("Enter");
+    await frames(p, 2);
+    const closing = await p.$eval("#site-sidebar", (el) => ({
+      open: el.classList.contains("is-open"),
+      closing: el.classList.contains("is-closing"),
+      running: el.getAnimations().length,
+      focus: document.activeElement?.classList.contains("layout__drawer-toggle"),
+    }));
+    await pause(500);
+    const shut = await p.$eval("#site-sidebar", (el) => ({
+      closing: el.classList.contains("is-closing"),
+      visibility: getComputedStyle(el).visibility,
+      expanded: document.querySelector(".layout__drawer-toggle")?.getAttribute("aria-expanded"),
+    }));
+    check(
+      opening.open && opening.running > 0 && close.shown && close.label === "Close navigation" && !closing.open &&
+        closing.closing && closing.running > 0 && closing.focus && !shut.closing && shut.visibility === "hidden" &&
+        shut.expanded === "false",
+      `navigation: sidebar drawer open/close (${JSON.stringify({ opening, close, closing, shut })})`,
+    );
+    await p.close();
   }
 }
 
@@ -4289,6 +4551,7 @@ for (const group of catalogueGroups) {
   await brevilyDesignFixes(group.id);
   await designAsks(group.id);
   await playbookAsks(group.id);
+  await auditAsks(group.id);
 }
 
 await browser.close();

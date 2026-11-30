@@ -7,7 +7,13 @@
  *
  * `data-toggle-class` on the trigger switches to class-only mode (no
  * `hidden`): for things that must stay in the layout when "closed", like
- * an off-canvas sidebar that is a normal column on desktop.
+ * an off-canvas sidebar that is a normal column on desktop. A class-only
+ * target that closes carries `.is-closing` until its transition ends, so
+ * its stylesheet can animate the close alone and never a breakpoint
+ * crossing (the sidebar drawer: sidebar.css).
+ *
+ * `data-toggle-close` inside its own target (the drawer's × button)
+ * returns focus to the trigger that opened it.
  */
 (() => {
   const classOnly = (trigger) => trigger.hasAttribute("data-toggle-class");
@@ -22,7 +28,11 @@
     const wasExpanded = trigger.getAttribute("aria-expanded") === "true";
     trigger.setAttribute("aria-expanded", String(!wasExpanded));
     if (classOnly(trigger)) {
-      target.classList.toggle("is-open", !wasExpanded);
+      if (wasExpanded) shut(target);
+      else {
+        target.classList.remove("is-closing");
+        target.classList.add("is-open");
+      }
       return;
     }
     if (wasExpanded) hide(target);
@@ -41,13 +51,42 @@
     else done();
   }
 
+  /** A class-only close: `.is-closing` while the close transition runs. */
+  function shut(target) {
+    if (!target.classList.contains("is-open")) return;
+    target.classList.remove("is-open");
+    target.classList.add("is-closing");
+    const done = () => {
+      clearTimeout(timer);
+      target.removeEventListener("transitionend", onEnd);
+      if (!target.classList.contains("is-open")) target.classList.remove("is-closing");
+    };
+    const onEnd = (event) => {
+      if (event.target === target) done();
+    };
+    // transitionend never comes when nothing transitions (reduced motion,
+    // a desktop width): fall back to the longest declared duration.
+    const style = getComputedStyle(target);
+    const secs = (list) => list.split(",").map((t) => parseFloat(t) || 0);
+    const delays = secs(style.transitionDelay);
+    const ms = 1000 * Math.max(0, ...secs(style.transitionDuration).map((d, i) => d + (delays[i] ?? 0)));
+    const timer = setTimeout(done, ms + 50);
+    target.addEventListener("transitionend", onEnd);
+  }
+
   document.addEventListener("click", (event) => {
     const dismisser = event.target.closest?.("[data-toggle-close]");
     if (!dismisser) return;
     const selector = dismisser.getAttribute("data-toggle-close");
     const target = selector ? document.querySelector(selector) : dismisser.closest("[data-toggle-panel]");
     if (!target) return;
+    const opener = target.contains(dismisser)
+      ? [...document.querySelectorAll('[data-toggle][aria-expanded="true"]')].find((t) =>
+        document.querySelector(t.getAttribute("data-toggle") || "#") === target
+      )
+      : null;
     close(target);
+    opener?.focus();
   });
 
   // Escape closes an open class-only panel (the mobile drawer) and
@@ -73,6 +112,6 @@
       }
     });
     if (hideIt) hide(target);
-    else target.classList.remove("is-open");
+    else shut(target);
   }
 })();

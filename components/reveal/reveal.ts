@@ -256,6 +256,14 @@ export function CountUp(props: CountUpProps): Html {
 /** How tall each step's scroll band is: 60 / 80 / 100 vh. */
 export type ScrollStepsHeight = "sm" | "md" | "lg";
 
+/**
+ * How the stage changes picture. `crossfade`: the outgoing and incoming
+ * pictures fade together. `fade-in`: the outgoing one is hidden at once and
+ * the incoming one fades in — for pictures of different sizes or shapes,
+ * which would otherwise show through each other mid-fade.
+ */
+export type ScrollStepsTransition = "crossfade" | "fade-in";
+
 export type ScrollStep = {
   /** The step's text — a heading and a paragraph. */
   content: Html;
@@ -283,6 +291,8 @@ export type ScrollStepsProps = {
    * step at full text colour — only the stage's picture changes. @default true
    */
   dim?: boolean;
+  /** How the stage changes picture. See {@link ScrollStepsTransition}. @default "crossfade" */
+  transition?: ScrollStepsTransition;
   attrs?: Attrs;
 };
 
@@ -349,6 +359,7 @@ export function ScrollSteps(props: ScrollStepsProps): Html {
     `scroll-steps--${props.height ?? "md"}`,
     props.stage === "start" && "scroll-steps--stage-start",
     props.dim === false && "scroll-steps--no-dim",
+    props.transition === "fade-in" && "scroll-steps--fade-in",
   );
   const steps = props.steps.map((step, i) =>
     html`<li ${

@@ -894,6 +894,18 @@ function entries(routes: DemoRoutes, state: CatalogueState): Omit<CatalogueEntry
                 categories: ["Mon", "Tue", "Wed"],
               }),
               Chart({
+                id: "cat-chart-counts",
+                type: "bar",
+                height: 200,
+                format: "integer",
+                title: "Counts: whole-number ticks from 0",
+                series: [
+                  { name: "Flags", data: [0, 1, 0, 1, 1] },
+                  { name: "Reports", data: [1, 0, 0, 1, 0] },
+                ],
+                categories: ["19 Nov", "20 Nov", "21 Nov", "22 Nov", "23 Nov"],
+              }),
+              Chart({
                 id: "cat-chart-cformat",
                 type: "bar",
                 height: 200,
@@ -1355,6 +1367,31 @@ function entries(routes: DemoRoutes, state: CatalogueState): Omit<CatalogueEntry
                 id: `cat-dt-strip-row-${r.id}`,
                 label: `Actions for ${r.name}`,
                 items: longStripActions,
+              }),
+          }),
+        ),
+        c(
+          'RowActions display: "menu" — a Dropdown anchored at the kebab instead of the in-row strip; a POST item, a confirm, danger last (#cat-dt-menu)',
+          DataTable<Row>({
+            id: "cat-dt-menu",
+            columns: [{ key: "name", label: "Name" }, { key: "status", label: "Status" }, {
+              key: "amount",
+              label: "Amount",
+              numeric: true,
+            }],
+            rows: rows.slice(0, 3),
+            rowKey: (r) => r.id,
+            rowActions: (r) =>
+              RowActions({
+                id: `cat-dt-menu-${r.id}`,
+                display: "menu",
+                label: `Actions for ${r.name}`,
+                items: [
+                  { label: "Edit", href: "#" },
+                  { label: "Duplicate", attrs: { "data-cat-dt-menu-dup": r.id } },
+                  { label: "Pause", post: "?pause", fields: { id: r.id } },
+                  { label: "Delete", href: "#", danger: true, confirm: `Delete ${r.name}?` },
+                ],
               }),
           }),
         ),
@@ -4091,6 +4128,7 @@ export const catalogueCss =
 .cat-narrow { max-width: 320px; }
 .cat-sidebar-frame { display: flex; height: 34rem; padding-inline-end: var(--space-6); }
 .cat-room { padding-bottom: 9rem; }
+.cat-mockup { display: block; width: 10rem; aspect-ratio: 9 / 16; border-radius: var(--radius-xl); border: 10px solid var(--color-border-strong, var(--color-border)); background: var(--color-surface); }
 .cat-room--lg { padding-bottom: 18rem; } /* an open list of five rows plus its notes */
 .cat-col { flex: 1 1 16rem; min-width: 0; max-width: 420px; }
 .cat-listbox { position: relative; max-width: 24rem; border: var(--border-width) solid var(--color-border); border-radius: var(--radius-md); background: var(--color-surface); overflow: hidden; }

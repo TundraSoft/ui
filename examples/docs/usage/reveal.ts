@@ -83,12 +83,13 @@ export const usage: Record<string, UsageExample[]> = {
     {
       title: "A reading-progress bar and a scrollytelling section",
       note:
-        "`ScrollProgress` without a target is CSS-only where scroll timelines exist; `ScrollSteps` stacks below 768.",
+        '`ScrollProgress` without a target is CSS-only where scroll timelines exist; `ScrollSteps` stacks below 768. `transition: "fade-in"` swaps pictures of different sizes without blending them.',
       render: () =>
         html`
           ${ScrollProgress()}${ScrollSteps({
             id: "how-it-works",
             height: "md",
+            transition: "fade-in",
             steps: [
               {
                 content: html`

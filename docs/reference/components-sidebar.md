@@ -56,6 +56,8 @@ Where the desktop collapse toggle sits.
 | `foot` | `Html` |  | Above the collapse toggle, pinned to the bottom: a usage card, a help link. Hidden on the collapsed rail — a theme's unlayered `.sidebar--collapsed .sidebar__foot` rule restyles it there instead. |
 | `navLabel` | `string` |  | The nav's accessible name (default "Main") — distinct per nav when a page has several. |
 | `collapsible` | `boolean | { position?: SidebarTogglePosition }` |  | Adds a desktop-only "collapse to icons" toggle (§ mini sidebar). Needs `id` set — the toggle targets it by selector. `true` puts it at the foot; `{ position: "edge" }` makes it a small round button straddling the sidebar's end border at the top (Linear/Notion style), and the nav scrolls between a fixed head and foot. |
+| `closeButton` | `boolean` |  | A close (×) button at the top of the off-canvas drawer (below 992px, with script), after the brand: a `[data-toggle-close]` that closes the drawer and returns focus to the toggle that opened it. Needs `id`. Never shown on desktop. @default true |
+| `closeLabel` | `string` |  | Accessible name of the drawer's close button. @default "Close navigation" |
 | `attrs` | `Attrs` |  |  |
 
 ## Usage
@@ -77,8 +79,11 @@ Sidebar({
 ```
 
 ```html
-<aside class="sidebar" id="nav">
+<aside class="sidebar sidebar--has-close" id="nav">
   <div class="sidebar__brand">Acme</div>
+  <button type="button" class="sidebar__close btn btn--ghost btn--sm btn--icon" data-toggle-close="#nav" aria-label="Close navigation">
+    <svg width="16" height="16" width="2" …>…</svg>
+  </button>
   <nav class="sidebar__nav" aria-label="Main">
     <ul class="menu__list">
       <li>
@@ -152,8 +157,11 @@ Sidebar({
 ```
 
 ```html
-<aside class="sidebar sidebar--toggle-edge" id="console-nav">
+<aside class="sidebar sidebar--toggle-edge sidebar--has-close" id="console-nav">
   <div class="sidebar__brand">Brevily</div>
+  <button type="button" class="sidebar__close btn btn--ghost btn--sm btn--icon" data-toggle-close="#console-nav" aria-label="Close navigation">
+    <svg width="16" height="16" width="2" …>…</svg>
+  </button>
   <button type="button" class="sidebar__collapse-toggle js-only sidebar__collapse-toggle--edge" data-collapse="#console-nav" aria-expanded="true" aria-controls="console-nav" aria-label="Collapse sidebar">
     <span class="sidebar__collapse-icon" aria-hidden="true">
       <svg width="16" height="16" width="2" …>…</svg>
@@ -232,4 +240,4 @@ SidebarToggle({ targetId: "nav", label: "Menu" })
 
 Classes defined by `components/sidebar/sidebar.css` — structural, token-driven; override from an unlayered stylesheet (see [Theming](../UI-Theming.md)):
 
-`.btn`, `.js`, `.layout__body`, `.menu__badge`, `.menu__caret`, `.menu__flyout-title`, `.menu__icon`, `.menu__link`, `.menu__link--alert`, `.menu__link--current-parent`, `.menu__link-label`, `.menu__list`, `.menu__sublist`, `.menu__sublist--flyout`, `.sidebar`, `.sidebar--collapsed`, `.sidebar--toggle-edge`, `.sidebar__brand`, `.sidebar__brand-label`, `.sidebar__brand-mark`, `.sidebar__collapse-icon`, `.sidebar__collapse-label`, `.sidebar__collapse-toggle`, `.sidebar__collapse-toggle--edge`, `.sidebar__foot`, `.sidebar__head`, `.sidebar__label`, `.sidebar__nav`, `.sidebar__section`, `.sidebar__section-label`
+`.btn`, `.is-closing`, `.is-open`, `.js`, `.layout__body`, `.menu__badge`, `.menu__caret`, `.menu__flyout-title`, `.menu__icon`, `.menu__link`, `.menu__link--alert`, `.menu__link--current-parent`, `.menu__link-label`, `.menu__list`, `.menu__sublist`, `.menu__sublist--flyout`, `.sidebar`, `.sidebar--collapsed`, `.sidebar--has-close`, `.sidebar--toggle-edge`, `.sidebar__brand`, `.sidebar__brand-label`, `.sidebar__brand-mark`, `.sidebar__close`, `.sidebar__close--flow`, `.sidebar__collapse-icon`, `.sidebar__collapse-label`, `.sidebar__collapse-toggle`, `.sidebar__collapse-toggle--edge`, `.sidebar__foot`, `.sidebar__head`, `.sidebar__label`, `.sidebar__nav`, `.sidebar__section`, `.sidebar__section-label`

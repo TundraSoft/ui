@@ -33,8 +33,9 @@ Chart(props: ChartProps): Html
 
 An ApexCharts chart. Renders an empty `.chart` box carrying the
 options as JSON; chart.js draws it, follows the page's light/dark
-mode, and re-inits after a rAPId swap. See `APEXCHARTS` for loading
-the engine.
+mode, and re-inits after a rAPId swap. Each legend toggle is named by
+its series ("Mobile — visible. Press Enter or Space to toggle."). See
+`APEXCHARTS` for loading the engine.
 
 ## Types
 
@@ -91,7 +92,12 @@ one). chart.js turns these specs into formatters in the browser, with
 
 - `"number"` — grouped, at most 2 decimals (12,000.5). The default for
   the value axis, so a float never prints as `12000.000001`.
-- `"integer"` — grouped, rounded (12,001).
+- `"integer"` — grouped, rounded (12,001). On a line, area, bar,
+  scatter or histogram chart the value axis also gets whole-number ticks
+  — a whole `stepSize` (1, 2, 5, 10…) with `min`/`max` on it; bars
+  start at 0, and so does a line or area whose values come near it —
+  unless `options` sets the axis's
+  `min`, `max`, `stepSize` or `tickAmount` itself.
 - `"compact"` — 12K, 3.4M.
 - `"percent"` — a ratio as a percentage (0.25 → 25%).
 - `"currency:USD"` — any ISO 4217 code ($12,000.00).
@@ -190,6 +196,26 @@ Chart({
 </div>
 ```
 
+### Counts on whole-number ticks
+
+`format: "integer"` also puts the value axis on whole steps (1, 2, 5…) from 0, so a count of 1 sits on its own gridline.
+
+```ts
+Chart({
+  id: "flags",
+  type: "bar",
+  format: "integer",
+  series: [{ name: "Flags", data: [0, 1, 0, 1] }],
+  categories: ["20 Nov", "21 Nov", "22 Nov", "23 Nov"],
+})
+```
+
+```html
+<div class="chart" data-chart="{&quot;chart&quot;:{&quot;type&quot;:&quot;bar&quot;,&quot;height&quot;:240,&quot;stacked&quot;:false,&quot;toolbar&quot;:{&quot;show&quot;:false},&quot;sparkline&quot;:{&quot;enabled&quot;:false}},&quot;series&quot;:[{&quot;name&quot;:&quot;Flags&quot;,&quot;data&quot;:[0,1,0,1]}],&quot;xaxis&quot;:{&quot;categories&quot;:[&quot;20 Nov&quot;,&quot;21 Nov&quot;,&quot;22 Nov&quot;,&quot;23 Nov&quot;]}}" data-chart-type="bar" id="flags" data-chart-format="{&quot;value&quot;:&quot;integer&quot;}">
+  <svg width="0" height="255" …>…</svg>
+</div>
+```
+
 ## CSS hooks
 
 Classes defined by `components/chart/chart.css` — structural, token-driven; override from an unlayered stylesheet (see [Theming](../UI-Theming.md)):
@@ -202,4 +228,4 @@ Classes defined by `components/chart/chart.css` — structural, token-driven; ov
 
 Attributes it reads or writes: `data-chart`, `data-chart-format`, `data-chart-initialized`, `data-theme`, `data-theme-default`.
 
-Events: `rapid:swapped`.
+Events: `data:collapsed`, `rapid:swapped`.

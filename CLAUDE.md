@@ -1079,6 +1079,37 @@ a picture with fewer controls does not lose it for the way back. Focus elsewhere
 `SiteFooter({ tag: "div" })` is for a layout's `footer` slot, which is already a `<footer>`; a `<footer>` may not hold
 another.
 
+**Brevily UI audit (2026-11-30, psionic-ventures/brevily#314, eight asks, one PR).**
+`ScrollSteps({ transition:
+"fade-in" })` (`ScrollStepsTransition`, default `"crossfade"`): `.scroll-steps--fade-in`
+drops the outgoing picture's transition, so it goes at once and only the new one fades in. Reveal: a jump (anchor, Home,
+a scrollbar drag) can carry a block from below the viewport to above it without it ever intersecting, so the observer
+never fired; reveal.js keeps the not-yet-revealed blocks in `pending` and reveals any whose top is above the viewport on
+every observer callback, on a settled scroll (100ms after the last) and on `hashchange`, and init reveals blocks already
+above the viewport (a page opened at an anchor). `Figure({ clip: false })` → `.figure--unclipped` (no clip, radius or
+ground). `RowActions({
+display: "menu" })` (`RowActionsDisplay`, default `"strip"`) is the kit's `Dropdown`
+(`<id>-menu`, panel `<id>-menu-panel` with `role="group"` + the label + `data-row-actions-menu`); the kebab keeps
+`data-row-actions="#<panel>"` because Brevily's brevily-lists.js reads a row's items from whatever that attribute names
+(its phone action sheet clones the `a, button`s, skipping `[data-row-actions-close]`), and data-table.js steps aside for
+a menu panel. Items keep `btn btn--sm` (+ `btn--danger`) plus `btn--ghost data-table__row-menu-item`; the danger one is
+text-coloured in the menu. Dropdown gained `triggerAttrs`, `panelAttrs` (appended after its own, which they cannot
+replace; `class` merges — the markup is byte-identical without them) and `focusFirst` (`data-dropdown-focus-first`:
+opened from the keyboard, `event.detail === 0`, focus goes to the first item). Charts: ApexCharts 7.4.0 already names
+legend toggles ("Team, visible. …") and the reported nameless label did not reproduce in the catalogue; chart.js now
+rewrites every toggle to "<name> — visible|hidden. Press Enter or Space to toggle." and an observer keeps it after the
+engine rewrites it. `format: "integer"` on line/area/bar/scatter/histogram sets `decimalsInFloat: 0` and, unless
+`options` sets the axis's `min`/`max`/`stepSize`/`tickAmount`, a nice whole `stepSize` (1, 2, 5, 10…) with
+`min`/`max`/`tickAmount` on it — from 0 for bars and for a line near 0, else its own range (stacks summed; a multi-axis
+config gets the decimals only); before, labels rounded on fractional ticks (0, 0.5, 1). Sidebar drawer: the resting
+(closed) state has **no transition** — it used to slide the desktop sidebar out over the content when a window narrowed
+past 992; toggle.js puts `.is-closing` on a class-only target while its close transition runs (cleared on
+`transitionend`, or after the longest declared duration + delay when nothing transitions) and sidebar.css animates only
+`.is-open` / `.is-closing`. `Sidebar` with an `id` renders `.sidebar__close` (`closeButton`, `closeLabel`; a
+`[data-toggle-close]`, shown only for the drawer, at the top end beside the brand, in flow without one); toggle.js
+returns focus to the opener when a `data-toggle-close` inside its own target closes it. `test-catalogue.ts`
+`auditAsks()` pins all eight (each verified to fail against the old bundle).
+
 ## Layouts (`layouts/`, 2026-09-15)
 
 A layout is a **frame**: the page chrome and its slots, never content. Eight ship, each
