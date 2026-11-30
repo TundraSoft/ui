@@ -43,6 +43,7 @@ The figure's maximum inline size.
 | `caption` | `string | Html` |  |  |
 | `align` | `FigureAlign` |  |  |
 | `size` | `FigureSize` |  |  |
+| `clip` | `boolean` |  | Clip the media to the figure's rounded box (and paint the sunken ground behind it). `false` leaves the media as it is drawn — for media that carries its own shape, radius, outline or shadow (a device mockup, a rounded card), which the clip would cut square. @default true |
 | `attrs` | `Attrs` |  |  |
 
 ## Usage
@@ -93,8 +94,31 @@ Figure({
 </figure>
 ```
 
+### A device mockup that draws its own frame
+
+`clip: false` keeps the media's own radius, outline and shadow — the default clip would cut them square.
+
+```ts
+Figure({
+  clip: false,
+  size: "sm",
+  media:
+    html`<img class="phone-mockup" src="/media/app/home.png" alt="The app's home screen" width="390" height="844">`,
+  caption: "The home screen on a phone.",
+})
+```
+
+```html
+<figure class="figure figure--sm figure--unclipped">
+  <div class="figure__media">
+    <img class="phone-mockup" src="/media/app/home.png" alt="The app's home screen" width="390" height="844">
+  </div>
+  <figcaption class="figure__caption">The home screen on a phone.</figcaption>
+</figure>
+```
+
 ## CSS hooks
 
 Classes defined by `components/figure/figure.css` — structural, token-driven; override from an unlayered stylesheet (see [Theming](../UI-Theming.md)):
 
-`.figure`, `.figure--center`, `.figure--end`, `.figure--lg`, `.figure--md`, `.figure--sm`, `.figure--wide`, `.figure__caption`, `.figure__media`, `.ratio`
+`.figure`, `.figure--center`, `.figure--end`, `.figure--lg`, `.figure--md`, `.figure--sm`, `.figure--unclipped`, `.figure--wide`, `.figure__caption`, `.figure__media`, `.ratio`

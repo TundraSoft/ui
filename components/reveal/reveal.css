@@ -178,7 +178,8 @@
   overflow: hidden;
 }
 
-/* The stage and its stacked media: one visible at a time, cross-faded.
+/* The stage and its stacked media: one visible at a time, cross-faded
+   (or, with `scroll-steps--fade-in`, swapped with the new one fading in).
    `visibility` keeps a faded copy's controls out of the tab order; it
    flips after the fade going out and at once coming in. */
 .scroll-steps__stage {
@@ -207,6 +208,13 @@
   opacity: 1;
   visibility: visible;
   transition: opacity var(--duration-slow) var(--ease-in-out), visibility 0s;
+}
+
+/* `transition: "fade-in"`: the outgoing picture goes at once and only
+   the incoming one fades in, so pictures of different sizes never show
+   through each other (a fast jump across several steps included). */
+.scroll-steps--fade-in .scroll-steps__media:not(.is-active) {
+  transition: none;
 }
 
 .scroll-steps__media > img,

@@ -110,10 +110,17 @@
   // nothing in the panel to filter.
   function prepare(panel, event) {
     const box = searchOf(panel);
-    if (!box) return;
+    // `focusFirst` (data-dropdown-focus-first): opened from the keyboard
+    // (a click with no pointer behind it), focus goes to the first item.
+    const first = () => {
+      if (panel.hasAttribute("data-dropdown-focus-first") && event.detail === 0) {
+        controlsOf(panel)[0]?.focus({ preventScroll: true });
+      }
+    };
+    if (!box) return first();
     const wrap = box.closest(".dropdown__search") ?? box;
     wrap.hidden = itemsOf(panel).length === 0;
-    if (wrap.hidden) return;
+    if (wrap.hidden) return first();
     reset(panel);
     if (event.pointerType !== "touch") box.focus({ preventScroll: true });
   }

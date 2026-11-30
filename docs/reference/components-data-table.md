@@ -14,7 +14,8 @@ Shown on its demo page (`deno task build:demos`, then `demo/components/data-tabl
 RowActions(props: RowActionsProps): Html
 ```
 
-Row actions as an in-row strip instead of a floating menu: the kebab
+Row actions as an in-row strip (or, with `display: "menu"`, an anchored
+Dropdown — see {@link RowActionsDisplay}): the kebab
 opens a row-height ink strip of labelled buttons anchored at the row's
 end (it covers the row's values while open, nothing moves, nothing
 floats), with a close button; Escape and an outside click close it and
@@ -120,11 +121,20 @@ numbers right-aligned, the checkbox and the actions at the corners.
 | `danger` | `boolean` |  | The destructive one — rendered last, after a separator, in the danger colour. |
 | `attrs` | `Attrs` |  |  |
 
+### `RowActionsDisplay`
+
+How a row's actions open. `strip`: an in-row strip over the row's
+values. `menu`: a Dropdown anchored to the kebab, over the rows below.
+
+- `"strip"`
+- `"menu"`
+
 ### `RowActionsProps`
 
 | Prop | Type | Required | Description |
 | --- | --- | --- | --- |
-| `id` | `string` | yes | Base id; the strip is `<id>-strip`. Derive it from the row key (§4). |
+| `id` | `string` | yes | Base id. Derive it from the row key (§4). The strip is `<id>-strip`; the menu is the Dropdown `<id>-menu`, its panel `<id>-menu-panel`. |
+| `display` | `RowActionsDisplay` |  |  |
 | `label` | `string` | yes | Accessible name of the group, e.g. "Actions for INV-2048". |
 | `items` | `RowAction[]` | yes |  |
 | `csrfToken` | `string` |  | `view.csrfToken`, for the items that `post`. |
@@ -562,6 +572,103 @@ DataTable<Invoice>({
 </div>
 ```
 
+### Row actions in a dropdown
+
+`display: "menu"` opens the kit's Dropdown at the kebab instead of the in-row strip, so nothing covers the row's other columns.
+
+```ts
+DataTable<Invoice>({
+  id: "invoices",
+  columns: [{ key: "id", label: "Invoice" }, { key: "client", label: "Client" }],
+  rows: invoices,
+  rowKey: (r) => r.id,
+  rowActions: (r) =>
+    RowActions({
+      id: `inv-${r.id}`,
+      display: "menu",
+      label: `Actions for ${r.id}`,
+      items: [
+        { label: "View", href: `/invoices/${r.id}` },
+        { label: "Delete", post: `/invoices/${r.id}/delete`, danger: true, confirm: `Delete ${r.id}?` },
+      ],
+    }),
+})
+```
+
+```html
+<div class="data-table" id="invoices">
+  <div class="data-table__scroll">
+    <table class="data-table__table">
+      <thead>
+        <tr>
+          <th class="">INVOICE</th>
+          <th class="">CLIENT</th>
+          <th class="data-table__actions">
+            <span class="sr-only">Actions</span>
+          </th>
+        </tr>
+      </thead>
+      <tbody>
+        <tr class="data-table__row" data-row-key="INV-2048">
+          <td class="">INV-2048</td>
+          <td class="">Northwind Traders</td>
+          <td class="data-table__actions">
+            <div class="dropdown data-table__row-menu-root" id="inv-INV-2048-menu">
+              <button type="button" class="dropdown__trigger btn btn--ghost btn--sm btn--icon" data-toggle="#inv-INV-2048-menu-panel" aria-expanded="false" aria-controls="inv-INV-2048-menu-panel" data-row-actions="#inv-INV-2048-menu-panel">
+                <svg width="16" height="16" width="2" …>…</svg>
+                <span class="sr-only">Actions for INV-2048</span>
+              </button>
+              <div class="dropdown__panel dropdown__panel--end data-table__row-menu" id="inv-INV-2048-menu-panel" role="group" aria-label="Actions for INV-2048" data-row-actions-menu="" data-toggle-panel data-dropdown-focus-first hidden>
+                <div class="dropdown__body">
+                  <ul class="data-table__row-menu-list">
+                    <li>
+                      <a class="btn btn--sm btn--ghost data-table__row-menu-item" href="/invoices/INV-2048">View</a>
+                    </li>
+                    <li class="data-table__row-menu-sep" aria-hidden="true"></li>
+                    <li>
+                      <form class="data-table__row-action-form" method="post" action="/invoices/INV-2048/delete">
+                        <button type="submit" class="btn btn--sm btn--danger btn--ghost data-table__row-menu-item data-table__row-menu-item--danger" data-confirm="Delete INV-2048?">Delete</button>
+                      </form>
+                    </li>
+                  </ul>
+                </div>
+              </div>
+            </div>
+          </td>
+        </tr>
+        <tr class="data-table__row" data-row-key="INV-2047">
+          <td class="">INV-2047</td>
+          <td class="">Contoso Ltd</td>
+          <td class="data-table__actions">
+            <div class="dropdown data-table__row-menu-root" id="inv-INV-2047-menu">
+              <button type="button" class="dropdown__trigger btn btn--ghost btn--sm btn--icon" data-toggle="#inv-INV-2047-menu-panel" aria-expanded="false" aria-controls="inv-INV-2047-menu-panel" data-row-actions="#inv-INV-2047-menu-panel">
+                <svg width="16" height="16" width="2" …>…</svg>
+                <span class="sr-only">Actions for INV-2047</span>
+              </button>
+              <div class="dropdown__panel dropdown__panel--end data-table__row-menu" id="inv-INV-2047-menu-panel" role="group" aria-label="Actions for INV-2047" data-row-actions-menu="" data-toggle-panel data-dropdown-focus-first hidden>
+                <div class="dropdown__body">
+                  <ul class="data-table__row-menu-list">
+                    <li>
+                      <a class="btn btn--sm btn--ghost data-table__row-menu-item" href="/invoices/INV-2047">View</a>
+                    </li>
+                    <li class="data-table__row-menu-sep" aria-hidden="true"></li>
+                    <li>
+                      <form class="data-table__row-action-form" method="post" action="/invoices/INV-2047/delete">
+                        <button type="submit" class="btn btn--sm btn--danger btn--ghost data-table__row-menu-item data-table__row-menu-item--danger" data-confirm="Delete INV-2047?">Delete</button>
+                      </form>
+                    </li>
+                  </ul>
+                </div>
+              </div>
+            </div>
+          </td>
+        </tr>
+      </tbody>
+    </table>
+  </div>
+</div>
+```
+
 ### Nothing to show
 
 ```ts
@@ -604,12 +711,12 @@ DataTable<Invoice>({
 
 Classes defined by `components/data-table/data-table.css` — structural, token-driven; override from an unlayered stylesheet (see [Theming](../UI-Theming.md)):
 
-`.btn`, `.btn--danger`, `.btn--icon`, `.data-table`, `.data-table--cards`, `.data-table--pin-end`, `.data-table__actions`, `.data-table__bulk`, `.data-table__bulk-all`, `.data-table__bulk-all-button`, `.data-table__bulk-count`, `.data-table__bulk-sep`, `.data-table__cell--pinned`, `.data-table__empty`, `.data-table__footer`, `.data-table__form`, `.data-table__group`, `.data-table__mono`, `.data-table__num`, `.data-table__row`, `.data-table__row--selected`, `.data-table__row-action-form`, `.data-table__row-actions`, `.data-table__row-actions-items`, `.data-table__row-actions-more`, `.data-table__row-actions-sep`, `.data-table__row-actions-view`, `.data-table__scroll`, `.data-table__scroll--lg`, `.data-table__scroll--md`, `.data-table__scroll--sm`, `.data-table__select`, `.data-table__sort`, `.data-table__table`, `.data-table__title`, `.data-table__toolbar`, `.dropdown__panel`, `.empty`, `.float-escaped`, `.js`, `.popover__arrow`, `.table`
+`.btn`, `.btn--danger`, `.btn--icon`, `.data-table`, `.data-table--cards`, `.data-table--pin-end`, `.data-table__actions`, `.data-table__bulk`, `.data-table__bulk-all`, `.data-table__bulk-all-button`, `.data-table__bulk-count`, `.data-table__bulk-sep`, `.data-table__cell--pinned`, `.data-table__empty`, `.data-table__footer`, `.data-table__form`, `.data-table__group`, `.data-table__mono`, `.data-table__num`, `.data-table__row`, `.data-table__row--selected`, `.data-table__row-action-form`, `.data-table__row-actions`, `.data-table__row-actions-items`, `.data-table__row-actions-more`, `.data-table__row-actions-sep`, `.data-table__row-actions-view`, `.data-table__row-menu`, `.data-table__row-menu-item`, `.data-table__row-menu-item--danger`, `.data-table__row-menu-list`, `.data-table__row-menu-sep`, `.data-table__scroll`, `.data-table__scroll--lg`, `.data-table__scroll--md`, `.data-table__scroll--sm`, `.data-table__select`, `.data-table__sort`, `.data-table__table`, `.data-table__title`, `.data-table__toolbar`, `.dropdown__panel`, `.empty`, `.float-escaped`, `.js`, `.popover__arrow`, `.table`
 
 ## Behaviour
 
 `components/data-table/data-table.js` ships in `ui.js` (delegated on `document`, re-initialised after a rAPId swap).
 
-Attributes it reads or writes: `data-bulk-all`, `data-bulk-bar`, `data-bulk-clear`, `data-bulk-count`, `data-bulk-select-all`, `data-clear`, `data-label`, `data-more-end`, `data-more-start`, `data-one`, `data-other`, `data-pin-fits`, `data-row-actions`, `data-row-actions-close`, `data-row-actions-more`, `data-row-key`, `data-select-all`, `data-select-row`, `data-selected`, `data-table`, `data-table--pin-end`, `data-table-pin-end-width`, `data-total`.
+Attributes it reads or writes: `data-bulk-all`, `data-bulk-bar`, `data-bulk-clear`, `data-bulk-count`, `data-bulk-select-all`, `data-clear`, `data-label`, `data-more-end`, `data-more-start`, `data-one`, `data-other`, `data-pin-fits`, `data-row-actions`, `data-row-actions-close`, `data-row-actions-menu`, `data-row-actions-more`, `data-row-key`, `data-select-all`, `data-select-row`, `data-selected`, `data-table`, `data-table--pin-end`, `data-table-pin-end-width`, `data-total`.
 
 Events: `rapid:swapped`.

@@ -280,6 +280,19 @@ const ownUsage: Record<string, UsageExample[]> = {
           categories: ["Q1", "Q2", "Q3", "Q4"],
         }),
     },
+    {
+      title: "Counts on whole-number ticks",
+      note:
+        '`format: "integer"` also puts the value axis on whole steps (1, 2, 5…) from 0, so a count of 1 sits on its own gridline.',
+      render: () =>
+        Chart({
+          id: "flags",
+          type: "bar",
+          format: "integer",
+          series: [{ name: "Flags", data: [0, 1, 0, 1] }],
+          categories: ["20 Nov", "21 Nov", "22 Nov", "23 Nov"],
+        }),
+    },
   ],
   "components/choice": [
     {
@@ -554,6 +567,28 @@ const ownUsage: Record<string, UsageExample[]> = {
               }],
             }),
           footer: Pagination({ page: 1, totalPages: 4, buildHref: (p) => `/invoices?page=${p}`, target: "#invoices" }),
+        }),
+    },
+    {
+      title: "Row actions in a dropdown",
+      note:
+        "`display: \"menu\"` opens the kit's Dropdown at the kebab instead of the in-row strip, so nothing covers the row's other columns.",
+      render: () =>
+        DataTable<Invoice>({
+          id: "invoices",
+          columns: [{ key: "id", label: "Invoice" }, { key: "client", label: "Client" }],
+          rows: invoices,
+          rowKey: (r) => r.id,
+          rowActions: (r) =>
+            RowActions({
+              id: `inv-${r.id}`,
+              display: "menu",
+              label: `Actions for ${r.id}`,
+              items: [
+                { label: "View", href: `/invoices/${r.id}` },
+                { label: "Delete", post: `/invoices/${r.id}/delete`, danger: true, confirm: `Delete ${r.id}?` },
+              ],
+            }),
         }),
     },
     {

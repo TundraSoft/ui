@@ -25,6 +25,22 @@
   padding: 0 var(--space-2);
 }
 
+/* The drawer's close button: shown only for the drawer (below 992, with
+   script — see the media query at the end), at the top end of the panel. */
+.sidebar__close {
+  display: none;
+  position: absolute;
+  inset-block-start: var(--space-4);
+  inset-inline-end: var(--space-3);
+  z-index: 1;
+}
+
+/* No brand to sit beside: the button heads the drawer in flow. */
+.sidebar__close--flow {
+  position: static;
+  align-self: flex-end;
+}
+
 .sidebar__brand-mark {
   display: inline-flex;
   align-items: center;
@@ -282,9 +298,12 @@
     z-index: var(--z-overlay);
     transform: translateX(-100%);
     /* Off-screen must also be out of the tab order and the accessibility
-       tree: visibility flips after the slide-out finishes. */
+       tree. No transition in the resting state: a window narrowed past
+       the breakpoint would otherwise slide the desktop sidebar out over
+       the content. Only opening (.is-open) and closing (.is-closing, set
+       by toggle.js until the slide-out ends) animate; visibility flips
+       after the slide-out. */
     visibility: hidden;
-    transition: transform var(--transition-base), visibility 0s var(--transition-base);
     box-shadow: var(--shadow-xl);
   }
 
@@ -292,9 +311,23 @@
     transform: translateX(100%);
   }
 
+  .js .sidebar.is-closing {
+    transition: transform var(--transition-base), visibility 0s var(--transition-base);
+  }
+
   .js .sidebar.is-open {
     transform: translateX(0);
     visibility: visible;
     transition: transform var(--transition-base);
+  }
+
+  /* The drawer's own close button (Sidebar renders it when it has an id);
+     the brand leaves room for it. */
+  .js .sidebar__close {
+    display: inline-flex;
+  }
+
+  .js .sidebar--has-close > .sidebar__brand {
+    padding-inline-end: var(--space-8);
   }
 }

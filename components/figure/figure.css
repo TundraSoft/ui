@@ -25,6 +25,14 @@
   border-radius: 0;
 }
 
+/* `clip: false`: the media keeps its own shape — no clip, no rounded
+   box, no ground behind it (a device mockup's outline ring, a shadow). */
+.figure--unclipped .figure__media {
+  overflow: visible;
+  border-radius: 0;
+  background: none;
+}
+
 .figure__caption {
   font-size: var(--font-size-sm);
   line-height: var(--line-height-base);

@@ -75,6 +75,97 @@
     else fn(config[key] = config[key] ?? {});
   };
 
+  // Charts whose value axis is a plain linear scale of the series' numbers.
+  const INTEGER_AXES = new Set(["line", "area", "bar", "scatter", "histogram"]);
+  const BARS = new Set(["bar", "histogram"]);
+
+  /** 1, 2, 5, 10, 20, 50… — the smallest at least `x`. */
+  function niceStep(x) {
+    if (!(x > 1)) return 1;
+    const mag = Math.pow(10, Math.floor(Math.log10(x)));
+    const r = x / mag;
+    return (r <= 1 ? 1 : r <= 2 ? 2 : r <= 5 ? 5 : 10) * mag;
+  }
+
+  /**
+   * Whole-number ticks on the value axis: `decimalsInFloat: 0`, and — unless
+   * the options set them — a whole `stepSize` with `min`/`max` on it: from
+   * 0 for bars, and for a line or area whose values come near it (stacks
+   * summed).
+   */
+  function integerScale(config, horizontal, type) {
+    const key = horizontal ? "xaxis" : "yaxis";
+    const axis = config[key];
+    if (Array.isArray(axis) && axis.length > 1) {
+      axis.forEach((a) => a.decimalsInFloat ??= 0);
+      return;
+    }
+    const target = Array.isArray(axis) ? axis[0] ?? (axis[0] = {}) : (config[key] = axis ?? {});
+    target.decimalsInFloat ??= 0;
+    const columns = [];
+    for (const series of Array.isArray(config.series) ? config.series : []) {
+      (Array.isArray(series?.data) ? series.data : []).forEach((d, i) => {
+        const v = typeof d === "number" ? d : Array.isArray(d) ? d[1] : d?.y;
+        if (typeof v !== "number" || !Number.isFinite(v)) return;
+        const col = columns[i] ??= [];
+        col.push(v);
+      });
+    }
+    const values = columns.flat();
+    if (!values.length) return;
+    let max = Math.max(...values);
+    let min = Math.min(...values);
+    if (config.chart?.stacked) {
+      max = Math.max(0, ...columns.map((c) => c.reduce((n, v) => n + Math.max(0, v), 0)));
+      min = Math.min(0, ...columns.map((c) => c.reduce((n, v) => n + Math.min(0, v), 0)));
+    }
+    if (target.min !== undefined || target.max !== undefined || target.stepSize !== undefined) return;
+    if (target.tickAmount !== undefined) return;
+    // Bars stand on 0; a line or area does too while its values are near
+    // it (or below), and otherwise keeps its own range on whole steps.
+    const zero = min <= 0 || BARS.has(type) || min < max - min;
+    const lo = zero ? Math.floor(Math.min(0, min)) : Math.floor(min);
+    const hi = Math.max(Math.ceil(max), lo + 1);
+    const step = niceStep((hi - lo) / 5);
+    target.min = Math.floor(lo / step) * step;
+    target.max = Math.ceil(hi / step) * step;
+    target.stepSize = step;
+    target.tickAmount = Math.round((target.max - target.min) / step);
+    target.forceNiceScale = false;
+  }
+
+  /* ----------------------------------------------------- legend names
+   * Every legend toggle is named by its series: "Mobile — visible. Press
+   * Enter or Space to toggle." The engine writes its own label on render
+   * and on every toggle, and has been seen without the name; the kit
+   * rewrites it to this form, and an observer keeps it so after the engine
+   * writes it again. */
+  function nameLegend(el) {
+    el.querySelectorAll(".apexcharts-legend-series").forEach((item) => {
+      const label = item.getAttribute("aria-label");
+      if (label === null) return;
+      const rel = Number(item.getAttribute("rel")) - 1;
+      const names = el.chart?.w?.seriesData?.seriesNames ?? [];
+      const name = (item.querySelector(".apexcharts-legend-text")?.textContent || names[rel] || "").trim();
+      if (!name || label.startsWith(`${name} — `)) return;
+      const hidden = item.getAttribute("aria-pressed") === "true" ||
+        item.getAttribute("data:collapsed") === "true";
+      item.setAttribute("aria-label", `${name} — ${hidden ? "hidden" : "visible"}. Press Enter or Space to toggle.`);
+    });
+  }
+
+  function watchLegend(el) {
+    nameLegend(el);
+    if (el.legendObserver) return;
+    el.legendObserver = new MutationObserver(() => nameLegend(el));
+    el.legendObserver.observe(el, {
+      subtree: true,
+      childList: true,
+      attributes: true,
+      attributeFilter: ["aria-label"],
+    });
+  }
+
   /** Formatters and readable-axis defaults, written into the config. */
   function format(el, config) {
     let spec = {};
@@ -108,6 +199,10 @@
       else assign(config, ["xaxis", "labels", "formatter"], x);
       assign(config, ["tooltip", "x", "formatter"], x);
     }
+    // Counts: an "integer" value axis gets whole-number ticks — rounded
+    // labels on fractional ticks put "1" on the gridline of 0.8 and a bar
+    // seemed to start below zero.
+    if (spec.value === "integer" && INTEGER_AXES.has(type)) integerScale(config, horizontal, type);
     // A long category axis on a line/area chart: level labels, thinned to
     // what fits the box, instead of a fan of -45° labels. Only when the
     // options did not set tickAmount themselves.
@@ -145,11 +240,13 @@
     el.dataset.chartInitialized = "true";
     el.chart = chart;
     live.add(el);
-    chart.render();
+    Promise.resolve(chart.render()).then(() => watchLegend(el), () => {});
   }
 
   function destroy(el) {
     if (!el.chart) return;
+    el.legendObserver?.disconnect();
+    delete el.legendObserver;
     el.chart.destroy();
     delete el.chart;
     delete el.dataset.chartInitialized;

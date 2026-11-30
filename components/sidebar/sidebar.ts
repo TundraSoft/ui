@@ -44,6 +44,15 @@ export type SidebarProps = {
    * scrolls between a fixed head and foot.
    */
   collapsible?: boolean | { position?: SidebarTogglePosition };
+  /**
+   * A close (×) button at the top of the off-canvas drawer (below 992px,
+   * with script), after the brand: a `[data-toggle-close]` that closes the
+   * drawer and returns focus to the toggle that opened it. Needs `id`.
+   * Never shown on desktop. @default true
+   */
+  closeButton?: boolean;
+  /** Accessible name of the drawer's close button. @default "Close navigation" */
+  closeLabel?: string;
   attrs?: Attrs;
 };
 
@@ -65,6 +74,12 @@ export function Sidebar(props: SidebarProps): Html {
         >Collapse</span></button>
     `;
   const edge = position === "edge" && !!collapseToggle;
+  const close = props.closeButton !== false && props.id &&
+    html`<button type="button" class="${
+      cx("sidebar__close btn btn--ghost btn--sm btn--icon", !props.brand && "sidebar__close--flow")
+    }" data-toggle-close="#${props.id}" aria-label="${props.closeLabel ?? "Close navigation"}">${
+      Icon("x", { size: 16 })
+    }</button>`;
   const sections = (props.sections ?? []).map((section, index) => {
     const labelId = props.id ? `${props.id}-section-${index}` : undefined;
     const name: Attrs = section.label === undefined
@@ -79,8 +94,13 @@ export function Sidebar(props: SidebarProps): Html {
   });
 
   return html`<aside${
-    classAttrs("sidebar", mergeAttrs(props.attrs, { id: props.id }), edge && "sidebar--toggle-edge")
-  }>${props.brand && html`<div class="sidebar__brand">${props.brand}</div>`}${edge && collapseToggle}${
+    classAttrs(
+      "sidebar",
+      mergeAttrs(props.attrs, { id: props.id }),
+      edge && "sidebar--toggle-edge",
+      close && "sidebar--has-close",
+    )
+  }>${props.brand && html`<div class="sidebar__brand">${props.brand}</div>`}${close}${edge && collapseToggle}${
     props.head && html`<div class="sidebar__head" data-dropdown-clip>${props.head}</div>`
   }<nav class="sidebar__nav" aria-label="${props.navLabel ?? "Main"}">${
     props.items && Menu({ items: props.items, id: props.id ? `${props.id}-menu` : undefined })

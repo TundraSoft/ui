@@ -508,6 +508,11 @@ exists the header band _is_ the action bar, so sort links are covered until it i
 a selection made before a sort, page or back/forward swap is restored afterwards. The selection column is sticky at the
 start, a pinned column sits right after it.
 
+**Row actions open as a strip or a menu.** By default `RowActions` opens an in-row strip over the row's values;
+`display: "menu"` makes it the kit's `Dropdown`, anchored at the kebab (`<id>-menu`, panel `<id>-menu-panel`), so it
+covers no columns. Either way the kebab's `data-row-actions` names the element holding the `a`/`button` items and the
+group's `aria-label`, for a script that reads them (a phone action sheet).
+
 **Bulk actions post the selection.** With `bulkAction` set, the bulk bar and the rows sit in a `<form method="post">`
 that is a rAPId swap replacing the table (`outer` into `#<id>`); the toolbar and footer stay outside it, so a search box
 never submits it. Make each bulk button a submit that names its operation (`type: "submit"`,
@@ -741,7 +746,9 @@ Kbd({ keys: ["⌘", "K"] });
 
 A separator is a rule with an optional centred label (`role="separator"`, or decorative); a ratio box keeps an
 `<iframe>`, `<video>` or image at `16x9`, `4x3`, `1x1`, `21x9`, `3x4` or `9x16`; a figure is media with a caption at
-`start`, `center`, `end` or `wide` (bleeds to the container) in three size steps; `Kbd` renders keycaps for a shortcut.
+`start`, `center`, `end` or `wide` (bleeds to the container) in three size steps, its media clipped to a rounded box
+unless `clip: false` (media with its own radius, outline or shadow, like a device mockup); `Kbd` renders keycaps for a
+shortcut.
 
 ## Navigation
 
@@ -802,8 +809,10 @@ its icon on the rail, the text becoming its `title`; a dropdown there floats fre
 bottom above the toggle — a usage card; hidden on the rail) and `navLabel` (the nav's accessible name, default "Main";
 give each nav on a page its own). `collapsible: { position: "edge" }` puts the collapse toggle on the sidebar's end
 border at the top, a small round button, and makes the nav scroll between a fixed head and foot; `true` keeps it at the
-foot. Menus nest to any depth; the script marks the link matching the full URL (path + hash) current and opens its
-parents.
+foot. As the off-canvas drawer (below 992px) a sidebar with an `id` shows a close (×) button at the top
+(`closeButton: false` drops it, `closeLabel` names it), which hands focus back to the toggle; the drawer slides only
+when it opens or closes, never when a window is resized across the breakpoint. Menus nest to any depth; the script marks
+the link matching the full URL (path + hash) current and opens its parents.
 
 ### [Tree](./reference/components-tree.md)
 
@@ -1181,7 +1190,10 @@ first enters the viewport, ending on the exact server text — never a 0 at rest
 scrolls through the steps' text, cross-fading each step's media and marking the current one `aria-current` — the step
 whose text is nearest the viewport's middle, so picture and text never disagree; a step's opening heading is drawn at
 `--scroll-steps-title-size` (default `--font-size-3xl`, a `clamp()` works), and `dim: false` keeps every step at full
-text colour. On a phone the stage unpins and every step shows its media in order.
+text colour. `transition: "fade-in"` hides the outgoing picture at once and fades only the new one in — for pictures of
+different sizes, which a cross-fade (the default) shows through each other. On a phone the stage unpins and every step
+shows its media in order. A reveal block the page jumps past (an anchor link, Home) is revealed as soon as it is above
+the viewport, so a fade block is never left invisible.
 
 ---
 

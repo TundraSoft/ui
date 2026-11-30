@@ -215,7 +215,13 @@
     }
     if (opener) {
       const strip = document.querySelector(opener.getAttribute("data-row-actions"));
-      if (!strip) return;
+      // RowActions({ display: "menu" }): a Dropdown — toggle.js and
+      // dropdown.js open it; the attribute is only there for scripts that
+      // read a row's actions (the same items, in the panel).
+      if (!strip || strip.hasAttribute("data-row-actions-menu")) {
+        if (strip) strips().forEach((s) => closeStrip(s, false));
+        return;
+      }
       // Re-opening mid slide-out: settle it first, then open afresh.
       if (strip.classList.contains("is-closing")) hideStrip(strip);
       const open = strip.hidden;

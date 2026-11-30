@@ -25,5 +25,17 @@ export const usage: Record<string, UsageExample[]> = {
           caption: "Revenue by month, Q3.",
         }),
     },
+    {
+      title: "A device mockup that draws its own frame",
+      note: "`clip: false` keeps the media's own radius, outline and shadow — the default clip would cut them square.",
+      render: () =>
+        Figure({
+          clip: false,
+          size: "sm",
+          media:
+            html`<img class="phone-mockup" src="/media/app/home.png" alt="The app's home screen" width="390" height="844">`,
+          caption: "The home screen on a phone.",
+        }),
+    },
   ],
 };

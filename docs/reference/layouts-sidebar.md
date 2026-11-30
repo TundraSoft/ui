@@ -75,7 +75,10 @@ SidebarLayout({
     </nav>
   </header>
   <div class="layout__body">
-    <aside class="sidebar" id="nav">
+    <aside class="sidebar sidebar--has-close" id="nav">
+      <button type="button" class="sidebar__close btn btn--ghost btn--sm btn--icon sidebar__close--flow" data-toggle-close="#nav" aria-label="Close navigation">
+        <svg width="16" height="16" width="2" …>…</svg>
+      </button>
       <nav class="sidebar__nav" aria-label="Main">
         <ul class="menu__list">
           <li>
