@@ -8,7 +8,10 @@
  * present, each (debounced) keystroke swaps the server's CommandList
  * fragment into the list. Otherwise the rendered items are filtered
  * client-side — non-matches and empty groups hidden, count updated, the
- * first hit made active.
+ * first hit made active. The count and the "nothing matches" note are
+ * worded by the root's data-label-results-one, data-label-results-other
+ * and data-label-empty (Command({ labels })); the English here is for
+ * hand-written markup.
  */
 (() => {
   const OPTION = '[role="option"]:not(.command__empty)'; // the empty note is a disabled option
@@ -72,7 +75,12 @@
     });
 
     const count = root.querySelector(".command__count");
-    if (count) count.textContent = visible === 1 ? "1 result" : `${visible} results`;
+    if (count) {
+      const text = visible === 1
+        ? root.getAttribute("data-label-results-one") || "{n} result"
+        : root.getAttribute("data-label-results-other") || "{n} results";
+      count.textContent = text.replace("{n}", String(visible));
+    }
 
     let empty = list.querySelector(".command__empty");
     if (!empty) {
@@ -80,7 +88,7 @@
       empty.className = "command__empty";
       empty.setAttribute("role", "option");
       empty.setAttribute("aria-disabled", "true");
-      empty.textContent = "Nothing matches that.";
+      empty.textContent = root.getAttribute("data-label-empty") || "Nothing matches that.";
       list.append(empty);
     }
     empty.hidden = visible > 0;

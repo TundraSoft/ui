@@ -7,6 +7,11 @@ export type ContextMenuProps = {
   /** The items — a `Menu({ items })`, or any list of `.menu__link` links and buttons. */
   content: Html;
   /** Accessible name of the menu. */
+  ariaLabel?: string;
+  /**
+   * The old name of `ariaLabel`, which wins when both are set.
+   * @deprecated Use `ariaLabel`.
+   */
   label?: string;
   attrs?: Attrs;
 };
@@ -21,7 +26,7 @@ export type ContextMenuProps = {
  * without the script the browser's own context menu stays.
  */
 export function ContextMenu(props: ContextMenuProps): Html {
-  return html`<div${classAttrs("context-menu", mergeAttrs(props.attrs, { id: props.id, "aria-label": props.label }))}${
-    renderAttrs({ role: "menu", "data-context-menu-panel": "", hidden: "", tabindex: "-1" })
-  }>${props.content}</div>`;
+  return html`<div${
+    classAttrs("context-menu", mergeAttrs(props.attrs, { id: props.id, "aria-label": props.ariaLabel ?? props.label }))
+  }${renderAttrs({ role: "menu", "data-context-menu-panel": "", hidden: "", tabindex: "-1" })}>${props.content}</div>`;
 }

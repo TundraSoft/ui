@@ -2,6 +2,7 @@ import { type Html, html } from "@tundralibs/rapid/ui";
 import { type Attrs, classAttrs, mergeAttrs, renderAttrs } from "../../shared/attrs.ts";
 import { cx } from "../../shared/classnames.ts";
 import { Icon } from "../../shared/icons.ts";
+import { resolveLabels } from "../../shared/labels.ts";
 
 export type CalendarTone = "neutral" | "accent" | "success" | "warning" | "danger" | "info";
 
@@ -21,6 +22,51 @@ export type CalendarEvent = {
   tone?: CalendarTone;
   /** Shown before the title (`"09:30"`). */
   time?: string;
+};
+
+/** The words a `Calendar` prints of its own. */
+export type CalendarLabels = {
+  /** The chip beside today's number. @default "Today" */
+  today: string;
+  /** The button that unfolds a day's hidden events; `{n}` is how many. @default "+{n} more" */
+  more: string;
+  /** Accessible name of the previous-month link. @default "Previous month" */
+  prev: string;
+  /** Accessible name of the next-month link. @default "Next month" */
+  next: string;
+  /** The twelve month names, January first. @default "January" … "December" */
+  months: readonly string[];
+  /** The seven column headings, Monday first (`weekStart` reorders them). @default "Mon" … "Sun" */
+  weekdays: readonly string[];
+  /** The heading: `{month}` is a name from `months`, `{year}` the year. @default "{month} {year}" */
+  title: string;
+  /** Accessible name of a day number: `{day}`, `{month}` (a name from `months`), `{year}`. @default "{day} {month} {year}" */
+  day: string;
+};
+
+/** English defaults of {@link CalendarLabels}. */
+export const CALENDAR_LABELS: CalendarLabels = {
+  today: "Today",
+  more: "+{n} more",
+  prev: "Previous month",
+  next: "Next month",
+  months: [
+    "January",
+    "February",
+    "March",
+    "April",
+    "May",
+    "June",
+    "July",
+    "August",
+    "September",
+    "October",
+    "November",
+    "December",
+  ],
+  weekdays: ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"],
+  title: "{month} {year}",
+  day: "{day} {month} {year}",
 };
 
 export type CalendarProps = {
@@ -45,27 +91,15 @@ export type CalendarProps = {
   buildDayHref?: (iso: string) => string;
   /** Chips shown per day before the rest fold into "+N more". @default 3 */
   maxEvents?: number;
-  /** Wording; `{n}` in `more` stands for the number. */
-  labels?: { today?: string; more?: string; prev?: string; next?: string };
+  /** Built-in text, any subset replaced (see {@link CalendarLabels}); `{n}` in `more` stands for the number. */
+  labels?: Partial<CalendarLabels>;
   /** Extra attributes on the root; a `class` merges. */
   attrs?: Attrs;
 };
 
-const MONTHS = [
-  "January",
-  "February",
-  "March",
-  "April",
-  "May",
-  "June",
-  "July",
-  "August",
-  "September",
-  "October",
-  "November",
-  "December",
-];
-const DAYS = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"];
+/** `{key}` placeholders of a label replaced by their values. */
+const fill = (text: string, values: Record<string, string | number>) =>
+  text.replace(/\{(\w+)\}/g, (all, key) => (Object.hasOwn(values, key) ? String(values[key]) : all));
 
 /**
  * A month of events: a 7-column grid with a weekday header, leading and
@@ -79,7 +113,9 @@ const DAYS = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"];
  */
 export function Calendar(props: CalendarProps): Html {
   const { year, month } = props;
-  const labels = { today: "Today", more: "+{n} more", prev: "Previous month", next: "Next month", ...props.labels };
+  const labels = resolveLabels(CALENDAR_LABELS, props.labels);
+  const MONTHS = labels.months;
+  const DAYS = labels.weekdays;
   const maxEvents = props.maxEvents ?? 3;
   const mondayFirst = (props.weekStart ?? "monday") === "monday";
   const dayNames = mondayFirst ? DAYS : [DAYS[6], ...DAYS.slice(0, 6)];
@@ -146,7 +182,11 @@ export function Calendar(props: CalendarProps): Html {
     const shown = events.slice(0, maxEvents);
     const rest = events.slice(maxEvents);
     const dayNo = date.getUTCDate();
-    const dayLabel = `${dayNo} ${MONTHS[date.getUTCMonth()]} ${date.getUTCFullYear()}`;
+    const dayLabel = fill(labels.day, {
+      day: dayNo,
+      month: MONTHS[date.getUTCMonth()] ?? "",
+      year: date.getUTCFullYear(),
+    });
     const number = props.buildDayHref
       ? html`
         <a class="calendar__day-number" href="${props.buildDayHref(key)}" aria-label="${dayLabel}">${dayNo}</a>
@@ -167,8 +207,9 @@ export function Calendar(props: CalendarProps): Html {
           `}</div>
         <div class="calendar__events">${shown.map((e) => chip(e, false))}${rest.map((e) => chip(e, true))}${rest.length
           ? html`
-            <button type="button" class="calendar__more" data-calendar-more aria-expanded="false">${labels.more
-              .replace("{n}", String(rest.length))}</button>
+            <button type="button" class="calendar__more" data-calendar-more aria-expanded="false">${fill(labels.more, {
+              n: rest.length,
+            })}</button>
           `
           : ""}</div>
       </div>
@@ -187,7 +228,7 @@ export function Calendar(props: CalendarProps): Html {
   return html`
     <div ${classAttrs("calendar", mergeAttrs(props.attrs, { id: props.id }))} data-calendar>
       <div class="calendar__header">
-        <h2 class="calendar__title" id="${titleId}">${MONTHS[month]} ${String(year)}</h2>
+        <h2 class="calendar__title" id="${titleId}">${fill(labels.title, { month: MONTHS[month] ?? "", year })}</h2>
         <div class="calendar__actions">${navLink(prev, labels.prev, "chevronLeft")}${navLink(
           next,
           labels.next,

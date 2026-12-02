@@ -15,7 +15,10 @@
  * the first invalid field gets focus. Messages: data-msg-<rule> on the
  * control (Input({ messages })), else data-msg, else the browser's
  * localized text. A server-rendered error is left alone until the user
- * edits that field. Without JS: native validation, unchanged.
+ * edits that field. Without JS: native validation, unchanged. The one
+ * message with no browser text, a confirm field that differs, is the
+ * control's data-msg-match, else the form's data-label-mismatch
+ * (Form({ labels })), else English for hand-written markup.
  *
  * Composite controls: data-validate-skip keeps a part out of the checks
  * (one error slot has one owner — the TimePicker's minutes segment, a
@@ -80,7 +83,12 @@
     if (match) {
       const other = document.querySelector(match);
       const differs = other && control.value !== "" && control.value !== other.value;
-      control.setCustomValidity(differs ? control.getAttribute("data-msg-match") || "Does not match" : "");
+      control.setCustomValidity(
+        differs
+          ? control.getAttribute("data-msg-match") || control.form?.getAttribute("data-label-mismatch") ||
+            "Does not match"
+          : "",
+      );
     }
     const v = control.validity;
     if (v.valid) return "";

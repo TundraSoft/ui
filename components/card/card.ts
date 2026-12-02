@@ -1,6 +1,7 @@
 import { type Html, html } from "@tundralibs/rapid/ui";
 import { type Attrs, mergeAttrs, renderAttrs } from "../../shared/attrs.ts";
 import { cx } from "../../shared/classnames.ts";
+import { resolveLabels } from "../../shared/labels.ts";
 
 export type CardVariant = "outlined" | "elevated" | "flat" | "danger";
 export type CardOrientation = "vertical" | "horizontal";
@@ -32,6 +33,15 @@ export type CardFooterProps = {
   split?: boolean;
 };
 
+/** The words a `Card` prints of its own. */
+export type CardLabels = {
+  /** Screen-reader text of the full-card link of a card with `href` and no title. @default "View" */
+  view: string;
+};
+
+/** English defaults of {@link CardLabels}. */
+export const CARD_LABELS: CardLabels = { view: "View" };
+
 export type CardProps = CardHeaderProps & {
   id?: string;
   /** Forces the root element's tag; overrides the `href` stretched-link
@@ -54,6 +64,8 @@ export type CardProps = CardHeaderProps & {
   body?: string | Html;
   footer?: string | Html;
   footerSplit?: boolean;
+  /** Built-in text, any subset replaced (see {@link CardLabels}). */
+  labels?: Partial<CardLabels>;
   /** Escape hatch for rAPId's data-* wiring, aria-*, etc. */
   attrs?: Attrs;
 };
@@ -162,6 +174,7 @@ function renderRoot(
 }
 
 export function Card(props: CardProps): Html {
+  const l = resolveLabels(CARD_LABELS, props.labels);
   const tag: CardTag = props.as ?? "div";
   const useStretchLink = Boolean(props.href) && tag !== "a";
   const isInteractive = Boolean(props.href) || Boolean(props.interactive);
@@ -197,7 +210,7 @@ export function Card(props: CardProps): Html {
 
   const stretchFallback = useStretchLink && !props.title
     ? html`
-      <a class="card__stretch-link" href="${props.href}"><span class="sr-only">View</span></a>
+      <a class="card__stretch-link" href="${props.href}"><span class="sr-only">${l.view}</span></a>
     `
     : html`
     `;
