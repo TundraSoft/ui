@@ -74,11 +74,16 @@
 }
 
 /* As wide as its cell and no wider: `width: 0` keeps the native control's
-   own width out of the column's size (an avatar's column is the button). */
+   own width out of the column's size (an avatar's column is the button).
+   WebKit still sized an `auto` column by the control's intrinsic width
+   ("Choose File  no file selected", 276px), so an avatar field ran 47px
+   past a 390px phone; `contain: inline-size` gives it no intrinsic width
+   in any engine. */
 .js .file-input__input {
   align-self: stretch;
   width: 0;
   min-width: 100%;
+  contain: inline-size;
   height: 100%;
   opacity: 0;
   cursor: pointer;

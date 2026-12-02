@@ -1377,8 +1377,9 @@ colours emulated, `dir="rtl"` set on every component page, and A4 PDFs; what cam
 
 - **The browser statement** lives in README "Browsers" and Getting Started "Browsers": the floor (`BROWSER_TARGET`), a
   table of the newer features used and what a browser in the range without them loses (`:has()` in Firefox 108–120, the
-  Popover API, container queries, `grid-template-rows` animation, `@media (scripting)`, `color-mix()`/`svh`), and that
-  every suite runs in Chrome only. Keep the table in step with the floor and with any new `:has()` rule.
+  Popover API, container queries, `grid-template-rows` animation, `@media (scripting)`, `color-mix()`/`svh`), and what
+  is tested (Chrome, plus the WebKit/Firefox smoke suite below). Keep the table in step with the floor and with any new
+  `:has()` rule.
 - **Forced colours** (a Windows contrast theme) drop every background and shadow and force borders to one colour, so a
   state drawn with a fill alone disappeared: Switch (track and thumb gone), Segmented's checked option, a pressed Toggle
   or editor tool, Pagination's current page, the Pricing period, Carousel dots, Color picker presets, the avatar status
@@ -1417,6 +1418,40 @@ colours emulated, `dir="rtl"` set on every component page, and A4 PDFs; what cam
 - **Not taken** (the user's call): the focus that is invisible in both modes on the FAB, the Stat label link and the
   Breadcrumb's folded-menu links — not a forced-colours problem; the forced-colours check only fails what normal colours
   show and forced colours lose.
+
+**WebKit and Firefox smoke suite (2026-12-03, the user approved the download).** `examples/tests/test-engines.ts`
+(`deno task test:engines`, `ENGINES=webkit,firefox` by default) drives Playwright's builds (`playwright-core`, pinned
+**exactly** in the Deno import, the npm devDependency and the `engines:install` task — `test-templates.ts` fails when
+the three disagree, because the browser builds belong to one version): every page in `demo/pages.json` at 1280 and,
+except the frames, 390 — no page error, no console error, `.js` on `<html>`, no sideways overflow, the canvas changes in
+dark mode — then one pass through the behaviours most likely to differ between engines (Select, Combobox, the client
+date picker, Otp, Slider, Segmented, form validation, Modal + Escape, Dropdown search, Tabs, `<details>` rows, the
+Popover API tooltip, Toast, DataTable selection, the command palette, Popover, the html Editor's `execCommand`, every
+chart drawn, the theme toggle) and, in WebKit only (Firefox has no mobile emulation), a phone context with touch. It is
+not in `deno task test` (it needs `deno task engines:install`, ~250 MB); CI runs it as its own job, "Browser engines
+(webkit, firefox)", with `--with-deps`, and the required `Browser suites (deno)` summary waits for it. What it found on
+its first run in WebKit:
+
+- **A tap's click is a PointerEvent with `pointerType: "mouse"` in WebKit**, though its pointerdown and pointerup say
+  "touch" — so `uiPointer`, which trusted the click's own type first, called every tap a mouse click and a Select raised
+  the phone keyboard again (the section-1 Safari fix only covered a click with no pointerType). `uiPointer.type` now
+  answers from the pointerdown/up of the last second first, the click's own type only when no pointer went down.
+- **WebKit sized an `auto` grid column by a file input's intrinsic width** despite `width: 0; min-width: 100%` (the
+  avatar FileInput's column was 276px, the page 47px too wide at 390); `contain: inline-size` gives the control no
+  intrinsic width in any engine. Chrome's columns were unchanged.
+- WebKit reports "ResizeObserver loop completed with undelivered notifications" as a page error (Chrome does not surface
+  it): the demo site's frame scaler wrote the scale inside its observer callback; it now writes one frame later and only
+  on a change. A library observer that writes a size its own box depends on must do the same.
+
+Its first CI run (Linux): Firefox clean; WebKit (GTK, which focuses a button on press as Chrome does) showed **no
+tooltip on a first tap** — focusin showed the bubble before the click and the click's toggle hid it again. Chrome on a
+phone had the same bug; the catalogue's tap check had dispatched synthetic events with no focus. tooltip.js now toggles
+from the state the pointerdown found, and `reviewFixes()` taps for real (Puppeteer `tap()` with `hasTouch`). On CI the
+suite takes about 130 s in WebKit and 155 s in Firefox, plus the install.
+
+Playwright's Firefox does not start on macOS 27 ("Could not find profile folder", even run by hand with any profile
+path; WebKit is fine), so locally run `ENGINES=webkit`; Firefox is checked on CI's Linux runner. These are current
+engine releases, not the floor: the suite finds engine differences, the minifier's `BROWSER_TARGET` holds the floor.
 
 ## Layouts (`layouts/`, 2026-09-15)
 

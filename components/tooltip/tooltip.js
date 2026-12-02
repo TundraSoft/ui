@@ -89,6 +89,17 @@
     if (root && !root.contains(event.relatedTarget)) hide(root);
   });
 
+  // Whether the bubble was open when the pointer went down. Chrome, and
+  // WebKit on Linux, focus a button on press: focusin shows the bubble
+  // before the click, and a toggle read at click time hid it again, so a
+  // first tap showed nothing. The click toggles from the state the press
+  // found.
+  const openAtPress = new WeakMap();
+  document.addEventListener("pointerdown", (event) => {
+    const root = event.target.closest?.("[data-tooltip]");
+    if (root) openAtPress.set(root, !!bubbleOf(root)?.classList.contains("is-open"));
+  }, true);
+
   // Touch: no hover, so a tap on the trigger toggles the bubble.
   document.addEventListener("click", (event) => {
     const root = event.target.closest?.("[data-tooltip]");
@@ -101,8 +112,9 @@
     // a tap therefore never showed the bubble.)
     const pointer = globalThis.uiPointer ? globalThis.uiPointer.type(event) : event.pointerType;
     if (!pointer && !(event.sourceCapabilities?.firesTouchEvents)) return;
-    const bubble = bubbleOf(root);
-    if (bubble?.classList.contains("is-open")) hide(root);
+    const wasOpen = openAtPress.has(root) ? openAtPress.get(root) : !!bubbleOf(root)?.classList.contains("is-open");
+    openAtPress.delete(root);
+    if (wasOpen) hide(root);
     else show(root);
   });
 

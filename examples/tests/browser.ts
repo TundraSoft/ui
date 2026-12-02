@@ -25,7 +25,7 @@ export const HERMETIC: boolean = env.HERMETIC === "1" || env.HERMETIC === "true"
  * page gets a no-op `__name` before any script runs. Deno and Bun never
  * emit it; the shim is inert there.
  */
-const NAME_SHIM = "globalThis.__name = globalThis.__name || ((fn) => fn);";
+export const NAME_SHIM = "globalThis.__name = globalThis.__name || ((fn) => fn);";
 
 export async function launch(): Promise<Browser> {
   const args = ["--disable-gpu"];

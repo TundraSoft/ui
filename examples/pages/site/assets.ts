@@ -311,16 +311,25 @@ export const siteJs = `/* Demo site harness (examples/pages/site/assets.ts). */
   document.querySelectorAll(".site-preview iframe").forEach((f) => f.addEventListener("load", postToFrames));
   new MutationObserver(postToFrames).observe(root, { attributeFilter: ["data-theme", "data-density"] });
 
-  /* Frame previews wider than their column are scaled down to fit it. */
+  /* Frame previews wider than their column are scaled down to fit it. The
+     scale changes the box the observer watches, so the write waits a frame
+     and happens only on a change: written inside the callback, WebKit
+     reported "ResizeObserver loop completed with undelivered notifications"
+     as a page error on every layout page. */
   function fitPreviews() {
     document.querySelectorAll(".site-preview__frame").forEach((frame) => {
       const room = frame.parentElement.clientWidth - 2 * parseFloat(getComputedStyle(frame.parentElement).paddingInlineStart);
-      const scale = Math.min(1, room / frame.offsetWidth);
-      frame.style.setProperty("--preview-scale", String(scale));
-      frame.toggleAttribute("data-scaled", scale < 1);
+      const scale = String(Math.min(1, room / frame.offsetWidth));
+      if (frame.style.getPropertyValue("--preview-scale") === scale) return;
+      frame.style.setProperty("--preview-scale", scale);
+      frame.toggleAttribute("data-scaled", Number(scale) < 1);
     });
   }
-  const resize = new ResizeObserver(fitPreviews);
+  let fitting = 0;
+  const resize = new ResizeObserver(() => {
+    cancelAnimationFrame(fitting);
+    fitting = requestAnimationFrame(fitPreviews);
+  });
   document.querySelectorAll(".site-preview__scroll").forEach((el) => resize.observe(el));
   new MutationObserver(fitPreviews).observe(document.body, { subtree: true, attributeFilter: ["data-view"] });
 

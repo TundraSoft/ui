@@ -54,6 +54,7 @@
     "npm:esbuild@0.25.12": "0.25.12",
     "npm:mariadb@^3.5.5": "3.5.5",
     "npm:mongodb@^6.22.0": "6.22.0",
+    "npm:playwright-core@1.65.2": "1.65.2",
     "npm:postcss-import@16": "16.2.0_postcss@8.5.28",
     "npm:postcss-import@^16.1.0": "16.2.0_postcss@8.5.28",
     "npm:postcss-mixins@11": "11.0.3_postcss@8.5.28",
@@ -1127,6 +1128,10 @@
     "picomatch@4.0.7": {
       "integrity": "sha512-qcJu88Q2IWqJsDD529JKMdwGm/dvInW4HvQnRwiH9JtihJvzGOscDtHE3x1pBKeUOTysQ8kVmLnJ2kJu7yhcGA=="
     },
+    "playwright-core@1.65.2": {
+      "integrity": "sha512-aHu9F46Mx5ha9iiB+VLZMUUtex3PBw4am9MHptc0IXaJhz++6YXsH96eEyThwCwMkIUiB8TdZcwXqnb3xKDzmA==",
+      "bin": true
+    },
     "postcss-import@16.2.0_postcss@8.5.28": {
       "integrity": "sha512-0mQUGlSp87Zl70K58RNwQAN1WS9plFE6KWGui9nyK6ninduMyjW/Khaoy/BpBoFTBh7ndAvAKrSKVbwy6vd/BA==",
       "dependencies": [
@@ -1338,6 +1343,7 @@
       "jsr:@tundralibs/rapid@0.15",
       "npm:axe-core@4.10.2",
       "npm:esbuild@0.25.12",
+      "npm:playwright-core@1.65.2",
       "npm:postcss-import@^16.1.0",
       "npm:postcss-mixins@11",
       "npm:postcss-nesting@13",
@@ -1350,6 +1356,7 @@
         "npm:@jsr/tundralibs__rapid@0.15",
         "npm:axe-core@4.10.2",
         "npm:esbuild@0.25.12",
+        "npm:playwright-core@1.65.2",
         "npm:postcss-import@^16.1.0",
         "npm:postcss-mixins@11",
         "npm:postcss-nesting@13",

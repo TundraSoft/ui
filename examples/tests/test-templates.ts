@@ -3180,6 +3180,28 @@ if (await pathExists("dist/ui.js") && await pathExists("dist/ui.css")) {
     );
   }
 
+  // Playwright's browser builds belong to one playwright-core version: the
+  // Deno import, the npm devDependency and the Deno install task must name
+  // the same one, or `engines:install` fetches builds the suite cannot drive.
+  {
+    const denoJson = JSON.parse(await readTextFile("deno.json")) as {
+      imports: Record<string, string>;
+      tasks: Record<string, string>;
+    };
+    const pkg = JSON.parse(await readTextFile("package.json")) as { devDependencies: Record<string, string> };
+    const pins = [
+      denoJson.imports["playwright-core"]?.replace(/^npm:playwright-core@/, ""),
+      pkg.devDependencies["playwright-core"],
+      denoJson.tasks["engines:install"]?.match(/npm:playwright-core@([^\s]+)/)?.[1],
+    ];
+    check(
+      pins.every((pin) => pin && /^\d+\.\d+\.\d+$/.test(pin) && pin === pins[0]),
+      `playwright-core is pinned to one exact version everywhere (import, devDependency, engines:install: ${
+        pins.join(", ")
+      })`,
+    );
+  }
+
   // One script that throws while it starts must not stop the scripts after it.
   const errors: unknown[][] = [];
   const ran: string[] = [];
