@@ -19,7 +19,7 @@
  */
 import { ensureDir, readDir, readTextFile, realPath, writeFile, writeTextFile } from "@tundralibs/compat/file";
 import { exit, getEnv } from "@tundralibs/compat/runtime";
-import type { Page } from "puppeteer-core";
+import type { KeyInput, Page } from "puppeteer-core";
 import { catalogue, catalogueGroups } from "../shared/catalogue.ts";
 import { applyRowOp, rowOpFrom, rowsFrom } from "../../shared/compose.ts";
 import { iconNames } from "../../shared/icons.ts";
@@ -2443,6 +2443,883 @@ async function auditAsks(group: string): Promise<void> {
 }
 
 /**
+ * Navbar dropdowns and the mega panel (disclosure navigation: pointer,
+ * keyboard, hover, the phone menu, scripting off) and Tabs vertical /
+ * pills / disabled (arrow keys in both orientations, the indicator against
+ * the selected tab's box, a strip that scrolls itself and never the page).
+ * 2026-12-02. Every block opens a page of its own.
+ */
+async function navTabs(group: string): Promise<void> {
+  type Options = { width?: number; height?: number; js?: boolean; hash?: string };
+  const open = async (name: string, o: Options = {}) => {
+    const p = await browser.newPage();
+    await p.emulateMediaFeatures([{ name: "prefers-color-scheme", value: "light" }]);
+    await p.setViewport({ width: o.width ?? 1280, height: o.height ?? 900 });
+    if (o.js === false) await p.setJavaScriptEnabled(false);
+    else p.on("pageerror", (e) => fail(`${fileOf(name)} (nav/tabs): pageerror: ${e}`));
+    await p.goto(`file://${root}/${fileOf(name)}${o.hash ?? ""}`, { waitUntil: "networkidle0", timeout: 30000 });
+    return p;
+  };
+  /** Where a real pointer would land: the element's centre, first brought to the middle of the viewport. */
+  const centre = async (p: Page, selector: string) => {
+    const at = await p.$eval(selector, (el) => {
+      el.scrollIntoView({ block: "center", inline: "nearest", behavior: "instant" });
+      const r = el.getBoundingClientRect();
+      const x = r.left + r.width / 2;
+      const y = r.top + r.height / 2;
+      const hit = document.elementFromPoint(x, y);
+      return { x, y, clear: !!hit && (el === hit || el.contains(hit)) };
+    });
+    if (!at.clear) fail(`${p.url().split("/").pop()}: ${selector} is covered where a pointer would press it`);
+    return at;
+  };
+  /** A press where a person would press, not a synthetic click on the node. */
+  const click = async (p: Page, selector: string) => {
+    const at = await centre(p, selector);
+    await p.mouse.click(at.x, at.y);
+  };
+  const near = (a: number, b: number, by = 1.5) => Math.abs(a - b) <= by;
+
+  if (group === "navigation") {
+    /** A trigger (by the id of the panel it controls) and that panel. */
+    const state = (p: Page, panelId: string) =>
+      p.evaluate((panelId) => {
+        const panel = document.getElementById(panelId)!;
+        const trigger = document.querySelector<HTMLElement>(`[aria-controls="${panelId}"]`)!;
+        const style = getComputedStyle(panel);
+        const r = panel.getBoundingClientRect();
+        const t = trigger.getBoundingClientRect();
+        return {
+          expanded: trigger.getAttribute("aria-expanded"),
+          shown: style.display !== "none" && r.height > 0,
+          position: style.position,
+          left: r.left,
+          right: r.right,
+          top: r.top,
+          bottom: r.bottom,
+          triggerBottom: t.bottom,
+          focus: document.activeElement === trigger,
+          chevron: getComputedStyle(trigger.querySelector(".navbar__chevron")!).transform,
+          overflow: document.documentElement.scrollWidth - innerWidth,
+          vw: innerWidth,
+          vh: innerHeight,
+        };
+      }, panelId);
+    /** The label of whatever has focus (a panel link's label, without its description). */
+    const focusText = (p: Page) =>
+      p.evaluate(() => {
+        const el = document.activeElement;
+        return (el?.querySelector(".navbar__sublink-label") ?? el)?.textContent?.trim() ?? "";
+      });
+
+    /* ---- pointer: click opens and closes, one at a time, outside closes */
+    const nav = await open("navbar");
+    const products = "cat-nav-dd-nav-panel-0";
+    const docs = "cat-nav-dd-nav-panel-1";
+    const company = "cat-nav-dd-nav-panel-2";
+    const resting = await state(nav, products);
+    check(
+      !resting.shown && resting.expanded === "false" && resting.chevron === "none",
+      `navigation: a navbar panel is open before anyone asked (${JSON.stringify(resting)})`,
+    );
+    await click(nav, `[aria-controls="${products}"]`);
+    await pause(400);
+    let opened = await state(nav, products);
+    check(
+      opened.shown && opened.expanded === "true" && opened.position === "absolute" &&
+        opened.top >= opened.triggerBottom - 1 && opened.left >= 0 && opened.right <= opened.vw &&
+        opened.bottom <= opened.vh && opened.chevron !== "none",
+      `navigation: a click does not open the dropdown under its button, inside the viewport (${
+        JSON.stringify(opened)
+      })`,
+    );
+    await click(nav, `[aria-controls="${company}"]`);
+    await pause(400);
+    check(
+      !(await state(nav, products)).shown && (await state(nav, company)).shown,
+      "navigation: opening one navbar panel leaves another open",
+    );
+    await click(nav, `[aria-controls="${company}"]`);
+    await pause(400);
+    check(!(await state(nav, company)).shown, "navigation: a second click on the button does not close its panel");
+    await click(nav, `[aria-controls="${products}"]`);
+    await pause(400);
+    await click(nav, "h1");
+    await pause(400);
+    check(!(await state(nav, products)).shown, "navigation: a press outside the navbar leaves the panel open");
+
+    // The parent that is also a link: a real link, and a named button beside it.
+    const split = await nav.$eval(`[aria-controls="${docs}"]`, (button) => {
+      const link = button.previousElementSibling as HTMLAnchorElement;
+      return {
+        link: link.tagName === "A" && link.hasAttribute("href") && link.textContent?.trim(),
+        button: button.tagName,
+        name: button.getAttribute("aria-label"),
+        shown: getComputedStyle(button).display !== "none",
+        size: Math.min(button.getBoundingClientRect().width, button.getBoundingClientRect().height),
+      };
+    });
+    check(
+      split.link === "Docs" && split.button === "BUTTON" && split.name === "Docs submenu" && split.shown &&
+        split.size >= 24,
+      `navigation: a parent with href is not a link plus a 24px disclosure button (${JSON.stringify(split)})`,
+    );
+    await click(nav, `[aria-controls="${docs}"]`);
+    await pause(400);
+    check((await state(nav, docs)).shown, "navigation: the disclosure button beside a parent link opens nothing");
+    // Picking a link in a panel closes it (the page may stay: a fragment, a swap).
+    await click(nav, `#${docs} a[href]`);
+    await pause(400);
+    check(!(await state(nav, docs)).shown, "navigation: picking a link leaves its panel open");
+
+    // The active child marks its parent as the current section.
+    const colours = await nav.evaluate((ids) => {
+      const colour = (el: Element | null) => (el ? getComputedStyle(el).color : "");
+      return {
+        current: colour(document.querySelector(`[aria-controls="${ids[0]}"]`)),
+        other: colour(document.querySelector(`[aria-controls="${ids[1]}"]`)),
+        active: colour(document.querySelector("#cat-nav-1 .navbar__link--active")),
+        child: document.querySelector(`#${ids[0]} [aria-current="page"] .navbar__sublink-label`)?.textContent?.trim(),
+      };
+    }, [products, company]);
+    check(
+      colours.current === colours.active && colours.current !== colours.other && colours.child === "Link pages",
+      `navigation: an active child does not mark its parent current (${JSON.stringify(colours)})`,
+    );
+
+    /* ---- keyboard: Enter / Space, Tab through the links, Escape */
+    await nav.focus(`[aria-controls="${products}"]`);
+    await nav.keyboard.press("Enter");
+    await pause(400);
+    opened = await state(nav, products);
+    check(opened.shown && opened.focus, `navigation: Enter on the button does not open (${JSON.stringify(opened)})`);
+    const walked: string[] = [];
+    for (let i = 0; i < 3; i++) {
+      await nav.keyboard.press("Tab");
+      walked.push(await focusText(nav));
+    }
+    check(
+      walked.join() === "Analytics,Link pages,API" && (await state(nav, products)).shown,
+      `navigation: Tab does not walk the panel's links in order (${walked})`,
+    );
+    await nav.keyboard.press("Tab");
+    await pause(400);
+    const left = { focus: await focusText(nav), panel: await state(nav, products) };
+    check(
+      left.focus === "Docs" && !left.panel.shown && left.panel.expanded === "false",
+      `navigation: focus leaving the item does not close its panel (${JSON.stringify(left)})`,
+    );
+    // Space opens too; ↓ moves into the panel, ↓ ↑ Home End walk it.
+    await nav.focus(`[aria-controls="${products}"]`);
+    await nav.keyboard.press("Space");
+    await pause(400);
+    const arrows: string[] = [];
+    for (const key of ["ArrowDown", "ArrowDown", "End", "ArrowUp", "Home"] as KeyInput[]) {
+      await nav.keyboard.press(key);
+      arrows.push(await focusText(nav));
+    }
+    check(
+      arrows.join() === "Analytics,Link pages,API,Link pages,Analytics",
+      `navigation: arrow keys in an open panel (${arrows})`,
+    );
+    // Escape closes, returns focus to the button, and claims the key only then.
+    await nav.evaluate(() => {
+      const w = window as unknown as { escapes: boolean[] };
+      w.escapes = [];
+      document.addEventListener("keydown", (e) => {
+        if (e.key === "Escape") setTimeout(() => w.escapes.push(e.defaultPrevented));
+      }, true);
+    });
+    await nav.keyboard.press("Escape");
+    await pause(400);
+    const escaped = await state(nav, products);
+    await nav.keyboard.press("Escape");
+    await pause(100);
+    const claims = await nav.evaluate(() => (window as unknown as { escapes: boolean[] }).escapes);
+    check(
+      !escaped.shown && escaped.focus && claims.join() === "true,false",
+      `navigation: Escape must close, return focus and claim the key only when it closed something (${
+        JSON.stringify({ shown: escaped.shown, focus: escaped.focus, claims })
+      })`,
+    );
+
+    /* ---- a panel wider than the room beside it is shifted into the viewport */
+    await nav.$eval(
+      "#cat-nav-dd",
+      (bar) => (bar as HTMLElement).style.setProperty("--navbar-panel-min-width", "70rem"),
+    );
+    await click(nav, `[aria-controls="${company}"]`);
+    await pause(400);
+    const wide = await state(nav, company);
+    check(
+      wide.shown && wide.right - wide.left > 1000 && wide.left >= 0 && wide.right <= wide.vw && wide.overflow <= 0,
+      `navigation: a wide navbar panel leaves the viewport (${JSON.stringify(wide)})`,
+    );
+    await nav.keyboard.press("Escape");
+    await nav.$eval("#cat-nav-dd", (bar) => (bar as HTMLElement).style.removeProperty("--navbar-panel-min-width"));
+    await pause(400);
+
+    /* ---- hover: an option, with intent and grace, and a click pins */
+    const hoverPanel = "cat-nav-hover-nav-panel-0";
+    const overPlain = await centre(nav, `[aria-controls="${products}"]`);
+    await nav.mouse.move(overPlain.x, overPlain.y);
+    await pause(500);
+    check(!(await state(nav, products)).shown, "navigation: a navbar without `hover` opens under a resting mouse");
+    // Off the bar altogether: the bottom corner of the viewport, over the site's sidebar.
+    const away = () => nav.mouse.move(8, 880);
+    let over = await centre(nav, `[aria-controls="${hoverPanel}"]`);
+    await nav.mouse.move(over.x - 3, over.y);
+    await nav.mouse.move(over.x, over.y);
+    await pause(40);
+    const tooSoon = (await state(nav, hoverPanel)).shown;
+    await pause(500);
+    const hovered = await state(nav, hoverPanel);
+    await away();
+    await pause(120);
+    const grace = (await state(nav, hoverPanel)).shown;
+    await pause(600);
+    const gone = await state(nav, hoverPanel);
+    check(
+      !tooSoon && hovered.shown && hovered.expanded === "true" && grace && !gone.shown,
+      `navigation: hover must open after a short rest and close shortly after leaving (${
+        JSON.stringify({ tooSoon, hovered: hovered.shown, grace, gone: gone.shown })
+      })`,
+    );
+    // A click right after the hover-open keeps the panel (and pins it).
+    over = await centre(nav, `[aria-controls="${hoverPanel}"]`);
+    await nav.mouse.move(over.x - 3, over.y);
+    await nav.mouse.move(over.x, over.y);
+    await pause(250);
+    await nav.mouse.click(over.x, over.y);
+    await pause(150);
+    const pinned = (await state(nav, hoverPanel)).shown;
+    await away();
+    await pause(600);
+    const stillPinned = (await state(nav, hoverPanel)).shown;
+    await nav.keyboard.press("Escape");
+    await pause(400);
+    check(
+      pinned && stillPinned && !(await state(nav, hoverPanel)).shown,
+      `navigation: a click after a hover-open must keep and pin the panel (${JSON.stringify({ pinned, stillPinned })})`,
+    );
+    // The reworded labels reach the markup.
+    const worded = await nav.$eval("#cat-nav-hover", (bar) => ({
+      toggle: bar.querySelector(".navbar__toggle")?.getAttribute("aria-label"),
+      submenu: bar.querySelector(".navbar__disclosure")?.getAttribute("aria-label"),
+    }));
+    check(
+      worded.toggle === "Menu" && worded.submenu === "More in Docs",
+      `navigation: Navbar labels (${JSON.stringify(worded)})`,
+    );
+
+    /* ---- right to left: the panel hangs from the button's right edge */
+    await click(nav, '[aria-controls="cat-nav-rtl-nav-panel-0"]');
+    await pause(400);
+    const rtl = await nav.evaluate(() => {
+      const panel = document.getElementById("cat-nav-rtl-nav-panel-0")!.getBoundingClientRect();
+      const item = document.querySelector('[aria-controls="cat-nav-rtl-nav-panel-0"]')!.getBoundingClientRect();
+      return { panelRight: panel.right, itemRight: item.right, left: panel.left, width: panel.width };
+    });
+    check(
+      near(rtl.panelRight, rtl.itemRight) && rtl.left >= 0 && rtl.width > 0,
+      `navigation: a right-to-left navbar panel does not hang from the inline start (${JSON.stringify(rtl)})`,
+    );
+    await nav.close();
+
+    /* ---- the mega panel: as wide as the bar, inside the viewport */
+    for (const width of [1280, 768]) {
+      const mega = await open("navbar", { width, height: 620 });
+      await click(mega, '[aria-controls="cat-nav-mega-nav-panel-0"]');
+      await pause(400);
+      const box = await mega.evaluate(() => {
+        const panel = document.getElementById("cat-nav-mega-nav-panel-0")!;
+        const bar = document.getElementById("cat-nav-mega")!;
+        const r = panel.getBoundingClientRect();
+        const b = bar.getBoundingClientRect();
+        const pad = parseFloat(getComputedStyle(bar).paddingLeft);
+        const columns = [...panel.querySelectorAll(".navbar__mega-column")].map((c) => c.getBoundingClientRect());
+        const featured = panel.querySelector(".navbar__mega-featured")!.getBoundingClientRect();
+        return {
+          shown: getComputedStyle(panel).display !== "none",
+          left: r.left,
+          right: r.right,
+          top: r.top,
+          bottom: r.bottom,
+          barLeft: b.left + pad,
+          barRight: b.right - pad,
+          barBottom: b.bottom,
+          vw: innerWidth,
+          vh: innerHeight,
+          scrolls: panel.scrollHeight > panel.clientHeight,
+          columns: columns.length,
+          sameRow: columns.every((c) => Math.abs(c.top - columns[0].top) < 1),
+          spread: columns.every((c, i) => i === 0 || c.left > columns[i - 1].right - 1),
+          featuredBeside: featured.left >= columns[columns.length - 1].right - 1 &&
+            Math.abs(featured.top - columns[0].top) < 40,
+          featuredBelow: featured.top >= Math.max(...columns.map((c) => c.bottom)) - 1,
+          overflow: document.documentElement.scrollWidth - innerWidth,
+        };
+      });
+      check(
+        box.shown && near(box.left, box.barLeft) && near(box.right, box.barRight) && near(box.top, box.barBottom, 2) &&
+          box.left >= 0 && box.right <= box.vw && box.bottom <= box.vh && box.overflow <= 0,
+        `navigation@${width}: the mega panel does not span the bar inside the viewport (${JSON.stringify(box)})`,
+      );
+      check(
+        box.columns === 3 && box.sameRow && box.spread && (width >= 992 ? box.featuredBeside : box.featuredBelow),
+        `navigation@${width}: mega columns / featured slot layout (${JSON.stringify(box)})`,
+      );
+      // 620px of viewport is less than the panel needs under a bar in the
+      // middle of the screen: it is capped to the room and scrolls inside.
+      check(box.scrolls, `navigation@${width}: a mega panel taller than the room below is not capped (${box.bottom})`);
+      // The custom-markup mega panel spans the bar too.
+      await mega.keyboard.press("Escape");
+      await pause(400);
+      await click(mega, '[aria-controls="cat-nav-mega-html-nav-panel-0"]');
+      await pause(400);
+      const own = await mega.evaluate(() => {
+        const r = document.getElementById("cat-nav-mega-html-nav-panel-0")!.getBoundingClientRect();
+        const bar = document.getElementById("cat-nav-mega-html")!;
+        const b = bar.getBoundingClientRect();
+        const pad = parseFloat(getComputedStyle(bar).paddingLeft);
+        return { left: r.left, right: r.right, barLeft: b.left + pad, barRight: b.right - pad, height: r.height };
+      });
+      check(
+        near(own.left, own.barLeft) && near(own.right, own.barRight) && own.height > 0,
+        `navigation@${width}: a mega panel of custom markup (${JSON.stringify(own)})`,
+      );
+      await mega.close();
+    }
+
+    /* ---- the phone menu: panels are collapsible sections in flow */
+    const phone = await open("navbar", { width: 375, height: 800 });
+    await click(phone, "#cat-nav-dd .navbar__toggle");
+    await pause(400);
+    await click(phone, `[aria-controls="${products}"]`);
+    await pause(400);
+    const section = await phone.evaluate((ids) => {
+      const panel = document.getElementById(ids[0])!;
+      const menu = document.getElementById("cat-nav-dd-nav")!;
+      const r = panel.getBoundingClientRect();
+      const m = menu.getBoundingClientRect();
+      const next = document.querySelector(`[aria-controls="${ids[1]}"]`)!.getBoundingClientRect();
+      const trigger = document.querySelector(`[aria-controls="${ids[0]}"]`)!.getBoundingClientRect();
+      return {
+        position: getComputedStyle(panel).position,
+        shown: r.height > 0,
+        inMenu: menu.contains(panel) && r.left >= m.left - 1 && r.right <= m.right + 1,
+        under: r.top >= trigger.bottom - 1,
+        pushes: next.top >= r.bottom - 1,
+        row: trigger.width,
+        menu: m.width,
+        overflow: document.documentElement.scrollWidth - innerWidth,
+      };
+    }, [products, docs]);
+    check(
+      section.position === "static" && section.shown && section.inMenu && section.under && section.pushes &&
+        section.row > section.menu * 0.8 && section.overflow <= 0,
+      `navigation@375: a dropdown is not an in-flow section of the phone menu (${JSON.stringify(section)})`,
+    );
+    // Sections are independent: a second one opens beside the first, and a
+    // press elsewhere closes neither.
+    await click(phone, `[aria-controls="${company}"]`);
+    await pause(400);
+    await click(phone, "#cat-nav-dd .navbar__brand");
+    await pause(400);
+    const both = [(await state(phone, products)).shown, (await state(phone, company)).shown];
+    await phone.focus(`#${company} a[href]`);
+    await phone.keyboard.press("Escape");
+    await pause(400);
+    const afterEscape = await state(phone, company);
+    check(
+      both.join() === "true,true" && !afterEscape.shown && afterEscape.focus && (await state(phone, products)).shown,
+      `navigation@375: phone-menu sections (${
+        JSON.stringify({ both, company: afterEscape.shown, focus: afterEscape.focus })
+      })`,
+    );
+    await click(phone, `[aria-controls="${products}"]`);
+    await click(phone, "#cat-nav-dd .navbar__toggle");
+    await pause(400);
+    // The mega panel in the phone menu: its columns stack, nothing overflows.
+    await click(phone, "#cat-nav-mega .navbar__toggle");
+    await pause(400);
+    await click(phone, '[aria-controls="cat-nav-mega-nav-panel-0"]');
+    await pause(400);
+    const stacked = await phone.evaluate(() => {
+      const panel = document.getElementById("cat-nav-mega-nav-panel-0")!;
+      const columns = [...panel.querySelectorAll(".navbar__mega-column")].map((c) => c.getBoundingClientRect());
+      return {
+        position: getComputedStyle(panel).position,
+        stacked: columns.every((c, i) =>
+          i === 0 || (c.top >= columns[i - 1].bottom - 1 && Math.abs(c.left - columns[0].left) < 1.5)
+        ),
+        overflow: document.documentElement.scrollWidth - innerWidth,
+        menuScrolls: getComputedStyle(document.getElementById("cat-nav-mega-nav")!).overflowY,
+      };
+    });
+    check(
+      stacked.position === "static" && stacked.stacked && stacked.overflow <= 0 && stacked.menuScrolls === "auto",
+      `navigation@375: the mega panel in the phone menu (${JSON.stringify(stacked)})`,
+    );
+    await phone.close();
+
+    /* ---- scripting off: every panel sits in flow, every link reachable */
+    // At 1280 on the catalogue page. At 375 on a page holding only the bars:
+    // the demo site's own sidebar cannot fold into a drawer without script,
+    // and what it leaves of a phone's width is no test of a navbar.
+    const { render } = await import("@tundralibs/rapid/ui");
+    const bars = entries.find((e) => e.name === "navbar")!.cases.filter((k) => /cat-nav-(dd|mega)\)/.test(k.label));
+    check(bars.length === 2, `navigation: the dropdown and mega cases were not found (${bars.length})`);
+    for (const width of [1280, 375]) {
+      const plain = await open("navbar", { width, js: false });
+      if (width === 375) {
+        // document.write keeps the page's URL, so the relative stylesheet link resolves as it does in the page.
+        await plain.setContent(
+          `<!doctype html><html lang="en"><head><meta charset="utf-8">
+          <meta name="viewport" content="width=device-width, initial-scale=1">
+          <link rel="stylesheet" href="../../dist/ui.css"></head>
+          <body>${bars.map((k) => render(k.html)).join("")}</body></html>`,
+          { waitUntil: "load" },
+        );
+      }
+      const flow = await plain.evaluate(() => {
+        const panels = [...document.querySelectorAll<HTMLElement>("[data-navbar-panel]")];
+        const links = [...document.querySelectorAll<HTMLElement>("[data-navbar-panel] a[href]")];
+        const first = links[0];
+        first.scrollIntoView({ block: "center" });
+        const r = first.getBoundingClientRect();
+        const hit = document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2);
+        return {
+          panels: panels.length,
+          open: panels.filter((p) => {
+            const s = getComputedStyle(p);
+            return s.display === "block" && s.position === "static" && p.getBoundingClientRect().height > 0;
+          }).length,
+          links: links.length,
+          visible: links.filter((a) => a.getBoundingClientRect().height > 0).length,
+          reachable: !!hit && (hit === first || first.contains(hit)),
+          disclosures: [...document.querySelectorAll(".navbar__disclosure")].filter((b) =>
+            getComputedStyle(b).display !== "none"
+          ).length,
+          // The links are part of the page, not a layer over what follows the bar.
+          menus: [...document.querySelectorAll("[data-navbar] .navbar__nav")].map((n) => getComputedStyle(n).position)
+            .join(),
+          styled: getComputedStyle(document.querySelector(".navbar")!).display,
+          overflow: document.documentElement.scrollWidth - innerWidth,
+        };
+      });
+      check(
+        flow.panels > 0 && flow.open === flow.panels && flow.visible === flow.links && flow.reachable &&
+          flow.disclosures === 0 && flow.overflow <= 0 && flow.styled === "flex" && !/absolute|fixed/.test(flow.menus),
+        `navigation@${width}: with scripting off the navbar's panels are not all in flow and reachable (${
+          JSON.stringify(flow)
+        })`,
+      );
+      await plain.close();
+    }
+
+    // Scripting on, the bundle not there yet (every page load, until the
+    // deferred script runs): the panels stay shut and the bar stays a bar. A
+    // fallback hung off `html:not(.js)` would flash them all open here.
+    const early = await browser.newPage();
+    await early.setViewport({ width: 1280, height: 900 });
+    await early.setRequestInterception(true);
+    early.on("request", (request) => (/\/dist\/ui\.js/.test(request.url()) ? request.abort() : request.continue()));
+    await early.goto(`file://${root}/${fileOf("navbar")}`, { waitUntil: "load", timeout: 30000 });
+    const unscripted = await early.evaluate(() => ({
+      js: document.documentElement.classList.contains("js"),
+      panels: document.querySelectorAll("[data-navbar-panel]").length,
+      open: [...document.querySelectorAll("[data-navbar-panel]")].filter((p) => getComputedStyle(p).display !== "none")
+        .length,
+      bar: getComputedStyle(document.getElementById("cat-nav-dd")!).position,
+    }));
+    check(
+      !unscripted.js && unscripted.panels > 0 && unscripted.open === 0 && unscripted.bar === "sticky",
+      `navigation: navbar panels show before the script has loaded (${JSON.stringify(unscripted)})`,
+    );
+    await early.close();
+  }
+
+  if (group === "cards") {
+    type Box = { left: number; top: number; width: number; height: number };
+    type Mark = {
+      drawn: boolean;
+      mark: Box;
+      tab: Box;
+      list: { left: number; right: number; top: number; bottom: number };
+      id: string;
+    };
+    /**
+     * The indicator (the list's ::after) or the pill thumb (::before) as it
+     * is painted, in viewport coordinates, beside the selected tab's box.
+     */
+    const marker = (p: Page, rootId: string, pseudo: "::after" | "::before"): Promise<Mark> =>
+      p.$eval(`#${rootId} > .tabs__list`, (el, pseudo) => {
+        const list = el as HTMLElement;
+        const tab = list.querySelector<HTMLElement>(':scope > [aria-selected="true"], :scope > [aria-current="page"]')!;
+        const style = getComputedStyle(list, pseudo);
+        const matrix = new DOMMatrixReadOnly(style.transform === "none" ? undefined : style.transform);
+        const l = list.getBoundingClientRect();
+        const t = tab.getBoundingClientRect();
+        return {
+          drawn: style.content !== "none" && style.display !== "none",
+          mark: {
+            left: l.left + list.clientLeft + parseFloat(style.left) + matrix.e - list.scrollLeft,
+            top: l.top + list.clientTop + parseFloat(style.top) + matrix.f - list.scrollTop,
+            width: parseFloat(style.width),
+            height: parseFloat(style.height),
+          },
+          tab: { left: t.left, top: t.top, width: t.width, height: t.height },
+          list: { left: l.left, right: l.right, top: l.top, bottom: l.bottom },
+          id: tab.id,
+        };
+      }, pseudo);
+    const selected = (p: Page, rootId: string) =>
+      p.$eval(`#${rootId}`, (rootEl) => {
+        const tab = rootEl.querySelector(':scope > .tabs__list > [aria-selected="true"]');
+        const panels = [...rootEl.querySelectorAll<HTMLElement>(":scope > .tabs__panel")].filter((x) => !x.hidden);
+        return {
+          tab: tab?.id ?? "",
+          panel: panels.map((x) => x.id).join(),
+          focus: document.activeElement?.id ?? "",
+          tabindex: [...rootEl.querySelectorAll(':scope > .tabs__list > [tabindex="0"]')].map((x) => x.id).join(),
+        };
+      });
+    const press = async (p: Page, keys: KeyInput[], rootId: string) => {
+      const seen: string[] = [];
+      for (const key of keys) {
+        await p.keyboard.press(key);
+        seen.push((await selected(p, rootId)).tab.replace(/^tab-\w+?-/, ""));
+      }
+      return seen.join();
+    };
+    const focusTab = (p: Page, id: string) =>
+      p.$eval(`#${id}`, (el) => (el as HTMLElement).focus({ preventScroll: true }));
+
+    const tabs = await open("tabs");
+    await pause(400);
+
+    /* ---- vertical: the list beside the panels, ↑ ↓, the bar on the end edge */
+    const beside = await tabs.$eval("#cat-tabs-v", (rootEl) => {
+      const list = rootEl.querySelector(".tabs__list")!;
+      const panel = rootEl.querySelector<HTMLElement>(".tabs__panel:not([hidden])")!;
+      return {
+        orientation: list.getAttribute("aria-orientation"),
+        name: list.getAttribute("aria-label"),
+        listRight: list.getBoundingClientRect().right,
+        panelLeft: panel.getBoundingClientRect().left,
+        sameTop: Math.abs(list.getBoundingClientRect().top - panel.getBoundingClientRect().top) < 2,
+      };
+    });
+    check(
+      beside.orientation === "vertical" && beside.name === "Workspace settings" &&
+        beside.listRight <= beside.panelLeft && beside.sameTop,
+      `cards: a vertical tab list is not beside its panel (${JSON.stringify(beside)})`,
+    );
+    const railAligned = (m: Mark, edge: "right" | "left") =>
+      m.drawn && near(m.mark.top, m.tab.top) && near(m.mark.height, m.tab.height) && m.mark.width <= 3 &&
+      (edge === "right" ? near(m.mark.left + m.mark.width, m.list.right) : near(m.mark.left, m.list.left));
+    let mark = await marker(tabs, "cat-tabs-v", "::after");
+    check(
+      mark.id === "tab-v-billing" && railAligned(mark, "right"),
+      `cards: the vertical indicator is not on the list's end edge beside the selected tab (${JSON.stringify(mark)})`,
+    );
+    await focusTab(tabs, "tab-v-billing");
+    const vertical = await press(tabs, [
+      "ArrowDown",
+      "ArrowDown",
+      "ArrowDown",
+      "ArrowUp",
+      "ArrowRight",
+      "ArrowLeft",
+      "Home",
+      "ArrowUp",
+      "End",
+      "Home",
+    ], "cat-tabs-v");
+    check(
+      vertical === "team,audit,general,audit,audit,audit,general,audit,audit,general",
+      `cards: arrow keys in a vertical tab list (${vertical})`,
+    );
+    await tabs.keyboard.press("ArrowDown");
+    await pause(450);
+    const moved = await selected(tabs, "cat-tabs-v");
+    mark = await marker(tabs, "cat-tabs-v", "::after");
+    check(
+      moved.tab === "tab-v-billing" && moved.panel === "panel-v-billing" && moved.focus === "tab-v-billing" &&
+        moved.tabindex === "tab-v-billing" && railAligned(mark, "right"),
+      `cards: ↓ in a vertical list must select, show, focus and move the indicator (${
+        JSON.stringify({ moved, mark })
+      })`,
+    );
+
+    /* ---- horizontal (the default): ← →, and the bar under the tab */
+    await focusTab(tabs, "tab-a");
+    const horizontal = {
+      seen: await press(
+        tabs,
+        ["ArrowRight", "ArrowDown", "ArrowUp", "ArrowRight", "ArrowRight", "ArrowLeft"],
+        "cat-tabs-1",
+      ),
+      orientation: await tabs.$eval("#cat-tabs-1 > .tabs__list", (list) => list.hasAttribute("aria-orientation")),
+    };
+    await pause(450);
+    check(
+      horizontal.seen === "tab-b,tab-b,tab-b,tab-c,tab-a,tab-c" && !horizontal.orientation,
+      `cards: arrow keys in a horizontal tab list (${JSON.stringify(horizontal)})`,
+    );
+    mark = await marker(tabs, "cat-tabs-1", "::after");
+    check(
+      mark.drawn && near(mark.mark.left, mark.tab.left) && near(mark.mark.width, mark.tab.width) &&
+        near(mark.mark.top + mark.mark.height, mark.list.bottom) && mark.mark.height <= 3,
+      `cards: the horizontal indicator is not under the selected tab (${JSON.stringify(mark)})`,
+    );
+
+    /* ---- pills: the thumb is the selected tab's box, in both orientations */
+    const thumbAligned = (m: Mark) =>
+      m.drawn && near(m.mark.left, m.tab.left) && near(m.mark.top, m.tab.top) && near(m.mark.width, m.tab.width) &&
+      near(m.mark.height, m.tab.height);
+    for (const [id, next] of [["cat-tabs-pills", "tab-p-team"], ["cat-tabs-vp", "tab-vp-team"]]) {
+      const before = await marker(tabs, id, "::before");
+      await click(tabs, `#${next}`);
+      await pause(450);
+      const after = await marker(tabs, id, "::before");
+      const paint = await tabs.$eval(`#${id} > .tabs__list`, (list) => {
+        const tab = list.querySelector('[aria-selected="true"]')!;
+        const other = list.querySelector('[aria-selected="false"]')!;
+        return {
+          thumb: getComputedStyle(list, "::before").backgroundColor,
+          bar: getComputedStyle(list, "::after").display,
+          tab: getComputedStyle(tab).backgroundColor,
+          colour: getComputedStyle(tab).color,
+          other: getComputedStyle(other).color,
+        };
+      });
+      check(
+        thumbAligned(before) && after.id === next && thumbAligned(after) && before.id !== after.id,
+        `cards: the pill thumb of #${id} is not the selected tab's box (${JSON.stringify({ before, after })})`,
+      );
+      check(
+        paint.thumb !== "rgba(0, 0, 0, 0)" && paint.tab === "rgba(0, 0, 0, 0)" && paint.colour !== paint.other &&
+          paint.bar === "none",
+        `cards: the pill thumb of #${id} is not what paints the selected tab (${JSON.stringify(paint)})`,
+      );
+    }
+    await focusTab(tabs, "tab-vp-team");
+    const pillKeys = await press(tabs, ["ArrowDown", "ArrowRight", "ArrowUp"], "cat-tabs-vp");
+    check(pillKeys === "audit,audit,team", `cards: arrow keys in a vertical pill list (${pillKeys})`);
+
+    /* ---- disabled tabs: not by click, not by the keys */
+    const disabledLook = await tabs.$eval("#tab-d-billing", (el) => ({
+      aria: el.getAttribute("aria-disabled"),
+      tabindex: el.getAttribute("tabindex"),
+      cursor: getComputedStyle(el).cursor,
+      opacity: Number(getComputedStyle(el).opacity),
+    }));
+    check(
+      disabledLook.aria === "true" && disabledLook.tabindex === "-1" && disabledLook.cursor === "not-allowed" &&
+        disabledLook.opacity < 1,
+      `cards: a disabled tab (${JSON.stringify(disabledLook)})`,
+    );
+    await click(tabs, "#tab-d-billing");
+    await pause();
+    const refused = await selected(tabs, "cat-tabs-dis");
+    check(
+      refused.tab === "tab-d-general" && refused.panel === "panel-d-general",
+      `cards: a click activates a disabled tab (${JSON.stringify(refused)})`,
+    );
+    await focusTab(tabs, "tab-d-general");
+    const skipped = await press(tabs, ["ArrowRight", "ArrowRight", "ArrowLeft", "End", "Home"], "cat-tabs-dis");
+    check(skipped === "team,general,team,team,general", `cards: arrow keys must skip disabled tabs (${skipped})`);
+
+    /* ---- a strip longer than its box: no scrollbar, the selected tab in view, the page left alone */
+    const strip = () =>
+      tabs.$eval("#cat-tabs-long > .tabs__list", (el) => {
+        const list = el as HTMLElement;
+        const tab = list.querySelector<HTMLElement>('[aria-selected="true"]')!;
+        const l = list.getBoundingClientRect();
+        const t = tab.getBoundingClientRect();
+        return {
+          id: tab.id,
+          longer: list.scrollWidth > list.clientWidth + 40,
+          scrollbar: getComputedStyle(list).scrollbarWidth,
+          bar: list.offsetHeight - list.clientHeight,
+          scrollLeft: Math.round(list.scrollLeft),
+          inView: t.left >= l.left - 0.5 && t.right <= l.right + 0.5,
+          pageY: scrollY,
+          pageOverflow: document.documentElement.scrollWidth - innerWidth,
+        };
+      });
+    await tabs.evaluate(() => {
+      const w = window as unknown as { changes: string[] };
+      w.changes = [];
+      document.addEventListener("tabs:change", (e) => w.changes.push((e as CustomEvent).detail.tab.id));
+    });
+    const loaded = await strip();
+    check(
+      loaded.id === "tab-m-august" && loaded.longer && loaded.scrollbar === "none" && loaded.bar === 0 &&
+        loaded.scrollLeft > 0 && loaded.inView && loaded.pageOverflow <= 0,
+      `cards: a long tab strip must scroll, without a scrollbar, to its selected tab (${JSON.stringify(loaded)})`,
+    );
+    mark = await marker(tabs, "cat-tabs-long", "::after");
+    check(
+      near(mark.mark.left, mark.tab.left) && near(mark.mark.width, mark.tab.width),
+      `cards: the indicator of a scrolled strip is off its tab (${JSON.stringify(mark)})`,
+    );
+    // Keys walk the strip from a page scrolled somewhere else entirely: the
+    // strip scrolls, the page does not move.
+    await tabs.evaluate(() => scrollTo({ top: 120, behavior: "instant" }));
+    await focusTab(tabs, "tab-m-august");
+    await tabs.keyboard.press("Home");
+    await pause(450);
+    const home = await strip();
+    await tabs.keyboard.press("End");
+    await pause(450);
+    const end = await strip();
+    mark = await marker(tabs, "cat-tabs-long", "::after");
+    const changes = await tabs.evaluate(() => (window as unknown as { changes: string[] }).changes);
+    check(
+      home.id === "tab-m-january" && home.scrollLeft === 0 && home.inView && home.pageY === 120 &&
+        end.id === "tab-m-october" && end.scrollLeft > loaded.scrollLeft && end.inView && end.pageY === 120 &&
+        near(mark.mark.left, mark.tab.left),
+      `cards: keys along a long strip must scroll the strip and never the page (${
+        JSON.stringify({ home, end, mark })
+      })`,
+    );
+    check(
+      changes.join() === "tab-m-january,tab-m-october",
+      `cards: tabs:change must fire once per change (${changes})`,
+    );
+    // A swap elsewhere leaves a strip the person scrolled where it is; a
+    // swap that brings the tabs shows their selected tab again.
+    const swaps = await tabs.evaluate(() => {
+      const list = document.querySelector<HTMLElement>("#cat-tabs-long > .tabs__list")!;
+      list.scrollLeft = 0;
+      document.getElementById("cat-tabs-1")!.dispatchEvent(
+        new CustomEvent("rapid:swapped", { bubbles: true, detail: {} }),
+      );
+      const elsewhere = list.scrollLeft;
+      list.closest(".tabs")!.dispatchEvent(new CustomEvent("rapid:swapped", { bubbles: true, detail: {} }));
+      return { elsewhere, own: list.scrollLeft };
+    });
+    check(
+      swaps.elsewhere === 0 && swaps.own > 0,
+      `cards: a swap elsewhere re-scrolls a tab strip, or its own swap does not (${JSON.stringify(swaps)})`,
+    );
+
+    /* ---- right to left: the rail on the left, the thumb from the right */
+    const rtlBeside = await tabs.$eval("#cat-tabs-rtl", (rootEl) => ({
+      listLeft: rootEl.querySelector(".tabs__list")!.getBoundingClientRect().left,
+      panelRight: rootEl.querySelector<HTMLElement>(".tabs__panel:not([hidden])")!.getBoundingClientRect().right,
+    }));
+    mark = await marker(tabs, "cat-tabs-rtl", "::after");
+    check(
+      rtlBeside.listLeft >= rtlBeside.panelRight && mark.id === "tab-r-team" && railAligned(mark, "left"),
+      `cards: a right-to-left vertical list (${JSON.stringify({ rtlBeside, mark })})`,
+    );
+    await click(tabs, "#tab-rp-audit");
+    await pause(450);
+    mark = await marker(tabs, "cat-tabs-rtl-pills", "::before");
+    check(
+      mark.id === "tab-rp-audit" && thumbAligned(mark),
+      `cards: the pill thumb in a right-to-left list is off its tab (${JSON.stringify(mark)})`,
+    );
+
+    /* ---- TabLinks take the same variant and orientation */
+    mark = await marker(tabs, "cat-tablinks-pills", "::before");
+    const linkPill = await tabs.$eval("#cat-tablinks-pills [aria-current=page]", (el) => ({
+      text: el.textContent?.replace(/\s+/g, " ").trim(),
+      tag: el.tagName,
+    }));
+    check(
+      thumbAligned(mark) && linkPill.tag === "A" && linkPill.text === "Clicks 12",
+      `cards: TabLinks pills (${JSON.stringify({ mark, linkPill })})`,
+    );
+    mark = await marker(tabs, "cat-tablinks-v", "::after");
+    const linkColumn = await tabs.$$eval(
+      "#cat-tablinks-v .tabs__tab",
+      (links) =>
+        links.map((a) => a.getBoundingClientRect()).map((r) => ({ left: r.left, top: r.top, bottom: r.bottom })),
+    );
+    check(
+      railAligned(mark, "right") &&
+        linkColumn.every((r, i) =>
+          i === 0 || (r.top >= linkColumn[i - 1].bottom - 1 && near(r.left, linkColumn[0].left))
+        ),
+      `cards: TabLinks vertical (${JSON.stringify({ mark, linkColumn })})`,
+    );
+    await tabs.close();
+
+    /* ---- a #tab- deep link: not to a disabled tab */
+    const toDisabled = await open("tabs", { hash: "#tab-d-billing" });
+    await pause(400);
+    const stayed = await selected(toDisabled, "cat-tabs-dis");
+    await toDisabled.close();
+    const toEnabled = await open("tabs", { hash: "#tab-d-team" });
+    await pause(400);
+    const went = await selected(toEnabled, "cat-tabs-dis");
+    await toEnabled.close();
+    check(
+      stayed.tab === "tab-d-general" && stayed.panel === "panel-d-general" && went.tab === "tab-d-team" &&
+        went.panel === "panel-d-team",
+      `cards: a deep link must not activate a disabled tab (${JSON.stringify({ stayed, went })})`,
+    );
+
+    /* ---- below 768px a vertical list is the horizontal strip, keys and all */
+    const phone = await open("tabs", { width: 375, height: 800 });
+    await pause(400);
+    const strip375 = await phone.$eval("#cat-tabs-v", (rootEl) => {
+      const list = rootEl.querySelector(".tabs__list")!;
+      const panel = rootEl.querySelector<HTMLElement>(".tabs__panel:not([hidden])")!;
+      return {
+        orientation: list.getAttribute("aria-orientation"),
+        direction: getComputedStyle(list).flexDirection,
+        above: list.getBoundingClientRect().bottom <= panel.getBoundingClientRect().top + 1,
+        overflow: document.documentElement.scrollWidth - innerWidth,
+      };
+    });
+    await focusTab(phone, "tab-v-billing");
+    const keys375 = await press(phone, ["ArrowDown", "ArrowRight", "ArrowLeft", "ArrowUp"], "cat-tabs-v");
+    await pause(450);
+    mark = await marker(phone, "cat-tabs-v", "::after");
+    check(
+      strip375.orientation === "horizontal" && strip375.direction === "row" && strip375.above &&
+        strip375.overflow <= 0 && keys375 === "billing,team,billing,billing" &&
+        near(mark.mark.left, mark.tab.left) && near(mark.mark.width, mark.tab.width) && mark.mark.height <= 3,
+      `cards@375: a vertical tab list must be a horizontal strip (${JSON.stringify({ strip375, keys375, mark })})`,
+    );
+    const pills375 = await marker(phone, "cat-tabs-vp", "::before");
+    check(thumbAligned(pills375), `cards@375: the pill thumb of a vertical list (${JSON.stringify(pills375)})`);
+    await phone.close();
+
+    /* ---- scripting off: the selected tab carries its own marker */
+    const plain = await open("tabs", { js: false });
+    const own = await plain.evaluate(() => {
+      const clear = "rgba(0, 0, 0, 0)";
+      const pick = (id: string) =>
+        document.querySelector<HTMLElement>(`#${id} > .tabs__list > [aria-selected="true"]`)!;
+      const v = getComputedStyle(pick("cat-tabs-v"));
+      const rootEl = document.getElementById("cat-tabs-v")!;
+      return {
+        rail: v.borderRightColor !== clear && parseFloat(v.borderRightWidth) >= 2 &&
+          parseFloat(v.borderBottomWidth) === 0,
+        pill: getComputedStyle(pick("cat-tabs-pills")).backgroundColor !== clear,
+        pillV: getComputedStyle(pick("cat-tabs-vp")).backgroundColor !== clear,
+        underline: getComputedStyle(pick("cat-tabs-1")).borderBottomColor !== clear,
+        beside: rootEl.querySelector(".tabs__list")!.getBoundingClientRect().right <=
+          rootEl.querySelector<HTMLElement>(".tabs__panel:not([hidden])")!.getBoundingClientRect().left,
+        panels: rootEl.querySelectorAll(".tabs__panel:not([hidden])").length,
+      };
+    });
+    check(
+      own.rail && own.pill && own.pillV && own.underline && own.beside && own.panels === 1,
+      `cards: with scripting off the selected tab has no marker of its own (${JSON.stringify(own)})`,
+    );
+    await plain.close();
+  }
+}
+
+/**
  * The bugs the 2026-12 review of the library found, each reproduced in
  * Chrome before it was fixed: a code already in an OTP submitting itself,
  * `Input({ type: "date" })` dropping `required`, forms inside forms
@@ -2731,8 +3608,8 @@ async function reviewFixes(group: string): Promise<void> {
     await probe.close();
     const tabs = await open("tabs", { hash: `#${ids[1]}` });
     await pause(400);
-    // The page holds more than one Tabs with these item ids; the deep link
-    // (and so this check) is about the first.
+    // Within the one Tabs the ids came from: other cases on the page reuse
+    // "tab-a" / "tab-b", and the deep link (so this check) is about the first.
     const selected = () =>
       tabs.evaluate((id) => {
         const tabsRoot = document.querySelector(`.tabs__tab#${id}`)!.closest(".tabs")!;
@@ -2740,10 +3617,9 @@ async function reviewFixes(group: string): Promise<void> {
       }, ids[1]);
     const linked = await selected();
     await tabs.evaluate((id) => (document.querySelector(`.tabs__tab#${id}`) as HTMLElement).click(), ids[0]);
-    // A swap somewhere else on the page (rAPId dispatches on the swapped node).
-    await tabs.evaluate(() =>
-      document.querySelector("h1")!.dispatchEvent(new CustomEvent("rapid:swapped", { bubbles: true, detail: {} }))
-    );
+    // "Elsewhere" is a node that does not hold the tabs (rAPId dispatches on
+    // the swap target; <body> would mean the tabs themselves had arrived).
+    await tabs.$eval("h1", (el) => el.dispatchEvent(new CustomEvent("rapid:swapped", { bubbles: true, detail: {} })));
     await pause();
     const afterSwap = await selected();
     await tabs.evaluate(
@@ -12826,6 +13702,7 @@ for (const group of catalogueGroups) {
   await playbookAsks(group.id);
   await auditAsks(group.id);
   await pickerAsks(group.id);
+  await navTabs(group.id);
   await reviewFixes(group.id);
   await formsBatch(group.id);
   await editingBatch(group.id);

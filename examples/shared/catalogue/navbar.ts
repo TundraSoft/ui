@@ -1,0 +1,166 @@
+/**
+ * Catalogue cases for components/navbar: dropdowns, the mega panel, hover
+ * and right-to-left. Spread into the `navbar` entry of
+ * examples/shared/catalogue.ts after the cases that were already there.
+ */
+import { html } from "@tundralibs/rapid/ui";
+import { Button } from "../../../components/button/button.ts";
+import { Navbar, type NavbarLink, type NavbarMegaColumn } from "../../../components/navbar/navbar.ts";
+import { Icon } from "../../../shared/icons.ts";
+import { caseOf, type CatalogueCase } from "../catalogue.ts";
+
+/** A dropdown's links; every one points back at its own case, so a pick keeps the case on screen. */
+const products = (anchor: string, active?: string): NavbarLink[] =>
+  [
+    {
+      href: anchor,
+      label: "Analytics",
+      description: "Clicks, referrers and devices.",
+      icon: Icon("trendUp", { size: 16 }),
+    },
+    {
+      href: anchor,
+      label: "Link pages",
+      description: "One page of links per campaign.",
+      icon: Icon("file", { size: 16 }),
+    },
+    { href: anchor, label: "API", description: "Create and edit links from code.", icon: Icon("code", { size: 16 }) },
+  ].map((link) => ({ ...link, active: link.label === active }));
+
+const docs = (anchor: string): NavbarLink[] => [
+  { href: anchor, label: "Getting started" },
+  { href: anchor, label: "Guides" },
+  { href: anchor, label: "Reference" },
+];
+
+const megaColumns = (anchor: string): NavbarMegaColumn[] => [
+  {
+    title: "Build",
+    items: [
+      { href: anchor, label: "Short links", description: "Branded, editable, expiring." },
+      { href: anchor, label: "QR codes", description: "A code for every link." },
+      { href: anchor, label: "Link pages", description: "One page of links per campaign." },
+    ],
+  },
+  {
+    title: "Measure",
+    items: [
+      { href: anchor, label: "Analytics", description: "Clicks, referrers and devices.", active: true },
+      { href: anchor, label: "Conversions", description: "From a click to a sale." },
+    ],
+  },
+  {
+    title: "Connect",
+    items: [
+      { href: anchor, label: "API", icon: Icon("code", { size: 16 }) },
+      { href: anchor, label: "Webhooks", icon: Icon("plug", { size: 16 }) },
+      { href: anchor, label: "Integrations", icon: Icon("globe", { size: 16 }) },
+    ],
+  },
+];
+
+export function cases(): CatalogueCase[] {
+  return [
+    caseOf(
+      "dropdowns — Products is a button, Docs a link with a disclosure button beside it; the active child marks Products current (#cat-nav-dd)",
+      html`
+        <div class="cat-room">${Navbar({
+          id: "cat-nav-dd",
+          brand: "Acme",
+          links: [
+            { label: "Products", items: products("#cat-nav-dd", "Link pages") },
+            { href: "#cat-nav-dd", label: "Docs", items: docs("#cat-nav-dd") },
+            {
+              label: "Company",
+              items: [{ href: "#cat-nav-dd", label: "About" }, { href: "#cat-nav-dd", label: "Careers" }],
+            },
+            { href: "#cat-nav-dd", label: "Pricing" },
+          ],
+          actions: Button({ label: "Sign in", size: "sm" }),
+        })}</div>
+      `,
+    ),
+    caseOf(
+      "mega — titled columns and a featured slot, as wide as the bar (#cat-nav-mega)",
+      html`
+        <div class="cat-room--lg">${Navbar({
+          id: "cat-nav-mega",
+          brand: "Acme",
+          links: [
+            {
+              label: "Platform",
+              mega: megaColumns("#cat-nav-mega"),
+              featured: html`
+                <div class="stack stack--sm">
+                  <p class="text-semibold">New: link pages</p>
+                  <p class="text-sm text-muted">Every campaign's links on one page you can restyle.</p>
+                  <div>${Button({
+                    label: "Read the guide",
+                    size: "sm",
+                    variant: "outline",
+                    href: "#cat-nav-mega",
+                  })}</div>
+                </div>
+              `,
+            },
+            { label: "Resources", items: docs("#cat-nav-mega") },
+            { href: "#cat-nav-mega", label: "Pricing" },
+          ],
+          actions: Button({ label: "Sign in", size: "sm" }),
+        })}</div>
+      `,
+    ),
+    caseOf(
+      "mega — markup of your own instead of columns (#cat-nav-mega-html)",
+      html`
+        <div class="cat-room">${Navbar({
+          id: "cat-nav-mega-html",
+          brand: "Acme",
+          links: [{
+            href: "#cat-nav-mega-html",
+            label: "Solutions",
+            mega: html`
+              <div class="stack stack--sm">
+                <p class="text-semibold">Built for the team you are on</p>
+                <p class="text-sm text-muted">Pick the page that matches the job.</p>
+                <div class="cluster">${["Marketing", "Support", "Developers"].map((label) =>
+                  Button({ label, size: "sm", variant: "subtle", href: "#cat-nav-mega-html" })
+                )}</div>
+              </div>
+            `,
+          }],
+        })}</div>
+      `,
+    ),
+    caseOf(
+      "hover: true — a resting mouse opens, leaving closes, a click pins; labels reworded (#cat-nav-hover)",
+      html`
+        <div class="cat-room">${Navbar({
+          id: "cat-nav-hover",
+          brand: "Acme",
+          hover: true,
+          labels: { toggle: "Menu", submenu: "More in {label}" },
+          links: [
+            { label: "Products", items: products("#cat-nav-hover") },
+            { href: "#cat-nav-hover", label: "Docs", items: docs("#cat-nav-hover") },
+            { href: "#cat-nav-hover", label: "Pricing" },
+          ],
+        })}</div>
+      `,
+    ),
+    caseOf(
+      'right to left — dir="rtl": panels hang from the inline start, which is the right (#cat-nav-rtl)',
+      html`
+        <div class="cat-room">${Navbar({
+          id: "cat-nav-rtl",
+          brand: "Acme",
+          attrs: { dir: "rtl" },
+          links: [
+            { label: "Products", items: products("#cat-nav-rtl") },
+            { href: "#cat-nav-rtl", label: "Pricing" },
+          ],
+        })}</div>
+      `,
+    ),
+  ];
+}

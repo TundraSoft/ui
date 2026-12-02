@@ -1,7 +1,21 @@
+.tabs {
+  /* The widest a vertical tab list grows before its labels wrap. */
+  --tabs-list-width: var(--layout-sidebar-width);
+  /* The pills variant's thumb, and the text on it. */
+  --tabs-pill-bg: var(--color-primary);
+  --tabs-pill-color: var(--color-primary-contrast);
+  --tabs-pill-radius: var(--radius-full);
+  /* How far a disabled tab fades: --color-disabled-text alone is the muted
+     colour every unselected tab already wears. */
+  --tabs-disabled-opacity: 0.5;
+}
+
 /* The strip's rule is an inset shadow, not a border: the active tab's own
    bottom border then paints over it without a negative margin — nothing
    overflows the strip, so the horizontal scroller only appears when the
-   tabs really are wider than the strip. */
+   tabs really are wider than the strip. A strip longer than its box
+   scrolls sideways with no scrollbar drawn; tabs.js scrolls it (never the
+   page) to keep the selected tab in view. */
 .tabs__list {
   position: relative;
   display: flex;
@@ -9,7 +23,11 @@
   box-shadow: inset 0 calc(var(--border-width) * -1) 0 var(--color-border);
   overflow-x: auto;
   overflow-y: hidden;
-  scrollbar-width: thin;
+  scrollbar-width: none;
+}
+
+.tabs__list::-webkit-scrollbar {
+  display: none;
 }
 
 /* The indicator: one bar that glides to the selected tab, like the
@@ -36,7 +54,8 @@
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .js .tabs__list[data-tabs-ready]::after {
+  .js .tabs__list[data-tabs-ready]::after,
+  .js .tabs__list[data-tabs-ready]::before {
     transition: none;
   }
 }
@@ -64,6 +83,15 @@
 .tabs__tab[aria-selected="true"] {
   color: var(--color-primary);
   border-bottom-color: var(--color-primary);
+}
+
+/* A tab that cannot be chosen: tabs.js skips it (arrow keys, clicks, deep
+   links). It does not answer the pointer either. */
+.tabs__tab[aria-disabled="true"],
+.tabs__tab[aria-disabled="true"]:hover {
+  color: var(--color-disabled-text);
+  opacity: var(--tabs-disabled-opacity);
+  cursor: not-allowed;
 }
 
 .tabs__panel {
@@ -97,4 +125,182 @@ a.tabs__tab {
   font-variant-numeric: tabular-nums;
   line-height: 1.5;
   text-align: center;
+}
+
+/*
+ * Pills: the selected tab sits on a filled thumb that glides to it — the
+ * segmented control's idiom. The thumb is the list's ::before, sized and
+ * placed from --tabs-x / --tabs-y / --tabs-w / --tabs-h (tabs.js); it comes
+ * before the tabs in tree order and the tabs are positioned, so they paint
+ * over it with no z-index. Until the script has measured, the selected tab
+ * carries the fill itself. The list's padding is room for the focus ring,
+ * which sits outside a pill (inside, it would be lost on the thumb).
+ */
+.tabs--pills > .tabs__list {
+  padding: var(--space-1);
+  box-shadow: none;
+}
+
+.tabs--pills > .tabs__list > .tabs__tab {
+  position: relative;
+  border-bottom-width: 0;
+  border-radius: var(--tabs-pill-radius);
+  transition: color var(--transition-base), background-color var(--transition-fast);
+}
+
+.tabs--pills > .tabs__list > .tabs__tab:focus-visible {
+  outline-offset: var(--ring-offset);
+}
+
+.tabs--pills > .tabs__list > .tabs__tab:hover:where(:not([aria-selected="true"], [aria-current="page"], [aria-disabled="true"])) {
+  background: var(--color-surface-sunken);
+}
+
+.tabs--pills > .tabs__list > .tabs__tab[aria-selected="true"],
+.tabs--pills > .tabs__list > .tabs__tab[aria-current="page"] {
+  background: var(--tabs-pill-bg);
+  color: var(--tabs-pill-color);
+}
+
+.js .tabs--pills > .tabs__list[data-tabs-ready] > .tabs__tab[aria-selected="true"],
+.js .tabs--pills > .tabs__list[data-tabs-ready] > .tabs__tab[aria-current="page"] {
+  background: transparent;
+}
+
+.js .tabs--pills > .tabs__list[data-tabs-ready]::after {
+  display: none;
+}
+
+.js .tabs--pills > .tabs__list[data-tabs-ready]::before {
+  content: "";
+  position: absolute;
+  top: 0;
+  inset-inline-start: 0;
+  width: var(--tabs-w, 0px);
+  height: var(--tabs-h, 0px);
+  border-radius: var(--tabs-pill-radius);
+  background: var(--tabs-pill-bg);
+  transform: translate(var(--tabs-x, 0px), var(--tabs-y, 0px));
+  transition:
+    transform var(--duration-base) var(--ease-out),
+    width var(--duration-base) var(--ease-out),
+    height var(--duration-base) var(--ease-out);
+  pointer-events: none;
+}
+
+/*
+ * Vertical: from 768px the list stands beside the panels (below that it is
+ * the horizontal strip above them, as ever). The underline variant's rail
+ * is the list's ::before on its inline-end edge, and the indicator runs
+ * along it: --tabs-y / --tabs-h. Logical properties throughout, so a
+ * right-to-left page gets the rail on the left.
+ */
+@media screen and (min-width: 768px) {
+  .tabs--vertical {
+    display: flex;
+    align-items: flex-start;
+    gap: var(--space-5);
+  }
+
+  .tabs--vertical > .tabs__list {
+    flex: 0 0 auto;
+    flex-direction: column;
+    max-width: var(--tabs-list-width);
+    overflow: visible;
+    box-shadow: none;
+  }
+
+  /* Positioned, so a tab's own edge paints over the rail behind it. */
+  .tabs--vertical > .tabs__list > .tabs__tab {
+    position: relative;
+    text-align: start;
+    white-space: normal;
+  }
+
+  .tabs--vertical > .tabs__panel {
+    flex: 1 1 0;
+    min-width: 0;
+    padding-top: 0;
+  }
+
+  .tabs--vertical:not(.tabs--pills) > .tabs__list::before {
+    content: "";
+    position: absolute;
+    inset-block: 0;
+    inset-inline-end: 0;
+    border-inline-end: var(--border-width) solid var(--color-border);
+  }
+
+  .tabs--vertical:not(.tabs--pills) > .tabs__list > .tabs__tab {
+    border-bottom-width: 0;
+    border-inline-end: var(--border-width-thick) solid transparent;
+  }
+
+  .tabs--vertical:not(.tabs--pills) > .tabs__list > .tabs__tab[aria-selected="true"],
+  .tabs--vertical:not(.tabs--pills) > .tabs__list > .tabs__tab[aria-current="page"] {
+    border-inline-end-color: var(--color-primary);
+  }
+
+  .js .tabs--vertical:not(.tabs--pills) > .tabs__list[data-tabs-ready] > .tabs__tab[aria-selected="true"],
+  .js .tabs--vertical:not(.tabs--pills) > .tabs__list[data-tabs-ready] > .tabs__tab[aria-current="page"] {
+    border-inline-end-color: transparent;
+  }
+
+  .js .tabs--vertical:not(.tabs--pills) > .tabs__list[data-tabs-ready]::after {
+    top: 0;
+    bottom: auto;
+    inset-inline-start: auto;
+    inset-inline-end: 0;
+    width: var(--border-width-thick);
+    height: var(--tabs-h, 0px);
+    transform: translateY(var(--tabs-y, 0px));
+    transition: transform var(--duration-base) var(--ease-out), height var(--duration-base) var(--ease-out);
+  }
+}
+
+/* Forced colours drop every background that is not a system colour, and
+   with it the bar and the pill's fill: name system colours. A transparent
+   border is forced visible there, which underlined every tab alike. */
+@media (forced-colors: active) {
+  .js .tabs__list[data-tabs-ready]::after {
+    background: Highlight;
+  }
+
+  .tabs__tab {
+    border-color: Canvas;
+  }
+
+  .tabs__tab[aria-selected="true"],
+  .tabs__tab[aria-current="page"] {
+    border-color: Highlight;
+  }
+
+  /* The selected pill carries its fill itself (script or not): the browser
+     paints a Canvas plate behind forced text, which would sit on the thumb
+     as a dark box, so the tab opts out and names both colours. */
+  .tabs--pills > .tabs__list > .tabs__tab[aria-selected="true"],
+  .tabs--pills > .tabs__list > .tabs__tab[aria-current="page"],
+  .js .tabs--pills > .tabs__list[data-tabs-ready] > .tabs__tab[aria-selected="true"],
+  .js .tabs--pills > .tabs__list[data-tabs-ready] > .tabs__tab[aria-current="page"] {
+    forced-color-adjust: none;
+    background: Highlight;
+    color: HighlightText;
+  }
+
+  .js .tabs--pills > .tabs__list[data-tabs-ready]::before {
+    display: none;
+  }
+
+  .tabs__tab[aria-disabled="true"] {
+    color: GrayText;
+  }
+}
+
+/* A vertical list's tabs keep their forced edge: together they read as the
+   rail, and the selected one stands out of it. */
+@media (forced-colors: active) and (min-width: 768px) {
+  .tabs--vertical:not(.tabs--pills) > .tabs__list > .tabs__tab[aria-selected="true"],
+  .tabs--vertical:not(.tabs--pills) > .tabs__list > .tabs__tab[aria-current="page"] {
+    border-inline-end-color: Highlight;
+  }
 }

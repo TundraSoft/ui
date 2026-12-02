@@ -233,7 +233,11 @@ export const COMPONENTS: Record<string, ComponentInfo> = {
   },
   "page-header": { label: "Page header", icon: "heading", blurb: "A page's title, subtitle, badge and actions." },
   toolbar: { label: "Toolbar", icon: "filter", blurb: "A row of search, filters and actions above a table or a grid." },
-  tabs: { label: "Tabs", icon: "columns", blurb: "Panels behind tabs with a sliding indicator, or tabs as links." },
+  tabs: {
+    label: "Tabs",
+    icon: "columns",
+    blurb: "Panels behind tabs — underline or pills, horizontal or vertical — or tabs as links.",
+  },
   collapsible: {
     label: "Collapsible & accordion",
     icon: "chevronDown",
@@ -248,7 +252,11 @@ export const COMPONENTS: Record<string, ComponentInfo> = {
   },
   diff: { label: "Diff", icon: "columns", blurb: "Unified or side-by-side differences between two texts." },
   // Navigation
-  navbar: { label: "Navbar", icon: "menu", blurb: "The top bar: brand, links, actions and a phone menu." },
+  navbar: {
+    label: "Navbar",
+    icon: "menu",
+    blurb: "The top bar: brand, links with dropdowns and mega panels, actions and a phone menu.",
+  },
   sidebar: {
     label: "Sidebar",
     icon: "columns",

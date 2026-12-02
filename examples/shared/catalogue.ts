@@ -37,6 +37,7 @@ import { flags, sampleCountries } from "./flags.ts";
 import { Menu } from "../../components/menu/menu.ts";
 import { ConfirmModal, Modal } from "../../components/modal/modal.ts";
 import { Navbar } from "../../components/navbar/navbar.ts";
+import { cases as navbarCases } from "./catalogue/navbar.ts";
 import { Otp } from "../../components/otp/otp.ts";
 import { PageHeader } from "../../components/page-header/page-header.ts";
 import { Pagination } from "../../components/pagination/pagination.ts";
@@ -49,6 +50,7 @@ import { Skeleton, SkeletonCard, SkeletonTable } from "../../components/skeleton
 import { Stat } from "../../components/stat/stat.ts";
 import { Switch } from "../../components/switch/switch.ts";
 import { TabLinks, Tabs } from "../../components/tabs/tabs.ts";
+import { cases as tabsCases } from "./catalogue/tabs.ts";
 import { Textarea } from "../../components/textarea/textarea.ts";
 import { Timeline } from "../../components/timeline/timeline.ts";
 import { TimePicker } from "../../components/timepicker/timepicker.ts";
@@ -3427,6 +3429,7 @@ function entries(routes: DemoRoutes, state: CatalogueState): Omit<CatalogueEntry
             menuActions: Button({ label: "Status: all systems go", size: "sm", variant: "ghost" }),
           }),
         ),
+        ...navbarCases(),
       ],
     },
     {
@@ -4195,6 +4198,7 @@ function entries(routes: DemoRoutes, state: CatalogueState): Omit<CatalogueEntry
             items: [{ id: "a", label: "First", content: lorem }, { id: "b", label: "Second", content: lorem }],
           }),
         ),
+        ...tabsCases(),
       ],
     },
     {
@@ -4565,5 +4569,7 @@ export const catalogueCss =
 .cat-more-scroll { max-height: 10rem; overflow-y: auto; border: var(--border-width) solid var(--color-border); border-radius: var(--radius-md); }
 .cat-table { width: 100%; border-collapse: collapse; }
 .cat-table th, .cat-table td { padding: var(--space-2) var(--space-3); text-align: start; border-bottom: var(--border-width) solid var(--color-border-subtle); }
+.cat-case .navbar:focus-within { z-index: calc(var(--z-sticky) + 1); } /* several bars on one page: the one in use, and its open menu, above the next case's */
+.cat-case .navbar:has([aria-expanded="true"]) { z-index: calc(var(--z-sticky) + 1); }
 .cat-swatch { background: var(--color-surface-alt); border: var(--border-width) dashed var(--color-border-strong); border-radius: var(--radius-md); padding: var(--space-2); text-align: center; font-size: var(--font-size-xs); }
 `;

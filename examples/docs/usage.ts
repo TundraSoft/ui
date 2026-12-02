@@ -1470,6 +1470,62 @@ const ownUsage: Record<string, UsageExample[]> = {
           actions: Button({ label: "Sign in", size: "sm", href: "/signin" }),
         }),
     },
+    {
+      title: "Dropdowns and a mega panel",
+      note:
+        "A link with `items` opens a dropdown, one with `mega` a panel as wide as the bar. A parent with an `href` stays a link and gets a small button beside it for the panel. An `active` link inside a panel marks its parent as the current section.",
+      render: () =>
+        Navbar({
+          id: "site",
+          brand: "Acme",
+          links: [
+            {
+              label: "Product",
+              mega: [
+                {
+                  title: "Build",
+                  items: [
+                    { href: "/links", label: "Short links", description: "Branded, editable, expiring." },
+                    { href: "/qr", label: "QR codes", description: "A code for every link." },
+                  ],
+                },
+                {
+                  title: "Measure",
+                  items: [{ href: "/analytics", label: "Analytics", icon: Icon("trendUp", { size: 16 }) }],
+                },
+              ],
+              featured: html`
+                <p class="text-semibold">New: link pages</p>
+              `,
+            },
+            {
+              href: "/docs",
+              label: "Docs",
+              items: [{ href: "/docs/start", label: "Getting started" }, {
+                href: "/docs/api",
+                label: "API reference",
+                active: true,
+              }],
+            },
+            { href: "/pricing", label: "Pricing" },
+          ],
+        }),
+    },
+    {
+      title: "Panels that also open on hover",
+      note:
+        "`hover` adds a resting mouse to the ways in; a click, a tap and the keyboard work the same with or without it.",
+      render: () =>
+        Navbar({
+          id: "top",
+          brand: "Acme",
+          hover: true,
+          links: [{
+            label: "Company",
+            items: [{ href: "/about", label: "About" }, { href: "/careers", label: "Careers" }],
+          }],
+        }),
+    },
   ],
   "components/otp": [
     {
@@ -1871,6 +1927,55 @@ const ownUsage: Record<string, UsageExample[]> = {
               `,
             },
           ],
+        }),
+    },
+    {
+      title: "A vertical list of pills, one of them unavailable",
+      note:
+        '`orientation: "vertical"` puts the list beside the panels from 768px (Up / Down move between tabs); `variant: "pills"` fills the selected tab instead of underlining it. A `disabled` tab is shown but cannot be chosen.',
+      render: () =>
+        Tabs({
+          id: "account",
+          orientation: "vertical",
+          variant: "pills",
+          ariaLabel: "Account",
+          items: [
+            {
+              id: "profile",
+              label: "Profile",
+              content: html`
+                <p>Name and photo.</p>
+              `,
+            },
+            {
+              id: "security",
+              label: "Security",
+              content: html`
+                <p>Password and two-step sign-in.</p>
+              `,
+            },
+            {
+              id: "sso",
+              label: "Single sign-on",
+              disabled: true,
+              content: html`
+                <p>On the Business plan.</p>
+              `,
+            },
+          ],
+        }),
+    },
+    {
+      title: "A section nav beside the page",
+      note: "`TabLinks` takes the same `orientation` and `variant`.",
+      render: () =>
+        TabLinks({
+          label: "Account",
+          orientation: "vertical",
+          items: [{ label: "Profile", href: "/account", current: true }, {
+            label: "Security",
+            href: "/account/security",
+          }],
         }),
     },
   ],
