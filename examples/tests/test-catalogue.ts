@@ -14230,7 +14230,16 @@ await pool(entries.filter((entry) => wanted(entry.group)), async (entry, _i, wor
 
   await page.screenshot({ path: `${outDir}/${entry.name}-light.png` });
   await page.click("[data-theme-toggle]");
-  await pause(400);
+  // The end state, not a moment of the cross-fade: a lane tab that has not
+  // painted since the click starts the body's colour transition at the
+  // first style read, which then returns the light colour it starts from.
+  await page.waitForFunction(
+    () =>
+      document.documentElement.dataset.theme === "dark" &&
+      !document.documentElement.classList.contains("theme-changing"),
+    { timeout: 5000 },
+  ).catch(() => {});
+  await pause(100);
   const dark = await page.evaluate(() => ({
     theme: document.documentElement.dataset.theme,
     bg: getComputedStyle(document.body).backgroundColor,
@@ -14238,7 +14247,7 @@ await pool(entries.filter((entry) => wanted(entry.group)), async (entry, _i, wor
   }));
   check(
     dark.theme === "dark" && dark.bg !== onPage.bg,
-    `${file}: dark toggle did not change the canvas colour (${onPage.bg} → ${dark.bg})`,
+    `${file}: dark toggle did not change the canvas colour (theme ${dark.theme}; ${onPage.bg} → ${dark.bg})`,
   );
   check(dark.charts === onPage.chartEls, `${file}: ${onPage.chartEls - dark.charts} chart(s) lost on the theme switch`);
   await page.screenshot({ path: `${outDir}/${entry.name}-dark.png` });
