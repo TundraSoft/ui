@@ -22,6 +22,11 @@
  * browser platform (fonts differ between macOS and Linux and so do line
  * wraps); a platform with no baseline passes with a note until someone
  * runs the update there.
+ *
+ * A capture that drifts is taken again in the same page, up to
+ * `VISUAL_RECAPTURES` (3) more times, and then the page is loaded once more:
+ * a drift fails only when it survives both. A real change differs on every
+ * capture; what this absorbs is a capture that caught a passing moment.
  */
 import { ensureDir, pathExists, readTextFile, realPath, writeFile, writeTextFile } from "@tundralibs/compat/file";
 import { exit, getEnv } from "@tundralibs/compat/runtime";
@@ -42,6 +47,11 @@ const BASELINE = "examples/tests/visual-baseline.json";
 const outDir = ".test-output/visual";
 await ensureDir(outDir);
 const root = await realPath("demo");
+
+/** Extra screenshots of the same page when one drifts, before a fresh load is tried (`VISUAL_RECAPTURES`). */
+const RECAPTURES = Number(env.VISUAL_RECAPTURES ?? "3");
+/** What the recaptures did, reported at the end: a recapture that matched is a capture artifact, not a change. */
+const recaptured: string[] = [];
 
 /** Every page the demo build lists (demo/pages.json): the site, the frames, the admin example app. */
 const manifest = JSON.parse(await readTextFile("demo/pages.json")) as {
@@ -134,8 +144,25 @@ async function render(path: string, width: number): Promise<Record<string, { has
     await page.evaluate(() =>
       document.fonts.ready.then(() => new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r))))
     );
-    const png = await page.screenshot({ encoding: "base64", fullPage: true });
-    out[`${path}@${width}-${theme}`] = { hash: await hashOf(png), png };
+    const key = `${path}@${width}-${theme}`;
+    let png = await page.screenshot({ encoding: "base64", fullPage: true });
+    let hash = await hashOf(png);
+    // A drift gets RECAPTURES more screenshots of the same loaded page, and
+    // the first that matches the baseline is kept. Chrome takes a full-page
+    // screenshot by shrinking the page to 1×1 and back, and now and then a
+    // layout from that moment is the one captured (a chat capped at 80vh
+    // collapsed to nothing; data-table details went one word per line).
+    // That is a one-off; a real visual change differs on every capture,
+    // so it still fails.
+    for (let attempt = 0; attempt < RECAPTURES && drift(key, hash); attempt++) {
+      await page.evaluate(() => new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r))));
+      const again = await page.screenshot({ encoding: "base64", fullPage: true });
+      const againHash = await hashOf(again);
+      recaptured.push(`${key}: capture ${attempt + 2} ${drift(key, againHash) ? "still drifted" : "matched"}`);
+      png = again;
+      hash = againHash;
+    }
+    out[key] = { hash, png };
   }
   await closeIsolated(page);
   return out;
@@ -176,9 +203,9 @@ await pool(jobs, async ({ path, width }, i) => {
   }
   const drifted = Object.entries(renders).filter(([key, r]) => drift(key, r.hash));
   if (drifted.length) {
-    // A capture can land on a one-off state (a list measured before layout,
-    // a late-decoded image). One fresh render decides; a drift that repeats
-    // is a real change.
+    // Still drifting after the recaptures: the page may have loaded into a
+    // one-off state (a late-decoded image). One fresh load decides; a drift
+    // that repeats is a real change.
     const again = await render(path, width);
     if (typeof again !== "string") renders = again;
   }
@@ -217,6 +244,9 @@ if (update) {
       missing ? ` (${missing} new, not yet in it)` : ""
     }.`,
   );
+}
+if (recaptured.length) {
+  console.log(`Recaptured after a drift:\n${recaptured.sort().map((r) => `  - ${r}`).join("\n")}`);
 }
 // Every hash this run computed, for the artifact: the committed baseline is
 // CI's Linux Chrome, which a contributor's machine cannot reproduce.
