@@ -66,8 +66,11 @@ jobs:
         run: |
           deno fmt deno.json package.json
           deno task check
-          npm install --package-lock-only --no-audit --no-fund
-          bun install --lockfile-only
+          # Full installs, not --package-lock-only / --lockfile-only: those
+          # skip the JSR packages' manifests, so the lockfiles get guessed
+          # tarball URLs (404 on npm.jsr.io) and no integrity hashes.
+          npm install --no-audit --no-fund
+          bun install
           git --no-pager diff --stat
 
       - name: Build and full suite against ${{ steps.bump.outputs.version }}

@@ -3156,6 +3156,30 @@ if (await pathExists("dist/ui.js") && await pathExists("dist/ui.css")) {
     check(await pathExists(path.replace(/^\.\//, "")), `deno.json export ${key} points at a missing file (${path})`);
   }
 
+  // The Node and Bun lockfiles are complete: every package has an integrity
+  // hash, and no JSR package has a guessed tarball URL. A lockfile written
+  // with --package-lock-only / --lockfile-only has both faults, and a frozen
+  // install in CI then 404s on npm.jsr.io.
+  if (await pathExists("package-lock.json")) {
+    const lock = JSON.parse(await readTextFile("package-lock.json")) as {
+      packages: Record<string, { link?: boolean; integrity?: string }>;
+    };
+    const bare = Object.entries(lock.packages).filter(([key, entry]) => key && !entry.link && !entry.integrity);
+    check(
+      bare.length === 0,
+      `package-lock.json: ${bare.length} package(s) without integrity (${bare.slice(0, 3).map(([k]) => k)})`,
+    );
+  }
+  if (await pathExists("bun.lock")) {
+    const lock = await readTextFile("bun.lock");
+    const guessed = lock.match(/"https:\/\/npm\.jsr\.io\/@jsr\/[^"]+\/-\/[^"]+"/g) ?? [];
+    const unhashed = lock.match(/\}, ""\]/g) ?? [];
+    check(
+      guessed.length === 0 && unhashed.length === 0,
+      `bun.lock: ${guessed.length} guessed JSR tarball URL(s), ${unhashed.length} package(s) without integrity`,
+    );
+  }
+
   // One script that throws while it starts must not stop the scripts after it.
   const errors: unknown[][] = [];
   const ran: string[] = [];

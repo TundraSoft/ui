@@ -1306,8 +1306,12 @@ making that one file hard to break and the same on every runtime:
   jobs run `npm ci` and `bun install --frozen-lockfile`, Bun is pinned (`1.4.5`), and every browser job checks
   `git diff --exit-code -- version.ts` after its own build — `version.ts` holds each built file's sha384, so that is the
   byte-identical claim, enforced per runtime. The weekly health run keeps unlocked installs and the latest Bun on
-  purpose (it is the drift probe). `rapid-bump.yml` regenerates both lockfiles (`--package-lock-only`,
-  `--lockfile-only`) and commits them with `deno.lock`. release-please updates `package-lock.json`'s root version itself
+  purpose (it is the drift probe). `rapid-bump.yml` regenerates both lockfiles with full installs and commits them with
+  `deno.lock`. **Never write them with `npm install --package-lock-only` or `bun install
+  --lockfile-only`**: both skip
+  the JSR packages' manifests, so the lockfile gets guessed `npm.jsr.io/@jsr/x/-/x.tgz` URLs (404; the real ones are
+  `npm.jsr.io/~/11/@jsr/x/<v>.tgz`) and no integrity hashes — the first frozen install in CI failed on exactly that.
+  `test-templates.ts` checks both lockfiles for it. release-please updates `package-lock.json`'s root version itself
   (release-type node).
 - **Registration is checked.** `test-templates.ts` fails when a `components/<name>/<name>.ts` or
   `layouts/<name>/<name>.ts` has no `deno.json` export, a `.css` is not imported by `styles/index.css`, or an export
