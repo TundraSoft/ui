@@ -9,7 +9,9 @@
  * (detail: { hex, rgb, hsl, alpha, value }). The square takes pointer drags
  * and arrow keys (Shift: ten steps). The trigger toggles the panel; it is
  * fitted to the viewport (shared/js/float.js), closes on outside click or
- * Escape, and focus returns to the trigger.
+ * Escape, and focus returns to the trigger. What the square reads as its
+ * value is the root's `data-label-area-value` (`{s}` and `{b}` filled in);
+ * the English here is for hand-written markup.
  */
 (() => {
   const state = new WeakMap();
@@ -160,7 +162,11 @@
       area.style.setProperty("--cp-x", `${st.s * 100}%`);
       area.style.setProperty("--cp-y", `${(1 - st.v) * 100}%`);
       area.setAttribute("aria-valuenow", String(r(st.v * 100)));
-      area.setAttribute("aria-valuetext", `Saturation ${r(st.s * 100)}%, brightness ${r(st.v * 100)}%`);
+      const text = root.getAttribute("data-label-area-value") || "Saturation {s}%, brightness {b}%";
+      area.setAttribute(
+        "aria-valuetext",
+        text.replace("{s}", String(r(st.s * 100))).replace("{b}", String(r(st.v * 100))),
+      );
     }
     const hue = root.querySelector("[data-color-picker-hue]");
     if (hue && document.activeElement !== hue) hue.value = String(r(st.h));

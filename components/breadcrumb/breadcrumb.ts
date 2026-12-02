@@ -1,11 +1,23 @@
 import { type Html, html } from "@tundralibs/rapid/ui";
 import { type Attrs, classAttrs, renderAttrs } from "../../shared/attrs.ts";
 import { Icon } from "../../shared/icons.ts";
+import { resolveLabels } from "../../shared/labels.ts";
 
 export type BreadcrumbItem = {
   label: string;
   href?: string;
 };
+
+/** The words a `Breadcrumb` prints of its own. */
+export type BreadcrumbLabels = {
+  /** Accessible name of the `<nav>` landmark. @default "Breadcrumb" */
+  nav: string;
+  /** Accessible name of the "…" disclosure that holds the folded crumbs (`collapse`). @default "Show the path" */
+  more: string;
+};
+
+/** English defaults of {@link BreadcrumbLabels}. */
+export const BREADCRUMB_LABELS: BreadcrumbLabels = { nav: "Breadcrumb", more: "Show the path" };
 
 export type BreadcrumbProps = {
   items: BreadcrumbItem[];
@@ -16,10 +28,13 @@ export type BreadcrumbProps = {
    * measure (it is a block; in a flex row, let it grow).
    */
   collapse?: boolean;
+  /** Built-in text, any subset replaced (see {@link BreadcrumbLabels}). */
+  labels?: Partial<BreadcrumbLabels>;
   attrs?: Attrs;
 };
 
 export function Breadcrumb(props: BreadcrumbProps): Html {
+  const l = resolveLabels(BREADCRUMB_LABELS, props.labels);
   const last = props.items.length - 1;
   const middle = props.items.slice(1, -1);
   const fold = props.collapse && middle.length > 0;
@@ -34,7 +49,7 @@ export function Breadcrumb(props: BreadcrumbProps): Html {
         ? html`
           <li class="breadcrumb__item breadcrumb__more">
             <details class="breadcrumb__menu">
-              <summary class="breadcrumb__more-button" aria-label="Show the path">${Icon("more", {
+              <summary class="breadcrumb__more-button" aria-label="${l.more}">${Icon("more", {
                 size: 14,
               })}</summary>
               <ul class="breadcrumb__menu-list">${middle.map((m) =>
@@ -56,7 +71,7 @@ export function Breadcrumb(props: BreadcrumbProps): Html {
   });
 
   return html`
-    <nav aria-label="Breadcrumb" ${renderAttrs({
+    <nav aria-label="${l.nav}" ${renderAttrs({
       class: fold ? "breadcrumb-nav breadcrumb-nav--collapse" : undefined,
     })}>
       <ol ${classAttrs("breadcrumb", props.attrs ?? {})}>${items}</ol>

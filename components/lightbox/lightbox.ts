@@ -1,6 +1,7 @@
 import { type Html, html, render } from "@tundralibs/rapid/ui";
 import { type Attrs, classAttrs, mergeAttrs, renderAttrs } from "../../shared/attrs.ts";
 import { Icon } from "../../shared/icons.ts";
+import { labelAttrs, resolveLabels } from "../../shared/labels.ts";
 
 export type LightboxItem = {
   /** The full-size image. */
@@ -9,11 +10,41 @@ export type LightboxItem = {
   caption?: string | Html;
 };
 
+/** The words a `Lightbox` prints of its own. */
+export type LightboxLabels = {
+  /** Accessible name of the dialog, when `ariaLabel` gives none. @default "Image viewer" */
+  label: string;
+  /** Accessible name of the close button. @default "Close" */
+  close: string;
+  /** Accessible name of the previous button. @default "Previous image" */
+  prev: string;
+  /** Accessible name of the next button. @default "Next image" */
+  next: string;
+  /** The counter: `{n}` the image shown, `{total}` how many there are. @default "{n} / {total}" */
+  counter: string;
+};
+
+/** English defaults of {@link LightboxLabels}. */
+export const LIGHTBOX_LABELS: LightboxLabels = {
+  label: "Image viewer",
+  close: "Close",
+  prev: "Previous image",
+  next: "Next image",
+  counter: "{n} / {total}",
+};
+
 export type LightboxProps = {
   id: string;
   items: LightboxItem[];
-  /** Accessible name of the dialog. @default "Image viewer" */
+  /** Accessible name of the dialog. @default `labels.label`, "Image viewer" */
+  ariaLabel?: string;
+  /**
+   * The old name of `ariaLabel`, which wins when both are set.
+   * @deprecated Use `ariaLabel`.
+   */
   label?: string;
+  /** Built-in text, any subset replaced (see {@link LightboxLabels}). */
+  labels?: Partial<LightboxLabels>;
   attrs?: Attrs;
 };
 
@@ -27,6 +58,7 @@ export type LightboxProps = {
  * close it, and focus returns to the trigger.
  */
 export function Lightbox(props: LightboxProps): Html {
+  const l = resolveLabels(LIGHTBOX_LABELS, props.labels, { label: props.ariaLabel ?? props.label });
   const first = props.items[0];
   const attrs = mergeAttrs(props.attrs, {
     id: props.id,
@@ -42,21 +74,24 @@ export function Lightbox(props: LightboxProps): Html {
         captionHtml: i.caption && typeof i.caption !== "string" ? render(i.caption).trim() : undefined,
       })),
     ),
-    "aria-label": props.label ?? "Image viewer",
+    "aria-label": l.label,
+    ...labelAttrs({ counter: l.counter }),
   });
   return html`
     <dialog${classAttrs("lightbox", attrs)}>
-      <div class="lightbox__chrome"><span class="lightbox__counter" data-lightbox-counter>1 / ${String(
-        props.items.length,
-      )}</span><button type="button" class="btn btn--ghost btn--icon lightbox__close" data-lightbox-close
-          aria-label="Close">${Icon("x", { size: 18 })}</button></div>
+      <div class="lightbox__chrome"><span class="lightbox__counter" data-lightbox-counter>${l.counter
+        .replace("{n}", "1").replace(
+          "{total}",
+          String(props.items.length),
+        )}</span><button type="button" class="btn btn--ghost btn--icon lightbox__close" data-lightbox-close
+          aria-label="${l.close}">${Icon("x", { size: 18 })}</button></div>
       <figure class="lightbox__figure" data-lightbox-figure><img class="lightbox__image" data-lightbox-image${renderAttrs(
         { src: first?.src, alt: first?.alt ?? "" },
       )}><figcaption class="lightbox__caption" data-lightbox-caption>${first?.caption ?? ""}</figcaption></figure>
       <button type="button" class="btn btn--outline btn--icon lightbox__nav lightbox__nav--prev" data-lightbox-prev
-        aria-label="Previous image">${Icon("chevronLeft", { size: 18 })}</button><button type="button"
+        aria-label="${l.prev}">${Icon("chevronLeft", { size: 18 })}</button><button type="button"
         class="btn btn--outline btn--icon lightbox__nav lightbox__nav--next" data-lightbox-next
-        aria-label="Next image">${Icon("chevronRight", { size: 18 })}</button>
+        aria-label="${l.next}">${Icon("chevronRight", { size: 18 })}</button>
     </dialog>
   `;
 }

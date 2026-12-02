@@ -1,6 +1,7 @@
 import { type Html, html } from "@tundralibs/rapid/ui";
 import { type Attrs, classAttrs, mergeAttrs } from "../../shared/attrs.ts";
 import { Button, type ButtonVariant } from "../button/button.ts";
+import { resolveLabels } from "../../shared/labels.ts";
 
 /** A script to load once the visitor accepts — a tracker's loader. */
 export type ConsentLoader = {
@@ -16,6 +17,17 @@ export type ConsentLoader = {
   attrs?: Readonly<Record<string, string>>;
 };
 
+/** The words a `ConsentBanner` prints of its own. */
+export type ConsentBannerLabels = {
+  /** The Accept button's text. @default "Accept" */
+  accept: string;
+  /** The Reject button's text. @default "Reject" */
+  reject: string;
+};
+
+/** English defaults of {@link ConsentBannerLabels}. */
+export const CONSENT_BANNER_LABELS: ConsentBannerLabels = { accept: "Accept", reject: "Reject" };
+
 export type ConsentBannerProps = {
   /** The banner's id — what `[data-consent-open="#consent"]` targets. @default "consent" */
   id?: string;
@@ -23,10 +35,18 @@ export type ConsentBannerProps = {
   title: string | Html;
   /** What is collected, by whom, and where to read more. */
   body: string | Html;
-  /** The Accept button's text. @default "Accept" */
+  /**
+   * The Accept button's text. Deprecated: use `labels.accept`.
+   * @deprecated Use `labels.accept`.
+   */
   accept?: string;
-  /** The Reject button's text. @default "Reject" */
+  /**
+   * The Reject button's text. Deprecated: use `labels.reject`.
+   * @deprecated Use `labels.reject`.
+   */
   reject?: string;
+  /** Built-in text, any subset replaced (see {@link ConsentBannerLabels}). */
+  labels?: Partial<ConsentBannerLabels>;
   /**
    * Both buttons wear the same variant: refusing is as easy and as
    * prominent as accepting, and nothing is pre-ticked. @default "primary"
@@ -64,6 +84,7 @@ export type ConsentBannerProps = {
 export function ConsentBanner(props: ConsentBannerProps): Html {
   const id = props.id ?? "consent";
   const variant = props.variant ?? "primary";
+  const l = resolveLabels(CONSENT_BANNER_LABELS, props.labels, { accept: props.accept, reject: props.reject });
   const attrs = mergeAttrs(props.attrs, {
     id,
     role: "region",
@@ -83,10 +104,10 @@ export function ConsentBanner(props: ConsentBannerProps): Html {
           <div class="consent__body">${props.body}</div>
         </div>
         <div class="consent__actions">${Button({
-          label: props.accept ?? "Accept",
+          label: l.accept,
           variant,
           attrs: { "data-consent-accept": "" },
-        })}${Button({ label: props.reject ?? "Reject", variant, attrs: { "data-consent-reject": "" } })}</div>
+        })}${Button({ label: l.reject, variant, attrs: { "data-consent-reject": "" } })}</div>
       </div>
       </div>
   `;

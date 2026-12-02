@@ -3,6 +3,7 @@ import { inline } from "../../shared/inline.ts";
 import { type Attrs, classAttrs, mergeAttrs } from "../../shared/attrs.ts";
 import { cx } from "../../shared/classnames.ts";
 import { Icon } from "../../shared/icons.ts";
+import { resolveLabels } from "../../shared/labels.ts";
 
 export type ButtonVariant =
   | "primary"
@@ -85,35 +86,52 @@ export function ButtonGroup(props: { buttons: Html[]; attrs?: Attrs }): Html {
   `);
 }
 
+/** The words a `CopyButton` prints of its own. */
+export type CopyButtonLabels = {
+  /** The visible text, and the accessible name of an icon-only button. @default "Copy" */
+  copy: string;
+  /** Shown for two seconds after a copy, and announced. @default "Copied" */
+  copied: string;
+};
+
+/** English defaults of {@link CopyButtonLabels}. */
+export const COPY_BUTTON_LABELS: CopyButtonLabels = { copy: "Copy", copied: "Copied" };
+
 export type CopyButtonProps = {
   id?: string;
   /** The text copied. */
   value: string;
   /**
    * The visible text. `false`: icon-only — the copy icon turns into a check
-   * for two seconds, and `ariaLabel` names the button. @default "Copy"
+   * for two seconds, and `ariaLabel` names the button. @default `labels.copy`, "Copy"
    */
   label?: string | false;
-  /** Shown for two seconds after a copy. @default "Copied" */
+  /**
+   * Shown for two seconds after a copy. Deprecated: use `labels.copied`.
+   * @deprecated Use `labels.copied`.
+   */
   doneLabel?: string;
+  /** Built-in text, any subset replaced (see {@link CopyButtonLabels}). */
+  labels?: Partial<CopyButtonLabels>;
   /** Leading icon. @default the copy icon */
   icon?: Html | false;
   variant?: ButtonVariant;
   /** @default "sm" */
   size?: ButtonSize;
-  /** Accessible name when the label alone is not enough ("Copy short link"). */
+  /** Accessible name when the label alone is not enough ("Copy short link"); an icon-only button falls back to `labels.copy`. */
   ariaLabel?: string;
   attrs?: Attrs;
 };
 
 /**
  * A button that copies `value` to the clipboard (shared/js/copy.js) and
- * says so: its label turns into `doneLabel` with a check for two seconds,
+ * says so: its label turns into `labels.copied` with a check for two seconds,
  * and the change is announced through the toast region. Without script
  * it is an inert button — pair it with the visible text it copies.
  */
 export function CopyButton(props: CopyButtonProps): Html {
-  const done = props.doneLabel ?? "Copied";
+  const l = resolveLabels(COPY_BUTTON_LABELS, props.labels, { copied: props.doneLabel });
+  const done = l.copied;
   if (props.label === false) {
     return Button({
       id: props.id,
@@ -128,14 +146,14 @@ export function CopyButton(props: CopyButtonProps): Html {
         class: cx("btn--copy", props.attrs?.class),
         "data-copy": props.value,
         "data-copy-announce": done,
-        "aria-label": props.ariaLabel ?? "Copy",
+        "aria-label": props.ariaLabel ?? l.copy,
       }),
     });
   }
   const label = html`
     <span class="btn__copy-label" data-copy-label>${props.icon === false
       ? ""
-      : props.icon ?? Icon("copy", { size: 14 })}${props.label ?? "Copy"}</span><span class="btn__copy-done"
+      : props.icon ?? Icon("copy", { size: 14 })}${props.label ?? l.copy}</span><span class="btn__copy-done"
       data-copy-done>${Icon("check", { size: 14 })}${done}</span>
   `;
   return Button({

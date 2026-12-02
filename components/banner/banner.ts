@@ -2,8 +2,18 @@ import { type Html, html } from "@tundralibs/rapid/ui";
 import { type Attrs, classAttrs, mergeAttrs } from "../../shared/attrs.ts";
 import { cx } from "../../shared/classnames.ts";
 import { Icon } from "../../shared/icons.ts";
+import { resolveLabels } from "../../shared/labels.ts";
 
 export type BannerVariant = "neutral" | "info" | "success" | "warning" | "danger" | "accent";
+
+/** The words a `Banner` prints of its own. */
+export type BannerLabels = {
+  /** Accessible name of the close button. @default "Dismiss" */
+  dismiss: string;
+};
+
+/** English defaults of {@link BannerLabels}. */
+export const BANNER_LABELS: BannerLabels = { dismiss: "Dismiss" };
 
 export type BannerProps = {
   id?: string;
@@ -35,6 +45,8 @@ export type BannerProps = {
    * @default "status"
    */
   role?: "status" | "alert" | "none";
+  /** Built-in text, any subset replaced (see {@link BannerLabels}). */
+  labels?: Partial<BannerLabels>;
   attrs?: Attrs;
 };
 
@@ -68,6 +80,7 @@ function defaultIcon(variant: BannerVariant): Html | undefined {
  * a close button; `storageKey` keeps it dismissed across visits.
  */
 export function Banner(props: BannerProps): Html {
+  const l = resolveLabels(BANNER_LABELS, props.labels);
   const variant = props.variant ?? "neutral";
   const icon = props.icon === false ? undefined : props.icon ?? defaultIcon(variant);
   const role = props.role ?? "status";
@@ -96,7 +109,7 @@ export function Banner(props: BannerProps): Html {
           `
         : ""}</div>${props.dismissible
         ? html`
-          <button type="button" class="banner__close" data-dismiss aria-label="Dismiss">${Icon("x", {
+          <button type="button" class="banner__close" data-dismiss aria-label="${l.dismiss}">${Icon("x", {
             size: 14,
           })}</button>
         `

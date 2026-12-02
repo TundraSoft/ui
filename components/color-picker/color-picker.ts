@@ -1,8 +1,41 @@
 import { type Html, html } from "@tundralibs/rapid/ui";
 import { type Attrs, classAttrs, mergeAttrs } from "../../shared/attrs.ts";
+import { labelAttrs, resolveLabels } from "../../shared/labels.ts";
 
 /** How the value is shown in the field and posted: `#rrggbb`, `rgb(r g b)`, `hsl(h s% l%)` (with `/ a` when `alpha`). */
 export type ColorFormat = "hex" | "rgb" | "hsl";
+
+/** The words a `ColorPicker` prints of its own (all of them for screen readers and tooltips). */
+export type ColorPickerLabels = {
+  /** Accessible name of the trigger, the panel and the native input, when `ariaLabel` gives none. @default "Colour" */
+  label: string;
+  /** Accessible name of the saturation/brightness square. @default "Saturation and brightness" */
+  area: string;
+  /** What the square reads as its value: `{s}` saturation, `{b}` brightness, both 0–100. @default "Saturation {s}%, brightness {b}%" */
+  areaValue: string;
+  /** Label of the hue slider. @default "Hue" */
+  hue: string;
+  /** Label of the alpha slider. @default "Alpha" */
+  alpha: string;
+  /** Accessible name of the text field. @default "Colour value" */
+  value: string;
+  /** Tooltip of the contrast ratio. @default "Contrast against the page surface" */
+  contrast: string;
+  /** Accessible name of the group of preset swatches. @default "Presets" */
+  presets: string;
+};
+
+/** English defaults of {@link ColorPickerLabels}. */
+export const COLOR_PICKER_LABELS: ColorPickerLabels = {
+  label: "Colour",
+  area: "Saturation and brightness",
+  areaValue: "Saturation {s}%, brightness {b}%",
+  hue: "Hue",
+  alpha: "Alpha",
+  value: "Colour value",
+  contrast: "Contrast against the page surface",
+  presets: "Presets",
+};
 
 export type ColorPickerProps = {
   /** Required: the trigger carries it (the root when `inline`); the panel is `<id>-panel`, the native input `<id>-native`. */
@@ -21,8 +54,15 @@ export type ColorPickerProps = {
   presets?: string[];
   /** Draw the panel in the flow, always open, with no trigger. */
   inline?: boolean;
-  /** Accessible name of the trigger and the panel. @default "Colour" */
+  /** Accessible name of the trigger and the panel. @default `labels.label`, "Colour" */
+  ariaLabel?: string;
+  /**
+   * The old name of `ariaLabel`, which wins when both are set.
+   * @deprecated Use `ariaLabel`.
+   */
   label?: string;
+  /** Built-in text, any subset replaced (see {@link ColorPickerLabels}). */
+  labels?: Partial<ColorPickerLabels>;
   disabled?: boolean;
   attrs?: Attrs;
 };
@@ -42,7 +82,8 @@ export function ColorPicker(props: ColorPickerProps): Html {
   const id = props.id;
   const format = props.format ?? "hex";
   const value = props.value ?? "#3b82f6";
-  const label = props.label ?? "Colour";
+  const l = resolveLabels(COLOR_PICKER_LABELS, props.labels, { label: props.ariaLabel ?? props.label });
+  const label = l.label;
   const scope = `${id}-search-scope`;
   const root = classAttrs(
     "color-picker",
@@ -54,6 +95,7 @@ export function ColorPicker(props: ColorPickerProps): Html {
       "data-format": format,
       "data-alpha": props.alpha ? "" : undefined,
       "data-color-picker-disabled": props.disabled ? "" : undefined,
+      ...labelAttrs({ areaValue: l.areaValue }),
     }),
     props.inline && "color-picker--inline",
   );
@@ -79,7 +121,7 @@ export function ColorPicker(props: ColorPickerProps): Html {
       })}><span class="color-picker__swatch" aria-hidden="true"></span><span class="color-picker__text" data-color-picker-text>${value}</span></button>
   `;
   const alpha = props.alpha
-    ? html`<label class="color-picker__slider"><span class="sr-only">Alpha</span><input type="range" ${
+    ? html`<label class="color-picker__slider"><span class="sr-only">${l.alpha}</span><input type="range" ${
       classAttrs("color-picker__alpha", {
         "data-color-picker-alpha": "",
         min: "0",
@@ -92,7 +134,7 @@ export function ColorPicker(props: ColorPickerProps): Html {
     }></label>`
     : "";
   const presets = props.presets?.length
-    ? html`<div class="color-picker__presets" role="group" aria-label="Presets">${
+    ? html`<div class="color-picker__presets" role="group" aria-label="${l.presets}">${
       props.presets.map((c) =>
         html`<button type="button" ${
           classAttrs("color-picker__preset", {
@@ -118,14 +160,14 @@ export function ColorPicker(props: ColorPickerProps): Html {
       "data-color-picker-area": "",
       tabindex: "0",
       role: "slider",
-      "aria-label": "Saturation and brightness",
+      "aria-label": l.area,
       "aria-valuemin": "0",
       "aria-valuemax": "100",
       "aria-valuenow": "100",
     })
   }><span class="color-picker__thumb"></span></div>
     <div class="color-picker__sliders">
-      <label class="color-picker__slider"><span class="sr-only">Hue</span><input type="range" ${
+      <label class="color-picker__slider"><span class="sr-only">${l.hue}</span><input type="range" ${
     classAttrs("color-picker__hue", {
       "data-color-picker-hue": "",
       min: "0",
@@ -145,12 +187,12 @@ export function ColorPicker(props: ColorPickerProps): Html {
       value,
       form: scope,
       "data-validate-skip": "",
-      "aria-label": "Colour value",
+      "aria-label": l.value,
       autocomplete: "off",
       spellcheck: "false",
     })
   }>
-      <span class="color-picker__contrast" data-color-picker-contrast title="Contrast against the page surface"></span>
+      <span class="color-picker__contrast" data-color-picker-contrast title="${l.contrast}"></span>
     </div>
     ${presets}
   </div>`;

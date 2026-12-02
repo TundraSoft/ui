@@ -1,6 +1,7 @@
 import { type Html, html } from "@tundralibs/rapid/ui";
 import { type Attrs, classAttrs, mergeAttrs, renderAttrs } from "../../shared/attrs.ts";
 import { Icon, type IconName } from "../../shared/icons.ts";
+import { labelAttrs, resolveLabels } from "../../shared/labels.ts";
 import { Textarea } from "../textarea/textarea.ts";
 
 /**
@@ -21,6 +22,234 @@ export type EditorMode = "markdown" | "html";
  */
 export type EditorToolbar = "full" | "basic" | "minimal";
 
+/**
+ * The words an `Editor` prints of its own: every toolbar button, the
+ * link / image / code-block form, the table tools, the status bar, and
+ * what editor.js says and inserts. `{…}` marks a value filled in.
+ */
+export type EditorLabels = {
+  /** Accessible name of the editing surface when neither `ariaLabel` nor `placeholder` names it. @default "Editor" */
+  label: string;
+  /** Accessible name of the toolbar. @default "Formatting" */
+  toolbar: string;
+  /** Toolbar button (name and tooltip). @default "Undo" */
+  undo: string;
+  /** Toolbar button. @default "Redo" */
+  redo: string;
+  /** Toolbar button. @default "Heading" */
+  heading: string;
+  /** Toolbar button. @default "Quote" */
+  quote: string;
+  /** Toolbar button (inline code in markdown, a code paragraph in html). @default "Code" */
+  code: string;
+  /** Toolbar button. @default "Code block" */
+  codeblock: string;
+  /** Toolbar button. @default "Bold" */
+  bold: string;
+  /** Toolbar button. @default "Italic" */
+  italic: string;
+  /** Toolbar button (html mode). @default "Underline" */
+  underline: string;
+  /** Toolbar button. @default "Strikethrough" */
+  strike: string;
+  /** Toolbar button. @default "Bulleted list" */
+  ul: string;
+  /** Toolbar button. @default "Numbered list" */
+  ol: string;
+  /** Toolbar button. @default "Task list" */
+  task: string;
+  /** Toolbar button. @default "Link" */
+  link: string;
+  /** Toolbar button. @default "Image" */
+  image: string;
+  /** Toolbar button. @default "Table" */
+  table: string;
+  /** Toolbar button. @default "Horizontal rule" */
+  hr: string;
+  /** Toolbar button (html mode). @default "Align left" */
+  alignLeft: string;
+  /** Toolbar button (html mode). @default "Align centre" */
+  alignCenter: string;
+  /** Toolbar button (html mode). @default "Align right" */
+  alignRight: string;
+  /** Toolbar button (html mode). @default "Indent" */
+  indent: string;
+  /** Toolbar button (html mode). @default "Outdent" */
+  outdent: string;
+  /** Toolbar button. @default "Clear formatting" */
+  clear: string;
+  /** Tooltip of a button that has a shortcut: `{label}` its name, `{key}` the keys. @default "{label} ({key})" */
+  shortcut: string;
+  /** The Control key in a shortcut ("Ctrl+B"). @default "Ctrl" */
+  ctrl: string;
+  /** The Shift key in a shortcut. @default "Shift" */
+  shift: string;
+  /** Accessible name of the block-style select. @default "Block style" */
+  blockStyle: string;
+  /** Block-style option. @default "Paragraph" */
+  paragraph: string;
+  /** Block-style option. @default "Heading 1" */
+  heading1: string;
+  /** Block-style option. @default "Heading 2" */
+  heading2: string;
+  /** Block-style option. @default "Heading 3" */
+  heading3: string;
+  /** Accessible name of the Write / Preview group (markdown). @default "View" */
+  views: string;
+  /** The Write view's button. @default "Write" */
+  write: string;
+  /** The Preview view's button. @default "Preview" */
+  preview: string;
+  /** Accessible name of the full-screen button. @default "Full screen" */
+  fullscreen: string;
+  /** Tooltip of the full-screen button. @default "Full screen (Esc leaves)" */
+  fullscreenTitle: string;
+  /** Accessible name of the full-screen button while in full screen (editor.js). @default "Leave full screen" */
+  fullscreenLeave: string;
+  /** Accessible name of the link / image / code-block form. @default "Insert" */
+  dialog: string;
+  /** The form's address field, for a link. @default "URL" */
+  url: string;
+  /** Placeholder of the address field. @default "https://" */
+  urlPlaceholder: string;
+  /** The form's text field, for a link. @default "Text" */
+  text: string;
+  /** The form's language field, for a code block. @default "Language" */
+  language: string;
+  /** The language option that means none. @default "plain" */
+  languagePlain: string;
+  /** The form's Cancel button. @default "Cancel" */
+  cancel: string;
+  /** The form's confirm button before a command names it. @default "Insert" */
+  insert: string;
+  /** The form's confirm button for a link (editor.js). @default "Insert link" */
+  insertLink: string;
+  /** The form's address field, for an image (editor.js). @default "Image URL" */
+  imageUrl: string;
+  /** The form's text field, for an image (editor.js). @default "Alt text" */
+  imageAlt: string;
+  /** The form's confirm button for an image (editor.js). @default "Insert image" */
+  insertImage: string;
+  /** The form's confirm button for a code block (editor.js). @default "Insert code block" */
+  insertCodeblock: string;
+  /** Accessible name of the table tools (html mode). @default "Table" */
+  tableTools: string;
+  /** Table tool. @default "+ Row" */
+  rowAdd: string;
+  /** Table tool. @default "+ Column" */
+  columnAdd: string;
+  /** Table tool. @default "− Row" */
+  rowRemove: string;
+  /** Table tool. @default "− Column" */
+  columnRemove: string;
+  /** A header cell of the table the Table button inserts in markdown (editor.js). @default "Column" */
+  tableColumn: string;
+  /** A body cell of that table (editor.js). @default "Cell" */
+  tableCell: string;
+  /** Accessible name of a task-list checkbox in the html surface (editor.js). @default "Done" */
+  taskDone: string;
+  /** The status bar's count: `{words}` and `{characters}` are the two parts below. @default "{words} · {characters}" */
+  count: string;
+  /** The word count for exactly one word; `{n}` is the number. @default "{n} word" */
+  wordsOne: string;
+  /** The word count otherwise. @default "{n} words" */
+  wordsOther: string;
+  /** The character count for exactly one character. @default "{n} character" */
+  charactersOne: string;
+  /** The character count otherwise. @default "{n} characters" */
+  charactersOther: string;
+  /** The character count against `maxLength`: `{n}` typed, `{max}` allowed (editor.js). @default "{n} / {max} characters" */
+  charactersMax: string;
+  /** The Preview view's note when the page has no preview route (editor.js). @default "No preview route on this page — showing the Markdown source." */
+  previewMissing: string;
+  /** The placeholder shown while an image uploads; `{name}` is the file (editor.js). @default "Uploading {name}…" */
+  uploading: string;
+  /** What a pasted image without a file name is called (editor.js). @default "image" */
+  uploadName: string;
+  /** The status message for an upload that failed with no other reason (editor.js). @default "Upload failed" */
+  uploadFailed: string;
+  /** The status message for an upload the server refused; `{status}` is the HTTP status (editor.js). @default "Upload failed ({status})" */
+  uploadFailedStatus: string;
+  /** The status message for an upload whose reply held no usable URL (editor.js). @default "Upload failed: no URL returned" */
+  uploadNoUrl: string;
+};
+
+/** English defaults of {@link EditorLabels}. */
+export const EDITOR_LABELS: EditorLabels = {
+  label: "Editor",
+  toolbar: "Formatting",
+  undo: "Undo",
+  redo: "Redo",
+  heading: "Heading",
+  quote: "Quote",
+  code: "Code",
+  codeblock: "Code block",
+  bold: "Bold",
+  italic: "Italic",
+  underline: "Underline",
+  strike: "Strikethrough",
+  ul: "Bulleted list",
+  ol: "Numbered list",
+  task: "Task list",
+  link: "Link",
+  image: "Image",
+  table: "Table",
+  hr: "Horizontal rule",
+  alignLeft: "Align left",
+  alignCenter: "Align centre",
+  alignRight: "Align right",
+  indent: "Indent",
+  outdent: "Outdent",
+  clear: "Clear formatting",
+  shortcut: "{label} ({key})",
+  ctrl: "Ctrl",
+  shift: "Shift",
+  blockStyle: "Block style",
+  paragraph: "Paragraph",
+  heading1: "Heading 1",
+  heading2: "Heading 2",
+  heading3: "Heading 3",
+  views: "View",
+  write: "Write",
+  preview: "Preview",
+  fullscreen: "Full screen",
+  fullscreenTitle: "Full screen (Esc leaves)",
+  fullscreenLeave: "Leave full screen",
+  dialog: "Insert",
+  url: "URL",
+  urlPlaceholder: "https://",
+  text: "Text",
+  language: "Language",
+  languagePlain: "plain",
+  cancel: "Cancel",
+  insert: "Insert",
+  insertLink: "Insert link",
+  imageUrl: "Image URL",
+  imageAlt: "Alt text",
+  insertImage: "Insert image",
+  insertCodeblock: "Insert code block",
+  tableTools: "Table",
+  rowAdd: "+ Row",
+  columnAdd: "+ Column",
+  rowRemove: "− Row",
+  columnRemove: "− Column",
+  tableColumn: "Column",
+  tableCell: "Cell",
+  taskDone: "Done",
+  count: "{words} · {characters}",
+  wordsOne: "{n} word",
+  wordsOther: "{n} words",
+  charactersOne: "{n} character",
+  charactersOther: "{n} characters",
+  charactersMax: "{n} / {max} characters",
+  previewMissing: "No preview route on this page — showing the Markdown source.",
+  uploading: "Uploading {name}…",
+  uploadName: "image",
+  uploadFailed: "Upload failed",
+  uploadFailedStatus: "Upload failed ({status})",
+  uploadNoUrl: "Upload failed: no URL returned",
+};
+
 export type EditorProps = {
   id: string;
   name: string;
@@ -30,9 +259,17 @@ export type EditorProps = {
   placeholder?: string;
   /**
    * Accessible name of the editing surface in html mode (a `<label for>`
-   * reaches the textarea, not the surface). @default the placeholder, else "Editor"
+   * reaches the textarea, not the surface), and of the textarea in
+   * markdown mode. @default the placeholder, else `labels.label` ("Editor")
+   */
+  ariaLabel?: string;
+  /**
+   * The old name of `ariaLabel`, which wins when both are set.
+   * @deprecated Use `ariaLabel`.
    */
   label?: string;
+  /** Built-in text, any subset replaced (see {@link EditorLabels}). */
+  labels?: Partial<EditorLabels>;
   rows?: number;
   disabled?: boolean;
   required?: boolean;
@@ -67,9 +304,34 @@ export type EditorProps = {
 };
 
 type Group = "history" | "block" | "inline" | "lists" | "insert" | "layout" | "misc";
+/** A toolbar command; each is also the key of its name in {@link EditorLabels}. */
+type ToolName =
+  | "undo"
+  | "redo"
+  | "heading"
+  | "quote"
+  | "code"
+  | "codeblock"
+  | "bold"
+  | "italic"
+  | "underline"
+  | "strike"
+  | "ul"
+  | "ol"
+  | "task"
+  | "link"
+  | "image"
+  | "table"
+  | "hr"
+  | "alignLeft"
+  | "alignCenter"
+  | "alignRight"
+  | "indent"
+  | "outdent"
+  | "clear";
 type Tool = {
-  cmd: string;
-  label: string;
+  cmd: ToolName;
+  /** The shortcut, `{ctrl}` / `{shift}` standing for the key names in the labels. */
   key?: string;
   icon: IconName;
   /** A text glyph instead of the icon (the icon set has no numbered list). */
@@ -86,54 +348,51 @@ const BASIC: EditorToolbar[] = ["basic"];
 const NONE: EditorToolbar[] = [];
 
 const TOOLS: Tool[] = [
-  { cmd: "undo", label: "Undo", key: "Ctrl+Z", icon: "undo", group: "history", presets: NONE },
-  { cmd: "redo", label: "Redo", key: "Ctrl+Shift+Z", icon: "redo", group: "history", presets: NONE },
-  { cmd: "heading", label: "Heading", icon: "heading", group: "block", presets: BASIC },
-  { cmd: "quote", label: "Quote", icon: "quote", group: "block", presets: BASIC },
-  { cmd: "code", label: "Code", icon: "code", group: "block", presets: BASIC },
-  { cmd: "codeblock", label: "Code block", icon: "terminal", group: "block", presets: NONE },
-  { cmd: "bold", label: "Bold", key: "Ctrl+B", icon: "bold", group: "inline", presets: ALL },
-  { cmd: "italic", label: "Italic", key: "Ctrl+I", icon: "italic", group: "inline", presets: ALL },
-  {
-    cmd: "underline",
-    label: "Underline",
-    key: "Ctrl+U",
-    icon: "underline",
-    group: "inline",
-    mode: "html",
-    presets: BASIC,
-  },
-  { cmd: "strike", label: "Strikethrough", icon: "strike", group: "inline", presets: BASIC },
-  { cmd: "ul", label: "Bulleted list", icon: "list", group: "lists", presets: BASIC },
-  { cmd: "ol", label: "Numbered list", icon: "list", glyph: "1.", group: "lists", presets: BASIC },
-  { cmd: "task", label: "Task list", icon: "listChecks", group: "lists", presets: NONE },
-  { cmd: "link", label: "Link", key: "Ctrl+K", icon: "link", group: "insert", presets: ALL },
-  { cmd: "image", label: "Image", icon: "image", group: "insert", presets: NONE },
-  { cmd: "table", label: "Table", icon: "table", group: "insert", presets: NONE },
-  { cmd: "hr", label: "Horizontal rule", icon: "minus", group: "insert", presets: NONE },
-  { cmd: "alignLeft", label: "Align left", icon: "alignLeft", group: "layout", mode: "html", presets: NONE },
-  { cmd: "alignCenter", label: "Align centre", icon: "alignCenter", group: "layout", mode: "html", presets: NONE },
-  { cmd: "alignRight", label: "Align right", icon: "alignRight", group: "layout", mode: "html", presets: NONE },
-  { cmd: "indent", label: "Indent", icon: "indent", group: "layout", mode: "html", presets: NONE },
-  { cmd: "outdent", label: "Outdent", icon: "outdent", group: "layout", mode: "html", presets: NONE },
-  { cmd: "clear", label: "Clear formatting", icon: "x", group: "misc", presets: BASIC },
+  { cmd: "undo", key: "{ctrl}+Z", icon: "undo", group: "history", presets: NONE },
+  { cmd: "redo", key: "{ctrl}+{shift}+Z", icon: "redo", group: "history", presets: NONE },
+  { cmd: "heading", icon: "heading", group: "block", presets: BASIC },
+  { cmd: "quote", icon: "quote", group: "block", presets: BASIC },
+  { cmd: "code", icon: "code", group: "block", presets: BASIC },
+  { cmd: "codeblock", icon: "terminal", group: "block", presets: NONE },
+  { cmd: "bold", key: "{ctrl}+B", icon: "bold", group: "inline", presets: ALL },
+  { cmd: "italic", key: "{ctrl}+I", icon: "italic", group: "inline", presets: ALL },
+  { cmd: "underline", key: "{ctrl}+U", icon: "underline", group: "inline", mode: "html", presets: BASIC },
+  { cmd: "strike", icon: "strike", group: "inline", presets: BASIC },
+  { cmd: "ul", icon: "list", group: "lists", presets: BASIC },
+  { cmd: "ol", icon: "list", glyph: "1.", group: "lists", presets: BASIC },
+  { cmd: "task", icon: "listChecks", group: "lists", presets: NONE },
+  { cmd: "link", key: "{ctrl}+K", icon: "link", group: "insert", presets: ALL },
+  { cmd: "image", icon: "image", group: "insert", presets: NONE },
+  { cmd: "table", icon: "table", group: "insert", presets: NONE },
+  { cmd: "hr", icon: "minus", group: "insert", presets: NONE },
+  { cmd: "alignLeft", icon: "alignLeft", group: "layout", mode: "html", presets: NONE },
+  { cmd: "alignCenter", icon: "alignCenter", group: "layout", mode: "html", presets: NONE },
+  { cmd: "alignRight", icon: "alignRight", group: "layout", mode: "html", presets: NONE },
+  { cmd: "indent", icon: "indent", group: "layout", mode: "html", presets: NONE },
+  { cmd: "outdent", icon: "outdent", group: "layout", mode: "html", presets: NONE },
+  { cmd: "clear", icon: "x", group: "misc", presets: BASIC },
 ];
 
-const LEVELS: { value: string; label: string }[] = [
-  { value: "p", label: "Paragraph" },
-  { value: "h1", label: "Heading 1" },
-  { value: "h2", label: "Heading 2" },
-  { value: "h3", label: "Heading 3" },
+const LEVELS: { value: string; label: "paragraph" | "heading1" | "heading2" | "heading3" }[] = [
+  { value: "p", label: "paragraph" },
+  { value: "h1", label: "heading1" },
+  { value: "h2", label: "heading2" },
+  { value: "h3", label: "heading3" },
 ];
 
 const LANGUAGES = ["plain", "js", "ts", "html", "css", "json", "bash", "sql", "python"];
 
+/** `{key}` placeholders of a label replaced by their values. */
+const fill = (text: string, values: Record<string, string | number>) =>
+  text.replace(/\{(\w+)\}/g, (all, key) => (Object.hasOwn(values, key) ? String(values[key]) : all));
+
 /** One toolbar button; `disabled` follows the editor. */
-function tool(t: Tool, disabled: boolean | undefined): Html {
+function tool(t: Tool, disabled: boolean | undefined, l: EditorLabels): Html {
+  const label = l[t.cmd];
   return html`
-    <button type="button" class="editor__tool" data-editor-cmd="${t.cmd}" aria-label="${t.label}" title="${t.key
-      ? `${t.label} (${t.key})`
-      : t.label}"
+    <button type="button" class="editor__tool" data-editor-cmd="${t.cmd}" aria-label="${label}" title="${t.key
+      ? fill(l.shortcut, { label, key: fill(t.key, { ctrl: l.ctrl, shift: l.shift }) })
+      : label}"
       ${renderAttrs({ disabled: disabled ? "" : undefined })}>${t.glyph
         ? html`<span class="editor__glyph" aria-hidden="true">${t.glyph}</span>`
         : Icon(t.icon, { size: 15 })}</button>
@@ -141,6 +400,8 @@ function tool(t: Tool, disabled: boolean | undefined): Html {
 }
 
 export function Editor(props: EditorProps): Html {
+  const l = resolveLabels(EDITOR_LABELS, props.labels);
+  const name = props.ariaLabel ?? props.label;
   const mode = props.mode ?? "markdown";
   const preset = props.toolbar ?? "full";
   const shown = TOOLS.filter((t) => (!t.mode || t.mode === mode) && (preset === "full" || t.presets.includes(preset)));
@@ -152,23 +413,27 @@ export function Editor(props: EditorProps): Html {
     if (toolbar.length) toolbar.push(html`<span class="editor__sep" aria-hidden="true"></span>`);
     if (g === "block" && preset === "full") {
       toolbar.push(html`
-        <select class="editor__select" data-editor-level aria-label="Block style" ${renderAttrs({
+        <select class="editor__select" data-editor-level aria-label="${l.blockStyle}" ${renderAttrs({
           disabled: props.disabled ? "" : undefined,
-        })}>${LEVELS.map((l) => html`<option value="${l.value}">${l.label}</option>`)}</select>
+        })}>${LEVELS.map((level) => html`<option value="${level.value}">${l[level.label]}</option>`)}</select>
       `);
     }
-    toolbar.push(...tools.map((t) => tool(t, props.disabled)));
+    toolbar.push(...tools.map((t) => tool(t, props.disabled, l)));
   }
   const views = mode === "markdown"
     ? html`
       <span class="editor__views" role="group"
-        aria-label="View"><button type="button" class="editor__view" data-editor-view="write" aria-pressed="true">Write</button><button type="button" class="editor__view" data-editor-view="preview" aria-pressed="false">Preview</button></span>
+        aria-label="${l
+          .views}"><button type="button" class="editor__view" data-editor-view="write" aria-pressed="true">${l
+          .write}</button><button type="button" class="editor__view" data-editor-view="preview" aria-pressed="false">${l
+          .preview}</button></span>
     `
     : "";
   const fullscreen = preset === "full"
     ? html`
-      <button type="button" class="editor__tool" data-editor-fullscreen aria-pressed="false" aria-label="Full screen"
-        title="Full screen (Esc leaves)"
+      <button type="button" class="editor__tool" data-editor-fullscreen aria-pressed="false" aria-label="${l
+        .fullscreen}"
+        title="${l.fullscreenTitle}"
         ${renderAttrs(
           { disabled: props.disabled ? "" : undefined },
         )}><span class="editor__icon-on">${Icon("maximize", { size: 15 })}</span><span class="editor__icon-off">${Icon(
@@ -185,8 +450,8 @@ export function Editor(props: EditorProps): Html {
     placeholder: props.placeholder,
     rows: props.rows ?? 8,
     disabled: props.disabled,
-    // `label` names the markdown textarea the way it names the html surface.
-    attrs: props.label ? { "aria-label": props.label } : undefined,
+    // `ariaLabel` names the markdown textarea the way it names the html surface.
+    attrs: name ? { "aria-label": name } : undefined,
     required: props.required,
     invalid: props.invalid,
     maxLength: mode === "markdown" ? props.maxLength : undefined,
@@ -197,7 +462,7 @@ export function Editor(props: EditorProps): Html {
     ? html`
       <div class="input textarea editor__surface" role="textbox" aria-multiline="true" tabindex="0"
         data-editor-surface${renderAttrs({
-          "aria-label": props.label ?? props.placeholder ?? "Editor",
+          "aria-label": name ?? props.placeholder ?? l.label,
           "aria-invalid": props.invalid ? "true" : undefined,
           "data-placeholder": props.placeholder,
         })}></div>
@@ -210,19 +475,24 @@ export function Editor(props: EditorProps): Html {
   // a nested one — Enter in a field is handled by the script instead.
   const dialog = html`
     <div class="editor__popover" data-editor-popover hidden>
-      <div class="editor__dialog" data-editor-dialog role="group" aria-label="Insert">
+      <div class="editor__dialog" data-editor-dialog role="group" aria-label="${l.dialog}">
         <label class="editor__dialog-field" data-editor-field-wrap="url"><span class="editor__dialog-label"
-            data-editor-dialog-label="url">URL</span><input class="input input--sm" type="text" data-editor-field="url"
-            placeholder="https://" autocomplete="off"></label>
+            data-editor-dialog-label="url">${l
+              .url}</span><input class="input input--sm" type="text" data-editor-field="url"
+            placeholder="${l.urlPlaceholder}" autocomplete="off"></label>
         <label class="editor__dialog-field" data-editor-field-wrap="text"><span class="editor__dialog-label"
-            data-editor-dialog-label="text">Text</span><input class="input input--sm" type="text" data-editor-field="text"
+            data-editor-dialog-label="text">${l
+              .text}</span><input class="input input--sm" type="text" data-editor-field="text"
             autocomplete="off"></label>
         <label class="editor__dialog-field" data-editor-field-wrap="lang" hidden><span
-            class="editor__dialog-label">Language</span><select class="input input--sm" data-editor-field="lang">${LANGUAGES
-              .map((l) => html`<option value="${l}">${l}</option>`)}</select></label>
+            class="editor__dialog-label">${l
+              .language}</span><select class="input input--sm" data-editor-field="lang">${LANGUAGES
+              .map((lang) =>
+                html`<option value="${lang}">${lang === "plain" ? l.languagePlain : lang}</option>`
+              )}</select></label>
         <div class="editor__dialog-actions">
-          <button type="button" class="btn btn--ghost btn--sm" data-editor-dialog-cancel>Cancel</button>
-          <button type="button" class="btn btn--sm" data-editor-dialog-ok>Insert</button>
+          <button type="button" class="btn btn--ghost btn--sm" data-editor-dialog-cancel>${l.cancel}</button>
+          <button type="button" class="btn btn--sm" data-editor-dialog-ok>${l.insert}</button>
         </div>
       </div>
     </div>
@@ -230,18 +500,24 @@ export function Editor(props: EditorProps): Html {
 
   const tableTools = mode === "html"
     ? html`
-      <div class="editor__table-tools" data-editor-table-tools role="group" aria-label="Table" hidden>
-        <button type="button" class="editor__tool editor__tool--text" data-editor-table="row-add">+ Row</button>
-        <button type="button" class="editor__tool editor__tool--text" data-editor-table="col-add">+ Column</button>
-        <button type="button" class="editor__tool editor__tool--text" data-editor-table="row-del">− Row</button>
-        <button type="button" class="editor__tool editor__tool--text" data-editor-table="col-del">− Column</button>
+      <div class="editor__table-tools" data-editor-table-tools role="group" aria-label="${l.tableTools}" hidden>
+        <button type="button" class="editor__tool editor__tool--text" data-editor-table="row-add">${l.rowAdd}</button>
+        <button type="button" class="editor__tool editor__tool--text" data-editor-table="col-add">${l
+          .columnAdd}</button>
+        <button type="button" class="editor__tool editor__tool--text" data-editor-table="row-del">${l
+          .rowRemove}</button>
+        <button type="button" class="editor__tool editor__tool--text" data-editor-table="col-del">${l
+          .columnRemove}</button>
       </div>
     `
     : "";
 
   const status = props.statusBar === false ? "" : html`
     <div class="editor__status">
-      <span class="editor__count" data-editor-count aria-live="off">0 words · 0 characters</span>
+      <span class="editor__count" data-editor-count aria-live="off">${fill(l.count, {
+        words: fill(l.wordsOther, { n: 0 }),
+        characters: fill(l.charactersOther, { n: 0 }),
+      })}</span>
       <span class="editor__message" data-editor-message role="status" aria-live="polite"></span>
     </div>
   `;
@@ -258,7 +534,34 @@ export function Editor(props: EditorProps): Html {
         "data-editor-preview": mode === "markdown" ? props.previewAction : undefined,
         "data-editor-upload": props.uploadAction,
         "data-editor-max": props.maxLength === undefined ? undefined : String(props.maxLength),
-      })}><div class="editor__toolbar" role="toolbar" aria-label="Formatting">${toolbar}<span
+        // What editor.js says and inserts (it holds English only as a fallback).
+        ...labelAttrs({
+          fullscreen: l.fullscreen,
+          fullscreenLeave: l.fullscreenLeave,
+          url: l.url,
+          text: l.text,
+          insertLink: l.insertLink,
+          imageUrl: l.imageUrl,
+          imageAlt: l.imageAlt,
+          insertImage: l.insertImage,
+          insertCodeblock: l.insertCodeblock,
+          tableColumn: l.tableColumn,
+          tableCell: l.tableCell,
+          taskDone: l.taskDone,
+          count: l.count,
+          wordsOne: l.wordsOne,
+          wordsOther: l.wordsOther,
+          charactersOne: l.charactersOne,
+          charactersOther: l.charactersOther,
+          charactersMax: l.charactersMax,
+          previewMissing: l.previewMissing,
+          uploading: l.uploading,
+          uploadName: l.uploadName,
+          uploadFailed: l.uploadFailed,
+          uploadFailedStatus: l.uploadFailedStatus,
+          uploadNoUrl: l.uploadNoUrl,
+        }),
+      })}><div class="editor__toolbar" role="toolbar" aria-label="${l.toolbar}">${toolbar}<span
           class="editor__spacer"></span>${views}${fullscreen}</div>${tableTools}${dialog}${source}${surface}${mode ===
               "markdown"
             ? html`<div class="editor__preview" data-editor-preview-panel hidden aria-live="polite"></div>`

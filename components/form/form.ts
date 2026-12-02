@@ -1,6 +1,16 @@
 import { type Html, html } from "@tundralibs/rapid/ui";
 import { type Attrs, classAttrs, mergeAttrs } from "../../shared/attrs.ts";
 import { FormErrorAlert } from "../alert/alert.ts";
+import { labelAttrs, resolveLabels } from "../../shared/labels.ts";
+
+/** The words a validated `Form` prints of its own (form.js; every other message is the browser's or the field's `messages`). */
+export type FormLabels = {
+  /** Reported on a confirm field (`match`) that differs, when the field has no `messages.match`. @default "Does not match" */
+  mismatch: string;
+};
+
+/** English defaults of {@link FormLabels}. */
+export const FORM_LABELS: FormLabels = { mismatch: "Does not match" };
 
 export type FormProps = {
   id?: string;
@@ -38,6 +48,8 @@ export type FormProps = {
   csrfToken?: string;
   /** The field's name. @default "_csrf" */
   csrfField?: string;
+  /** Built-in text, any subset replaced (see {@link FormLabels}); read by form.js, so it matters with `validate`. */
+  labels?: Partial<FormLabels>;
   content: Html;
   attrs?: Attrs;
 };
@@ -54,6 +66,7 @@ export function CsrfField(props: { token?: string; name?: string }): Html {
 }
 
 export function Form(props: FormProps): Html {
+  const l = resolveLabels(FORM_LABELS, props.labels);
   const attrs: Attrs = mergeAttrs(props.attrs, {
     id: props.id,
     action: props.action,
@@ -61,6 +74,7 @@ export function Form(props: FormProps): Html {
     "data-validate": props.validate ? "" : undefined,
     "data-guard": props.guard ? "" : undefined,
     "data-autosubmit": props.autosubmit ? "" : undefined,
+    ...(props.validate ? labelAttrs({ mismatch: l.mismatch }) : {}),
   });
 
   return html`
