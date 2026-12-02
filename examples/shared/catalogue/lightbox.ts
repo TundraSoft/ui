@@ -8,7 +8,12 @@ import type { DemoRoutes } from "../data.ts";
 const items: LightboxItem[] = Array.from({ length: 6 }, (_, i) => ({
   src: `https://picsum.photos/seed/${80 + i}/1600/1000`,
   alt: `Photograph ${i + 1}`,
-  caption: i % 2 ? `Caption for photograph ${i + 1}` : undefined,
+  // The first caption carries markup (an Html caption), the odd ones are plain text.
+  caption: i === 0
+    ? html`<strong>Figure 1.</strong> A caption with markup`
+    : i % 2
+    ? `Caption for photograph ${i + 1}`
+    : undefined,
 }));
 
 export function entry(_routes: DemoRoutes, _state: CatalogueState): CatalogueEntryInput {

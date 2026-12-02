@@ -13,8 +13,14 @@ export type DropzoneFile = {
   error?: string;
   /**
    * POST endpoint that removes the upload and answers with the re-rendered
-   * `Dropzone` (it is swapped `outer` into `#<id>`). Rendered as a real
-   * form, never a GET link — removal is a state change.
+   * `Dropzone` (it is swapped `outer` into `#<id>`). Removal is a state
+   * change, so it is a POST, never a GET link — and never a form of its
+   * own, because a Dropzone sits inside the upload form and HTML has no
+   * nested forms. The control is a submit button: with rAPId's runtime its
+   * `data-action` makes the POST swap; without it (or without JS) its
+   * `formaction` posts the surrounding form's fields there instead
+   * (urlencoded, so no file is uploaded, and unvalidated), which is how the
+   * form's CSRF field reaches the route.
    */
   removeHref?: string;
 };
@@ -39,10 +45,16 @@ function fileRow(file: DropzoneFile, rootId: string): Html {
   const removeLabel = `Remove ${file.name}`;
   const remove = file.removeHref
     ? html`
-      <form method="post" action="${file.removeHref}" data-action="${file.removeHref}" data-target="#${rootId}"
-        data-swap="outer"><button type="submit" class="dropzone__remove" aria-label="${removeLabel}">${Icon("x", {
-          size: 15,
-        })}</button></form>
+      <button type="submit" class="dropzone__remove" aria-label="${removeLabel}" ${renderAttrs({
+        "data-action": file.removeHref,
+        "data-method": "post",
+        "data-target": `#${rootId}`,
+        "data-swap": "outer",
+        formaction: file.removeHref,
+        formmethod: "post",
+        formenctype: "application/x-www-form-urlencoded",
+        formnovalidate: "",
+      })}>${Icon("x", { size: 15 })}</button>
     `
     : html`<button type="button" class="dropzone__remove" aria-label="${removeLabel}" data-dropzone-remove>${
       Icon("x", { size: 15 })

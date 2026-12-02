@@ -397,7 +397,7 @@ html.js .input-clear > .input {
   background: transparent;
   color: var(--color-text-muted);
   font: inherit;
-  font-size: var(--font-size-md);
+  font-size: var(--font-size-base);
   line-height: 1;
   cursor: pointer;
 }

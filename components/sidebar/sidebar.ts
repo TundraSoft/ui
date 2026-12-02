@@ -90,7 +90,10 @@ export function Sidebar(props: SidebarProps): Html {
     return html`<div ${classAttrs("sidebar__section", { role: "group", ...name })}>${
       section.label !== undefined &&
       html`<p ${classAttrs("sidebar__section-label", { id: labelId })}>${section.label}</p>`
-    }${Menu({ items: section.items, id: props.id ? `${props.id}-menu-${index + 1}` : undefined })}</div>`;
+    }${
+      // Without a sidebar id each section still needs a base of its own, or
+      // every section's submenus would share the default "menu" ids.
+      Menu({ items: section.items, id: props.id ? `${props.id}-menu-${index + 1}` : `menu-${index + 1}` })}</div>`;
   });
 
   return html`<aside${

@@ -162,6 +162,16 @@
     return [Number(anchor.slice(0, 4)), Number(anchor.slice(5, 7)) - 1];
   }
 
+  // A required range with a start and no end is not an answer: the
+  // reporting field carries that as a custom validity.
+  function completeness(dp) {
+    const input = dp.querySelector("[data-datepicker-start][data-validate-proxy]");
+    const end = dp.querySelector("[data-datepicker-end]");
+    if (!input || !end || typeof input.setCustomValidity !== "function") return;
+    const half = Boolean(input.value) && !end.value;
+    input.setCustomValidity(half ? input.getAttribute("data-msg-incomplete") || "Pick an end date." : "");
+  }
+
   function pick(dp, key) {
     const s = state(dp);
     const startInput = dp.querySelector("[data-datepicker-start]");
@@ -179,6 +189,7 @@
     if (label) {
       label.textContent = s.range ? `${fmt(start) || "Start date"} – ${fmt(end) || "End date"}` : fmt(start);
     }
+    completeness(dp);
     startInput?.dispatchEvent(new Event("change", { bubbles: true }));
     const [y, m] = currentView(dp);
     renderDays(dp, y, m);
@@ -246,12 +257,16 @@
   function initAll() {
     document.querySelectorAll("[data-datepicker]:not([data-datepicker-server]) input.datepicker__native").forEach(
       (input) => {
-        if (input.type === "hidden") return;
+        // A required picker's reporting field stays a date input (hidden
+        // by CSS) so the browser still checks it; the validator shows its
+        // message on the trigger (data-validate-proxy).
+        if (input.type === "hidden" || input.hasAttribute("data-validate-proxy")) return;
         const value = input.value;
         input.type = "hidden";
         input.value = value;
       },
     );
+    document.querySelectorAll("[data-datepicker][data-datepicker-range]").forEach(completeness);
   }
   if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", initAll);
   else initAll();

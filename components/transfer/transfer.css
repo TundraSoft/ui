@@ -147,7 +147,9 @@
 
 .transfer__item[aria-selected="true"] {
   background: var(--color-surface-sunken);
-  background: color-mix(in srgb, var(--color-accent, var(--color-primary)) 10%, var(--color-surface));
+  @supports (color: color-mix(in oklab, red, blue)) {
+    background: color-mix(in srgb, var(--color-accent, var(--color-primary)) 10%, var(--color-surface));
+  }
 }
 
 .transfer__item[aria-selected="true"] .transfer__check {
@@ -160,7 +162,7 @@
 }
 
 .transfer__item[aria-disabled="true"] {
-  color: var(--color-text-disabled, var(--color-text-muted));
+  color: var(--color-disabled-text);
   cursor: not-allowed;
 }
 

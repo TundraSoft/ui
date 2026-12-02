@@ -26,7 +26,12 @@ export type TimePickerProps = {
   name: string;
   /** ISO `HH:MM`, 24-hour. Anything else renders empty. */
   value?: string;
-  /** Minutes between the slots in the popover (default 15). Typing and the arrow keys still reach any minute. */
+  /**
+   * Minutes between the slots in the popover (default 15). Typing and the
+   * arrow keys still reach any minute, and PageUp/PageDown move by this
+   * step; the list itself is never finer than five minutes (a slot per
+   * minute would be 1,440 options).
+   */
   step?: number;
   /** Earliest time accepted, ISO `HH:MM`; earlier slots are not offered. */
   min?: string;
@@ -36,6 +41,8 @@ export type TimePickerProps = {
   disabled?: boolean;
   /** Paint the error state (a server-side `RapidFormError` for this field). */
   invalid?: boolean;
+  /** Id of the text that describes the control (a `FormField`'s help or error) → `aria-describedby` on the hours segment. */
+  describedBy?: string;
   /** A chip after the value naming the zone the time is in (`"UTC"`). Text only — it converts nothing. */
   zone?: string;
   /** Accessible name for the whole control when no `<label for>` points at it. */
@@ -73,6 +80,9 @@ export function timeSlots(step = 15, min?: string, max?: string): string[] {
   return out;
 }
 
+/** The finest spacing the slot list renders, in minutes. */
+const MIN_SLOT_STEP = 5;
+
 /**
  * A 24-hour time: two typeable segments (hours, minutes) and a popover of
  * slots every `step` minutes. Keyboard first — digits fill a segment and
@@ -98,7 +108,7 @@ export function TimePicker(props: TimePickerProps): Html {
   const hi = timeToMinutes(props.max) ?? 1439;
   const msg = props.messages ?? {};
 
-  const slots = timeSlots(step).map((slot) => {
+  const slots = timeSlots(Math.max(MIN_SLOT_STEP, step)).map((slot) => {
     const t = timeToMinutes(slot)!;
     const selected = slot === value;
     return html`
@@ -138,6 +148,7 @@ export function TimePicker(props: TimePickerProps): Html {
         "aria-valuemax": part === "hour" ? "23" : "59",
         "aria-valuenow": segValue ? String(Number(segValue)) : undefined,
         "aria-invalid": props.invalid ? "true" : undefined,
+        "aria-describedby": part === "hour" ? props.describedBy : undefined,
         disabled: props.disabled ? "" : undefined,
         "data-segment": part,
         // The minutes segment never reports: the hours segment carries the

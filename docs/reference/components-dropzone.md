@@ -25,7 +25,7 @@ Dropzone(props: DropzoneProps): Html
 | `size` | `string` |  |  |
 | `progress` | `number` |  | 0–100. Omit for a finished upload. |
 | `error` | `string` |  |  |
-| `removeHref` | `string` |  | POST endpoint that removes the upload and answers with the re-rendered `Dropzone` (it is swapped `outer` into `#<id>`). Rendered as a real form, never a GET link — removal is a state change. |
+| `removeHref` | `string` |  | POST endpoint that removes the upload and answers with the re-rendered `Dropzone` (it is swapped `outer` into `#<id>`). Removal is a state change, so it is a POST, never a GET link — and never a form of its own, because a Dropzone sits inside the upload form and HTML has no nested forms. The control is a submit button: with rAPId's runtime its `data-action` makes the POST swap; without it (or without JS) its `formaction` posts the surrounding form's fields there instead (urlencoded, so no file is uploaded, and unvalidated), which is how the form's CSRF field reaches the route. |
 
 ### `DropzoneProps`
 
@@ -87,11 +87,9 @@ Dropzone({
           <span class="dropzone__file-size">2.4 MB</span>
         </span>
       </span>
-      <form method="post" action="/invoices/INV-2048/attachments/1/delete" data-action="/invoices/INV-2048/attachments/1/delete" data-target="#attachments" data-swap="outer">
-        <button type="submit" class="dropzone__remove" aria-label="Remove contract.pdf">
-          <svg width="15" height="15" width="2" …>…</svg>
-        </button>
-      </form>
+      <button type="submit" class="dropzone__remove" aria-label="Remove contract.pdf" data-action="/invoices/INV-2048/attachments/1/delete" data-method="post" data-target="#attachments" data-swap="outer" formaction="/invoices/INV-2048/attachments/1/delete" formmethod="post" formenctype="application/x-www-form-urlencoded" formnovalidate="">
+        <svg width="15" height="15" width="2" …>…</svg>
+      </button>
     </div>
   </div>
 </div>
@@ -107,6 +105,6 @@ Classes defined by `components/dropzone/dropzone.css` — structural, token-driv
 
 `components/dropzone/dropzone.js` ships in `ui.js` (delegated on `document`, re-initialised after a rAPId swap).
 
-Attributes it reads or writes: `data-action`, `data-dropzone`, `data-dropzone-remove`.
+Attributes it reads or writes: `data-action`, `data-dropzone`, `data-dropzone-remove`, `data-label-failed`, `data-target`.
 
 Events: `rapid:error`, `rapid:progress`, `rapid:swapped`.

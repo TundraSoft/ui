@@ -96,7 +96,11 @@
       if (current) hide(current);
       return;
     }
-    if (!event.pointerType && !(event.sourceCapabilities?.firesTouchEvents)) return;
+    // Any pointer's click toggles; a click from the keyboard or a script
+    // does not. (uiPointer: a click carries no pointerType in Safari, where
+    // a tap therefore never showed the bubble.)
+    const pointer = globalThis.uiPointer ? globalThis.uiPointer.type(event) : event.pointerType;
+    if (!pointer && !(event.sourceCapabilities?.firesTouchEvents)) return;
     const bubble = bubbleOf(root);
     if (bubble?.classList.contains("is-open")) hide(root);
     else show(root);

@@ -97,15 +97,19 @@
   white-space: nowrap;
 }
 
-/* No script: the panels sit in flow under their buttons so links work. */
-html:not(.js) .menubar {
-  flex-wrap: wrap;
-  align-items: flex-start;
-}
+/* Scripting off: the panels sit in flow under their buttons so the links
+   work. The panels carry data-noscript-open, which is what lets them past
+   the reset's [hidden] rule (see styles/reset.css); the media feature
+   keeps this away from a page whose script is merely still loading. */
+@media (scripting: none) {
+  .menubar {
+    flex-wrap: wrap;
+    align-items: flex-start;
+  }
 
-html:not(.js) .menubar__panel[hidden] {
-  display: block;
-  position: static;
-  box-shadow: none;
-  animation: none;
+  .menubar__panel[hidden] {
+    position: static;
+    box-shadow: none;
+    animation: none;
+  }
 }

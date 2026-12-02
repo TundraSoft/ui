@@ -81,6 +81,13 @@ html:not(.js) .datepicker--client .datepicker__panel {
   border-color: var(--color-primary);
 }
 
+/* A server-rendered error (`invalid`) and the validator's (it adds the
+   class to the trigger a required picker reports on). */
+.datepicker__trigger--invalid,
+.datepicker__trigger[aria-invalid="true"] {
+  border-color: var(--color-danger);
+}
+
 .datepicker__trigger-icon {
   display: inline-flex;
   color: var(--color-text-muted);
@@ -203,7 +210,9 @@ html:not(.js) .datepicker--client .datepicker__panel {
 
 .datepicker__day--in-range {
   background: var(--color-surface-sunken, var(--color-surface-alt));
-  background: color-mix(in oklab, var(--color-accent, var(--color-primary)) 8%, var(--color-surface));
+  @supports (color: color-mix(in oklab, red, blue)) {
+    background: color-mix(in oklab, var(--color-accent, var(--color-primary)) 8%, var(--color-surface));
+  }
   border-radius: 0;
 }
 

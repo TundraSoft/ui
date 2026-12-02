@@ -122,7 +122,10 @@
     wrap.hidden = itemsOf(panel).length === 0;
     if (wrap.hidden) return first();
     reset(panel);
-    if (event.pointerType !== "touch") box.focus({ preventScroll: true });
+    // A finger tap leaves the box unfocused: the phone's keyboard would
+    // cover the menu. (uiPointer: a click carries no pointerType in Safari.)
+    const touch = globalThis.uiPointer ? globalThis.uiPointer.touch(event) : event.pointerType === "touch";
+    if (!touch) box.focus({ preventScroll: true });
   }
 
   function close(panel, trigger) {

@@ -452,6 +452,26 @@ for (const name of layoutNames) {
     );
   }
 
+  // A stored file's Remove is a submit button inside the upload form. With
+  // the runtime its data-action makes a POST swap of the dropzone; the
+  // upload form around it is not submitted (no pending rows, same page).
+  {
+    const n0 = await swaps(page);
+    const before = await page.$$eval("#cat-dz-3 .dropzone__file", (els) => els.length);
+    await click(page, "#cat-dz-3 .dropzone__remove");
+    await waitForSwaps(page, n0 + 1, "forms page dropzone remove");
+    const after = await page.evaluate(() => ({
+      names: [...document.querySelectorAll("#cat-dz-3 .dropzone__file-name")].map((e) => e.textContent),
+      pending: document.querySelectorAll("#cat-dz-3 .dropzone__file--pending").length,
+      inForm: document.querySelector("#cat-dz-3")?.closest("form")?.id,
+    }));
+    ok(
+      before === 2 && after.names.join() === "logo.png" && after.pending === 0 && after.inForm === "cat-dz-form-3",
+      `forms page: Remove did not swap the dropzone without its file (${JSON.stringify({ before, after })})`,
+    );
+    ok(await stillSamePage(page), "forms page: Remove caused a full navigation");
+  }
+
   // Input.validateAction: the server says "taken" on blur, inline.
   {
     await click(page, "#cv-handle");

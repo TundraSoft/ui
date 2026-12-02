@@ -112,7 +112,7 @@
     "postcss-import": "npm:postcss-import@^16.1.0",
     "postcss-mixins": "npm:postcss-mixins@^11.0.0",
     "postcss-nesting": "npm:postcss-nesting@^13.0.0",
-    "puppeteer-core": "npm:puppeteer-core@^25.16.0",
+    "puppeteer-core": "npm:puppeteer-core@^25.19.0",
     "@tundralibs/rapid": "jsr:@tundralibs/rapid@^0.15.0",
     "@tundralibs/compat/path": "jsr:@tundralibs/compat@^2.7.2/path",
     "esbuild": "npm:esbuild@0.25.12",
@@ -158,7 +158,7 @@
     "test:visual": "deno run -A examples/tests/test-visual.ts",
     "test:visual:update": "deno run -A examples/tests/test-visual.ts --update",
     "test": "deno task build && deno task build:demos && deno task test:suites && deno task test:visual",
-    "test:suites": "deno task test:contract && deno task test:catalogue && deno task test:layouts && deno task test:all && deno task test:admin && deno task test:app",
+    "test:suites": "deno task test:contract && deno task test:templates && deno task test:catalogue && deno task test:layouts && deno task test:all && deno task test:admin && deno task test:app",
     "perf": "deno run -A examples/tests/perf-audit.ts",
     "test:layouts": "deno run -A examples/tests/test-layouts.ts",
     "build:manifest": "deno run -A scripts/build-manifest.ts",
@@ -169,6 +169,7 @@
     "app": "deno run -A examples/app/serve.ts",
     "test:app": "deno run -A examples/tests/test-app.ts",
     "test:contract": "deno run -A examples/tests/test-contract.ts",
+    "test:templates": "deno run -A examples/tests/test-templates.ts",
     "test:catalogue": "deno run -A examples/tests/test-catalogue.ts",
     "docs:api": "deno doc --json components/*/*.ts layouts/*/*.ts templates/*.ts shared/attrs.ts shared/classnames.ts shared/compose.ts shared/icons.ts assets.ts version.ts > .docs-api.json",
     "docs": "deno task docs:api && deno run -A scripts/build-docs.ts",
@@ -177,6 +178,7 @@
   "fmt": {
     "lineWidth": 120,
     "exclude": [
+      ".claude/",
       "demo/",
       "dist/",
       "_archive/",
@@ -189,13 +191,7 @@
     ]
   },
   "lint": {
-    "exclude": [
-      "demo/",
-      "dist/",
-      "_archive/",
-      "node_modules/",
-      ".test-output/"
-    ]
+    "exclude": [".claude/", "demo/", "dist/", "_archive/", "node_modules/", ".test-output/"]
   },
   "nodeModulesDir": "none",
   "minimumDependencyAge": {

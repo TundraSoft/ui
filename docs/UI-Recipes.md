@@ -609,8 +609,8 @@ Selection, the bulk bar, the row strip and the filter still work from `ui.js`. T
     <input type="search" class="input input--sm" data-table-search="" aria-label="Filter invoices"
       placeholder="Filter this page">
   </div>
-  <form class="data-table__form" method="post" action="/invoices/bulk?sort=id&amp;dir=desc">
-    <div class="data-table__scroll">
+  <div class="data-table__scroll">
+    <form class="data-table__form" id="invoices-bulk" method="post" action="/invoices/bulk?sort=id&amp;dir=desc">
       <div class="data-table__bulk" hidden data-bulk-bar>
         <span class="data-table__bulk-count" data-bulk-count>0 rows selected</span>
         <span class="data-table__bulk-sep"></span>
@@ -618,67 +618,68 @@ Selection, the bulk bar, the row strip and the filter still work from `ui.js`. T
         <button type="submit" class="btn btn--danger btn--sm" name="op" value="archive">Archive</button>
         <button type="button" class="btn btn--sm" data-bulk-clear="">Clear</button>
       </div>
-      <table class="data-table__table">
-        <thead>
-          <tr>
-            <th class="data-table__select"><input type="checkbox" aria-label="Select all rows" data-select-all></th>
-            <th class="data-table__cell--pinned" aria-sort="descending">
-              <a class="data-table__sort" href="/invoices?sort=id&amp;dir=asc">INVOICE <svg …>…</svg></a></th>
-            <th><a class="data-table__sort" href="/invoices?sort=client&amp;dir=asc">CLIENT</a></th>
-            <th>STATUS</th>
-            <th
-              class="data-table__num"><a class="data-table__sort" href="/invoices?sort=total&amp;dir=asc">TOTAL</a></th>
-            <th class="data-table__actions"><span class="sr-only">Actions</span></th>
-          </tr>
-        </thead>
-        <tbody>
-          <tr class="data-table__row" data-row-key="INV-2048">
-            <td
-              class="data-table__select"><input type="checkbox" name="selected" aria-label="Select row INV-2048" data-select-row value="INV-2048"></td>
-            <td class="data-table__cell--pinned data-table__mono">INV-2048</td>
-            <td>Northwind Traders</td>
-            <td><span class="badge badge--success"><span class="badge__dot" aria-hidden="true"></span>Paid</span></td>
-            <td class="data-table__num">$12,400.00</td>
-            <td class="data-table__actions">
-              <button type="button" class="btn btn--ghost btn--sm btn--icon" data-row-actions="#inv-INV-2048-strip"
-                aria-expanded="false"
-                aria-controls="inv-INV-2048-strip"><svg …>…</svg><span class="sr-only">Actions for INV-2048</span></button>
-              <div class="data-table__row-actions" id="inv-INV-2048-strip" role="group"
-                aria-label="Actions for INV-2048" hidden>
-                <a class="btn btn--sm" href="/invoices/INV-2048">View</a>
-                <form method="post"
-                  action="/invoices/INV-2048/duplicate"><button type="submit" class="btn btn--sm">Duplicate</button></form>
-                <span class="data-table__row-actions-sep"></span>
-                <form method="post"
-                  action="/invoices/INV-2048/archive"><button type="submit" class="btn btn--sm btn--danger">Archive</button></form>
-                <span class="data-table__row-actions-sep"></span>
-                <button type="button" class="btn btn--ghost btn--sm btn--icon" data-row-actions-close
-                  aria-label="Close actions"><svg …>…</svg></button>
-              </div>
-            </td>
-          </tr>
-          <tr class="data-table__row" data-row-key="INV-2047">
-            <td
-              class="data-table__select"><input type="checkbox" name="selected" aria-label="Select row INV-2047" data-select-row value="INV-2047"></td>
-            <td class="data-table__cell--pinned data-table__mono">INV-2047</td>
-            <td>Contoso Ltd</td>
-            <td><span class="badge badge--info"><span class="badge__dot" aria-hidden="true"></span>Open</span></td>
-            <td class="data-table__num">$3,120.00</td>
-            <td class="data-table__actions">…</td>
-          </tr>
-        </tbody>
-      </table>
-    </div>
-  </form>
+    </form>
+    <table class="data-table__table">
+      <thead>
+        <tr>
+          <th class="data-table__select"><input type="checkbox" aria-label="Select all rows" data-select-all></th>
+          <th class="data-table__cell--pinned" aria-sort="descending">
+            <a class="data-table__sort" href="/invoices?sort=id&amp;dir=asc">INVOICE <svg …>…</svg></a></th>
+          <th><a class="data-table__sort" href="/invoices?sort=client&amp;dir=asc">CLIENT</a></th>
+          <th>STATUS</th>
+          <th
+            class="data-table__num"><a class="data-table__sort" href="/invoices?sort=total&amp;dir=asc">TOTAL</a></th>
+          <th class="data-table__actions"><span class="sr-only">Actions</span></th>
+        </tr>
+      </thead>
+      <tbody>
+        <tr class="data-table__row" data-row-key="INV-2048">
+          <td
+            class="data-table__select"><input type="checkbox" name="selected" form="invoices-bulk" aria-label="Select row INV-2048" data-select-row value="INV-2048"></td>
+          <td class="data-table__cell--pinned data-table__mono">INV-2048</td>
+          <td>Northwind Traders</td>
+          <td><span class="badge badge--success"><span class="badge__dot" aria-hidden="true"></span>Paid</span></td>
+          <td class="data-table__num">$12,400.00</td>
+          <td class="data-table__actions">
+            <button type="button" class="btn btn--ghost btn--sm btn--icon" data-row-actions="#inv-INV-2048-strip"
+              aria-expanded="false"
+              aria-controls="inv-INV-2048-strip"><svg …>…</svg><span class="sr-only">Actions for INV-2048</span></button>
+            <div class="data-table__row-actions" id="inv-INV-2048-strip" role="group"
+              aria-label="Actions for INV-2048" hidden>
+              <a class="btn btn--sm" href="/invoices/INV-2048">View</a>
+              <form method="post"
+                action="/invoices/INV-2048/duplicate"><button type="submit" class="btn btn--sm">Duplicate</button></form>
+              <span class="data-table__row-actions-sep"></span>
+              <form method="post"
+                action="/invoices/INV-2048/archive"><button type="submit" class="btn btn--sm btn--danger">Archive</button></form>
+              <span class="data-table__row-actions-sep"></span>
+              <button type="button" class="btn btn--ghost btn--sm btn--icon" data-row-actions-close
+                aria-label="Close actions"><svg …>…</svg></button>
+            </div>
+          </td>
+        </tr>
+        <tr class="data-table__row" data-row-key="INV-2047">
+          <td
+            class="data-table__select"><input type="checkbox" name="selected" form="invoices-bulk" aria-label="Select row INV-2047" data-select-row value="INV-2047"></td>
+          <td class="data-table__cell--pinned data-table__mono">INV-2047</td>
+          <td>Contoso Ltd</td>
+          <td><span class="badge badge--info"><span class="badge__dot" aria-hidden="true"></span>Open</span></td>
+          <td class="data-table__num">$3,120.00</td>
+          <td class="data-table__actions">…</td>
+        </tr>
+      </tbody>
+    </table>
+  </div>
   <div class="data-table__footer">
     <nav class="pagination" aria-label="Pagination">…</nav>
   </div>
 </div>
 ```
 
-In the rAPId render the sort links, the bulk form and the row buttons also carry `data-action` /
-`data-target="#invoices"` / `data-swap="outer"` (and `data-push` on the links); here the row's Duplicate and Archive are
-small POST forms instead, since a state change must never be a GET link.
+The bulk form holds only its bar: each row checkbox joins it through `form="invoices-bulk"`, so the rows sit in no form
+and a row's Duplicate and Archive can be small POST forms of their own (HTML has no form inside a form, and a state
+change must never be a GET link). In the rAPId render the sort links, the bulk form and the row forms also carry
+`data-action` / `data-target="#invoices"` / `data-swap="outer"` (and `data-push` on the links).
 
 ---
 
@@ -738,8 +739,9 @@ app.post("/invoices/:id:/attachments", { template: AttachmentsFragment }, async 
 On submit, `ui.js` renders a pending row per picked file (indeterminate bar). rAPId streams the body over
 `XMLHttpRequest` and emits `rapid:progress` on the target as bytes leave; the bars fill. The rows stay pending until the
 reply lands, because 100% uploaded is not yet stored. The reply is the dropzone with your rows — a file input is never
-echoed back, so `files` always comes from your own store — and each row's remove button is a small POST form that swaps
-the dropzone again. `rapid:error` marks the pending rows "Upload failed".
+echoed back, so `files` always comes from your own store — and each row's remove button is a submit button that posts to
+its own route and swaps the dropzone again (a button, not a form: the dropzone is already inside the upload form).
+`rapid:error` marks the pending rows "Upload failed".
 
 ### Plain HTML
 
@@ -761,9 +763,9 @@ the dropzone again. `rapid:error` marks the pending rows "Upload failed".
           <span
             class="dropzone__file-row"><span class="dropzone__file-name">contract.pdf</span><span class="dropzone__file-size">2.4 MB</span></span>
         </span>
-        <form method="post" action="/invoices/INV-2048/attachments/contract.pdf/delete">
-          <button type="submit" class="dropzone__remove" aria-label="Remove contract.pdf"><svg …>…</svg></button>
-        </form>
+        <button type="submit" class="dropzone__remove" aria-label="Remove contract.pdf"
+          formaction="/invoices/INV-2048/attachments/contract.pdf/delete" formmethod="post"
+          formenctype="application/x-www-form-urlencoded" formnovalidate><svg …>…</svg></button>
       </div>
     </div>
   </div>

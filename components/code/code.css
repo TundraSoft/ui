@@ -132,7 +132,9 @@
 /* An emphasised line: a sunken wash and an accent rule at the start. */
 .code__line--hl {
   background: var(--color-surface);
-  background: color-mix(in oklab, var(--color-accent, var(--color-primary)) 8%, var(--color-surface-sunken));
+  @supports (color: color-mix(in oklab, red, blue)) {
+    background: color-mix(in oklab, var(--color-accent, var(--color-primary)) 8%, var(--color-surface-sunken));
+  }
   box-shadow: inset var(--border-width-thick) 0 0 var(--color-accent, var(--color-primary));
 }
 

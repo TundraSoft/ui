@@ -12,7 +12,9 @@
  *  - when every cell is filled: `otp:complete` bubbles from the root
  *    (detail: { value }), and with [data-otp-submit] the surrounding
  *    form is submitted via requestSubmit() so rAPId's submit handler
- *    sees it like any other submit.
+ *    sees it like any other submit. A code already in the markup when it
+ *    renders is never reported or submitted: only typing, a paste or an
+ *    autofill is.
  *
  * Delegated from document; re-syncs after every rAPId swap.
  */
@@ -25,7 +27,16 @@
     return (text || "").replace(numeric ? /[^0-9]/g : /[^0-9a-zA-Z]/g, "");
   }
 
-  function sync(root, { fromCarrier = false } = {}) {
+  // Submit the way a click on the submit button would (validation, the
+  // submit event rAPId listens to). requestSubmit() is missing before
+  // Safari 16: there the form's own submit button is clicked instead.
+  function submit(form) {
+    if (!form) return;
+    if (typeof form.requestSubmit === "function") form.requestSubmit();
+    else form.querySelector("button[type=submit], input[type=submit], button:not([type])")?.click();
+  }
+
+  function sync(root, { fromCarrier = false, quiet = false } = {}) {
     const cells = cellsOf(root);
     const carrier = carrierOf(root);
     if (!cells.length || !carrier) return;
@@ -43,10 +54,17 @@
     const firstEmpty = cells.findIndex((c) => !c.value);
     cells.forEach((c, i) => c.setAttribute("tabindex", i === (firstEmpty < 0 ? 0 : firstEmpty) ? "0" : "-1"));
 
-    if (value.length === cells.length && !root.hasAttribute("data-otp-completed")) {
-      root.setAttribute("data-otp-completed", "");
+    // Complete means every cell is filled with a code not reported yet:
+    // the attribute remembers the last one, so overtyping one digit of a
+    // full code reports again. A code that was already there when the page
+    // (or a swapped fragment) rendered is remembered without a report —
+    // the server re-renders the wrong code after a failed attempt, and
+    // submitting that again would loop until the account locks.
+    if (value.length === cells.length && root.getAttribute("data-otp-completed") !== value) {
+      root.setAttribute("data-otp-completed", value);
+      if (quiet) return;
       root.dispatchEvent(new CustomEvent("otp:complete", { bubbles: true, detail: { value } }));
-      if (root.hasAttribute("data-otp-submit")) root.closest("form")?.requestSubmit();
+      if (root.hasAttribute("data-otp-submit")) submit(root.closest("form"));
     } else if (value.length < cells.length) {
       root.removeAttribute("data-otp-completed");
     }
@@ -122,7 +140,13 @@
   });
 
   function initAll() {
-    document.querySelectorAll("[data-otp]").forEach((root) => sync(root, { fromCarrier: true }));
+    document.querySelectorAll("[data-otp]").forEach((root) => {
+      // Once per element: a later swap elsewhere must not re-read a root
+      // the person is typing in.
+      if (root.hasAttribute("data-otp-ready")) return;
+      root.setAttribute("data-otp-ready", "");
+      sync(root, { fromCarrier: true, quiet: true });
+    });
   }
 
   if (document.readyState === "loading") {

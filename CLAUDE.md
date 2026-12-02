@@ -1110,6 +1110,74 @@ past 992; toggle.js puts `.is-closing` on a class-only target while its close tr
 returns focus to the opener when a `data-toggle-close` inside its own target closes it. `test-catalogue.ts`
 `auditAsks()` pins all eight (each verified to fail against the old bundle).
 
+**Review round (2026-12-02): the bugs a full read of the library found.** Three reviewers read every template, script
+and stylesheet; the findings below were each reproduced before they were fixed, and `examples/tests/test-templates.ts`
+(`deno task test:templates`, second in `test:suites`, no browser) plus `reviewFixes()` in `test-catalogue.ts` pin them.
+The rules that fell out:
+
+- **No regex lookbehind in a script.** Safari before 16.4 cannot parse one, and the bundle is one file, so one literal
+  took every component down there. `code.js` writes "what must come before" as a guard function beside the rule
+  (`after(/…$/)`, `notAfter(/…/)`); the bundle check greps for `(?<=` / `(?<!`.
+- **No form inside a form, ever.** The parser drops the inner `<form>` start tag and its `</form>` then closes the outer
+  one. `DataTable`'s bulk form (`<id>-bulk`, `display: contents`) now holds only the bar and the row checkboxes join it
+  through `form="<id>-bulk"`, so the rows are in no form and a posting `RowAction` keeps its own (before, row 1's action
+  submitted the bulk form and its hidden fields rode along on every bulk submit). `DataTable` takes `csrfToken` /
+  `csrfField` for the bulk form. A `Dropzone` row's Remove is a **submit button**, not a form: with the runtime its
+  `data-action` + `data-method="post"` makes the swap (the runtime handles a click on any `[data-action]` that is not a
+  form), without it `formaction` / `formmethod` / `formenctype="application/x-www-form-urlencoded"` / `formnovalidate`
+  post the surrounding upload form's fields (so its CSRF field arrives, and no file is uploaded) to the remove route.
+  form.js honours a submitter's `formnovalidate`. `test-templates.ts` scans every generated demo page for a form opened
+  inside a form — the recipe in `docs/UI-Recipes.md` had shown the broken markup itself.
+- **`mergeAttrs` in `Input` too.** `nativeInput()` spread `attrs` under a dozen own keys, so
+  `attrs: { placeholder,
+  required, id, autocomplete, min, "aria-invalid" }` were erased unless the matching prop was
+  set.
+- **`Input({ type: "date" | "time" })` carries the field's state.** `DatePicker` gained `required` / `requiredMessage` /
+  `incompleteMessage` / `invalid` / `describedBy`; `TimePicker` gained `describedBy`. A required client-mode picker's
+  reporting field (`<id>-value`, `[data-validate-proxy="#<id>-trigger"]`) stays a CSS-hidden `type="date"` input so the
+  browser still checks it, and form.js reports on the trigger exactly as it does for a Select
+  (`.datepicker__trigger--invalid`); a required range with a start and no end is a custom validity. The root is a
+  `[data-validate-group]`, and form.js's `picking()` covers an open calendar (a press on a day blurs to nothing first
+  where buttons take no focus). `Input`'s native `step` (seconds) becomes the slot spacing only from five minutes up,
+  and a `TimePicker` list is never finer than five minutes (`step: 60` rendered 1,440 options, 700 KB); `data-step`
+  keeps the given value for PageUp/PageDown.
+- **A code already in an `Otp` is never submitted by the script.** `initAll()` ran on load and after every swap and
+  called `requestSubmit()` for a full prefilled code, so the wrong code the server re-rendered (§6) was posted again in
+  a loop. Init is once per element and quiet; `data-otp-completed` holds the last reported code, so overtyping one digit
+  reports again. `requestSubmit` is feature-detected (Safari 15).
+- **A `rapid:swapped` listener must not re-apply page-level state.** tabs.js re-activated the `#tab-…` hash's tab after
+  every swap, undoing the tab the person had picked since; it now follows the hash after a swap only for a tab inside
+  the swapped node. Re-init belongs to what arrived, not to the document.
+- **`rapid:error` carries `{ status, body }` and no url**, dispatched on the swap target. dropzone.js keyed its failed
+  state on a url that never came; it now finds the upload by where the event fired. (The suite's simulated event had
+  carried a url, which is how the test passed for months — simulate what the runtime really sends.)
+- **A filter value matches whole words** (`filter.js`): "Active" kept "Inactive" rows, and row text joined across cells
+  ("Acme Co" + "Active"). The search box still matches anywhere.
+- **Never read `event.pointerType` in a `click` handler.** Chrome's click is a PointerEvent; Safari's (and Firefox's
+  before 129) is a MouseEvent without it, so "not a touch" was true for every tap: an iPhone Select raised the keyboard
+  and tooltips never showed on a tap. `shared/js/pointer.js` (`uiPointer.type(event)` / `.touch(event)`) remembers the
+  last pointerdown/pointerup; a custom build concatenates it with enhance/motion/float.
+- **CSS that could not win.** A variant's `:hover` tied with `.btn:disabled` and came later, so disabled ghost, accent
+  and danger buttons answered the pointer: every hover is `:hover:where(:not(:disabled, [aria-disabled="true"]))` (no
+  added specificity). `[dir="rtl"] .js .sidebar` could never match (`.js` is on `<html>`): it is
+  `.js[dir="rtl"] .sidebar, .js [dir="rtl"] .sidebar`. The Menubar's no-script rule lost to the reset's
+  `[hidden] { display: none !important }` — and an `!important` in a later layer can never beat one in an earlier layer
+  (for important declarations layer order is reversed), so the exception lives in `reset.css` itself:
+  `@media (scripting: none) { [hidden][data-noscript-open] { display: block !important } }`. It is keyed off the
+  `scripting` media feature, not `html:not(.js)`: the `.js` class arrives with the deferred bundle, and a rule waiting
+  for it would flash every menu open on each load. Prefer `@media (scripting: none)` for any new no-script fallback that
+  would otherwise show something before the script hides it.
+- **`::backdrop` inherits custom properties only since early 2024** (Chrome 122, Firefox 120, Safari 17.4), so
+  `dialog::backdrop { background: var(--color-overlay, rgb(0 0 0 / 0.5)) }` carries a literal fallback (the reset's one
+  literal colour; modal and sheet no longer repeat the rule, the lightbox has its own).
+- Smaller: `Switch` wrote a second `class` attribute; `SiteFooter` printed `0` for `social: []` (`x?.length &&` in a
+  template renders the number); a `Lightbox` caption passed as `Html` became "[object Object]" (it travels as
+  `captionHtml`, parsed with `DOMParser`); `FormField` without an `id` wrote `for=""` and `id="-error"`; a search
+  `Input` with neither id nor name invented `id="search"` (twice on a page); a `Sidebar` without an id gave every
+  section's `Menu` the same base.
+- `.claude/` is excluded from `deno fmt` / `deno lint`: agent worktrees live in `.claude/worktrees/` and a root-level
+  run was reading (and formatting) them.
+
 ## Layouts (`layouts/`, 2026-09-15)
 
 A layout is a **frame**: the page chrome and its slots, never content. Eight ship, each
@@ -1290,12 +1358,25 @@ own (they land reliably only from mid-to-late 2023 browsers), so the build runs 
 loops for parameterized output like `.col-1`...`.col-12`). Both are compile-time-only sugar with no variable system or
 logic of their own — not a second language, just a downleveling/macro step ahead of plain CSS.
 
-`color-mix()` is allowed only with a **fallback declaration on the line before it**
-(`background: var(--color-surface-sunken); background:
-color-mix(...)`) — a 2022 browser drops the unparseable second
-declaration and keeps the first, a 2023+ one takes the mix. No PostCSS plugin can downlevel it because every use mixes
-`var()`s that only exist at runtime. Never add a `color-mix()` without its fallback, and never put an `opacity` in the
-fallback (it would stack on the real mix in modern browsers).
+`color-mix()` and the small-viewport units (`svh`) are allowed only **inside
+`@supports (color: color-mix(in oklab, red, blue))` / `@supports (height: 100svh)`**, nested in the rule, with the plain
+token declaration outside it:
+
+```css
+.x {
+  background: var(--color-surface-sunken);
+  @supports (color: color-mix(in oklab, red, blue)) {
+    background: color-mix(in oklab, var(--color-accent) 8%, var(--color-surface));
+  }
+}
+```
+
+The earlier rule here ("a fallback declaration on the line before it") was wrong and shipped for a year: a declaration
+that contains `var()` is **never dropped at parse time**, so a browser without `color-mix()` accepted the second line
+and then computed it to nothing — the fallback line was never used (verified in Chrome, 2026-12-02). No PostCSS plugin
+can downlevel `color-mix()` because every use mixes `var()`s that only exist at runtime. `test-templates.ts` fails the
+build when the bundle holds either outside an `@supports` block. The same reasoning applies to anything else a 2022
+browser lacks inside a `var()`-carrying declaration: guard it with `@supports`, never with a line above.
 
 ## Tooling and distribution
 

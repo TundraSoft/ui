@@ -95,9 +95,13 @@
 .empty--error {
   border-style: solid;
   border-color: var(--color-danger-soft-text);
-  border-color: color-mix(in oklab, var(--color-danger) 25%, var(--color-border));
+  @supports (color: color-mix(in oklab, red, blue)) {
+    border-color: color-mix(in oklab, var(--color-danger) 25%, var(--color-border));
+  }
   background: var(--color-danger-soft);
-  background: color-mix(in oklab, var(--color-danger) 3%, var(--color-surface));
+  @supports (color: color-mix(in oklab, red, blue)) {
+    background: color-mix(in oklab, var(--color-danger) 3%, var(--color-surface));
+  }
 }
 
 .empty--error .empty__icon {

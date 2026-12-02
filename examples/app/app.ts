@@ -61,6 +61,8 @@ import {
   type ProjectsState,
   projectsTable,
   reviewerOptions,
+  storedDropzone,
+  storedFileNames,
 } from "../shared/data.ts";
 
 export type AppOptions = {
@@ -182,6 +184,7 @@ const appRoutes = (period: PeriodState): DemoRoutes => {
     invoiceBulk: (sort) => `/components/data/invoices?sort=${sort.key}&dir=${sort.dir}`,
     preview: "/fragments/preview",
     upload: "/fragments/upload",
+    removeUpload: (name) => `/fragments/stored?remove=${encodeURIComponent(name)}`,
     checkHandle: "/fragments/check-handle",
     invite: "/forms/invite",
     month: (y, m) => `/components/forms?month=${y}-${String(m + 1).padStart(2, "0")}${range}`,
@@ -816,6 +819,16 @@ export async function createApp(options: AppOptions = {}): Promise<Application> 
     }));
     return { content: { files } };
   });
+  // A Dropzone row's Remove: the stored file goes, the Dropzone comes back
+  // re-rendered (a swap into #cat-dz-3). Without the runtime the button's
+  // `formaction` posts the upload form here instead: redirect back (PRG).
+  // The demo keeps no files, so "stored" lasts as long as the process.
+  const stored = new Set<string>(storedFileNames);
+  app.post("/fragments/stored", { template: StoredFragment }, (ctx) => {
+    stored.delete(new URL(ctx.url).searchParams.get("remove") ?? "");
+    const content = { names: [...stored] };
+    return ctx.isSwap ? { content } : { content, redirect: "/components/forms" };
+  });
   // Input.validateAction: a text reply (the message) or an empty body.
   app.post("/fragments/check-handle", { template: CheckHandleFragment }, async (ctx) => {
     const body = ((await ctx.payload) ?? {}) as Record<string, string>;
@@ -869,6 +882,11 @@ const CheckHandleFragment = template<{ message: string }>((d) => html`${d.messag
 const InviteFragment = template<{ email: string; phone: string; website: string }>(
   (d) => inviteForm(appRoutes({ start: "2026-09-14", end: "2026-09-22" }), d),
   "InviteFragment",
+);
+
+const StoredFragment = template<{ names: string[] }>(
+  (d) => Dropzone(storedDropzone(appRoutes({ start: "2026-09-14", end: "2026-09-22" }), d.names)),
+  "StoredFragment",
 );
 
 const UploadFragment = template<{ files: DropzoneFile[]; url?: string }>(

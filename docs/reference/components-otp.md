@@ -79,6 +79,6 @@ Classes defined by `components/otp/otp.css` — structural, token-driven; overri
 
 `components/otp/otp.js` ships in `ui.js` (delegated on `document`, re-initialised after a rAPId swap).
 
-Attributes it reads or writes: `data-filled`, `data-otp`, `data-otp-completed`, `data-otp-mode`, `data-otp-submit`.
+Attributes it reads or writes: `data-filled`, `data-otp`, `data-otp-completed`, `data-otp-mode`, `data-otp-ready`, `data-otp-submit`.
 
 Events: `otp:complete`, `rapid:swapped`.

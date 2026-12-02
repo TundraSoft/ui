@@ -92,7 +92,18 @@
       list.append(row);
       return row;
     });
-    uploads.set(form.getAttribute("data-action"), { zone, rows });
+    // The region the reply is swapped into: rAPId reports a failure on it
+    // (rapid:error carries a status and body, no url).
+    let target = form;
+    const selector = form.getAttribute("data-target");
+    if (selector) {
+      try {
+        target = document.querySelector(selector) ?? form;
+      } catch {
+        target = form;
+      }
+    }
+    uploads.set(form.getAttribute("data-action"), { zone, rows, form, target });
   });
 
   document.addEventListener("rapid:progress", (event) => {
@@ -107,10 +118,26 @@
     }
   });
 
-  const settle = (event, failed) => {
+  // rapid:swapped names the url; rapid:error does not, so a failed upload
+  // is found by where the event was dispatched: the swap target (or the
+  // form), which may hold the dropzone or be the dropzone.
+  const entryFor = (event) => {
     const url = event.detail?.url;
-    const entry = url ? uploads.get(url) : undefined;
-    if (!entry) return;
+    if (url && uploads.has(url)) return [url, uploads.get(url)];
+    const at = event.target;
+    if (!(at instanceof Node)) return undefined;
+    for (const [key, entry] of uploads) {
+      if (entry.target === at || entry.form === at || at.contains(entry.zone) || entry.zone.contains(at)) {
+        return [key, entry];
+      }
+    }
+    return undefined;
+  };
+
+  const settle = (event, failed) => {
+    const found = entryFor(event);
+    if (!found) return;
+    const [url, entry] = found;
     uploads.delete(url);
     if (!failed) return; // the server's reply replaced the rows
     for (const row of entry.rows) {
@@ -120,7 +147,7 @@
       row.querySelector("progress")?.remove();
       const message = document.createElement("span");
       message.className = "dropzone__file-error";
-      message.textContent = "Upload failed";
+      message.textContent = entry.zone.getAttribute("data-label-failed") || "Upload failed";
       row.querySelector(".dropzone__file-body")?.append(message);
     }
   };

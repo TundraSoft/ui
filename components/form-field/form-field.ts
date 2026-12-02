@@ -1,5 +1,5 @@
 import { type Html, html } from "@tundralibs/rapid/ui";
-import { type Attrs, classAttrs } from "../../shared/attrs.ts";
+import { type Attrs, classAttrs, renderAttrs } from "../../shared/attrs.ts";
 
 /** What a control needs to be announced correctly inside a FormField. */
 export type FieldA11y = {
@@ -29,8 +29,12 @@ export type FormFieldProps = {
 };
 
 export function FormField(props: FormFieldProps): Html {
+  // Without an id there is nothing to point at: no `for`, no ids on the
+  // help and error text (an empty `for=""` or an `id="-error"` shared by
+  // every such field on the page is worse than none).
   const id = props.id ?? "";
-  const describedBy = props.error ? `${id}-error` : props.help ? `${id}-help` : undefined;
+  const ref = (suffix: string) => (id ? `${id}-${suffix}` : undefined);
+  const describedBy = props.error ? ref("error") : props.help ? ref("help") : undefined;
   const control = typeof props.control === "function"
     ? props.control({ id, describedBy, invalid: Boolean(props.error) })
     : props.control;
@@ -39,13 +43,18 @@ export function FormField(props: FormFieldProps): Html {
     classAttrs("form-field", props.attrs, props.span && props.span !== 12 && `form-grid__col-${props.span}`)
   }>${
     props.label &&
-    html`<label class="form-field__label" for="${id}">${props.label}${
-      props.required && html`<span class="form-field__required" aria-hidden="true">*</span>`
-    }</label>`
+    html`
+      <label class="form-field__label" ${renderAttrs({ for: id || undefined })}>${props.label}${props.required &&
+        html`<span class="form-field__required" aria-hidden="true">*</span>`}</label>
+    `
   }${control}${
     props.error
-      ? html`<p class="form-field__error" id="${id}-error" role="alert">${props.error}</p>`
-      : props.help && html`<p class="form-field__help" id="${id}-help">${props.help}</p>`
+      ? html`
+        <p class="form-field__error" ${renderAttrs({ id: ref("error") })} role="alert">${props.error}</p>
+      `
+      : props.help && html`
+        <p class="form-field__help" ${renderAttrs({ id: ref("help") })}>${props.help}</p>
+      `
   }</div>`;
 }
 

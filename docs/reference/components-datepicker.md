@@ -52,6 +52,11 @@ DatePicker(props: DatePickerProps): Html
 | `align` | `"start" | "end"` |  | Which edge of the trigger the floating panel aligns to. |
 | `inline` | `boolean` |  | Render the panel in normal flow instead of floating below the trigger. |
 | `disabled` | `boolean` |  | Disable the trigger (and the hidden inputs). |
+| `required` | `boolean` |  | Client mode: a date must be picked (a range: both ends). The native field carries `required`, so a page without the script enforces it; enhanced, the field stays a (CSS-hidden) date input that reports through the trigger — `Form({ validate: true })` shows the message in the field's error slot, a plain form blocks the submit and shows it the same way. Server mode ignores it (each pick is a round trip; the route checks). The server must check it either way. |
+| `requiredMessage` | `string` |  | Text shown when `required` fails, instead of the browser's wording. |
+| `incompleteMessage` | `string` |  | A required range with a start and no end. @default "Pick an end date." |
+| `invalid` | `boolean` |  | Paint the error state on the trigger (a server-side `RapidFormError` for this field). |
+| `describedBy` | `string` |  | Id of the text that describes the control (a `FormField`'s help or error) → the trigger's `aria-describedby`. |
 
 ### `DatePickerPanelProps`
 
@@ -73,13 +78,13 @@ DatePicker({ id: "due", name: "due", start: "2026-10-15", min: "2026-09-18", tod
 
 ```html
 <div class="datepicker datepicker--client" id="due" data-datepicker data-datepicker-min="2026-09-18" data-datepicker-today="2026-09-18">
-  <button type="button" class="datepicker__trigger" aria-expanded="false" aria-controls="due-panel" data-datepicker-trigger>
+  <button type="button" id="due-trigger" class="datepicker__trigger" aria-expanded="false" aria-controls="due-panel" data-datepicker-trigger>
     <span class="datepicker__trigger-icon">
       <svg width="15" height="15" width="2" width="18" height="16" …>…</svg>
     </span>
     <span data-datepicker-label>15 Oct 2026</span>
   </button>
-  <input type="date" class="input datepicker__native" name="due" value="2026-10-15" min="2026-09-18" aria-label="Date" data-datepicker-start="">
+  <input type="date" id="due-value" class="input datepicker__native" name="due" value="2026-10-15" min="2026-09-18" aria-label="Date" data-datepicker-start="">
   <div class="datepicker__panel" id="due-panel" role="group" aria-label="Calendar" hidden>
     <div class="datepicker__header">
       <span class="datepicker__nav-group">
@@ -172,14 +177,14 @@ DatePicker({
 
 ```html
 <div class="datepicker datepicker--end datepicker--client" id="period" data-datepicker data-datepicker-range="" data-datepicker-today="2026-09-18">
-  <button type="button" class="datepicker__trigger" aria-expanded="false" aria-controls="period-panel" data-datepicker-trigger>
+  <button type="button" id="period-trigger" class="datepicker__trigger" aria-expanded="false" aria-controls="period-panel" data-datepicker-trigger>
     <span class="datepicker__trigger-icon">
       <svg width="15" height="15" width="2" width="18" height="16" …>…</svg>
     </span>
     <span data-datepicker-label>1 Sep 2026 – 30 Sep 2026</span>
   </button>
-  <input type="date" class="input datepicker__native" name="period" value="2026-09-01" aria-label="Start date" data-datepicker-start="">
-  <input type="date" class="input datepicker__native" name="period_end" value="2026-09-30" aria-label="End date" data-datepicker-end="">
+  <input type="date" id="period-value" class="input datepicker__native" name="period" value="2026-09-01" aria-label="Start date" data-datepicker-start="">
+  <input type="date" id="period-value-end" class="input datepicker__native" name="period_end" value="2026-09-30" aria-label="End date" data-datepicker-end="">
   <div class="datepicker__panel" id="period-panel" role="group" aria-label="Calendar" hidden>
     <div class="datepicker__header">
       <span class="datepicker__nav-group">
@@ -261,12 +266,12 @@ DatePicker({
 
 Classes defined by `components/datepicker/datepicker.css` — structural, token-driven; override from an unlayered stylesheet (see [Theming](../UI-Theming.md)):
 
-`.datepicker`, `.datepicker--client`, `.datepicker--end`, `.datepicker--inline`, `.datepicker--open`, `.datepicker__apply`, `.datepicker__day`, `.datepicker__day--end`, `.datepicker__day--in-range`, `.datepicker__day--outside`, `.datepicker__day--start`, `.datepicker__day--today`, `.datepicker__days`, `.datepicker__footer`, `.datepicker__grid`, `.datepicker__header`, `.datepicker__month`, `.datepicker__native`, `.datepicker__nav`, `.datepicker__nav-group`, `.datepicker__panel`, `.datepicker__preset`, `.datepicker__trigger`, `.datepicker__trigger-icon`, `.datepicker__weekday`, `.datepicker__weekdays`, `.js`
+`.datepicker`, `.datepicker--client`, `.datepicker--end`, `.datepicker--inline`, `.datepicker--open`, `.datepicker__apply`, `.datepicker__day`, `.datepicker__day--end`, `.datepicker__day--in-range`, `.datepicker__day--outside`, `.datepicker__day--start`, `.datepicker__day--today`, `.datepicker__days`, `.datepicker__footer`, `.datepicker__grid`, `.datepicker__header`, `.datepicker__month`, `.datepicker__native`, `.datepicker__nav`, `.datepicker__nav-group`, `.datepicker__panel`, `.datepicker__preset`, `.datepicker__trigger`, `.datepicker__trigger--invalid`, `.datepicker__trigger-icon`, `.datepicker__weekday`, `.datepicker__weekdays`, `.js`
 
 ## Behaviour
 
 `components/datepicker/datepicker.js` ships in `ui.js` (delegated on `document`, re-initialised after a rAPId swap).
 
-Attributes it reads or writes: `data-action`, `data-datepicker`, `data-datepicker-end`, `data-datepicker-label`, `data-datepicker-max`, `data-datepicker-min`, `data-datepicker-range`, `data-datepicker-server`, `data-datepicker-start`, `data-datepicker-today`, `data-datepicker-trigger`, `data-datepicker-view`, `data-day`, `data-month`, `data-nav`, `data-target`.
+Attributes it reads or writes: `data-action`, `data-datepicker`, `data-datepicker-end`, `data-datepicker-label`, `data-datepicker-max`, `data-datepicker-min`, `data-datepicker-range`, `data-datepicker-server`, `data-datepicker-start`, `data-datepicker-today`, `data-datepicker-trigger`, `data-datepicker-view`, `data-day`, `data-month`, `data-msg-incomplete`, `data-nav`, `data-target`, `data-validate-proxy`.
 
 Events: `datepicker:refresh`, `rapid:swapped`.

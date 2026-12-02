@@ -71,12 +71,13 @@ Messages the picker reports (through the validator, or the browser's bubble) ins
 | `id` | `string` | yes | Required: goes on the hours segment (so a label's `for` reaches it); the minutes segment, the slot list and the value input derive theirs from it (`<id>-minute`, `<id>-list`, `<id>-value`). |
 | `name` | `string` | yes | The hidden input that posts the value as ISO `HH:MM` (24-hour). |
 | `value` | `string` |  | ISO `HH:MM`, 24-hour. Anything else renders empty. |
-| `step` | `number` |  | Minutes between the slots in the popover (default 15). Typing and the arrow keys still reach any minute. |
+| `step` | `number` |  | Minutes between the slots in the popover (default 15). Typing and the arrow keys still reach any minute, and PageUp/PageDown move by this step; the list itself is never finer than five minutes (a slot per minute would be 1,440 options). |
 | `min` | `string` |  | Earliest time accepted, ISO `HH:MM`; earlier slots are not offered. |
 | `max` | `string` |  | Latest time accepted, ISO `HH:MM`. |
 | `required` | `boolean` |  |  |
 | `disabled` | `boolean` |  |  |
 | `invalid` | `boolean` |  | Paint the error state (a server-side `RapidFormError` for this field). |
+| `describedBy` | `string` |  | Id of the text that describes the control (a `FormField`'s help or error) → `aria-describedby` on the hours segment. |
 | `zone` | `string` |  | A chip after the value naming the zone the time is in (`"UTC"`). Text only — it converts nothing. |
 | `label` | `string` |  | Accessible name for the whole control when no `<label for>` points at it. |
 | `align` | `"start" | "end"` |  | Which edge of the field the slot list aligns to. |

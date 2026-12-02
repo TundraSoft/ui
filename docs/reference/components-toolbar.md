@@ -52,8 +52,8 @@ Toolbar({
 ```html
 <div class="toolbar">
   <span class="input-clear" data-input-clear>
-    <input type="search" class="input input--sm" data-table-search="" id="search" placeholder="Search invoices">
-    <button type="button" class="input-clear__button js-only" data-input-clear-button aria-controls="search" aria-label="Clear" hidden>&times;</button>
+    <input type="search" class="input input--sm" data-table-search="" placeholder="Search invoices">
+    <button type="button" class="input-clear__button js-only" data-input-clear-button aria-label="Clear" hidden>&times;</button>
   </span>
   <div class="select" data-select data-validate-group>
     <select class="select__native" id="select-native" data-validate-proxy="#select">

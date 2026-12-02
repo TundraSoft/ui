@@ -27,7 +27,9 @@
 .dropzone__area--over {
   border-color: var(--color-accent, var(--color-primary));
   background: var(--color-surface);
-  background: color-mix(in oklab, var(--color-accent, var(--color-primary)) 5%, var(--color-surface));
+  @supports (color: color-mix(in oklab, red, blue)) {
+    background: color-mix(in oklab, var(--color-accent, var(--color-primary)) 5%, var(--color-surface));
+  }
 }
 
 /* The real input covers the area so keyboard and click both work and no
@@ -89,9 +91,13 @@
 
 .dropzone__file--error {
   border-color: var(--color-danger-soft-text);
-  border-color: color-mix(in oklab, var(--color-danger) 25%, var(--color-border));
+  @supports (color: color-mix(in oklab, red, blue)) {
+    border-color: color-mix(in oklab, var(--color-danger) 25%, var(--color-border));
+  }
   background: var(--color-danger-soft);
-  background: color-mix(in oklab, var(--color-danger) 3%, var(--color-surface));
+  @supports (color: color-mix(in oklab, red, blue)) {
+    background: color-mix(in oklab, var(--color-danger) 3%, var(--color-surface));
+  }
 }
 
 .dropzone__file-icon {

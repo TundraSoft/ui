@@ -17,15 +17,12 @@
   overflow: visible;
 }
 
-.modal::backdrop {
-  background: var(--color-overlay);
-}
-
 /* Enter: a short scale-up with the backdrop fading in; leave (modal.js
    adds .is-closing and waits for the animation before `close()`): the
    reverse, quicker. `::backdrop` reads the custom properties from :root
    in current browsers; an older one that cannot resolve them simply
-   skips the backdrop's fade. */
+   skips the backdrop's fade (its colour comes from the reset, which
+   carries a fallback). */
 .modal[open] {
   animation: ui-scale-in var(--duration-enter) var(--ease-out);
 }

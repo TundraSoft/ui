@@ -567,8 +567,8 @@ InputIcon({
     <svg width="16" height="16" width="2" …>…</svg>
   </span>
   <span class="input-clear" data-input-clear>
-    <input type="search" class="input" id="search" placeholder="Search invoices">
-    <button type="button" class="input-clear__button js-only" data-input-clear-button aria-controls="search" aria-label="Clear" hidden>&times;</button>
+    <input type="search" class="input" placeholder="Search invoices">
+    <button type="button" class="input-clear__button js-only" data-input-clear-button aria-label="Clear" hidden>&times;</button>
   </span>
 </span>
 ```
