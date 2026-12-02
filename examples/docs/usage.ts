@@ -21,7 +21,7 @@ import { CardFields } from "../../components/card-fields/card-fields.ts";
 import { Chart, ChartScript } from "../../components/chart/chart.ts";
 import { Checkbox, ChoiceGroup, Radio } from "../../components/choice/choice.ts";
 import { Accordion, Collapsible } from "../../components/collapsible/collapsible.ts";
-import { Combobox, ComboboxList } from "../../components/combobox/combobox.ts";
+import { Combobox, ComboboxList, TagInput } from "../../components/combobox/combobox.ts";
 import { ConsentBanner } from "../../components/consent/consent.ts";
 import { Command, CommandList } from "../../components/command/command.ts";
 import { DataTable, RowActions } from "../../components/data-table/data-table.ts";
@@ -449,6 +449,64 @@ const ownUsage: Record<string, UsageExample[]> = {
           options: [],
           selected: ["u_8812"],
           selectedOptions: [{ value: "u_8812", label: "Grace Hopper" }],
+        }),
+    },
+    {
+      title: "Pick a client, or type a new one",
+      note:
+        'Text that is no option ends the list with a "Create …" row; taking it makes the text the value and fires `combobox:create`. The form posts `client=<value>`, and `client-new=<text>` as well when it was typed in — `picksFrom(body, "client")` tells the two apart.',
+      render: () =>
+        Combobox({
+          id: "client",
+          name: "client",
+          label: "Client",
+          creatable: true,
+          createLabel: 'Add "{value}" as a new client',
+          required: true,
+          options: [{ value: "c_101", label: "Northwind Traders" }, { value: "c_102", label: "Contoso Ltd" }],
+        }),
+    },
+    {
+      title: "The fragment for text nothing matches",
+      note:
+        "With `action` the route decides whether the text exists: it passes the query as `create` when it does not, and the list ends with the row.",
+      render: () =>
+        ComboboxList({
+          id: "client",
+          query: "Fabrikam",
+          options: [],
+          create: "Fabrikam",
+          createLabel: 'Add "{value}" as a new client',
+        }),
+    },
+    {
+      title: "Free-text tags",
+      note:
+        "Enter, a comma or a pasted list makes tokens. The markup is one text box holding `design, ops` (what a page without the script posts); with the script every token is a hidden `tags` input. `tagsFrom(body)` reads either.",
+      render: () =>
+        TagInput({
+          id: "tags",
+          name: "tags",
+          label: "Tags",
+          value: ["design", "ops"],
+          max: 5,
+          maxLength: 24,
+          pattern: "[a-z0-9-]+",
+          hint: "Lowercase letters, digits and dashes; five at most.",
+        }),
+    },
+    {
+      title: "Tags with suggestions",
+      note:
+        "With `suggestions` the field is a creatable multi Combobox: the list opens as you type, leaves out what is already added and ends with a row that adds the text as typed.",
+      render: () =>
+        TagInput({
+          id: "skills",
+          name: "skills",
+          label: "Skills",
+          value: ["TypeScript"],
+          suggestions: ["TypeScript", "Deno", "PostCSS"],
+          required: true,
         }),
     },
   ],

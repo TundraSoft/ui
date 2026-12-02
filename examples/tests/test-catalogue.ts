@@ -3525,6 +3525,843 @@ async function rangeAndProgress(group: string): Promise<void> {
 }
 
 /**
+ * Creatable Combobox and TagInput (2026-12-02): a "Create …" row for text
+ * that names nothing yet — on the page and from the route —, what is
+ * posted for a created value, tokens from Enter, a separator, a paste, an
+ * IME, a blur and a submit, the rules a tag is refused by and where the
+ * reason shows, the keyboard between tokens, reset, right-to-left, a
+ * phone's width, the page without its script and what a screen reader is
+ * told.
+ */
+async function tokenFields(group: string): Promise<void> {
+  if (group !== "forms") return;
+  const { render } = await import("@tundralibs/rapid/ui");
+  const { ComboboxList, TagInput } = await import("../../components/combobox/combobox.ts");
+  const file = fileOf("combobox");
+
+  /** What the page records: the component's events and every submit that got through. */
+  const record = () => {
+    const w = window as unknown as { __ev: string[]; __subs: string[] };
+    w.__ev = [];
+    w.__subs = [];
+    for (const type of ["combobox:create", "combobox:change", "combobox:pick"]) {
+      document.addEventListener(type, (e) => {
+        const d = (e as CustomEvent).detail;
+        const id = (e.target as HTMLElement).querySelector("input[id]")?.id;
+        w.__ev.push(
+          `${type.slice(9)}@${id}:${type === "combobox:change" ? d.values.join("|") : d.value}${d.created ? "*" : ""}`,
+        );
+      });
+    }
+    // Bubbling, on the document: reached only by a submit nothing stopped.
+    document.addEventListener("submit", (e) => {
+      const form = e.target as HTMLFormElement;
+      e.preventDefault();
+      const data = new FormData(form) as unknown as Iterable<[string, string]>;
+      w.__subs.push(`${form.id}?${[...data].map(([k, v]) => `${k}=${v}`).join("&")}`);
+    });
+  };
+  type Options = { width?: number; js?: boolean; fragments?: Record<string, string> };
+  const open = async (o: Options = {}) => {
+    const p = await browser.newPage();
+    await p.emulateMediaFeatures([{ name: "prefers-color-scheme", value: "light" }]);
+    await p.setViewport({ width: o.width ?? 1280, height: 900 });
+    if (o.js === false) await p.setJavaScriptEnabled(false);
+    else {
+      p.on("pageerror", (e) => fail(`${file} (tokens): pageerror: ${e}`));
+      await p.evaluateOnNewDocument(record);
+    }
+    // A stand-in for the runtime: the fragment the route would send for ?q=.
+    if (o.fragments) {
+      await p.evaluateOnNewDocument((fragments: Record<string, string>) => {
+        const w = window as unknown as { rapid: unknown; __swaps: string[] };
+        w.__swaps = [];
+        w.rapid = {
+          swap: (url: string, target: string) =>
+            new Promise((done) => {
+              const q = new URL(url, location.href).searchParams.get("q") ?? "";
+              w.__swaps.push(q);
+              setTimeout(() => {
+                const el = document.querySelector(target);
+                if (!el || !(q in fragments)) return done(false);
+                el.innerHTML = fragments[q];
+                done(true);
+              }, 20);
+            }),
+        };
+      }, o.fragments);
+    }
+    await p.goto(`file://${root}/${file}`, { waitUntil: "networkidle0", timeout: 30000 });
+    return p;
+  };
+  const events = (p: Page) =>
+    p.evaluate(() => {
+      const w = window as unknown as { __ev: string[] };
+      return w.__ev.splice(0);
+    });
+  const submits = (p: Page) =>
+    p.evaluate(() => {
+      const w = window as unknown as { __subs: string[] };
+      return w.__subs.splice(0);
+    });
+  /** Everything a step can change, read off the field whose text box is `#id`. */
+  const state = (p: Page, id: string) =>
+    p.evaluate((id) => {
+      const input = document.getElementById(id) as HTMLInputElement;
+      const box = input.closest("[data-combobox]")!;
+      const list = document.getElementById(`${id}-list`);
+      const seen = (el: Element | null) => !!el && (el as HTMLElement).offsetParent !== null;
+      const at = document.activeElement;
+      return {
+        tokens: [...box.querySelectorAll(".combobox__token")].map((t) => t.textContent!.trim()),
+        posted: [...box.querySelectorAll<HTMLInputElement>("input[name]")].filter((i) => !i.disabled).map((i) =>
+          `${i.name}=${i.value}`
+        ),
+        text: input.value,
+        open: !!list && !list.hidden,
+        rows: list
+          ? [...list.querySelectorAll('[role="option"]:not(.combobox__empty)')].filter(seen).map((r) =>
+            r.hasAttribute("data-combobox-create")
+              ? `+${r.querySelector(".combobox__option-label")!.textContent}`
+              : r.getAttribute("data-value")
+          )
+          : [],
+        active: list?.querySelector("[data-active]")?.getAttribute("data-value") ?? null,
+        notes: list ? [...list.querySelectorAll(".combobox__empty")].filter(seen).map((n) => n.textContent) : [],
+        focus: at === input
+          ? "box"
+          : at?.hasAttribute("data-combobox-remove")
+          ? `x:${at.getAttribute("data-combobox-remove")}`
+          : at?.tagName,
+        error: box.querySelector(".form-field__error")?.textContent ?? null,
+        invalid: input.getAttribute("aria-invalid"),
+        message: input.validationMessage,
+        status: box.querySelector("[data-combobox-status]")?.textContent ?? null,
+        summary: box.querySelector("[data-combobox-selected]")?.textContent ?? null,
+      };
+    }, id);
+  /** Focus the text box (centred, so nothing sticky covers it) and optionally type. */
+  const into = async (p: Page, id: string, text = "") => {
+    await p.$eval(`#${id}`, (el) => {
+      el.scrollIntoView({ block: "center", behavior: "instant" });
+      (el as HTMLElement).focus();
+    });
+    if (text) await p.keyboard.type(text);
+  };
+  const clear = (p: Page, id: string) =>
+    p.$eval(`#${id}`, (el) => {
+      (el as HTMLInputElement).value = "";
+      el.dispatchEvent(new InputEvent("input", { bubbles: true, inputType: "deleteContentBackward" }));
+    });
+  const clickIn = (p: Page, selector: string) => p.$eval(selector, (el) => (el as HTMLElement).click());
+  const paste = (p: Page, id: string, text: string) =>
+    p.$eval(`#${id}`, (el, text) => {
+      const data = new DataTransfer();
+      data.setData("text/plain", text);
+      const event = new ClipboardEvent("paste", { clipboardData: data, bubbles: true, cancelable: true });
+      el.dispatchEvent(event);
+      return event.defaultPrevented;
+    }, text);
+  const j = JSON.stringify;
+
+  /* ------------------------------------------------------- TagInput */
+  const p = await open();
+  // The text box held the list; the script made tokens of it and posts them.
+  const start = await state(p, "cat-tags");
+  check(
+    start.tokens.join() === "design,ops" && start.posted.join() === "tags=design,tags=ops" && start.text === "" &&
+      start.summary === "2 added: design, ops." && !start.open,
+    `forms: TagInput does not turn its list into tokens (${j(start)})`,
+  );
+  // Enter and a typed comma each end a token; the page hears of both.
+  await into(p, "cat-tags", "urgent");
+  await p.keyboard.press("Enter");
+  await p.keyboard.type("Q4 launch, ");
+  await pause(120);
+  const typed = await state(p, "cat-tags");
+  const typedEvents = await events(p);
+  check(
+    typed.tokens.join() === "design,ops,urgent,Q4 launch" && typed.text === "" && typed.focus === "box" &&
+      typed.status === "Q4 launch added." && typed.summary === "4 added: design, ops, urgent, Q4 launch." &&
+      typedEvents.join() ===
+        "create@cat-tags:urgent,change@cat-tags:design|ops|urgent,create@cat-tags:Q4 launch,change@cat-tags:design|ops|urgent|Q4 launch",
+    `forms: TagInput Enter / separator (${j({ typed, typedEvents })})`,
+  );
+  // A duplicate, however it is cased, adds nothing: its token is outlined and named.
+  await p.keyboard.type("  DESIGN");
+  await p.keyboard.press("Enter");
+  await pause(120);
+  const dup = await state(p, "cat-tags");
+  const dupOutline = await p.$eval(
+    "#cat-tags",
+    (el) => getComputedStyle(el.closest("[data-combobox]")!.querySelector(".combobox__token")!).outlineStyle,
+  );
+  check(
+    dup.tokens.length === 4 && dup.text === "" && dup.status === "design is already added." &&
+      dupOutline === "solid" && (await events(p)).length === 0,
+    `forms: TagInput takes a duplicate (${j({ dup, dupOutline })})`,
+  );
+  // A pasted list: split on the separator and on line breaks, trimmed,
+  // de-duplicated against itself and against the tokens. One word is the browser's paste.
+  const single = await paste(p, "cat-tags", "plain");
+  const listed = await paste(p, "cat-tags", "alpha,  beta\nALPHA, ops,\tgamma ,");
+  await pause(120);
+  const pasted = await state(p, "cat-tags");
+  check(
+    !single && listed && pasted.tokens.slice(4).join() === "alpha,beta,gamma" && pasted.text === "" &&
+      pasted.status === "3 added.",
+    `forms: TagInput paste (${j({ single, listed, pasted })})`,
+  );
+  await events(p);
+  // Backspace in the empty box selects the last token (its button has
+  // focus, the token wears the ring); a second one removes it, politely.
+  await p.keyboard.press("Backspace");
+  const selected = await state(p, "cat-tags");
+  const ring = await p.$eval("#cat-tags", (el) => {
+    const tokens = el.closest("[data-combobox]")!.querySelectorAll(".combobox__token");
+    return getComputedStyle(tokens[tokens.length - 1]).outlineStyle;
+  });
+  await p.keyboard.press("Backspace");
+  await pause(120);
+  const removed = await state(p, "cat-tags");
+  check(
+    selected.tokens.length === 7 && selected.focus === "x:gamma" && ring === "solid" &&
+      removed.tokens.length === 6 && !removed.tokens.includes("gamma") && removed.focus === "box" &&
+      removed.status === "gamma removed." && (await events(p)).join() ===
+        "change@cat-tags:design|ops|urgent|Q4 launch|alpha|beta",
+    `forms: TagInput Backspace selects, then removes (${j({ selected, ring, removed })})`,
+  );
+  // The arrows walk from the start of the box onto the tokens and back;
+  // Delete on a token removes it. A click on a token's × leaves focus in the box.
+  await p.keyboard.press("ArrowLeft");
+  const onLast = (await state(p, "cat-tags")).focus;
+  await p.keyboard.press("ArrowLeft");
+  const onPrev = (await state(p, "cat-tags")).focus;
+  await p.keyboard.press("ArrowRight");
+  await p.keyboard.press("ArrowRight");
+  const backInBox = (await state(p, "cat-tags")).focus;
+  await p.keyboard.press("ArrowLeft");
+  await p.keyboard.press("Delete");
+  const deleted = await state(p, "cat-tags");
+  await p.click('#cat-tags-label ~ .combobox__anchor [data-combobox-remove="urgent"]');
+  await pause(120);
+  const clicked = await state(p, "cat-tags");
+  check(
+    onLast === "x:beta" && onPrev === "x:alpha" && backInBox === "box" && deleted.focus === "box" &&
+      !deleted.tokens.includes("beta") && clicked.tokens.join() === "design,ops,Q4 launch,alpha" &&
+      clicked.focus === "box" && clicked.status === "urgent removed.",
+    `forms: TagInput keyboard between tokens (${j({ onLast, onPrev, backInBox, deleted, clicked })})`,
+  );
+  // A finger tap on × (as Safari sends it: the click carries no
+  // pointerType): focus goes to a neighbouring token, not into the box —
+  // that would raise the keyboard over the field.
+  await p.$eval('#cat-tags-label ~ .combobox__anchor [data-combobox-remove="alpha"]', (el) => {
+    (el as HTMLElement).focus();
+    const at = { bubbles: true, cancelable: true, pointerType: "touch", isPrimary: true };
+    el.dispatchEvent(new PointerEvent("pointerdown", at));
+    el.dispatchEvent(new PointerEvent("pointerup", at));
+    el.dispatchEvent(new MouseEvent("click", { bubbles: true, cancelable: true, detail: 1 }));
+  });
+  const tapped = await state(p, "cat-tags");
+  check(
+    tapped.tokens.join() === "design,ops,Q4 launch" && tapped.focus === "x:Q4 launch",
+    `forms: TagInput, a tap on a token's × moves focus into the box (${j(tapped)})`,
+  );
+  await pause(1100); // the pointer type is remembered for a second
+  // An IME: nothing becomes a token while it composes — not on its comma,
+  // not on the Enter that confirms a candidate — and the text it commits does.
+  await into(p, "cat-tags");
+  const cdp = await p.createCDPSession();
+  await cdp.send("Input.imeSetComposition", { text: "にほん,", selectionStart: 4, selectionEnd: 4 });
+  await p.$eval("#cat-tags", (el) =>
+    el.dispatchEvent(
+      new KeyboardEvent("keydown", { key: "Enter", keyCode: 229, isComposing: true, bubbles: true, cancelable: true }),
+    ));
+  await pause(120);
+  const composing = await state(p, "cat-tags");
+  await cdp.send("Input.insertText", { text: "日本," });
+  await pause(200);
+  const composed = await state(p, "cat-tags");
+  await cdp.detach();
+  check(
+    composing.tokens.length === 3 && composing.text === "にほん," &&
+      composed.tokens.join() === "design,ops,Q4 launch,日本" &&
+      composed.text === "",
+    `forms: TagInput during an IME composition (${j({ composing, composed })})`,
+  );
+  // Text left in the box is a tag when focus moves on.
+  await into(p, "cat-tags", "left behind");
+  await p.keyboard.press("Tab");
+  await pause(120);
+  const blurred = await state(p, "cat-tags");
+  check(
+    blurred.tokens[blurred.tokens.length - 1] === "left behind" && blurred.text === "",
+    `forms: TagInput does not keep text on blur (${j(blurred)})`,
+  );
+
+  // The rules, in a validated form: a refused tag stays in the box and the
+  // reason is the field's error (form.js), in the danger colour.
+  const resting = await p.$eval(
+    "#cat-tags-rules",
+    (el) => getComputedStyle(el.closest(".combobox__field")!).borderTopColor,
+  );
+  await into(p, "cat-tags-rules", "Not Valid");
+  await p.keyboard.press("Enter");
+  await pause(120);
+  const badPattern = await state(p, "cat-tags-rules");
+  const refusedBorder = await p.$eval(
+    "#cat-tags-rules",
+    (el) => getComputedStyle(el.closest(".combobox__field")!).borderTopColor,
+  );
+  await clear(p, "cat-tags-rules");
+  await p.keyboard.type("a-very-long-label,");
+  await pause(120);
+  const tooLong = await state(p, "cat-tags-rules");
+  await clear(p, "cat-tags-rules");
+  const edited = await state(p, "cat-tags-rules");
+  await paste(p, "cat-tags-rules", "one, two, Three!, four, five");
+  await pause(120);
+  const overMax = await state(p, "cat-tags-rules");
+  check(
+    badPattern.tokens.join() === "bug" && badPattern.text === "Not Valid" &&
+      badPattern.error === "“Not Valid” is not a valid tag." && badPattern.invalid === "true" &&
+      badPattern.focus === "box" && refusedBorder !== resting &&
+      tooLong.tokens.join() === "bug" && tooLong.text === "a-very-long-label" &&
+      tooLong.error === "A tag can be at most 12 characters long." &&
+      edited.error === null && edited.invalid === null &&
+      overMax.tokens.join() === "bug,one,two,four" && overMax.text === "Three!, five" &&
+      overMax.error === "“Three!” is not a valid tag.",
+    `forms: TagInput refusals in Form({ validate }) (${
+      j({ badPattern, refusedBorder, resting, tooLong, edited, overMax })
+    })`,
+  );
+  await clear(p, "cat-tags-rules");
+  await p.keyboard.type("five");
+  await p.keyboard.press("Enter");
+  await pause(120);
+  const full = await state(p, "cat-tags-rules");
+  // Submitting with a refused tag in the box is stopped; with a good one
+  // it is added on the way out and every token is posted.
+  await clickIn(p, "#cat-tags-form-go");
+  await pause(120);
+  const stopped = await submits(p);
+  await clickIn(p, '#cat-tags-form [data-combobox-remove="four"]');
+  await clickIn(p, "#cat-tags-form-go");
+  await pause(120);
+  const sent = await submits(p);
+  check(
+    full.error === "No more than 4 tags." && full.text === "five" && stopped.length === 0 &&
+      sent.join() === "cat-tags-form?labels=bug&labels=one&labels=two&labels=five",
+    `forms: TagInput max, and text committed at submit (${j({ full, stopped, sent })})`,
+  );
+  // Required: no token, no submit — and the reason. Reset: what the page came with.
+  for (const tag of ["bug", "one", "two", "five"]) await clickIn(p, `#cat-tags-form [data-combobox-remove="${tag}"]`);
+  await clickIn(p, "#cat-tags-form-go");
+  await pause(120);
+  const needed = { ...(await state(p, "cat-tags-rules")), subs: await submits(p) };
+  await clickIn(p, "#cat-tags-form-reset");
+  await pause(120);
+  const reset = await state(p, "cat-tags-rules");
+  check(
+    needed.subs.length === 0 && needed.error === "Add at least one tag." && needed.focus === "box" &&
+      reset.tokens.join() === "bug" && reset.posted.join() === "labels=bug" && reset.text === "" &&
+      reset.error === null && reset.message === "",
+    `forms: TagInput required and reset (${j({ needed, reset })})`,
+  );
+
+  // A plain form: the reason is the box's validity (the browser reports
+  // it), nothing invalid gets out, and a fixed tag does.
+  await clickIn(p, "#cat-tags-plain-go");
+  await pause(120);
+  const plainEmpty = { ...(await state(p, "cat-tags-plain-rules")), subs: await submits(p) };
+  await into(p, "cat-tags-plain-rules", "Nope!");
+  await p.keyboard.press("Enter");
+  await pause(120);
+  const plainRefused = await state(p, "cat-tags-plain-rules");
+  const plainInvalid = await p.$eval("#cat-tags-plain-rules", (el) => el.matches(":invalid"));
+  await clear(p, "cat-tags-plain-rules");
+  await p.keyboard.type("Still no!");
+  await clickIn(p, "#cat-tags-plain-go");
+  await pause(120);
+  const plainStopped = { ...(await state(p, "cat-tags-plain-rules")), subs: await submits(p) };
+  await clear(p, "cat-tags-plain-rules");
+  await p.keyboard.type("fixed");
+  await clickIn(p, "#cat-tags-plain-go");
+  await pause(120);
+  const plainSent = await submits(p);
+  check(
+    plainEmpty.subs.length === 0 && plainEmpty.message === "Add at least one tag." &&
+      plainRefused.tokens.length === 0 && plainRefused.text === "Nope!" &&
+      plainRefused.message === "“Nope!” is not a valid tag." && plainInvalid && plainRefused.error === null &&
+      plainStopped.subs.length === 0 && plainStopped.text === "Still no!" &&
+      plainStopped.message === "“Still no!” is not a valid tag." &&
+      plainSent.join() === "cat-tags-plain?labels=fixed",
+    `forms: TagInput in a plain form (${j({ plainEmpty, plainRefused, plainInvalid, plainStopped, plainSent })})`,
+  );
+
+  // Suggestions: shut until something is typed; picked ones are left out;
+  // the list ends with a row that adds the text, highlighted when alone.
+  await events(p);
+  await into(p, "cat-tags-suggest");
+  const sugShut = await state(p, "cat-tags-suggest");
+  await p.keyboard.type("de");
+  await pause();
+  const sugOpen = await state(p, "cat-tags-suggest");
+  await p.keyboard.press("ArrowDown");
+  await p.keyboard.press("Enter");
+  await pause();
+  const sugPicked = await state(p, "cat-tags-suggest");
+  await p.keyboard.type("typescript");
+  await pause();
+  const sugTaken = await state(p, "cat-tags-suggest");
+  await clear(p, "cat-tags-suggest");
+  await p.keyboard.type("Rust");
+  await pause();
+  const sugNew = await state(p, "cat-tags-suggest");
+  await p.keyboard.press("Enter");
+  await pause();
+  const sugAdded = await state(p, "cat-tags-suggest");
+  const sugEvents = await events(p);
+  check(
+    !sugShut.open && sugOpen.open && sugOpen.rows.join() === 'Deno,Design systems,+Add "de"' &&
+      sugOpen.active === null && sugPicked.tokens.join() === "TypeScript,Deno" && !sugPicked.open &&
+      sugPicked.text === "" && sugTaken.rows.length === 0 && sugTaken.notes.join() === "Already selected." &&
+      sugNew.rows.join() === '+Add "Rust"' && sugNew.active === "Rust" && sugNew.notes.length === 0 &&
+      sugAdded.tokens.join() === "TypeScript,Deno,Rust" &&
+      sugAdded.posted.join() === "skills=TypeScript,skills=Deno,skills=Rust" &&
+      sugEvents.filter((e) => e.startsWith("create")).join() === "create@cat-tags-suggest:Rust",
+    `forms: TagInput suggestions (${j({ sugShut, sugOpen, sugPicked, sugTaken, sugNew, sugAdded, sugEvents })})`,
+  );
+
+  // Other separators, other words, no token on blur.
+  await into(p, "cat-tags-sep");
+  const sepFocus = await state(p, "cat-tags-sep");
+  await p.keyboard.type("grace@acme.io;a,b ");
+  await pause(120);
+  const sep = await state(p, "cat-tags-sep");
+  const sepName = await p.$eval(
+    "#cat-tags-sep-list",
+    (el) => el.closest("[data-combobox]")!.querySelector('[data-combobox-remove="a,b"]')!.getAttribute("aria-label"),
+  );
+  await p.keyboard.type("later");
+  await p.keyboard.press("Tab");
+  await pause();
+  const sepBlur = await state(p, "cat-tags-sep");
+  check(
+    sepFocus.open && sepFocus.rows.join() === "grace@acme.io,alan@acme.io" &&
+      sep.tokens.join() === "ada@acme.io,grace@acme.io,a,b" && sep.status === "a,b is in." &&
+      sep.summary === "3 recipients: ada@acme.io, grace@acme.io, a,b." && sepName === "Drop a,b" &&
+      sepBlur.tokens.length === 3 && sepBlur.text === "later" && !sepBlur.open,
+    `forms: TagInput separators / labels / addOnBlur: false (${j({ sepFocus, sep, sepName, sepBlur })})`,
+  );
+
+  // Disabled: tokens to read, nothing to post, nothing to remove. A
+  // server-rendered error shows on the tokens it was sent.
+  const off = await p.evaluate(() => {
+    const input = document.getElementById("cat-tags-off") as HTMLInputElement;
+    const box = input.closest("[data-combobox]")!;
+    (box.querySelector("[data-combobox-remove]") as HTMLElement).click();
+    return {
+      disabled: input.disabled,
+      tokens: box.querySelectorAll(".combobox__token").length,
+      live: [...box.querySelectorAll<HTMLInputElement | HTMLButtonElement>("input, button")].filter((e) => !e.disabled)
+        .length,
+      cursor: getComputedStyle(input).cursor,
+    };
+  });
+  const err = await state(p, "cat-tags-err");
+  check(
+    off.disabled && off.tokens === 2 && off.live === 0 && off.cursor === "not-allowed" &&
+      err.tokens.join() === "ok,Not Valid!" && err.error === "“Not Valid!” is not a valid tag." &&
+      err.invalid === "true",
+    `forms: TagInput disabled / server error (${j({ off, err })})`,
+  );
+
+  // Right to left: tokens run from the right, the text sits at the inline
+  // start of a token, and the arrow towards the tokens is the right one.
+  const rtl = await p.evaluate(() => {
+    const input = document.getElementById("cat-tags-rtl") as HTMLInputElement;
+    const field = input.closest(".combobox__field")!;
+    const tokens = [...field.querySelectorAll<HTMLElement>(".combobox__token")];
+    const xs = tokens.map((t) => t.getBoundingClientRect().left);
+    const style = getComputedStyle(tokens[0]);
+    return {
+      descending: xs.every((x, i) => i === 0 || x < xs[i - 1]),
+      startsRight: field.getBoundingClientRect().right - tokens[0].getBoundingClientRect().right < 16,
+      boxLeftOfTokens: input.getBoundingClientRect().right <= xs[xs.length - 1],
+      pad: parseFloat(style.paddingRight) > parseFloat(style.paddingLeft),
+      buttonLeftOfText: tokens[0].querySelector("button")!.getBoundingClientRect().left - xs[0] < 8,
+    };
+  });
+  await into(p, "cat-tags-rtl");
+  await p.keyboard.press("ArrowLeft");
+  const rtlStay = (await state(p, "cat-tags-rtl")).focus;
+  await p.keyboard.press("ArrowRight");
+  const rtlLast = (await state(p, "cat-tags-rtl")).focus;
+  await p.keyboard.press("ArrowRight");
+  const rtlPrev = (await state(p, "cat-tags-rtl")).focus;
+  await p.keyboard.press("ArrowLeft");
+  await p.keyboard.press("ArrowLeft");
+  const rtlBack = (await state(p, "cat-tags-rtl")).focus;
+  check(
+    rtl.descending && rtl.startsRight && rtl.boxLeftOfTokens && rtl.pad && rtl.buttonLeftOfText &&
+      rtlStay === "box" && rtlLast === "x:urgent" && rtlPrev === "x:ops" && rtlBack === "box",
+    `forms: TagInput right to left (${j({ rtl, rtlStay, rtlLast, rtlPrev, rtlBack })})`,
+  );
+
+  // What a screen reader is given: the box named and described by what it
+  // holds, every token's button named for its token, a polite status.
+  const ax = async (selector: string) => {
+    const handle = await p.$(selector);
+    const node = await p.accessibility.snapshot({ root: handle!, interestingOnly: false });
+    return { role: node?.role, name: node?.name, description: node?.description };
+  };
+  const axBox = await ax("#cat-tags");
+  const axCombo = await ax("#cat-tags-suggest");
+  const axChip = await ax('#cat-tags-label ~ .combobox__anchor [data-combobox-remove="design"]');
+  const axStatus = await p.$eval("#cat-tags", (el) => {
+    const status = el.closest("[data-combobox]")!.querySelector("[data-combobox-status]")!;
+    return {
+      role: status.getAttribute("role"),
+      tag: status.tagName,
+      hiddenFromAT: status.closest("[aria-hidden], [hidden]") !== null,
+    };
+  });
+  check(
+    axBox.role === "textbox" && axBox.name === "Tags" && /^\d+ added: design, ops, /.test(axBox.description ?? "") &&
+      axCombo.role === "combobox" && axCombo.name === "Skills" &&
+      axCombo.description === "3 added: TypeScript, Deno, Rust." &&
+      axChip.role === "button" && axChip.name === "Remove design" &&
+      axStatus.role === "status" && !axStatus.hiddenFromAT,
+    `forms: TagInput in the accessibility tree (${j({ axBox, axCombo, axChip, axStatus })})`,
+  );
+
+  // A field that arrives after load without a swap (cloned, inserted by
+  // a script) is set up the first time it is used.
+  await p.evaluate((markup) => {
+    document.getElementById("cat-tags")!.closest(".cat-case__body")!.insertAdjacentHTML("beforeend", markup);
+  }, render(TagInput({ id: "cat-tags-late", name: "late", label: "Arrived late", value: ["one", "two"] })));
+  const lateBefore = await p.$eval(
+    "#cat-tags-late",
+    (el) => `${(el as HTMLInputElement).name}=${(el as HTMLInputElement).value}`,
+  );
+  await into(p, "cat-tags-late", "three,");
+  await pause(120);
+  const late = await state(p, "cat-tags-late");
+  check(
+    lateBefore === "late=one, two" && late.tokens.join() === "one,two,three" &&
+      late.posted.join() === "late=one,late=two,late=three" && late.text === "",
+    `forms: a TagInput inserted after load is not set up on first use (${j({ lateBefore, late })})`,
+  );
+
+  /* ------------------------------------------------ creatable Combobox */
+  // Single. Text no option has is offered as the last row — highlighted
+  // when it is the only one —, an option's own label is not, and taking
+  // the row makes the text the value, marked as new.
+  await events(p);
+  await into(p, "cat-cb-new");
+  await pause();
+  const newFocus = await state(p, "cat-cb-new");
+  await p.keyboard.type("Acc");
+  await pause();
+  const newPartial = await state(p, "cat-cb-new");
+  await p.keyboard.type("ra");
+  await pause();
+  const newExact = await state(p, "cat-cb-new");
+  await clear(p, "cat-cb-new");
+  await p.keyboard.type(" Zanzibar ");
+  await pause();
+  const newOffer = await state(p, "cat-cb-new");
+  const createRow = await p.$eval("#cat-cb-new-list [data-combobox-create]", (el) => ({
+    role: el.getAttribute("role"),
+    id: el.id,
+    owner: document.getElementById("cat-cb-new")!.getAttribute("aria-activedescendant"),
+    ground: getComputedStyle(el).backgroundColor,
+    plain: getComputedStyle(el.parentElement!).backgroundColor,
+  }));
+  await p.keyboard.press("Enter");
+  await pause();
+  const newMade = await state(p, "cat-cb-new");
+  const newEvents = await events(p);
+  check(
+    newFocus.open && newFocus.rows.length === 6 && newPartial.rows.join() === 'accra,+Create "Acc"' &&
+      newPartial.active === null && newExact.rows.join() === "accra" &&
+      newOffer.rows.join() === '+Create "Zanzibar"' && newOffer.active === "Zanzibar" && newOffer.notes.length === 0 &&
+      createRow.role === "option" && createRow.owner === createRow.id && createRow.ground !== createRow.plain &&
+      !newMade.open && newMade.text === "Zanzibar" && newMade.posted.join() === "city=Zanzibar,city-new=Zanzibar" &&
+      newEvents.join() === "create@cat-cb-new:Zanzibar,pick@cat-cb-new:Zanzibar*",
+    `forms: creatable Combobox, single (${
+      j({ newFocus, newPartial, newExact, newOffer, createRow, newMade, newEvents })
+    })`,
+  );
+  // The arrows reach the row past the options; a click takes it; an
+  // option picked afterwards is no longer "new".
+  await clear(p, "cat-cb-new");
+  await p.keyboard.type("Ath");
+  await pause();
+  await p.keyboard.press("ArrowDown");
+  await p.keyboard.press("ArrowDown");
+  const newArrow = await state(p, "cat-cb-new");
+  await clickIn(p, "#cat-cb-new-list [data-combobox-create]");
+  await pause();
+  const newClicked = await state(p, "cat-cb-new");
+  await clear(p, "cat-cb-new");
+  await p.keyboard.type("Athens");
+  await pause();
+  await p.keyboard.press("ArrowDown");
+  await p.keyboard.press("Enter");
+  await pause();
+  const newOption = await state(p, "cat-cb-new");
+  check(
+    newArrow.active === "Ath" && newClicked.posted.join() === "city=Ath,city-new=Ath" &&
+      newOption.posted.join() === "city=athens,city-new=" && newOption.text === "Athens",
+    `forms: creatable Combobox, the row by arrow and click (${j({ newArrow, newClicked, newOption })})`,
+  );
+  await events(p);
+
+  // Multi. A created value is a token posted twice (the value, and again
+  // as new); text that is a token already is not offered again.
+  const manyStart = await state(p, "cat-cb-new-many");
+  await into(p, "cat-cb-new-many", "zanzibar");
+  await pause();
+  const manyTaken = await state(p, "cat-cb-new-many");
+  await clear(p, "cat-cb-new-many");
+  await p.keyboard.type("Lagos");
+  await pause();
+  await p.keyboard.press("Enter");
+  await pause();
+  const manyMade = await state(p, "cat-cb-new-many");
+  const manyEvents = await events(p);
+  check(
+    manyStart.tokens.join() === "Accra,Zanzibar" &&
+      manyStart.posted.join() === "stops=accra,stops=Zanzibar,stops-new=Zanzibar" &&
+      manyStart.summary === "2 selected: Accra, Zanzibar." && manyTaken.rows.length === 0 &&
+      manyMade.tokens.join() === "Accra,Zanzibar,Lagos" &&
+      manyMade.posted.slice(3).join() === "stops=Lagos,stops-new=Lagos" && manyMade.text === "" &&
+      manyMade.status === "Lagos added." &&
+      manyEvents.join() === "create@cat-cb-new-many:Lagos,change@cat-cb-new-many:accra|Zanzibar|Lagos",
+    `forms: creatable Combobox, multi (${j({ manyStart, manyTaken, manyMade, manyEvents })})`,
+  );
+  await p.keyboard.press("Escape");
+
+  // Required, in a validated form: typed text is not a value until the row
+  // is taken. openOn "type": shut until typed. Reset: the rendered picks.
+  await into(p, "cat-cb-new-owner");
+  await clear(p, "cat-cb-new-owner");
+  await p.keyboard.type("Someone new");
+  await pause();
+  await p.keyboard.press("Escape");
+  await clickIn(p, "#cat-cb-new-form-go");
+  await pause();
+  const reqBlocked = { ...(await state(p, "cat-cb-new-owner")), subs: await submits(p) };
+  await into(p, "cat-cb-new-owner");
+  await p.keyboard.press("ArrowDown");
+  await p.keyboard.press("Enter");
+  await pause();
+  const reqMade = await state(p, "cat-cb-new-owner");
+  await into(p, "cat-cb-new-teams");
+  const teamsShut = await state(p, "cat-cb-new-teams");
+  await p.keyboard.type("Platform");
+  await pause();
+  const teamsOpen = await state(p, "cat-cb-new-teams");
+  await p.keyboard.press("Enter");
+  await pause();
+  const teamsMade = await state(p, "cat-cb-new-teams");
+  await clickIn(p, "#cat-cb-new-form-go");
+  await pause();
+  const reqSent = await submits(p);
+  await clickIn(p, "#cat-cb-new-form-reset");
+  await pause();
+  const resetOwner = await state(p, "cat-cb-new-owner");
+  const resetTeams = await state(p, "cat-cb-new-teams");
+  check(
+    reqBlocked.subs.length === 0 && reqBlocked.error === "Please select an item in the list." &&
+      reqBlocked.posted.join() === "owner=,owner-new=" && reqMade.error === null &&
+      reqMade.posted.join() === "owner=Someone new,owner-new=Someone new" &&
+      !teamsShut.open && teamsOpen.open && teamsOpen.rows.join() === '+Create "Platform"' &&
+      teamsMade.tokens.join() === "Platform" && !teamsMade.open &&
+      reqSent.join() ===
+        "cat-cb-new-form?owner=Someone new&owner-new=Someone new&teams=Platform&teams-new=Platform" &&
+      resetOwner.text === "Accra" && resetOwner.posted.join() === "owner=accra,owner-new=" &&
+      resetTeams.tokens.length === 0 && resetTeams.message === "Add at least one team.",
+    `forms: creatable Combobox required / openOn type / reset (${
+      j({ reqBlocked, reqMade, teamsShut, teamsOpen, teamsMade, reqSent, resetOwner, resetTeams })
+    })`,
+  );
+
+  // Disabled: nothing posted, nothing to click. A server-rendered error
+  // and the help text it stands in for.
+  const cbOff = await p.evaluate(() => {
+    const input = document.getElementById("cat-cb-new-off") as HTMLInputElement;
+    const box = input.closest("[data-combobox]")!;
+    (box.querySelector("[data-combobox-remove]") as HTMLElement).click();
+    box.querySelector<HTMLElement>(".combobox__field")!.click();
+    const err = document.getElementById("cat-cb-new-err") as HTMLInputElement;
+    const errBox = err.closest("[data-combobox]")!;
+    return {
+      disabled: input.disabled,
+      tokens: box.querySelectorAll(".combobox__token").length,
+      posted: [...box.querySelectorAll<HTMLInputElement>("input[name]")].filter((i) => !i.disabled).length,
+      open: !document.getElementById("cat-cb-new-off-list")!.hidden,
+      error: errBox.querySelector(".form-field__error")?.textContent,
+      describedBy: err.getAttribute("aria-describedby"),
+      helpShown: (errBox.querySelector(".form-field__help") as HTMLElement).offsetParent !== null,
+      value: err.value,
+    };
+  });
+  check(
+    cbOff.disabled && cbOff.tokens === 2 && cbOff.posted === 0 && !cbOff.open &&
+      cbOff.error === "We do not deliver to Atlantis." && cbOff.describedBy === "cat-cb-new-err-error" &&
+      !cbOff.helpShown && cbOff.value === "Atlantis",
+    `forms: Combobox disabled / error (${j(cbOff)})`,
+  );
+  // Where colours are forced the highlighted row and a token lose their
+  // ground: an outline marks them instead.
+  await into(p, "cat-cb-new", " or somewhere new");
+  await pause();
+  const media = await p.createCDPSession();
+  await media.send("Emulation.setEmulatedMedia", { features: [{ name: "forced-colors", value: "active" }] });
+  const forced = await p.evaluate(() => {
+    const outline = (el: Element) => getComputedStyle(el).outlineStyle;
+    const tokens = document.getElementById("cat-cb-new-many")!.closest("[data-combobox]")!;
+    return {
+      on: matchMedia("(forced-colors: active)").matches,
+      row: outline(document.querySelector("#cat-cb-new-list [data-active]")!),
+      token: outline(tokens.querySelector(".combobox__token")!),
+    };
+  });
+  await media.detach();
+  check(
+    forced.on && forced.row === "solid" && forced.token === "solid",
+    `forms: Combobox under forced colours (${j(forced)})`,
+  );
+  await p.close();
+
+  /* ---------------------------------------------- a server-swapped list */
+  // The route renders the row (it knows what exists). The tokens are the
+  // page's: they survive every swap, tick the rows that came back, and a
+  // row for text that is a token already is not shown.
+  const city = (label: string) => ({ value: label.toLowerCase(), label });
+  const frag = (query: string, labels: string[], create?: string) =>
+    render(ComboboxList({ id: "cat-cb-new-many", query, options: labels.map(city), create }));
+  const s = await open({
+    fragments: {
+      "": frag("", ["Accra", "Amsterdam", "Athens"]),
+      a: frag("a", ["Accra", "Amsterdam", "Athens"]),
+      Zanzibar: frag("Zanzibar", [], "Zanzibar"),
+      Lag: frag("Lag", [], "Lag"),
+      Lagos: frag("Lagos", [], "Lagos"),
+    },
+  });
+  await s.$eval("#cat-cb-new-many", (el) => {
+    el.setAttribute("data-combobox-action", "/stops");
+    el.setAttribute("data-combobox-target", "#cat-cb-new-many-list");
+  });
+  await into(s, "cat-cb-new-many", "a");
+  await pause(400);
+  const swapped = await state(s, "cat-cb-new-many");
+  const ticked = await s.$eval(
+    "#cat-cb-new-many-list [data-value=accra]",
+    (el) => `${el.getAttribute("aria-selected")}/${el.hasAttribute("data-combobox-tucked")}`,
+  );
+  await clear(s, "cat-cb-new-many");
+  await s.keyboard.type("Zanzibar");
+  await pause(400);
+  const swappedTaken = await state(s, "cat-cb-new-many");
+  await clear(s, "cat-cb-new-many");
+  await s.keyboard.type("Lag");
+  await pause(400);
+  const swappedOffer = await state(s, "cat-cb-new-many");
+  // The next keystroke: the row on show answers the old text, and goes at once.
+  await s.keyboard.type("o");
+  const stale = await state(s, "cat-cb-new-many");
+  await s.keyboard.type("s");
+  await pause(400);
+  await s.keyboard.press("Enter");
+  await pause(400);
+  const swappedMade = await state(s, "cat-cb-new-many");
+  const swaps = await s.evaluate(() => (window as unknown as { __swaps: string[] }).__swaps);
+  check(
+    swapped.tokens.join() === "Accra,Zanzibar" && swapped.rows.join() === "amsterdam,athens" &&
+      ticked === "true/true" &&
+      swappedTaken.tokens.length === 2 && swappedTaken.rows.length === 0 &&
+      swappedTaken.notes.join() === "No matches." &&
+      swappedOffer.rows.join() === '+Create "Lag"' && swappedOffer.active === "Lag" &&
+      stale.rows.length === 0 && stale.active === null &&
+      swappedMade.tokens.join() === "Accra,Zanzibar,Lagos" &&
+      swappedMade.posted.join() === "stops=accra,stops=Zanzibar,stops-new=Zanzibar,stops=Lagos,stops-new=Lagos" &&
+      swaps.includes("Lagos") && !swaps.includes("La"),
+    `forms: creatable Combobox with a server-swapped list (${
+      j({ swapped, ticked, swappedTaken, swappedOffer, stale, swappedMade, swaps })
+    })`,
+  );
+  await s.close();
+
+  /* --------------------------------------------------------- 375px */
+  // Tokens wrap inside the field; a token longer than the field breaks
+  // inside itself; adding more never widens the page.
+  const m = await open({ width: 375 });
+  await into(m, "cat-tags-narrow", "one more, and another one, third");
+  await m.keyboard.press("Enter");
+  await pause(120);
+  const narrow = await m.evaluate(() => {
+    const input = document.getElementById("cat-tags-narrow") as HTMLInputElement;
+    const field = input.closest<HTMLElement>(".combobox__field")!;
+    const box = field.getBoundingClientRect();
+    const tokens = [...field.querySelectorAll<HTMLElement>(".combobox__token")].map((t) => t.getBoundingClientRect());
+    return {
+      page: document.documentElement.scrollWidth - innerWidth,
+      field: field.scrollWidth - field.clientWidth,
+      tokens: tokens.length,
+      inside: tokens.every((t) => t.left >= box.left - 0.5 && t.right <= box.right + 0.5),
+      lines: new Set(tokens.map((t) => Math.round(t.top))).size,
+      wrappedToken: tokens[0].height > tokens[1].height * 1.5,
+      boxWidth: Math.round(input.getBoundingClientRect().width),
+      target: Math.round(field.querySelector("button")!.getBoundingClientRect().width),
+    };
+  });
+  check(
+    narrow.page <= 0 && narrow.field <= 0 && narrow.tokens === 7 && narrow.inside && narrow.lines >= 3 &&
+      narrow.wrappedToken && narrow.boxWidth >= 96 && narrow.target >= 24,
+    `forms: TagInput at 375px (${j(narrow)})`,
+  );
+  await m.close();
+
+  /* ----------------------------------------------------- without JS */
+  // One text box holding the separated list, named for the field: that is
+  // what posts. A creatable Combobox posts its text box as <name>-new and
+  // keeps its value inputs out of it.
+  const n = await open({ js: false });
+  const bare = await n.evaluate(() => {
+    const posts = (form: string) =>
+      [...(new FormData(document.getElementById(form) as HTMLFormElement) as unknown as Iterable<[string, string]>)]
+        .map(([k, v]) => `${k}=${v}`).join("&");
+    const tags = document.getElementById("cat-tags") as HTMLInputElement;
+    const rules = document.getElementById("cat-tags-rules") as HTMLInputElement;
+    const single = document.getElementById("cat-cb-new") as HTMLInputElement;
+    return {
+      tags: `${tags.name}=${tags.value}`,
+      tokens: document.querySelectorAll("#cat-tags-label ~ .combobox__anchor .combobox__token").length,
+      shown: tags.offsetParent !== null && tags.getBoundingClientRect().width > 120,
+      required: rules.required,
+      sep: (document.getElementById("cat-tags-sep") as HTMLInputElement).value,
+      listShut: document.getElementById("cat-tags-suggest-list")!.hidden,
+      form: posts("cat-tags-form"),
+      single: single.name,
+      creatableForm: posts("cat-cb-new-form"),
+    };
+  });
+  check(
+    bare.tags === "tags=design, ops" && bare.tokens === 0 && bare.shown && bare.required &&
+      bare.sep === "ada@acme.io" &&
+      bare.listShut && bare.form === "labels=bug" && bare.single === "city-new" &&
+      bare.creatableForm === "owner-new=Accra&teams-new=",
+    `forms: TagInput / creatable Combobox without JS (${j(bare)})`,
+  );
+  await n.close();
+}
+
+/**
  * The pieces added for the Brevily console (2026-10-04): column and cell
  * attributes, per-row selection, select-all, POST row actions, the
  * confirmation dialog, an open-on-arrival modal, a Select that never
@@ -7773,6 +8610,7 @@ for (const group of catalogueGroups) {
   await formsBatch(group.id);
   await editingBatch(group.id);
   await rangeAndProgress(group.id);
+  await tokenFields(group.id);
 }
 
 await browser.close();
