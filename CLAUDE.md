@@ -159,7 +159,9 @@ card, button, switch, choice (checkbox/radio), input (+ floating-label and prefi
 sidebar (+ optional desktop "collapse to icons" mini-sidebar mode, see below), app-shell, auth-layout, grid (12-col,
 collapses to 1 col below md), tabs, collapsible/accordion, dropdown, wizard, pagination, modal (native `<dialog>`),
 toast, badge/chip, avatar, breadcrumb, tooltip (CSS-only), progress/spinner, timepicker, datetimepicker, chart
-(ApexCharts only — see "Charts" below), consent (analytics consent banner, 2026-10-19).
+(ApexCharts only — see "Charts" below), consent (analytics consent banner, 2026-10-19). Added 2026-12-02 (see "Additions
+round"): live-status, live-feed, presence, loading-bar, load-more, repeater, file-input, choice-card, monthpicker,
+sortable, inline-edit, chat, section, compare-table, logo-cloud.
 
 **v2 additions (2026-09-14, migrated from a design-agent revamp):** data-table (dense, sticky header, selection + bulk
 bar, pinned/numeric/ mono columns), combobox (single/multi, server-swapped listbox, keyboard nav), datepicker
@@ -186,9 +188,9 @@ lightest legal text colour, ≥4.5:1), `--shadow-color` RGB triplet feeding two-
 (headings), `--font-size-2xs`, `--letter-spacing-*`, fixed `--control-height-{sm,md,lg}` (30/36/44 — padding-derived
 heights never aligned an input to a button), and `--ring-*` (`--focus-ring-*` kept as aliases). Base font stack names
 "Instrument Sans"/"JetBrains Mono" with system fallbacks — the fonts are _not_ bundled; a page that wants them adds the
-Google Fonts link (no demo does; the fallback stack is what you see). New tokens are consumed as
-`var(--color-accent, var(--color-primary))` so a v1-only theme still works, but every shipped theme sets the full set —
-otherwise the base's warm neutrals bleed into a cool palette.
+Google Fonts link (no demo does; the fallback stack is what you see). New tokens were first consumed as
+`var(--color-accent, var(--color-primary))`; those fallbacks could never fire and are gone (2026-12-02). Every shipped
+theme sets the full set — otherwise the base's warm neutrals bleed into a cool palette.
 
 **CSP fixes made during the migration** (the design-agent originals used inline `style=`, which §9 forbids): the
 slider's `--slider-pct` is set only by `slider.js` (the painted track is hidden under `html:not(.js)` so a no-JS page
@@ -1177,6 +1179,81 @@ The rules that fell out:
   section's `Menu` the same base.
 - `.claude/` is excluded from `deno fmt` / `deno lint`: agent worktrees live in `.claude/worktrees/` and a root-level
   run was reading (and formatting) them.
+
+**Additions round (2026-12-02): fifteen components, the translatable-text contract, the last dead code.** Asked for
+after the review. Each new component is `components/<name>/`, catalogued, with usage and assertions; the suites passed
+on the combined branch (96 components, 631 catalogue cases, 135 pages).
+
+- **rAPId's realtime and swap events finally have components** (§5): `live-status` (LiveStatus: a bar or an inline dot
+  from `rapid:live`, after a grace delay; also the browser's `offline`/`online`), `live-feed` (a list fed by
+  `rapid:push` on one channel, either by a server-rendered fragment through `rapid.swap` or by cloning a `<template>`
+  and filling text; manual mode collects behind "Show N new"), `presence` (an avatar stack kept current from a push
+  payload), `loading-bar` (starts on `rapid:request`, `createCoreTemplate({ loadingBar })`, off by default) and
+  `load-more` (a real link carrying `data-action` + `data-swap="outer"` on itself: the reply is the next items followed
+  by the next LoadMore; `auto` loads near the viewport, `autoLimit` then hands back to the button). `shared/js/live.js`
+  (`uiLive`) is their shared helper: channel subscription, text-only template fill, one polite announcer. Learned from
+  the runtime: an `outer` swap accepts a multi-node fragment and fires `rapid:swapped` on the first new element; a
+  superseded or redirected request ends with **no** event, so the bar tracks requests per target instead of counting;
+  `rapid:live { connected: false }` repeats on every failed retry. The example app runs with `ui.live` on and
+  `test-app.ts` drives all five over the real socket; `test-contract.ts` checks 35 hooks.
+- **Forms**: `repeater` (rows named `<name>-<index>-<field>` plus `<name>-count` / `<name>-op`, because rAPId keeps form
+  keys flat and `keptValues()` returns only top-level primitives; `rowsFrom` / `rowOpFrom` / `applyRowOp` in
+  `shared/compose`; Add and Remove are real submit buttons without the script), `file-input` (the one-line file field,
+  with image and avatar preview), `choice-card` (+ `ChoiceCardGroup`; sibling CSS, no script), `monthpicker`
+  (`MonthPicker`, `YearPicker`). `Choice` gained `hint` / `error` / `indeterminate` and a select-all parent
+  (`choice.js`); `Slider({ range: true })` is two native ranges over one track (`name` + `<name>_end`), which replaced
+  the unused range rules; `Combobox({ creatable })` and `TagInput` (`<name>` carries every pick, `<name>-new` repeats
+  the created ones; `tagsFrom` / `picksFrom` in `shared/compose`); `DatePicker({ week: true })` posts `YYYY-Www`;
+  `Input({ type: "month" | "week" })` delegates like `type: "date"`. The DatePicker now returns focus to the same day
+  after a repaint.
+- **Data**: `sortable` (pointer events, not HTML5 drag and drop; keyboard lift/move/drop from the handle; the order is
+  hidden inputs in DOM order; `sortableAttrs()` / `sortableItemAttrs()` for table rows), `inline-edit` (a small real
+  form without the script; validation is form.js's), `chat` (`ChatList`, `ChatMessage`, `ChatTyping`, `ChatComposer`;
+  the script never builds a message, it clones a server-rendered `<template>` in `mode: "event"`). `Progress` gained
+  tone, size, label, value text, indeterminate and striped; `ProgressRing` and `Meter` are new. `DataTable` gained
+  `rowDetail` / `rowDetailAction` / `expanded` (details are simply shown without the script; `data-load` only on rows
+  the server renders open, a first open goes through `rapid.swap`), `columnToggle` (cells carry `data-col`; the choice
+  is kept per table id and re-applied after swaps) and column filters (`filterAction` for the server, `filter.js` scoped
+  to a column for the client). A table that uses none of them renders byte-identical markup, pinned by a hash in
+  `test-templates.ts`.
+- **Navigation and marketing**: `Navbar` links take `items` / `mega` / `featured` (disclosure navigation, not
+  `role="menu"`; `navbar.js`; in-flow under `@media (scripting: none)`), `Tabs` take `orientation: "vertical"`,
+  `variant: "pills"` and disabled items; `section` (the page-section wrapper; it sets **no** scroll margin, the reset's
+  `scroll-padding-top` already offsets anchors and the two added up), `compare-table` (a real table; on a phone a
+  no-script plan switcher is the default, sideways scroll the option), `logo-cloud` (the marquee renders the list three
+  times: with two, a logo focused by keyboard could not be brought into view).
+- **Built-in text is one contract** (`shared/labels.ts`): a component that prints words takes
+  `labels?: Partial<XLabels>` and exports `XLabels` + `X_LABELS`; `resolveLabels(defaults, props.labels, { oneOff })`
+  resolves them; text a script shows travels as `data-label-*` (`labelAttrs`), so scripts hold English only as the
+  fallback for hand-written markup; `withLabels(Component, labels)` gives a component other defaults (one wrapped set
+  per language, nothing global). **`label` is visible text, `ariaLabel` is the accessible name**; the older spellings
+  (an invisible `label`, `navLabel`, `scrollLabel`, `closeLabel`, `searchLabel`, `emptyText`, …) stay as deprecated
+  aliases that win over `labels`. `Chart` uses `text` (its `labels` are data). `Input` forwards `pickerLabels` and
+  `selectLabels`, `DateTimePicker` `dateLabels` and `timeLabels`, `Select` to its list. Month names are one list in
+  `shared/labels.ts`; a script uses `Intl` only when the names are the untouched defaults and the page declares another
+  language. `test-templates.ts` `translated()` renders each component with every label replaced by a marker and fails on
+  a key that is declared and never rendered, a default still printed, or a `data-label-*` no script reads. Still fixed
+  in English: digit grouping, the " – " joins, the browser's own validation wording.
+- **Drawn once**: the Dropzone's upload row, a Combobox token and a DatePicker day cell are `<template>`s the template
+  renders and the script clones. A script that rebuilds markup by hand is a second source of truth.
+- **No fallback on a base token**: `var(--color-accent, var(--color-primary))` could never fire, because
+  `tokens/default.css` always declares the first name; 162 such fallbacks went. The older advice in this file to consume
+  new tokens that way is void. Keep a fallback only for a component's own knob (`--pricing-name-size`) and on
+  `::backdrop`.
+- **What it cost the bundle**: 51.7 KB gzip of CSS and 87 KB of JS, from 38.5 and 56. One bundle for everything is now
+  the first structural question (per-group bundles, a core plus opt-ins).
+- **Open**: a Repeater row cloned in the browser is not initialised by scripts that set up on load (DatePicker,
+  TimePicker, Slider): the library needs one "markup arrived" hook instead of 37 `rapid:swapped` listeners. A
+  `FormField` label still cannot reach a picker's trigger. None of the additions was run in Safari or Firefox.
+- **How it was built, and what that taught**: twelve builder agents in git worktrees under `.claude/worktrees/`, merged
+  one by one. (1) A root `deno fmt` reads those worktrees unless `.claude/` is excluded. (2) Additive registries
+  (`catalogue.ts`, `usage.ts`, `nav.ts`, `styles/index.css`, the test suites) conflict on every merge: use
+  `merge.conflictStyle=diff3` and keep both sides of a region whose base part is empty; a region with a non-empty base
+  means both sides edited the same line and must be read. Never `merge=union`: it interleaves two inserted blocks
+  wherever they share a line and produced a file that did not parse. (3) After a squash merge to `main`, merging `main`
+  back into a branch that already contains the same tree needs `-s ours`. (4) A builder's suite changes only make sense
+  against a bundle rebuilt after its merge. (5) Tell the user the expected cost before fanning out: this round used
+  about 6.7 million tokens in the builders alone.
 
 ## Layouts (`layouts/`, 2026-09-15)
 

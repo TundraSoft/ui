@@ -260,10 +260,10 @@ import { DataTable } from "@tundralibs/ui/data-table";
 import { withLabels } from "@tundralibs/ui/shared/labels";
 
 // At one call site:
-DataTable({ id: "invoices", labels: { clear: "Auswahl aufheben" } /* … */ });
+DataTable({ id: "invoices", labels: { clearSelection: "Auswahl aufheben" } /* … */ });
 
 // Once per language: the same component with different defaults.
-export const DataTableDe = withLabels(DataTable, { clear: "Auswahl aufheben", selectAll: "Alle {n} auswählen" });
+export const DataTableDe = withLabels(DataTable, { clearSelection: "Auswahl aufheben", empty: "Keine Einträge." });
 ```
 
 `withLabels` returns a plain function with the component's own props; a label passed at a call site still wins. Keep one
