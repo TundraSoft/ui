@@ -68,9 +68,9 @@
 
 .layout__toc-body a.is-active,
 .layout__toc-body a[aria-current="true"] {
-  color: var(--color-accent, var(--color-primary));
+  color: var(--color-accent);
   font-weight: var(--font-weight-medium);
-  box-shadow: inset var(--border-width-thick) 0 0 var(--color-accent, var(--color-primary));
+  box-shadow: inset var(--border-width-thick) 0 0 var(--color-accent);
 }
 
 .layout__toc-body a.is-active-parent {

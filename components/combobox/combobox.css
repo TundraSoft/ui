@@ -25,7 +25,7 @@
   align-items: center;
   height: var(--control-height-md);
   padding-inline: var(--space-2) var(--space-3);
-  border: var(--border-width) solid var(--color-border-control, var(--color-border-strong));
+  border: var(--border-width) solid var(--color-border-control);
   border-radius: var(--radius-md);
   background: var(--color-surface);
 }
@@ -214,7 +214,7 @@
   font-weight: var(--font-weight-semibold);
   background: var(--color-warning-soft);
   @supports (color: color-mix(in oklab, red, blue)) {
-    background: color-mix(in oklab, var(--color-accent, var(--color-primary)) 22%, var(--color-surface));
+    background: color-mix(in oklab, var(--color-accent) 22%, var(--color-surface));
   }
   border-radius: 2px;
 }
@@ -365,7 +365,7 @@
 }
 
 .combobox__option--create .combobox__option-lead {
-  color: var(--color-accent-strong, var(--color-primary));
+  color: var(--color-accent-strong);
 }
 
 .combobox__option:not([hidden], [data-combobox-tucked]) ~ .combobox__option--create,

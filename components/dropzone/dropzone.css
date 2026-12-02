@@ -25,10 +25,10 @@
 
 .dropzone__area:focus-within,
 .dropzone__area--over {
-  border-color: var(--color-accent, var(--color-primary));
+  border-color: var(--color-accent);
   background: var(--color-surface);
   @supports (color: color-mix(in oklab, red, blue)) {
-    background: color-mix(in oklab, var(--color-accent, var(--color-primary)) 5%, var(--color-surface));
+    background: color-mix(in oklab, var(--color-accent) 5%, var(--color-surface));
   }
 }
 
@@ -55,7 +55,7 @@
 
 .dropzone__area--over .dropzone__icon,
 .dropzone__area:focus-within .dropzone__icon {
-  color: var(--color-accent, var(--color-primary));
+  color: var(--color-accent);
 }
 
 .dropzone__label {
@@ -64,7 +64,7 @@
 }
 
 .dropzone__browse {
-  color: var(--color-accent, var(--color-primary));
+  color: var(--color-accent);
   text-decoration: underline;
   text-underline-offset: 0.18em;
 }

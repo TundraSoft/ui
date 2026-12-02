@@ -11,14 +11,14 @@
   /* The `-soft-text` tones: the status colours made for text on a tinted
      ground, which is what a sunken block with a highlighted line is —
      the plain fill colours fall under 4.5:1 there. */
-  --code-kw: var(--color-accent-strong, var(--color-primary));
-  --code-str: var(--color-success-soft-text, var(--color-success));
-  --code-num: var(--color-warning-soft-text, var(--color-warning));
+  --code-kw: var(--color-accent-strong);
+  --code-str: var(--color-success-soft-text);
+  --code-num: var(--color-warning-soft-text);
   --code-com: var(--color-text-muted);
-  --code-fn: var(--color-info-soft-text, var(--color-info));
-  --code-type: var(--color-info-soft-text, var(--color-info));
-  --code-attr: var(--color-warning-soft-text, var(--color-warning));
-  --code-tag: var(--color-danger-soft-text, var(--color-danger));
+  --code-fn: var(--color-info-soft-text);
+  --code-type: var(--color-info-soft-text);
+  --code-attr: var(--color-warning-soft-text);
+  --code-tag: var(--color-danger-soft-text);
   --code-punct: var(--color-text-muted);
   --code-op: var(--color-text);
   --code-var: var(--color-text);
@@ -133,9 +133,9 @@
 .code__line--hl {
   background: var(--color-surface);
   @supports (color: color-mix(in oklab, red, blue)) {
-    background: color-mix(in oklab, var(--color-accent, var(--color-primary)) 8%, var(--color-surface-sunken));
+    background: color-mix(in oklab, var(--color-accent) 8%, var(--color-surface-sunken));
   }
-  box-shadow: inset var(--border-width-thick) 0 0 var(--color-accent, var(--color-primary));
+  box-shadow: inset var(--border-width-thick) 0 0 var(--color-accent);
 }
 
 /* Line numbers: a counter in a gutter the clipboard never sees. The

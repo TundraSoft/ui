@@ -24,7 +24,7 @@
   height: var(--control-height-md);
   padding-block: 0;
   padding-inline: var(--space-3) calc(var(--space-3) * 2 + 15px);
-  border: var(--border-width) solid var(--color-border-control, var(--color-border-strong));
+  border: var(--border-width) solid var(--color-border-control);
   border-radius: var(--radius-md);
   background: var(--color-surface);
   color: var(--color-text);

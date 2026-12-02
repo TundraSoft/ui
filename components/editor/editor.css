@@ -8,7 +8,7 @@
   position: relative;
   display: flex;
   flex-direction: column;
-  border: var(--border-width) solid var(--color-border-control, var(--color-border-strong));
+  border: var(--border-width) solid var(--color-border-control);
   border-radius: var(--radius-md);
   background: var(--color-surface);
   /* Clipped so the frame's corners hold; the popover form sits inside. */
@@ -36,7 +36,7 @@
   gap: 2px;
   padding: var(--space-1) var(--space-2);
   border-bottom: var(--border-width) solid var(--color-border-subtle);
-  background: var(--color-surface-sunken, var(--color-surface-alt));
+  background: var(--color-surface-sunken);
 }
 
 .editor__sep {
@@ -306,7 +306,7 @@
   gap: var(--space-2) var(--space-3);
   padding: var(--space-1) var(--space-3);
   border-top: var(--border-width) solid var(--color-border-subtle);
-  background: var(--color-surface-sunken, var(--color-surface-alt));
+  background: var(--color-surface-sunken);
   font-size: var(--font-size-xs);
   color: var(--color-text-muted); /* on the sunken ground, subtle is under 4.5:1 */
   font-variant-numeric: tabular-nums;
@@ -347,7 +347,7 @@
 
 .editor--fullscreen .editor__source {
   height: auto;
-  max-width: var(--layout-measure, 70ch);
+  max-width: var(--layout-measure);
   width: 100%;
   margin-inline: auto;
   padding-block: var(--space-6);
@@ -357,7 +357,7 @@
 
 .editor--fullscreen .editor__surface,
 .editor--fullscreen .editor__preview {
-  max-width: var(--layout-measure, 70ch);
+  max-width: var(--layout-measure);
   width: 100%;
   margin-inline: auto;
   padding-block: var(--space-6);

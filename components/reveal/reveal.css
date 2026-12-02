@@ -96,7 +96,7 @@
 .scroll-progress__bar {
   height: 100%;
   width: 100%;
-  background: var(--color-accent, var(--color-primary));
+  background: var(--color-accent);
   transform-origin: 0 50%;
   transform: scaleX(var(--scroll-progress, 0));
 }
@@ -185,8 +185,8 @@
 .scroll-steps__stage {
   display: none;
   position: sticky;
-  top: var(--scroll-padding-top, var(--space-4));
-  height: calc(100vh - 2 * var(--scroll-padding-top, var(--space-4)));
+  top: var(--scroll-padding-top);
+  height: calc(100vh - 2 * var(--scroll-padding-top));
   max-height: var(--scroll-steps-band);
   align-self: start;
   border-radius: var(--radius-lg);

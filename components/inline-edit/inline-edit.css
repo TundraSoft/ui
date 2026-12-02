@@ -146,7 +146,7 @@ html:not(.js) .inline-edit__cancel {
 
 .inline-edit__text:hover:not(:disabled) .inline-edit__icon,
 .inline-edit__text:focus-visible .inline-edit__icon {
-  color: var(--color-accent, var(--color-primary));
+  color: var(--color-accent);
 }
 
 .inline-edit__text:disabled .inline-edit__icon {

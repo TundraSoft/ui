@@ -119,8 +119,8 @@
 
 /* The reader's own: the accent ground, from the end edge. */
 .chat__message--out {
-  --chat-bubble-ground: var(--color-accent, var(--color-primary));
-  --chat-bubble-ink: var(--color-accent-contrast, var(--color-primary-contrast));
+  --chat-bubble-ground: var(--color-accent);
+  --chat-bubble-ink: var(--color-accent-contrast);
   flex-direction: row-reverse;
 }
 
@@ -230,7 +230,7 @@
 }
 
 .chat__status--read {
-  color: var(--color-accent, var(--color-primary));
+  color: var(--color-accent);
 }
 
 .chat__status--failed {

@@ -97,14 +97,14 @@
 }
 
 .prose a {
-  color: var(--color-accent, var(--color-primary));
+  color: var(--color-accent);
   text-decoration: underline;
   text-underline-offset: 0.2em;
   text-decoration-thickness: from-font;
 }
 
 .prose a:hover {
-  color: var(--color-accent-strong, var(--color-primary-strong));
+  color: var(--color-accent-strong);
 }
 
 .prose strong {
@@ -144,7 +144,7 @@
 .prose blockquote {
   margin-inline: 0;
   padding-inline-start: var(--space-4);
-  border-inline-start: var(--border-width-thick) solid var(--color-accent, var(--color-primary));
+  border-inline-start: var(--border-width-thick) solid var(--color-accent);
   color: var(--color-text-muted);
   font-style: italic;
 }

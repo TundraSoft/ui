@@ -11,7 +11,7 @@
   /* Detail rows, the Columns menu and the filter row (all opt-in). */
   --data-table-toggle-size: var(--space-5);
   --data-table-expand-width: calc(var(--space-4) + var(--data-table-toggle-size));
-  --data-table-detail-ground: var(--color-surface-sunken, var(--color-surface-alt));
+  --data-table-detail-ground: var(--color-surface-sunken);
   --data-table-filter-min-width: calc(var(--space-16) + var(--space-4));
   --data-table-layer-cell: 2;
   --data-table-layer-head: 3;
@@ -248,9 +248,9 @@
 /* Selected rows get a tint derived from the accent so it reads as
    "acted on" rather than just "hovered". */
 .data-table__row--selected td {
-  background: var(--color-surface-sunken, var(--color-surface-alt));
+  background: var(--color-surface-sunken);
   @supports (color: color-mix(in oklab, red, blue)) {
-    background: color-mix(in oklab, var(--color-accent, var(--color-primary)) 5%, var(--color-surface));
+    background: color-mix(in oklab, var(--color-accent) 5%, var(--color-surface));
   }
 }
 
@@ -309,7 +309,7 @@ th.data-table__cell--pinned {
   width: 16px;
   height: 16px;
   margin: 0;
-  accent-color: var(--color-accent, var(--color-primary));
+  accent-color: var(--color-accent);
   cursor: pointer;
 }
 
@@ -373,9 +373,9 @@ td.data-table__cell--pinned {
   }
 
   .data-table--pin-end .data-table__row--selected > td:last-child {
-    background: var(--color-surface-sunken, var(--color-surface-alt));
+    background: var(--color-surface-sunken);
     @supports (color: color-mix(in oklab, red, blue)) {
-      background: color-mix(in oklab, var(--color-accent, var(--color-primary)) 5%, var(--color-surface));
+      background: color-mix(in oklab, var(--color-accent) 5%, var(--color-surface));
     }
   }
 
@@ -734,7 +734,7 @@ th[aria-sort] .data-table__sort {
   }
 
   .data-table--cards .data-table__row--selected {
-    border-color: var(--color-accent, var(--color-primary));
+    border-color: var(--color-accent);
   }
 
   .data-table--cards .data-table__table td {
@@ -877,7 +877,7 @@ th[aria-sort] .data-table__sort {
 .data-table__row-menu-sep {
   height: var(--border-width);
   margin-block: var(--space-1);
-  background: var(--color-border-subtle, var(--color-border));
+  background: var(--color-border-subtle);
 }
 
 /* ------------------------------------------------- expandable detail rows
@@ -936,7 +936,7 @@ th[aria-sort] .data-table__sort {
 }
 
 .data-table__expand-toggle:hover:where(:not(:disabled, [aria-disabled="true"])) {
-  background: var(--color-surface-sunken, var(--color-surface-alt));
+  background: var(--color-surface-sunken);
   color: var(--color-text);
 }
 
@@ -993,9 +993,9 @@ th[aria-sort] .data-table__sort {
 
 /* A selected row's detail takes the selected ground. */
 .data-table__table .data-table__row--selected + .data-table__detail > td {
-  background: var(--color-surface-sunken, var(--color-surface-alt));
+  background: var(--color-surface-sunken);
   @supports (color: color-mix(in oklab, red, blue)) {
-    background: color-mix(in oklab, var(--color-accent, var(--color-primary)) 5%, var(--color-surface));
+    background: color-mix(in oklab, var(--color-accent) 5%, var(--color-surface));
   }
 }
 
@@ -1076,12 +1076,12 @@ th[aria-sort] .data-table__sort {
 .data-table__detail-link {
   display: none;
   border-radius: var(--radius-sm);
-  color: var(--color-accent, var(--color-primary));
+  color: var(--color-accent);
   text-decoration: underline;
 }
 
 .data-table__detail-link:hover {
-  color: var(--color-accent-strong, var(--color-primary-strong));
+  color: var(--color-accent-strong);
 }
 
 .data-table__detail-link:focus-visible {

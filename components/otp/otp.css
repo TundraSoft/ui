@@ -14,7 +14,7 @@
 .otp__value {
   height: var(--control-height-lg);
   padding-inline: var(--space-3);
-  border: var(--border-width) solid var(--color-border-control, var(--color-border-strong));
+  border: var(--border-width) solid var(--color-border-control);
   border-radius: var(--radius-md);
   background: var(--color-surface);
   font-family: var(--font-family-mono);
@@ -57,7 +57,7 @@
   width: var(--control-height-lg);
   height: calc(var(--control-height-lg) + 4px);
   padding: 0;
-  border: var(--border-width) solid var(--color-border-control, var(--color-border-strong));
+  border: var(--border-width) solid var(--color-border-control);
   border-radius: var(--radius-md);
   background: var(--color-surface);
   text-align: center;
@@ -65,13 +65,13 @@
   font-size: var(--font-size-xl);
   font-weight: var(--font-weight-medium);
   color: var(--color-text);
-  caret-color: var(--color-accent, var(--color-primary));
+  caret-color: var(--color-accent);
   transition: border-color var(--transition-fast), box-shadow var(--transition-fast);
 }
 
 .otp__cell:focus {
   outline: none;
-  border-color: var(--color-accent, var(--color-primary));
+  border-color: var(--color-accent);
   box-shadow: 0 0 0 var(--ring-width) var(--ring-color);
 }
 

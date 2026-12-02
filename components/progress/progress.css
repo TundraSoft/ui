@@ -76,7 +76,7 @@
 
 .progress--accent,
 .progress-ring--accent {
-  --progress-color: var(--color-accent, var(--color-primary));
+  --progress-color: var(--color-accent);
 }
 
 .progress::-webkit-progress-bar {

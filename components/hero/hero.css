@@ -33,7 +33,7 @@
   font-weight: var(--font-weight-medium);
   letter-spacing: var(--letter-spacing-caps);
   text-transform: uppercase;
-  color: var(--color-accent, var(--color-primary));
+  color: var(--color-accent);
 }
 
 .hero__title {
@@ -87,7 +87,7 @@
    inner block centred in the room left by the footer. `vh` first for a
    2022 browser without the small-viewport units. */
 .hero--fill {
-  --hero-fill-offset: var(--scroll-padding-top, 0px);
+  --hero-fill-offset: var(--scroll-padding-top);
   display: flex;
   flex-direction: column;
   min-height: calc(100vh - var(--hero-fill-offset));
@@ -132,7 +132,7 @@
 }
 
 .hero--inverse .hero__eyebrow {
-  color: var(--color-accent-inverse, var(--color-accent));
+  color: var(--color-accent-inverse);
 }
 
 /* An outline button keeps its light surface, which the re-mapped text
@@ -157,7 +157,7 @@
   @supports (color: color-mix(in oklab, red, blue)) {
     background: linear-gradient(
       160deg,
-      color-mix(in oklab, var(--color-accent, var(--color-primary)) 14%, var(--color-canvas)),
+      color-mix(in oklab, var(--color-accent) 14%, var(--color-canvas)),
       var(--color-canvas) 60%
     );
   }

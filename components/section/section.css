@@ -104,7 +104,7 @@
   font-weight: var(--font-weight-medium);
   letter-spacing: var(--letter-spacing-caps);
   text-transform: uppercase;
-  color: var(--color-accent, var(--color-primary));
+  color: var(--color-accent);
 }
 
 .section__title {
@@ -194,7 +194,7 @@ h4.section__title {
 
 @supports (color: color-mix(in srgb, red, blue)) {
   .section--accent {
-    --section-ground: color-mix(in oklab, var(--color-accent, var(--color-primary)) 8%, var(--color-canvas));
+    --section-ground: color-mix(in oklab, var(--color-accent) 8%, var(--color-canvas));
   }
 }
 
@@ -229,10 +229,10 @@ h4.section__title {
 .section--inverse {
   --section-ground: var(--color-surface-inverse);
   --section-ink: var(--color-text-inverse);
-  --section-accent: var(--color-accent-inverse, var(--color-accent, var(--color-primary)));
+  --section-accent: var(--color-accent-inverse);
   --section-flip-ground: var(--color-surface);
   --section-flip-ink: var(--color-text);
-  --section-flip-accent: var(--color-accent, var(--color-primary));
+  --section-flip-accent: var(--color-accent);
   color: var(--section-ink);
 }
 

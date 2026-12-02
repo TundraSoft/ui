@@ -107,18 +107,18 @@
 
 .split-pane__separator:hover,
 .split-pane__separator.is-dragging {
-  background: var(--color-accent, var(--color-primary));
-  color: var(--color-accent, var(--color-primary));
+  background: var(--color-accent);
+  color: var(--color-accent);
 }
 
 .split-pane__separator:hover .split-pane__grip,
 .split-pane__separator.is-dragging .split-pane__grip {
-  border-color: var(--color-accent, var(--color-primary));
+  border-color: var(--color-accent);
 }
 
 .split-pane__separator:focus-visible {
   outline: none;
-  background: var(--color-accent, var(--color-primary));
+  background: var(--color-accent);
 }
 
 .split-pane__separator:focus-visible .split-pane__grip {

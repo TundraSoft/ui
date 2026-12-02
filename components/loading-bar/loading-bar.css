@@ -8,7 +8,7 @@
  */
 .loading-bar {
   --loading-bar-height: calc(var(--border-width-thick) + var(--border-width));
-  --loading-bar-color: var(--color-accent, var(--color-primary));
+  --loading-bar-color: var(--color-accent);
   --loading-bar-progress: 0;
   position: fixed;
   inset-block-start: 0;

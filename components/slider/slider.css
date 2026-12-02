@@ -146,12 +146,12 @@
 
 /* Stepped: ticks are decorative, the notches read against the fill. */
 .slider--stepped .slider__fill {
-  background: var(--color-accent, var(--color-primary));
+  background: var(--color-accent);
 }
 
 .slider--stepped .slider__thumb {
-  background: var(--color-accent, var(--color-primary));
-  border-color: var(--color-accent, var(--color-primary));
+  background: var(--color-accent);
+  border-color: var(--color-accent);
 }
 
 /* Ticks are evenly spaced by flex, not positioned per-tick, so the
@@ -180,7 +180,7 @@
 }
 
 .slider__scale-item--active {
-  color: var(--color-accent, var(--color-primary));
+  color: var(--color-accent);
   font-weight: var(--font-weight-medium);
 }
 

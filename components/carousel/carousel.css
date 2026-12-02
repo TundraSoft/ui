@@ -269,21 +269,21 @@ html:not(.js) .carousel--stack-noscript {
   flex-direction: column;
   gap: var(--space-4);
   min-width: 0;
-  top: var(--scroll-padding-top, 0px);
+  top: var(--scroll-padding-top);
 }
 
 .carousel--page[data-carousel-pinned] {
-  height: calc(100vh - var(--scroll-padding-top, 0px) + (var(--carousel-page-count, 1) - 1) * 100vh);
+  height: calc(100vh - var(--scroll-padding-top) + (var(--carousel-page-count, 1) - 1) * 100vh);
   @supports (height: 100svh) {
-    height: calc(100svh - var(--scroll-padding-top, 0px) + (var(--carousel-page-count, 1) - 1) * 100svh);
+    height: calc(100svh - var(--scroll-padding-top) + (var(--carousel-page-count, 1) - 1) * 100svh);
   }
 }
 
 .carousel--page[data-carousel-pinned] .carousel__pin {
   position: sticky;
-  height: calc(100vh - var(--scroll-padding-top, 0px));
+  height: calc(100vh - var(--scroll-padding-top));
   @supports (height: 100svh) {
-    height: calc(100svh - var(--scroll-padding-top, 0px));
+    height: calc(100svh - var(--scroll-padding-top));
   }
 }
 

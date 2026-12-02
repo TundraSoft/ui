@@ -19,7 +19,7 @@
  * the rows' own positioned content.
  */
 .compare-table {
-  --compare-table-sticky-top: var(--scroll-padding-top, 0px);
+  --compare-table-sticky-top: var(--scroll-padding-top);
   --compare-table-sticky-z: calc(var(--z-dropdown) - 10);
   --compare-table-ground: var(--color-canvas);
   --compare-table-tint: var(--color-surface-sunken);
@@ -39,7 +39,7 @@
   .compare-table {
     --compare-table-tint: color-mix(
       in oklab,
-      var(--color-accent, var(--color-primary)) 7%,
+      var(--color-accent) 7%,
       var(--compare-table-ground)
     );
   }
@@ -163,8 +163,8 @@
   height: var(--compare-table-ribbon);
   padding: var(--space-1) 0;
   border-block-end: var(--border-width) solid transparent;
-  background: var(--color-accent, var(--color-primary));
-  color: var(--color-accent-contrast, var(--color-primary-contrast));
+  background: var(--color-accent);
+  color: var(--color-accent-contrast);
   font-size: var(--font-size-2xs);
   font-weight: var(--font-weight-semibold);
   line-height: var(--line-height-tight);
@@ -259,7 +259,7 @@
 }
 
 .compare-table__link:hover {
-  color: var(--color-accent, var(--color-primary));
+  color: var(--color-accent);
   text-decoration-color: currentColor;
 }
 
@@ -316,7 +316,7 @@
 
 .compare-table__mark--yes {
   background: var(--color-success-soft);
-  color: var(--color-success-soft-text, var(--color-success));
+  color: var(--color-success-soft-text);
 }
 
 .compare-table__mark--no {
@@ -421,7 +421,7 @@
 
 /* The shown plan: an accent underline and a heavier weight. */
 .compare-table__pick:checked + .compare-table__tab > .compare-table__tab-label {
-  border-block-end-color: var(--color-accent, var(--color-primary));
+  border-block-end-color: var(--color-accent);
   font-weight: var(--font-weight-semibold);
   color: var(--color-text);
 }

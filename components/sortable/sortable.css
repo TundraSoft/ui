@@ -172,7 +172,7 @@ html:not(.js) .sortable__handle {
 
 .sortable__handle[aria-pressed="true"] {
   background: var(--color-surface-sunken);
-  color: var(--color-accent, var(--color-primary));
+  color: var(--color-accent);
 }
 
 .sortable__handle:disabled {

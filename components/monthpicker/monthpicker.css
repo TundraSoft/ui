@@ -59,15 +59,15 @@
 
 /* This month, this year: an outline, so it reads without the fill a pick has. */
 .monthpicker__cell[aria-current] {
-  border-color: var(--color-accent, var(--color-primary));
+  border-color: var(--color-accent);
 }
 
 /* Between a range's two ends. */
 .monthpicker__cell--in-range {
-  background: var(--color-surface-sunken, var(--color-surface-alt));
+  background: var(--color-surface-sunken);
 
   @supports (color: color-mix(in oklab, red, blue)) {
-    background: color-mix(in oklab, var(--color-accent, var(--color-primary)) 8%, var(--color-surface));
+    background: color-mix(in oklab, var(--color-accent) 8%, var(--color-surface));
   }
 }
 
