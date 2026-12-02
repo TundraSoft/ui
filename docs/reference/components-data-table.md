@@ -1043,27 +1043,19 @@ return DataTable<Invoice>({
                     <div class="combobox__options" id="invoices-filter-status-listbox" role="listbox" data-combobox-empty="No matches.">
                       <div class="combobox__option" role="option" id="invoices-filter-status-opt-0" aria-selected="false" data-value="">
                         <span class="combobox__option-label">All</span>
-                        <span class="combobox__check" aria-hidden="true">
-                          <svg width="15" height="15" width="2" …>…</svg>
-                        </span>
+                        <span class="combobox__check" aria-hidden="true"></span>
                       </div>
                       <div class="combobox__option" role="option" id="invoices-filter-status-opt-1" aria-selected="true" data-value="Open">
                         <span class="combobox__option-label">Open</span>
-                        <span class="combobox__check" aria-hidden="true">
-                          <svg width="15" height="15" width="2" …>…</svg>
-                        </span>
+                        <span class="combobox__check" aria-hidden="true"></span>
                       </div>
                       <div class="combobox__option" role="option" id="invoices-filter-status-opt-2" aria-selected="false" data-value="Paid">
                         <span class="combobox__option-label">Paid</span>
-                        <span class="combobox__check" aria-hidden="true">
-                          <svg width="15" height="15" width="2" …>…</svg>
-                        </span>
+                        <span class="combobox__check" aria-hidden="true"></span>
                       </div>
                       <div class="combobox__option" role="option" id="invoices-filter-status-opt-3" aria-selected="false" data-value="Overdue">
                         <span class="combobox__option-label">Overdue</span>
-                        <span class="combobox__check" aria-hidden="true">
-                          <svg width="15" height="15" width="2" …>…</svg>
-                        </span>
+                        <span class="combobox__check" aria-hidden="true"></span>
                       </div>
                       <div class="combobox__hints">
                         <span>&uarr;&darr; navigate</span>
@@ -1209,21 +1201,15 @@ DataTable<Invoice>({
                     <div class="combobox__options" id="invoices-filter-status-listbox" role="listbox" data-combobox-empty="No matches.">
                       <div class="combobox__option" role="option" id="invoices-filter-status-opt-0" aria-selected="false" data-value="">
                         <span class="combobox__option-label">All</span>
-                        <span class="combobox__check" aria-hidden="true">
-                          <svg width="15" height="15" width="2" …>…</svg>
-                        </span>
+                        <span class="combobox__check" aria-hidden="true"></span>
                       </div>
                       <div class="combobox__option" role="option" id="invoices-filter-status-opt-1" aria-selected="false" data-value="Open">
                         <span class="combobox__option-label">Open</span>
-                        <span class="combobox__check" aria-hidden="true">
-                          <svg width="15" height="15" width="2" …>…</svg>
-                        </span>
+                        <span class="combobox__check" aria-hidden="true"></span>
                       </div>
                       <div class="combobox__option" role="option" id="invoices-filter-status-opt-2" aria-selected="false" data-value="Paid">
                         <span class="combobox__option-label">Paid</span>
-                        <span class="combobox__check" aria-hidden="true">
-                          <svg width="15" height="15" width="2" …>…</svg>
-                        </span>
+                        <span class="combobox__check" aria-hidden="true"></span>
                       </div>
                       <div class="combobox__hints">
                         <span>&uarr;&darr; navigate</span>

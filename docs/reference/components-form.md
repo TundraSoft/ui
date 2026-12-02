@@ -117,15 +117,11 @@ html`
           <div class="combobox__options" id="select-status-listbox" role="listbox">
             <div class="combobox__option" role="option" id="select-status-opt-0" aria-selected="false" data-value="">
               <span class="combobox__option-label">Any status</span>
-              <span class="combobox__check" aria-hidden="true">
-                <svg width="15" height="15" width="2" …>…</svg>
-              </span>
+              <span class="combobox__check" aria-hidden="true"></span>
             </div>
             <div class="combobox__option" role="option" id="select-status-opt-1" aria-selected="false" data-value="active">
               <span class="combobox__option-label">Active</span>
-              <span class="combobox__check" aria-hidden="true">
-                <svg width="15" height="15" width="2" …>…</svg>
-              </span>
+              <span class="combobox__check" aria-hidden="true"></span>
             </div>
             <div class="combobox__hints">
               <span>&uarr;&darr; navigate</span>

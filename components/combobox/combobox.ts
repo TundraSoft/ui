@@ -365,7 +365,7 @@ export function ComboboxList(props: ComboboxListProps): Html {
             props.query,
           )}</span>${opt.meta
           ? html`<span class="combobox__option-meta">${opt.meta}</span>`
-          : ""}<span class="combobox__check" aria-hidden="true">${Icon("check", { size: 15 })}</span></div>
+          : ""}<span class="combobox__check" aria-hidden="true"></span></div>
     `);
     return out;
   });

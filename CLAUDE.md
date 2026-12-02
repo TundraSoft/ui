@@ -563,8 +563,9 @@ months keeps its nav buttons right. datetimepicker.js inits in a `queueMicrotask
 datepicker/timepicker in the bundle and their listeners must exist first. **The Select bug**: `ComboboxList` rendered
 the `.combobox__check` icon only into the option selected at render time, and combobox.js moved `aria-selected` but not
 the icon — so after a pick the tick stayed on the first option (Select and single/multi Combobox alike). Every option
-now carries the icon and CSS shows it off `[aria-selected="true"]`. **Floating panels in a modal**: `dialog:modal` has
-UA `overflow: auto`, which clipped the time list / date panel / select list at the dialog's edge;
+now carries the tick and CSS shows it off `[aria-selected="true"]` (since 2026-12-02 an empty `.combobox__check` /
+`.timepicker__check` span whose `::before` draws it — see "Section 3"). **Floating panels in a modal**: `dialog:modal`
+has UA `overflow: auto`, which clipped the time list / date panel / select list at the dialog's edge;
 `.modal:has(.combobox--open, .datepicker--open, .timepicker--open) { overflow: visible }` lets an open panel spill out
 (no `:has()` → the old clip, not a break). Also learned: a selector list containing `:has()` is dropped whole by a
 browser that lacks it — give `:has()` its own rule. **No-JS date half (0.10.1, same day, from the console):** a
@@ -1342,6 +1343,33 @@ during a capture, or while a container collapses, must not be written. The same 
 so the visual suite now takes up to three more screenshots of a drifting page before it reloads it; a capture fault
 injected once is absorbed, the same fault on every capture still fails.
 
+**Section 3 of the review: performance (2026-12-02).** Re-measured in Chrome on the then-current `main`; three findings
+fixed, four dropped because they cost nothing measurable (the toast and chart document-wide `MutationObserver`s: adding
+2,000 elements took 0.30 ms with the bundle and without; editor keystrokes on a 127 KB document 1.1 ms markdown / 2.5 ms
+html; the sidebar's `width` animation dropped no frame at 4× CPU throttle; the per-row view-transition names).
+
+- **A floating panel restarted its fade on every scroll event.** float.js's `measure()` switched `animation-name` off
+  and on to read the panel's box, which restarts the animation — and `follow()` measures on every scroll event, so an
+  open tooltip read opacity 0 while the page scrolled (menubar panels and every panel `uiFloat.escape` lifts out of a
+  table the same). `place()` needs only `offsetWidth`/`offsetHeight`, which no transform changes; `fit()` (position too)
+  seeks a running animation to its end with WAAPI and back in the same task, so it neither restarts nor ends early
+  (`getAnimations`, 2020 in every engine). **Never toggle `animation-name` to measure**; navbar.js's guard against "fit
+  replays the animation" is now only an economy.
+- **Every list option carried an SVG tick** (three elements, ~300 bytes) for the one tick that shows: a 418-option
+  Select was 206 KB and 2,530 elements, a time input 47 KB. The `.combobox__check` / `.timepicker__check` spans stay
+  (the class hooks and the layout slot) but are empty; `::before` draws the tick from two borders of a box turned 45°
+  (`--combobox-check-size` / `--timepicker-check-size`, `--border-width-thick`). Not a CSS `mask` with a `data:` SVG: a
+  strict CSP's `img-src` governs it. The 418-option Select is now 120 KB and 1,694 elements, a time input 27 KB.
+  Transfer keeps its icon (a visible box per item, short lists).
+- **A revealed block kept `will-change: opacity, transform`** for the life of the page: a compositor layer per block
+  and, because `will-change: transform` makes an element the containing block of its fixed descendants, a dropdown,
+  menubar or context menu inside one opened far from its trigger (a fixed probe at 0,0 measured 316,−11503). It is now
+  set only on `:not(.is-revealed)`. Parallax keeps it: reveal.js writes a transform there anyway.
+
+`perfFixes()` in `test-catalogue.ts` pins all three (tooltip opacity per scroll step, no restart or early end from a
+mid-fade `fit()`, no element inside any tick, will-change released and a fixed probe at 0,0); each fails against the
+previous bundle.
+
 ## Layouts (`layouts/`, 2026-09-15)
 
 A layout is a **frame**: the page chrome and its slots, never content. Eight ship, each
@@ -1780,8 +1808,10 @@ out of it:
   `below: false` when it should flip (popover adds `popover--above`; the arrow counter-shifts with
   `translate: calc(-50% - var(--float-shift-x))`); `uiFloat.place(anchor, panel, { side, align, offset })` positions a
   `position: fixed` panel with flip + shift and sets `data-side` + `--float-anchor` for an arrow (tooltip.js uses it);
-  `follow()` re-places on scroll/resize; `clear()` resets. Dropdown applies `fit()` to its absolute panel and keeps its
-  own `place()` for the clipped (fixed) case.
+  `follow()` re-places on scroll/resize; `clear()` resets. Measuring never restarts the panel's animation: `place()`
+  reads only `offsetWidth`/`offsetHeight` (a transform never changes them), `fit()` seeks a running animation to its end
+  and back in the same task (see "Section 3"). Dropdown applies `fit()` to its absolute panel and keeps its own
+  `place()` for the clipped (fixed) case.
 - **The rail flyout painted under the content** on the admin dashboard: a sticky sidebar is a stacking context, so the
   flyout's `z-index` never reached the page and every later `position: relative` card covered it. collapse-sidebar.js
   now sets `sidebar--flyout-open` (→ `z-index: var(--z-popover)` on the sidebar) only while a flyout is open, so the

@@ -179,9 +179,7 @@ export function TimePicker(props: TimePickerProps): Html {
           `
           : ""}
       >
-        <span>${slot}</span><span class="timepicker__check" aria-hidden="true">${Icon("check", {
-          size: 14,
-        })}</span>
+        <span>${slot}</span><span class="timepicker__check" aria-hidden="true"></span>
       </div>
     `;
   });

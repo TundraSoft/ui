@@ -34,6 +34,13 @@
     transform var(--duration-slow) var(--ease-out),
     filter var(--duration-slow) var(--ease-out);
   transition-delay: calc(var(--reveal-step, 80ms) * var(--reveal-index, 0));
+}
+
+/* Only until it has revealed. Kept after, it held a compositor layer per
+   block for the life of the page and made every revealed block the
+   containing block of its fixed descendants: a dropdown or menu fixed to
+   the viewport inside one opened far from its trigger. */
+.js .reveal[data-reveal]:not(.is-revealed) {
   will-change: opacity, transform;
 }
 

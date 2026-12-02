@@ -229,10 +229,28 @@
    by the script moves it along with the state (a server-rendered tick on
    the initial option alone stayed put). */
 .combobox__check {
+  --combobox-check-size: var(--space-4);
   flex: 0 0 auto;
   display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  inline-size: var(--combobox-check-size);
+  block-size: var(--combobox-check-size);
   color: var(--color-text);
   visibility: hidden;
+
+  /* The tick is drawn here, not an icon in every option: a 400-option list
+     carried 1,250 elements of SVG for the one tick that shows. Two borders
+     of a box turned 45 degrees. */
+  &::before {
+    content: "";
+    inline-size: calc(var(--combobox-check-size) * 0.32);
+    block-size: calc(var(--combobox-check-size) * 0.62);
+    margin-block-start: calc(var(--combobox-check-size) * -0.16);
+    border: solid currentColor;
+    border-width: 0 var(--border-width-thick) var(--border-width-thick) 0;
+    transform: rotate(45deg);
+  }
 }
 
 .combobox__option[aria-selected="true"] .combobox__check {
