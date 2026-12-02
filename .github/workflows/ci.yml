@@ -130,15 +130,21 @@ jobs:
         if: matrix.runtime == 'bun'
         uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2
         with:
-          bun-version: latest
+          # Pinned, like the lockfile it reads: a newer Bun may write a
+          # different lockfile format, and the build must not move under us.
+          # The weekly health run tries the latest Bun.
+          bun-version: "1.4.5"
 
+      # From the committed lockfiles, never re-resolved: all three runtimes
+      # must build the same bytes, and that is only true of the same
+      # dependency versions.
       - name: Install (node)
         if: matrix.runtime == 'node'
-        run: npm install --no-audit --no-fund
+        run: npm ci --no-audit --no-fund
 
       - name: Install (bun)
         if: matrix.runtime == 'bun'
-        run: bun install
+        run: bun install --frozen-lockfile
 
       # Each runtime builds the bundle, generates the demo pages, then runs
       # every behaviour suite (`test:suites`): the rAPId contract, the
@@ -147,17 +153,35 @@ jobs:
       # The visual baselines are not here: they screenshot the same Chrome
       # whatever the runtime (the hashes are byte-identical across all three),
       # so they run once, in the `visual` job beside these.
-      - name: Build, demos and every browser suite (deno)
+      - name: Build (deno)
         if: matrix.runtime == 'deno'
-        run: deno task build && deno task build:demos && deno task test:suites
+        run: deno task build
 
-      - name: Build, demos and every browser suite (node)
+      - name: Build (node)
         if: matrix.runtime == 'node'
-        run: npm run build && npm run build:demos && npm run test:suites
+        run: npm run build
 
-      - name: Build, demos and every browser suite (bun)
+      - name: Build (bun)
         if: matrix.runtime == 'bun'
-        run: bun run bun:build && bun run bun:build:demos && bun run bun:test:suites
+        run: bun run bun:build
+
+      # version.ts holds the sha384 of every built file, so an unchanged
+      # version.ts after this runtime's build means it produced the same
+      # bytes as the build that was committed (made with Deno).
+      - name: Built files match version.ts
+        run: git diff --exit-code -- version.ts
+
+      - name: Demos and every browser suite (deno)
+        if: matrix.runtime == 'deno'
+        run: deno task build:demos && deno task test:suites
+
+      - name: Demos and every browser suite (node)
+        if: matrix.runtime == 'node'
+        run: npm run build:demos && npm run test:suites
+
+      - name: Demos and every browser suite (bun)
+        if: matrix.runtime == 'bun'
+        run: bun run bun:build:demos && bun run bun:test:suites
 
       - name: Upload screenshots on failure
         if: failure()

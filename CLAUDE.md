@@ -1240,8 +1240,10 @@ on the combined branch (96 components, 631 catalogue cases, 135 pages).
   `tokens/default.css` always declares the first name; 162 such fallbacks went. The older advice in this file to consume
   new tokens that way is void. Keep a fallback only for a component's own knob (`--pricing-name-size`) and on
   `::backdrop`.
-- **What it cost the bundle**: 51.7 KB gzip of CSS and 87 KB of JS, from 38.5 and 56. One bundle for everything is now
-  the first structural question (per-group bundles, a core plus opt-ins).
+- **What it cost the bundle**: 51.7 KB gzip of CSS and 87 KB of JS, from 38.5 and 56. A split was measured (a core of 38
+  everyday components at ~52 KB against 139 KB for everything; all parts loaded separately ~8 KB heavier than the one
+  file) and **the user decided to keep one bundle** (2026-12-02): every page loads `ui.css` + `ui.js`. Do not propose a
+  split again unless the user raises it; protect the one file instead (see "The build, hardened").
 - **Open**: a Repeater row cloned in the browser is not initialised by scripts that set up on load (DatePicker,
   TimePicker, Slider): the library needs one "markup arrived" hook instead of 37 `rapid:swapped` listeners. A
   `FormField` label still cannot reach a picker's trigger. None of the additions was run in Safari or Firefox.
@@ -1286,6 +1288,33 @@ it was built:
   demonstration of the contract, not a sanitiser. Fixed on the way: editor.js's cookie reader cut a CSRF token at its
   second `=`.
 - **`Select({ searchable: 12 })`** (#125): a number is a threshold on the option count; booleans behave as before.
+
+**The build, hardened (2026-12-02, section 2 of the review).** With one bundle kept on purpose, the work went into
+making that one file hard to break and the same on every runtime:
+
+- **Every script runs in its own error guard.** `scripts/join-scripts.ts` (`joinScripts`, used by `build-js.ts`) wraps
+  each of the bundle's scripts in `try { … } catch` that logs `@tundralibs/ui: <path> failed to start`, so a script that
+  throws while it starts no longer stops every script after it (690 bytes gzipped for 74 scripts). `test-templates.ts`
+  runs a three-script join with a throwing middle one, and counts one guard per script in `dist/ui.js`. A guard cannot
+  catch a parse error; the target below does.
+- **The minifier has a browser floor**, `BROWSER_TARGET` in `scripts/minify.ts`: Chrome/Edge 105, Firefox 108, Safari 16
+  (all late 2022), for CSS and JS. It added six `-webkit-user-select` and one `-webkit-hyphens` (1 byte gzipped) and
+  turns syntax newer than the floor into a build error or a rewrite — a regex lookbehind becomes a `new RegExp()` that
+  fails at run time inside its guard instead of a parse error that kills the bundle. The README's browser statement must
+  name the same versions.
+- **Node and Bun install from committed lockfiles.** `package-lock.json` and `bun.lock` are no longer gitignored; the PR
+  jobs run `npm ci` and `bun install --frozen-lockfile`, Bun is pinned (`1.4.5`), and every browser job checks
+  `git diff --exit-code -- version.ts` after its own build — `version.ts` holds each built file's sha384, so that is the
+  byte-identical claim, enforced per runtime. The weekly health run keeps unlocked installs and the latest Bun on
+  purpose (it is the drift probe). `rapid-bump.yml` regenerates both lockfiles (`--package-lock-only`,
+  `--lockfile-only`) and commits them with `deno.lock`. release-please updates `package-lock.json`'s root version itself
+  (release-type node).
+- **Registration is checked.** `test-templates.ts` fails when a `components/<name>/<name>.ts` or
+  `layouts/<name>/<name>.ts` has no `deno.json` export, a `.css` is not imported by `styles/index.css`, or an export
+  points at a missing file. The catalogue, usage examples and site navigation already failed loudly; these two shipped
+  silently.
+- Deliberately not done: generating the registries (a check is cheaper than the machinery), per-component bundles, and
+  reordering the alphabetical script load (section 5's shared "markup arrived" hook is the real fix for order).
 
 ## Layouts (`layouts/`, 2026-09-15)
 
@@ -1513,11 +1542,11 @@ The rules that make that true (2026-09-15):
   is excluded from fmt (generated).
 - **The bundle ships minified** (`scripts/minify.ts`, esbuild's `transform` — the last step of `build-css.ts` and
   `build-js.ts`, since 0.1.1): sources stay readable, `dist/ui.{css,js}` carry only a `/*! … */` license banner. esbuild
-  keeps the `color-mix()` fallback declarations, the `@layer` statement and every IIFE (verified before adopting it).
-  The banner deliberately has **no version in it**: `version.ts` hashes the built bytes and the release PR bumps the
-  version without rebuilding, so the bytes must not depend on it. `esbuild.stop()` is called so Deno exits. esbuild is
-  pinned **exactly** (not a caret range): 0.25.0 and 0.25.12 minify media queries differently, and the three runtimes
-  must produce the same bytes for the manifest's hashes to hold.
+  keeps the `@supports` blocks, the `@layer` statement and every IIFE (verified before adopting it). The banner
+  deliberately has **no version in it**: `version.ts` hashes the built bytes and the release PR bumps the version
+  without rebuilding, so the bytes must not depend on it. `esbuild.stop()` is called so Deno exits. esbuild is pinned
+  **exactly** (not a caret range): 0.25.0 and 0.25.12 minify media queries differently, and the three runtimes must
+  produce the same bytes for the manifest's hashes to hold.
 
 ### Package: `@tundralibs/ui` (2026-09-16)
 

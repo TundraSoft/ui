@@ -41,6 +41,18 @@ jobs:
         with:
           deno-version: v2.x
 
+      # Node and Bun regenerate their own lockfiles after a bump (both are
+      # committed; CI installs from them and refuses a stale one).
+      - name: Setup Node
+        uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020 # v6
+        with:
+          node-version: "22"
+
+      - name: Setup Bun
+        uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2
+        with:
+          bun-version: "1.4.5"
+
       - name: Compare the pin with JSR
         id: bump
         run: deno run -A scripts/bump-rapid.ts
@@ -54,6 +66,8 @@ jobs:
         run: |
           deno fmt deno.json package.json
           deno task check
+          npm install --package-lock-only --no-audit --no-fund
+          bun install --lockfile-only
           git --no-pager diff --stat
 
       - name: Build and full suite against ${{ steps.bump.outputs.version }}
@@ -81,7 +95,7 @@ jobs:
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
           git checkout -B "$BRANCH"
-          git add deno.json deno.lock package.json
+          git add deno.json deno.lock package.json package-lock.json bun.lock
           git commit -m "feat(deps): require rAPId ^${VERSION}" -m "Bumped from ^${PREVIOUS} by the daily rapid-bump workflow after the full suite passed against ${VERSION}." -m "Run: ${GITHUB_SERVER_URL}/${GITHUB_REPOSITORY}/actions/runs/${GITHUB_RUN_ID}"
           git push --force -u origin "$BRANCH"
           if gh pr view "$BRANCH" --json number --jq .number >/dev/null 2>&1; then

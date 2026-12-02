@@ -65,6 +65,8 @@ jobs:
         with:
           node-version: ${{ matrix.version }}
 
+      # `install`, not `ci`: this run is about drift, so newer runtimes may
+      # move what the committed lockfiles say (the PR jobs install frozen).
       - name: Install (node)
         if: matrix.runtime == 'node'
         run: npm install --no-audit --no-fund
