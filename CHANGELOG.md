@@ -1,5 +1,27 @@
 # Changelog
 
+## [0.33.0](https://github.com/TundraSoft/ui/compare/v0.32.1...v0.33.0) (2026-12-02)
+
+
+### Features
+
+* confirm titles, Modal resetOnClose, the editor's HTML source view, Select search threshold, ApexCharts style hashes ([#126](https://github.com/TundraSoft/ui/issues/126)) ([7b89c25](https://github.com/TundraSoft/ui/commit/7b89c25102fc0c88760411abbe641fb6168dde92))
+* **deps:** require rAPId ^0.16.0 ([#134](https://github.com/TundraSoft/ui/issues/134)) ([93b16c8](https://github.com/TundraSoft/ui/commit/93b16c82ab337aa172bacfe40540fbd57fc93103))
+* fifteen components, translatable built-in text, and the additions from the library review ([#120](https://github.com/TundraSoft/ui/issues/120)) ([618c5b4](https://github.com/TundraSoft/ui/commit/618c5b49dfbd5dfd088f7715dfd9dc743add723a))
+* forced colours, right to left and paper, plus a browser statement ([#132](https://github.com/TundraSoft/ui/issues/132)) ([0b012dc](https://github.com/TundraSoft/ui/commit/0b012dc4d0bf0227839688e948a9b7f6071f8be2))
+* one shared core for setup, floating panels, dialogs and lists (review section 5) ([#135](https://github.com/TundraSoft/ui/issues/135)) ([4bec808](https://github.com/TundraSoft/ui/commit/4bec808b441d3dd0831929b0eb3adbc7f5ecca5b))
+
+
+### Bug Fixes
+
+* bugs found by the library review ([#118](https://github.com/TundraSoft/ui/issues/118)) ([88ac9ea](https://github.com/TundraSoft/ui/commit/88ac9ea48fa605a45a97b976039597ebdfb2a2be))
+* **data-table:** an open detail row no longer collapses after the page shrinks to nothing ([#129](https://github.com/TundraSoft/ui/issues/129)) ([3d6b309](https://github.com/TundraSoft/ui/commit/3d6b3098a608a31cbae8089476b15e061fb0bbab))
+
+
+### Performance
+
+* panels keep their fade while the page scrolls, ticks drawn in CSS, revealed blocks let go of will-change ([#131](https://github.com/TundraSoft/ui/issues/131)) ([bcba5ee](https://github.com/TundraSoft/ui/commit/bcba5ee6fc96a4523e1559cdf4e8db97953445a6))
+
 ## [0.32.1](https://github.com/TundraSoft/ui/compare/v0.32.0...v0.32.1) (2026-11-30)
 
 
