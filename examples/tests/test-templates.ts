@@ -3126,6 +3126,90 @@ if (await pathExists("dist/ui.js") && await pathExists("dist/ui.css")) {
   );
 }
 
+/* ------------------------------------------------ the build (2026-12-02) */
+{
+  const { readDir } = await import("@tundralibs/compat/file");
+  const { joinScripts } = await import("../../scripts/join-scripts.ts");
+
+  // Every component and layout is registered: a module with a template is a
+  // package export, a stylesheet is imported into the bundle. The catalogue,
+  // the usage examples and the site navigation fail loudly when a new
+  // component is missing from them; these two would ship silently.
+  const deno = JSON.parse(await readTextFile("deno.json")) as { exports: Record<string, string> };
+  const exported = new Set(Object.values(deno.exports));
+  const imports = await readTextFile("styles/index.css");
+  for (const dir of ["components", "layouts"]) {
+    for await (const entry of readDir(dir, { includeFiles: false })) {
+      const name = entry.name;
+      if (await pathExists(`${dir}/${name}/${name}.ts`)) {
+        check(exported.has(`./${dir}/${name}/${name}.ts`), `deno.json exports nothing for ${dir}/${name}/${name}.ts`);
+      }
+      if (await pathExists(`${dir}/${name}/${name}.css`)) {
+        check(
+          imports.includes(`../${dir}/${name}/${name}.css`),
+          `styles/index.css does not import ${dir}/${name}/${name}.css`,
+        );
+      }
+    }
+  }
+  for (const [key, path] of Object.entries(deno.exports)) {
+    check(await pathExists(path.replace(/^\.\//, "")), `deno.json export ${key} points at a missing file (${path})`);
+  }
+
+  // The Node and Bun lockfiles are complete: every package has an integrity
+  // hash, and no JSR package has a guessed tarball URL. A lockfile written
+  // with --package-lock-only / --lockfile-only has both faults, and a frozen
+  // install in CI then 404s on npm.jsr.io.
+  if (await pathExists("package-lock.json")) {
+    const lock = JSON.parse(await readTextFile("package-lock.json")) as {
+      packages: Record<string, { link?: boolean; integrity?: string }>;
+    };
+    const bare = Object.entries(lock.packages).filter(([key, entry]) => key && !entry.link && !entry.integrity);
+    check(
+      bare.length === 0,
+      `package-lock.json: ${bare.length} package(s) without integrity (${bare.slice(0, 3).map(([k]) => k)})`,
+    );
+  }
+  if (await pathExists("bun.lock")) {
+    const lock = await readTextFile("bun.lock");
+    const guessed = lock.match(/"https:\/\/npm\.jsr\.io\/@jsr\/[^"]+\/-\/[^"]+"/g) ?? [];
+    const unhashed = lock.match(/\}, ""\]/g) ?? [];
+    check(
+      guessed.length === 0 && unhashed.length === 0,
+      `bun.lock: ${guessed.length} guessed JSR tarball URL(s), ${unhashed.length} package(s) without integrity`,
+    );
+  }
+
+  // One script that throws while it starts must not stop the scripts after it.
+  const errors: unknown[][] = [];
+  const ran: string[] = [];
+  const joined = joinScripts([
+    { path: "first.js", source: "(() => { ran.push('first'); })();" },
+    { path: "broken.js", source: "(() => { throw new Error('boom'); })();" },
+    { path: "last.js", source: "(() => { ran.push('last'); })();" },
+  ]);
+  try {
+    new Function("ran", "console", joined)(ran, { error: (...args: unknown[]) => errors.push(args) });
+  } catch (error) {
+    errors.push(["escaped the guard", error]);
+  }
+  check(
+    ran.join() === "first,last" && errors.length === 1 && String(errors[0][0]).includes("broken.js"),
+    `joinScripts: a failing script stops the others or is not named (${
+      JSON.stringify({ ran, errors: errors.length })
+    })`,
+  );
+  if (await pathExists("dist/ui.js")) {
+    let scripts = 0;
+    for await (const entry of readDir("shared/js", { includeDirs: false, exts: [".js"] })) if (entry.name) scripts++;
+    for await (const entry of readDir("components", { includeFiles: false })) {
+      if (await pathExists(`components/${entry.name}/${entry.name}.js`)) scripts++;
+    }
+    const guards = ((await readTextFile("dist/ui.js")).match(/failed to start/g) ?? []).length;
+    check(guards === scripts, `dist/ui.js guards ${guards} of ${scripts} scripts`);
+  }
+}
+
 console.log(`\n${issues.length} issue(s) in the template and bundle rules.`);
 if (issues.length) {
   console.log(issues.map((i) => `  - ${i}`).join("\n"));
