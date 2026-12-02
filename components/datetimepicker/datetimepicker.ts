@@ -3,7 +3,7 @@ import { type Attrs, classAttrs, mergeAttrs, renderAttrs } from "../../shared/at
 import { cx } from "../../shared/classnames.ts";
 import { labelAttrs, resolveLabels } from "../../shared/labels.ts";
 import { DatePicker } from "../datepicker/datepicker.ts";
-import { TimePicker, type TimePickerMessages } from "../timepicker/timepicker.ts";
+import { TimePicker, type TimePickerLabels, type TimePickerMessages } from "../timepicker/timepicker.ts";
 
 /** A one-click value: `value` is an ISO instant (`2026-10-01T09:00:00Z`). See `dateTimePresets()`. */
 export type DateTimePreset = { label: string; value: string };
@@ -88,6 +88,8 @@ export type DateTimePickerProps = {
   clearLabel?: string;
   /** Built-in text, any subset replaced (see {@link DateTimePickerLabels}). */
   labels?: Partial<DateTimePickerLabels>;
+  /** The time part's own text (segment names, the slot list, its validation wording): see `TimePickerLabels`. */
+  timeLabels?: Partial<TimePickerLabels>;
   messages?: DateTimePickerMessages;
   /** Extra attributes for the root (a caller's `class` is merged). */
   attrs?: Attrs;
@@ -229,6 +231,8 @@ export function DateTimePicker(props: DateTimePickerProps): Html {
         zone: props.zone ?? l.utc,
         align: props.align,
         messages: msg,
+        // One wording for "no time": this picker's, unless the time part is given its own.
+        labels: { required: l.timeRequired, ...props.timeLabels },
       })}${props.clearable
         ? html`
           <button type="button" class="btn btn--ghost btn--sm datetimepicker__clear js-only" data-datetime-clear

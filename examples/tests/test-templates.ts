@@ -335,7 +335,7 @@ if (await pathExists("dist/ui.js") && await pathExists("dist/ui.css")) {
     name: string,
     defaults: Dict,
     markup: string,
-    options: { script?: string; own?: boolean; allow?: string[] } = {},
+    options: { script?: string | string[]; own?: boolean; allow?: string[] } = {},
   ) => {
     // The `{placeholders}` a script fills in later are not words.
     const said = spoken(markup).replace(/\{\w+\}/g, " ");
@@ -356,9 +356,14 @@ if (await pathExists("dist/ui.js") && await pathExists("dist/ui.css")) {
     if (!emitted.length) return;
     check(options.script, `${name}: emits ${emitted.join(", ")} and names no script that reads them`);
     if (!options.script) return;
-    const source = await readTextFile(options.script);
+    // A component that holds another one emits that one's attributes too: any of the named scripts may read one.
+    const scripts = [options.script].flat();
+    const sources = await Promise.all(scripts.map((path) => readTextFile(path)));
     for (const attr of emitted) {
-      check(source.includes(`"${attr}"`), `${name}: ${attr} is emitted and ${options.script} never reads it`);
+      check(
+        sources.some((source) => source.includes(`"${attr}"`)),
+        `${name}: ${attr} is emitted and ${scripts.join(" / ")} never reads it`,
+      );
     }
   };
 
@@ -478,7 +483,10 @@ if (await pathExists("dist/ui.js") && await pathExists("dist/ui.css")) {
       labels: marked(DATE_TIME_PICKER_LABELS),
     })),
     // It holds a DatePicker and a TimePicker, whose words are their own.
-    { script: "components/datetimepicker/datetimepicker.js", own: false },
+    {
+      script: ["components/datetimepicker/datetimepicker.js", "components/timepicker/timepicker.js"],
+      own: false,
+    },
   );
   await translated(
     "dateTimePresets",
@@ -645,6 +653,10 @@ if (await pathExists("dist/ui.js") && await pathExists("dist/ui.css")) {
       "Dropdown emptyText over labels.empty",
       Dropdown({ id: "d", trigger: "1", content: html``, emptyText: "prop", labels: { empty: "label" } }),
       ">prop<",
+    );
+  }
+}
+
 /* ---------------- built-in text: components m–z, the layouts, the templates */
 // Every string a component prints of its own is a key of its `XLabels`:
 // rendered with each key replaced by a marker, every marker shows and no
