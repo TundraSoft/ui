@@ -5595,6 +5595,889 @@ async function sectionCompareLogoChat(group: string): Promise<void> {
 }
 
 /**
+ * Month, year and week pickers (2026-12-02): `MonthPicker` / `YearPicker`
+ * (components/monthpicker) and `DatePicker({ week: true })`. Pointer and
+ * keyboard picks, the grid keys with their wrap into the next page,
+ * min/max, a range of months, `required` in a validated and in a plain
+ * form, names in the page's language, right-to-left, 375px, forced
+ * colours, a pass without JavaScript, and the ISO week-numbering year at
+ * New Year (2026-12-28…2027-01-03 is 2026-W53, 2024-12-30 is 2025-W01).
+ * Throughout: focus stays inside the picker.
+ */
+async function pickerAsks(group: string): Promise<void> {
+  if (group !== "forms") return;
+  type Options = { width?: number; js?: boolean; before?: () => void };
+  const open = async (name: string, o: Options = {}) => {
+    const p = await browser.newPage();
+    await p.emulateMediaFeatures([{ name: "prefers-color-scheme", value: "light" }]);
+    await p.setViewport({ width: o.width ?? 1280, height: 900 });
+    if (o.js === false) await p.setJavaScriptEnabled(false);
+    else p.on("pageerror", (e) => fail(`${fileOf(name)} (pickers): pageerror: ${e}`));
+    if (o.before) await p.evaluateOnNewDocument(o.before);
+    await p.goto(`file://${root}/${fileOf(name)}`, { waitUntil: "networkidle0", timeout: 30000 });
+    return p;
+  };
+  // A real pointer press, on an element brought into view at once (the
+  // page's smooth scroll would otherwise still be moving it). A press
+  // that cannot land (the element is gone, or under a panel an earlier
+  // step should have closed) is an issue to report, not a crash.
+  const tap = async (p: Page, selector: string) => {
+    try {
+      await p.$eval(selector, (el) => el.scrollIntoView({ block: "center", behavior: "instant" }));
+      await p.click(selector);
+    } catch (error) {
+      fail(`forms: pickers — could not press ${selector} (${String(error).split("\n")[0]})`);
+    }
+  };
+  const keys = async (p: Page, ...names: string[]) => {
+    for (const name of names) await p.keyboard.press(name as Parameters<Page["keyboard"]["press"]>[0]);
+  };
+  const say = (value: unknown) => JSON.stringify(value);
+
+  /* ------------------------------------------- MonthPicker, YearPicker */
+  const read = (p: Page, id: string) =>
+    p.$eval(`#${id}`, (el) => {
+      const trigger = el.querySelector<HTMLButtonElement>("[data-monthpicker-trigger]")!;
+      const panel = el.querySelector<HTMLElement>("[data-monthpicker-panel]")!;
+      const input = el.querySelector<HTMLInputElement>("[data-monthpicker-value]")!;
+      const cells = [...el.querySelectorAll<HTMLButtonElement>("[role=gridcell]")];
+      const active = document.activeElement as HTMLElement | null;
+      const values = (list: HTMLButtonElement[]) => list.map((c) => c.getAttribute("data-value"));
+      return {
+        label: el.querySelector("[data-monthpicker-label]")!.textContent,
+        value: input.value,
+        end: el.querySelector<HTMLInputElement>("[data-monthpicker-end]")?.value ?? null,
+        type: input.type,
+        shown: getComputedStyle(input).display,
+        open: !panel.hidden,
+        expanded: trigger.getAttribute("aria-expanded"),
+        heading: el.querySelector("[data-monthpicker-heading]")!.textContent,
+        focus: !active || active === document.body
+          ? "body"
+          : active === trigger
+          ? "trigger"
+          : active.getAttribute("data-value") ?? active.getAttribute("data-monthpicker-nav") ?? active.tagName,
+        inside: el.contains(active),
+        selected: values(cells.filter((c) => c.getAttribute("aria-selected") === "true")),
+        current: values(cells.filter((c) => c.hasAttribute("aria-current"))),
+        disabled: values(cells.filter((c) => c.disabled)),
+        stops: cells.filter((c) => c.tabIndex === 0).length,
+        texts: cells.map((c) => c.textContent),
+        names: cells.map((c) => c.getAttribute("aria-label")),
+        navOff: [...el.querySelectorAll("[data-monthpicker-nav][aria-disabled=true]")].map((n) =>
+          n.getAttribute("data-monthpicker-nav")
+        ),
+      };
+    });
+  /** How a picker in a FormField reports: the trigger's state and the field's error text. */
+  const report = (p: Page, id: string) =>
+    p.$eval(`#${id}`, (el) => {
+      const trigger = el.querySelector<HTMLElement>("[aria-controls]")!;
+      const input = el.querySelector<HTMLInputElement>("input")!;
+      return {
+        invalid: trigger.getAttribute("aria-invalid"),
+        border: getComputedStyle(trigger).borderTopColor,
+        error: el.closest(".form-field")!.querySelector(".form-field__error")?.textContent ?? null,
+        describedBy: trigger.getAttribute("aria-describedby"),
+        focused: document.activeElement === trigger,
+        type: input.type,
+        shown: getComputedStyle(input).display,
+        message: input.validationMessage,
+        value: input.value,
+      };
+    });
+
+  const mp = await open("monthpicker", {
+    before: () => {
+      const w = window as unknown as { picks: string[] };
+      w.picks = [];
+      document.addEventListener("monthpicker:change", (e) => {
+        const d = (e as CustomEvent).detail;
+        w.picks.push(`picker ${(e.target as HTMLElement).id} ${d.value}${d.end ? `..${d.end}` : ""}`);
+      });
+      document.addEventListener("change", (e) => {
+        const t = e.target as HTMLInputElement;
+        if (t.matches?.("[data-monthpicker-value]")) w.picks.push(`field ${t.name} ${t.value}`);
+      });
+    },
+  });
+  const picks = () => mp.evaluate(() => (window as unknown as { picks: string[] }).picks.splice(0));
+
+  // Enhanced: the native field is a hidden input, the trigger words the value.
+  let m = await read(mp, "cat-mp-1");
+  check(
+    m.type === "hidden" && m.label === "September 2026" && !m.open && m.expanded === "false" && m.stops === 1,
+    `forms: MonthPicker at rest (${say({ type: m.type, label: m.label, open: m.open, stops: m.stops })})`,
+  );
+
+  // The trigger opens the pick's year with focus on the pick; a pointer
+  // pick writes the field, relabels, fires both events, closes, and
+  // leaves focus on the trigger.
+  await tap(mp, "#cat-mp-1 [data-monthpicker-trigger]");
+  await pause();
+  m = await read(mp, "cat-mp-1");
+  check(
+    m.open && m.expanded === "true" && m.heading === "2026" && m.focus === "2026-09" &&
+      m.selected.join() === "2026-09" && m.current.join() === "2026-09" && m.texts[0] === "Jan" &&
+      m.names[8] === "September 2026",
+    `forms: MonthPicker opens on the pick with focus in the grid (${say(m)})`,
+  );
+  // While focus is in the picker a press must not take it out (Safari
+  // gives a pressed button no focus): the press's default is cancelled.
+  const guarded = await mp.evaluate(() => {
+    const press = (el: Element) => !el.dispatchEvent(new MouseEvent("mousedown", { bubbles: true, cancelable: true }));
+    const inside = press(document.querySelector('#cat-mp-1 [data-value="2026-05"]')!);
+    const outside = press(document.querySelector("#cat-mp-bounds [data-monthpicker-trigger]")!);
+    return { inside, outside };
+  });
+  check(
+    guarded.inside && !guarded.outside,
+    `forms: a press on a cell while focus is in the picker must keep focus there (${say(guarded)})`,
+  );
+  await tap(mp, '#cat-mp-1 [data-value="2026-03"]');
+  await pause();
+  m = await read(mp, "cat-mp-1");
+  let fired = await picks();
+  check(
+    m.value === "2026-03" && m.label === "March 2026" && !m.open && m.focus === "trigger" &&
+      fired.join("|") === "field m1 2026-03|picker cat-mp-1 2026-03",
+    `forms: a MonthPicker pointer pick (${
+      say({ value: m.value, label: m.label, open: m.open, focus: m.focus, fired })
+    })`,
+  );
+
+  // Keyboard: Enter opens; the arrows move a cell and carry on into the
+  // next and the previous year; PageDown/PageUp turn the year; Home/End
+  // are the row's ends and Ctrl+Home the year's start; Space picks.
+  const walk: [string[], string, string][] = [
+    [["Enter"], "2026-03", "2026"],
+    [["ArrowRight"], "2026-04", "2026"],
+    [["ArrowDown"], "2026-07", "2026"],
+    [["ArrowDown", "ArrowDown"], "2027-01", "2027"],
+    [["ArrowLeft"], "2026-12", "2026"],
+    [["ArrowUp"], "2026-09", "2026"],
+    [["PageDown"], "2027-09", "2027"],
+    [["Home"], "2027-07", "2027"],
+    [["End"], "2027-09", "2027"],
+    [["Control+Home"], "2027-01", "2027"],
+    [["Control+End"], "2027-12", "2027"],
+    [["PageUp", "PageUp"], "2025-12", "2025"],
+    [["ArrowRight"], "2026-01", "2026"],
+  ];
+  for (const [press, at, heading] of walk) {
+    for (const key of press) {
+      if (key.startsWith("Control+")) {
+        await mp.keyboard.down("Control");
+        await keys(mp, key.slice(8));
+        await mp.keyboard.up("Control");
+      } else await keys(mp, key);
+    }
+    m = await read(mp, "cat-mp-1");
+    check(
+      m.focus === at && m.heading === heading && m.inside && m.stops === 1,
+      `forms: MonthPicker ${press.join("+")} → ${at} (${say({ focus: m.focus, heading: m.heading, stops: m.stops })})`,
+    );
+  }
+  await keys(mp, "Space");
+  await pause();
+  m = await read(mp, "cat-mp-1");
+  fired = await picks();
+  check(
+    m.value === "2026-01" && m.label === "January 2026" && !m.open && m.focus === "trigger" && fired.length === 2,
+    `forms: a MonthPicker keyboard pick (${
+      say({ value: m.value, label: m.label, open: m.open, focus: m.focus, fired })
+    })`,
+  );
+  // ArrowDown on the trigger opens too; Escape closes, keeps the value
+  // and returns focus to the trigger.
+  await keys(mp, "ArrowDown");
+  await pause();
+  const reopened = await read(mp, "cat-mp-1");
+  await keys(mp, "ArrowRight", "Escape");
+  await pause();
+  m = await read(mp, "cat-mp-1");
+  check(
+    reopened.open && reopened.focus === "2026-01" && !m.open && m.focus === "trigger" && m.value === "2026-01",
+    `forms: MonthPicker ArrowDown opens, Escape closes with focus on the trigger (${
+      say({ reopened: reopened.focus, open: m.open, focus: m.focus, value: m.value })
+    })`,
+  );
+  // Focus moving to another control closes a floating panel.
+  await keys(mp, "Enter");
+  await pause();
+  await mp.focus("#cat-mp-bounds [data-monthpicker-trigger]");
+  await pause();
+  check(!(await read(mp, "cat-mp-1")).open, "forms: MonthPicker must close when focus moves to another control");
+
+  // min/max (March 2026 to June 2027, nothing picked): focus opens on the
+  // current month, cells outside are disabled, the keys stop at the
+  // bounds, and a page with nothing to pick cannot be turned to — its
+  // button stays focusable.
+  await keys(mp, "Enter");
+  await pause();
+  m = await read(mp, "cat-mp-bounds");
+  check(
+    m.open && m.focus === "2026-09" && m.disabled.join() === "2026-01,2026-02" && m.navOff.join() === "prev",
+    `forms: MonthPicker min/max on opening (${say({ focus: m.focus, disabled: m.disabled, navOff: m.navOff })})`,
+  );
+  await keys(mp, "ArrowUp", "ArrowUp", "ArrowUp", "PageUp", "ArrowLeft");
+  m = await read(mp, "cat-mp-bounds");
+  check(m.focus === "2026-03" && m.heading === "2026", `forms: MonthPicker keys stop at min (${m.focus})`);
+  await keys(mp, "PageDown", "PageDown", "End");
+  m = await read(mp, "cat-mp-bounds");
+  check(
+    m.focus === "2027-06" && m.heading === "2027" && m.navOff.join() === "next" &&
+      m.disabled.join() === "2027-07,2027-08,2027-09,2027-10,2027-11,2027-12",
+    `forms: MonthPicker keys stop at max (${say({ focus: m.focus, navOff: m.navOff, disabled: m.disabled })})`,
+  );
+  await tap(mp, '#cat-mp-bounds [data-monthpicker-nav="next"]');
+  await tap(mp, '#cat-mp-bounds [data-monthpicker-nav="prev"]');
+  m = await read(mp, "cat-mp-bounds");
+  check(
+    m.heading === "2026" && m.focus === "prev" && m.inside && m.navOff.join() === "prev" && m.open,
+    `forms: MonthPicker year buttons — the off one does nothing, focus stays on the pressed one (${
+      say({ heading: m.heading, focus: m.focus, navOff: m.navOff })
+    })`,
+  );
+  await mp.$eval('#cat-mp-bounds [data-value="2026-02"]', (el) => (el as HTMLElement).click());
+  m = await read(mp, "cat-mp-bounds");
+  check(m.value === "" && m.label === "Pick a month", `forms: a month before min must not be picked (${m.value})`);
+  await keys(mp, "Escape");
+  await pause();
+
+  // A range, inline: the first pick is the start, the next one on or
+  // after it the end; the months between are marked; an inline panel
+  // stays open and focus stays on the picked cell.
+  const between = () =>
+    mp.$$eval("#cat-mp-range .monthpicker__cell--in-range", (els) => ({
+      values: els.map((e) => e.getAttribute("data-value")),
+      painted: els.every((e) =>
+        getComputedStyle(e).backgroundColor !==
+          getComputedStyle(document.querySelector('#cat-mp-range [data-value="2026-12"]')!).backgroundColor
+      ),
+    }));
+  m = await read(mp, "cat-mp-range");
+  let mid = await between();
+  check(
+    m.label === "Mar 2026 – Jun 2026" && m.value === "2026-03" && m.end === "2026-06" &&
+      m.selected.join() === "2026-03,2026-06" && mid.values.join() === "2026-04,2026-05" && mid.painted,
+    `forms: MonthPicker range as rendered (${say({ label: m.label, selected: m.selected, mid })})`,
+  );
+  await tap(mp, '#cat-mp-range [data-value="2026-08"]');
+  m = await read(mp, "cat-mp-range");
+  check(
+    m.value === "2026-08" && m.end === "" && m.label === "Aug 2026 – End month" && m.open && m.focus === "2026-08",
+    `forms: a range's first pick (${say({ value: m.value, end: m.end, label: m.label, focus: m.focus })})`,
+  );
+  await tap(mp, '#cat-mp-range [data-value="2026-02"]');
+  m = await read(mp, "cat-mp-range");
+  check(m.value === "2026-02" && m.end === "", `forms: a pick before the start restarts the range (${m.value})`);
+  await tap(mp, '#cat-mp-range [data-value="2026-05"]');
+  m = await read(mp, "cat-mp-range");
+  mid = await between();
+  fired = await picks();
+  check(
+    m.value === "2026-02" && m.end === "2026-05" && m.label === "Feb 2026 – May 2026" && m.open &&
+      m.focus === "2026-05" && mid.values.join() === "2026-03,2026-04" &&
+      fired[fired.length - 1] === "picker cat-mp-range 2026-02..2026-05",
+    `forms: a range's second pick (${say({ value: m.value, end: m.end, label: m.label, focus: m.focus, mid, fired })})`,
+  );
+  // An inline picker is page content: a click elsewhere leaves it open.
+  await mp.click("h1");
+  await pause();
+  check((await read(mp, "cat-mp-range")).open, "forms: an inline MonthPicker must stay open on an outside click");
+
+  // Required, in a validated form: Save with nothing picked keeps the
+  // page and reports on each trigger; a pick clears its own message.
+  let r = await report(mp, "cat-mp-req");
+  check(
+    r.type === "month" && r.shown === "none" && r.invalid === null,
+    `forms: a required MonthPicker's field must stay a (hidden) month input (${say(r)})`,
+  );
+  const restingBorder = r.border;
+  const urlBefore = mp.url();
+  await tap(mp, "#cat-mp-form button[type=submit]");
+  await pause();
+  r = await report(mp, "cat-mp-req");
+  const y = await report(mp, "cat-yp-req");
+  check(
+    mp.url() === urlBefore && r.invalid === "true" && r.error === "Pick a billing month." && r.focused &&
+      r.border !== restingBorder && (r.describedBy ?? "").includes("cat-mp-req-value-error") &&
+      y.invalid === "true" && y.error === "Pick a tax year." && y.type === "number",
+    `forms: required Month/YearPicker let an empty form through (${say({ r, y })})`,
+  );
+  await keys(mp, "Enter");
+  await pause();
+  await keys(mp, "ArrowLeft", "Enter");
+  await pause();
+  r = await report(mp, "cat-mp-req");
+  check(
+    r.invalid === null && r.error === null && r.value === "2026-08" && r.focused &&
+      r.describedBy === "cat-mp-req-help",
+    `forms: picking a month leaves the required error up (${say(r)})`,
+  );
+  await tap(mp, "#cat-yp-req [data-monthpicker-trigger]");
+  await pause();
+  let yp = await read(mp, "cat-yp-req");
+  check(
+    yp.open && yp.heading === "2016 – 2027" && yp.focus === "2026" && yp.disabled.join() === "2027",
+    `forms: YearPicker with max 2026 (${say({ heading: yp.heading, focus: yp.focus, disabled: yp.disabled })})`,
+  );
+  await tap(mp, '#cat-yp-req [data-value="2024"]');
+  await pause();
+  const yAfter = await report(mp, "cat-yp-req");
+  const formValid = await mp.$eval("#cat-mp-form", (f) => (f as HTMLFormElement).checkValidity());
+  check(
+    yAfter.invalid === null && yAfter.error === null && yAfter.value === "2024" && formValid,
+    `forms: picking a year leaves the required error up (${say({ yAfter, formValid })})`,
+  );
+
+  // Required range in a plain form: the browser's own check is reported
+  // on the picker, and a start without an end is not an answer.
+  await tap(mp, "#cat-mp-plain button[type=submit]");
+  await pause();
+  r = await report(mp, "cat-mp-req-range");
+  check(
+    mp.url() === urlBefore && r.invalid === "true" && r.error === "Pick the months the report covers.",
+    `forms: a required month range in a plain form is not reported on the picker (${say(r)})`,
+  );
+  await tap(mp, "#cat-mp-req-range [data-monthpicker-trigger]");
+  await pause();
+  await tap(mp, '#cat-mp-req-range [data-value="2026-04"]');
+  await pause();
+  r = await report(mp, "cat-mp-req-range");
+  const stillOpen = (await read(mp, "cat-mp-req-range")).open;
+  check(
+    r.message === "Pick the last month too." && r.error === "Pick the last month too." && stillOpen,
+    `forms: a required month range with no end counts as answered (${say({ r, stillOpen })})`,
+  );
+  await tap(mp, '#cat-mp-req-range [data-value="2026-06"]');
+  await pause();
+  r = await report(mp, "cat-mp-req-range");
+  check(
+    r.invalid === null && r.error === null && r.message === "" && r.focused,
+    `forms: a complete required month range still shows its error (${say(r)})`,
+  );
+
+  // Server-side error, disabled, and the toolbar filter's name.
+  const states = await mp.evaluate(() => {
+    const q = (s: string) => document.querySelector<HTMLElement>(s)!;
+    const bad = q("#cat-mp-invalid-trigger");
+    const off = q("#cat-mp-disabled-trigger") as HTMLButtonElement;
+    off.click();
+    return {
+      invalid: bad.getAttribute("aria-invalid"),
+      describedBy: bad.getAttribute("aria-describedby"),
+      differs: getComputedStyle(bad).borderTopColor !== getComputedStyle(q("#cat-mp-end-trigger")).borderTopColor,
+      disabled: off.disabled && q("#cat-mp-disabled-panel").hidden,
+      group: `${q("#cat-mp-end").getAttribute("role")}:${q("#cat-mp-end").getAttribute("aria-label")}`,
+    };
+  });
+  check(
+    states.invalid === "true" && states.describedBy === "cat-mp-invalid-error" && states.differs && states.disabled &&
+      states.group === "group:Statement month",
+    `forms: MonthPicker invalid / disabled / ariaLabel (${say(states)})`,
+  );
+
+  // Right to left: the grid runs from the right, and ← is "next".
+  await mp.focus('#cat-mp-rtl [data-value="2026-02"]');
+  const mirrored = await mp.evaluate(() => {
+    const x = (v: string) => document.querySelector(`#cat-mp-rtl [data-value="${v}"]`)!.getBoundingClientRect().left;
+    return x("2026-01") > x("2026-02") && x("2026-02") > x("2026-03");
+  });
+  await keys(mp, "ArrowLeft");
+  const rtlNext = (await read(mp, "cat-mp-rtl")).focus;
+  await keys(mp, "ArrowRight", "ArrowRight");
+  const rtlPrev = (await read(mp, "cat-mp-rtl")).focus;
+  check(
+    mirrored && rtlNext === "2026-03" && rtlPrev === "2026-01",
+    `forms: MonthPicker right-to-left (${say({ mirrored, rtlNext, rtlPrev })})`,
+  );
+
+  // YearPicker: twelve years to a page, the same keys, min/max.
+  await tap(mp, "#cat-yp-1 [data-monthpicker-trigger]");
+  await pause();
+  yp = await read(mp, "cat-yp-1");
+  check(
+    yp.open && yp.heading === "2016 – 2027" && yp.focus === "2026" && yp.texts.join() ===
+        "2016,2017,2018,2019,2020,2021,2022,2023,2024,2025,2026,2027" &&
+      yp.current.join() === "2026" &&
+      yp.type === "hidden",
+    `forms: YearPicker opens on the pick's page (${say(yp)})`,
+  );
+  await keys(mp, "ArrowRight", "ArrowRight");
+  const nextPage = await read(mp, "cat-yp-1");
+  await keys(mp, "PageUp", "ArrowUp");
+  const back = await read(mp, "cat-yp-1");
+  await keys(mp, "Enter");
+  await pause();
+  yp = await read(mp, "cat-yp-1");
+  check(
+    nextPage.focus === "2028" && nextPage.heading === "2028 – 2039" && back.focus === "2013" &&
+      back.heading === "2004 – 2015" && yp.value === "2013" && yp.label === "2013" && !yp.open &&
+      yp.focus === "trigger",
+    `forms: YearPicker keys and pick (${
+      say({
+        next: [nextPage.focus, nextPage.heading],
+        back: [back.focus, back.heading],
+        value: yp.value,
+        focus: yp.focus,
+      })
+    })`,
+  );
+  yp = await read(mp, "cat-yp-inline");
+  check(
+    yp.disabled.join() === "2016,2017,2018,2019" && yp.navOff.join() === "prev" && yp.open,
+    `forms: YearPicker min 2020 (${say({ disabled: yp.disabled, navOff: yp.navOff })})`,
+  );
+  await tap(mp, '#cat-yp-inline [data-monthpicker-nav="next"]');
+  const turned = await read(mp, "cat-yp-inline");
+  await tap(mp, '#cat-yp-inline [data-value="2029"]');
+  yp = await read(mp, "cat-yp-inline");
+  check(
+    turned.heading === "2028 – 2039" && turned.focus === "next" && turned.navOff.join() === "next" &&
+      turned.disabled.length === 9 && yp.value === "2029" && yp.open && yp.focus === "2029" &&
+      yp.selected.join() === "2029",
+    `forms: YearPicker page turn and inline pick (${
+      say({ heading: turned.heading, focus: turned.focus, navOff: turned.navOff, value: yp.value, after: yp.focus })
+    })`,
+  );
+  check(
+    (await mp.$eval("#cat-yp-labels", (el) =>
+      [
+        el.querySelector("[data-monthpicker-label]")!.textContent,
+        el.querySelector("[data-monthpicker-panel]")!.getAttribute("aria-label"),
+        el.querySelector('[data-monthpicker-nav="prev"]')!.getAttribute("aria-label"),
+      ].join("|"))) === "Any vintage|Vintages|Earlier",
+    "forms: YearPicker labels are not all rendered",
+  );
+
+  // A swap elsewhere re-runs init: nothing a person did is undone.
+  await mp.evaluate(() => document.body.dispatchEvent(new CustomEvent("rapid:swapped", { bubbles: true, detail: {} })));
+  yp = await read(mp, "cat-yp-inline");
+  m = await read(mp, "cat-mp-range");
+  check(
+    yp.heading === "2028 – 2039" && yp.value === "2029" && yp.focus === "2029" && m.value === "2026-02" &&
+      m.label === "Feb 2026 – May 2026",
+    `forms: a swap elsewhere must not reset a picker (${
+      say({ heading: yp.heading, focus: yp.focus, range: m.label })
+    })`,
+  );
+
+  // Names: the page's language through Intl; names set on the template
+  // stay whatever the language.
+  const frenchBefore = await read(mp, "cat-mp-fr");
+  const expected = await mp.evaluate(() => {
+    document.documentElement.lang = "fr";
+    for (const id of ["cat-mp-1", "cat-mp-fr"]) {
+      document.getElementById(id)!.dispatchEvent(new CustomEvent("monthpicker:refresh", { bubbles: true }));
+    }
+    const at = Date.UTC(2026, 0, 15);
+    const format = (options: Intl.DateTimeFormatOptions) =>
+      new Intl.DateTimeFormat("fr", { timeZone: "UTC", ...options }).format(at);
+    return { text: format({ month: "short" }), long: format({ month: "long", year: "numeric" }) };
+  });
+  m = await read(mp, "cat-mp-1");
+  const frenchAfter = await read(mp, "cat-mp-fr");
+  check(
+    expected.text !== "Jan" && m.texts[0] === expected.text && m.names[0] === expected.long &&
+      m.label === expected.long,
+    `forms: MonthPicker names must follow the page's language (${say({ expected, text: m.texts[0], label: m.label })})`,
+  );
+  check(
+    frenchBefore.texts[0] === "janv." && frenchBefore.label === "août 2026" && frenchBefore.names[7] === "août 2026" &&
+      frenchAfter.texts.join() === frenchBefore.texts.join() && frenchAfter.label === "août 2026",
+    `forms: names set on the template must be kept (${say({ before: frenchBefore.texts, after: frenchAfter.texts })})`,
+  );
+  await mp.close();
+
+  // Without Intl the names the server rendered are what a later page of
+  // the grid, and the trigger, are written with.
+  const plainNames = await open("monthpicker", {
+    before: () => {
+      (Intl as unknown as { DateTimeFormat: unknown }).DateTimeFormat = function () {
+        throw new Error("no Intl here");
+      };
+    },
+  });
+  await tap(plainNames, "#cat-mp-1 [data-monthpicker-trigger]");
+  await pause();
+  await keys(plainNames, "PageDown", "ArrowLeft", "Enter");
+  await pause();
+  m = await read(plainNames, "cat-mp-1");
+  check(
+    m.value === "2027-08" && m.label === "August 2027" && m.texts[11] === "Dec" && m.names[11] === "December 2027",
+    `forms: MonthPicker without Intl (${say({ value: m.value, label: m.label, last: m.names[11] })})`,
+  );
+  await plainNames.close();
+
+  // Forced colours replace every background (the pick's fill would be the
+  // page's own ground): the pick takes the system's highlight, a month
+  // inside a range its border, and the current month an underline.
+  const forced = await open("monthpicker");
+  await forced.emulateMediaFeatures([{ name: "forced-colors", value: "active" }]);
+  const contrast = await forced.evaluate(() => {
+    const of = (v: string) => getComputedStyle(document.querySelector(`#cat-mp-range [data-value="${v}"]`)!);
+    const probe = document.body.appendChild(document.createElement("span"));
+    probe.style.color = "Highlight";
+    const highlight = getComputedStyle(probe).color;
+    probe.remove();
+    return {
+      active: matchMedia("(forced-colors: active)").matches,
+      highlight,
+      picked: of("2026-03").backgroundColor,
+      plain: of("2026-12").backgroundColor,
+      between: of("2026-04").borderTopColor,
+      plainBorder: of("2026-12").borderTopColor,
+      current: of("2026-09").textDecorationLine,
+    };
+  });
+  check(
+    contrast.active && contrast.picked === contrast.highlight && contrast.plain !== contrast.highlight &&
+      contrast.between === contrast.highlight && contrast.plainBorder !== contrast.highlight &&
+      contrast.current === "underline",
+    `forms: MonthPicker's pick, range and current month must show in forced colours (${say(contrast)})`,
+  );
+  await forced.close();
+
+  // 375px: a floating panel stays inside the viewport, at either edge.
+  const phone = await open("monthpicker", { width: 375 });
+  for (const id of ["cat-mp-1", "cat-mp-bounds", "cat-mp-end", "cat-yp-1"]) {
+    await tap(phone, `#${id} [data-monthpicker-trigger]`);
+    await pause(400);
+    const fit = await phone.$eval(`#${id}-panel`, (el) => {
+      const box = el.getBoundingClientRect();
+      return {
+        left: Math.round(box.left),
+        right: Math.round(box.right),
+        width: innerWidth,
+        overflow: document.documentElement.scrollWidth - innerWidth,
+        hidden: (el as HTMLElement).hidden,
+      };
+    });
+    check(
+      !fit.hidden && fit.left >= 0 && fit.right <= fit.width && fit.overflow <= 0,
+      `forms: #${id} panel at 375px runs off the viewport (${say(fit)})`,
+    );
+    await keys(phone, "Escape");
+    await pause();
+  }
+  await phone.close();
+
+  // Without JavaScript the native fields are the controls: a month field
+  // (a text box where the browser has none — the pattern covers that),
+  // and a number field for the year; the trigger and the panel are gone.
+  const bare = await open("monthpicker", { js: false });
+  const native = await bare.evaluate(() => {
+    const field = (id: string) => {
+      const input = document.getElementById(`${id}-value`) as HTMLInputElement;
+      const root = document.getElementById(id)!;
+      const shown = (el: Element | null) => !!el && getComputedStyle(el).display !== "none";
+      return {
+        type: input.getAttribute("type"),
+        name: input.name,
+        value: input.value,
+        min: input.min,
+        max: input.max,
+        step: input.step,
+        pattern: input.pattern,
+        placeholder: input.placeholder,
+        required: input.required,
+        input: shown(input),
+        trigger: shown(root.querySelector("[data-monthpicker-trigger]")),
+        panel: shown(root.querySelector("[data-monthpicker-panel]")),
+      };
+    };
+    // What Firefox and desktop Safari make of type="month": a text box.
+    const typed = (value: string) => {
+      const input = document.getElementById("cat-mp-bounds-value") as HTMLInputElement;
+      input.type = "text";
+      input.value = value;
+      return input.validity.patternMismatch;
+    };
+    const end = document.getElementById("cat-mp-range-value-end") as HTMLInputElement;
+    return {
+      month: field("cat-mp-1"),
+      bounds: field("cat-mp-bounds"),
+      required: field("cat-mp-req"),
+      inline: field("cat-mp-range"),
+      end: `${end.type}:${end.name}:${end.value}`,
+      year: field("cat-yp-inline"),
+      typed: { good: typed("2026-09"), month13: typed("2026-13"), loose: typed("2026-9"), word: typed("Sept 2026") },
+    };
+  });
+  check(
+    native.month.type === "month" && native.month.name === "m1" && native.month.value === "2026-09" &&
+      native.month.input && !native.month.trigger && !native.month.panel && native.month.placeholder === "YYYY-MM" &&
+      native.bounds.min === "2026-03" && native.bounds.max === "2027-06" && native.required.required &&
+      native.inline.input && !native.inline.panel && native.end === "month:span_end:2026-06",
+    `forms: MonthPicker without JavaScript (${say(native)})`,
+  );
+  check(
+    !native.typed.good && native.typed.month13 && native.typed.loose && native.typed.word,
+    `forms: the month field's pattern must accept YYYY-MM and nothing else (${say(native.typed)})`,
+  );
+  check(
+    native.year.type === "number" && native.year.min === "2020" && native.year.max === "2030" &&
+      native.year.step === "1" && native.year.input && !native.year.trigger && !native.year.panel,
+    `forms: YearPicker without JavaScript (${say(native.year)})`,
+  );
+  await bare.close();
+
+  /* ------------------------------------------------ DatePicker, by week */
+  const week = (p: Page, id: string) =>
+    p.$eval(`#${id}`, (el) => {
+      const trigger = el.querySelector<HTMLElement>("[data-datepicker-trigger]")!;
+      const input = el.querySelector<HTMLInputElement>("[data-datepicker-start]")!;
+      const rows = [...el.querySelectorAll<HTMLElement>("[data-week]")];
+      const active = document.activeElement as HTMLElement | null;
+      return {
+        label: el.querySelector("[data-datepicker-label]")!.textContent,
+        value: input.value,
+        type: input.type,
+        open: !el.querySelector<HTMLElement>(".datepicker__panel")!.hidden,
+        month: el.querySelector(".datepicker__month")!.textContent,
+        head: el.querySelector(".datepicker__weekdays")!.firstElementChild!.textContent,
+        rows: rows.map((row) => row.getAttribute("data-week")),
+        numbers: rows.map((row) => row.querySelector(".datepicker__weeknumber")!.textContent).join(),
+        pressed: [...el.querySelectorAll("button[data-day][aria-pressed=true]")].map((b) => b.getAttribute("data-day")),
+        off: rows.filter((row) => [...row.querySelectorAll("button")].every((b) => b.disabled)).map((row) =>
+          row.getAttribute("data-week")
+        ),
+        focus: !active || active === document.body
+          ? "body"
+          : active === trigger
+          ? "trigger"
+          : active.getAttribute("data-day") ?? active.tagName,
+      };
+    });
+  const dp = await open("datepicker");
+  let w = await week(dp, "cat-dp-week");
+  check(
+    w.type === "hidden" && w.value === "2026-W49" && w.label === "Week 49, 2026",
+    `forms: week mode at rest (${say({ type: w.type, value: w.value, label: w.label })})`,
+  );
+  await tap(dp, "#cat-dp-week [data-datepicker-trigger]");
+  await pause(400);
+  w = await week(dp, "cat-dp-week");
+  check(
+    w.open && w.month === "December 2026" && w.head === "Wk" && w.numbers === "49,50,51,52,53" &&
+      w.rows.join() === "2026-W49,2026-W50,2026-W51,2026-W52,2026-W53" &&
+      w.pressed.join() === "2026-11-30,2026-12-01,2026-12-02,2026-12-03,2026-12-04,2026-12-05,2026-12-06",
+    `forms: week mode shows a week-number column and the picked week (${say(w)})`,
+  );
+  // A day under the pointer, or holding focus, lights up its whole row.
+  const rowGround = (day: string) =>
+    dp.$eval(
+      `#cat-dp-week button[data-day="${day}"]`,
+      (el) => getComputedStyle(el.closest("[data-week]")!).backgroundColor,
+    );
+  const restGround = await rowGround("2026-12-23");
+  await dp.hover('#cat-dp-week button[data-day="2026-12-17"]');
+  const hoverGround = await rowGround("2026-12-17");
+  await dp.focus('#cat-dp-week button[data-day="2026-12-23"]');
+  const focusGround = await rowGround("2026-12-23");
+  check(
+    hoverGround !== restGround && focusGround === hoverGround,
+    `forms: week mode must light up the row of a hovered or focused day (${
+      say({ restGround, hoverGround, focusGround })
+    })`,
+  );
+  // The arrows walk days and weeks, and turn the month when they run out.
+  await dp.focus('#cat-dp-week button[data-day="2026-12-02"]');
+  await keys(dp, "ArrowDown", "ArrowRight");
+  const walked = (await week(dp, "cat-dp-week")).focus;
+  await keys(dp, "ArrowUp", "ArrowUp", "ArrowUp");
+  w = await week(dp, "cat-dp-week");
+  check(
+    walked === "2026-12-10" && w.focus === "2026-11-19" && w.month === "November 2026" && w.open,
+    `forms: week mode arrow keys (${say({ walked, focus: w.focus, month: w.month })})`,
+  );
+  await keys(dp, "Enter");
+  await pause(400);
+  w = await week(dp, "cat-dp-week");
+  check(
+    w.value === "2026-W47" && w.label === "Week 47, 2026" && !w.open && w.focus === "trigger",
+    `forms: a week picked from the keyboard (${say({ value: w.value, label: w.label, open: w.open, focus: w.focus })})`,
+  );
+  // The week number takes its row's week too.
+  await tap(dp, "#cat-dp-week [data-datepicker-trigger]");
+  await pause(400);
+  await tap(dp, '#cat-dp-week [data-week="2026-W45"] .datepicker__weeknumber');
+  await pause(400);
+  w = await week(dp, "cat-dp-week");
+  check(w.value === "2026-W45" && w.label === "Week 45, 2026", `forms: a press on the week number (${w.value})`);
+
+  // min/max are weeks: whole rows are off, and neither the pointer nor
+  // the keys get into them.
+  await tap(dp, "#cat-dp-week-bounds [data-datepicker-trigger]");
+  await pause(400);
+  w = await week(dp, "cat-dp-week-bounds");
+  await dp.$eval('#cat-dp-week-bounds button[data-day="2026-12-16"]', (el) => (el as HTMLElement).click());
+  await dp.focus('#cat-dp-week-bounds button[data-day="2026-12-09"]');
+  await keys(dp, "ArrowDown");
+  const held = await week(dp, "cat-dp-week-bounds");
+  check(
+    w.off.join() === "2026-W51,2026-W52,2026-W53" && held.value === "" && held.label === "Pick a week" &&
+      held.focus === "2026-12-09" && held.open,
+    `forms: week mode min/max (${say({ off: w.off, value: held.value, focus: held.focus })})`,
+  );
+  // The same once the script has drawn the rows: November starts with
+  // week 44, which is before min, and December is as the server drew it.
+  await tap(dp, '#cat-dp-week-bounds [data-nav="prev"]');
+  const november = await week(dp, "cat-dp-week-bounds");
+  await tap(dp, '#cat-dp-week-bounds [data-nav="next"]');
+  const december = await week(dp, "cat-dp-week-bounds");
+  check(
+    november.month === "November 2026" && november.off.join() === "2026-W44" &&
+      november.numbers === "44,45,46,47,48,49" &&
+      december.off.join() === "2026-W51,2026-W52,2026-W53",
+    `forms: week mode min/max after a month change (${say({ november: november.off, december: december.off })})`,
+  );
+  await keys(dp, "Escape");
+  await pause(400);
+
+  // New Year. 28 December 2026 to 3 January 2027 is week 53 of 2026 — the
+  // year is the week's, not the calendar's — and 30 December 2024 is
+  // already week 1 of 2025.
+  const pickDay = async (day: string) => {
+    if (!(await week(dp, "cat-dp-week-ny")).open) {
+      await tap(dp, "#cat-dp-week-ny [data-datepicker-trigger]");
+      await pause(400);
+    }
+    await tap(dp, `#cat-dp-week-ny button[data-day="${day}"]`);
+    await pause(400);
+    return week(dp, "cat-dp-week-ny");
+  };
+  for (const day of ["2026-12-28", "2026-12-31", "2027-01-01", "2027-01-03"]) {
+    w = await pickDay(day);
+    check(
+      w.value === "2026-W53" && w.label === "Week 53, 2026",
+      `forms: ${day} must be picked as 2026-W53 (${w.value}, "${w.label}")`,
+    );
+  }
+  await tap(dp, "#cat-dp-week-ny [data-datepicker-trigger]");
+  await pause(400);
+  w = await week(dp, "cat-dp-week-ny");
+  check(
+    w.month === "December 2026" &&
+      w.pressed.join() === "2026-12-28,2026-12-29,2026-12-30,2026-12-31,2027-01-01,2027-01-02,2027-01-03",
+    `forms: week 53 of 2026 must be shown in December 2026, across New Year (${
+      say({ month: w.month, pressed: w.pressed })
+    })`,
+  );
+  await tap(dp, '#cat-dp-week-ny [data-nav="next"]');
+  w = await pickDay("2027-01-04");
+  check(w.value === "2027-W01", `forms: 2027-01-04 must be picked as 2027-W01 (${w.value})`);
+  await tap(dp, "#cat-dp-week-ny [data-datepicker-trigger]");
+  await pause(400);
+  await tap(dp, '#cat-dp-week-ny [data-nav="prev-year"]');
+  await tap(dp, '#cat-dp-week-ny [data-nav="prev-year"]');
+  await tap(dp, '#cat-dp-week-ny [data-nav="prev"]');
+  w = await week(dp, "cat-dp-week-ny");
+  check(
+    w.month === "December 2024" && w.rows[w.rows.length - 1] === "2025-W01" && w.numbers === "48,49,50,51,52,1",
+    `forms: December 2024 must end with week 1 of 2025 (${say({ month: w.month, rows: w.rows })})`,
+  );
+  w = await pickDay("2024-12-30");
+  check(
+    w.value === "2025-W01" && w.label === "Week 1, 2025",
+    `forms: 2024-12-30 must be picked as 2025-W01 (${w.value}, "${w.label}")`,
+  );
+  // A week set from outside is shown in the month its Thursday is in.
+  await dp.$eval(
+    "#cat-dp-week",
+    (el) => el.dispatchEvent(new CustomEvent("datepicker:refresh", { bubbles: true, detail: { value: "2025-W01" } })),
+  );
+  await tap(dp, "#cat-dp-week [data-datepicker-trigger]");
+  await pause(400);
+  w = await week(dp, "cat-dp-week");
+  check(
+    w.label === "Week 1, 2025" && w.month === "January 2025" && w.pressed[0] === "2024-12-30" &&
+      w.pressed.length === 7,
+    `forms: week 1 of 2025 must be shown in January 2025 (${
+      say({ label: w.label, month: w.month, pressed: w.pressed })
+    })`,
+  );
+  await keys(dp, "Escape");
+  await pause(400);
+
+  // Required, in a validated form; and the template's own wording.
+  r = await report(dp, "cat-dp-week-req");
+  check(
+    r.type === "week" && r.shown === "none" && r.invalid === null,
+    `forms: a required week picker's field must stay a (hidden) week input (${say(r)})`,
+  );
+  const dpUrl = dp.url();
+  await tap(dp, "#cat-dp-week-form button[type=submit]");
+  await pause();
+  r = await report(dp, "cat-dp-week-req");
+  check(
+    dp.url() === dpUrl && r.invalid === "true" && r.error === "Pick a week." && r.focused,
+    `forms: a required week picker lets an empty form through (${say(r)})`,
+  );
+  await keys(dp, "Enter");
+  await pause(400);
+  await tap(dp, '#cat-dp-week-req button[data-day="2026-12-02"]');
+  await pause(400);
+  r = await report(dp, "cat-dp-week-req");
+  w = await week(dp, "cat-dp-week-req");
+  check(
+    r.invalid === null && r.error === null && r.value === "2026-W49" && w.label === "Wk 49 · 2026",
+    `forms: picking a week leaves the required error up (${say({ r, label: w.label })})`,
+  );
+
+  // A repaint replaces the day buttons: a range's first pick must leave
+  // focus on the day that was picked, not on nothing.
+  await tap(dp, '#cat-dp-2 button[data-day="2026-09-10"]');
+  const kept = await dp.evaluate(() => (document.activeElement as HTMLElement | null)?.getAttribute("data-day"));
+  check(kept === "2026-09-10", `forms: a range's first pick drops focus (on ${kept ?? "nothing"})`);
+  await dp.close();
+
+  // Without JavaScript: a native week field, with a pattern for the
+  // browsers that show a text box there.
+  const bareWeek = await open("datepicker", { js: false });
+  const nativeWeek = await bareWeek.evaluate(() => {
+    const input = document.getElementById("cat-dp-week-value") as HTMLInputElement;
+    const bounds = document.getElementById("cat-dp-week-bounds-value") as HTMLInputElement;
+    const root = document.getElementById("cat-dp-week")!;
+    const shown = (el: Element | null) => !!el && getComputedStyle(el).display !== "none";
+    const before = {
+      type: input.getAttribute("type"),
+      name: input.name,
+      value: input.value,
+      placeholder: input.placeholder,
+      min: bounds.min,
+      max: bounds.max,
+      input: shown(input),
+      trigger: shown(root.querySelector("[data-datepicker-trigger]")),
+      panel: shown(root.querySelector(".datepicker__panel")),
+      date: (document.querySelector("#cat-dp-1 [data-datepicker-start]") as HTMLInputElement).getAttribute("type"),
+    };
+    const typed = (value: string) => {
+      input.type = "text";
+      input.value = value;
+      return input.validity.patternMismatch;
+    };
+    return {
+      ...before,
+      typed: { good: typed("2026-W53"), week54: typed("2026-W54"), week0: typed("2026-W00"), loose: typed("2026-W5") },
+    };
+  });
+  check(
+    nativeWeek.type === "week" && nativeWeek.name === "wk" && nativeWeek.value === "2026-W49" &&
+      nativeWeek.placeholder === "YYYY-Www" && nativeWeek.min === "2026-W45" && nativeWeek.max === "2026-W50" &&
+      nativeWeek.input && !nativeWeek.trigger && !nativeWeek.panel && nativeWeek.date === "date",
+    `forms: week mode without JavaScript (${say(nativeWeek)})`,
+  );
+  check(
+    !nativeWeek.typed.good && nativeWeek.typed.week54 && nativeWeek.typed.week0 && nativeWeek.typed.loose,
+    `forms: the week field's pattern must accept YYYY-Www and nothing else (${say(nativeWeek.typed)})`,
+  );
+  await bareWeek.close();
+}
+
+/**
  * The pieces added for the Brevily console (2026-10-04): column and cell
  * attributes, per-row selection, select-all, POST row actions, the
  * confirmation dialog, an open-on-arrival modal, a Select that never
@@ -9839,6 +10722,7 @@ for (const group of catalogueGroups) {
   await designAsks(group.id);
   await playbookAsks(group.id);
   await auditAsks(group.id);
+  await pickerAsks(group.id);
   await reviewFixes(group.id);
   await formsBatch(group.id);
   await editingBatch(group.id);

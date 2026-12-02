@@ -110,7 +110,13 @@ export const COMPONENTS: Record<string, ComponentInfo> = {
   datepicker: {
     label: "Date picker",
     icon: "calendar",
-    blurb: "Single dates or ranges, month and year navigation, presets — in the page or driven by the server.",
+    blurb:
+      "Single dates, ranges or whole ISO weeks, month and year navigation, presets — in the page or driven by the server.",
+  },
+  monthpicker: {
+    label: "Month & year pickers",
+    icon: "calendar",
+    blurb: "A month, a range of months or a year from a grid of twelve, with full keyboard navigation.",
   },
   timepicker: {
     label: "Time picker",
@@ -351,8 +357,8 @@ export const COMPONENT_TREE: readonly {
         label: "Choices",
         items: ["select", "combobox", "choice", "choice-card", "switch", "segmented", "slider", "rating", "transfer"],
       },
-      { label: "Pickers", items: ["datepicker", "timepicker", "datetimepicker", "color-picker"] },
       { label: "Form layout", items: ["form", "form-field", "repeater"] },
+      { label: "Pickers", items: ["datepicker", "monthpicker", "timepicker", "datetimepicker", "color-picker"] },
     ],
   },
   {

@@ -62,6 +62,7 @@ import { entry as bannerEntry } from "./catalogue/banner.ts";
 import { entry as descriptionListEntry } from "./catalogue/description-list.ts";
 import { entry as calendarEntry } from "./catalogue/calendar.ts";
 import { entry as numberInputEntry } from "./catalogue/number-input.ts";
+import { entry as monthpickerEntry } from "./catalogue/monthpicker.ts";
 import { entry as proseEntry } from "./catalogue/prose.ts";
 import { entry as treeEntry } from "./catalogue/tree.ts";
 import { entry as carouselEntry } from "./catalogue/carousel.ts";
@@ -211,6 +212,7 @@ const GROUP_OF: Record<string, CatalogueGroup> = {
   datepicker: "forms",
   timepicker: "forms",
   datetimepicker: "forms",
+  monthpicker: "forms",
   otp: "forms",
   "card-fields": "forms",
   dropzone: "forms",
@@ -304,6 +306,7 @@ const splitEntries: ((routes: DemoRoutes, state: CatalogueState) => CatalogueEnt
   descriptionListEntry,
   calendarEntry,
   numberInputEntry,
+  monthpickerEntry,
   proseEntry,
   treeEntry,
   carouselEntry,
@@ -2107,6 +2110,60 @@ function entries(routes: DemoRoutes, state: CatalogueState): Omit<CatalogueEntry
         c(
           "DatePickerPanel fragment",
           DatePickerPanel({ id: "cat-dp-4", name: "d4", year: 2026, month: 8, today: "2026-09-14" }),
+        ),
+        c(
+          "week mode — a pick takes the whole ISO week (#cat-dp-week); with min/max, weeks 45 to 50 (#cat-dp-week-bounds)",
+          row(
+            DatePicker({ id: "cat-dp-week", name: "wk", week: true, start: "2026-W49", today: "2026-12-02" }),
+            DatePicker({
+              id: "cat-dp-week-bounds",
+              name: "wk-bounds",
+              week: true,
+              min: "2026-W45",
+              max: "2026-W50",
+              today: "2026-12-02",
+            }),
+          ),
+        ),
+        c(
+          "week mode, inline, open, across New Year (#cat-dp-week-ny) — 28 December 2026 to 3 January 2027 is week 53 of 2026",
+          DatePicker({
+            id: "cat-dp-week-ny",
+            name: "wk-ny",
+            week: true,
+            inline: true,
+            open: true,
+            year: 2026,
+            month: 11,
+            today: "2026-12-02",
+          }),
+        ),
+        c(
+          "week mode, required, in a validated form (#cat-dp-week-req) — Save with no week shows the message on the picker",
+          Form({
+            id: "cat-dp-week-form",
+            action: "#",
+            validate: true,
+            content: html`
+              ${FormField({
+                id: "cat-dp-week-req",
+                label: "Timesheet week",
+                required: true,
+                help: "Weeks run Monday to Sunday.",
+                control: ({ describedBy }) =>
+                  DatePicker({
+                    id: "cat-dp-week-req",
+                    name: "timesheet",
+                    week: true,
+                    required: true,
+                    requiredMessage: "Pick a week.",
+                    describedBy,
+                    today: "2026-12-02",
+                    labels: { week: "Wk {week} · {year}" },
+                  }),
+              })}${FormActions({ content: Button({ label: "Save", type: "submit" }) })}
+            `,
+          }),
         ),
       ],
     },

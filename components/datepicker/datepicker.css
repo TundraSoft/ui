@@ -4,6 +4,9 @@
  * month nav is an ordinary GET swap and works with JS off.
  */
 .datepicker {
+  /* Week mode: the column the week numbers sit in. */
+  --datepicker-weeknumber-width: var(--space-6);
+
   position: relative;
   display: flex;
   flex-direction: column;
@@ -240,6 +243,79 @@ html:not(.js) .datepicker--client .datepicker__panel {
 .datepicker__day:disabled {
   color: var(--color-disabled-text);
   cursor: not-allowed;
+}
+
+/*
+ * Week mode (`DatePicker({ week: true })`): a row per ISO week with its
+ * number first. A day under the pointer or holding focus lights up its
+ * whole row — the row is what gets picked — and the picked row is drawn
+ * with the range modifiers, Monday to Sunday.
+ */
+.datepicker--week .datepicker__days {
+  grid-template-columns: minmax(0, 1fr);
+}
+
+.datepicker--week .datepicker__weekdays,
+.datepicker__week {
+  display: grid;
+  grid-template-columns: var(--datepicker-weeknumber-width) repeat(7, 1fr);
+}
+
+.datepicker__week {
+  /* The same gap as the weekday row above it, whatever a theme makes it. */
+  gap: inherit;
+  border-radius: var(--radius-sm);
+  cursor: pointer;
+}
+
+.datepicker__week:hover,
+.datepicker__week:focus-within {
+  background: var(--color-surface-sunken);
+}
+
+.datepicker__week--disabled,
+.datepicker__week--disabled:hover {
+  background: transparent;
+  cursor: not-allowed;
+}
+
+.datepicker__weeknumber {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border-inline-end: var(--border-width) solid var(--color-border-subtle);
+  font-family: var(--font-family-mono);
+  font-size: var(--font-size-2xs);
+  font-variant-numeric: tabular-nums;
+  color: var(--color-text-subtle);
+}
+
+.datepicker__week--selected .datepicker__weeknumber {
+  font-weight: var(--font-weight-semibold);
+  color: var(--color-text);
+}
+
+.datepicker__week--disabled .datepicker__weeknumber {
+  color: var(--color-disabled-text);
+}
+
+/* Backgrounds are replaced in forced-colours mode, and the lit row and
+   the picked row are both backgrounds: outline them instead. */
+@media (forced-colors: active) {
+  .datepicker__week:hover,
+  .datepicker__week:focus-within {
+    outline: var(--border-width) solid CanvasText;
+  }
+
+  .datepicker__week--selected,
+  .datepicker__week--selected:hover {
+    outline: var(--border-width-thick) solid Highlight;
+  }
+
+  .datepicker__week--disabled,
+  .datepicker__week--disabled:hover {
+    outline: none;
+  }
 }
 
 .datepicker__footer {

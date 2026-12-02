@@ -2,6 +2,7 @@ import { type Html, html } from "@tundralibs/rapid/ui";
 import { type Attrs, classAttrs, mergeAttrs, renderAttrs } from "../../shared/attrs.ts";
 import { cx } from "../../shared/classnames.ts";
 import { DatePicker } from "../datepicker/datepicker.ts";
+import { MonthPicker } from "../monthpicker/monthpicker.ts";
 import { TimePicker } from "../timepicker/timepicker.ts";
 import { Select } from "../select/select.ts";
 import { Icon } from "../../shared/icons.ts";
@@ -34,6 +35,13 @@ export type InputMask = "phone" | "date" | "time" | "currency" | "card" | "postc
 export type InputProps = {
   id?: string;
   name?: string;
+  /**
+   * The native `type`. Some render a picker in place of the browser's
+   * own control: `date` the DatePicker, `week` the DatePicker in week
+   * mode (the value is `YYYY-Www`), `month` the MonthPicker (`YYYY-MM`),
+   * `time` the TimePicker — each over the same native field, which is
+   * what a page without the script shows.
+   */
   type?: string;
   value?: string;
   placeholder?: string;
@@ -348,6 +356,49 @@ function DateInput(props: InputProps): Html {
 }
 
 /**
+ * `type: "month"` renders the MonthPicker: the value and `min`/`max` are
+ * ISO `YYYY-MM`, and `required`, `invalid`, `messages.required` and
+ * `attrs["aria-describedby"]` carry over as they do for a date.
+ */
+function MonthInput(props: InputProps): Html {
+  const name = props.name ?? props.id ?? "month";
+  return MonthPicker({
+    id: props.id ?? `${name}-month`,
+    name,
+    value: props.value,
+    min: isoBound(props.min) ?? props.attrs?.min,
+    max: isoBound(props.max) ?? props.attrs?.max,
+    disabled: props.disabled,
+    required: props.required,
+    requiredMessage: props.messages?.required,
+    invalid: props.invalid,
+    describedBy: props.attrs?.["aria-describedby"],
+  });
+}
+
+/**
+ * `type: "week"` renders the DatePicker in week mode: the value and
+ * `min`/`max` are ISO weeks (`YYYY-Www`), and the field's state carries
+ * over as it does for a date.
+ */
+function WeekInput(props: InputProps): Html {
+  const name = props.name ?? props.id ?? "week";
+  return DatePicker({
+    id: props.id ?? `${name}-week`,
+    name,
+    week: true,
+    start: props.value,
+    min: isoBound(props.min) ?? props.attrs?.min,
+    max: isoBound(props.max) ?? props.attrs?.max,
+    disabled: props.disabled,
+    required: props.required,
+    requiredMessage: props.messages?.required,
+    invalid: props.invalid,
+    describedBy: props.attrs?.["aria-describedby"],
+  });
+}
+
+/**
  * `type: "time"` renders the TimePicker. `step` keeps the native unit
  * (seconds) and becomes the slot spacing in minutes from five minutes up;
  * a finer step (the native default is 60 — "any minute") keeps the
@@ -549,6 +600,8 @@ function MaskedField(props: InputProps): Html {
 export function Input(props: InputProps): Html {
   if (props.mask) return MaskedField(props);
   if (props.type === "date") return DateInput(props);
+  if (props.type === "month") return MonthInput(props);
+  if (props.type === "week") return WeekInput(props);
   if (props.type === "time") return TimeInput(props);
   if (props.type === "password" && props.reveal !== false) return PasswordField(props);
 
