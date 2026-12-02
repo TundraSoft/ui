@@ -1,0 +1,46 @@
+/*
+ * LoadingBar: a thin bar fixed to the top of the viewport while rAPId
+ * swaps are in flight. loading-bar.js writes `--loading-bar-progress`
+ * (0–1) on the bar through the CSSOM; the fill is a full-width strip
+ * scaled by it, so only `transform` and `opacity` ever animate. It leaves
+ * through `.is-closing` (uiMotion.exit): the fill reaches the end, then
+ * the bar fades.
+ */
+.loading-bar {
+  --loading-bar-height: calc(var(--border-width-thick) + var(--border-width));
+  --loading-bar-color: var(--color-accent, var(--color-primary));
+  --loading-bar-progress: 0;
+  position: fixed;
+  inset-block-start: 0;
+  inset-inline: 0;
+  z-index: var(--z-toast);
+  height: var(--loading-bar-height);
+  overflow: hidden;
+  pointer-events: none;
+}
+
+.loading-bar__fill {
+  display: block;
+  width: 100%;
+  height: 100%;
+  background: var(--loading-bar-color);
+  transform: scaleX(var(--loading-bar-progress));
+  transform-origin: left center;
+  transition: transform var(--duration-slow) var(--ease-out);
+}
+
+[dir="rtl"] .loading-bar__fill {
+  transform-origin: right center;
+}
+
+.loading-bar.is-closing {
+  animation: ui-fade-out var(--duration-slow) var(--ease-in) var(--duration-base) forwards;
+}
+
+/* The accent may be mapped to the page's own ground in forced colours. */
+@media (forced-colors: active) {
+  .loading-bar__fill {
+    forced-color-adjust: none;
+    background: Highlight;
+  }
+}

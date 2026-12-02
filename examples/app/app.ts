@@ -4,7 +4,9 @@
  * `templates/errors.ts`, every layout on its own page, every component
  * on the gallery pages, and the server-driven pieces (combobox, command
  * palette, date picker, sortable/paginated tables, a lazy region, a
- * validated form, toasts) backed by actual swap routes.
+ * validated form, toasts, load-more lists) backed by actual swap routes,
+ * and the realtime ones (LiveFeed, Presence, LiveStatus) on rAPId's live
+ * bridge: `ui.live` is on and their channels are declared here.
  *
  * Assets: `UI_ASSETS=/ui` (default) mounts the package's own dist/ under
  * /ui with rAPId fingerprinting; `UI_ASSETS=cdn` loads the versioned
@@ -47,6 +49,11 @@ import { Icon } from "../../shared/icons.ts";
 import { APEXCHARTS } from "../../components/chart/chart.ts";
 import { layoutIndex, type LayoutName, layoutNames, layoutSamples } from "../shared/layout-samples.ts";
 import { catalogue, catalogueCss, type CatalogueGroup, catalogueGroups, catalogueHtml } from "../shared/catalogue.ts";
+import { feedChannels, feedItemFragment } from "../shared/catalogue/live-feed.ts";
+import { slowFragment } from "../shared/catalogue/loading-bar.ts";
+import { moreList, moreLists, morePage } from "../shared/catalogue/load-more.ts";
+import { presenceChannels } from "../shared/catalogue/presence.ts";
+import { demoHarnessJs } from "../pages/site/assets.ts";
 import {
   commandItems,
   consentSampleScript,
@@ -191,6 +198,9 @@ const appRoutes = (period: PeriodState): DemoRoutes => {
     day: (iso) => `/components/forms?day=${iso}${range}`,
     preset: (name) => `/components/forms?preset=${name}`,
     consentLoader: "/consent-sample.js",
+    more: (list, page) => `/fragments/more?list=${list}&page=${page}`,
+    feedItem: "/fragments/feed-item?n={n}",
+    slow: "/fragments/slow",
   };
 };
 const GroupPage = template<GroupData>((data) => {
@@ -662,8 +672,13 @@ export async function createApp(options: AppOptions = {}): Promise<Application> 
       core: createCoreTemplate({
         assets,
         history: true,
+        // rAPId's live bridge (LiveFeed, Presence and LiveStatus listen to it)
+        // and the bar that shows while a swap is in flight.
+        live: true,
+        loadingBar: true,
         stylesheets: ["/app.css"],
-        scripts: [APEXCHARTS],
+        // The catalogue's event buttons (`data-demo-event`) need their harness here too.
+        scripts: [APEXCHARTS, "/demo-harness.js"],
         head: html`<link rel="icon" href="/favicon.svg">`,
         // What rAPId's htmlDocument keeps fixed: a viewport that lets a
         // layout read env(safe-area-inset-*), a theme the server already
@@ -680,11 +695,21 @@ export async function createApp(options: AppOptions = {}): Promise<Application> 
       errorTemplates,
       prefer: "html",
       history: true,
+      live: true,
     },
     ...(options.quiet ? { logger: { handlers: [] } } : {}),
   });
 
+  // The channels the catalogue's LiveFeed and Presence cases subscribe to. Pushes are
+  // one-way: `app.publish(channel, data)` (the suite does exactly that) reaches every
+  // page that asked for the channel through `rapid.live.connect`.
+  for (const channel of [...feedChannels, ...presenceChannels]) app.channel(channel);
+
   app.get("/app.css", () => ({ content: css, headers: { "content-type": "text/css; charset=utf-8" } }));
+  app.get("/demo-harness.js", () => ({
+    content: demoHarnessJs,
+    headers: { "content-type": "text/javascript; charset=utf-8" },
+  }));
   app.get("/consent-sample.js", () => ({
     content: consentSampleScript,
     headers: { "content-type": "text/javascript; charset=utf-8" },
@@ -798,6 +823,31 @@ export async function createApp(options: AppOptions = {}): Promise<Application> 
   app.get("/fragments/stats", { template: StatsFragment }, () => ({ content: {} }));
   app.get("/fragments/toast", { template: ToastFragment }, () => ({ content: { n: ++toasts } }));
   app.get("/fragments/profile", { template: ProfileFragment }, () => ({ content: {} }));
+  // LoadMore: a swap gets the page's items followed by the next LoadMore (rAPId's
+  // outer swap takes the whole fragment); a plain visit — no script — gets the
+  // list from that page on, inside the shell. Slow enough for the loading bar.
+  app.get(
+    "/fragments/more",
+    { template: { render: MoreFragment, title: "More" }, layout: shell("components") },
+    async (ctx) => {
+      const q = new URL(ctx.url).searchParams;
+      const list = q.get("list") ?? "";
+      if (!(list in moreLists) || list === "broken") throw new Error("This list has no next page, on purpose.");
+      await wait(350);
+      return { content: { list, page: int(q.get("page"), 1), swap: ctx.isSwap } };
+    },
+  );
+  // LiveFeed `action`: the push carries `n`, the server renders the item.
+  // (A little slow, so that a few of them in a row outlast the loading bar's
+  // delay: the bar must still not show for them.)
+  app.get("/fragments/feed-item", { template: FeedItemFragment }, async (ctx) => {
+    await wait(180);
+    return { content: { n: (new URL(ctx.url).searchParams.get("n") ?? "").slice(0, 12) } };
+  });
+  app.get("/fragments/slow", { template: Static("SlowFragment", slowFragment) }, async () => {
+    await wait(900);
+    return { content: {} };
+  });
   // The dropzone's upload form: a multipart post the runtime streams over
   // XMLHttpRequest (rapid:progress fills the pending rows); the reply is
   // the re-rendered Dropzone with the server's own rows for what landed.
@@ -877,6 +927,14 @@ const formatSize = (bytes: number): string =>
     : bytes < 1024 * 1024
     ? `${Math.round(bytes / 1024)} KB`
     : `${(bytes / 1048576).toFixed(1)} MB`;
+
+const wait = (ms: number) => new Promise<void>((done) => setTimeout(done, ms));
+
+const MoreFragment = template<{ list: string; page: number; swap: boolean }>((d) => {
+  const routes = appRoutes({ start: "2026-09-14", end: "2026-09-22" });
+  return d.swap ? morePage(routes, d.list, d.page) : moreList(routes, d.list, d.page);
+}, "MoreFragment");
+const FeedItemFragment = template<{ n: string }>((d) => feedItemFragment(d.n), "FeedItemFragment");
 
 const CheckHandleFragment = template<{ message: string }>((d) => html`${d.message}`, "CheckHandleFragment");
 const InviteFragment = template<{ email: string; phone: string; website: string }>(

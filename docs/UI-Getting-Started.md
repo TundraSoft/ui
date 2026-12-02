@@ -210,9 +210,10 @@ survive minification with esbuild; other minifiers may not keep either, so check
 
 **JS.** Concatenate `shared/js/enhance.js`, `shared/js/motion.js`, `shared/js/float.js` and `shared/js/pointer.js` first
 (every script that shows or hides a panel calls `uiMotion` / `uiFloat`; Select, Dropdown and Tooltip ask `uiPointer`
-whether a click came from a finger), then the shared behaviours you use (`toggle`, `dismiss`, `busy`, `theme-toggle`, …)
-and each chosen component's `.js`. Each file is an IIFE that reads nothing from another at load time, so order among
-components does not matter — the same rule `scripts/build-js.ts` relies on. Serve it `defer`.
+whether a click came from a finger; `live-feed`, `presence` and `load-more` also need `shared/js/live.js` for `uiLive`),
+then the shared behaviours you use (`toggle`, `dismiss`, `busy`, `theme-toggle`, …) and each chosen component's `.js`.
+Each file is an IIFE that reads nothing from another at load time, so order among components does not matter — the
+same rule `scripts/build-js.ts` relies on. Serve it `defer`.
 
 **rAPId apps** need no custom build to drop unused _templates_: those are tree-shaken by the import graph. A custom
 build only trims the shipped CSS and JS, so do it when the ~35 KB gzipped of styles and ~40 KB of scripts the full

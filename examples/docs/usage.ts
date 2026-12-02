@@ -111,6 +111,11 @@ import { usage as sectionUsage } from "./usage/section.ts";
 import { usage as compareTableUsage } from "./usage/compare-table.ts";
 import { usage as logoCloudUsage } from "./usage/logo-cloud.ts";
 import { usage as chatUsage } from "./usage/chat.ts";
+import { usage as liveStatusUsage } from "./usage/live-status.ts";
+import { usage as liveFeedUsage } from "./usage/live-feed.ts";
+import { usage as presenceUsage } from "./usage/presence.ts";
+import { usage as loadingBarUsage } from "./usage/loading-bar.ts";
+import { usage as loadMoreUsage } from "./usage/load-more.ts";
 
 export type UsageExample = {
   title: string;
@@ -169,6 +174,11 @@ const splitUsage: Record<string, UsageExample[]>[] = [
   compareTableUsage,
   logoCloudUsage,
   chatUsage,
+  liveStatusUsage,
+  liveFeedUsage,
+  presenceUsage,
+  loadingBarUsage,
+  loadMoreUsage,
 ];
 
 type Invoice = { id: string; client: string; total: string };

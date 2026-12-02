@@ -27,7 +27,7 @@ const runtime: Expectation[] = [
   { needle: "redirectHeader", usedBy: "data-redirect-header" },
   // Events this library's scripts listen for.
   { needle: "'rapid:swapped'", usedBy: "every component script's re-init, busy.js, data-table.js" },
-  { needle: "'rapid:error'", usedBy: "busy.js, dropzone.js" },
+  { needle: "'rapid:error'", usedBy: "busy.js, dropzone.js, loading-bar.js, load-more.js" },
   { needle: "'rapid:progress'", usedBy: "dropzone.js upload rows" },
   // Form submission semantics.
   { needle: "new FormData(form, submitter)", usedBy: "DataTable bulk buttons (name=op)" },
@@ -43,6 +43,19 @@ const runtime: Expectation[] = [
   // Swap modes DataTable/Pagination/toasts rely on.
   { needle: "'outer'", usedBy: "data-swap=outer" },
   { needle: "'append'", usedBy: "toasts appended into #toast-region" },
+  // What loading-bar.js and load-more.js follow: a request names its target
+  // by bubbling from it, with the URL and method in the detail.
+  {
+    needle: "emit(target, 'rapid:request', { url, method })",
+    usedBy: "loading-bar.js (a request is in flight on this target), load-more.js (what stood around the element)",
+  },
+  // LoadMore: an outer swap sets the target's outerHTML to the whole reply,
+  // so a fragment of several elements (the next items, then the next LoadMore)
+  // replaces it. Where rapid:swapped then fires is asserted in test-app.ts.
+  { needle: "target.outerHTML = markup", usedBy: "LoadMore: the reply is several elements" },
+  // What load-more.js (auto) and live-feed.js (action) call.
+  { needle: "swap: (url, target, opts)", usedBy: "load-more.js auto loads, live-feed.js action fetches" },
+  { needle: "'prepend'", usedBy: "live-feed.js: a fetched item goes on top" },
 ];
 
 const history: Expectation[] = [
@@ -52,9 +65,18 @@ const history: Expectation[] = [
 ];
 
 const live: Expectation[] = [
-  { needle: "'rapid:push'", usedBy: "live notification recipes (docs/UI-Recipes.md §7)" },
-  { needle: "'rapid:live'", usedBy: "connection state indicators" },
+  { needle: "'rapid:push'", usedBy: "live-feed.js, presence.js, live notification recipes (docs/UI-Recipes.md §7)" },
+  { needle: "'rapid:live'", usedBy: "live-status.js" },
   { needle: "livePath", usedBy: "data-live-path on <body>" },
+  // LiveStatus: both states of the connection.
+  { needle: "{ connected: true }", usedBy: "live-status.js: back online" },
+  { needle: "{ connected: false }", usedBy: "live-status.js: lost (on every close, a failed retry included)" },
+  // LiveFeed and Presence: the push's shape, and the call that asks for a channel.
+  {
+    needle: "{ channel: frame.channel, data: frame.data }",
+    usedBy: "live-feed.js, presence.js: detail.channel picks the component, detail.data is the payload",
+  },
+  { needle: "connect(list)", usedBy: "shared/js/live.js: window.rapid.live.connect(channels)" },
 ];
 
 const missing: string[] = [];

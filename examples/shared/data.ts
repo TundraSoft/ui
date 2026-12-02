@@ -53,6 +53,12 @@ export type DemoRoutes = {
   preset: (name: string) => string;
   /** A stand-in analytics loader the consent banner runs after Accept (`consentSampleScript`). */
   consentLoader: string;
+  /** LoadMore: the next page of a sample list (`list` names it) — a swap gets its items, then the next LoadMore. */
+  more: (list: string, page: number) => string;
+  /** LiveFeed `action`: one feed item, for the `{n}` a push carries. */
+  feedItem: string;
+  /** A fragment that takes about a second — what the loading bar is for. */
+  slow: string;
 };
 
 /**
@@ -81,6 +87,9 @@ export const staticRoutes: DemoRoutes = {
   day: (iso) => `?day=${iso}`,
   preset: (name) => `?preset=${name}`,
   consentLoader: "consent-sample.js",
+  more: (list, page) => `?more=${list}&page=${page}`,
+  feedItem: "?feed-item={n}",
+  slow: "?slow",
 };
 
 /** Case-insensitive contains — what a server would do with `?q=`. */

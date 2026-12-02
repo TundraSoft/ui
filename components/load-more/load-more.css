@@ -1,0 +1,55 @@
+/*
+ * LoadMore: the last child of a list — a link styled as a button, a
+ * spinner the runtime's own `aria-busy` shows, and an error line
+ * load-more.js reveals. As a `<li>` it drops the marker; as a `<tr>` its
+ * one cell spans the table.
+ */
+.load-more {
+  --load-more-gap: var(--space-3);
+  --load-more-padding: var(--space-4);
+}
+
+.load-more--item {
+  list-style: none;
+}
+
+.load-more__cell {
+  padding: 0;
+}
+
+.load-more__inner {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: var(--load-more-gap);
+  min-width: 0;
+  padding-block: var(--load-more-padding);
+}
+
+.load-more__spinner {
+  display: none;
+}
+
+.load-more[aria-busy="true"] .load-more__spinner {
+  display: inline-block;
+}
+
+/* One request at a time: a second press while it loads does nothing. */
+.load-more[aria-busy="true"] .load-more__link {
+  pointer-events: none;
+}
+
+.load-more__error {
+  flex: 1 0 100%;
+  color: var(--color-danger);
+  font-size: var(--font-size-sm);
+  text-align: center;
+}
+
+/* busy.js veils the region a click is about to replace; here the spinner
+   already says so, and a shimmer over one button reads as a glitch. */
+.load-more[data-busy]::before,
+.load-more[data-busy]::after {
+  content: none;
+}

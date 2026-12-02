@@ -83,6 +83,7 @@ for await (const dir of readDir("components", { includeFiles: false })) {
   const { Tooltip } = await import("../../components/tooltip/tooltip.ts");
   const { Meter, Progress, ProgressRing, Spinner } = await import("../../components/progress/progress.ts");
   const { Switch } = await import("../../components/switch/switch.ts");
+  const { LiveStatus } = await import("../../components/live-status/live-status.ts");
   const { Icon } = await import("../../shared/icons.ts");
   const inlines = {
     Avatar: Avatar({ initials: "AB" }),
@@ -102,6 +103,8 @@ for await (const dir of readDir("components", { includeFiles: false })) {
     MeterField: Meter({ value: 1, label: "x", showValue: true }),
     Spinner: Spinner(),
     Switch: Switch({ label: "x" }),
+    LiveStatus: LiveStatus({ variant: "inline" }),
+    LiveStatusBar: LiveStatus(),
     Icon: Icon("x"),
   };
   for (const [name, markup] of Object.entries(inlines)) {
@@ -9438,6 +9441,1081 @@ async function editingBatch(group: string): Promise<void> {
 }
 
 // CATALOGUE_GROUPS=forms,data runs only those groups (a debugging aid; CI runs all).
+/**
+ * The realtime and loading components: LiveStatus and LoadingBar
+ * (feedback), LiveFeed and Presence (data), LoadMore (navigation). The
+ * static pages have no rAPId runtime and no live bridge, so every step
+ * dispatches the events those would (`rapid:live`, `rapid:push`,
+ * `rapid:request`, `rapid:swapped`, `rapid:error`) — through the cases'
+ * own `data-demo-event` buttons or directly — and the swaps go through the
+ * demo harness's stand-in (`[data-demo-runtime]`). The real runtime drives
+ * the same cases in test-app.ts.
+ */
+async function realtimeKit(group: string): Promise<void> {
+  type Opts = { width?: number; js?: boolean; reduced?: boolean; before?: () => void };
+  const open = async (name: string, opts: Opts = {}) => {
+    const p = await browser.newPage();
+    await p.emulateMediaFeatures([
+      { name: "prefers-color-scheme", value: "light" },
+      { name: "prefers-reduced-motion", value: opts.reduced ? "reduce" : "no-preference" },
+    ]);
+    await p.setViewport({ width: opts.width ?? 1280, height: 900 });
+    await p.setJavaScriptEnabled(opts.js !== false);
+    p.on("pageerror", (e) => fail(`${fileOf(name)} (realtime): pageerror: ${e}`));
+    // None of these components may open a socket: count every attempt.
+    await p.evaluateOnNewDocument(() => {
+      const g = globalThis as unknown as { __sockets: number; WebSocket: unknown };
+      g.__sockets = 0;
+      g.WebSocket = new Proxy(WebSocket, {
+        construct() {
+          g.__sockets++;
+          throw new Error("a component opened a WebSocket");
+        },
+      });
+    });
+    if (opts.before) await p.evaluateOnNewDocument(opts.before);
+    await p.goto(`file://${root}/${fileOf(name)}`, { waitUntil: "load", timeout: 30000 });
+    await pause(150);
+    // A control that is missing or still hidden is a finding, not a crash:
+    // the checks after it say what did not happen.
+    const missing = (what: string, selector: string) => (e: Error) => {
+      fail(`${fileOf(name)} (realtime): no ${what} on ${selector} (${e.message})`);
+    };
+    const click = p.click.bind(p);
+    p.click = (selector, options) => click(selector, options).catch(missing("click", selector));
+    const focus = p.focus.bind(p);
+    p.focus = (selector) => focus(selector).catch(missing("focus", selector));
+    return p;
+  };
+  /** Dispatch a CustomEvent as the runtime would: on document, or on one element. */
+  const send = (p: Page, name: string, detail: unknown, selector = "") =>
+    p.evaluate(
+      (name, detail, selector) => {
+        const target = selector ? document.querySelector(selector) : document;
+        target?.dispatchEvent(new CustomEvent(name, { bubbles: true, detail: JSON.parse(detail) }));
+      },
+      name,
+      JSON.stringify(detail),
+      selector,
+    );
+  const sockets = (p: Page) => p.evaluate(() => (globalThis as unknown as { __sockets: number }).__sockets);
+  const said = (p: Page) => p.evaluate(() => document.querySelector("[data-ui-announcer]")?.textContent ?? null);
+  const overflow = (p: Page) => p.evaluate(() => document.documentElement.scrollWidth - innerWidth);
+  /** Collect an event's details on `window.__seen[name]`. */
+  const record = (p: Page, name: string) =>
+    p.evaluate((name) => {
+      const g = globalThis as unknown as { __seen: Record<string, unknown[]> };
+      g.__seen ??= {};
+      g.__seen[name] = [];
+      document.addEventListener(name, (e) => {
+        const target = e.target as Element;
+        g.__seen[name]!.push({ id: target.id, ...((e as CustomEvent).detail ?? {}) });
+      });
+    }, name);
+  const seen = (p: Page, name: string) =>
+    p.evaluate(
+      (name) => (globalThis as unknown as { __seen: Record<string, Record<string, unknown>[]> }).__seen[name] ?? [],
+      name,
+    );
+
+  if (group === "feedback") {
+    /* ---------------------------------------------------- LiveStatus */
+    const status = (p: Page, id: string) =>
+      p.$eval(`#${id}`, (el) => {
+        const body = el.querySelector<HTMLElement>("[data-live-status-body]")!;
+        const box = el.getBoundingClientRect();
+        return {
+          state: el.getAttribute("data-state"),
+          text: body.textContent ?? "",
+          shown: !body.hidden && body.getBoundingClientRect().height > 0,
+          ground: getComputedStyle(body).backgroundColor,
+          role: el.getAttribute("role"),
+          live: el.getAttribute("aria-live"),
+          width: box.width,
+          height: box.height,
+          right: box.right,
+          closing: body.classList.contains("is-closing"),
+        };
+      });
+    {
+      const p = await open("live-status");
+      await record(p, "live-status:change");
+      const idle = await status(p, "cat-live-bar");
+      check(
+        !idle.shown && idle.state === null && idle.height === 0 && idle.role === "status" && idle.live === "polite",
+        `feedback: LiveStatus is not an empty polite status while idle (${JSON.stringify(idle)})`,
+      );
+      const idleInline = await status(p, "cat-live-inline");
+      check(
+        idleInline.width === 0 && !idleInline.shown,
+        `feedback: an idle inline LiveStatus takes room in its row (${JSON.stringify(idleInline)})`,
+      );
+
+      // Lost: delay 0 shows at once; the default 1500 ms delay shows nothing yet.
+      await p.click("#cat-live-bar-drop");
+      await pause(120);
+      const lost = await status(p, "cat-live-bar");
+      check(
+        lost.shown && lost.state === "lost" && lost.text === "Connection lost. Reconnecting…" &&
+          lost.ground !== "rgba(0, 0, 0, 0)" && lost.height > 0,
+        `feedback: LiveStatus does not show a lost connection (${JSON.stringify(lost)})`,
+      );
+      check(
+        !(await status(p, "cat-live-grace")).shown,
+        "feedback: LiveStatus shows inside its delay (a blip would flash it)",
+      );
+      const words = await status(p, "cat-live-words");
+      check(
+        words.text === "Live updates paused. Trying again…",
+        `feedback: LiveStatus ignores labels.lost (${words.text})`,
+      );
+      // The bridge says connected: false again on every failed retry: nothing changes.
+      await send(p, "rapid:live", { connected: false });
+      await send(p, "rapid:live", { connected: false });
+      await pause(80);
+      const changes = (await seen(p, "live-status:change")).filter((c) => c.id === "cat-live-bar");
+      check(
+        changes.length === 1 && changes[0]!.state === "lost",
+        `feedback: repeated rapid:live { connected: false } re-announce (${JSON.stringify(changes)})`,
+      );
+
+      // Back: "Back online" on a different ground, and the delayed one never showed.
+      await p.click("#cat-live-bar-back");
+      await pause(120);
+      const back = await status(p, "cat-live-bar");
+      check(
+        back.shown && back.state === "restored" && back.text === "Back online" && back.ground !== lost.ground,
+        `feedback: LiveStatus does not say the connection is back (${JSON.stringify(back)})`,
+      );
+      await pause(1600);
+      check(
+        !(await status(p, "cat-live-grace")).shown,
+        "feedback: a connection that came back inside the delay still showed LiveStatus",
+      );
+      await pause(400);
+      const gone = await status(p, "cat-live-bar");
+      check(
+        !gone.shown && gone.state === null && gone.height === 0 && gone.text === "" && !gone.closing,
+        `feedback: LiveStatus does not leave after "Back online" (${JSON.stringify(gone)})`,
+      );
+      const states = (await seen(p, "live-status:change")).filter((c) => c.id === "cat-live-bar").map((c) => c.state);
+      check(
+        states.join() === "lost,restored,idle",
+        `feedback: live-status:change states are ${states.join()}, expected lost,restored,idle`,
+      );
+
+      // Down for longer than the default delay: it shows.
+      await p.click("#cat-live-grace-drop");
+      await pause(1750);
+      const late = await status(p, "cat-live-grace");
+      check(late.shown && late.state === "lost", `feedback: LiveStatus never shows after its delay (${late.state})`);
+      await p.click("#cat-live-grace-back");
+      await pause(120);
+
+      // The browser's own offline / online, with no rAPId involved.
+      await p.click("#cat-live-net-off");
+      await pause(120);
+      const off = await status(p, "cat-live-net");
+      check(
+        off.shown && off.state === "offline" && off.text === "You are offline.",
+        `feedback: LiveStatus ignores the browser's offline event (${JSON.stringify(off)})`,
+      );
+      await p.click("#cat-live-net-on");
+      await pause(120);
+      check(
+        (await status(p, "cat-live-net")).state === "restored",
+        "feedback: LiveStatus ignores the browser's online event",
+      );
+      check((await sockets(p)) === 0, "feedback: LiveStatus opened a WebSocket");
+      await p.close();
+    }
+    {
+      // 375px: the inline message fits its row and the page.
+      const p = await open("live-status", { width: 375 });
+      await send(p, "rapid:live", { connected: false });
+      await pause(150);
+      const inline = await status(p, "cat-live-inline");
+      check(
+        inline.shown && inline.right <= 375 && (await overflow(p)) <= 0,
+        `feedback: LiveStatus overflows at 375px (${JSON.stringify(inline)}, page +${await overflow(p)}px)`,
+      );
+      await p.close();
+    }
+    {
+      // Reduced motion: it still shows and still leaves (no exit animation to wait on).
+      const p = await open("live-status", { reduced: true });
+      await send(p, "rapid:live", { connected: false });
+      await pause(100);
+      await send(p, "rapid:live", { connected: true });
+      await pause(1750);
+      const gone = await status(p, "cat-live-bar");
+      check(
+        !gone.shown && gone.state === null,
+        `feedback: LiveStatus is stuck under reduced motion (${JSON.stringify(gone)})`,
+      );
+      await p.close();
+    }
+    {
+      const p = await open("live-status", { js: false });
+      const plain = await status(p, "cat-live-bar");
+      check(
+        !plain.shown && plain.height === 0,
+        `feedback: LiveStatus shows something without script (${JSON.stringify(plain)})`,
+      );
+      await p.close();
+    }
+
+    /* ---------------------------------------------------- LoadingBar */
+    const bar = (p: Page) =>
+      p.$eval("#cat-lb", (el) => {
+        const fill = el.querySelector<HTMLElement>(".loading-bar__fill")!;
+        const box = el.getBoundingClientRect();
+        const matrix = getComputedStyle(fill).transform;
+        return {
+          hidden: (el as HTMLElement).hidden,
+          display: getComputedStyle(el).display,
+          position: getComputedStyle(el).position,
+          top: box.top,
+          width: box.width,
+          height: box.height,
+          progress: Number((el as HTMLElement).style.getPropertyValue("--loading-bar-progress") || "0"),
+          scale: matrix.startsWith("matrix(") ? Number(matrix.slice(7).split(",")[0]) : 1,
+          origin: getComputedStyle(fill).transformOrigin,
+          role: el.getAttribute("role"),
+          name: el.getAttribute("aria-label"),
+          closing: el.classList.contains("is-closing"),
+        };
+      });
+    const req = { url: "/x", method: "GET" };
+    const done = { ...req, status: 200, swap: "replace" };
+    {
+      const p = await open("loading-bar");
+      await record(p, "loading-bar:start");
+      await record(p, "loading-bar:done");
+      const idle = await bar(p);
+      check(
+        idle.hidden && idle.display === "none" && idle.role === "progressbar" && idle.name === "Loading",
+        `feedback: LoadingBar is not a hidden, named progressbar while idle (${JSON.stringify(idle)})`,
+      );
+
+      // A swap quicker than the delay shows nothing. (Both events from one
+      // page task: a busy machine must not stretch the gap past the delay.)
+      await p.evaluate(() => {
+        const region = document.querySelector("#cat-lb-a")!;
+        const detail = { url: "/x", method: "GET" };
+        region.dispatchEvent(new CustomEvent("rapid:request", { bubbles: true, detail }));
+        setTimeout(() => {
+          const landed = { ...detail, status: 200, swap: "replace" };
+          region.dispatchEvent(new CustomEvent("rapid:swapped", { bubbles: true, detail: landed }));
+        }, 40);
+      });
+      await pause(350);
+      check(
+        (await bar(p)).hidden && (await seen(p, "loading-bar:start")).length === 0,
+        "feedback: LoadingBar flashes for a swap quicker than its delay",
+      );
+
+      // A slow one: fixed to the top edge, full width, creeping but never past 90%.
+      await p.click("#cat-lb-a-start");
+      await pause(320);
+      const first = await bar(p);
+      check(
+        !first.hidden && first.position === "fixed" && first.top === 0 && first.width === 1280 &&
+          first.height > 0 && first.height <= 4 && first.progress > 0 && first.progress < 0.9,
+        `feedback: LoadingBar does not show for a request in flight (${JSON.stringify(first)})`,
+      );
+      await pause(900);
+      const later = await bar(p);
+      check(
+        later.progress > first.progress && later.progress <= 0.9 && Math.abs(later.scale - later.progress) < 0.15,
+        `feedback: LoadingBar does not creep (${first.progress} → ${later.progress}, drawn at ${later.scale})`,
+      );
+
+      // Two in flight: it stays until the last settles, and an error settles one.
+      await p.click("#cat-lb-b-start");
+      await p.click("#cat-lb-a-end");
+      await pause(150);
+      check(!(await bar(p)).hidden, "feedback: LoadingBar hides while a second request is still in flight");
+      await p.click("#cat-lb-b-fail");
+      await pause(60);
+      check(
+        (await bar(p)).progress === 1,
+        "feedback: LoadingBar does not run to the end when the last request settles",
+      );
+      await pause(900);
+      const after = await bar(p);
+      check(after.hidden && !after.closing, `feedback: LoadingBar does not hide when done (${JSON.stringify(after)})`);
+      const starts = (await seen(p, "loading-bar:start")).length;
+      const dones = (await seen(p, "loading-bar:done")).length;
+      check(
+        starts === 1 && dones === 1,
+        `feedback: loading-bar:start/done fired ${starts}/${dones} times, expected 1/1`,
+      );
+
+      // A newer request on the same target supersedes the first, which ends
+      // with no event: one swap must still settle the bar.
+      await send(p, "rapid:request", req, "#cat-lb-a");
+      await send(p, "rapid:request", { url: "/y", method: "GET" }, "#cat-lb-a");
+      await pause(300);
+      await send(p, "rapid:swapped", { ...done, url: "/y" }, "#cat-lb-a");
+      await pause(900);
+      check(
+        (await bar(p)).hidden,
+        "feedback: LoadingBar is stuck after a superseded request (no event ends the first)",
+      );
+
+      // An outer swap: the event fires on the replacement, the target is gone.
+      await p.evaluate(() => {
+        const target = document.createElement("div");
+        target.id = "cat-lb-outer";
+        document.body.append(target);
+        target.dispatchEvent(new CustomEvent("rapid:request", { bubbles: true, detail: { url: "/z", method: "GET" } }));
+      });
+      await pause(300);
+      check(!(await bar(p)).hidden, "feedback: LoadingBar ignores a request on a new element");
+      await p.evaluate(() => {
+        const next = document.createElement("div");
+        document.getElementById("cat-lb-outer")!.replaceWith(next);
+        const detail = { url: "/z", method: "GET", status: 200, swap: "outer" };
+        next.dispatchEvent(new CustomEvent("rapid:swapped", { bubbles: true, detail }));
+        next.remove();
+      });
+      await pause(900);
+      check(
+        (await bar(p)).hidden,
+        "feedback: LoadingBar is stuck after an outer swap (the event fires on the replacement)",
+      );
+
+      // A background fetch inside [data-loading-bar-ignore] is not counted.
+      await p.evaluate(() => {
+        const quiet = document.createElement("div");
+        quiet.setAttribute("data-loading-bar-ignore", "");
+        quiet.id = "cat-lb-quiet";
+        document.body.append(quiet);
+        quiet.dispatchEvent(new CustomEvent("rapid:request", { bubbles: true, detail: { url: "/q", method: "GET" } }));
+      });
+      await pause(350);
+      check((await bar(p)).hidden, "feedback: LoadingBar shows for a request inside [data-loading-bar-ignore]");
+
+      // The case's own button, through the stand-in runtime: request → fragment → done.
+      await p.click("#cat-lb-slow");
+      await pause(500);
+      check(!(await bar(p)).hidden, "feedback: LoadingBar does not show during the slow swap");
+      await p.waitForFunction(() => !!document.querySelector("#cat-lb-out .cat-lb-done"), { timeout: 4000 })
+        .catch(() => fail("feedback: the slow fragment never landed"));
+      await pause(900);
+      check((await bar(p)).hidden, "feedback: LoadingBar stays after the slow swap landed");
+
+      // Right-to-left: the fill grows from the right edge.
+      const ltr = first.origin;
+      await p.evaluate(() => {
+        document.documentElement.dir = "rtl";
+      });
+      await send(p, "rapid:request", req, "#cat-lb-a");
+      await pause(300);
+      const rtl = (await bar(p)).origin;
+      check(
+        ltr.startsWith("0px") && rtl.startsWith("1280px"),
+        `feedback: LoadingBar fills from the same edge in RTL (${ltr} / ${rtl})`,
+      );
+      await p.close();
+    }
+    {
+      // Reduced motion: a full bar that shows and hides, no creep.
+      const p = await open("loading-bar", { reduced: true });
+      await send(p, "rapid:request", req, "#cat-lb-a");
+      await pause(260);
+      const shown = await bar(p);
+      await pause(500);
+      const still = await bar(p);
+      check(
+        !shown.hidden && shown.progress === 1 && still.progress === 1,
+        `feedback: LoadingBar creeps under reduced motion (${shown.progress} → ${still.progress})`,
+      );
+      await send(p, "rapid:swapped", done, "#cat-lb-a");
+      await pause(80);
+      check((await bar(p)).hidden, "feedback: LoadingBar lingers under reduced motion");
+      await p.close();
+    }
+    {
+      const p = await open("loading-bar", { js: false });
+      check((await bar(p)).display === "none", "feedback: LoadingBar is visible without script");
+      await p.close();
+    }
+  }
+
+  if (group === "data") {
+    /* ------------------------------------------------------ LiveFeed */
+    const feed = (p: Page, id: string) =>
+      p.$eval(`#${id}`, (el) => {
+        const list = el.querySelector<HTMLElement>("[data-live-feed-list]")!;
+        const button = el.querySelector<HTMLElement>("[data-live-feed-show]")!;
+        const box = button.getBoundingClientRect();
+        return {
+          count: list.children.length,
+          titles: [...list.children].map((item) => item.querySelector(".live-feed__title")?.textContent ?? ""),
+          role: list.getAttribute("role"),
+          name: list.getAttribute("aria-label"),
+          button: !button.hidden && getComputedStyle(button).display !== "none",
+          buttonText: button.textContent ?? "",
+          buttonTop: box.top,
+          buttonBottom: box.bottom,
+          listTop: list.getBoundingClientRect().top,
+          firstFocused: document.activeElement === list.firstElementChild,
+          firstTop: list.firstElementChild?.getBoundingClientRect().top ?? -1,
+        };
+      });
+    const pushTo = (p: Page, channel: string, data: unknown) => send(p, "rapid:push", { channel, data });
+    {
+      const p = await open("live-feed");
+      await record(p, "live-feed:add");
+      const start = await feed(p, "cat-feed-auto");
+      check(
+        start.count === 3 && start.role === "log" && start.name === "Deploys" && !start.button,
+        `data: LiveFeed does not render its list as a named log (${JSON.stringify(start)})`,
+      );
+      // An item is also a fragment on its own (what an action route answers with).
+      const lone = await p.$eval(".cat-narrow > .live-feed__item", (el) => getComputedStyle(el).columnGap);
+      check(parseFloat(lone) > 0, `data: a LiveFeedItem outside a feed has no gap between its parts (${lone})`);
+
+      // auto, at the top of the list: a push lands on top, filled as text.
+      await p.click("#cat-feed-auto-push");
+      await pause(80);
+      const one = await feed(p, "cat-feed-auto");
+      const filled = await p.$eval("#cat-feed-auto-list", (list) => {
+        const item = list.firstElementChild!;
+        return {
+          href: item.querySelector(".live-feed__title a")?.getAttribute("href"),
+          text: item.querySelector(".live-feed__text")?.textContent,
+          time: item.querySelector("time")?.textContent,
+          datetime: item.querySelector("time")?.getAttribute("datetime"),
+          isNew: item.hasAttribute("data-live-feed-new"),
+        };
+      });
+      check(
+        one.count === 4 && one.titles[0] === "Deploy #101 finished" && !one.button &&
+          filled.href === "https://example.com/deploys/101" && filled.text === "pushed over the channel" &&
+          filled.time === "just now" && filled.datetime === "2026-10-01T10:00:01Z" && filled.isNew,
+        `data: LiveFeed does not put a push on top, filled from its data (${JSON.stringify({ one, filled })})`,
+      );
+      check(
+        (await feed(p, "cat-feed-manual")).count === 2,
+        "data: a LiveFeed took a push for another channel",
+      );
+
+      // max 6: the oldest leave.
+      for (let i = 0; i < 4; i++) await p.click("#cat-feed-auto-push");
+      await pause(80);
+      const capped = await feed(p, "cat-feed-auto");
+      check(
+        capped.count === 6 && capped.titles[0] === "Deploy #105 finished" &&
+          !capped.titles.includes("Deploy #1 finished"),
+        `data: LiveFeed max does not drop the oldest (${JSON.stringify(capped.titles)})`,
+      );
+      const adds = (await seen(p, "live-feed:add")).filter((e) => e.id === "cat-feed-auto");
+      check(
+        adds.length === 5 && adds.every((e) => e.count === 1),
+        `data: live-feed:add fired ${adds.length} times, expected 5`,
+      );
+
+      // auto, scrolled past the top of the list: the push waits behind a
+      // button that stays in view, and the list does not move.
+      await p.$eval("#cat-feed-auto-list", (list) => {
+        scrollTo({ top: scrollY + list.getBoundingClientRect().top + 150, behavior: "instant" });
+      });
+      // (Dispatched, not clicked: a click would scroll the page back up to the button.)
+      await pushTo(p, "cat-feed-auto", { title: "Deploy #106 finished", text: "while you were reading", time: "now" });
+      await pause(120);
+      const away = await feed(p, "cat-feed-auto");
+      check(
+        away.count === 6 && away.titles[0] === "Deploy #105 finished" && away.button &&
+          away.buttonText === "Show 1 new" && away.buttonTop >= 0 && away.buttonBottom <= 900,
+        `data: LiveFeed inserts under a reader who scrolled away, or hides its button (${JSON.stringify(away)})`,
+      );
+      check(
+        (await said(p)) === "New items waiting: 1",
+        `data: LiveFeed does not announce waiting items (${await said(p)})`,
+      );
+      await p.click("#cat-feed-auto-new");
+      await pause(700);
+      const shown = await feed(p, "cat-feed-auto");
+      check(
+        shown.titles[0] === "Deploy #106 finished" && shown.count === 6 && !shown.button && shown.firstFocused &&
+          shown.firstTop >= 0,
+        `data: "Show N new" does not reveal, focus and scroll to the first item (${JSON.stringify(shown)})`,
+      );
+
+      // manual: every push waits; the button counts them and sits at the list's top edge.
+      await p.$eval("#cat-feed-manual", (el) => el.scrollIntoView({ block: "center", behavior: "instant" }));
+      await p.click("#cat-feed-manual-push");
+      await p.click("#cat-feed-manual-push");
+      await pause(120);
+      const waiting = await feed(p, "cat-feed-manual");
+      check(
+        waiting.count === 2 && waiting.button && waiting.buttonText === "Show 2 new" &&
+          Math.abs(waiting.buttonTop - waiting.listTop) < 40,
+        `data: LiveFeed manual mode does not hold pushes behind its button (${JSON.stringify(waiting)})`,
+      );
+      await p.focus("#cat-feed-manual-new");
+      await p.keyboard.press("Enter");
+      await pause(350);
+      const revealed = await feed(p, "cat-feed-manual");
+      check(
+        revealed.count === 4 && revealed.titles[0] === "Deploy #102 finished" && !revealed.button &&
+          revealed.firstFocused,
+        `data: LiveFeed manual reveal loses the items or the focus (${JSON.stringify(revealed)})`,
+      );
+
+      // append, in its own scroll box: at the top the end is out of view, so lines wait.
+      await p.$eval("#cat-feed-log", (el) => el.scrollIntoView({ block: "center", behavior: "instant" }));
+      const box = await p.$eval("#cat-feed-log-list", (list) => ({
+        scrolls: list.scrollHeight > list.clientHeight,
+        overflow: getComputedStyle(list).overflowY,
+        tabindex: list.getAttribute("tabindex"),
+      }));
+      check(
+        box.scrolls && box.overflow === "auto" && box.tabindex === "0",
+        `data: LiveFeed scroll is not a focusable scroll box (${JSON.stringify(box)})`,
+      );
+      await p.click("#cat-feed-log-push");
+      await pause(120);
+      const held = await feed(p, "cat-feed-log");
+      check(held.count === 6 && held.button, `data: LiveFeed append inserts out of view (${JSON.stringify(held)})`);
+      await p.click("#cat-feed-log-new");
+      await pause(500);
+      await p.$eval("#cat-feed-log-list", (list) => list.scrollTo({ top: list.scrollHeight, behavior: "instant" }));
+      await p.click("#cat-feed-log-push");
+      await p.click("#cat-feed-log-push");
+      await pause(120);
+      const log = await feed(p, "cat-feed-log");
+      check(
+        log.count === 8 && log.titles[7] === "Deploy #103 finished" && log.titles[0] === "Step #2 finished" &&
+          !log.button,
+        `data: LiveFeed append does not add at the end and drop from the start (${JSON.stringify(log.titles)})`,
+      );
+
+      // action: one fetch per push, in order, although a newer request on
+      // the same target aborts the one in flight.
+      await p.$eval("#cat-feed-action", (el) => el.scrollIntoView({ block: "center", behavior: "instant" }));
+      for (let i = 0; i < 3; i++) await p.click("#cat-feed-action-push");
+      await p.waitForFunction(() => document.querySelectorAll("#cat-feed-action-list > *").length === 4, {
+        timeout: 4000,
+      })
+        .catch(() => {});
+      const fetched = await feed(p, "cat-feed-action");
+      check(
+        fetched.titles.join("|") === "Build 3 passed|Build 2 passed|Build 1 passed|Build #1 finished",
+        `data: LiveFeed action loses or reorders pushes that arrive together (${JSON.stringify(fetched.titles)})`,
+      );
+
+      // empty slot.
+      const emptyShown = () =>
+        p.$eval("#cat-feed-empty [data-live-feed-empty]", (el) => !(el as HTMLElement).hidden && el.clientHeight > 0);
+      check(await emptyShown(), "data: LiveFeed does not show its empty state");
+      await p.click("#cat-feed-empty-push");
+      await pause(80);
+      check(!(await emptyShown()), "data: LiveFeed keeps its empty state beside the first item");
+
+      // A push carrying markup and a javascript: link is text, and no link.
+      await p.click("#cat-feed-safe-bad");
+      await p.click("#cat-feed-safe-good");
+      await pause(80);
+      check(
+        (await feed(p, "cat-feed-safe")).buttonText === "2 new comments",
+        "data: LiveFeed ignores labels.show",
+      );
+      await p.click("#cat-feed-safe-new");
+      await pause(350);
+      const safe = await p.$eval("#cat-feed-safe-list", (list) => ({
+        injected: list.querySelectorAll("img, script, b").length,
+        pwned: document.body.dataset.pwned ?? null,
+        who: [...list.querySelectorAll("[data-field=who]")].map((el) => el.textContent),
+        hrefs: [...list.querySelectorAll("a")].map((a) => a.getAttribute("href")),
+        times: [...list.querySelectorAll("time")].map((t) => t.getAttribute("datetime")),
+      }));
+      check(
+        safe.injected === 0 && safe.pwned === null && safe.who.length === 2 &&
+          safe.who.some((text) => text?.startsWith("<img src=x onerror=")) &&
+          safe.hrefs.filter(Boolean).join() === "https://example.com/c/1" && safe.hrefs.includes(null) &&
+          safe.times.includes("2026-10-01T10:00:00Z"),
+        `data: LiveFeed lets push data in as markup or as a javascript: link (${JSON.stringify(safe)})`,
+      );
+
+      // live-feed:push is cancelable: an app can refuse an item.
+      await p.evaluate(() => {
+        document.addEventListener("live-feed:push", (e) => {
+          const data = (e as CustomEvent).detail.data as { title?: string };
+          if (data.title === "refuse me") e.preventDefault();
+        });
+      });
+      const before = (await feed(p, "cat-feed-empty")).count;
+      await pushTo(p, "cat-feed-empty", { title: "refuse me" });
+      await pushTo(p, "cat-feed-empty", "not an object");
+      await pause(80);
+      const afterPush = await feed(p, "cat-feed-empty");
+      check(
+        afterPush.count === before + 1 && afterPush.titles[0] === "",
+        `data: LiveFeed ignores a cancelled live-feed:push, or breaks on odd data (${JSON.stringify(afterPush)})`,
+      );
+      check((await sockets(p)) === 0, "data: LiveFeed opened a WebSocket");
+      await p.close();
+    }
+    {
+      // The channel is asked for through rAPId's live bridge when it is loaded.
+      const p = await open("live-feed", {
+        before: () => {
+          const g = globalThis as unknown as { __channels: string[]; rapid: unknown };
+          g.__channels = [];
+          g.rapid = { live: { connect: (list: string[] | string) => g.__channels.push(...[list].flat()) } };
+        },
+      });
+      const asked = await p.evaluate(() => (globalThis as unknown as { __channels: string[] }).__channels);
+      check(
+        asked.includes("cat-feed-auto") && asked.includes("cat-feed-manual"),
+        `data: LiveFeed never calls rapid.live.connect(channel) (${JSON.stringify(asked)})`,
+      );
+      await p.close();
+    }
+    {
+      // 375px: a long pushed title wraps inside the feed.
+      const p = await open("live-feed", { width: 375 });
+      await pushTo(p, "cat-feed-auto", {
+        title: "A_very_long_identifier_with_no_spaces_at_all_".repeat(4),
+        text: "and a second line that is long enough to wrap onto more than one line on a phone",
+        time: "just now",
+      });
+      await pause(150);
+      check((await overflow(p)) <= 0, `data: LiveFeed overflows at 375px by ${await overflow(p)}px`);
+      await p.close();
+    }
+    {
+      const p = await open("live-feed", { js: false });
+      const plain = await feed(p, "cat-feed-auto");
+      check(
+        plain.count === 3 && plain.role === "log" && !plain.button,
+        `data: LiveFeed without script is not the list the server rendered (${JSON.stringify(plain)})`,
+      );
+      await p.close();
+    }
+
+    /* ------------------------------------------------------ Presence */
+    const who = (p: Page, id: string) =>
+      p.$eval(`#${id}`, (el) => {
+        const stack = el.querySelector<HTMLElement>("[data-presence-stack]")!;
+        const people = [...stack.querySelectorAll<HTMLElement>("[data-presence-user]:not([data-presence-leaving])")];
+        const more = stack.querySelector<HTMLElement>("[data-presence-more]")!;
+        const none = el.querySelector<HTMLElement>("[data-presence-none]")!;
+        const visible = (node: HTMLElement) => !node.hidden && node.getBoundingClientRect().width > 0;
+        return {
+          ids: people.map((node) => node.getAttribute("data-presence-user")),
+          shown: people.filter(visible).map((node) => node.getAttribute("title")),
+          more: visible(more) ? more.querySelector("[data-presence-more-count]")?.textContent ?? "" : null,
+          moreLabel: more.querySelector("[data-presence-more-label]")?.textContent ?? "",
+          summary: el.querySelector("[data-presence-count]")?.textContent ?? "",
+          none: visible(none) ? none.textContent : null,
+          stack: visible(stack),
+          role: el.getAttribute("role"),
+          labelledBy: el.getAttribute("aria-labelledby"),
+          listRole: stack.getAttribute("role"),
+        };
+      });
+    {
+      const p = await open("presence");
+      await record(p, "presence:change");
+      const start = await who(p, "cat-presence-main");
+      check(
+        start.ids.join() === "ada,grace,alan,linus" && start.shown.length === 3 && start.more === "+1" &&
+          start.moreLabel === "and 1 more: Linus Torvalds" && start.summary === "4 people here" &&
+          start.role === "group" && start.labelledBy === "cat-presence-main-count" && start.listRole === "list",
+        `data: Presence does not render its people, +N and summary (${JSON.stringify(start)})`,
+      );
+
+      await p.click("#cat-presence-main-join");
+      await pause(150);
+      const joined = await who(p, "cat-presence-main");
+      check(
+        joined.ids.length === 5 && joined.ids[4] === "guest-1" && joined.more === "+2" &&
+          joined.moreLabel === "and 2 more: Linus Torvalds, Guest 1" && joined.summary === "5 people here",
+        `data: Presence does not add someone a push brings (${JSON.stringify(joined)})`,
+      );
+      check((await said(p)) === "Guest 1 joined", `data: Presence does not announce a join (${await said(p)})`);
+
+      await p.click("#cat-presence-main-leave");
+      await pause(400);
+      const left = await who(p, "cat-presence-main");
+      check(
+        left.ids.join() === "grace,alan,linus,guest-1" &&
+          left.shown.join() === "Grace Hopper,Alan Turing,Linus Torvalds" &&
+          left.more === "+1" && left.summary === "4 people here",
+        `data: Presence does not remove someone who left and promote the next (${JSON.stringify(left)})`,
+      );
+      check((await said(p)) === "Ada Lovelace left", `data: Presence does not announce a leave (${await said(p)})`);
+
+      // A second join with the same id updates; nobody is added.
+      await send(p, "rapid:push", {
+        channel: "cat-presence-main",
+        data: { join: { id: "grace", name: "Grace B. Hopper" } },
+      });
+      await pause(100);
+      const renamed = await who(p, "cat-presence-main");
+      check(
+        renamed.ids.length === 4 && renamed.shown[0] === "Grace B. Hopper",
+        `data: Presence adds a second avatar for an id already here (${JSON.stringify(renamed)})`,
+      );
+
+      await p.click("#cat-presence-main-set");
+      await pause(400);
+      const set = await who(p, "cat-presence-main");
+      check(
+        set.ids.join() === "grace,kat" && set.more === null && set.summary === "2 people here" &&
+          set.shown.join() === "Grace Hopper,Katherine Johnson",
+        `data: Presence does not take a whole list (${JSON.stringify(set)})`,
+      );
+
+      await p.click("#cat-presence-main-clear");
+      await pause(400);
+      const nobody = await who(p, "cat-presence-main");
+      check(
+        nobody.ids.length === 0 && !nobody.stack && nobody.none === "Nobody else is here" &&
+          nobody.summary === "Nobody else is here",
+        `data: Presence with nobody left does not say so (${JSON.stringify(nobody)})`,
+      );
+      await p.click("#cat-presence-main-join");
+      await pause(150);
+      const alone = await who(p, "cat-presence-main");
+      check(
+        alone.ids.length === 1 && alone.stack && alone.none === null && alone.summary === "1 person here",
+        `data: Presence does not come back from empty (${JSON.stringify(alone)})`,
+      );
+      // Anything else on the channel, and malformed people, are ignored.
+      await send(p, "rapid:push", { channel: "cat-presence-main", data: { typing: "ada" } });
+      await send(p, "rapid:push", { channel: "cat-presence-main", data: { join: { name: "No id" } } });
+      await send(p, "rapid:push", { channel: "cat-presence-main", data: { leave: "nobody" } });
+      await pause(80);
+      check(
+        (await who(p, "cat-presence-main")).ids.length === 1,
+        "data: Presence reacts to a payload outside its contract",
+      );
+      const events = (await seen(p, "presence:change")).filter((e) => e.id === "cat-presence-main");
+      check(
+        events.length === 6 && events[events.length - 1]!.count === 1,
+        `data: presence:change fired ${events.length} times, expected 6 (${JSON.stringify(events)})`,
+      );
+
+      // A picture is used only from an http(s) URL; a name is text.
+      await p.click("#cat-presence-pic-pic");
+      await p.click("#cat-presence-pic-bad");
+      await pause(150);
+      const pics = await p.$eval("#cat-presence-pic [data-presence-stack]", (stack) => {
+        const node = (prefix: string) =>
+          [...stack.querySelectorAll("[data-presence-user]")].find((el) =>
+            el.getAttribute("data-presence-user")!.startsWith(prefix)
+          )!;
+        const good = node("pic-");
+        const bad = node("bad-");
+        return {
+          src: good.querySelector("img")?.getAttribute("src"),
+          alt: good.querySelector("img")?.getAttribute("alt"),
+          badImg: bad.querySelectorAll("img, b").length,
+          badTitle: bad.getAttribute("title"),
+          badText: bad.querySelector(".sr-only")?.textContent,
+        };
+      });
+      check(
+        pics.src === "https://picsum.photos/seed/11/96/96" && pics.alt === "Margaret Hamilton" && pics.badImg === 0 &&
+          pics.badTitle === "<b>Mallory</b>" && pics.badText === "<b>Mallory</b>",
+        `data: Presence takes a javascript: picture, or a name as markup (${JSON.stringify(pics)})`,
+      );
+
+      // announce: false stays silent; its labels are the app's.
+      const quietBefore = await who(p, "cat-presence-quiet");
+      await p.click("#cat-presence-quiet-join");
+      await pause(150);
+      const quiet = await who(p, "cat-presence-quiet");
+      check(
+        quietBefore.summary === "3 editors" && quiet.summary === "4 editors" &&
+          quiet.moreLabel.startsWith("plus 2: ") &&
+          (await said(p)) !== "Editor 1 joined",
+        `data: Presence announce: false still announces, or ignores labels (${JSON.stringify(quiet)}, "${await said(
+          p,
+        )}")`,
+      );
+
+      // Right-to-left: the overlap is on the other side and "+1" stays "+1".
+      const rtl = await p.$eval("#cat-presence-rtl [data-presence-stack]", (stack) => {
+        const second = stack.children[1] as HTMLElement;
+        const style = getComputedStyle(second);
+        const count = stack.querySelector<HTMLElement>("[data-presence-more-count]")!;
+        return {
+          left: style.marginLeft,
+          right: style.marginRight,
+          firstRight: stack.children[0]!.getBoundingClientRect().right,
+          secondRight: second.getBoundingClientRect().right,
+          direction: getComputedStyle(count).direction,
+        };
+      });
+      check(
+        rtl.left === "0px" && parseFloat(rtl.right) < 0 && rtl.secondRight < rtl.firstRight && rtl.direction === "ltr",
+        `data: Presence does not mirror its stack in RTL (${JSON.stringify(rtl)})`,
+      );
+      check((await sockets(p)) === 0, "data: Presence opened a WebSocket");
+      await p.close();
+    }
+    {
+      const p = await open("presence", { width: 375 });
+      for (let i = 0; i < 6; i++) await p.click("#cat-presence-main-join");
+      await pause(200);
+      const many = await who(p, "cat-presence-main");
+      check(
+        many.shown.length === 3 && many.more === "+7" && (await overflow(p)) <= 0,
+        `data: Presence grows past its max or the page at 375px (${JSON.stringify(many)}, +${await overflow(p)}px)`,
+      );
+      await p.close();
+    }
+    {
+      const p = await open("presence", { js: false });
+      const plain = await who(p, "cat-presence-main");
+      const empty = await who(p, "cat-presence-empty");
+      check(
+        plain.shown.length === 3 && plain.more === "+1" && plain.summary === "4 people here" &&
+          empty.none === "Nobody else is here" && !empty.stack,
+        `data: Presence without script is not what the server rendered (${JSON.stringify({ plain, empty })})`,
+      );
+      await p.close();
+    }
+  }
+
+  if (group === "navigation") {
+    /* ------------------------------------------------------ LoadMore */
+    const list = (p: Page, name: string) =>
+      p.evaluate((name) => {
+        const box = document.getElementById(`cat-more-${name}-list`)!;
+        const more = document.getElementById(`cat-more-${name}`);
+        const link = more?.querySelector<HTMLAnchorElement>("[data-load-more-link]") ?? null;
+        const spinner = more?.querySelector<HTMLElement>(".load-more__spinner") ?? null;
+        const error = more?.querySelector<HTMLElement>("[data-load-more-error]") ?? null;
+        const active = document.activeElement;
+        return {
+          items: box.querySelectorAll("[data-more-item]").length,
+          more: !!more,
+          tag: more?.tagName ?? null,
+          parent: more?.parentElement?.tagName ?? null,
+          href: link?.getAttribute("href") ?? null,
+          action: link?.getAttribute("data-action") ?? null,
+          target: link?.getAttribute("data-target") ?? null,
+          swap: link?.getAttribute("data-swap") ?? null,
+          text: link?.textContent ?? null,
+          linkHeight: link?.getBoundingClientRect().height ?? 0,
+          busy: more?.getAttribute("aria-busy") ?? null,
+          spinner: spinner ? getComputedStyle(spinner).display !== "none" : false,
+          veil: more ? getComputedStyle(more, "::after").content : "",
+          error: error && !error.hidden ? error.textContent : null,
+          focus: active?.getAttribute("data-more-item") ??
+            (active === document.body ? "body" : active?.tagName ?? null),
+        };
+      }, name);
+    {
+      const p = await open("load-more");
+      await record(p, "load-more:loaded");
+      const start = await list(p, "click");
+      check(
+        start.items === 3 && start.tag === "DIV" && start.href === "?more=click&page=2" &&
+          start.action === start.href && start.target === "#cat-more-click" && start.swap === "outer" &&
+          !start.spinner && start.error === null && start.linkHeight >= 24,
+        `navigation: LoadMore is not a link to the next page that swaps itself (${JSON.stringify(start)})`,
+      );
+
+      // From the keyboard: busy with a spinner, then three more in its place,
+      // focus on the first of them, the load announced.
+      // (The in-flight state is read in the page, as the request starts: a
+      // sample taken from here could land after a quick reply on a busy machine.)
+      await p.evaluate(() => {
+        document.addEventListener("rapid:request", (e) => {
+          const more = e.target as HTMLElement;
+          (globalThis as unknown as { __flying: unknown }).__flying = {
+            busy: more.getAttribute("aria-busy"),
+            spinner: getComputedStyle(more.querySelector(".load-more__spinner")!).display !== "none",
+            veil: getComputedStyle(more, "::after").content,
+            clicks: getComputedStyle(more.querySelector("[data-load-more-link]")!).pointerEvents,
+          };
+        }, { once: true });
+      });
+      await p.focus("#cat-more-click [data-load-more-link]");
+      await p.keyboard.press("Enter");
+      await pause(100);
+      const busy = await p.evaluate(() =>
+        (globalThis as unknown as { __flying?: { busy: string; spinner: boolean; veil: string; clicks: string } })
+          .__flying
+      );
+      check(
+        busy?.busy === "true" && busy.spinner && busy.clicks === "none" &&
+          (busy.veil === "none" || busy.veil === "normal"),
+        `navigation: LoadMore shows no spinner while it loads, or wears the busy veil (${JSON.stringify(busy)})`,
+      );
+      await p.waitForFunction(() => document.querySelectorAll("#cat-more-click-list [data-more-item]").length === 6, {
+        timeout: 4000,
+      }).catch(() => {});
+      await pause(120);
+      const second = await list(p, "click");
+      check(
+        second.items === 6 && second.more && second.href === "?more=click&page=3" && second.busy === null &&
+          !second.spinner && second.focus === "click-4",
+        `navigation: LoadMore does not bring the next page in place, or drops focus (${JSON.stringify(second)})`,
+      );
+      check((await said(p)) === "3 more loaded", `navigation: LoadMore does not announce the load (${await said(p)})`);
+      const order = await p.$$eval(
+        "#cat-more-click-list > *",
+        (els) => els.map((el) => el.getAttribute("data-more-item") ?? el.id).join(),
+      );
+      check(
+        order === "click-1,click-2,click-3,click-4,click-5,click-6,cat-more-click",
+        `navigation: LoadMore puts the new items in the wrong place (${order})`,
+      );
+
+      // To the end: the last page brings no LoadMore, and focus is on its first item.
+      await p.click("#cat-more-click [data-load-more-link]");
+      await p.waitForFunction(() => document.querySelectorAll("#cat-more-click-list [data-more-item]").length === 9, {
+        timeout: 4000,
+      }).catch(() => {});
+      await p.click("#cat-more-click [data-load-more-link]");
+      await p.waitForFunction(() => document.querySelectorAll("#cat-more-click-list [data-more-item]").length === 12, {
+        timeout: 4000,
+      }).catch(() => {});
+      await pause(120);
+      const end = await list(p, "click");
+      const loaded = (await seen(p, "load-more:loaded")).filter((e) => e.id === "cat-more-click-list");
+      check(
+        end.items === 12 && !end.more && end.focus === "click-10" && loaded.length === 3 &&
+          loaded[0]!.count === 3 && loaded[0]!.end === false && loaded[2]!.end === true,
+        `navigation: LoadMore does not end its list cleanly (${JSON.stringify({ end, loaded })})`,
+      );
+
+      // as li / as tr: still a valid list and a valid table after a load.
+      const li = await list(p, "items");
+      check(li.tag === "LI" && li.parent === "UL", `navigation: LoadMore as li is a ${li.tag} in a ${li.parent}`);
+      await p.click("#cat-more-items [data-load-more-link]");
+      await p.waitForFunction(() => document.querySelectorAll("#cat-more-items-list [data-more-item]").length === 6, {
+        timeout: 4000,
+      }).catch(() => {});
+      const kids = await p.$$eval("#cat-more-items-list > *", (els) => els.map((el) => el.tagName).join(""));
+      check(kids === "LILILILILILILI", `navigation: LoadMore as li leaves ${kids} in the list`);
+
+      const tr = await list(p, "rows");
+      const span = await p.$eval("#cat-more-rows > td", (td) => (td as HTMLTableCellElement).colSpan);
+      check(
+        tr.tag === "TR" && tr.parent === "TBODY" && span === 2,
+        `navigation: LoadMore as tr is a ${tr.tag} in a ${tr.parent} spanning ${span}`,
+      );
+      await p.click("#cat-more-rows [data-load-more-link]");
+      await p.waitForFunction(() => document.querySelectorAll("#cat-more-rows-list [data-more-item]").length === 6, {
+        timeout: 4000,
+      }).catch(() => {});
+      await pause(120);
+      const rows = await p.$$eval(
+        "#cat-more-rows-list tbody > tr",
+        (els) => els.map((el) => `${el.tagName}${el.children.length}`).join(),
+      );
+      check(
+        rows === "TR2,TR2,TR2,TR2,TR2,TR2,TR1" && (await list(p, "rows")).focus === "rows-4",
+        `navigation: LoadMore as tr breaks the table body or drops focus (${rows}, ${(await list(p, "rows")).focus})`,
+      );
+
+      // auto: nothing until it nears the viewport; two loads on their own;
+      // then it waits; a click starts the count again; no focus is taken.
+      await p.$eval(".cat-more-scroll", (el) => el.scrollIntoView({ block: "center", behavior: "instant" }));
+      await pause(700);
+      check((await list(p, "auto")).items === 4, "navigation: LoadMore auto loads before it is near the viewport");
+      const toEnd = async (expect: number) => {
+        await p.$eval(".cat-more-scroll", (el) => el.scrollTo({ top: el.scrollHeight, behavior: "instant" }));
+        await p.waitForFunction(
+          (n) => document.querySelectorAll("#cat-more-auto-list [data-more-item]").length >= n,
+          { timeout: 2500 },
+          expect,
+        ).catch(() => {});
+        await pause(200);
+        return list(p, "auto");
+      };
+      await p.evaluate(() => (document.activeElement as HTMLElement | null)?.blur());
+      const auto1 = await toEnd(8);
+      const auto2 = await toEnd(12);
+      check(
+        auto1.items === 8 && auto2.items === 12 && auto2.focus === "body",
+        `navigation: LoadMore auto does not load as it scrolls into view (${auto1.items}, ${auto2.items}, focus ${auto2.focus})`,
+      );
+      const held = await toEnd(16);
+      check(
+        held.items === 12 && held.more && held.busy === null,
+        `navigation: LoadMore auto ignores autoLimit (${held.items} items after the limit)`,
+      );
+      await p.click("#cat-more-auto [data-load-more-link]");
+      await p.waitForFunction(() => document.querySelectorAll("#cat-more-auto-list [data-more-item]").length === 16, {
+        timeout: 4000,
+      }).catch(() => {});
+      const resumed = await toEnd(20);
+      check(
+        resumed.items === 20 && !resumed.more,
+        `navigation: a click does not start LoadMore's automatic loading again (${resumed.items} items)`,
+      );
+
+      // A failed load: the error shows and is announced, the link stays.
+      await p.$eval("#cat-more-broken", (el) => el.scrollIntoView({ block: "center", behavior: "instant" }));
+      await p.click("#cat-more-broken [data-load-more-link]");
+      await pause(800);
+      const broken = await list(p, "broken");
+      check(
+        broken.more && broken.error === "Could not load more. Try again." && broken.busy === null && !broken.spinner &&
+          broken.items === 2 && (await said(p)) === "Could not load more. Try again.",
+        `navigation: LoadMore does not report a failed load (${JSON.stringify(broken)}, "${await said(p)}")`,
+      );
+
+      // label, variant, labels.
+      const small = await list(p, "small");
+      check(small.text === "Show 2 more replies", `navigation: LoadMore ignores label (${small.text})`);
+      await p.click("#cat-more-small [data-load-more-link]");
+      await p.waitForFunction(() => document.querySelectorAll("#cat-more-small-list [data-more-item]").length === 4, {
+        timeout: 4000,
+      }).catch(() => {});
+      await pause(150);
+      check((await said(p)) === "2 replies added", `navigation: LoadMore ignores labels.loaded (${await said(p)})`);
+      await p.close();
+    }
+    {
+      // No runtime: auto never fetches on its own, and nothing throws.
+      const p = await open("load-more", {
+        before: () => {
+          (globalThis as unknown as { rapid: unknown }).rapid = {};
+        },
+      });
+      await p.$eval(".cat-more-scroll", (el) => el.scrollIntoView({ block: "center", behavior: "instant" }));
+      await p.$eval(".cat-more-scroll", (el) => el.scrollTo({ top: el.scrollHeight, behavior: "instant" }));
+      await pause(900);
+      const still = await list(p, "auto");
+      check(
+        still.items === 4 && still.more && still.href === "?more=auto&page=2",
+        `navigation: LoadMore auto does something without the rAPId runtime (${JSON.stringify(still)})`,
+      );
+      await p.close();
+    }
+    {
+      const p = await open("load-more", { width: 375 });
+      await p.click("#cat-more-click [data-load-more-link]");
+      await pause(900);
+      check((await overflow(p)) <= 0, `navigation: LoadMore overflows at 375px by ${await overflow(p)}px`);
+      await p.close();
+    }
+    {
+      // No script: a plain link to the next page; no spinner, no error line.
+      const p = await open("load-more", { js: false });
+      const plain = await list(p, "click");
+      check(
+        plain.more && plain.href === "?more=click&page=2" && !plain.spinner && plain.error === null,
+        `navigation: LoadMore without script is not a plain link (${JSON.stringify(plain)})`,
+      );
+      await p.close();
+    }
+  }
+}
+
 const onlyGroups = (getEnv().CATALOGUE_GROUPS ?? "").split(",").map((s) => s.trim()).filter(Boolean);
 const wanted = (group: string) => !onlyGroups.length || onlyGroups.includes(group);
 /* ------------------------------------------- every component's own page */
@@ -10729,6 +11807,7 @@ for (const group of catalogueGroups) {
   await rangeAndProgress(group.id);
   await tokenFields(group.id);
   await sectionCompareLogoChat(group.id);
+  await realtimeKit(group.id).catch((e) => fail(`${group.id}: the realtime checks threw: ${e}`));
 }
 
 await browser.close();

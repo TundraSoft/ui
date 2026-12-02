@@ -1,0 +1,150 @@
+/*
+ * LiveFeed: a list that takes new items from the server (live-feed.js).
+ * `.live-feed__list` is the log; `.live-feed__slot` is a zero-height
+ * sticky strip at the edge items arrive at, so the "Show N new" button
+ * floats over the list there without moving it. An item live-feed.js
+ * inserted carries `data-live-feed-new` and rises in.
+ */
+.live-feed {
+  --live-feed-gap: var(--space-3);
+  --live-feed-max-height: calc(var(--space-16) * 4);
+  --live-feed-sticky-offset: calc(var(--scroll-padding-top) + var(--space-2));
+  /* The button's place in the feed's own stacking order: over the items'
+     positioned content (an avatar is), under every page layer (--z-*). */
+  --live-feed-layer: 1;
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.live-feed__list {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.live-feed__list:focus-visible {
+  outline: var(--ring-width) solid var(--ring-color);
+  outline-offset: var(--ring-offset);
+}
+
+.live-feed--scroll .live-feed__list {
+  max-height: var(--live-feed-max-height);
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+
+/* The strip the button hangs from. No height of its own. */
+.live-feed__slot {
+  position: sticky;
+  inset-block-start: var(--live-feed-sticky-offset);
+  z-index: var(--live-feed-layer);
+  display: flex;
+  justify-content: center;
+  align-items: flex-start;
+  height: 0;
+  pointer-events: none;
+}
+
+.live-feed--append .live-feed__slot {
+  inset-block-start: auto;
+  inset-block-end: var(--space-3);
+  align-items: flex-end;
+}
+
+.live-feed__new {
+  margin-block-start: var(--space-2);
+  border-radius: var(--radius-full);
+  box-shadow: var(--shadow-md);
+  pointer-events: auto;
+  animation: ui-drop-in var(--duration-enter) var(--ease-out);
+}
+
+.live-feed--append .live-feed__new {
+  margin-block: 0 var(--space-2);
+  animation-name: ui-rise-in;
+}
+
+.live-feed__new.is-closing {
+  animation: ui-drop-out var(--duration-exit) var(--ease-in) forwards;
+}
+
+.live-feed--append .live-feed__new.is-closing {
+  animation-name: ui-sink-out;
+}
+
+.live-feed__item {
+  display: flex;
+  align-items: flex-start;
+  /* With a fallback: an item also stands alone, as the fragment a route answers with. */
+  gap: var(--live-feed-gap, var(--space-3));
+  min-width: 0;
+  padding: var(--space-3) 0;
+  border-block-end: var(--border-width) solid var(--color-border-subtle);
+}
+
+.live-feed__item:last-child {
+  border-block-end: 0;
+}
+
+.live-feed__item[data-live-feed-new] {
+  animation: ui-rise-in var(--duration-enter) var(--ease-out);
+}
+
+/* Focus lands on an item after "Show N new" (it is not a tab stop). */
+.live-feed__list > :focus-visible {
+  outline: var(--ring-width) solid var(--ring-color);
+  outline-offset: calc(var(--ring-offset) * -1);
+  border-radius: var(--radius-sm);
+}
+
+.live-feed__lead {
+  flex: 0 0 auto;
+  display: inline-flex;
+  color: var(--color-text-muted);
+}
+
+.live-feed__body {
+  flex: 1 1 auto;
+  min-width: 0;
+}
+
+.live-feed__title,
+.live-feed__text {
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+
+.live-feed__title {
+  font-weight: var(--font-weight-medium);
+  line-height: var(--line-height-tight);
+}
+
+.live-feed__title a:not([href]) {
+  color: inherit;
+  text-decoration: none;
+}
+
+.live-feed__text {
+  margin-block-start: var(--space-1);
+  color: var(--color-text-muted);
+  font-size: var(--font-size-sm);
+}
+
+.live-feed__time {
+  flex: 0 0 auto;
+  color: var(--color-text-muted);
+  font-size: var(--font-size-xs);
+  white-space: nowrap;
+}
+
+/* A part the push did not fill takes no room. */
+.live-feed__text:empty,
+.live-feed__time:empty {
+  display: none;
+}
+
+.live-feed__empty {
+  padding-block: var(--space-4);
+}

@@ -122,3 +122,10 @@
 @import "../components/compare-table/compare-table.css" layer(components);
 @import "../components/logo-cloud/logo-cloud.css" layer(components);
 @import "../components/chat/chat.css" layer(components);
+
+/* Realtime and loading (rAPId's live and swap events) */
+@import "../components/live-status/live-status.css" layer(components);
+@import "../components/live-feed/live-feed.css" layer(components);
+@import "../components/presence/presence.css" layer(components);
+@import "../components/loading-bar/loading-bar.css" layer(components);
+@import "../components/load-more/load-more.css" layer(components);

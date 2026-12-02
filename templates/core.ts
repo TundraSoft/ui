@@ -8,6 +8,7 @@ import {
   template,
 } from "@tundralibs/rapid/ui";
 import { ConsentBanner, type ConsentBannerProps } from "../components/consent/consent.ts";
+import { LoadingBar } from "../components/loading-bar/loading-bar.ts";
 import { ConfirmModal } from "../components/modal/modal.ts";
 import { type ToastPosition, ToastRegion } from "../components/toast/toast.ts";
 import { type Attrs, renderAttrs } from "../shared/attrs.ts";
@@ -83,6 +84,11 @@ export type CoreOptions = {
    * no stored choice) — the analytics loaders run only after Accept.
    */
   consent?: ConsentBannerProps;
+  /**
+   * Render a `LoadingBar`: a thin bar across the top of the page while a
+   * rAPId swap has been in flight for more than a moment. @default false
+   */
+  loadingBar?: boolean;
 };
 
 const HISTORY_PATH = "/__rapid/history.js";
@@ -137,8 +143,9 @@ function htmlPage(p: {
 /**
  * Builds the document shell — `Application.initialize({ ui: { core:
  * createCoreTemplate({...}) } })`. Head/meta/viewport, this library's
- * assets (CDN or self-hosted), a skip-link, the toast region and the
- * confirmation dialog; `htmlAttrs` / `bodyAttrs` / `viewport` reach the
+ * assets (CDN or self-hosted), a skip-link, the toast region, the
+ * confirmation dialog and, with `loadingBar`, the bar that shows while a
+ * swap is in flight; `htmlAttrs` / `bodyAttrs` / `viewport` reach the
  * parts rAPId's `htmlDocument` keeps fixed.
  */
 export function createCoreTemplate(options: CoreOptions = {}): RapidTemplate<RapidCoreData> {
@@ -170,7 +177,9 @@ export function createCoreTemplate(options: CoreOptions = {}): RapidTemplate<Rap
       // the app's own — all deferred, so `<body data-*>` overrides are
       // in place before any of them evaluate.
       body: html`
-        ${raw('<a class="skip-link" href="#main-content">Skip to content</a>')}${data
+        ${raw('<a class="skip-link" href="#main-content">Skip to content</a>')}${options.loadingBar
+          ? LoadingBar()
+          : ""}${data
           .body}${options.toastRegion === false
           ? ""
           : ToastRegion({ position: options.toastPosition })}${options.confirmDialog === false
