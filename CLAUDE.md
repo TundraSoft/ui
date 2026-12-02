@@ -1323,6 +1323,22 @@ making that one file hard to break and the same on every runtime:
 - Deliberately not done: generating the registries (a check is cheaper than the machinery), per-component bundles, and
   reordering the alphabetical script load (section 5's shared "markup arrived" hook is the real fix for order).
 
+**The flaky data-table visual check (2026-12-02).** The visual baseline failed intermittently on the data-table page at
+375 (light one run, dark the next, identical cell counts each time), on pull requests that did not touch the table.
+Reproduced in a local Linux container with CI's Chrome (`docker build` from a `denoland/deno:debian` image plus
+`google-chrome-stable`, the repo mounted at `/repo`, `CHROME_PATH=/usr/bin/google-chrome CI=1 HERMETIC=1`; the full
+visual suite matched the Linux baseline there, so it is a faithful copy of CI). Logging every write of
+`--data-table-view-width` during `page.screenshot({ fullPage: true })` showed the cause: **Chrome shrinks the page to
+1×1 while it takes a full-page screenshot**, the detail rows' ResizeObserver measured the scroll box at 0 and wrote
+`0px` (then `24px`), and a frame painted before the observer caught up after the restore showed every open detail one
+word per line. The failing screenshot kept the unsqueezed page height, which is what pointed at the capture itself.
+`fitDetails` now ignores a box narrower than 64px (`MIN_DETAIL_WIDTH`): a passing state, not a size to fit. Container
+units (`100cqi` on the wrap, the box an inline-size container) were tried first and did not help: Chrome still resolved
+the wrap to 0 in the first frame after the restore. `detailWidthAfterShrink()` in `test-catalogue.ts` shrinks the page
+to 1×1, restores it, and reads the open details in the first animation frame, before any observer has run; it fails with
+the guard removed. **Any script that writes a measured size through the CSSOM has the same exposure**: a 1×1 measurement
+during a capture, or while a container collapses, must not be written.
+
 ## Layouts (`layouts/`, 2026-09-15)
 
 A layout is a **frame**: the page chrome and its slots, never content. Eight ship, each

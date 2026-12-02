@@ -3320,6 +3320,57 @@ async function navTabs(group: string): Promise<void> {
 }
 
 /**
+ * DataTable detail rows through a page that shrinks to nothing and back
+ * (2026-12-02). Chrome makes the page 1×1 while it takes a full-page
+ * screenshot; data-table.js measured the scroll box then and wrote a 0px
+ * detail width, and a frame painted before the observer caught up showed
+ * every open detail one word per line — the visual suite's intermittent
+ * data-table failure on CI. Read in the first frame after the restore,
+ * before any ResizeObserver has run, the detail must already be whole.
+ */
+async function detailWidthAfterShrink(group: string): Promise<void> {
+  if (group !== "data") return;
+  const p = await browser.newPage();
+  await p.emulateMediaFeatures([{ name: "prefers-reduced-motion", value: "reduce" }]);
+  await p.setViewport({ width: 375, height: 812 });
+  p.on("pageerror", (e) => fail(`${fileOf("data-table")} (detail width): pageerror: ${e}`));
+  await p.goto(`file://${root}/${fileOf("data-table")}`, { waitUntil: "networkidle0", timeout: 30000 });
+  const frames = (n: number) =>
+    p.evaluate((n) =>
+      new Promise<void>((done) => {
+        const step = (k: number) => (k ? requestAnimationFrame(() => step(k - 1)) : done());
+        step(n);
+      }), n);
+  await frames(2);
+  await p.setViewport({ width: 1, height: 1 });
+  await frames(2);
+  await p.setViewport({ width: 375, height: 812 });
+  const widths = await p.evaluate(() =>
+    new Promise<{ table?: string; wrap: number; box: number }[]>((done) =>
+      requestAnimationFrame(() =>
+        done(
+          [...document.querySelectorAll<HTMLElement>(".data-table__detail-wrap")]
+            .filter((w) => w.parentElement!.getBoundingClientRect().height > 0)
+            .map((w) => ({
+              table: w.closest(".data-table")?.id,
+              wrap: Math.round(w.getBoundingClientRect().width),
+              box: w.closest<HTMLElement>(".data-table__scroll")!.clientWidth,
+            })),
+        )
+      )
+    )
+  );
+  const collapsed = widths.filter((w) => w.wrap < 150);
+  check(
+    widths.length >= 4 && collapsed.length === 0,
+    `data: open detail rows collapse in the first frame after the page shrinks and comes back (${
+      JSON.stringify(collapsed.length ? collapsed : widths)
+    })`,
+  );
+  await p.close();
+}
+
+/**
  * Issues #121–#125 (2026-12-02): the chart engine's style hashes for a
  * strict CSP, a confirm dialog heading per trigger, Modal resetOnClose
  * (and every kit control following a form reset), the html editor's
@@ -14233,6 +14284,7 @@ for (const group of catalogueGroups) {
   await navTabs(group.id);
   await reviewFixes(group.id);
   await issueAsks(group.id);
+  await detailWidthAfterShrink(group.id);
   await formsBatch(group.id);
   await editingBatch(group.id);
   await rangeAndProgress(group.id);
