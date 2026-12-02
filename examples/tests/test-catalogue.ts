@@ -4578,6 +4578,1258 @@ async function formsBatch(group: string): Promise<void> {
   });
 }
 
+/**
+ * Sortable and InlineEdit (2026-12-02). Sortable: a real mouse drag that
+ * changes DOM order and the posted order, a tall item passing short ones
+ * both ways, every way a drag is abandoned (Escape, pointercancel, a lost
+ * capture, the window losing focus) leaving nothing behind, the keyboard
+ * with its announcements, the row / grid / right-to-left layouts, table
+ * rows, edge scrolling, autosubmit, a swapped-in list, a finger, reduced
+ * motion and a page without the script. InlineEdit: open / save / cancel /
+ * Escape and where focus goes, the pending and failed states from the
+ * runtime's events, native constraints through form.js, the blur modes,
+ * a form-less one inside a form, and the plain form without the script.
+ */
+async function editingBatch(group: string): Promise<void> {
+  if (group !== "data") return;
+
+  type Opts = { width?: number; height?: number; js?: boolean; touch?: boolean; reduced?: boolean };
+  /** What the pages record for the checks (on `globalThis`, in the page). */
+  type Sent = { form: string; fields: string };
+  type Probe = {
+    pid?: number;
+    changes: { ids: string[]; id: string; from: number; to: number }[];
+    submits: Sent[];
+    events: string[];
+    fakeRuntime?: boolean;
+  };
+  const open = async (name: string, opts: Opts = {}) => {
+    const p = await browser.newPage();
+    await p.emulateMediaFeatures([
+      { name: "prefers-color-scheme", value: "light" },
+      { name: "prefers-reduced-motion", value: opts.reduced ? "reduce" : "no-preference" },
+    ]);
+    await p.setJavaScriptEnabled(opts.js !== false);
+    await p.setViewport({
+      width: opts.width ?? 1280,
+      height: opts.height ?? 900,
+      hasTouch: !!opts.touch,
+      isMobile: !!opts.touch,
+    });
+    p.on("pageerror", (e) => fail(`${fileOf(name)} (editing): pageerror: ${e}`));
+    p.on("console", (m) => {
+      if ((m.type() === "error" || m.type() === "warn") && !isNetworkNoise(m)) {
+        fail(`${fileOf(name)} (editing): console.${m.type()}: ${m.text()}`);
+      }
+    });
+    await p.goto(`file://${root}/${fileOf(name)}`, { waitUntil: "networkidle0", timeout: 30000 });
+    return p;
+  };
+
+  /** A step that throws is a failure to report, not a crashed suite. */
+  const block = async (name: string, run: () => Promise<void>) => {
+    try {
+      await run();
+    } catch (error) {
+      fail(`data: ${name} could not be driven: ${error instanceof Error ? error.message.split("\n")[0] : error}`);
+    }
+  };
+
+  /* ------------------------------------------------ sortableOrder() */
+  {
+    const { sortableOrder } = await import("../../components/sortable/sortable.ts");
+    const form = new FormData();
+    for (const id of ["a", "b", "c"]) form.append("order", id);
+    const down = new URLSearchParams("order=a&order=b&order=c&order-down=a");
+    const got = [
+      sortableOrder(form).join(),
+      sortableOrder(down).join(),
+      sortableOrder({ order: ["a", "b", "c"], "order-up": "c" }).join(),
+      sortableOrder({ order: ["a", "b", "c"], "order-up": "a" }).join(),
+      sortableOrder({ step: "only" }, "step").join(),
+    ];
+    check(
+      got.join("|") === "a,b,c|b,a,c|a,c,b|a,b,c|only",
+      `data: sortableOrder() reads the posted order wrongly (${got.join("|")})`,
+    );
+  }
+
+  /* ------------------------------------------------------- the markup */
+  {
+    const { render } = await import("@tundralibs/rapid/ui");
+    const { SortableHandle, SortableList } = await import("../../components/sortable/sortable.ts");
+    const { InlineEdit } = await import("../../components/inline-edit/inline-edit.ts");
+    const twoClasses = /<[a-z][a-z0-9-]*\s[^>]*?\bclass="[^"]*"[^>]*?\sclass="[^"]*"/;
+    const handle = render(SortableHandle({ label: "Row <1>", value: "r1", attrs: { class: "own" } }));
+    const list = render(
+      SortableList({
+        id: "l",
+        attrs: { class: "own", "data-kind": "x" },
+        items: [{ id: "a", label: "A & B", attrs: { class: "mine" } }],
+      }),
+    );
+    const edit = render(
+      InlineEdit({
+        id: "t",
+        name: "title",
+        value: '"<b>',
+        attrs: { class: "own" },
+        inputAttrs: { class: "mine", type: "email" },
+      }),
+    );
+    const bare = render(InlineEdit({ id: "b", name: "title", form: false }));
+    check(
+      handle === handle.trim() && edit === edit.trim() && bare === bare.trim(),
+      "data: SortableHandle / InlineEdit emit whitespace around their markup",
+    );
+    check(
+      !twoClasses.test(handle + list + edit) && /class="sortable__handle js-only own"/.test(handle) &&
+        /aria-label="Reorder Row &lt;1&gt;"/.test(handle) && /class="sortable sortable--vertical own"/.test(list) &&
+        /data-kind="x"/.test(list) && /class="sortable__item mine"/.test(list) &&
+        /data-sortable-label="A &amp; B"/.test(list) && /class="inline-edit inline-edit--md own"/.test(edit) &&
+        /class="input inline-edit__input mine"/.test(edit) && /type="email"/.test(edit) &&
+        /value="&quot;&lt;b&gt;"/.test(edit) && !edit.includes("<b>"),
+      `data: Sortable / InlineEdit attrs and escaping (${handle} ${list.slice(0, 200)} ${edit.slice(0, 300)})`,
+    );
+    check(
+      /^<form /.test(edit) && /method="post"/.test(edit) && /data-validate=""/.test(edit) && /^<div /.test(bare) &&
+        !/<form|method=|data-validate=/.test(bare),
+      `data: InlineEdit form: false still renders a form (${bare.slice(0, 200)})`,
+    );
+  }
+
+  /* ---------------------------------------------------------- Sortable */
+  const ids = (p: Page, sel: string) =>
+    p.$eval(
+      sel,
+      (el) => [...el.querySelectorAll("[data-sortable-item]")].map((i) => i.getAttribute("data-sortable-item")).join(),
+    );
+  const posted = (p: Page, form: string, name: string) =>
+    p.$eval(form, (el, name) => new FormData(el as HTMLFormElement).getAll(name).join(), name);
+  const show = (p: Page, sel: string) =>
+    p.$eval(sel, (el) => el.scrollIntoView({ block: "center", behavior: "instant" }));
+  const rectOf = (p: Page, sel: string) =>
+    p.$eval(sel, (el) => {
+      const r = el.getBoundingClientRect();
+      return {
+        x: r.left + r.width / 2,
+        y: r.top + r.height / 2,
+        top: r.top,
+        bottom: r.bottom,
+        left: r.left,
+        right: r.right,
+      };
+    });
+  /** Presses `grip` and moves until the centre of `item` is at (x, y); the button stays down. */
+  const carry = async (p: Page, grip: string, item: string, x: number, y: number, steps = 12) => {
+    const g = await rectOf(p, grip);
+    const it = await rectOf(p, item);
+    await p.mouse.move(g.x, g.y);
+    await p.mouse.down();
+    await p.mouse.move(g.x + (x - it.x), g.y + (y - it.y), { steps });
+  };
+  /** Nothing of a drag is left on the page. */
+  const residue = (p: Page) =>
+    p.evaluate(() => ({
+      sorting: document.documentElement.classList.contains("is-sorting"),
+      select: getComputedStyle(document.documentElement).userSelect,
+      marked: document.querySelectorAll(
+        "[data-sortable-dragging], [data-sortable-lifted], [data-sortable-active], [aria-pressed=true][data-sortable-handle]",
+      ).length,
+      captured: [...document.querySelectorAll("[data-sortable-handle]")].some((h) =>
+        h.hasPointerCapture((globalThis as unknown as Probe).pid ?? 1)
+      ),
+    }));
+  const clean = (r: Awaited<ReturnType<typeof residue>>) =>
+    !r.sorting && r.select !== "none" && r.marked === 0 && !r.captured;
+  const status = (p: Page) => p.$eval("[data-sortable-status]", (el) => el.textContent ?? "").catch(() => "");
+  /** Records sortable:change details, the pointer id in use, and (trapped) submits. */
+  const instrument = (p: Page) =>
+    p.evaluate(() => {
+      const w = globalThis as unknown as Probe;
+      w.changes = [];
+      w.submits = [];
+      document.addEventListener("sortable:change", (e) => w.changes.push((e as CustomEvent).detail));
+      document.addEventListener("pointerdown", (e) => (w.pid = e.pointerId), true);
+      document.addEventListener("submit", (e) => {
+        e.preventDefault();
+        const form = e.target as HTMLFormElement;
+        w.submits.push({
+          form: form.id,
+          fields: [...new FormData(form).entries()].map(([k, v]) => `${k}=${v}`).join("&"),
+        });
+      });
+    });
+  const recorded = (p: Page) =>
+    p.evaluate(() => ({
+      changes: (globalThis as unknown as Probe).changes,
+      submits: (globalThis as unknown as Probe).submits,
+    }));
+
+  await block("Sortable", async () => {
+    const p = await open("sortable");
+    await instrument(p);
+    const list = "#cat-sortable-list";
+    await show(p, list);
+    const handle = (id: string) => `#cat-sortable-list-handle-${id}`;
+    const item = (id: string) => `${list} [data-sortable-item="${id}"]`;
+
+    // A click on a handle is a click, not a drag: it lifts the item for
+    // the arrow keys like Space would, and a second click drops it.
+    const press = await rectOf(p, handle("brief"));
+    await p.mouse.click(press.x, press.y);
+    const clicked = {
+      order: await ids(p, list),
+      said: await status(p),
+      pressed: await p.$eval(handle("brief"), (el) => el.getAttribute("aria-pressed")),
+      focus: await p.evaluate(() => document.activeElement?.id),
+      ...(await residue(p)),
+    };
+    await p.mouse.click(press.x, press.y);
+    const unclicked = { said: await status(p), ...(await residue(p)), changes: (await recorded(p)).changes.length };
+    check(
+      clicked.order === "brief,review,build,launch,retro" && !clicked.sorting && clicked.select !== "none" &&
+        clicked.pressed === "true" && clicked.said === "Write the brief lifted. Position 1 of 5." &&
+        clicked.focus === "cat-sortable-list-handle-brief" &&
+        unclicked.said === "Write the brief dropped at position 1 of 5." && clean(unclicked) &&
+        unclicked.changes === 0 && (await ids(p, list)) === "brief,review,build,launch,retro",
+      `data: a click on a sortable handle is not a lift (${JSON.stringify({ clicked, unclicked })})`,
+    );
+    // A press elsewhere puts a lifted item back.
+    await p.mouse.click(press.x, press.y);
+    await p.keyboard.press("ArrowDown");
+    const away = await rectOf(p, "#cat-sortable-form button[type=submit]:not([name])");
+    await p.mouse.move(away.x + 200, away.y);
+    await p.mouse.down();
+    await p.mouse.up();
+    await pause(300);
+    const outside = { order: await ids(p, list), ...(await residue(p)) };
+    check(
+      outside.order === "brief,review,build,launch,retro" && clean(outside),
+      `data: a press outside a lifted sortable item does not put it back (${JSON.stringify(outside)})`,
+    );
+
+    // A real mouse drag: the item follows the pointer, the page stops
+    // selecting, and the drop is real DOM order — and the posted order.
+    const from = await rectOf(p, handle("brief"));
+    const build = await rectOf(p, item("build"));
+    await p.mouse.move(from.x, from.y);
+    await p.mouse.down();
+    await p.mouse.move(from.x, from.y + 12, { steps: 3 });
+    const lifted = await residue(p);
+    const self = await rectOf(p, item("brief"));
+    await p.mouse.move(from.x, from.y + 12 + (build.y + 6 - self.y), { steps: 12 });
+    const during = await p.$eval(`${list} [data-sortable-dragging]`, (el) => ({
+      id: el.getAttribute("data-sortable-item"),
+      translate: getComputedStyle(el).translate,
+      inline: el.getAttribute("style") ?? "",
+      order: [...el.parentElement!.children].map((c) => c.getAttribute("data-sortable-item")).join(),
+    })).catch(() => null);
+    await p.mouse.up();
+    await pause(400);
+    const dropped = {
+      order: await ids(p, list),
+      posted: await posted(p, "#cat-sortable-form", "order"),
+      ...(await residue(p)),
+      ...(await recorded(p)),
+    };
+    check(
+      lifted.sorting && lifted.select === "none" && during?.id === "brief" && !!during.translate &&
+        during.translate !== "none" && !during.translate.startsWith("0px 0px") &&
+        /--sortable-y:/.test(during.inline) && !/translate\s*:/.test(during.inline) &&
+        during.order === "review,build,brief,launch,retro",
+      `data: a dragged sortable item does not follow the pointer (${JSON.stringify({ lifted, during })})`,
+    );
+    check(
+      dropped.order === "review,build,brief,launch,retro" && dropped.posted === dropped.order && clean(dropped) &&
+        dropped.changes.length === 1 && dropped.changes[0]?.id === "brief" && dropped.changes[0]?.from === 0 &&
+        dropped.changes[0]?.to === 2 && dropped.changes[0]?.ids.join() === dropped.order &&
+        dropped.submits.length === 0,
+      `data: a sortable drop does not commit DOM order and the posted order (${JSON.stringify(dropped)})`,
+    );
+
+    // Different heights: the tall item goes to the very end and back to the
+    // very start (its edge, not its centre, passes a short neighbour).
+    const tall = await rectOf(p, handle("review"));
+    const bounds = await rectOf(p, list);
+    await p.mouse.move(tall.x, tall.y);
+    await p.mouse.down();
+    await p.mouse.move(tall.x, bounds.bottom + 30, { steps: 16 });
+    await p.mouse.up();
+    await pause(400);
+    const atEnd = await ids(p, list);
+    const again = await rectOf(p, handle("review"));
+    await p.mouse.move(again.x, again.y);
+    await p.mouse.down();
+    await p.mouse.move(again.x, bounds.top - 30, { steps: 16 });
+    await p.mouse.up();
+    await pause(400);
+    const atStart = await ids(p, list);
+    check(
+      atEnd === "build,brief,launch,retro,review" && atStart === "review,build,brief,launch,retro",
+      `data: a tall sortable item cannot pass short ones to the ends (${atEnd} → ${atStart})`,
+    );
+
+    // Every way a drag is abandoned puts the item back and leaves nothing behind.
+    const abandon = async (how: string, act: () => Promise<unknown>) => {
+      const before = await ids(p, list);
+      const count = (await recorded(p)).changes.length;
+      const end = await rectOf(p, item("retro"));
+      await carry(p, handle("build"), item("build"), end.x, end.y);
+      const moved = await ids(p, list);
+      await act();
+      await pause(400);
+      const after = { order: await ids(p, list), ...(await residue(p)), changes: (await recorded(p)).changes.length };
+      await p.mouse.up();
+      await pause(50);
+      check(
+        moved !== before && after.order === before && clean(after) && after.changes === count &&
+          (await ids(p, list)) === before,
+        `data: a sortable drag abandoned by ${how} is not undone (${JSON.stringify({ before, moved, after })})`,
+      );
+    };
+    await abandon("Escape", () => p.keyboard.press("Escape"));
+    await abandon("pointercancel", () =>
+      p.evaluate(() => {
+        document.dispatchEvent(
+          new PointerEvent("pointercancel", { pointerId: (globalThis as unknown as Probe).pid, bubbles: true }),
+        );
+      }));
+    await abandon("a lost pointer capture", async () => {
+      await p.evaluate(() => {
+        const handle = document.querySelector("[data-sortable-dragging] [data-sortable-handle]");
+        handle?.releasePointerCapture((globalThis as unknown as Probe).pid ?? 1);
+      });
+      // The browser reports a lost capture with the pointer's next event.
+      const at = await rectOf(p, item("retro"));
+      await p.mouse.move(at.x + 3, at.y + 3);
+    });
+    await abandon("the window losing focus", () => p.evaluate(() => globalThis.dispatchEvent(new Event("blur"))));
+
+    // Keyboard: Space lifts, arrows move, Space drops, each step announced.
+    const kb = handle("build");
+    const described = await p.$eval(kb, (el) => ({
+      name: el.getAttribute("aria-label"),
+      pressed: el.getAttribute("aria-pressed"),
+      help: document.getElementById(el.getAttribute("aria-describedby") ?? "")?.textContent ?? "",
+      tag: el.tagName,
+      touch: getComputedStyle(el).touchAction,
+      itemTouch: getComputedStyle(el.closest("[data-sortable-item]")!).touchAction,
+    }));
+    check(
+      described.tag === "BUTTON" && described.name === "Reorder Build" && described.pressed === "false" &&
+        described.help.startsWith("Press Space or Enter to lift") && described.touch === "none" &&
+        described.itemTouch === "auto",
+      `data: sortable handle is not a described button that alone owns the touch (${JSON.stringify(described)})`,
+    );
+    const changesBefore = (await recorded(p)).changes.length;
+    await p.focus(kb);
+    await p.keyboard.press("Space");
+    await pause(60);
+    const said = [await status(p)];
+    const up = await p.$eval(kb, (el) => ({
+      pressed: el.getAttribute("aria-pressed"),
+      lifted: el.closest("[data-sortable-item]")!.hasAttribute("data-sortable-lifted"),
+      ring: getComputedStyle(el.closest("[data-sortable-item]")!).outlineStyle,
+    }));
+    await p.keyboard.press("ArrowDown");
+    await pause(60);
+    said.push(await status(p));
+    const stepped = { order: await ids(p, list), focus: await p.evaluate(() => document.activeElement?.id) };
+    await p.keyboard.press("ArrowDown");
+    await p.keyboard.press("Space");
+    await pause(400);
+    said.push(await status(p));
+    const kbDrop = {
+      order: await ids(p, list),
+      posted: await posted(p, "#cat-sortable-form", "order"),
+      focus: await p.evaluate(() => document.activeElement?.id),
+      ...(await residue(p)),
+      changes: (await recorded(p)).changes,
+    };
+    check(
+      up.pressed === "true" && up.lifted && up.ring === "solid" &&
+        said[0] === "Build lifted. Position 2 of 5." && said[1] === "Build moved to position 3 of 5." &&
+        said[2] === "Build dropped at position 4 of 5." && stepped.order === "review,brief,build,launch,retro" &&
+        stepped.focus === "cat-sortable-list-handle-build",
+      `data: sortable keyboard lift and move (${JSON.stringify({ up, said, stepped })})`,
+    );
+    check(
+      kbDrop.order === "review,brief,launch,build,retro" && kbDrop.posted === kbDrop.order &&
+        kbDrop.focus === "cat-sortable-list-handle-build" && clean(kbDrop) &&
+        kbDrop.changes.length === changesBefore + 1 && kbDrop.changes.at(-1)?.from === 1 &&
+        kbDrop.changes.at(-1)?.to === 3,
+      `data: sortable keyboard drop (${JSON.stringify(kbDrop)})`,
+    );
+    // Escape puts it back and says so; so does focus leaving; Home / End jump.
+    await p.keyboard.press("Enter");
+    await p.keyboard.press("Home");
+    await pause(60);
+    const home = await ids(p, list);
+    await p.keyboard.press("Escape");
+    await pause(400);
+    const undone = { order: await ids(p, list), said: await status(p), ...(await residue(p)) };
+    await p.keyboard.press("Enter");
+    await p.keyboard.press("End");
+    await pause(60);
+    const end = await ids(p, list);
+    await p.keyboard.press("Tab");
+    await pause(400);
+    const left = { order: await ids(p, list), said: await status(p), ...(await residue(p)) };
+    check(
+      home === "build,review,brief,launch,retro" && undone.order === "review,brief,launch,build,retro" &&
+        undone.said === "Reorder cancelled. Build is back at position 4 of 5." && clean(undone) &&
+        end === "review,brief,launch,retro,build" && left.order === undone.order && left.said === undone.said &&
+        clean(left) && (await recorded(p)).changes.length === changesBefore + 1,
+      `data: sortable Escape / focus leaving does not restore the order (${
+        JSON.stringify({ home, undone, end, left })
+      })`,
+    );
+
+    // labels: the wording is the caller's.
+    await show(p, "#cat-sortable-labels");
+    await p.focus("#cat-sortable-labels-handle-track1");
+    const own = [
+      await p.$eval(
+        "#cat-sortable-labels-handle-track1",
+        (el) =>
+          `${el.getAttribute("aria-label")}|${
+            document.getElementById(el.getAttribute("aria-describedby")!)?.textContent
+          }`,
+      ),
+    ];
+    await p.keyboard.press("Space");
+    await pause(60);
+    own.push(await status(p));
+    await p.keyboard.press("ArrowDown");
+    await pause(60);
+    own.push(await status(p));
+    await p.keyboard.press("Escape");
+    await pause(300);
+    own.push(await status(p));
+    check(
+      own.join("#") ===
+        "Move Intro|Space picks up, arrows move, Space puts down, Escape undoes.#Picked up Intro, 1 of 3.#Intro is now 2 of 3.#Intro went back to 1 of 3.",
+      `data: sortable labels are not the caller's wording (${own.join("#")})`,
+    );
+
+    // No handle: the item itself is the grip, for the pointer and the keyboard.
+    const whole = "#cat-sortable-whole";
+    await show(p, whole);
+    const grab = await p.$eval(`${whole} [data-sortable-item="p1"]`, (el) => ({
+      tab: el.getAttribute("tabindex"),
+      grab: el.hasAttribute("data-sortable-grab"),
+      handles: el.querySelectorAll("[data-sortable-handle]").length,
+      described: !!document.getElementById(el.getAttribute("aria-describedby") ?? ""),
+    }));
+    const p3 = await rectOf(p, `${whole} [data-sortable-item="p3"]`);
+    await carry(p, `${whole} [data-sortable-item="p1"]`, `${whole} [data-sortable-item="p1"]`, p3.x, p3.y + 4);
+    await p.mouse.up();
+    await pause(400);
+    const wholeDrag = await ids(p, whole);
+    await p.focus(`${whole} [data-sortable-item="p1"]`);
+    await p.keyboard.press("Enter");
+    await p.keyboard.press("ArrowUp");
+    await p.keyboard.press("Enter");
+    await pause(400);
+    const wholeKeys = { order: await ids(p, whole), said: await status(p), ...(await residue(p)) };
+    check(
+      grab.tab === "0" && grab.grab && grab.handles === 0 && grab.described && wholeDrag === "p2,p3,p1,p4" &&
+        wholeKeys.order === "p2,p1,p3,p4" && wholeKeys.said === "Reliability dropped at position 2 of 4." &&
+        clean(wholeKeys),
+      `data: a handle-less sortable item is not its own grip (${JSON.stringify({ grab, wholeDrag, wholeKeys })})`,
+    );
+
+    // A row: sideways drag, kept to the row's axis.
+    const row = "#cat-sortable-row";
+    await show(p, row);
+    const c3 = await rectOf(p, `${row} [data-sortable-item="col3"]`);
+    await carry(p, "#cat-sortable-row-handle-col1", `${row} [data-sortable-item="col1"]`, c3.x + 10, c3.y + 60);
+    const axis = await p.$eval(`${row} [data-sortable-dragging]`, (el) => getComputedStyle(el).translate).catch(() =>
+      ""
+    );
+    await p.mouse.up();
+    await pause(400);
+    const rowOrder = await ids(p, row);
+    check(
+      rowOrder === "col2,col3,col1,col4" && /^-?[\d.]+px( 0px)?$/.test(axis) && !axis.startsWith("0px"),
+      `data: horizontal sortable drag (${rowOrder}, translate ${axis})`,
+    );
+    // Right to left: the row is mirrored, so are the arrow keys.
+    const rtl = "#cat-sortable-rtl";
+    await show(p, rtl);
+    const mirrored = await p.$eval(rtl, (el) => {
+      const [a, b] = [...el.querySelectorAll("[data-sortable-item]")].map((i) => i.getBoundingClientRect().left);
+      return a > b;
+    });
+    await p.focus("#cat-sortable-rtl-handle-rtl1");
+    await p.keyboard.press("Space");
+    await p.keyboard.press("ArrowLeft");
+    await pause(60);
+    const rtlKey = await ids(p, rtl);
+    await p.keyboard.press("ArrowRight");
+    await p.keyboard.press("Escape");
+    await pause(300);
+    const r3 = await rectOf(p, `${rtl} [data-sortable-item="rtl3"]`);
+    await carry(p, "#cat-sortable-rtl-handle-rtl1", `${rtl} [data-sortable-item="rtl1"]`, r3.x - 10, r3.y);
+    await p.mouse.up();
+    await pause(400);
+    const rtlDrag = await ids(p, rtl);
+    check(
+      mirrored && rtlKey === "rtl2,rtl1,rtl3,rtl4" && rtlDrag === "rtl2,rtl3,rtl1,rtl4",
+      `data: right-to-left sortable row (${JSON.stringify({ mirrored, rtlKey, rtlDrag })})`,
+    );
+
+    // A grid: a tile moves freely and takes the nearest place; ↓ moves a row.
+    const grid = "#cat-sortable-grid";
+    await show(p, grid);
+    const cols = await p.$eval(grid, (el) => {
+      const tops = [...el.querySelectorAll("[data-sortable-item]")].map((i) => i.getBoundingClientRect().top);
+      return tops.filter((t) => Math.abs(t - tops[0]!) < 2).length;
+    });
+    const tLast = await rectOf(p, `${grid} [data-sortable-item="tile8"]`);
+    await carry(p, "#cat-sortable-grid-handle-tile1", `${grid} [data-sortable-item="tile1"]`, tLast.x, tLast.y, 14);
+    await p.mouse.up();
+    await pause(400);
+    const gridDrag = await ids(p, grid);
+    await p.focus("#cat-sortable-grid-handle-tile2");
+    await p.keyboard.press("Space");
+    await p.keyboard.press("ArrowDown");
+    await p.keyboard.press("Space");
+    await pause(400);
+    const gridKey = (await ids(p, grid)).split(",").indexOf("tile2");
+    check(
+      cols >= 2 && cols < 8 && gridDrag === "tile2,tile3,tile4,tile5,tile6,tile7,tile8,tile1" && gridKey === cols,
+      `data: sortable grid (${JSON.stringify({ cols, gridDrag, gridKey })})`,
+    );
+
+    // Table rows: the DataTable is the container, a row is the item, and
+    // the hidden inputs — pointed at a form elsewhere — post in row order.
+    const rows = "#cat-sortable-rows";
+    await show(p, rows);
+    const s3 = await rectOf(p, `${rows} tr[data-sortable-item="s3"]`);
+    await carry(p, "#cat-sortable-rows-handle-s1", `${rows} tr[data-sortable-item="s1"]`, s3.x, s3.y + 4);
+    const rowDrag = await p.$eval(`${rows} tr[data-sortable-dragging]`, (el) => ({
+      translate: getComputedStyle(el).translate,
+      parent: el.parentElement!.tagName,
+    })).catch(() => null);
+    await p.mouse.up();
+    await pause(400);
+    const table = {
+      order: await ids(p, rows),
+      posted: await posted(p, "#cat-sortable-rows-form", "step"),
+      cells: await p.$$eval(`${rows} tbody tr`, (trs) => trs.map((tr) => tr.children[1]!.textContent!.trim()).join()),
+      ...(await residue(p)),
+    };
+    check(
+      rowDrag?.parent === "TBODY" && !!rowDrag.translate && rowDrag.translate !== "none" &&
+        table.order === "s2,s3,s1,s4" && table.posted === table.order &&
+        table.cells === "Run the migration,Smoke test,Freeze the branch,Announce" && clean(table),
+      `data: sortable table rows (${JSON.stringify({ rowDrag, table })})`,
+    );
+
+    // Near the edge of its scroll box the box scrolls, and the item goes with it.
+    const scroll = "#cat-sortable-scroll";
+    await show(p, "#cat-sortable-box");
+    const boxRect = await rectOf(p, "#cat-sortable-box");
+    const sh = await rectOf(p, "#cat-sortable-scroll-handle-stop1");
+    await p.mouse.move(sh.x, sh.y);
+    await p.mouse.down();
+    await p.mouse.move(sh.x, boxRect.bottom - 8, { steps: 8 });
+    await pause(900);
+    const scrolled = await p.$eval("#cat-sortable-box", (el) => el.scrollTop);
+    await p.mouse.up();
+    await pause(400);
+    const stop = (await ids(p, scroll)).split(",").indexOf("stop1");
+    check(
+      scrolled > 40 && stop > 4,
+      `data: sortable does not scroll its box at the edge (scrollTop ${scrolled}, index ${stop})`,
+    );
+
+    // autosubmit: a drop that changed the order submits the form, once.
+    await show(p, "#cat-sortable-auto");
+    const submitsBefore = (await recorded(p)).submits.length;
+    await p.focus("#cat-sortable-auto-handle-fav1");
+    await p.keyboard.press("Space");
+    await p.keyboard.press("Space"); // lifted and dropped where it was: nothing to submit
+    await pause(60);
+    const idle = (await recorded(p)).submits.length;
+    await p.keyboard.press("Space");
+    await p.keyboard.press("ArrowDown");
+    await p.keyboard.press("Space");
+    await pause(100);
+    const auto = (await recorded(p)).submits.slice(submitsBefore);
+    check(
+      idle === submitsBefore && auto.length === 1 && auto[0]?.form === "cat-sortable-auto-form" &&
+        auto[0]?.fields === "favourite=fav2&favourite=fav1&favourite=fav3",
+      `data: sortable autosubmit (${JSON.stringify({ idle: idle - submitsBefore, auto })})`,
+    );
+
+    // disabled: handles are off and nothing drags.
+    await show(p, "#cat-sortable-off");
+    const offHandle = await rectOf(p, "#cat-sortable-off-handle-lock1");
+    const offLast = await rectOf(p, '#cat-sortable-off [data-sortable-item="lock3"]');
+    await p.mouse.move(offHandle.x, offHandle.y);
+    await p.mouse.down();
+    await p.mouse.move(offHandle.x, offLast.y, { steps: 8 });
+    const offMid = await residue(p);
+    await p.mouse.up();
+    const off = {
+      order: await ids(p, "#cat-sortable-off"),
+      disabled: await p.$$eval(
+        "#cat-sortable-off [data-sortable-handle]",
+        (els) => els.every((el) => (el as HTMLButtonElement).disabled),
+      ),
+      posted: await p.$$eval(
+        "#cat-sortable-off [data-sortable-value]",
+        (els) => els.map((el) => (el as HTMLInputElement).value).join(),
+      ),
+    };
+    check(
+      off.order === "lock1,lock2,lock3" && off.disabled && off.posted === off.order && !offMid.sorting,
+      `data: a disabled sortable still drags (${JSON.stringify({ off, offMid })})`,
+    );
+
+    // After a swap replaced the list: the new markup is wired and works.
+    await show(p, "#cat-sortable-labels");
+    await p.evaluate(() => {
+      const old = document.querySelector("#cat-sortable-labels")!;
+      const fresh = old.cloneNode(true) as HTMLElement;
+      // What the server would send: none of the script's own marks.
+      fresh.removeAttribute("data-sortable-ready");
+      fresh.removeAttribute("data-sortable-help");
+      fresh.querySelectorAll("[data-sortable-handle]").forEach((h) => {
+        h.removeAttribute("aria-describedby");
+        h.removeAttribute("aria-pressed");
+      });
+      old.replaceWith(fresh);
+      fresh.dispatchEvent(new CustomEvent("rapid:swapped", { bubbles: true, detail: { method: "post" } }));
+    });
+    const rewired = await p.$eval("#cat-sortable-labels-handle-track1", (el) => ({
+      pressed: el.getAttribute("aria-pressed"),
+      help: document.getElementById(el.getAttribute("aria-describedby") ?? "")?.textContent,
+    }));
+    const swLast = await rectOf(p, '#cat-sortable-labels [data-sortable-item="track3"]');
+    await carry(
+      p,
+      "#cat-sortable-labels-handle-track1",
+      '#cat-sortable-labels [data-sortable-item="track1"]',
+      swLast.x,
+      swLast.y + 6,
+    );
+    await p.mouse.up();
+    await pause(400);
+    const swapped = { order: await ids(p, "#cat-sortable-labels"), ...(await residue(p)) };
+    check(
+      rewired.pressed === "false" && !!rewired.help?.startsWith("Space picks up") &&
+        swapped.order === "track2,track3,track1" && clean(swapped),
+      `data: a sortable list swapped in is not re-initialised (${JSON.stringify({ rewired, swapped })})`,
+    );
+    // A swap that takes the list away mid-drag leaves nothing behind.
+    const gone = await rectOf(p, "#cat-sortable-labels-handle-track2");
+    await p.mouse.move(gone.x, gone.y);
+    await p.mouse.down();
+    await p.mouse.move(gone.x, gone.y + 30, { steps: 4 });
+    await p.evaluate(() => {
+      const old = document.querySelector("#cat-sortable-labels")!;
+      const holder = old.parentElement!;
+      old.remove();
+      holder.dispatchEvent(new CustomEvent("rapid:swapped", { bubbles: true, detail: { method: "post" } }));
+    });
+    const orphan = await residue(p);
+    await p.mouse.up();
+    check(
+      clean(orphan),
+      `data: a sortable list swapped away mid-drag leaves the page marked (${JSON.stringify(orphan)})`,
+    );
+    await p.close();
+  });
+
+  // Reduced motion: the order changes, nothing slides.
+  await block("Sortable motion", async () => {
+    const p = await open("sortable", { reduced: true });
+    await show(p, "#cat-sortable-list");
+    await p.focus("#cat-sortable-list-handle-brief");
+    await p.keyboard.press("Space");
+    await p.keyboard.press("ArrowDown");
+    const still = await p.$eval("#cat-sortable-list", (el) => ({
+      order: [...el.querySelectorAll("[data-sortable-item]")].map((i) => i.getAttribute("data-sortable-item")).join(),
+      // The slides are script animations; reset.css's 0.01ms transitions are not motion.
+      running: [...el.children].reduce(
+        (n, c) => n + c.getAnimations().filter((a) => !(a instanceof CSSTransition)).length,
+        0,
+      ),
+    }));
+    await p.keyboard.press("Escape");
+    check(
+      still.order === "review,brief,build,launch,retro" && still.running === 0,
+      `data: sortable still slides under reduced motion (${JSON.stringify(still)})`,
+    );
+    await p.close();
+    // …and with motion allowed the neighbours do slide.
+    const m = await open("sortable");
+    await show(m, "#cat-sortable-list");
+    // Slowed down, so counting the slides is not a race.
+    await m.$eval("#cat-sortable-list", (el) => (el as HTMLElement).style.setProperty("--sortable-duration", "3s"));
+    await m.focus("#cat-sortable-list-handle-brief");
+    await m.keyboard.press("Space");
+    await m.keyboard.press("ArrowDown");
+    const sliding = await m.$eval(
+      "#cat-sortable-list",
+      (el) =>
+        [...el.children].reduce(
+          (n, c) => n + c.getAnimations().filter((a) => !(a instanceof CSSTransition)).length,
+          0,
+        ),
+    );
+    check(sliding >= 2, `data: sortable neighbours do not slide (FLIP) when an item moves (${sliding} animations)`);
+    await m.close();
+  });
+
+  // A finger, at 375px: the handle drags at once; a handle-less item
+  // lifts after a press-and-hold, and a quick swipe on it is not a drag.
+  await block("Sortable touch", async () => {
+    const p = await open("sortable", { width: 375, height: 800, touch: true });
+    const overflow = await p.evaluate(() => document.documentElement.scrollWidth - innerWidth);
+    check(overflow <= 0, `data: sortable page overflows a phone by ${overflow}px`);
+    const list = "#cat-sortable-list";
+    await show(p, list);
+    const from = await rectOf(p, "#cat-sortable-list-handle-brief");
+    const to = await rectOf(p, `${list} [data-sortable-item="build"]`);
+    const target = await p.$eval("#cat-sortable-list-handle-brief", (el) => {
+      const r = el.getBoundingClientRect();
+      return Math.min(r.width, r.height);
+    });
+    const pageY = await p.evaluate(() => scrollY);
+    await p.touchscreen.touchStart(from.x, from.y);
+    for (let i = 1; i <= 10; i++) await p.touchscreen.touchMove(from.x, from.y + ((to.y + 8 - from.y) * i) / 10);
+    const midTouch = await residue(p);
+    await p.touchscreen.touchEnd();
+    await pause(400);
+    const touched = {
+      order: await ids(p, list),
+      scrolled: (await p.evaluate(() => scrollY)) - pageY,
+      ...(await residue(p)),
+    };
+    check(
+      target >= 24 && midTouch.sorting && touched.order === "review,build,brief,launch,retro" &&
+        touched.scrolled === 0 &&
+        clean(touched),
+      `data: sortable touch drag on a handle (${JSON.stringify({ target, midTouch, touched })})`,
+    );
+    const whole = "#cat-sortable-whole";
+    await show(p, whole);
+    const a = await rectOf(p, `${whole} [data-sortable-item="p1"]`);
+    const b = await rectOf(p, `${whole} [data-sortable-item="p3"]`);
+    // A swipe: the finger moves at once.
+    await p.touchscreen.touchStart(a.x, a.y);
+    for (let i = 1; i <= 6; i++) await p.touchscreen.touchMove(a.x, a.y + ((b.y - a.y) * i) / 6);
+    const swipe = await residue(p);
+    await p.touchscreen.touchEnd();
+    await pause(200);
+    const swiped = await ids(p, whole);
+    // A hold, then the move.
+    await show(p, whole);
+    const a2 = await rectOf(p, `${whole} [data-sortable-item="p1"]`);
+    const b2 = await rectOf(p, `${whole} [data-sortable-item="p3"]`);
+    await p.touchscreen.touchStart(a2.x, a2.y);
+    await pause(450);
+    const held = await residue(p);
+    for (let i = 1; i <= 8; i++) await p.touchscreen.touchMove(a2.x, a2.y + ((b2.y + 6 - a2.y) * i) / 8);
+    await p.touchscreen.touchEnd();
+    await pause(400);
+    const holdDrag = { order: await ids(p, whole), ...(await residue(p)) };
+    check(
+      !swipe.sorting && swiped === "p1,p2,p3,p4" && held.sorting && holdDrag.order === "p2,p3,p1,p4" && clean(holdDrag),
+      `data: sortable handle-less touch (swipe vs hold) (${JSON.stringify({ swipe, swiped, held, holdDrag })})`,
+    );
+    await p.close();
+  });
+
+  // Without the script: no handles, Move up / Move down submit buttons, and
+  // the order inputs are all there to post.
+  await block("Sortable without JavaScript", async () => {
+    const p = await open("sortable", { js: false });
+    const plain = await p.evaluate(() => {
+      const shown = (el: Element | null) => !!el && (el as HTMLElement).offsetParent !== null;
+      const list = document.querySelector("#cat-sortable-list")!;
+      const steps = [...list.querySelectorAll<HTMLButtonElement>(".sortable__fallback button")];
+      const form = document.querySelector<HTMLFormElement>("#cat-sortable-form")!;
+      return {
+        handles: [...document.querySelectorAll("[data-sortable-handle]")].filter(shown).length,
+        steps: steps.filter(shown).map((b) => `${b.type}:${b.name}=${b.value}${b.disabled ? ":off" : ""}`),
+        named: steps[1]?.getAttribute("aria-label"),
+        posted: new FormData(form).getAll("order").join(),
+        withStep: new FormData(form, steps[1]).get("order-down"),
+        rows: new FormData(document.querySelector<HTMLFormElement>("#cat-sortable-rows-form")!).getAll("step").join(),
+        noFallback: [...document.querySelectorAll("#cat-sortable-labels .sortable__fallback")].length,
+      };
+    });
+    check(
+      plain.handles === 0 && plain.steps.length === 10 && plain.steps[0] === "submit:order-up=brief:off" &&
+        plain.steps[1] === "submit:order-down=brief" && plain.steps[9] === "submit:order-down=retro:off" &&
+        plain.named === "Move Write the brief down" && plain.posted === "brief,review,build,launch,retro" &&
+        plain.withStep === "brief" && plain.rows === "s1,s2,s3,s4" && plain.noFallback === 0,
+      `data: sortable without JavaScript (${JSON.stringify(plain)})`,
+    );
+    await p.close();
+  });
+
+  /* -------------------------------------------------------- InlineEdit */
+  const state = (p: Page, id: string) =>
+    p.$eval(`#${id}`, (root) => {
+      const shown = (el: Element | null) => !!el && (el as HTMLElement).offsetParent !== null;
+      const input = root.querySelector<HTMLInputElement | HTMLTextAreaElement>("[data-inline-edit-input]")!;
+      const text = root.querySelector<HTMLButtonElement>("[data-inline-edit-open]")!;
+      const active = document.activeElement;
+      return {
+        editing: root.hasAttribute("data-editing"),
+        text: shown(text),
+        input: shown(input),
+        save: shown(root.querySelector("[data-inline-edit-save]")),
+        cancel: shown(root.querySelector("[data-inline-edit-cancel]")),
+        value: input.value,
+        shownValue: root.querySelector("[data-inline-edit-value]")!.textContent,
+        empty: root.querySelector("[data-inline-edit-value]")!.hasAttribute("data-empty"),
+        focus: active === input ? "input" : active === text ? "text" : active?.tagName ?? "",
+        selected: active === input && "selectionStart" in input ? `${input.selectionStart}-${input.selectionEnd}` : "",
+        error: root.querySelector(".form-field__error")?.textContent ?? "",
+        invalid: input.getAttribute("aria-invalid"),
+        proxy: input.getAttribute("data-validate-proxy"),
+        saving: root.hasAttribute("data-saving"),
+        busy: root.getAttribute("aria-busy"),
+        readOnly: input.readOnly,
+        loading: !!root.querySelector("[data-inline-edit-save].btn--loading"),
+      };
+    });
+  /** Submits are recorded, not navigated; `inline-edit:*` events too. */
+  const trap = (p: Page) =>
+    p.evaluate(() => {
+      const w = globalThis as unknown as Probe;
+      w.submits = [];
+      w.events = [];
+      for (const type of ["inline-edit:open", "inline-edit:cancel", "inline-edit:save"]) {
+        document.addEventListener(type, (e) =>
+          w.events.push(`${type.split(":")[1]}:${JSON.stringify((e as CustomEvent).detail)}`));
+      }
+      // Bubbling on document, like the rAPId runtime: with `window.fakeRuntime`
+      // it also emits the runtime's rapid:request on the form's target.
+      document.addEventListener("submit", (e) => {
+        e.preventDefault();
+        const form = e.target as HTMLFormElement;
+        w.submits.push({
+          form: form.id,
+          fields: [...new FormData(form).entries()].map(([k, v]) =>
+            `${k}=${v}`
+          ).join("&"),
+        });
+        if (!w.fakeRuntime) {
+          return;
+        }
+        const target = document.querySelector(form.getAttribute("data-target") ?? "") ?? form;
+        target.dispatchEvent(
+          new CustomEvent("rapid:request", { bubbles: true, detail: { url: form.action, method: "POST" } }),
+        );
+      });
+    });
+  const trapped = (p: Page) =>
+    p.evaluate(() => ({
+      submits: (globalThis as unknown as Probe).submits,
+      events: (globalThis as unknown as Probe).events,
+    }));
+  /** Replaces the focused field's text by typing. */
+  const type = async (p: Page, text: string) => {
+    await p.evaluate(() => (document.activeElement as HTMLInputElement).select?.());
+    await p.keyboard.press("Backspace");
+    if (text) await p.keyboard.type(text);
+  };
+
+  await block("InlineEdit", async () => {
+    const p = await open("inline-edit");
+    await trap(p);
+
+    // Reads as text; the text is a button that opens the field.
+    await show(p, "#cat-ie-md");
+    const idle = await state(p, "cat-ie-md");
+    const named = await p.$eval("#cat-ie-md", (root) => ({
+      tag: root.tagName,
+      method: root.getAttribute("method"),
+      button: root.querySelector("[data-inline-edit-open]")!.textContent,
+      field: root.querySelector("[data-inline-edit-input]")!.getAttribute("aria-label"),
+      icon: !!root.querySelector("[data-inline-edit-open] svg"),
+    }));
+    check(
+      !idle.editing && idle.text && !idle.input && !idle.save && !idle.cancel && idle.proxy === "#cat-ie-md-text" &&
+        named.tag === "FORM" && named.method === "post" && named.button === "Edit Client: Northwind Traders" &&
+        named.field === "Client" && named.icon,
+      `data: InlineEdit at rest is not text you can press (${JSON.stringify({ idle, named })})`,
+    );
+    await p.click("#cat-ie-md-text");
+    const opened = await state(p, "cat-ie-md");
+    check(
+      opened.editing && !opened.text && opened.input && opened.save && opened.cancel && opened.focus === "input" &&
+        opened.selected === "0-17" && opened.proxy === null,
+      `data: InlineEdit does not open its field (${JSON.stringify(opened)})`,
+    );
+    // Escape: the value comes back, focus returns to the text.
+    await type(p, "Contoso");
+    await p.keyboard.press("Escape");
+    const escaped = await state(p, "cat-ie-md");
+    check(
+      !escaped.editing && escaped.value === "Northwind Traders" && escaped.shownValue === "Northwind Traders" &&
+        escaped.focus === "text" && escaped.text && !escaped.input,
+      `data: InlineEdit Escape does not restore the value and the focus (${JSON.stringify(escaped)})`,
+    );
+    // Cancel: the same, by button (opened from the keyboard this time).
+    await p.keyboard.press("Enter");
+    await type(p, "Fabrikam");
+    await p.click("#cat-ie-md [data-inline-edit-cancel]");
+    const cancelled = await state(p, "cat-ie-md");
+    check(
+      !cancelled.editing && cancelled.value === "Northwind Traders" && cancelled.focus === "text",
+      `data: InlineEdit Cancel does not restore the value and the focus (${JSON.stringify(cancelled)})`,
+    );
+    // Enter saves: the form itself submits, with the field's value.
+    await p.click("#cat-ie-md-text");
+    await type(p, "Contoso");
+    await p.keyboard.press("Enter");
+    const saved = await trapped(p);
+    check(
+      saved.submits.length === 1 && saved.submits[0]?.form === "cat-ie-md" &&
+        saved.submits[0]?.fields === "title=Contoso" &&
+        saved.events.join("|") ===
+          'open:{"name":"title","value":"Northwind Traders"}|cancel:{"name":"title","value":"Northwind Traders"}|' +
+            'open:{"name":"title","value":"Northwind Traders"}|cancel:{"name":"title","value":"Northwind Traders"}|' +
+            'open:{"name":"title","value":"Northwind Traders"}|save:{"name":"title","value":"Contoso","previous":"Northwind Traders"}',
+      `data: InlineEdit Enter does not submit the form (${JSON.stringify(saved)})`,
+    );
+    await p.keyboard.press("Escape");
+
+    // Sizes: sm reads smaller than md, lg as a title; the controls follow.
+    const sizes = await p.evaluate(() =>
+      ["sm", "md", "lg"].map((size) => {
+        const root = document.querySelector(`#cat-ie-${size}`)!;
+        const text = root.querySelector("[data-inline-edit-value]")!;
+        return { font: parseFloat(getComputedStyle(text).fontSize), weight: getComputedStyle(text).fontWeight };
+      })
+    );
+    check(
+      sizes[0]!.font < sizes[1]!.font && sizes[1]!.font < sizes[2]!.font && Number(sizes[2]!.weight) >= 600,
+      `data: InlineEdit sizes (${JSON.stringify(sizes)})`,
+    );
+
+    // The pending state, from the runtime's own events — then the reply
+    // replaces the component and focus goes to the new text.
+    await show(p, "#cat-ie-rapid");
+    await p.evaluate(() => ((globalThis as unknown as Probe).fakeRuntime = true));
+    const rapidIdle = await p.$eval("#cat-ie-rapid", (root) => ({
+      csrf: root.querySelector<HTMLInputElement>('input[type=hidden][name="_csrf"]')?.value,
+      button: root.querySelector("[data-inline-edit-open]")!.textContent,
+      save: root.querySelector("[data-inline-edit-save]")!.textContent,
+      label: root.querySelector("label")?.textContent,
+    }));
+    // The visible label opens the editor too (its field is not drawn while shut).
+    await p.click("#cat-ie-rapid label");
+    const byLabel = await state(p, "cat-ie-rapid");
+    await type(p, "Artemis");
+    await p.keyboard.press("Enter");
+    const pending = await state(p, "cat-ie-rapid");
+    const sent = (await trapped(p)).submits.at(-1);
+    check(
+      rapidIdle.csrf === "catalogue-token" && rapidIdle.button === "Rename Project name: Apollo" &&
+        rapidIdle.save === "Rename" && rapidIdle.label === "Project name" && byLabel.editing &&
+        byLabel.focus === "input",
+      `data: InlineEdit label, csrfToken and labels (${JSON.stringify({ rapidIdle, byLabel })})`,
+    );
+    check(
+      pending.saving && pending.busy === "true" && pending.readOnly && pending.loading && pending.editing &&
+        sent?.fields === "_csrf=catalogue-token&project=Artemis",
+      `data: InlineEdit shows no pending state on rapid:request (${JSON.stringify({ pending, sent })})`,
+    );
+    await p.evaluate(() => {
+      const old = document.querySelector("#cat-ie-rapid")!;
+      const fresh = old.cloneNode(true) as HTMLElement;
+      // The server's reply: the component at rest, with the saved value.
+      for (const name of ["data-editing", "data-saving", "aria-busy"]) fresh.removeAttribute(name);
+      const input = fresh.querySelector<HTMLInputElement>("[data-inline-edit-input]")!;
+      input.setAttribute("value", "Artemis");
+      input.removeAttribute("readonly");
+      input.removeAttribute("data-validate-proxy");
+      fresh.querySelector("[data-inline-edit-save]")!.classList.remove("btn--loading");
+      fresh.querySelector("[data-inline-edit-value]")!.textContent = "Artemis";
+      old.replaceWith(fresh);
+      fresh.dispatchEvent(new CustomEvent("rapid:swapped", { bubbles: true, detail: { status: 200, method: "POST" } }));
+    });
+    const replaced = await state(p, "cat-ie-rapid");
+    check(
+      !replaced.editing && !replaced.saving && replaced.busy === null && replaced.shownValue === "Artemis" &&
+        replaced.focus === "text" && replaced.proxy === "#cat-ie-rapid-text",
+      `data: InlineEdit after the reply swapped in (${JSON.stringify(replaced)})`,
+    );
+    // A failed request: the editor stays open, says so, and a retry is not blocked.
+    await p.keyboard.press("Enter");
+    await type(p, "Gemini");
+    await p.keyboard.press("Enter");
+    await p.$eval(
+      "#cat-ie-rapid",
+      (root) =>
+        root.dispatchEvent(new CustomEvent("rapid:error", { bubbles: true, detail: { status: 500, body: "" } })),
+    );
+    const failed = await state(p, "cat-ie-rapid");
+    const retries = (await trapped(p)).submits.length;
+    await p.keyboard.press("Enter");
+    const retried = { count: (await trapped(p)).submits.length, ...(await state(p, "cat-ie-rapid")) };
+    await p.$eval(
+      "#cat-ie-rapid",
+      (root) => root.dispatchEvent(new CustomEvent("rapid:error", { bubbles: true, detail: { status: 0, body: "" } })),
+    );
+    await p.keyboard.type("x");
+    const edited = await state(p, "cat-ie-rapid");
+    await p.keyboard.press("Escape");
+    const after = await state(p, "cat-ie-rapid");
+    check(
+      failed.editing && !failed.saving && !failed.readOnly && !failed.loading && failed.busy === null &&
+        failed.error === "The name was not saved." && failed.invalid === "true" && failed.focus === "input" &&
+        failed.value === "Gemini" && retried.count === retries + 1 && retried.saving && retried.error === "" &&
+        edited.error === "" && edited.value === "Geminix" && !after.editing && after.value === "Artemis" &&
+        after.error === "",
+      `data: InlineEdit after rapid:error (${JSON.stringify({ failed, retried, edited, after })})`,
+    );
+    await p.evaluate(() => ((globalThis as unknown as Probe).fakeRuntime = false));
+
+    // Native constraints, reported by form.js in the field's own slot.
+    await show(p, "#cat-ie-required");
+    await p.click("#cat-ie-required-text");
+    const maxLength = await p.$eval(
+      "#cat-ie-required-input",
+      (el) => `${(el as HTMLInputElement).maxLength}|${(el as HTMLInputElement).required}`,
+    );
+    await type(p, "");
+    const before = (await trapped(p)).submits.length;
+    await p.keyboard.press("Enter");
+    const missing = { count: (await trapped(p)).submits.length - before, ...(await state(p, "cat-ie-required")) };
+    await p.keyboard.type("ACME!");
+    const pattern = await state(p, "cat-ie-required");
+    const slot = await p.$eval("#cat-ie-required", (root) => {
+      const error = root.querySelector(".form-field__error")!;
+      return {
+        id: error.id,
+        inField: error.parentElement!.classList.contains("inline-edit__field"),
+        described: root.querySelector("[data-inline-edit-input]")!.getAttribute("aria-describedby"),
+        novalidate: root.hasAttribute("novalidate"),
+      };
+    });
+    await p.keyboard.press("Escape");
+    const cleared = await state(p, "cat-ie-required");
+    check(
+      maxLength === "12|true" && missing.count === 0 && missing.editing && missing.error === "A handle is required." &&
+        missing.invalid === "true" && missing.focus === "input" &&
+        pattern.error === "Lowercase letters and digits only." && slot.id === "cat-ie-required-input-error" &&
+        slot.inField && slot.described === slot.id && slot.novalidate && !cleared.editing && cleared.value === "acme" &&
+        cleared.error === "" && cleared.invalid === null && cleared.focus === "text",
+      `data: InlineEdit native constraints (${JSON.stringify({ maxLength, missing, pattern, slot, cleared })})`,
+    );
+
+    // The server's error: rendered open; Cancel goes back to what is stored.
+    await show(p, "#cat-ie-error");
+    const rejected = await state(p, "cat-ie-error");
+    await p.click("#cat-ie-error [data-inline-edit-cancel]");
+    const backed = await state(p, "cat-ie-error");
+    check(
+      rejected.editing && rejected.input && rejected.value === "spring sale" &&
+        rejected.error === "A slug cannot contain spaces." && rejected.invalid === "true" && !backed.editing &&
+        backed.value === "spring-sale" && backed.shownValue === "spring-sale" && backed.error === "" &&
+        backed.invalid === null && backed.focus === "text",
+      `data: InlineEdit server error and savedValue (${JSON.stringify({ rejected, backed })})`,
+    );
+
+    // blur: save / cancel / keep.
+    const blurOut = async (id: string, text: string | null) => {
+      await show(p, `#${id}`);
+      await p.click(`#${id}-text`);
+      if (text !== null) await type(p, text);
+      const count = (await trapped(p)).submits.length;
+      await p.click("h1");
+      await pause(80);
+      return { sent: (await trapped(p)).submits.slice(count), ...(await state(p, id)) };
+    };
+    const blurSave = await blurOut("cat-ie-blur-save", "Final");
+    await p.$eval("#cat-ie-blur-save", (root) => {
+      (root.querySelector("[data-inline-edit-input]") as HTMLInputElement).value = "Draft";
+      root.querySelector<HTMLButtonElement>("[data-inline-edit-cancel]")!.click();
+    });
+    const blurSame = await blurOut("cat-ie-blur-save", null);
+    const blurCancel = await blurOut("cat-ie-blur-cancel", "Final");
+    const blurKeep = await blurOut("cat-ie-blur-keep", "Final");
+    check(
+      blurSave.sent.length === 1 && blurSave.sent[0]?.fields === "label=Final" && blurSame.sent.length === 0 &&
+        !blurSame.editing && blurCancel.sent.length === 0 && !blurCancel.editing && blurCancel.value === "Draft" &&
+        blurCancel.focus !== "text" && blurKeep.sent.length === 0 && blurKeep.editing && blurKeep.value === "Final",
+      `data: InlineEdit blur modes (${JSON.stringify({ blurSave, blurSame, blurCancel, blurKeep })})`,
+    );
+    await p.$eval("#cat-ie-blur-keep [data-inline-edit-cancel]", (el) => (el as HTMLButtonElement).click());
+
+    // multiline: Enter is a line, Ctrl+Enter saves; the text keeps its lines.
+    await show(p, "#cat-ie-notes");
+    const lines = await p.$eval("#cat-ie-notes [data-inline-edit-value]", (el) => ({
+      space: getComputedStyle(el).whiteSpace,
+      tall: el.getBoundingClientRect().height > parseFloat(getComputedStyle(el).lineHeight) * 1.5,
+    }));
+    await p.click("#cat-ie-notes-text");
+    const area = await p.$eval("#cat-ie-notes-input", (el) => `${el.tagName}:${document.activeElement === el}`);
+    const count = (await trapped(p)).submits.length;
+    await p.keyboard.press("Enter");
+    await p.keyboard.type("Done");
+    const typed = (await trapped(p)).submits.length - count;
+    await p.keyboard.down("Control");
+    await p.keyboard.press("Enter");
+    await p.keyboard.up("Control");
+    const multi = (await trapped(p)).submits.slice(count);
+    await p.keyboard.press("Escape");
+    check(
+      lines.space === "pre-line" && lines.tall && area === "TEXTAREA:true" && typed === 0 && multi.length === 1 &&
+        /the day before\.\r?\nDone$/.test(multi[0]?.fields ?? ""),
+      `data: InlineEdit multiline (${JSON.stringify({ lines, area, typed, multi })})`,
+    );
+
+    // placeholder: an empty value reads as the invitation; icons name themselves; disabled does not open.
+    const misc = await p.evaluate(() => {
+      const empty = document.querySelector("#cat-ie-empty [data-inline-edit-value]")!;
+      const cell = document.querySelector("#cat-ie-cell-l1")!;
+      const off = document.querySelector("#cat-ie-off")!;
+      return {
+        placeholder: empty.textContent,
+        empty: empty.hasAttribute("data-empty"),
+        quiet: getComputedStyle(empty).color !==
+          getComputedStyle(document.querySelector("#cat-ie-md [data-inline-edit-value]")!).color,
+        cellForm: cell.tagName === "FORM" && cell.closest("td") !== null &&
+          cell.parentElement!.closest("form") === null,
+        icons: [...cell.querySelectorAll(".inline-edit__actions button")].map((b) =>
+          `${b.getAttribute("aria-label")}:${b.textContent!.trim()}`
+        ).join(),
+        offButton: off.querySelector<HTMLButtonElement>("[data-inline-edit-open]")!.disabled,
+        offField: off.querySelector<HTMLInputElement>("[data-inline-edit-input]")!.disabled,
+      };
+    });
+    check(
+      misc.placeholder === "Add a tagline" && misc.empty && misc.quiet && misc.cellForm &&
+        misc.icons === "Save:,Cancel:" &&
+        misc.offButton && misc.offField,
+      `data: InlineEdit placeholder / icons / disabled (${JSON.stringify(misc)})`,
+    );
+    await show(p, "#cat-ie-empty");
+    await p.click("#cat-ie-empty-text");
+    await p.keyboard.type("Fast links");
+    await p.click("#cat-ie-empty [data-inline-edit-save]");
+    const filled = (await trapped(p)).submits.at(-1);
+    check(
+      filled?.fields === "tagline=Fast links",
+      `data: InlineEdit Save button does not submit (${JSON.stringify(filled)})`,
+    );
+    await p.keyboard.press("Escape");
+
+    // form: false — no form of its own; the form around it posts it, and a
+    // constraint that fails while the editor is shut is reported on the text.
+    await show(p, "#cat-ie-form");
+    const bare = await p.$eval("#cat-ie-inform", (root) => ({
+      tag: root.tagName,
+      forms: document.querySelectorAll("#cat-ie-form form").length,
+      owner: (root.querySelector("[data-inline-edit-input]") as HTMLInputElement).form?.id,
+      save: (root.querySelector("[data-inline-edit-save]") as HTMLButtonElement).type,
+    }));
+    await p.click("#cat-ie-inform-text");
+    await type(p, "Countess Lovelace");
+    const formCount = (await trapped(p)).submits.length;
+    await p.keyboard.press("Enter");
+    const outer = (await trapped(p)).submits.slice(formCount);
+    await p.keyboard.press("Escape");
+    await p.$eval("#cat-ie-inform-input", (el) => ((el as HTMLInputElement).value = ""));
+    await p.click("#cat-ie-form button[type=submit]:not([data-inline-edit-save])");
+    await pause(100);
+    const shut = await p.$eval("#cat-ie-inform", (root) => ({
+      error: root.querySelector(".form-field__error")?.textContent ?? "",
+      marked: root.querySelector("[data-inline-edit-open]")!.getAttribute("aria-invalid"),
+      focus: document.activeElement === root.querySelector("[data-inline-edit-open]"),
+      underline: getComputedStyle(root.querySelector("[data-inline-edit-value]")!).textDecorationLine,
+    }));
+    const blocked = (await trapped(p)).submits.length - formCount - outer.length;
+    await p.click("#cat-ie-inform-text");
+    const moved = await p.$eval("#cat-ie-inform", (root) => ({
+      input: root.querySelector("[data-inline-edit-input]")!.getAttribute("aria-invalid"),
+      text: root.querySelector("[data-inline-edit-open]")!.getAttribute("aria-invalid"),
+    }));
+    await p.keyboard.press("Escape");
+    check(
+      bare.tag === "DIV" && bare.forms === 0 && bare.owner === "cat-ie-form" && bare.save === "submit" &&
+        outer.length === 1 && outer[0]?.form === "cat-ie-form" &&
+        outer[0]?.fields === "email=ada@example.com&display-name=Countess Lovelace" && blocked === 0 &&
+        shut.error !== "" && shut.marked === "true" && shut.focus && shut.underline === "underline" &&
+        moved.input === "true" && moved.text === null,
+      `data: InlineEdit form: false (${JSON.stringify({ bare, outer, blocked, shut, moved })})`,
+    );
+    await p.close();
+  });
+
+  // A phone: the open editor wraps inside 375px.
+  await block("InlineEdit at 375px", async () => {
+    const p = await open("inline-edit", { width: 375, height: 800 });
+    await show(p, "#cat-ie-lg");
+    await p.click("#cat-ie-lg-text");
+    await show(p, "#cat-ie-notes");
+    await p.click("#cat-ie-notes-text");
+    const phone = await p.evaluate(() => ({
+      overflow: document.documentElement.scrollWidth - innerWidth,
+      inside: [...document.querySelectorAll("#cat-ie-lg input, #cat-ie-lg button, #cat-ie-notes textarea")].every(
+        (el) => {
+          const r = el.getBoundingClientRect();
+          return r.width === 0 || (r.left >= 0 && r.right <= innerWidth);
+        },
+      ),
+      target: Math.min(
+        ...[...document.querySelectorAll(".inline-edit__text")].filter((el) => (el as HTMLElement).offsetParent).map((
+          el,
+        ) => el.getBoundingClientRect().height),
+      ),
+    }));
+    check(
+      phone.overflow <= 0 && phone.inside && phone.target >= 24,
+      `data: InlineEdit at 375px (${JSON.stringify(phone)})`,
+    );
+    await p.close();
+  });
+
+  // Without the script: the form as it is — the field and Save, posting.
+  await block("InlineEdit without JavaScript", async () => {
+    const p = await open("inline-edit", { js: false });
+    const plain = await p.evaluate(() => {
+      const shown = (el: Element | null) => !!el && (el as HTMLElement).offsetParent !== null;
+      const root = document.querySelector<HTMLFormElement>("#cat-ie-rapid")!;
+      return {
+        text: [...document.querySelectorAll("[data-inline-edit-open]")].filter(shown).length,
+        cancel: [...document.querySelectorAll("[data-inline-edit-cancel]")].filter(shown).length,
+        fields: [...document.querySelectorAll("[data-inline-edit-input]")].filter(shown).length,
+        all: document.querySelectorAll("[data-inline-edit-input]").length,
+        saves: [...document.querySelectorAll("[data-inline-edit-save]")].filter(shown).length,
+        method: root.method,
+        action: root.getAttribute("action"),
+        posted: [...new FormData(root).entries()].map(([k, v]) => `${k}=${v}`).join("&"),
+        saveType: root.querySelector<HTMLButtonElement>("[data-inline-edit-save]")!.type,
+        required: root.querySelector<HTMLInputElement>("[data-inline-edit-input]")!.required,
+        label: root.querySelector("label")!.htmlFor === root.querySelector("[data-inline-edit-input]")!.id,
+        error: shown(document.querySelector("#cat-ie-error .form-field__error")),
+      };
+    });
+    check(
+      plain.text === 0 && plain.cancel === 0 && plain.fields === plain.all && plain.saves === plain.all &&
+        plain.method === "post" && plain.action === "?rename" &&
+        plain.posted === "_csrf=catalogue-token&project=Apollo" && plain.saveType === "submit" && plain.required &&
+        plain.label && plain.error,
+      `data: InlineEdit without JavaScript is not a plain posting form (${JSON.stringify(plain)})`,
+    );
+    await p.close();
+  });
+}
+
 // CATALOGUE_GROUPS=forms,data runs only those groups (a debugging aid; CI runs all).
 const onlyGroups = (getEnv().CATALOGUE_GROUPS ?? "").split(",").map((s) => s.trim()).filter(Boolean);
 const wanted = (group: string) => !onlyGroups.length || onlyGroups.includes(group);
@@ -5865,6 +7117,7 @@ for (const group of catalogueGroups) {
   await auditAsks(group.id);
   await reviewFixes(group.id);
   await formsBatch(group.id);
+  await editingBatch(group.id);
 }
 
 await browser.close();

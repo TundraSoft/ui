@@ -111,3 +111,7 @@
 @import "../components/repeater/repeater.css" layer(components);
 @import "../components/file-input/file-input.css" layer(components);
 @import "../components/choice-card/choice-card.css" layer(components);
+
+/* v3.3 additions (2026-12-02) */
+@import "../components/sortable/sortable.css" layer(components);
+@import "../components/inline-edit/inline-edit.css" layer(components);

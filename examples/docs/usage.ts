@@ -104,6 +104,8 @@ import { usage as diffUsage } from "./usage/diff.ts";
 import { usage as repeaterUsage } from "./usage/repeater.ts";
 import { usage as fileInputUsage } from "./usage/file-input.ts";
 import { usage as choiceCardUsage } from "./usage/choice-card.ts";
+import { usage as sortableUsage } from "./usage/sortable.ts";
+import { usage as inlineEditUsage } from "./usage/inline-edit.ts";
 
 export type UsageExample = {
   title: string;
@@ -155,6 +157,8 @@ const splitUsage: Record<string, UsageExample[]>[] = [
   repeaterUsage,
   fileInputUsage,
   choiceCardUsage,
+  sortableUsage,
+  inlineEditUsage,
 ];
 
 type Invoice = { id: string; client: string; total: string };

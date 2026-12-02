@@ -95,6 +95,8 @@ import { entry as diffEntry } from "./catalogue/diff.ts";
 import { entry as repeaterEntry } from "./catalogue/repeater.ts";
 import { entry as fileInputEntry } from "./catalogue/file-input.ts";
 import { entry as choiceCardEntry } from "./catalogue/choice-card.ts";
+import { entry as sortableEntry } from "./catalogue/sortable.ts";
+import { entry as inlineEditEntry } from "./catalogue/inline-edit.ts";
 import {
   commandItems,
   type DemoRoutes,
@@ -277,6 +279,8 @@ const GROUP_OF: Record<string, CatalogueGroup> = {
   "repeater": "forms",
   "file-input": "forms",
   "choice-card": "forms",
+  "sortable": "data",
+  "inline-edit": "data",
 };
 
 /**
@@ -323,6 +327,8 @@ const splitEntries: ((routes: DemoRoutes, state: CatalogueState) => CatalogueEnt
   repeaterEntry,
   fileInputEntry,
   choiceCardEntry,
+  sortableEntry,
+  inlineEditEntry,
 ];
 
 const c = (label: string, html: Html): CatalogueCase => ({ label, html });

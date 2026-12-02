@@ -1,0 +1,195 @@
+/*
+ * Inline edit: text that turns into a field. Without the script the form
+ * shows as it is — the field and Save. Once enhance.js has marked the page
+ * `.js`, the root's `data-editing` decides which half is drawn: without it
+ * the text button, with it the field and its buttons (the server renders
+ * `data-editing` itself when it sends back an error). `data-saving` is the
+ * pending state while a rAPId request runs.
+ */
+.inline-edit {
+  --inline-edit-width: 20rem;
+  --inline-edit-min-width: 10rem;
+  --inline-edit-font-size: var(--font-size-base);
+  --inline-edit-font-weight: inherit;
+  --inline-edit-height: var(--control-height-md);
+  --inline-edit-pad: var(--space-1);
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+  min-width: 0;
+  max-width: 100%;
+  margin: 0;
+  font-size: var(--inline-edit-font-size);
+  transition: opacity var(--transition-fast);
+}
+
+.inline-edit--sm {
+  --inline-edit-font-size: var(--font-size-sm);
+  --inline-edit-height: var(--control-height-sm);
+}
+
+/* Reads as a title. */
+.inline-edit--lg {
+  --inline-edit-width: 28rem;
+  --inline-edit-font-size: var(--font-size-xl);
+  --inline-edit-font-weight: var(--font-weight-semibold);
+  --inline-edit-height: var(--control-height-lg);
+  --inline-edit-pad: var(--space-2);
+}
+
+.inline-edit--lg .inline-edit__value,
+.inline-edit--lg .inline-edit__input {
+  font-family: var(--font-family-display);
+  letter-spacing: var(--letter-spacing-tight);
+}
+
+.inline-edit__field {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2);
+  min-width: 0;
+}
+
+.inline-edit--multiline > .inline-edit__field {
+  align-items: flex-start;
+}
+
+/* The message takes a line of its own, under the text or the field. */
+.inline-edit__field > .form-field__error {
+  flex: 0 0 100%;
+  margin: 0;
+}
+
+.inline-edit__input {
+  flex: 1 1 var(--inline-edit-min-width);
+  width: auto;
+  min-width: 0;
+  max-width: var(--inline-edit-width);
+  font-size: var(--inline-edit-font-size);
+  font-weight: var(--inline-edit-font-weight);
+}
+
+.inline-edit--multiline .inline-edit__input {
+  flex-basis: 100%;
+  max-width: none;
+}
+
+.inline-edit__actions {
+  flex: 0 0 auto;
+  display: inline-flex;
+  gap: var(--space-1);
+}
+
+/* Script-only parts: the display rules sit under .js / html:not(.js), since
+   .btn's own display would otherwise outrank the js-only utility. */
+html:not(.js) .inline-edit__text,
+html:not(.js) .inline-edit__cancel {
+  display: none;
+}
+
+/* The value, as text you can press — as tall as the field it turns into,
+   so opening and closing the editor moves nothing around it. */
+.js .inline-edit__text {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+  max-width: 100%;
+  min-height: var(--inline-edit-height);
+  margin-inline-start: calc(-1 * var(--inline-edit-pad));
+  padding: 0 var(--inline-edit-pad);
+  border: 0;
+  border-radius: var(--radius-sm);
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  font-weight: var(--inline-edit-font-weight);
+  text-align: start;
+  cursor: pointer;
+  transition: background var(--transition-fast), color var(--transition-fast);
+}
+
+.inline-edit__text:hover:not(:disabled) {
+  background: var(--color-surface-sunken);
+}
+
+.inline-edit__text:focus-visible {
+  outline: var(--ring-width) solid var(--ring-color);
+  outline-offset: var(--ring-offset);
+}
+
+.inline-edit__text:disabled {
+  cursor: default;
+}
+
+.inline-edit__value {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.inline-edit--multiline .inline-edit__value {
+  white-space: pre-line;
+}
+
+/* Nothing saved yet: the placeholder, quieter. */
+.inline-edit__value[data-empty] {
+  color: var(--color-text-subtle);
+  font-weight: var(--font-weight-normal);
+}
+
+.inline-edit__icon {
+  flex: 0 0 auto;
+  display: inline-flex;
+  color: var(--color-text-subtle);
+  transition: color var(--transition-fast);
+}
+
+.inline-edit__text:hover:not(:disabled) .inline-edit__icon,
+.inline-edit__text:focus-visible .inline-edit__icon {
+  color: var(--color-accent, var(--color-primary));
+}
+
+.inline-edit__text:disabled .inline-edit__icon {
+  display: none;
+}
+
+/* A constraint reported while the editor is shut (a form around it was
+   submitted): form.js marks the text button. Underlined as well as
+   coloured, so it does not rest on colour alone. */
+.inline-edit__text--invalid .inline-edit__value {
+  color: var(--color-danger);
+  text-decoration: underline wavy;
+  text-underline-offset: var(--space-1);
+}
+
+/* Which half is drawn. */
+.js .inline-edit:not([data-editing]) .inline-edit__input,
+.js .inline-edit:not([data-editing]) .inline-edit__actions,
+.js .inline-edit[data-editing] .inline-edit__text {
+  display: none;
+}
+
+/* Pending: the request is on its way. */
+.inline-edit[data-saving] {
+  opacity: 0.7;
+  cursor: progress;
+}
+
+.inline-edit[data-saving] .inline-edit__actions {
+  pointer-events: none;
+}
+
+@media (forced-colors: active) {
+  .inline-edit__text:hover:not(:disabled) {
+    outline: var(--border-width) solid Highlight;
+  }
+
+  .inline-edit__text--invalid .inline-edit__value {
+    color: CanvasText;
+  }
+
+  .inline-edit[data-saving] {
+    opacity: 1;
+    outline: var(--border-width) dashed GrayText;
+  }
+}
