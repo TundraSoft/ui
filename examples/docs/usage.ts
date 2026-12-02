@@ -101,6 +101,11 @@ import { usage as tourUsage } from "./usage/tour.ts";
 import { usage as fabUsage } from "./usage/fab.ts";
 import { usage as codeUsage } from "./usage/code.ts";
 import { usage as diffUsage } from "./usage/diff.ts";
+import { usage as liveStatusUsage } from "./usage/live-status.ts";
+import { usage as liveFeedUsage } from "./usage/live-feed.ts";
+import { usage as presenceUsage } from "./usage/presence.ts";
+import { usage as loadingBarUsage } from "./usage/loading-bar.ts";
+import { usage as loadMoreUsage } from "./usage/load-more.ts";
 
 export type UsageExample = {
   title: string;
@@ -149,6 +154,11 @@ const splitUsage: Record<string, UsageExample[]>[] = [
   fabUsage,
   codeUsage,
   diffUsage,
+  liveStatusUsage,
+  liveFeedUsage,
+  presenceUsage,
+  loadingBarUsage,
+  loadMoreUsage,
 ];
 
 type Invoice = { id: string; client: string; total: string };

@@ -633,6 +633,45 @@ emphasises it, `tok-quiet` quietens it, and `--code-mark` / `--code-quiet` retun
 rows (`add`, `remove`, `context`, `meta`) — `diffLines(before, after)` computes them for short texts — as a unified or
 split table with number gutters, markers drawn by CSS and `+N −M` stats.
 
+### [LiveFeed](./reference/components-live-feed.md), [Presence](./reference/components-presence.md)
+
+```ts
+LiveFeed({
+  id: "activity",
+  channel: "activity", // app.channel("activity"), then app.publish("activity", { id })
+  ariaLabel: "Activity",
+  action: "/activity/{id}", // rAPId fetches the item; the server renders it
+  max: 50,
+  items: recent.map(activityItem),
+  empty: Empty({ variant: "inline", title: "No activity yet" }),
+});
+LiveFeed({ id: "deploys", channel: "deploys", mode: "manual", template: LiveFeedItem({ fields: true }) });
+Presence({ id: "editors", channel: "doc-42-presence", users: editors, max: 4 });
+```
+
+Both follow rAPId's live bridge (`ui.live: true`, `createCoreTemplate({ live: true })`): they listen for `rapid:push` on
+document, ask for their `channel` through `window.rapid.live.connect()`, and never open a socket of their own. Without
+the bridge they are what the server rendered.
+
+A live feed turns each push into an item in one of two ways, and neither puts push data into the page as markup. With
+`action` the script asks rAPId to fetch a fragment (`window.rapid.swap`, one request at a time, `{key}` in the URL
+filled from the push) — the server renders the item, so auth and escaping stay where they already are. With `template`
+it clones a `<template>` the server rendered and fills `[data-field="key"]` elements with `textContent`;
+`LiveFeedItem({ fields: true })` is the ready-made one (`title`, `text`, `time`, `datetime`, `href`). Four attributes
+can be filled too, each only on its own element and never with a `javascript:` URL: `data-field-datetime` on `<time>`,
+`data-field-alt` and `data-field-src` on `<img>`, `data-field-href` on `<a>`. `mode: "manual"` keeps arrivals behind a
+"Show N new" button; `auto` (the default) does the same only while the reader has scrolled away from the edge items
+arrive at, so the page never moves under them. `insert: "append"` with `scroll` is a log that follows its end. `max`
+drops the oldest. The list is a `role="log"` — a polite live region for entries that arrive in order — rather than a
+`feed`, which is for article streams a reader pages through and says nothing about arrivals.
+
+Presence is a stack of avatars with a "+N" for the rest. Its payload contract, on the channel's `data`:
+`{ presence: [{ id, name, avatar?, initials? }] }` replaces the list, `{ join: { id, name, avatar?, initials? } }` adds
+or updates one person, `{ leave: id }` removes one; anything else is ignored. New avatars are clones of a
+server-rendered template filled as text, and an `avatar` is used only when it is an http(s) URL. Every name is readable
+text for a screen reader, joins and leaves are announced politely (`announce: false` turns that off), and
+`presence:change` fires after each change.
+
 ---
 
 ## Cards & structure
@@ -885,6 +924,32 @@ carries it. Back-to-top appears past `threshold` pixels, scrolls up and moves fo
 desktop-app chrome: `role="menubar"` buttons whose panels are `Menu`s, with hover switching while one is open,
 Left/Right between menus, Down to open, Escape to close.
 
+### [LoadMore](./reference/components-load-more.md)
+
+```ts
+// One route, two answers: a page for a visit, the next items and the next LoadMore for a swap.
+const Comments = template<{ comments: Comment[]; page: number; more: boolean; swap: boolean }>((d, view) => {
+  const rows = html`${d.comments.map(CommentRow)}${
+    d.more
+      ? LoadMore({ id: "comments-more", as: "li", href: withQuery(view.path, view.query, { page: d.page + 1 }) })
+      : ""
+  }`;
+  return d.swap ? rows : html`<ul>${rows}</ul>`;
+});
+LoadMore({ id: "orders-more", as: "tr", colspan: 4, href: next, auto: true, autoLimit: 3 }); // infinite scroll
+```
+
+"Load more" and infinite scroll on rAPId's swap contract. It is a real link to the next page — a full navigation with no
+script — that also carries `data-action`, `data-target="#<id>"` and `data-swap="outer"`: the route answers a swap
+(`ctx.isSwap`) with the next items followed by the next `LoadMore`, and that reply takes the place of the one that asked
+for it. rAPId's outer swap sets the target's `outerHTML`, so a reply of several elements is fine; at the end of the list
+the route leaves the `LoadMore` out. `as` makes it a `div`, the last `li` of a list or the last `tr` of a table body
+(`colspan`). `auto` loads as it nears the viewport and stops after `autoLimit` loads in a row, so a footer stays
+reachable; a click starts the count again. While a load is in flight the element is `aria-busy` and shows a spinner;
+afterwards focus moves from the link (which is gone) to the first new item, and "N more loaded" is announced politely. A
+failed load shows `labels.failed` beside the link, which stays. `load-more:loaded` (`detail: { count, end }`) bubbles
+from the list.
+
 ## Actions
 
 ### [Button](./reference/components-button.md)
@@ -1066,6 +1131,29 @@ choice lives in the browser (`storageKey`, `granted` | `denied`) so cached pages
 choice fires `consent:change` (`detail: { state, key }`). Without a script nothing loads and nothing is asked. No inline
 script anywhere: under a strict CSP add the trackers' origins to `script-src` (a nonce on the bundle's own `<script>` is
 copied onto the loaders). In a rAPId app pass the props to `createCoreTemplate({ consent })` and every page carries it.
+
+### [LiveStatus](./reference/components-live-status.md), [LoadingBar](./reference/components-loading-bar.md)
+
+```ts
+LiveStatus(); // first in <body>, or in a layout's header slot
+Navbar({ id: "nav", brand, links, actions: html`${LiveStatus({ id: "nav-live", variant: "inline" })}${userMenu}` });
+createCoreTemplate({ live: true, loadingBar: true }); // or LoadingBar() once per page
+```
+
+Live status says when the page has lost its realtime connection and when it is back. It follows rAPId's `rapid:live`
+event (`detail.connected`, from the live bridge) and the browser's own `offline` / `online`, so it works on a plain page
+too, and it never opens a socket. Nothing shows until the connection has been down for `delay` ms (1500 by default: a
+page load or a blip never flashes it); then "Connection lost. Reconnecting…", and on reconnect "Back online" for
+`linger` ms before it leaves. `variant: "bar"` is a full-width strip that sticks to the top; `"inline"` is a dot and a
+few words for a navbar, taking no room while idle. It is a polite `role="status"` from the start, and `labels` replaces
+every message.
+
+The loading bar is the thin line across the top of the page while a swap is in flight. It starts on the runtime's
+`rapid:request` once 120 ms have passed (a quick swap shows nothing), creeps towards 90%, and completes and fades when
+every request that started has settled (`rapid:swapped` / `rapid:error`). Only `transform` and `opacity` animate; under
+reduced motion it is a full bar that appears and disappears. It is `hidden` — out of the accessibility tree — while
+idle, and a named indeterminate `progressbar` while it shows. A swap whose target sits inside
+`[data-loading-bar-ignore]` does not count: a `LiveFeed` fetching a pushed item is not the page loading.
 
 ---
 

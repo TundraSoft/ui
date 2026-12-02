@@ -92,6 +92,11 @@ import { entry as tourEntry } from "./catalogue/tour.ts";
 import { entry as fabEntry } from "./catalogue/fab.ts";
 import { entry as codeEntry } from "./catalogue/code.ts";
 import { entry as diffEntry } from "./catalogue/diff.ts";
+import { entry as liveStatusEntry } from "./catalogue/live-status.ts";
+import { entry as liveFeedEntry } from "./catalogue/live-feed.ts";
+import { entry as presenceEntry } from "./catalogue/presence.ts";
+import { entry as loadingBarEntry } from "./catalogue/loading-bar.ts";
+import { entry as loadMoreEntry } from "./catalogue/load-more.ts";
 import {
   commandItems,
   type DemoRoutes,
@@ -270,6 +275,11 @@ const GROUP_OF: Record<string, CatalogueGroup> = {
   "fab": "actions",
   "code": "cards",
   "diff": "cards",
+  "live-status": "feedback",
+  "live-feed": "data",
+  "presence": "data",
+  "loading-bar": "feedback",
+  "load-more": "navigation",
 };
 
 /**
@@ -313,6 +323,11 @@ const splitEntries: ((routes: DemoRoutes, state: CatalogueState) => CatalogueEnt
   fabEntry,
   codeEntry,
   diffEntry,
+  liveStatusEntry,
+  liveFeedEntry,
+  presenceEntry,
+  loadingBarEntry,
+  loadMoreEntry,
 ];
 
 const c = (label: string, html: Html): CatalogueCase => ({ label, html });
@@ -4139,5 +4154,12 @@ export const catalogueCss =
 .cat-tip-edge { display: flex; justify-content: flex-end; }
 .cat-banner-scroll { max-height: 8rem; overflow-y: auto; border: var(--border-width) dashed var(--color-border); border-radius: var(--radius-md); }
 .cat-banner-scroll p { padding: var(--space-3) var(--space-4); margin: 0; }
+.cat-live-actions { display: flex; align-items: center; gap: var(--space-3); margin-bottom: var(--space-3); min-width: 0; }
+.cat-feed-short { --live-feed-max-height: 14rem; }
+.cat-more { display: flex; flex-direction: column; margin: 0; padding: 0; }
+.cat-more__item { padding: var(--space-3); border-bottom: var(--border-width) solid var(--color-border-subtle); list-style: none; }
+.cat-more-scroll { max-height: 10rem; overflow-y: auto; border: var(--border-width) solid var(--color-border); border-radius: var(--radius-md); }
+.cat-table { width: 100%; border-collapse: collapse; }
+.cat-table th, .cat-table td { padding: var(--space-2) var(--space-3); text-align: start; border-bottom: var(--border-width) solid var(--color-border-subtle); }
 .cat-swatch { background: var(--color-surface-alt); border: var(--border-width) dashed var(--color-border-strong); border-radius: var(--radius-md); padding: var(--space-2); text-align: center; font-size: var(--font-size-xs); }
 `;

@@ -103,6 +103,98 @@ export const siteCss = `/* Harness-only layout for the demo site — not part of
 .site-part { max-width: 32rem; }
 `;
 
+/**
+ * Stand-ins for what the rAPId runtime and its live bridge do, for a page
+ * that has neither: the static demo site appends this to site.js, and the
+ * example app serves it too (there the real runtime is loaded, so only the
+ * event buttons are active). Generic on purpose — a case opts in with
+ * data attributes, nothing here knows a component.
+ *
+ * `[data-demo-event="rapid:push"]` dispatches that CustomEvent on click,
+ * with `[data-demo-detail]` (JSON) as its detail, on the element
+ * `[data-demo-target]` names or on document. `{n}` in the JSON is the
+ * number of times that button was clicked, so every push can differ.
+ *
+ * `[data-demo-runtime]` on any element asks for a stand-in swap runtime,
+ * installed only while `window.rapid` is absent: `rapid.swap(url, target,
+ * { swap })`, and a click on a `[data-action]` inside that element, answer
+ * from `<template data-demo-fragment="<url>">` after its `data-demo-delay`
+ * ms, speaking the runtime's protocol — `aria-busy` and `rapid:request` on
+ * the target, then `rapid:swapped` on what the swap produced (for `outer`
+ * the first new element, or the parent when the fragment is empty). A URL
+ * with no template ends in `rapid:error`. A newer request on the same
+ * target supersedes the one in flight, without an event, as in the runtime.
+ */
+export const demoHarnessJs = `/* Demo harness: rAPId stand-ins (examples/pages/site/assets.ts). */
+(() => {
+  const clicks = new WeakMap();
+  document.addEventListener("click", (event) => {
+    const button = event.target.closest?.("[data-demo-event]");
+    if (!button) return;
+    const n = (clicks.get(button) || 0) + 1;
+    clicks.set(button, n);
+    let detail = {};
+    try {
+      detail = JSON.parse((button.getAttribute("data-demo-detail") || "{}").split("{n}").join(String(n)));
+    } catch { /* not JSON: an empty detail */ }
+    const selector = button.getAttribute("data-demo-target");
+    const target = (selector && document.querySelector(selector)) || document;
+    target.dispatchEvent(new CustomEvent(button.getAttribute("data-demo-event"), { bubbles: true, detail }));
+  });
+
+  if (window.rapid || !document.querySelector("[data-demo-runtime]")) return;
+  const emit = (node, name, detail) => node.dispatchEvent(new CustomEvent(name, { bubbles: true, detail }));
+  const flights = new WeakMap();
+  const swap = (url, into, opts) => {
+    const target = typeof into === "string" ? document.querySelector(into) : into;
+    if (!url || !target) return Promise.resolve(false);
+    const mode = (opts && opts.swap) || "replace";
+    let template = null;
+    document.querySelectorAll("template[data-demo-fragment]").forEach((t) => {
+      if (t.getAttribute("data-demo-fragment") === url) template = t;
+    });
+    const flight = {};
+    flights.set(target, flight);
+    target.setAttribute("aria-busy", "true");
+    emit(target, "rapid:request", { url, method: "GET" });
+    const wait = Number(template && template.getAttribute("data-demo-delay")) || 500;
+    return new Promise((resolve) => {
+      setTimeout(() => {
+        if (flights.get(target) !== flight) return resolve(false);
+        flights.delete(target);
+        target.removeAttribute("aria-busy");
+        if (!template) {
+          emit(target, "rapid:error", { status: 404, body: "" });
+          return resolve(false);
+        }
+        const fragment = template.content.cloneNode(true);
+        const roots = [...fragment.children];
+        let node = target;
+        if (mode === "outer") {
+          const parent = target.parentNode;
+          target.replaceWith(fragment);
+          node = roots[0] || parent;
+        } else if (mode === "append") target.append(fragment);
+        else if (mode === "prepend") target.prepend(fragment);
+        else target.replaceChildren(fragment);
+        emit(node, "rapid:swapped", { status: 200, url, method: "GET", swap: mode });
+        resolve(true);
+      }, wait);
+    });
+  };
+  window.rapid = { swap };
+  document.addEventListener("click", (event) => {
+    if (event.defaultPrevented || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
+    const el = event.target.closest?.("[data-action]");
+    if (!el || el.tagName === "FORM" || !el.closest("[data-demo-runtime]")) return;
+    event.preventDefault();
+    let target = el;
+    if (el.dataset.target) target = document.querySelector(el.dataset.target);
+    swap(el.dataset.action, target, { swap: el.dataset.swap });
+  });
+})();
+`;
+
 export const siteJs = `/* Demo site harness (examples/pages/site/assets.ts). */
 (() => {
   const root = document.documentElement;
@@ -240,7 +332,7 @@ export const siteJs = `/* Demo site harness (examples/pages/site/assets.ts). */
   if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", init);
   else init();
 })();
-`;
+` + demoHarnessJs;
 
 /** Loaded by every frame (demo/frames/*.html): applies the display settings its parent page posts. */
 export const frameJs = `/* Demo frame harness (examples/pages/site/assets.ts). */

@@ -153,6 +153,16 @@ export const COMPONENTS: Record<string, ComponentInfo> = {
     icon: "refresh",
     blurb: "Determinate bars and spinners for work in flight.",
   },
+  "live-feed": {
+    label: "Live feed",
+    icon: "bell",
+    blurb: 'A list that takes new items as the server pushes them, at once or behind a "Show N new" button.',
+  },
+  presence: {
+    label: "Presence",
+    icon: "users",
+    blurb: "Who is here: a stack of avatars kept current by pushes, with a +N for the rest.",
+  },
   // Charts
   chart: {
     label: "Charts",
@@ -222,6 +232,11 @@ export const COMPONENTS: Record<string, ComponentInfo> = {
     icon: "arrowUp",
     blurb: "A button that appears after a scroll and returns to the top.",
   },
+  "load-more": {
+    label: "Load more",
+    icon: "arrowDown",
+    blurb: "A link to the next page that loads it in place, on a click or as the reader scrolls.",
+  },
   // Actions
   button: {
     label: "Button",
@@ -259,6 +274,16 @@ export const COMPONENTS: Record<string, ComponentInfo> = {
   modal: { label: "Modal", icon: "maximize", blurb: "Native dialogs, plus a confirmation step for any button." },
   sheet: { label: "Sheet", icon: "columns", blurb: "A dialog that slides in from an edge." },
   tour: { label: "Tour", icon: "play", blurb: "A guided walk through the page, one spotlighted element at a time." },
+  "live-status": {
+    label: "Live status",
+    icon: "plug",
+    blurb: "Says when the realtime connection is lost and when it is back, from rAPId's live events.",
+  },
+  "loading-bar": {
+    label: "Loading bar",
+    icon: "minus",
+    blurb: "A thin bar across the top of the page while rAPId swaps are in flight.",
+  },
   // Marketing & media
   hero: { label: "Hero", icon: "star", blurb: "The opening section of a landing page." },
   "feature-grid": { label: "Feature grid", icon: "dashboard", blurb: "Features in a grid, with icons and links." },
@@ -310,6 +335,7 @@ export const COMPONENT_TREE: readonly {
       { label: "Tables", items: ["data-table", "pagination"] },
       { label: "Display", items: ["badge", "avatar", "stat", "description-list", "timeline", "calendar"] },
       { label: "Loading & empty", items: ["empty", "skeleton", "progress"] },
+      { label: "Realtime", items: ["live-feed", "presence"] },
     ],
   },
   {
@@ -337,7 +363,7 @@ export const COMPONENT_TREE: readonly {
     blurb: "Bars, menus and ways to find your place.",
     sections: [
       { label: "Bars & menus", items: ["navbar", "sidebar", "menubar", "menu", "breadcrumb", "list-group", "tree"] },
-      { label: "Wayfinding", items: ["command", "scrollspy", "back-to-top"] },
+      { label: "Wayfinding", items: ["command", "scrollspy", "back-to-top", "load-more"] },
     ],
   },
   {
@@ -358,6 +384,7 @@ export const COMPONENT_TREE: readonly {
     sections: [
       { label: "Messages", items: ["alert", "toast", "banner", "consent"] },
       { label: "Dialogs & guides", items: ["modal", "sheet", "tour"] },
+      { label: "Connection & loading", items: ["live-status", "loading-bar"] },
     ],
   },
   {
