@@ -2,6 +2,7 @@
   "version": "5",
   "specifiers": {
     "jsr:@libs/xml@^8.0.1": "8.0.1",
+    "jsr:@std/assert@^1.0.19": "1.0.19",
     "jsr:@std/collections@^1.1.3": "1.4.0",
     "jsr:@std/datetime@~0.225.7": "0.225.7",
     "jsr:@std/encoding@1.0.11": "1.0.11",
@@ -11,23 +12,35 @@
     "jsr:@std/jsonc@^1.0.3": "1.0.3",
     "jsr:@std/media-types@^1.1.0": "1.1.0",
     "jsr:@std/path@^1.1.6": "1.1.6",
+    "jsr:@std/testing@^1.0.21": "1.0.21",
     "jsr:@std/toml@^1.0.11": "1.0.11",
     "jsr:@std/xml@0.2": "0.2.0",
     "jsr:@std/yaml@^1.3.0": "1.3.0",
     "jsr:@tundralibs/ambient@~0.2.9": "0.2.9",
+    "jsr:@tundralibs/cacher@^1.2.0": "1.4.0",
+    "jsr:@tundralibs/cacher@^1.4.0": "1.4.0",
     "jsr:@tundralibs/compat@^2.7.2": "2.8.2",
     "jsr:@tundralibs/compat@^2.7.3": "2.8.2",
     "jsr:@tundralibs/compat@^2.7.5": "2.8.2",
+    "jsr:@tundralibs/compat@^2.8.0": "2.8.2",
     "jsr:@tundralibs/compat@^2.8.2": "2.8.2",
     "jsr:@tundralibs/cronus@^1.2.0": "1.2.0",
+    "jsr:@tundralibs/crypt@^1.5.0": "1.6.0",
     "jsr:@tundralibs/crypt@^1.6.0": "1.6.0",
     "jsr:@tundralibs/doctor@^1.5.3": "1.5.3",
+    "jsr:@tundralibs/drivers@^1.7.0": "1.9.0",
+    "jsr:@tundralibs/drivers@^1.9.0": "1.9.0",
     "jsr:@tundralibs/guardian@^1.3.3": "1.3.3",
     "jsr:@tundralibs/id@^1.1.4": "1.1.4",
     "jsr:@tundralibs/metro-man@^1.0.8": "1.0.8",
+    "jsr:@tundralibs/norm@^1.13.0": "1.13.0",
+    "jsr:@tundralibs/oql@^1.6.0": "1.6.0",
+    "jsr:@tundralibs/pact@0.14": "0.14.0",
     "jsr:@tundralibs/radrouter@^1.3.2": "1.3.2",
     "jsr:@tundralibs/rapid@0.15": "0.15.0",
     "jsr:@tundralibs/restler@^1.2.1": "1.3.2",
+    "jsr:@tundralibs/restler@^1.3.1": "1.3.2",
+    "jsr:@tundralibs/restler@^1.3.2": "1.3.2",
     "jsr:@tundralibs/rpc@^1.3.0": "1.3.0",
     "jsr:@tundralibs/slogger@^1.2.4": "1.2.4",
     "jsr:@tundralibs/tracer@~0.6.4": "0.6.4",
@@ -39,15 +52,17 @@
     "npm:@types/node@*": "26.6.5",
     "npm:axe-core@4.10.2": "4.10.2",
     "npm:esbuild@0.25.12": "0.25.12",
+    "npm:mariadb@^3.5.5": "3.5.5",
+    "npm:mongodb@^6.22.0": "6.22.0",
     "npm:postcss-import@16": "16.2.0_postcss@8.5.28",
     "npm:postcss-import@^16.1.0": "16.2.0_postcss@8.5.28",
     "npm:postcss-mixins@11": "11.0.3_postcss@8.5.28",
     "npm:postcss-nesting@13": "13.0.2_postcss@8.5.28",
     "npm:postcss@8": "8.5.28",
     "npm:postcss@^8.5.0": "8.5.28",
-    "npm:puppeteer-core@^25.16.0": "25.16.0",
+    "npm:puppeteer-core@^25.19.0": "25.19.0",
     "npm:tsx@^4.21.0": "4.23.13",
-    "npm:ws@^8.21.0": "8.22.0"
+    "npm:ws@^8.21.0": "8.23.1"
   },
   "jsr": {
     "@libs/xml@8.0.1": {
@@ -55,6 +70,9 @@
       "dependencies": [
         "jsr:@std/xml"
       ]
+    },
+    "@std/assert@1.0.19": {
+      "integrity": "eaada96ee120cb980bc47e040f82814d786fe8162ecc53c91d8df60b8755991e"
     },
     "@std/collections@1.4.0": {
       "integrity": "bd7f74966e11de11b1f0420b7e8cb7bb381d8af7872b738443b92050db28c9c0"
@@ -89,6 +107,13 @@
         "jsr:@std/internal"
       ]
     },
+    "@std/testing@1.0.21": {
+      "integrity": "a0d14b2519005242821565091127c7d6fa96ca1b330e84e9249afcd602ee764f",
+      "dependencies": [
+        "jsr:@std/assert",
+        "jsr:@std/internal"
+      ]
+    },
     "@std/toml@1.0.11": {
       "integrity": "e084988b872ca4bad6aedfb7350f6eeed0e8ba88e9ee5e1590621c5b5bb8f715",
       "dependencies": [
@@ -104,11 +129,20 @@
     "@tundralibs/ambient@0.2.9": {
       "integrity": "980cdcb3fd02f033f33df60900b511b8b267bca4abecb5cde4d8e084f907821c"
     },
+    "@tundralibs/cacher@1.4.0": {
+      "integrity": "24a894ad8d54af7df627f0b6488f86703230d3d875d7923a263c1a9f424bbe3b",
+      "dependencies": [
+        "jsr:@tundralibs/compat@^2.8.0",
+        "jsr:@tundralibs/drivers@^1.7.0",
+        "jsr:@tundralibs/utils@^1.5.0"
+      ]
+    },
     "@tundralibs/compat@2.8.2": {
       "integrity": "9f46229d7630028f755d3af2e33758f75f84968686324c41a6d492fde3302d95",
       "dependencies": [
         "jsr:@std/media-types",
         "jsr:@std/path",
+        "jsr:@std/testing",
         "npm:ws"
       ]
     },
@@ -133,6 +167,18 @@
         "jsr:@tundralibs/utils@^1.3.1"
       ]
     },
+    "@tundralibs/drivers@1.9.0": {
+      "integrity": "999eb34cff3f62bba50b8363d5807a42d88faba17606f5750f06c3cbab05b14c",
+      "dependencies": [
+        "jsr:@tundralibs/compat@^2.8.2",
+        "jsr:@tundralibs/id",
+        "jsr:@tundralibs/oql",
+        "jsr:@tundralibs/restler@^1.3.2",
+        "jsr:@tundralibs/utils@^1.8.0",
+        "npm:mariadb",
+        "npm:mongodb"
+      ]
+    },
     "@tundralibs/guardian@1.3.3": {
       "integrity": "dfed62250f91630e9a0872d2b6cb1b994c6409ca3d16a9015562dbfe92945993",
       "dependencies": [
@@ -153,6 +199,37 @@
         "jsr:@tundralibs/utils@^1.3.1"
       ]
     },
+    "@tundralibs/norm@1.13.0": {
+      "integrity": "135604445aa5016b9361b2d0e9fb86bf76527bbc1056df21f0c1f7b85b57b05f",
+      "dependencies": [
+        "jsr:@tundralibs/cacher@^1.4.0",
+        "jsr:@tundralibs/compat@^2.8.2",
+        "jsr:@tundralibs/crypt@^1.6.0",
+        "jsr:@tundralibs/drivers@^1.9.0",
+        "jsr:@tundralibs/guardian",
+        "jsr:@tundralibs/id",
+        "jsr:@tundralibs/oql",
+        "jsr:@tundralibs/utils@^1.8.0"
+      ]
+    },
+    "@tundralibs/oql@1.6.0": {
+      "integrity": "ecac95ebe5abbb28919354b4d0f3ce2a1654ea295b115640d44fe9586d286c12",
+      "dependencies": [
+        "jsr:@tundralibs/utils@^1.8.0"
+      ]
+    },
+    "@tundralibs/pact@0.14.0": {
+      "integrity": "b373cde8ed95201b7d8ac092f13b4dfc1b79967a89f98653b4deea2230586bd4",
+      "dependencies": [
+        "jsr:@std/encoding",
+        "jsr:@tundralibs/cacher@^1.2.0",
+        "jsr:@tundralibs/crypt@^1.5.0",
+        "jsr:@tundralibs/guardian",
+        "jsr:@tundralibs/id",
+        "jsr:@tundralibs/restler@^1.3.1",
+        "jsr:@tundralibs/utils@^1.5.0"
+      ]
+    },
     "@tundralibs/radrouter@1.3.2": {
       "integrity": "16c81cc477496100d012426859e39dc8abd542e0e9f68943938842be16705f06",
       "dependencies": [
@@ -166,10 +243,12 @@
         "jsr:@tundralibs/ambient",
         "jsr:@tundralibs/compat@^2.8.2",
         "jsr:@tundralibs/cronus",
-        "jsr:@tundralibs/crypt",
+        "jsr:@tundralibs/crypt@^1.6.0",
         "jsr:@tundralibs/doctor",
         "jsr:@tundralibs/id",
         "jsr:@tundralibs/metro-man",
+        "jsr:@tundralibs/norm",
+        "jsr:@tundralibs/pact",
         "jsr:@tundralibs/radrouter",
         "jsr:@tundralibs/rpc",
         "jsr:@tundralibs/slogger",
@@ -208,7 +287,7 @@
       "dependencies": [
         "jsr:@tundralibs/ambient",
         "jsr:@tundralibs/guardian",
-        "jsr:@tundralibs/restler",
+        "jsr:@tundralibs/restler@^1.2.1",
         "jsr:@tundralibs/utils@^1.3.1"
       ]
     },
@@ -815,8 +894,8 @@
         "sparse-bitfield"
       ]
     },
-    "@puppeteer/browsers@3.2.6": {
-      "integrity": "sha512-MJP29gVoHznmqmwhH1tlZqzfeQ3aylTpSSa6WKZXtkwYUH02i9imBmWGTyZrbnAou5paX78SE4jMAUqnEPf8ug==",
+    "@puppeteer/browsers@3.3.0": {
+      "integrity": "sha512-ZiOVHQ5KmsinwZJMwRc/a3xsGHbi9dRuAyf2gq4i9J5vRaI4r7SSIaJUniF1JVClG+qNoVdtBBWfL08N9Oib6g==",
       "dependencies": [
         "modern-tar",
         "yargs"
@@ -841,8 +920,8 @@
         "@types/webidl-conversions"
       ]
     },
-    "ansi-regex@6.4.0": {
-      "integrity": "sha512-KzTVk2tCWAHtYrvvvaP8bJKJq2pVinhLcGEQdtLIYPbmNGNyYe8QwNaTUYQp2J7/vIsUKt5QCqAfUkYyG9DkOw=="
+    "ansi-regex@6.6.0": {
+      "integrity": "sha512-XZ5apbzreCbXSKwPjJstu8R0zOi247w3XYwWxtwBXgpZrCyc1Ka7p9/xY0A9/diMewmHbEKz+FIraWaEWjlN5g=="
     },
     "ansi-styles@6.2.3": {
       "integrity": "sha512-4Dj6M28JB+oAH8kFkTLUo+a2jwOFkuqb3yucU0CANcRRUbxS0cP0nZYCGjcc3BNXwRIsUVmDGgzawme7zvJHvg=="
@@ -856,7 +935,7 @@
     "camelcase-css@2.0.1": {
       "integrity": "sha512-QOSvevhslijgYwRx6Rv7zKdMF8lbRmx+uQGx2+vDc+KI/eBnsy9kit5aj23AgGu3pa4t9AgwbnXWqS+iOY+2aA=="
     },
-    "chromium-bidi@157.0.8090-0_devtools-protocol@0.0.1704951": {
+    "chromium-bidi@157.0.8090-0_devtools-protocol@0.0.1724436": {
       "integrity": "sha512-KJw7IQgqXwxpJgJlEIPg5mr2ZoqA+jkTRtc5EABI7sUJ3bu3cpI7NuEBoj4Gn1AsF78CaT9So5WQWspK3/wYag==",
       "dependencies": [
         "devtools-protocol",
@@ -879,8 +958,8 @@
     "denque@2.1.0": {
       "integrity": "sha512-HVQE3AAb/pxF8fQAoiqpvg9i3evqug3hoiwakOyZAwJm+6vZehbkYXZ0l4JxS+I3QxM97v5aaRNhj8v5oBhekw=="
     },
-    "devtools-protocol@0.0.1704951": {
-      "integrity": "sha512-GQhQOs9u/Mvm1zMtJIH872JS4AskuZdUSsPNPk4ChahtWAUqgz6atEtIsMt+nO7MqF1Ic4HxII/k8Cu36JivNg=="
+    "devtools-protocol@0.0.1724436": {
+      "integrity": "sha512-GcO1782pvzpmY4pQO1zjr8WZ95Wv8GodOs0v5J9QWwLGulTzfYIYECEd9iUsnqJmcehu+VMKxZquvjY8T2jhAA=="
     },
     "emoji-regex@10.6.0": {
       "integrity": "sha512-toUI84YS5YmxW219erniWD0CIVOo46xGKColeNQRgOzDorgBi1v4D71/OFzgD9GO2UGKIv1C3Sp8DAn0+j5w7A=="
@@ -1017,8 +1096,8 @@
     "mitt@3.0.1": {
       "integrity": "sha512-vKivATfr97l2/QBCYAkXYDbrIWPM2IIKEl7YPhjCvKlG3kE2gm+uBo6nEXK3M5/Ffh/FLpKExzOQ3JJoJGFKBw=="
     },
-    "modern-tar@0.8.6": {
-      "integrity": "sha512-LYSks0tNVqbtez/9OB0YFP6qLRSqkdAxJWOQpVaR67lNTbj2zNLyYpowkRMia5lXLCZKzxwoxkxH2MbbBR2aEg=="
+    "modern-tar@0.8.7": {
+      "integrity": "sha512-q17gyzLiCw2wf/Rcl5c3EA5ynB2hOHb5+qMpbaILOQBaTiBx9bumfXC5sMk0wQrVoLtlBhW77dJTnLArlczsGg=="
     },
     "mongodb-connection-string-url@3.0.2": {
       "integrity": "sha512-rMO7CGo/9BFwyZABcKAWL8UJwH/Kc2x0g72uhDWzG48URRax5TCIcJ7Rc3RZqffZzO/Gwff/jyKwCU9TN8gehA==",
@@ -1110,8 +1189,8 @@
     "punycode@2.3.1": {
       "integrity": "sha512-vYt7UD1U9Wg6138shLtLOvdAu+8DsC/ilFtEVHcH+wydcSpNE20AfSOduf6MkRFahL5FY7X1oU7nKVZFtfq8Fg=="
     },
-    "puppeteer-core@25.16.0": {
-      "integrity": "sha512-VA5Pf54N8shfopNkZZXCdiiwfnnY8ZJYAMqFQRhlH5mGUhfwf53Ar770GPtdpTDLUqvQeYpIBtC9/G2Jij2IJw==",
+    "puppeteer-core@25.19.0": {
+      "integrity": "sha512-F4pw8kpSczJS3TCHBw7/qskDxv4cMj09oOv7BwhHGYOerxLF1Sk2t4tpWlLvy6Vx/mM6TuqkDj4j0j3PRN1FiA==",
       "dependencies": [
         "@puppeteer/browsers",
         "chromium-bidi",
@@ -1199,8 +1278,8 @@
       ],
       "bin": true
     },
-    "typed-query-selector@2.12.3": {
-      "integrity": "sha512-/dtuMZyutHLlrxWhhC1uib00ELUr2dZ8C9B8YzZYsJmeE3V56OxRblrSM2UaF142pcMtak7ehZ6+poWGeehNIg=="
+    "typed-query-selector@2.12.4": {
+      "integrity": "sha512-lF6/OY655DSWZeuNovde8TZhju6QyC0Xtav57b07oZQ1EQvfSowA3+WfLEhvFJOc9sVfAtW5hie1lGIppOqbpQ=="
     },
     "undici-types@8.9.0": {
       "integrity": "sha512-KTDyRTYX8sWmKXAikPHHSyc63CRPETMctyjKFupcC6OBLXT3xsN0e9aF7m+mIXutFWpUXuedtowG7iLOzp0kQg=="
@@ -1208,8 +1287,8 @@
     "util-deprecate@1.0.2": {
       "integrity": "sha512-EPD5q1uXyFxJpCrLnCc1nHnq3gOa6DZBocAIiI2TaSCA7VCJ1UJDMagCzIkXNsUYfD1daK//LTEQ8xiIbrHtcw=="
     },
-    "webdriver-bidi-protocol@1.0.1": {
-      "integrity": "sha512-WXWs/aXF2a6Al1Z2/V/7Gp2oPZOAAmHjJOTmv4KCXRJ122IMj3tSSMc6a4q3K4QOmhQbse/Ahr+oTVJOU2dUiw=="
+    "webdriver-bidi-protocol@1.0.2": {
+      "integrity": "sha512-nghazPI+J5RrLZ+qb6vMjC6l1/tnwqr2muVEax4Ufd6eIdcjeqNnhLsAxTG9s+7Zf4umgf0DrEwDC8CoU91nAA=="
     },
     "webidl-conversions@7.0.0": {
       "integrity": "sha512-VwddBukDzu71offAQR975unBIGqfKZpM+8ZX6ySk8nYhVoo5CYaZyzt3YBvYtRtO+aoGlqxPg/B87NGVZ/fu6g=="
@@ -1229,8 +1308,8 @@
         "strip-ansi"
       ]
     },
-    "ws@8.22.0": {
-      "integrity": "sha512-Ydggc987+RO0AnWtZ/7Wq9FtNvcrL1b/RO0ud9mWjUPgDrsAAwQSF51sm2hm1XofbU/4jkpGEsLFsZZxU+1DOg=="
+    "ws@8.23.1": {
+      "integrity": "sha512-1rzWDSN0NOi3tpwgHsQExjWRoKUGtjCkJ2gZRaaRtzhYLboMytOI9pj9PU7yCgY37auqdd4OyLofZDbkeuZmPA=="
     },
     "y18n@5.0.8": {
       "integrity": "sha512-0pfFzegeDWJHJIAmTLRP2DwHjdF5s7jo9tuztdQxAhINCdvS+3nGINqPd00AphqJR/0LhANUS6/+7SCb98YOfA=="
@@ -1263,7 +1342,7 @@
       "npm:postcss-mixins@11",
       "npm:postcss-nesting@13",
       "npm:postcss@^8.5.0",
-      "npm:puppeteer-core@^25.16.0"
+      "npm:puppeteer-core@^25.19.0"
     ],
     "packageJson": {
       "dependencies": [
@@ -1275,7 +1354,7 @@
         "npm:postcss-mixins@11",
         "npm:postcss-nesting@13",
         "npm:postcss@^8.5.0",
-        "npm:puppeteer-core@^25.16.0",
+        "npm:puppeteer-core@^25.19.0",
         "npm:tsx@^4.21.0"
       ]
     }
