@@ -33,7 +33,7 @@
 /* Same rule as tokens/default.css: a theme's own unlayered overrides beat
    the base's layered dark-mode block regardless of data-theme, so the
    theme must carry its own dark values too — see CLAUDE.md. */
-@media (prefers-color-scheme: dark) {
+@media screen and (prefers-color-scheme: dark) {
   :root:not([data-theme="light"]):not([data-theme-default="light"]) {
     --color-primary: #818cf8;
     --color-primary-strong: #6366f1;
@@ -62,32 +62,34 @@
   }
 }
 
-:root[data-theme="dark"],
-:root[data-theme-default="dark"]:not([data-theme="light"]) {
-  --color-primary: #818cf8;
-  --color-primary-strong: #6366f1;
-  --color-primary-contrast: #0f172a;
-  --color-accent: #818cf8;
-  --color-accent-strong: #a5b4fc;
-  --color-accent-contrast: #0f172a;
-  --color-accent-inverse: #4f46e5;
-  --color-secondary: #cbd5e1;
-  --color-secondary-contrast: #0f172a;
+@media screen {
+  :root[data-theme="dark"],
+  :root[data-theme-default="dark"]:not([data-theme="light"]) {
+    --color-primary: #818cf8;
+    --color-primary-strong: #6366f1;
+    --color-primary-contrast: #0f172a;
+    --color-accent: #818cf8;
+    --color-accent-strong: #a5b4fc;
+    --color-accent-contrast: #0f172a;
+    --color-accent-inverse: #4f46e5;
+    --color-secondary: #cbd5e1;
+    --color-secondary-contrast: #0f172a;
 
-  --color-canvas: #0d0f16;
-  --color-surface: #12141c;
-  --color-surface-alt: #1b1e29;
-  --color-surface-sunken: #1b1e29;
-  --color-surface-inverse: #f1f5f9;
-  --color-border-subtle: #1f2230;
-  --color-border: #2b2f3b;
-  --color-border-strong: #3d4254;
-  --color-text: #e5e7eb;
-  --color-text-muted: #9599ab;
-  --color-text-subtle: #9599ab;
-  --color-text-inverse: #0f172a;
+    --color-canvas: #0d0f16;
+    --color-surface: #12141c;
+    --color-surface-alt: #1b1e29;
+    --color-surface-sunken: #1b1e29;
+    --color-surface-inverse: #f1f5f9;
+    --color-border-subtle: #1f2230;
+    --color-border: #2b2f3b;
+    --color-border-strong: #3d4254;
+    --color-text: #e5e7eb;
+    --color-text-muted: #9599ab;
+    --color-text-subtle: #9599ab;
+    --color-text-inverse: #0f172a;
 
-  --shadow-color: 0 0 0;
+    --shadow-color: 0 0 0;
+  }
 }
 
 /*

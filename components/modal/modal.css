@@ -93,3 +93,11 @@
   color: var(--color-text-muted);
   line-height: var(--line-height-base);
 }
+
+/* Forced colours drop the shadow that was the dialog's only edge (and the
+   backdrop's dimming), so it melted into the page behind: give it one. */
+@media (forced-colors: active) {
+  .modal {
+    border: var(--border-width) solid CanvasText;
+  }
+}

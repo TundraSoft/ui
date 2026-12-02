@@ -143,3 +143,24 @@
   color: var(--color-text);
   box-shadow: var(--shadow-sm);
 }
+
+/* Forced colours drop the pressed fill, so pressed and not read the same. */
+@media (forced-colors: active) {
+  .toggle[aria-pressed="true"] {
+    forced-color-adjust: none;
+    border-color: Highlight;
+    background: Highlight;
+    color: HighlightText;
+  }
+
+  .toggle:disabled {
+    border-color: GrayText;
+    color: GrayText;
+  }
+
+  .toggle:disabled[aria-pressed="true"] {
+    border-color: GrayText;
+    background: GrayText;
+    color: Canvas;
+  }
+}

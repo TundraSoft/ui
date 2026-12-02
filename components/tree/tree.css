@@ -79,6 +79,11 @@
   transition: transform var(--transition-fast);
 }
 
+/* Right to left a closed branch points at the inline end, which is left. */
+[dir="rtl"] .tree__toggle svg {
+  transform: scaleX(-1);
+}
+
 .tree__item[aria-expanded="true"] > .tree__row .tree__toggle svg {
   transform: rotate(90deg);
 }

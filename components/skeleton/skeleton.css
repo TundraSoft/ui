@@ -243,3 +243,12 @@
     display: none;
   }
 }
+
+/* Forced colours drop the block's ground and the shimmer's gradient, so a
+   loading region was blank: the blocks are drawn in the system's grey. */
+@media (forced-colors: active) {
+  .skeleton,
+  .skeleton-table__head .skeleton {
+    background: GrayText;
+  }
+}

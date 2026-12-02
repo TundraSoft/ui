@@ -57,7 +57,7 @@
   --shadow-inset-top: none;
 }
 
-@media (prefers-color-scheme: dark) {
+@media screen and (prefers-color-scheme: dark) {
   :root:not([data-theme="light"]):not([data-theme-default="light"]) {
     --color-primary: #f0e9dc;
     --color-primary-strong: #ffffff;
@@ -101,47 +101,49 @@
   }
 }
 
-:root[data-theme="dark"],
-:root[data-theme-default="dark"]:not([data-theme="light"]) {
-  --color-primary: #f0e9dc;
-  --color-primary-strong: #ffffff;
-  --color-primary-contrast: #1a1713;
-  --color-accent: #d98b7a;
-  --color-accent-strong: #e6a493;
-  --color-accent-contrast: #1a1713;
-  --color-secondary: #b8ad9c;
-  --color-secondary-strong: #cfc6b8;
-  --color-secondary-contrast: #1a1713;
-  --color-disabled: #2a251f;
-  --color-disabled-text: #9c9284;
-  --color-overlay: rgb(0 0 0 / 0.6);
-  --color-border-control: #6e6558;
+@media screen {
+  :root[data-theme="dark"],
+  :root[data-theme-default="dark"]:not([data-theme="light"]) {
+    --color-primary: #f0e9dc;
+    --color-primary-strong: #ffffff;
+    --color-primary-contrast: #1a1713;
+    --color-accent: #d98b7a;
+    --color-accent-strong: #e6a493;
+    --color-accent-contrast: #1a1713;
+    --color-secondary: #b8ad9c;
+    --color-secondary-strong: #cfc6b8;
+    --color-secondary-contrast: #1a1713;
+    --color-disabled: #2a251f;
+    --color-disabled-text: #9c9284;
+    --color-overlay: rgb(0 0 0 / 0.6);
+    --color-border-control: #6e6558;
 
-  --color-canvas: #1a1713;
-  --color-surface: #221e19;
-  --color-surface-alt: #2a251f;
-  --color-surface-sunken: #2a251f;
-  --color-surface-inverse: #f0e9dc;
+    --color-canvas: #1a1713;
+    --color-surface: #221e19;
+    --color-surface-alt: #2a251f;
+    --color-surface-sunken: #2a251f;
+    --color-surface-inverse: #f0e9dc;
 
-  --color-border-subtle: #2a251f;
-  --color-border: #342e26;
-  --color-border-strong: #453d32;
+    --color-border-subtle: #2a251f;
+    --color-border: #342e26;
+    --color-border-strong: #453d32;
 
-  --color-text: #f0e9dc;
-  --color-text-muted: #b8ad9c;
-  --color-text-subtle: #9c9284;
-  --color-text-inverse: #1a1713;
+    --color-text: #f0e9dc;
+    --color-text-muted: #b8ad9c;
+    --color-text-subtle: #9c9284;
+    --color-text-inverse: #1a1713;
 
-  --color-success-soft: #1e2c1c;
-  --color-success-soft-text: #9cc496;
-  --color-warning-soft: #2e2410;
-  --color-warning-soft-text: #d9b878;
-  --color-danger-soft: #2e1a16;
-  --color-danger-soft-text: #e0a096;
-  --color-info-soft: #17272e;
-  --color-info-soft-text: #96b8c6;
+    --color-success-soft: #1e2c1c;
+    --color-success-soft-text: #9cc496;
+    --color-warning-soft: #2e2410;
+    --color-warning-soft-text: #d9b878;
+    --color-danger-soft: #2e1a16;
+    --color-danger-soft-text: #e0a096;
+    --color-info-soft: #17272e;
+    --color-info-soft-text: #96b8c6;
 
-  --shadow-color: 0 0 0;
+    --shadow-color: 0 0 0;
+  }
 }
 
 /* Custom partials: masthead and the ruled article grid. */

@@ -18,7 +18,8 @@ error pages that plug straight into `Application.initialize`.
   [Theming](./UI-Theming.md).
 - **No inline styles or scripts, ever** — a strict CSP (`style-src 'self';
   script-src 'self'`) works out of the box.
-- **Browsers from 2022 onward**; native nesting and `color-mix()` are downlevelled or fall back.
+- **Chrome/Edge 105, Firefox 108, Safari 16 and later** (late 2022); only Chrome is tested. High contrast, right to left
+  and print are supported. See [Browsers](#browsers).
 
 ---
 
@@ -115,7 +116,7 @@ and [Recipes](./UI-Recipes.md) walks through complete pages in both flavours.
 `ui.css` declares its cascade layers up front and keeps everything inside them:
 
 ```css
-@layer tokens, reset, base, layouts, components, utilities;
+@layer tokens, reset, base, layouts, components, utilities, print;
 ```
 
 - **tokens** — every colour, size, radius, shadow, font and motion value as a custom property on `:root`, with the dark
@@ -125,7 +126,8 @@ and [Recipes](./UI-Recipes.md) walks through complete pages in both flavours.
   `.js-only`, text helpers).
 - **layouts** — the eight page frames.
 - **components** — every component's structural CSS, token-driven only.
-- **utilities** — the small utility set below; last, so a utility always beats a component's own rule.
+- **utilities** — the small utility set below; after the components, so a utility always beats a component's own rule.
+- **print** — what reaches paper (see [Printing](#printing)); last, and only inside `@media print`.
 
 Plus one small unlayered block: the page-level `html` / `body` rules (font, line height, text colour, canvas,
 `color-scheme`), so a host page's own unlayered defaults cannot override them (see [Theming](./UI-Theming.md)).
@@ -180,7 +182,7 @@ then run it through PostCSS with `postcss-import`, `postcss-mixins` and `postcss
 
 ```css
 /* my-ui.css — a custom build of @tundralibs/ui */
-@layer tokens, reset, base, layouts, components, utilities;
+@layer tokens, reset, base, layouts, components, utilities, print;
 
 @import "@tundralibs/ui/tokens/default.css" layer(tokens);
 @import "@tundralibs/ui/styles/reset.css" layer(reset);
@@ -199,6 +201,7 @@ then run it through PostCSS with `postcss-import`, `postcss-mixins` and `postcss
 @import "@tundralibs/ui/components/modal/modal.css" layer(components);
 
 @import "@tundralibs/ui/styles/utilities.css" layer(utilities);
+@import "@tundralibs/ui/styles/print.css" layer(print);
 ```
 
 Keep `tokens`, `reset`, `base` (all three files), `page.css` and `layouts/layout.css`; everything else is optional. Some
@@ -226,7 +229,70 @@ bundle costs matters for the page.
 `data-theme="dark"` on `<html>` forces dark, `data-theme="light"` forces light, nothing set follows the OS — or the
 site's `data-theme-default` when it carries one (a dark-first site renders `data-theme-default="dark"`). Any element
 with `data-theme-toggle` flips it and persists the choice in `localStorage`. Every token file ships both a
-`prefers-color-scheme: dark` block and a `[data-theme="dark"]` block so an explicit choice always wins.
+`prefers-color-scheme: dark` block and a `[data-theme="dark"]` block so an explicit choice always wins. Both are
+screen-only: paper always gets the light palette (see [Printing](#printing)).
+
+---
+
+## Browsers
+
+The floor is **Chrome and Edge 105, Firefox 108, Safari 16 (iOS 16)**, the browsers of late 2022. The minifier is held
+to it (`BROWSER_TARGET` in `scripts/minify.ts`): syntax newer than the floor is rewritten or fails the build, so
+`ui.css` and `ui.js` parse in every browser from there on, and each script starts inside its own error guard. **Every
+suite runs in Chrome only.** Firefox and Safari are not tested; a bug report from either is welcome.
+
+A few newer features are used where a browser in the range has them. Below their version a component loses an extra,
+never its function:
+
+| Feature                        | Arrived                                          | Older browsers in the range                                                                                                                                                                                                                                                                                                                                                                                                             |
+| ------------------------------ | ------------------------------------------------ | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `:has()`                       | Chrome 105, Safari 15.4, Firefox 121             | Firefox 108–120: an open Select, Combobox or picker list is clipped at a modal's or sheet's edge (it still scrolls); a table row holding an open menu can paint under the next row; an Alert's action does not wrap under the text on a phone; the Pricing period toggle marks the chosen period by text colour alone and draws no focus ring; a TimePicker that fails a check in the browser shows its message without the red border. |
+| Popover API                    | Chrome 114, Safari 17, Firefox 125               | Toasts stay under an open modal; a Tooltip inside a table can paint under a sticky cell or the next row.                                                                                                                                                                                                                                                                                                                                |
+| Container queries              | Chrome 105, Safari 16, Firefox 110               | Firefox 108–109: a `Breadcrumb({ collapse })` never folds its middle crumbs.                                                                                                                                                                                                                                                                                                                                                            |
+| Animating `grid-template-rows` | Chrome 107, Safari 16, Firefox 66                | Chrome and Edge 105–106: Collapsible and Accordion open and close without the slide.                                                                                                                                                                                                                                                                                                                                                    |
+| `@media (scripting: none)`     | Chrome 120, Safari 17, Firefox 113               | Only with JavaScript turned off: Menubar and Navbar menus stay shut instead of showing in the page.                                                                                                                                                                                                                                                                                                                                     |
+| `color-mix()`, `svh`           | Chrome 111 (`svh` 108), Safari 16.2, Firefox 113 | Inside `@supports`: the plain token colour and `vh` are used instead.                                                                                                                                                                                                                                                                                                                                                                   |
+
+### High contrast
+
+In forced-colours mode (a Windows contrast theme, or Firefox's own colour override on any system) the system replaces
+the palette and drops every background and shadow. Where a component showed its state with a fill alone — a Switch's
+position, the checked Segmented option, a pressed Toggle or editor tool, the current page in Pagination, the chosen
+Pricing period, the current Carousel dot — it marks that state in the system's own `Highlight` / `HighlightText` colours
+instead, a Modal and a Tooltip keep a border, and focus rings stay visible. `test-catalogue.ts` renders every component
+in forced colours and fails when a state change or a control disappears.
+
+### Right to left
+
+Set `dir="rtl"` on `<html>` (or any ancestor). Layouts and components lay out with logical properties, directional icons
+(Carousel, DatePicker, Lightbox and Tree arrows) mirror, a Switch's thumb travels left and an Avatar stack overlaps the
+other way. `test-catalogue.ts` measures those on right-to-left copies of their pages.
+
+---
+
+## Printing
+
+Paper gets its own small layer (`styles/print.css`, the last cascade layer):
+
+- **The light palette.** Both dark token blocks are screen-only, so a page printed in dark mode reaches paper light —
+  printers drop backgrounds, and dark-mode text used to print pale on white. Charts drawn in dark mode print their
+  labels and grid lines in the light palette too. A theme's own dark blocks need the same condition (see
+  [Theming](./UI-Theming.md#dark-mode)).
+- **No chrome.** The sidebar, the navbar's links and actions, rails, the docs table of contents, the menubar, toasts,
+  floating panels, back-to-top, FABs, the consent banner, loading and progress bars and tours are left off, so the
+  content takes the page's width. A sticky header prints once, where it is.
+- **Whole rows.** Table rows, cards, figures, alerts, code samples, timeline items and charts are kept on one page where
+  they fit, and headings stay with what follows them.
+- **No caps.** A capped scroll box (a DataTable with `maxHeight`, a ScrollArea, a code sample, a diff, a chat) grows to
+  its content, since nothing can be scrolled to on paper. Reveal blocks print where they end up.
+
+Anything else an app wants left off — its own toolbar, a page's action buttons — takes `data-print="hide"`:
+
+```html
+<div class="form-actions" data-print="hide">…</div>
+```
+
+In a template, pass it through `attrs`: `FormActions({ content, attrs: { "data-print": "hide" } })`.
 
 ---
 

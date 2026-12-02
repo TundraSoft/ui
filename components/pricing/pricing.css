@@ -240,3 +240,13 @@ html:not(.js) .pricing__price[data-period="yearly"][data-label-yearly-suffix]::a
     grid-template-columns: repeat(4, minmax(0, 1fr));
   }
 }
+
+/* Forced colours drop the chosen period's ground. A rule of its own: a
+   browser without :has() drops a selector list that contains it. */
+@media (forced-colors: active) {
+  .pricing__toggle-option:has(.pricing__toggle-input:checked) {
+    forced-color-adjust: none;
+    background: Highlight;
+    color: HighlightText;
+  }
+}

@@ -80,6 +80,11 @@ button.list-group__item:focus-visible {
   font-weight: var(--font-weight-medium);
 }
 
+/* A shadow has no logical form: right to left the start edge is the right. */
+[dir="rtl"] .list-group__item--active {
+  box-shadow: inset calc(-1 * var(--border-width-thick)) 0 0 var(--color-accent);
+}
+
 a.list-group__item--active:hover,
 button.list-group__item--active:hover {
   background: var(--color-surface-sunken);

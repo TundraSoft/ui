@@ -44,6 +44,11 @@
   transform: translateX(16px);
 }
 
+/* The thumb starts at the inline start, so right to left it travels left. */
+[dir="rtl"] .switch__input:checked ~ .switch__track .switch__thumb {
+  transform: translateX(-16px);
+}
+
 .switch__input:focus-visible ~ .switch__track {
   outline: var(--ring-width) solid var(--ring-color);
   outline-offset: var(--ring-offset);
@@ -84,4 +89,38 @@
   margin-inline-start: var(--space-2);
   color: var(--color-text-muted);
   font-weight: var(--font-weight-normal);
+}
+
+/* Forced colours drop every background and shadow that is not a system
+   colour, which took the track and the thumb with them: only the label was
+   left. The track gets an edge (the thumb moves in by its width) and both
+   states are named in system colours. */
+@media (forced-colors: active) {
+  .switch__track {
+    border: var(--border-width) solid ButtonText;
+    background: Canvas;
+  }
+
+  .switch__thumb {
+    top: 1px;
+    inset-inline-start: 1px;
+    background: ButtonText;
+  }
+
+  .switch__input:checked ~ .switch__track {
+    border-color: Highlight;
+    background: Highlight;
+  }
+
+  .switch__input:checked ~ .switch__track .switch__thumb {
+    background: HighlightText;
+  }
+
+  .switch__input:disabled ~ .switch__track {
+    border-color: GrayText;
+  }
+
+  .switch__input:disabled ~ .switch__track .switch__thumb {
+    background: GrayText;
+  }
 }

@@ -425,3 +425,12 @@
     transform: rotate(360deg);
   }
 }
+
+/* Forced colours paint every border side in one colour, so the turning ring
+   had no gap and looked frozen: the moving side is the highlight. */
+@media (forced-colors: active) {
+  .spinner {
+    border-color: GrayText;
+    border-top-color: Highlight;
+  }
+}

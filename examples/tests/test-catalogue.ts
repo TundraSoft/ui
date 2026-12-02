@@ -13124,6 +13124,505 @@ async function realtimeKit(group: string): Promise<void> {
   }
 }
 
+/**
+ * Section 4 of the library review (2026-12-02): forced colours (a Windows
+ * contrast theme). The system replaces the palette and drops every
+ * background and shadow, so a state drawn with a fill alone vanished: a
+ * Switch read the same on and off, and so did the checked Segmented
+ * option, a pressed Toggle, the current page, an avatar's status dot. On
+ * every component page this flips each stateful element and compares the
+ * two screenshots, in normal and in forced colours (different normally,
+ * the same forced: a state nobody in high contrast can see); checks that
+ * what paints something normally (a switch, a dot, a skeleton, a bar)
+ * paints more than one flat colour forced; and that a focus ring drawn
+ * normally is drawn forced too.
+ */
+async function forcedColours(list: typeof entries): Promise<void> {
+  const STATES = [
+    ["aria-current", "[aria-current]:not([aria-current='false'])"],
+    ["aria-selected", "[aria-selected='true']"],
+    ["aria-pressed", "[aria-pressed='true']"],
+    ["aria-checked", "[aria-checked='true']:not(input)"],
+    ["checked", "input:checked:is([type=checkbox],[type=radio])"],
+  ];
+  const PAINTS = ".switch, [role=switch], progress, meter, .slider, .spinner, .skeleton, .separator, hr, .rating, " +
+    ".badge--dot, .carousel__dot, .progress-ring, .meter, .avatar__status, .timeline__dot, .scroll-progress, " +
+    ".split-pane__handle, .color-picker__swatch, .chip, .badge, .kbd";
+  const settle = (p: Page) =>
+    p.evaluate(() => new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(() => setTimeout(r, 60)))));
+  const colours = async (p: Page, forced: boolean) => {
+    await p.emulateMediaFeatures([
+      { name: "prefers-reduced-motion", value: "reduce" },
+      { name: "prefers-color-scheme", value: "light" },
+      { name: "forced-colors", value: forced ? "active" : "none" },
+    ]);
+    await settle(p);
+  };
+  /**
+   * A screenshot of the element `sel` matches, `pad` px around it, in view.
+   * `frame`: of the closest ancestor matching it instead (a control inside
+   * an InputGroup shows its focus as the group's ring).
+   */
+  const shot = async (p: Page, sel: string, pad: number, frame = "") => {
+    const box = await p.evaluate(
+      (sel, pad, frame) => {
+        const found = document.querySelector(sel);
+        const el = frame ? found?.closest(frame) ?? found : found;
+        if (!el) return null;
+        el.scrollIntoView({ behavior: "instant", block: "center" });
+        const r = el.getBoundingClientRect();
+        const x = Math.max(0, r.x - pad), y = Math.max(0, r.y - pad);
+        // Puppeteer's clip is in page coordinates.
+        return {
+          x: x + scrollX,
+          y: y + scrollY,
+          width: Math.min(r.width + 2 * pad, innerWidth - x),
+          height: Math.min(r.height + 2 * pad, innerHeight - y),
+        };
+      },
+      sel,
+      pad,
+      frame,
+    );
+    if (!box || box.width < 2 || box.height < 2) return null;
+    await settle(p);
+    // In the viewport: a capture beyond it drops the forced-colors emulation.
+    return await p.screenshot({ encoding: "base64", clip: box, captureBeyondViewport: false }).catch(() => null);
+  };
+  /** Distinct colours (4 bits a channel) in a screenshot. */
+  const distinct = (p: Page, png: string) =>
+    p.evaluate(async (b64) => {
+      const img = new Image();
+      img.src = "data:image/png;base64," + b64;
+      await img.decode();
+      const c = document.createElement("canvas");
+      c.width = img.naturalWidth;
+      c.height = img.naturalHeight;
+      const ctx = c.getContext("2d")!;
+      ctx.drawImage(img, 0, 0);
+      const d = ctx.getImageData(0, 0, c.width, c.height).data;
+      const seen = new Set<number>();
+      for (let k = 0; k < d.length; k += 4) seen.add((d[k] >> 4) << 8 | (d[k + 1] >> 4) << 4 | (d[k + 2] >> 4));
+      return seen.size;
+    }, png);
+
+  const lanes: Page[] = [];
+  await pool(list, async (entry, _i, worker) => {
+    const p = lanes[worker] ??= await (async () => {
+      const lane = await isolatedPage(browser);
+      await lane.setViewport({ width: 1100, height: 900 });
+      // A lane is a background tab: without this, :focus-visible never matches.
+      await (await lane.createCDPSession()).send("Emulation.setFocusEmulationEnabled", { enabled: true });
+      await lane.evaluateOnNewDocument(() => {
+        try {
+          localStorage.clear();
+        } catch { /* about:blank */ }
+      });
+      return lane;
+    })();
+    const file = fileOf(entry.name);
+    await colours(p, false);
+    await p.goto(`file://${root}/${file}`, { waitUntil: "networkidle0", timeout: 30000 });
+    await pause(300);
+    // Up to two of each kind (tag + classes) inside the catalogue section.
+    const tagged = await p.evaluate(
+      (STATES, PAINTS) => {
+        const sec = document.querySelector("section[data-catalogue]");
+        const states: string[][] = [], paints: string[][] = [], focus: string[][] = [];
+        if (!sec) return { states, paints, focus };
+        const shown = (el: Element, w = 4, h = 4) => {
+          const r = el.getBoundingClientRect();
+          return r.width >= w && r.height >= h && getComputedStyle(el).visibility !== "hidden";
+        };
+        const name = (el: Element) => (el.getAttribute("class") || el.tagName).split(" ").slice(0, 2).join(".");
+        const seen = new Map<string, number>();
+        for (const [kind, sel] of STATES) {
+          for (const el of sec.querySelectorAll<HTMLElement>(sel)) {
+            const key = kind + "|" + el.tagName + "|" + [...el.classList].sort().join(".");
+            if ((seen.get(key) ?? 0) >= 2) continue;
+            // What shows the state: an input's label, else the element.
+            const box = el.tagName === "INPUT" ? (el.closest("label") ?? el.parentElement!) : el;
+            if (!shown(box)) continue;
+            seen.set(key, (seen.get(key) ?? 0) + 1);
+            el.dataset.fcState = String(states.length);
+            box.dataset.fcBox = String(states.length);
+            states.push([kind, name(box)]);
+          }
+        }
+        for (const el of sec.querySelectorAll<HTMLElement>(PAINTS)) {
+          const key = el.tagName + "|" + el.className;
+          if (seen.has(key) || !shown(el, 4, 2)) continue;
+          seen.set(key, 1);
+          el.dataset.fcPaint = String(paints.length);
+          paints.push([name(el)]);
+        }
+        const focusable = "a[href], button, input, select, textarea, [tabindex], summary, [contenteditable=true]";
+        for (const el of sec.querySelectorAll<HTMLElement>(focusable)) {
+          if (el.matches("[tabindex='-1'], :disabled, [type=hidden]")) continue;
+          const key = "focus|" + el.tagName + "|" + el.className;
+          if (seen.has(key) || !shown(el)) continue;
+          seen.set(key, 1);
+          el.dataset.fcFocus = String(focus.length);
+          focus.push([el.tagName.toLowerCase() + "." + name(el)]);
+          if (focus.length >= 30) break;
+        }
+        return { states, paints, focus };
+      },
+      STATES,
+      PAINTS,
+    );
+
+    const flip = (i: number, kind: string) =>
+      p.evaluate(
+        (i, kind) => {
+          const el = document.querySelector<HTMLElement>(`[data-fc-state="${i}"]`);
+          if (!el) return;
+          if (kind === "checked") (el as HTMLInputElement).checked = !(el as HTMLInputElement).checked;
+          else if (kind === "aria-current") {
+            if (el.dataset.fcWas) {
+              el.setAttribute("aria-current", el.dataset.fcWas);
+              delete el.dataset.fcWas;
+            } else {
+              el.dataset.fcWas = el.getAttribute("aria-current")!;
+              el.removeAttribute("aria-current");
+            }
+          } else el.setAttribute(kind, el.getAttribute(kind) === "true" ? "false" : "true");
+        },
+        i,
+        kind,
+      );
+    for (const [i, [kind, label]] of tagged.states.entries()) {
+      const differs: boolean[] = [];
+      for (const forced of [false, true]) {
+        await colours(p, forced);
+        const set = await shot(p, `[data-fc-box="${i}"]`, 3);
+        await flip(i, kind);
+        const unset = await shot(p, `[data-fc-box="${i}"]`, 3);
+        await flip(i, kind);
+        differs.push(!!set && !!unset && set !== unset);
+      }
+      check(!differs[0] || differs[1], `${file}: forced colours: ${kind} on .${label} looks the same set and unset`);
+    }
+    for (const [j, [label]] of tagged.paints.entries()) {
+      const counts: number[] = [];
+      for (const forced of [false, true]) {
+        await colours(p, forced);
+        const png = await shot(p, `[data-fc-paint="${j}"]`, 3);
+        counts.push(png ? await distinct(p, png) : -1);
+      }
+      check(
+        !(counts[0] > 1 && counts[1] === 1),
+        `${file}: forced colours: .${label} paints nothing (${counts[0]} colours → ${counts[1]})`,
+      );
+    }
+    const focusShot = async (sel: string, focus: boolean) => {
+      await p.evaluate(
+        (sel, focus) => {
+          const el = document.querySelector<HTMLElement>(sel);
+          el?.scrollIntoView({ behavior: "instant", block: "center" });
+          if (focus) el?.focus({ focusVisible: true } as FocusOptions);
+          else (document.activeElement as HTMLElement | null)?.blur();
+        },
+        sel,
+        focus,
+      );
+      return await shot(p, sel, 7, ".input-group");
+    };
+    for (const [k, [label]] of tagged.focus.entries()) {
+      const differs: boolean[] = [];
+      for (const forced of [false, true]) {
+        await colours(p, forced);
+        // A key press makes the focus that follows keyboard focus.
+        await p.keyboard.press("Shift");
+        const blurred = await focusShot(`[data-fc-focus="${k}"]`, false);
+        const focused = await focusShot(`[data-fc-focus="${k}"]`, true);
+        await focusShot(`[data-fc-focus="${k}"]`, false);
+        differs.push(!!blurred && !!focused && blurred !== focused);
+      }
+      check(!differs[0] || differs[1], `${file}: forced colours: ${label} shows no focus`);
+    }
+  });
+  for (const lane of lanes) await closeIsolated(lane);
+}
+
+/**
+ * Section 4: right to left. Each check sets dir="rtl" on a component's
+ * page and measures what used to stay left to right: a Switch's thumb, the
+ * arrows that point the way, an avatar's status dot and a stack's overlap,
+ * the bulk bar's room for the select column, a command item's text, the
+ * active list item's edge, the required mark's gap.
+ */
+async function rtlFixes(group: string): Promise<void> {
+  const groupOf = (name: string) => entries.find((e) => e.name === name)?.group;
+  const at = async (name: string, measure: (p: Page) => Promise<void>) => {
+    if (groupOf(name) !== group) return;
+    const p = await browser.newPage();
+    await p.emulateMediaFeatures([
+      { name: "prefers-reduced-motion", value: "reduce" },
+      { name: "prefers-color-scheme", value: "light" },
+    ]);
+    await p.setViewport({ width: 1280, height: 900 });
+    p.on("pageerror", (e) => fail(`${fileOf(name)} (rtl): pageerror: ${e}`));
+    // file:// pages share one localStorage: start from the defaults.
+    await p.evaluateOnNewDocument(() => {
+      try {
+        localStorage.clear();
+      } catch { /* about:blank */ }
+    });
+    await p.goto(`file://${root}/${fileOf(name)}`, { waitUntil: "networkidle0", timeout: 30000 });
+    await p.evaluate(() => document.documentElement.setAttribute("dir", "rtl"));
+    // A thumb or an arrow that moves transitions there.
+    await pause(400);
+    await measure(p).catch((e) => fail(`${group}: right to left, ${name} threw: ${e}`));
+    await p.close();
+  };
+  /**
+   * Every matching icon that is drawn is mirrored (scaleX(-1) → a matrix
+   * starting -1). One in a hidden subtree has no box and reads "none".
+   */
+  const mirrored = async (p: Page, name: string, sel: string) => {
+    const t = await p.$$eval(
+      sel,
+      (els) => els.filter((el) => el.getClientRects().length).map((el) => getComputedStyle(el).transform),
+    );
+    check(
+      t.length > 0 && t.every((v) => v.startsWith("matrix(-1,")),
+      `${group}: right to left, ${name}'s arrows (${sel}) point the other way (${t.join(" | ") || "none found"})`,
+    );
+  };
+
+  await at("switch", async (p) => {
+    const s = await p.$$eval(".switch", (els) =>
+      els.filter((el) => !el.querySelector("input:disabled")).map((el) => {
+        const track = el.querySelector(".switch__track")!.getBoundingClientRect();
+        const thumb = el.querySelector(".switch__thumb")!.getBoundingClientRect();
+        return {
+          on: el.querySelector<HTMLInputElement>(".switch__input")!.checked,
+          left: Math.round(thumb.left - track.left),
+          right: Math.round(track.right - thumb.right),
+        };
+      }));
+    const on = s.filter((x) => x.on), off = s.filter((x) => !x.on);
+    check(
+      on.length > 0 && off.length > 0 && on.every((x) => x.left >= 0 && x.left < x.right) &&
+        off.every((x) => x.right >= 0 && x.right < x.left),
+      `${group}: right to left, a Switch's thumb starts on the right and travels left, inside its track (${
+        JSON.stringify(s.slice(0, 4))
+      })`,
+    );
+  });
+  await at("carousel", (p) => mirrored(p, "Carousel", ".carousel__button > svg"));
+  await at("datepicker", (p) => mirrored(p, "DatePicker", ".datepicker__nav > svg"));
+  await at("monthpicker", (p) => mirrored(p, "MonthPicker", ".datepicker__nav > svg"));
+  await at("lightbox", async (p) => {
+    // Its arrows are drawn only while the dialog is open.
+    await p.$eval("[data-lightbox]", (el) => (el as HTMLElement).click());
+    await pause(400);
+    await mirrored(p, "Lightbox", "dialog[open] .lightbox__nav > svg");
+  });
+  await at(
+    "tree",
+    (p) => mirrored(p, "Tree", ".tree__item:not([aria-expanded='true']) > .tree__row .tree__toggle svg"),
+  );
+  await at("avatar", async (p) => {
+    const dots = await p.$$eval(".avatar__status", (els) =>
+      els.map((el) => {
+        const a = el.closest(".avatar")!.getBoundingClientRect(), d = el.getBoundingClientRect();
+        return Math.round((d.left + d.right) / 2 - (a.left + a.right) / 2);
+      }));
+    check(
+      dots.length > 0 && dots.every((x) => x < 0),
+      `${group}: right to left, an Avatar's status dot sits at its inline end, the left (${dots.join(", ")})`,
+    );
+    const overlaps = await p.$$eval(".avatar-group", (groups) =>
+      groups.flatMap((g) => {
+        const boxes = [...g.querySelectorAll(":scope > .avatar")].map((a) => a.getBoundingClientRect());
+        return boxes.slice(1).map((b, i) => Math.round(b.right - boxes[i].left));
+      }));
+    check(
+      overlaps.length > 0 && overlaps.every((x) => x > 2),
+      `${group}: right to left, each avatar in an AvatarGroup overlaps the one before it (${overlaps.join(", ")})`,
+    );
+  });
+  await at("data-table", async (p) => {
+    const pad = await p.$eval(".data-table__bulk", (el) => {
+      const cs = getComputedStyle(el);
+      return [parseFloat(cs.paddingLeft), parseFloat(cs.paddingRight)];
+    });
+    check(
+      pad[1] > pad[0],
+      `${group}: right to left, the bulk bar leaves its room for the select column on the right (padding ${pad})`,
+    );
+  });
+  await at("command", async (p) => {
+    const align = await p.$$eval(
+      ".command__item",
+      (els) => [...new Set(els.map((el) => getComputedStyle(el).textAlign))],
+    );
+    check(
+      align.length > 0 && align.every((a) => a === "start" || a === "right"),
+      `${group}: right to left, a Command item's text starts on the right (${align})`,
+    );
+  });
+  await at("list-group", async (p) => {
+    const shadow = await p.$eval(".list-group__item--active", (el) => getComputedStyle(el).boxShadow);
+    check(
+      / -\d/.test(shadow),
+      `${group}: right to left, the active ListGroup item's edge is on the right (${shadow})`,
+    );
+  });
+  await at("form-field", async (p) => {
+    const m = await p.$eval(".form-field__required", (el) => {
+      const cs = getComputedStyle(el);
+      return [parseFloat(cs.marginLeft), parseFloat(cs.marginRight)];
+    });
+    check(
+      m[0] === 0 && m[1] > 0,
+      `${group}: right to left, a required mark keeps its gap from the label on the right (margins ${m})`,
+    );
+  });
+}
+
+/**
+ * Section 4: paper. The dark token blocks are screen-only, so a page
+ * printed in dark mode — base or any sample theme, Console included — gets
+ * the light palette; charts drawn dark print light labels; the chrome is
+ * left off and the content takes the page; `data-print="hide"` wins over a
+ * utility's display; a capped table grows.
+ */
+async function printLayer(group: string): Promise<void> {
+  const open = async (name: string, scheme = "light") => {
+    const p = await browser.newPage();
+    await p.emulateMediaFeatures([
+      { name: "prefers-reduced-motion", value: "reduce" },
+      { name: "prefers-color-scheme", value: scheme },
+    ]);
+    await p.setViewport({ width: 1280, height: 900 });
+    p.on("pageerror", (e) => fail(`${fileOf(name)} (print): pageerror: ${e}`));
+    // file:// pages share one localStorage: start from the defaults.
+    await p.evaluateOnNewDocument(() => {
+      try {
+        localStorage.clear();
+      } catch { /* about:blank */ }
+    });
+    await p.goto(`file://${root}/${fileOf(name)}`, { waitUntil: "networkidle0", timeout: 30000 });
+    // Switching the theme or the media type starts colour transitions, and
+    // a transition advances only with frames: a tab the runner does not
+    // paint (CI's lanes) read the colours one switch behind. The check is
+    // about which palette applies, so the switch takes effect at once.
+    await p.bringToFront();
+    await p.addStyleTag({ content: "*, *::before, *::after { transition: none !important; }" });
+    return p;
+  };
+  const textColour = (p: Page) => p.evaluate(() => getComputedStyle(document.body).color);
+  const toPaper = async (p: Page) => {
+    await p.emulateMediaType("print");
+    await pause(300);
+  };
+
+  if (group === "data") {
+    const p = await open("data-table");
+    const light = await textColour(p);
+    await p.evaluate(() => {
+      document.documentElement.dataset.theme = "dark";
+      const probe = document.createElement("div");
+      probe.id = "print-probe";
+      probe.className = "d-flex";
+      probe.dataset.print = "hide";
+      probe.textContent = "An app's own toolbar";
+      document.getElementById("main-content")!.prepend(probe);
+    });
+    await pause(300);
+    const dark = await textColour(p);
+    await toPaper(p);
+    const paper = await p.evaluate(() => {
+      const display = (sel: string) => {
+        const el = document.querySelector(sel);
+        return el ? getComputedStyle(el).display : "absent";
+      };
+      return {
+        text: getComputedStyle(document.body).color,
+        scheme: getComputedStyle(document.documentElement).colorScheme,
+        sidebar: display(".sidebar"),
+        probe: display("#print-probe"),
+        main: document.getElementById("main-content")!.getBoundingClientRect().width /
+          document.documentElement.clientWidth,
+        caps: [
+          ...document.querySelectorAll(".data-table__scroll--sm, .data-table__scroll--md, .data-table__scroll--lg"),
+        ]
+          .map((el) => getComputedStyle(el).maxHeight),
+      };
+    });
+    check(
+      dark !== light && paper.text === light && paper.scheme === "light",
+      `print: a dark page reaches paper in the light palette (screen ${dark}, paper ${paper.text}, light ${light}, color-scheme ${paper.scheme})`,
+    );
+    check(
+      paper.sidebar === "none" && paper.main > 0.85,
+      `print: the sidebar is left off and the content takes the page (sidebar ${paper.sidebar}, content ${
+        Math.round(paper.main * 100)
+      }% wide)`,
+    );
+    check(
+      paper.probe === "none",
+      `print: data-print="hide" leaves an element off paper, utilities or not (${paper.probe})`,
+    );
+    check(
+      paper.caps.length > 0 && paper.caps.every((c) => c === "none"),
+      `print: a capped DataTable grows to its rows on paper (${paper.caps.join(", ") || "no capped table"})`,
+    );
+    await p.close();
+  }
+
+  if (group === "charts") {
+    const p = await open("chart", "dark");
+    await p.waitForFunction(() =>
+      document.querySelectorAll("[data-chart] .apexcharts-canvas").length ===
+        document.querySelectorAll("[data-chart]").length, { timeout: 15000 }).catch(() => {});
+    await pause(800);
+    await toPaper(p);
+    const labels = await p.evaluate(() => {
+      const text = getComputedStyle(document.body).color;
+      const fills = [...document.querySelectorAll(".apexcharts-xaxis-label, .apexcharts-yaxis-label")]
+        .map((el) => getComputedStyle(el).fill);
+      return { text, n: fills.length, off: [...new Set(fills.filter((f) => f !== text))] };
+    });
+    check(
+      labels.n > 0 && labels.off.length === 0,
+      `print: charts drawn in dark mode print their axis labels in the light palette (text ${labels.text}; ${labels.n} labels, others ${
+        labels.off.join(" ")
+      })`,
+    );
+    await p.close();
+  }
+
+  if (group === "forms") {
+    // Every sample theme, dark on screen, light on paper: dark text on white.
+    const p = await open("input");
+    for (const theme of ["base", "console", "ledger", "portal", "sunset"]) {
+      await p.select("#site-theme-native", theme);
+      await pause(400);
+      await p.evaluate(() => document.documentElement.dataset.theme = "dark");
+      await pause(200);
+      await toPaper(p);
+      const lum = await p.evaluate(() => {
+        const [r, g, b] = getComputedStyle(document.body).color.match(/\d+(\.\d+)?/g)!.map(Number);
+        return (0.2126 * r + 0.7152 * g + 0.0722 * b) / 255;
+      });
+      check(
+        lum < 0.35,
+        `print: the ${theme} theme prints dark text when the screen is dark (luminance ${lum.toFixed(2)})`,
+      );
+      await p.emulateMediaType("screen");
+      await p.evaluate(() => delete document.documentElement.dataset.theme);
+    }
+    // The switch persisted the last theme: leave the next page the base.
+    await p.select("#site-theme-native", "base");
+    await p.evaluate(() => localStorage.clear());
+    await p.close();
+  }
+}
+
 const onlyGroups = (getEnv().CATALOGUE_GROUPS ?? "").split(",").map((s) => s.trim()).filter(Boolean);
 const wanted = (group: string) => !onlyGroups.length || onlyGroups.includes(group);
 /* ------------------------------------------- every component's own page */
@@ -13180,6 +13679,7 @@ await pool(entries.filter((entry) => wanted(entry.group)), async (entry, _i, wor
   await page.screenshot({ path: `${outDir}/${entry.name}-dark.png` });
 });
 for (const lane of lanes) await closeIsolated(lane);
+await forcedColours(entries.filter((entry) => wanted(entry.group)));
 
 /* --------------------------------------------- behaviour, per group */
 // One tab, in order: consecutive steps on the same page build on its state.
@@ -14422,6 +14922,8 @@ for (const group of catalogueGroups) {
   await realtimeKit(group.id).catch((e) => fail(`${group.id}: the realtime checks threw: ${e}`));
   await tableFeatures(group.id);
   await labelsAndTemplates(group.id);
+  await rtlFixes(group.id);
+  await printLayer(group.id);
 }
 
 await browser.close();

@@ -270,7 +270,7 @@ function adminPage(opts: PageOpts) {
                   label: "Show toast",
                   variant: "outline",
                   size: "sm",
-                  attrs: { "data-toast-open": "#page-toasts" },
+                  attrs: { "data-toast-open": "#page-toasts", "data-print": "hide" },
                 })}
               `,
             })}${opts.content}
@@ -912,6 +912,7 @@ const invoiceContent = Grid({
                 ],
               })}${Button({ label: "Send reminder", variant: "accent" })}
             `,
+            attrs: { "data-print": "hide" },
           })}
         `,
       }),

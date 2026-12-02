@@ -92,12 +92,6 @@
   font-variant-numeric: tabular-nums;
 }
 
-/* Right to left the header runs the other way, so "previous" sits at the
-   right: its chevron points there too. */
-[dir="rtl"] .monthpicker .datepicker__nav > svg {
-  transform: scaleX(-1);
-}
-
 /* A page with nothing to pick: the button stays focusable, and says so. */
 .monthpicker .datepicker__nav[aria-disabled="true"],
 .monthpicker .datepicker__nav:disabled {

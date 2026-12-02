@@ -120,3 +120,11 @@ html:not(.js) .tooltip--start .tooltip__content {
 html:not(.js) .tooltip--end .tooltip__content {
   inset-inline-start: calc(100% + var(--space-1));
 }
+
+/* Forced colours drop the bubble's inverse ground, which was its only edge:
+   the text floated over whatever sat behind it. */
+@media (forced-colors: active) {
+  .tooltip__content {
+    border: var(--border-width) solid CanvasText;
+  }
+}

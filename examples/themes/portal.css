@@ -62,7 +62,7 @@
   --shadow-color: 20 26 43;
 }
 
-@media (prefers-color-scheme: dark) {
+@media screen and (prefers-color-scheme: dark) {
   :root:not([data-theme="light"]):not([data-theme-default="light"]) {
     --color-primary: #8b9bff;
     --color-primary-strong: #a3b0ff;
@@ -115,55 +115,57 @@
   }
 }
 
-:root[data-theme="dark"],
-:root[data-theme-default="dark"]:not([data-theme="light"]) {
-  --color-primary: #8b9bff;
-  --color-primary-strong: #a3b0ff;
-  --color-primary-contrast: #101528;
-  --color-accent: #8b9bff;
-  --color-accent-strong: #a3b0ff;
-  --color-accent-contrast: #101528;
-  --color-secondary: #a8b0c8;
-  --color-secondary-strong: #c3c9dc;
-  --color-secondary-contrast: #101528;
-  --color-disabled: #1a2137;
-  --color-disabled-text: #8f97b0;
-  --color-border-control: #5f6a8a;
+@media screen {
+  :root[data-theme="dark"],
+  :root[data-theme-default="dark"]:not([data-theme="light"]) {
+    --color-primary: #8b9bff;
+    --color-primary-strong: #a3b0ff;
+    --color-primary-contrast: #101528;
+    --color-accent: #8b9bff;
+    --color-accent-strong: #a3b0ff;
+    --color-accent-contrast: #101528;
+    --color-secondary: #a8b0c8;
+    --color-secondary-strong: #c3c9dc;
+    --color-secondary-contrast: #101528;
+    --color-disabled: #1a2137;
+    --color-disabled-text: #8f97b0;
+    --color-border-control: #5f6a8a;
 
-  --color-success: #4eae76;
-  --color-success-contrast: #101528;
-  --color-warning: #c99a3e;
-  --color-warning-contrast: #101528;
-  --color-danger: #d1655a;
-  --color-danger-contrast: #101528;
-  --color-info: #5aa2c4;
-  --color-info-contrast: #101528;
+    --color-success: #4eae76;
+    --color-success-contrast: #101528;
+    --color-warning: #c99a3e;
+    --color-warning-contrast: #101528;
+    --color-danger: #d1655a;
+    --color-danger-contrast: #101528;
+    --color-info: #5aa2c4;
+    --color-info-contrast: #101528;
 
-  --color-canvas: #0d1120;
-  --color-surface: #141a2b;
-  --color-surface-alt: #1a2137;
-  --color-surface-sunken: #1a2137;
-  --color-surface-inverse: #eef1fa;
+    --color-canvas: #0d1120;
+    --color-surface: #141a2b;
+    --color-surface-alt: #1a2137;
+    --color-surface-sunken: #1a2137;
+    --color-surface-inverse: #eef1fa;
 
-  --color-border-subtle: #1a2137;
-  --color-border: #242c47;
-  --color-border-strong: #323b5c;
+    --color-border-subtle: #1a2137;
+    --color-border: #242c47;
+    --color-border-strong: #323b5c;
 
-  --color-text: #eef1fa;
-  --color-text-muted: #a8b0c8;
-  --color-text-subtle: #8f97b0;
-  --color-text-inverse: #101528;
+    --color-text: #eef1fa;
+    --color-text-muted: #a8b0c8;
+    --color-text-subtle: #8f97b0;
+    --color-text-inverse: #101528;
 
-  --color-success-soft: #12312a;
-  --color-success-soft-text: #86cfb8;
-  --color-warning-soft: #2f2410;
-  --color-warning-soft-text: #dbb878;
-  --color-danger-soft: #33161c;
-  --color-danger-soft-text: #eaa0a8;
-  --color-info-soft: #13283d;
-  --color-info-soft-text: #9cc2e0;
+    --color-success-soft: #12312a;
+    --color-success-soft-text: #86cfb8;
+    --color-warning-soft: #2f2410;
+    --color-warning-soft-text: #dbb878;
+    --color-danger-soft: #33161c;
+    --color-danger-soft-text: #eaa0a8;
+    --color-info-soft: #13283d;
+    --color-info-soft-text: #9cc2e0;
 
-  --shadow-color: 0 0 0;
+    --shadow-color: 0 0 0;
+  }
 }
 
 /* The primary CTA gets a coloured lift — a marketing affordance the base

@@ -321,3 +321,21 @@ html:not(.js) .carousel--stack-noscript {
 .carousel--page.carousel--measuring .carousel__frame {
   flex: none;
 }
+
+/* Right to left the controls run the other way, so "previous" sits at the
+   right: the arrows turn with them. */
+[dir="rtl"] .carousel__button > svg {
+  transform: scaleX(-1);
+}
+
+/* Forced colours drop the dots' fill (they vanished, current one included):
+   system colours, the current dot in the highlight. */
+@media (forced-colors: active) {
+  .carousel__dot::before {
+    background: ButtonText;
+  }
+
+  .carousel__dot[aria-current="true"]::before {
+    background: Highlight;
+  }
+}

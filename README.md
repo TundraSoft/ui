@@ -56,6 +56,14 @@ Every server-driven component (combobox, command palette, date picker, sortable 
 validated forms, toasts) speaks rAPId's `data-*` swap contract and needs no client glue. The example app under
 `examples/app/` wires all of them; run it with `deno task app`.
 
+## Browsers
+
+Chrome and Edge 105, Firefox 108, Safari 16 (iOS 16) and later: the browsers of late 2022. The build holds the bundle to
+that floor, so nothing in `ui.css` or `ui.js` fails to parse there; a few newer features (`:has()`, the Popover API,
+container queries) are extras that older browsers in the range go without. Every suite runs in Chrome only: Firefox and
+Safari are not tested, and bug reports from them are welcome. High-contrast mode, right-to-left pages and printing are
+supported. [Getting started](docs/UI-Getting-Started.md#browsers) lists what degrades where.
+
 ## Documentation
 
 Also browsable on the [wiki](https://github.com/TundraSoft/ui/wiki), synced from `docs/` on every push.

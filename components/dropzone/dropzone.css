@@ -209,3 +209,35 @@
     outline-offset: 2px;
   }
 }
+
+/* Forced colours: focus and drag-over were only a border colour (forced to
+   one colour, so neither showed), and the upload bar had no system colour
+   (so it vanished). */
+@media (forced-colors: active) {
+  .dropzone__area:focus-within {
+    outline: var(--ring-width) solid Highlight;
+    outline-offset: var(--ring-offset);
+  }
+
+  .dropzone__area--over {
+    border-color: Highlight;
+    border-style: solid;
+  }
+
+  .dropzone__bar {
+    border: var(--border-width) solid CanvasText;
+    background: Canvas;
+  }
+
+  .dropzone__bar::-webkit-progress-bar {
+    background: Canvas;
+  }
+
+  .dropzone__bar::-webkit-progress-value {
+    background: Highlight;
+  }
+
+  .dropzone__bar::-moz-progress-bar {
+    background: Highlight;
+  }
+}
