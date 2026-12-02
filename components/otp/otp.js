@@ -139,6 +139,16 @@
     if (cell) cell.select();
   });
 
+  // A form reset puts the carrier back; the cells follow, quietly.
+  document.addEventListener("reset", (event) => {
+    const form = event.target;
+    if (!(form instanceof HTMLFormElement)) return;
+    setTimeout(() => {
+      if (event.defaultPrevented) return;
+      form.querySelectorAll("[data-otp]").forEach((root) => sync(root, { fromCarrier: true, quiet: true }));
+    }, 0);
+  });
+
   function initAll() {
     document.querySelectorAll("[data-otp]").forEach((root) => {
       // Once per element: a later swap elsewhere must not re-read a root

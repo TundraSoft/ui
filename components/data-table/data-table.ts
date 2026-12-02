@@ -467,6 +467,8 @@ export type RowAction = {
    * the page's `ConfirmModal`; the browser's own `confirm()` without one).
    */
   confirm?: string;
+  /** With `confirm`: the dialog's heading for this action ("Delete invoice?"), instead of the page dialog's own. */
+  confirmTitle?: string;
   /** The destructive one — rendered last, after a separator, in the danger colour. */
   danger?: boolean;
   attrs?: Attrs;
@@ -529,7 +531,7 @@ function rowItem(i: RowAction, props: RowActionsProps, menu = false): Html {
     menu && "btn--ghost data-table__row-menu-item",
     menu && i.danger && "data-table__row-menu-item--danger",
   );
-  const attrs: Attrs = mergeAttrs(i.attrs, { "data-confirm": i.confirm });
+  const attrs: Attrs = mergeAttrs(i.attrs, { "data-confirm": i.confirm, "data-confirm-title": i.confirmTitle });
   if (i.href) return html`<a ${classAttrs(cls, { ...attrs, href: i.href })}>${i.label}</a>`;
   if (!i.post) return html`<button type="button" ${classAttrs(cls, attrs)}>${i.label}</button>`;
   const fields = Object.entries(i.fields ?? {}).map(([name, value]) =>

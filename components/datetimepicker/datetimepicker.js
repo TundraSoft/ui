@@ -136,6 +136,7 @@
     const p = parts(root);
     if (!p.whole) return;
     p.whole.disabled = Boolean(p.timeValue?.disabled);
+    p.whole.setAttribute("data-initial", p.whole.value); // what a form reset goes back to
 
     if (isLocal(root)) {
       // Bounds and value were rendered in UTC; move them to this browser.
@@ -157,6 +158,31 @@
     }
     sync(root);
   }
+
+  // A form reset. The browser does not put a hidden input back (its value
+  // is its attribute), so the picker restores what it rendered with.
+  document.addEventListener("reset", (event) => {
+    const form = event.target;
+    if (!(form instanceof HTMLFormElement)) return;
+    setTimeout(() => {
+      if (event.defaultPrevented) return;
+      const seen = new Set();
+      for (const control of form.elements) {
+        const picker = control.closest?.("[data-datetimepicker]");
+        if (!picker || seen.has(picker)) continue;
+        seen.add(picker);
+        const p = parts(picker);
+        const initial = p.whole?.getAttribute("data-initial");
+        if (initial === null || initial === undefined) continue;
+        if (initial) set(picker, initial);
+        else {
+          p.date?.dispatchEvent(new CustomEvent("datepicker:refresh", { bubbles: true, detail: { value: "" } }));
+          p.time?.dispatchEvent(new CustomEvent("timepicker:refresh", { bubbles: true, detail: { value: "" } }));
+          sync(picker);
+        }
+      }
+    }, 0);
+  });
 
   // After the whole bundle has run: the date and time pickers' own
   // listeners (registered by later files) must exist before init talks

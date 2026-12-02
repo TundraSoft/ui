@@ -6,13 +6,15 @@
  * and releasing outside the dialog does not slam it shut.
  *
  * dialog[data-modal-autoopen] (Modal({ open })) opens on load and when a
- * swap brings it in.
+ * swap brings it in. dialog[data-modal-reset-on-close]
+ * (Modal({ resetOnClose })) resets the forms inside it each time it closes.
  *
  * [data-confirm="<question>"] on a link, a button or a submit button asks
  * first, in the page's dialog[data-confirm-dialog] (ConfirmModal) — or
  * the browser's confirm() without one. The OK button's text is the
  * trigger's `data-confirm-label`, else the dialog's `data-label-confirm`
- * (ConfirmModal's `labels.confirm`). The click is stopped in the
+ * (ConfirmModal's `labels.confirm`); the heading is the trigger's
+ * `data-confirm-title`, else the dialog's own title. The click is stopped in the
  * capture phase (before the rAPId runtime, busy.js or a form's own
  * script see it) and replayed on Confirm, so the same submitter and the
  * same swap go ahead. A submit in a form[data-validate] that is not
@@ -65,6 +67,16 @@
     closeModal(dialog);
   }, true);
 
+  /* -------------------------------------------------- reset on close */
+  // However it closed. (`close` does not bubble — capture.) A reset runs
+  // every script's own reset handling: the validator drops its marks and
+  // messages, selects and pickers show their rendered values again.
+  document.addEventListener("close", (event) => {
+    const dialog = event.target;
+    if (!(dialog instanceof HTMLDialogElement) || !dialog.hasAttribute("data-modal-reset-on-close")) return;
+    dialog.querySelectorAll("form").forEach((form) => form.reset());
+  }, true);
+
   /* ------------------------------------------------------ auto-open */
   function autoOpen() {
     document.querySelectorAll("dialog[data-modal-autoopen]").forEach((dialog) => {
@@ -88,7 +100,17 @@
     }
     const text = dialog.querySelector("[data-confirm-text]");
     const ok = dialog.querySelector("[data-confirm-ok]");
+    const title = dialog.querySelector(".modal__title");
     if (text) text.textContent = question;
+    if (title) {
+      // The dialog's own heading is the default: kept the first time, and
+      // put back for a trigger that names none (one dialog serves the page).
+      if (!dialog.hasAttribute("data-confirm-title-default")) {
+        dialog.setAttribute("data-confirm-title-default", title.textContent);
+      }
+      title.textContent = trigger.getAttribute("data-confirm-title") ||
+        dialog.getAttribute("data-confirm-title-default");
+    }
     if (ok) {
       const danger = trigger.classList.contains("btn--danger") ||
         trigger.getAttribute("data-confirm-tone") === "danger";

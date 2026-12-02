@@ -239,6 +239,7 @@ numbers right-aligned, the checkbox and the actions at the corners.
 | `fields` | `Readonly` |  | Hidden fields the POST carries (`op: "lock"`, `next: "list"`). |
 | `target` | `string` |  | With `post`: swap the reply `outer` into this selector (usually the table, `#<id>`) instead of navigating. |
 | `confirm` | `string` |  | Ask first: the question a confirmation dialog shows (modal.js, using the page's `ConfirmModal`; the browser's own `confirm()` without one). |
+| `confirmTitle` | `string` |  | With `confirm`: the dialog's heading for this action ("Delete invoice?"), instead of the page dialog's own. |
 | `danger` | `boolean` |  | The destructive one — rendered last, after a separator, in the danger colour. |
 | `attrs` | `Attrs` |  |  |
 

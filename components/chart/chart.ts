@@ -12,11 +12,31 @@ import { labelAttrs, resolveLabels } from "../../shared/labels.ts";
  * no-op on a page that never loaded the library. Bump the version here
  * and nowhere else; the integrity hash is the sha384 of the file at
  * that exact URL (`openssl dgst -sha384 -binary | base64`).
+ *
+ * `styleHashes` is for a strict Content-Security-Policy. ApexCharts adds
+ * `<style>` elements at run time (one in `<head>`, one inside every
+ * chart), and a `style-src` without `'unsafe-inline'` drops them — charts
+ * still draw, but tooltips and legends lose their layout — unless their
+ * hashes are listed. These are those hashes for this version, already in
+ * source-list form: `style-src 'self' ${APEXCHARTS.styleHashes.join(" ")}`.
+ * They change only with the version; `test-catalogue.ts` hashes what the
+ * engine really injects and fails when this list is out of date.
+ * (Everything else the engine styles goes through the CSSOM, which a
+ * style policy does not restrict.)
  */
-export const APEXCHARTS: { readonly version: string; readonly src: string; readonly integrity: string } = {
+export const APEXCHARTS: {
+  readonly version: string;
+  readonly src: string;
+  readonly integrity: string;
+  readonly styleHashes: readonly string[];
+} = {
   version: "7.4.0",
   src: "https://cdn.jsdelivr.net/npm/apexcharts@7.4.0/dist/apexcharts.min.js",
   integrity: "sha384-fnhrfzODrKsQTTXTYoDIc5f/SIP1KuiO4hz6PmkcIBHYVaAj8QpSOtByqodkU2iO",
+  styleHashes: [
+    "'sha256-LIRGrE7DI57kPmRm0bzhd4saAx/pCOrzJNYZIklSVyk='",
+    "'sha256-cJUBhQPEW+O7+PAZUHiwm1+OdkmD0bWMUq/knNQGWmk='",
+  ],
 };
 
 /** The pinned, integrity-checked, deferred `<script>` for a static page. */

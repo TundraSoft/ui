@@ -33,8 +33,23 @@ html`…${ChartScript()}<script src="/ui.js" defer></script>`;
 createCoreTemplate({ scripts: [APEXCHARTS] });
 ```
 
-`APEXCHARTS` is `{ version, src, integrity }` — the only place the version lives. Under a strict CSP allow
-`https://cdn.jsdelivr.net` in `script-src`.
+`APEXCHARTS` is `{ version, src, integrity, styleHashes }` — the only place the version lives. Under a strict CSP allow
+`https://cdn.jsdelivr.net` in `script-src`, and list `styleHashes` in `style-src`: ApexCharts adds `<style>` elements at
+run time (one in `<head>`, one inside every chart), and a `style-src` without `'unsafe-inline'` drops them — the charts
+still draw, but tooltips and legends lose their layout. The hashes are those elements' for the pinned version, already
+quoted:
+
+```ts
+const csp = [
+  "default-src 'self'",
+  "script-src 'self' https://cdn.jsdelivr.net",
+  `style-src 'self' ${APEXCHARTS.styleHashes.join(" ")}`,
+].join("; ");
+```
+
+They change only when the version does, with `integrity`; the browser suite hashes what the engine really injects and
+fails when the list is out of date. Everything else the engine styles goes through the CSSOM, which a style policy does
+not restrict.
 
 ---
 

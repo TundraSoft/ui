@@ -3320,6 +3320,247 @@ async function navTabs(group: string): Promise<void> {
 }
 
 /**
+ * Issues #121–#125 (2026-12-02): the chart engine's style hashes for a
+ * strict CSP, a confirm dialog heading per trigger, Modal resetOnClose
+ * (and every kit control following a form reset), the html editor's
+ * Visual / HTML source view with its sanitise step, and Select's
+ * `searchable` threshold.
+ */
+async function issueAsks(group: string): Promise<void> {
+  const open = async (name: string) => {
+    const p = await browser.newPage();
+    await p.emulateMediaFeatures([{ name: "prefers-color-scheme", value: "light" }]);
+    await p.setViewport({ width: 1280, height: 900 });
+    p.on("pageerror", (e) => fail(`${fileOf(name)} (issues): pageerror: ${e}`));
+    await p.goto(`file://${root}/${fileOf(name)}`, { waitUntil: "networkidle0", timeout: 30000 });
+    return p;
+  };
+
+  if (group === "charts") {
+    // #121 — every <style> ApexCharts injects is covered by APEXCHARTS.styleHashes, and nothing listed is stale.
+    const { APEXCHARTS } = await import("../../components/chart/chart.ts");
+    const p = await open("chart");
+    await pause(2500);
+    const sheets = await p.$$eval("style", (els) => els.map((el) => el.textContent ?? ""));
+    const seen = new Set<string>();
+    for (const text of sheets) {
+      const digest = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(text));
+      seen.add(`'sha256-${btoa(String.fromCharCode(...new Uint8Array(digest)))}'`);
+    }
+    const listed = new Set(APEXCHARTS.styleHashes);
+    const unlisted = [...seen].filter((h) => !listed.has(h));
+    const stale = [...listed].filter((h) => !seen.has(h));
+    check(
+      sheets.length > 0 && unlisted.length === 0 && stale.length === 0,
+      `charts: APEXCHARTS.styleHashes is out of date for ApexCharts ${APEXCHARTS.version} (${
+        JSON.stringify({ styles: sheets.length, unlisted, stale })
+      })`,
+    );
+    await p.close();
+  }
+
+  if (group === "feedback") {
+    const p = await open("modal");
+    // #122 — data-confirm-title names the heading for one trigger; the next trigger gets the dialog's own back.
+    const asked = async (trigger: string) => {
+      await p.click(trigger);
+      await pause(400);
+      const state = await p.$eval("#confirm-dialog", (d) => ({
+        open: (d as HTMLDialogElement).open,
+        title: d.querySelector(".modal__title")?.textContent,
+        text: d.querySelector("[data-confirm-text]")?.textContent,
+        ok: d.querySelector("[data-confirm-ok]")?.textContent,
+      }));
+      await p.click("#confirm-dialog .modal__footer [data-modal-close]");
+      await pause(500);
+      return state;
+    };
+    const own = await asked("#cat-confirm-title");
+    const plain = await asked("#cat-confirm-plain");
+    check(
+      own.open && own.title === "Delete this invoice?" && own.ok === "Delete" && plain.open &&
+        plain.title === "Are you sure?" && plain.text === "Archive INV-2048?",
+      `feedback: data-confirm-title (${JSON.stringify({ own, plain })})`,
+    );
+
+    // #123 — resetOnClose: values, the validator's state and every kit control go back to what was rendered.
+    const read = () =>
+      p.evaluate(() => {
+        const form = document.querySelector<HTMLFormElement>("#cat-modal-reset-form")!;
+        const name = form.querySelector<HTMLInputElement>("#cat-mr-name")!;
+        const text = (sel: string) => form.querySelector(sel)?.textContent?.trim() ?? null;
+        return {
+          name: name.value,
+          invalid: name.getAttribute("aria-invalid"),
+          errors: form.querySelectorAll(".form-field__error").length,
+          touched: form.querySelectorAll("[data-touched]").length,
+          counter: text("[data-counter-for='cat-mr-name']"),
+          plan: form.querySelector<HTMLSelectElement>("#cat-mr-plan-native")!.value,
+          planShown: text("#cat-mr-plan [data-select-text]"),
+          date: form.querySelector<HTMLInputElement>("#cat-mr-start [data-datepicker-start]")!.value,
+          dateShown: text("#cat-mr-start [data-datepicker-label]"),
+          time: form.querySelector<HTMLInputElement>("#cat-mr-at-value")!.value,
+          hour: form.querySelector<HTMLInputElement>("#cat-mr-at")!.value,
+        };
+      });
+    await p.click("#cat-modal-reset-open");
+    await pause(500);
+    const rendered = await read();
+    await p.type("#cat-mr-name", "Apollo");
+    await p.$eval("#cat-mr-plan-native", (el) => {
+      (el as HTMLSelectElement).value = "org";
+      el.dispatchEvent(new Event("change", { bubbles: true }));
+    });
+    await p.click("#cat-mr-start [data-datepicker-trigger]");
+    await pause(400);
+    await p.$eval('#cat-mr-start button[data-day="2026-09-20"]', (el) => (el as HTMLElement).click());
+    await pause(400);
+    await p.click("#cat-mr-at");
+    await p.keyboard.type("1145");
+    await p.$eval("#cat-mr-name", (el) => {
+      (el as HTMLInputElement).value = "";
+      el.dispatchEvent(new Event("input", { bubbles: true }));
+    });
+    await p.click("#cat-modal-reset-form button[type=submit]");
+    await pause(300);
+    const edited = await read();
+    check(
+      edited.plan === "org" && edited.planShown === "Organisation" && edited.date === "2026-09-20" &&
+        edited.time === "11:45" && edited.invalid === "true" && edited.errors === 1,
+      `feedback: the form in the dialog did not take the edits this check makes (${JSON.stringify(edited)})`,
+    );
+    await p.click("#cat-modal-reset-form [data-modal-close]");
+    await pause(700);
+    await p.click("#cat-modal-reset-open");
+    await pause(500);
+    const again = await read();
+    check(
+      JSON.stringify(again) === JSON.stringify(rendered) && again.errors === 0 && again.invalid === null &&
+        again.touched === 0 && again.planShown === "Team" && again.date === "2026-09-14" && again.time === "09:30" &&
+        again.hour === "09",
+      `feedback: Modal resetOnClose left state behind (${JSON.stringify({ rendered, again })})`,
+    );
+    await p.close();
+  }
+
+  if (group === "forms") {
+    // #125 — searchable as a threshold.
+    const sel = await open("select");
+    const boxes = await sel.evaluate(() => ({
+      few: !!document.querySelector("#cat-sel-few-list [data-combobox-search]"),
+      many: !!document.querySelector("#cat-sel-many-list [data-combobox-search]"),
+    }));
+    check(!boxes.few && boxes.many, `forms: Select searchable threshold (${JSON.stringify(boxes)})`);
+    await sel.close();
+
+    // #124 — the html editor's HTML view, and what comes back from it.
+    const ed = await open("editor");
+    const view = () =>
+      ed.$eval("#cat-ed-source-editor", (rootEl) => {
+        const ta = rootEl.querySelector<HTMLTextAreaElement>("textarea.editor__source")!;
+        const surface = rootEl.querySelector<HTMLElement>("[data-editor-surface]")!;
+        const pressed = (v: string) => rootEl.querySelector(`[data-editor-view="${v}"]`)?.getAttribute("aria-pressed");
+        return {
+          view: rootEl.getAttribute("data-editor-view"),
+          source: getComputedStyle(ta).display,
+          surface: getComputedStyle(surface).display,
+          visual: pressed("visual"),
+          html: pressed("source"),
+          tools: [...rootEl.querySelectorAll<HTMLButtonElement>(".editor__toolbar [data-editor-cmd]")].filter((b) =>
+            !b.disabled
+          ).length,
+          text: ta.value,
+          live: surface.innerHTML,
+          message: rootEl.querySelector("[data-editor-message]")?.textContent ?? "",
+        };
+      });
+    const resting = await view();
+    await ed.click('#cat-ed-source-editor [data-editor-view="source"]');
+    await pause();
+    const inSource = await view();
+    check(
+      resting.view === null && resting.source === "none" && resting.visual === "true" && resting.tools > 0 &&
+        inSource.view === "source" && inSource.source === "block" && inSource.surface === "none" &&
+        inSource.html === "true" && inSource.tools === 0 && inSource.text.includes("<h2>Welcome</h2>"),
+      `forms: the editor's HTML view (${JSON.stringify({ resting, inSource }).slice(0, 600)})`,
+    );
+    // Hand-written source with everything a whitelist must stop.
+    const hostile = '<p>Hi <b onclick="window.__owned=1">there</b></p><script>window.__owned=2<\/script>' +
+      '<img src="x" onerror="window.__owned=3"><a href="javascript:window.__owned=4">link</a>';
+    await ed.$eval("#cat-ed-source-editor textarea.editor__source", (el, hostile) => {
+      (el as HTMLTextAreaElement).value = hostile;
+      el.dispatchEvent(new Event("input", { bubbles: true }));
+      (el as HTMLTextAreaElement).focus();
+    }, hostile);
+    // Ctrl+B is a Markdown shortcut in markdown mode: it must leave HTML source alone.
+    await ed.keyboard.down("Control");
+    await ed.keyboard.press("b");
+    await ed.keyboard.up("Control");
+    const afterKey = (await view()).text;
+    await ed.click('#cat-ed-source-editor [data-editor-view="visual"]');
+    await pause(400);
+    const back = await view();
+    const owned = await ed.evaluate(() => (window as unknown as { __owned?: number }).__owned ?? null);
+    check(
+      afterKey === hostile && back.view === null && back.surface !== "none" && back.tools > 0 &&
+        back.live.includes("there") && !/<script|onerror|onclick|javascript:/i.test(back.live) &&
+        !/<script|onerror|onclick|javascript:/i.test(back.text) && owned === null,
+      `forms: hand-written HTML came back into the editor uncleaned (${
+        JSON.stringify({ afterKey: afterKey === hostile, back, owned }).slice(0, 700)
+      })`,
+    );
+
+    // With a sanitise route the server's answer is what comes back; a failed request keeps the HTML view.
+    type Sent = { url: string; method?: string; body?: string; swap?: string | null };
+    await ed.evaluate(() => {
+      const w = window as unknown as { sent: unknown[]; failNext: boolean };
+      w.sent = [];
+      w.failNext = false;
+      document.querySelector("#cat-ed-source-editor")!.setAttribute("data-editor-sanitize", "/clean");
+      globalThis.fetch = (input: RequestInfo | URL, init?: RequestInit) => {
+        const headers = new Headers(init?.headers);
+        w.sent.push({
+          url: String(input),
+          method: init?.method,
+          body: String(init?.body),
+          swap: headers.get("rapid-swap"),
+        });
+        return w.failNext
+          ? Promise.reject(new Error("offline"))
+          : Promise.resolve(new Response("<p>Cleaned by the <em>server</em></p>", { status: 200 }));
+      };
+    });
+    const typeSource = async (text: string) => {
+      await ed.click('#cat-ed-source-editor [data-editor-view="source"]');
+      await pause();
+      await ed.$eval("#cat-ed-source-editor textarea.editor__source", (el, text) => {
+        (el as HTMLTextAreaElement).value = text;
+        el.dispatchEvent(new Event("input", { bubbles: true }));
+      }, text);
+      await ed.click('#cat-ed-source-editor [data-editor-view="visual"]');
+      await pause(400);
+    };
+    await typeSource("<p>raw <font>text</font></p>");
+    const served = await view();
+    const sent = await ed.evaluate(() => (window as unknown as { sent: Sent[] }).sent);
+    await ed.evaluate(() => {
+      (window as unknown as { failNext: boolean }).failNext = true;
+    });
+    await typeSource("<p>not checked</p>");
+    const refused = await view();
+    check(
+      sent.length === 1 && sent[0].url === "/clean" && sent[0].method === "POST" && sent[0].swap === "1" &&
+        new URLSearchParams(sent[0].body).get("html") === "<p>raw <font>text</font></p>" &&
+        served.view === null && served.live === "<p>Cleaned by the <em>server</em></p>" &&
+        refused.view === "source" && refused.text === "<p>not checked</p>" && refused.message !== "" &&
+        refused.live === served.live,
+      `forms: the editor's sanitise route (${JSON.stringify({ sent, served, refused }).slice(0, 800)})`,
+    );
+    await ed.close();
+  }
+}
+
+/**
  * The bugs the 2026-12 review of the library found, each reproduced in
  * Chrome before it was fixed: a code already in an OTP submitting itself,
  * `Input({ type: "date" })` dropping `required`, forms inside forms
@@ -13991,6 +14232,7 @@ for (const group of catalogueGroups) {
   await pickerAsks(group.id);
   await navTabs(group.id);
   await reviewFixes(group.id);
+  await issueAsks(group.id);
   await formsBatch(group.id);
   await editingBatch(group.id);
   await rangeAndProgress(group.id);

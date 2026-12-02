@@ -115,9 +115,10 @@ name and is what submits — and what a no-JS page shows. Give it an `id` or `na
 Every Select is **searchable by default**: the open list has a search box on top that filters the options as you type
 (focus moves into it on open, Enter takes the first match, and typing on the closed field starts a search). The box is
 unnamed and belongs to no form, so it never posts and never stops Enter in a sibling field from submitting.
-`searchable: false` drops it and brings back the native-style type-ahead; `searchPlaceholder`, `searchLabel` and
-`emptyText` word it. The list caps at `--dropdown-max-height` (`min(20rem, 60vh)`) and scrolls, opening on the picked
-option.
+`searchable: false` drops it and brings back the native-style type-ahead; a number is a threshold (`searchable: 12`
+renders the box only for a list of twelve options or more, so one wrapper suits short and long lists);
+`searchPlaceholder`, `searchLabel` and `emptyText` word it. The list caps at `--dropdown-max-height`
+(`min(20rem, 60vh)`) and scrolls, opening on the picked option.
 
 ### [Combobox](./reference/components-combobox.md)
 
@@ -599,6 +600,23 @@ markup; paste is plain text by default (Ctrl/Cmd+Shift+V keeps formatting throug
 `style` and `on*`), and the HTML that submits carries no inline styles. Both modes show a status bar with word and
 character counts (`maxLength` counts down) and drop or paste an image to `uploadAction` (a multipart `file`, answered
 with the URL as text) with a placeholder while it uploads. Sanitise on the server; the initial HTML value is trusted.
+
+`sourceView: true` (html mode) adds a **Visual / HTML** switch. The HTML view is the editor's own textarea — the field
+that submits — shown as source to read and edit by hand, with the formatting tools disabled. Going back to Visual, the
+source never becomes live markup as typed: with `sanitizeAction` it is posted to your route as the form field `html`
+(urlencoded, CSRF and swap headers from `<body data-*>`) and the reply, an HTML fragment, is what the surface shows;
+without a route the editor's own whitelist cleans it. A failed request keeps the HTML view and says so. The route's
+reply is trusted like the initial value, and the server must sanitise again when it saves.
+
+```ts
+Editor({ id: "template", name: "template", mode: "html", value: stored, sanitizeAction: "/templates/sanitize" });
+
+// The route: source in, clean fragment out.
+app.post("/templates/sanitize", { template: Clean }, async (ctx) => {
+  const { html } = (await ctx.payload) as { html: string };
+  return { content: { html: sanitize(html) } }; // your sanitiser
+});
+```
 
 ### [FormField](./reference/components-form-field.md), [Form](./reference/components-form.md)
 
@@ -1686,6 +1704,23 @@ Toasts append into the region (`data-swap="append"` from the server, or `[data-t
 auto-dismiss; the region sits at any of six positions (`bottom-end` by default; `createCoreTemplate({ toastPosition })`
 in a rAPId app) and, where the Popover API exists, shows as a manual popover so a toast paints above an open modal.
 Modals are native `<dialog>`s: centred, backdrop click closes, Escape closes, focus returns.
+
+`Modal({ resetOnClose: true })` puts the forms inside back to how they rendered each time the dialog closes, however it
+closed: values, and with them the validator's touched marks, inline errors and `aria-invalid`. Every kit control follows
+a form reset (Select, the pickers, OTP, the editor, counters), so a quick-create dialog opens clean the second time with
+no `close` handler of your own.
+
+Any link, button or submit carrying `data-confirm="<question>"` asks first, in the page's `ConfirmModal` (the core
+template renders one). One dialog serves the whole page; a trigger words it with `data-confirm-label` (the OK button),
+`data-confirm-tone="danger"` and `data-confirm-title` (the heading, which otherwise is the dialog's own):
+
+```ts
+Button({
+  label: "Delete invoice",
+  variant: "danger",
+  attrs: { "data-confirm": "INV-2048 and its attachments go for good.", "data-confirm-title": "Delete this invoice?" },
+});
+```
 
 ### [Sheet](./reference/components-sheet.md), [Banner](./reference/components-banner.md)
 

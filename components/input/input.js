@@ -423,6 +423,23 @@
     }
   });
 
+  // A form reset changes values without an `input` event: the counter, the
+  // clear button, the strength bar and an autosized box follow it.
+  document.addEventListener("reset", (event) => {
+    const form = event.target;
+    if (!(form instanceof HTMLFormElement)) return;
+    setTimeout(() => {
+      if (event.defaultPrevented) return;
+      for (const control of form.elements) {
+        if (!control.matches?.("input, textarea")) continue;
+        if (control.hasAttribute("data-counter")) updateCounter(control);
+        if (control.closest("[data-input-clear]")) updateClear(control);
+        if (control.matches("[data-password] .password__input")) updateStrength(control);
+        if (control.hasAttribute("data-autosize")) autosize(control);
+      }
+    }, 0);
+  });
+
   function initAll() {
     document.querySelectorAll("[data-mask]").forEach(prepareMask);
     document.querySelectorAll("[data-password] .password__input").forEach((input) => {

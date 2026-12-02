@@ -2438,6 +2438,18 @@ function entries(routes: DemoRoutes, state: CatalogueState): Omit<CatalogueEntry
           }),
         ),
         c(
+          "html mode with sourceView — Visual / HTML: the HTML view is the editor's own textarea; going back, the source is cleaned (by the server here when there is a route, else by the editor's whitelist) before it is live markup again (#cat-ed-source)",
+          Editor({
+            id: "cat-ed-source",
+            name: "template",
+            mode: "html",
+            sourceView: true,
+            sanitizeAction: routes.sanitize,
+            toolbar: "basic",
+            value: "<h2>Welcome</h2><p>Your account is <strong>ready</strong>.</p>",
+          }),
+        ),
+        c(
           "html mode with a table, a task list and a code block — the contextual table tools show while the caret is in a cell (#cat-ed-rich)",
           Editor({
             id: "cat-ed-rich",
@@ -3276,6 +3288,82 @@ function entries(routes: DemoRoutes, state: CatalogueState): Omit<CatalogueEntry
       name: "modal",
       cases: [
         c(
+          "data-confirm-title — one page dialog, a heading per trigger: Delete names its own, Archive falls back to the dialog's (#cat-confirm-title, #cat-confirm-plain)",
+          row(
+            Button({
+              label: "Delete invoice",
+              variant: "danger",
+              attrs: {
+                id: "cat-confirm-title",
+                "data-confirm": "INV-2048 and its attachments go for good.",
+                "data-confirm-title": "Delete this invoice?",
+                "data-confirm-label": "Delete",
+              },
+            }),
+            Button({
+              label: "Archive invoice",
+              variant: "outline",
+              attrs: { id: "cat-confirm-plain", "data-confirm": "Archive INV-2048?" },
+            }),
+          ),
+        ),
+        c(
+          "resetOnClose — a form in a dialog opens clean every time: type, pick, submit it empty for the errors, then Cancel and open it again (#cat-modal-reset)",
+          html`
+            ${Button({
+              label: "New project",
+              attrs: { "data-modal-open": "#cat-modal-reset", id: "cat-modal-reset-open" },
+            })}${Modal({
+              id: "cat-modal-reset",
+              title: "New project",
+              resetOnClose: true,
+              body: Form({
+                id: "cat-modal-reset-form",
+                action: "#",
+                validate: true,
+                content: html`
+                  ${FormField({
+                    id: "cat-mr-name",
+                    label: "Name",
+                    required: true,
+                    control: Input({ id: "cat-mr-name", name: "name", required: true, maxLength: 40, counter: true }),
+                  })}${FormField({
+                    id: "cat-mr-plan",
+                    label: "Plan",
+                    control: Select({
+                      id: "cat-mr-plan",
+                      name: "plan",
+                      value: "team",
+                      options: [
+                        { value: "solo", label: "Solo" },
+                        { value: "team", label: "Team" },
+                        { value: "org", label: "Organisation" },
+                      ],
+                    }),
+                  })}${FormField({
+                    id: "cat-mr-start",
+                    label: "Starts",
+                    control: DatePicker({
+                      id: "cat-mr-start",
+                      name: "starts",
+                      start: "2026-09-14",
+                      today: "2026-09-14",
+                    }),
+                  })}${FormField({
+                    id: "cat-mr-at",
+                    label: "Stand-up",
+                    control: TimePicker({ id: "cat-mr-at", name: "standup", value: "09:30" }),
+                  })}${FormActions({
+                    content: html`${Button({ label: "Create", type: "submit" })}${
+                      Button({ label: "Cancel", variant: "ghost", attrs: { "data-modal-close": "" } })
+                    }`,
+                  })}
+                `,
+              }),
+            })}
+          `,
+        ),
+        c(
           "open — shown as soon as it is on the page: on load, or when a swap brings it (#cat-modal-open)",
           html`
             ${Button({
@@ -3771,6 +3859,28 @@ function entries(routes: DemoRoutes, state: CatalogueState): Omit<CatalogueEntry
     {
       name: "select",
       cases: [
+        c(
+          "searchable: 5 — a threshold: three options stay a plain list (#cat-sel-few), eight get the search box (#cat-sel-many)",
+          row(
+            Select({
+              id: "cat-sel-few",
+              searchable: 5,
+              attrs: { "aria-label": "Three options" },
+              options: ["Draft", "Open", "Paid"].map((label) => ({ value: label.toLowerCase(), label })),
+            }),
+            Select({
+              id: "cat-sel-many",
+              searchable: 5,
+              attrs: { "aria-label": "Eight options" },
+              options: ["Draft", "Open", "Paid", "Overdue", "Void", "Refunded", "Disputed", "Written off"].map((
+                label,
+              ) => ({
+                value: label.toLowerCase(),
+                label,
+              })),
+            }),
+          ),
+        ),
         c(
           "size — sm / md / lg, the same heights as Input({ size }) beside it (#cat-sel-sizes)",
           html`<div class="stack" id="cat-sel-sizes">${

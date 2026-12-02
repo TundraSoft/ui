@@ -1060,6 +1060,6 @@ Classes defined by `components/timepicker/timepicker.css` — structural, token-
 
 `components/timepicker/timepicker.js` ships in `ui.js` (delegated on `document`, re-initialised after a rAPId swap).
 
-Attributes it reads or writes: `data-active`, `data-label-`, `data-label-incomplete`, `data-label-max`, `data-label-min`, `data-label-required`, `data-msg-`, `data-segment`, `data-step`, `data-timepicker`, `data-timepicker-error`, `data-timepicker-max`, `data-timepicker-min`, `data-timepicker-required`, `data-timepicker-toggle`, `data-timepicker-value`, `data-validate`, `data-validate-skip`, `data-value`.
+Attributes it reads or writes: `data-active`, `data-datetimepicker`, `data-initial`, `data-label-`, `data-label-incomplete`, `data-label-max`, `data-label-min`, `data-label-required`, `data-msg-`, `data-segment`, `data-step`, `data-timepicker`, `data-timepicker-error`, `data-timepicker-max`, `data-timepicker-min`, `data-timepicker-required`, `data-timepicker-toggle`, `data-timepicker-value`, `data-validate`, `data-validate-skip`, `data-value`.
 
 Events: `rapid:swapped`, `timepicker:refresh`.

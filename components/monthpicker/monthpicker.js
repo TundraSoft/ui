@@ -436,9 +436,34 @@
     relabel(root, paint(root, set && s.start !== null ? pageOf(s.start) : viewOf(root, s)));
   });
 
+  // A form reset. The browser does not put a hidden input back (its value
+  // is its attribute), so the picker restores what it rendered with.
+  document.addEventListener("reset", (event) => {
+    const form = event.target;
+    if (!(form instanceof HTMLFormElement)) return;
+    setTimeout(() => {
+      if (event.defaultPrevented) return;
+      const seen = new Set();
+      for (const control of form.elements) {
+        const picker = control.closest?.(ROOT);
+        if (!picker || seen.has(picker)) continue;
+        seen.add(picker);
+        const p = parts(picker);
+        [p.start, p.end].forEach((input) => {
+          if (input?.hasAttribute("data-initial")) input.value = input.getAttribute("data-initial");
+        });
+        picker.dispatchEvent(new CustomEvent("monthpicker:refresh", { bubbles: true }));
+      }
+    }, 0);
+  });
+
   function init(root) {
     remember(root);
     const p = parts(root);
+    [p.start, p.end].forEach((input) => {
+      // What a form reset goes back to.
+      if (input && !input.hasAttribute("data-initial")) input.setAttribute("data-initial", input.value);
+    });
     [p.start, p.end].forEach((input) => {
       // From here on the panel sets the value, so the native field becomes
       // a hidden input — a hidden month field with min/max could block a

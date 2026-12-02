@@ -1255,6 +1255,38 @@ on the combined branch (96 components, 631 catalogue cases, 135 pages).
   against a bundle rebuilt after its merge. (5) Tell the user the expected cost before fanning out: this round used
   about 6.7 million tokens in the builders alone.
 
+**Issues #121–#125 (2026-12-02, one PR on top of the additions).** Five asks from the Brevily side, each checked before
+it was built:
+
+- **`APEXCHARTS.styleHashes`** (#121). Confirmed in Chrome: ApexCharts 7.4.0 injects a `<style>` into `<head>` and one
+  inside every chart (39 on the charts page, two distinct contents), and a `style-src` without `'unsafe-inline'` drops
+  them — charts draw, tooltips lose their layout. The two sha256 hashes are in the pin, quoted for a source list.
+  **Bumping ApexCharts now means three values**: `src`, `integrity` and `styleHashes`; `issueAsks()` in
+  `test-catalogue.ts` hashes every `<style>` on the charts page and fails on one that is not listed or a listed one that
+  is gone. (Everything else the engine styles is CSSOM, which a style policy allows.)
+- **`data-confirm-title`** (#122): the page's one `ConfirmModal` takes its heading from the trigger; the dialog's own
+  title is remembered the first time (`data-confirm-title-default`) and put back for a trigger without one.
+  `RowAction.confirmTitle` renders it.
+- **`Modal({ resetOnClose })`** (#123) → `data-modal-reset-on-close`: modal.js calls `form.reset()` on every form inside
+  when the dialog closes (`close` does not bubble: capture). That only helps if a reset is followed, so **every kit
+  control now follows a form `reset`**: form.js drops touched marks, messages and `aria-invalid` (for every control
+  inside the form, not only `form.elements` — a Select's search box belongs to no form yet a submit marks it), select.js
+  mirrors the native control again, the date, time, month and date-time pickers restore the value they rendered with
+  (`data-initial`: the browser does not reset a hidden input, whose value is its attribute; a DateTimePicker restores
+  both halves itself and its parts stand aside), otp.js re-reads its carrier quietly, input.js refreshes counter, clear
+  button and strength bar, editor.js reloads its html surface. Each handler waits a tick (`setTimeout 0`): the `reset`
+  event fires before the browser puts the values back. A new control that keeps state outside a native field needs its
+  own reset handler.
+- **Editor source view** (#124): `Editor({ mode: "html", sourceView })` adds a Visual / HTML switch; the HTML view is
+  the editor's own textarea shown as source (tools disabled, no Markdown shortcuts there, `sync()` never overwrites it).
+  Going back, hand-written source never becomes live markup as typed: `sanitizeAction` posts it as `html` (urlencoded,
+  CSRF and swap headers from `<body data-*>`, `redirect: "error"`) and the reply is what the surface shows, trusted as
+  the initial value is; without a route the editor's own paste whitelist cleans it; a failed request keeps the HTML view
+  with a message. The example app's `/fragments/sanitize` escapes everything and lets a fixed list of bare tags back — a
+  demonstration of the contract, not a sanitiser. Fixed on the way: editor.js's cookie reader cut a CSRF token at its
+  second `=`.
+- **`Select({ searchable: 12 })`** (#125): a number is a threshold on the option count; booleans behave as before.
+
 ## Layouts (`layouts/`, 2026-09-15)
 
 A layout is a **frame**: the page chrome and its slots, never content. Eight ship, each

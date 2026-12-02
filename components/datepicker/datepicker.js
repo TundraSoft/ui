@@ -503,7 +503,36 @@
   // Client mode renders native date fields (the no-JS control); from here
   // on the calendar sets them, so they become hidden inputs — a hidden
   // native field with min/max could block a submit with nothing to show.
+  // A form reset. The browser does not put a hidden input back (its value
+  // is its attribute), so the picker restores what it rendered with.
+  document.addEventListener("reset", (event) => {
+    const form = event.target;
+    if (!(form instanceof HTMLFormElement)) return;
+    setTimeout(() => {
+      if (event.defaultPrevented) return;
+      const seen = new Set();
+      for (const control of form.elements) {
+        const dp = control.closest?.("[data-datepicker]:not([data-datepicker-server])");
+        // Inside a DateTimePicker the wrapper restores both halves.
+        if (!dp || seen.has(dp) || dp.closest("[data-datetimepicker]")) continue;
+        seen.add(dp);
+        dp.querySelectorAll("[data-datepicker-start], [data-datepicker-end]").forEach((input) => {
+          if (input.hasAttribute("data-initial")) input.value = input.getAttribute("data-initial");
+        });
+        dp.removeAttribute("data-datepicker-view");
+        completeness(dp);
+        dp.dispatchEvent(new CustomEvent("datepicker:refresh", { bubbles: true }));
+      }
+    }, 0);
+  });
+
   function initAll() {
+    document.querySelectorAll(
+      "[data-datepicker]:not([data-datepicker-server]) :is([data-datepicker-start], [data-datepicker-end])",
+    ).forEach((input) => {
+      // What a form reset goes back to.
+      if (!input.hasAttribute("data-initial")) input.setAttribute("data-initial", input.value);
+    });
     document.querySelectorAll("[data-datepicker]:not([data-datepicker-server]) input.datepicker__native").forEach(
       (input) => {
         // A required picker's reporting field stays a date input (hidden

@@ -100,6 +100,10 @@ export type EditorLabels = {
   write: string;
   /** The Preview view's button. @default "Preview" */
   preview: string;
+  /** The Visual view's button (html mode with `sourceView`). @default "Visual" */
+  visual: string;
+  /** The HTML source view's button (html mode with `sourceView`). @default "HTML" */
+  source: string;
   /** Accessible name of the full-screen button. @default "Full screen" */
   fullscreen: string;
   /** Tooltip of the full-screen button. @default "Full screen (Esc leaves)" */
@@ -162,6 +166,10 @@ export type EditorLabels = {
   charactersMax: string;
   /** The Preview view's note when the page has no preview route (editor.js). @default "No preview route on this page — showing the Markdown source." */
   previewMissing: string;
+  /** The status message while the server checks the HTML source on the way back to Visual (editor.js). @default "Checking the HTML…" */
+  sanitizing: string;
+  /** The status message when that check fails; the editor stays in the HTML view (editor.js). @default "The HTML could not be checked. Still showing the source." */
+  sanitizeFailed: string;
   /** The placeholder shown while an image uploads; `{name}` is the file (editor.js). @default "Uploading {name}…" */
   uploading: string;
   /** What a pasted image without a file name is called (editor.js). @default "image" */
@@ -212,6 +220,8 @@ export const EDITOR_LABELS: EditorLabels = {
   views: "View",
   write: "Write",
   preview: "Preview",
+  visual: "Visual",
+  source: "HTML",
   fullscreen: "Full screen",
   fullscreenTitle: "Full screen (Esc leaves)",
   fullscreenLeave: "Leave full screen",
@@ -243,6 +253,8 @@ export const EDITOR_LABELS: EditorLabels = {
   charactersOther: "{n} characters",
   charactersMax: "{n} / {max} characters",
   previewMissing: "No preview route on this page — showing the Markdown source.",
+  sanitizing: "Checking the HTML…",
+  sanitizeFailed: "The HTML could not be checked. Still showing the source.",
   uploading: "Uploading {name}…",
   uploadName: "image",
   uploadFailed: "Upload failed",
@@ -280,6 +292,27 @@ export type EditorProps = {
    * runtime. Without it (or without the runtime) Preview shows the raw text.
    */
   previewAction?: string;
+  /**
+   * Html mode only: a Visual / HTML switch beside the toolbar. The HTML
+   * view is the editor's own textarea (the field that submits), showing
+   * the markup as text to read and edit by hand. Going back to Visual the
+   * source is cleaned before it becomes live markup again: by the server
+   * when `sanitizeAction` is set, otherwise by the editor's own whitelist
+   * (the one a rich paste goes through) — never raw. Implied by
+   * `sanitizeAction`. @default false
+   */
+  sourceView?: boolean;
+  /**
+   * Html mode only: a route that sanitises hand-written source. Switching
+   * from HTML back to Visual posts the source as the form field `html`
+   * (urlencoded, with the CSRF and swap headers read from `<body data-*>`)
+   * and puts the route's reply — an HTML fragment — into the editing
+   * surface; the reply is trusted exactly as the initial `value` is. If
+   * the request fails the editor stays in the HTML view and says so.
+   * Rendering or accepting someone's markup is the server's decision, as
+   * with `previewAction`; the route must still sanitise again on save.
+   */
+  sanitizeAction?: string;
   /**
    * A route that stores an image dropped or pasted into the editor: it
    * receives the file as multipart `file` (with the CSRF header read
@@ -420,6 +453,12 @@ export function Editor(props: EditorProps): Html {
     }
     toolbar.push(...tools.map((t) => tool(t, props.disabled, l)));
   }
+  const sourceView = mode === "html" && Boolean(props.sourceView || props.sanitizeAction);
+  const viewButton = (view: string, text: string, pressed: boolean) =>
+    html`
+      <button type="button" class="editor__view" data-editor-view="${view}" aria-pressed="${pressed ? "true" : "false"}"
+        ${renderAttrs({ disabled: props.disabled ? "" : undefined })}>${text}</button>
+    `;
   const views = mode === "markdown"
     ? html`
       <span class="editor__views" role="group"
@@ -428,6 +467,10 @@ export function Editor(props: EditorProps): Html {
           .write}</button><button type="button" class="editor__view" data-editor-view="preview" aria-pressed="false">${l
           .preview}</button></span>
     `
+    : sourceView
+    ? html`<span class="editor__views" role="group" aria-label="${l.views}">${viewButton("visual", l.visual, true)}${
+      viewButton("source", l.source, false)
+    }</span>`
     : "";
   const fullscreen = preset === "full"
     ? html`
@@ -532,6 +575,8 @@ export function Editor(props: EditorProps): Html {
     )} data-editor data-editor-mode="${mode}"
       ${renderAttrs({
         "data-editor-preview": mode === "markdown" ? props.previewAction : undefined,
+        "data-editor-source": sourceView ? "" : undefined,
+        "data-editor-sanitize": mode === "html" ? props.sanitizeAction || undefined : undefined,
         "data-editor-upload": props.uploadAction,
         "data-editor-max": props.maxLength === undefined ? undefined : String(props.maxLength),
         // What editor.js says and inserts (it holds English only as a fallback).
@@ -555,6 +600,8 @@ export function Editor(props: EditorProps): Html {
           charactersOther: l.charactersOther,
           charactersMax: l.charactersMax,
           previewMissing: l.previewMissing,
+          sanitizing: sourceView ? l.sanitizing : undefined,
+          sanitizeFailed: sourceView ? l.sanitizeFailed : undefined,
           uploading: l.uploading,
           uploadName: l.uploadName,
           uploadFailed: l.uploadFailed,

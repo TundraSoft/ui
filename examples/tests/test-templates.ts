@@ -1557,7 +1557,11 @@ if (await pathExists("dist/ui.js") && await pathExists("dist/ui.css")) {
     await translated(
       "Editor",
       EDITOR_LABELS,
-      out(html`${Editor({ id: "m", name: "m", labels: l })}${Editor({ id: "h", name: "h", mode: "html", labels: l })}`),
+      out(
+        html`${Editor({ id: "m", name: "m", labels: l })}${
+          Editor({ id: "h", name: "h", mode: "html", sourceView: true, labels: l })
+        }`,
+      ),
       // The code-block form's language options are identifiers, not words.
       {
         script: "components/editor/editor.js",
@@ -3040,6 +3044,86 @@ if (await pathExists("dist/ui.js") && await pathExists("dist/ui.css")) {
       "TimePicker: messages must still travel as data-msg-*, beside the labels' data-label-*",
     );
   }
+}
+
+/* ------------------------------------------ issues #121–#125 (2026-12-02) */
+{
+  const { Select } = await import("../../components/select/select.ts");
+  const { Modal } = await import("../../components/modal/modal.ts");
+  const { Editor } = await import("../../components/editor/editor.ts");
+  const { APEXCHARTS } = await import("../../components/chart/chart.ts");
+  const options = (n: number) => Array.from({ length: n }, (_, i) => ({ value: `v${i}`, label: `Option ${i}` }));
+  const searches = (markup: Html) => out(markup).includes("data-combobox-search");
+
+  // #125 — Select searchable: a number is a threshold on the option count.
+  check(
+    !searches(Select({ id: "s", options: options(3), searchable: 5 })),
+    "Select searchable: 5 shows a search box for 3 options",
+  );
+  check(
+    searches(Select({ id: "s", options: options(5), searchable: 5 })),
+    "Select searchable: 5 shows no search box for 5 options",
+  );
+  check(searches(Select({ id: "s", options: options(2) })), "Select: searchable must still default to on");
+  check(
+    !searches(Select({ id: "s", options: options(40), searchable: false })),
+    "Select searchable: false still renders a search box",
+  );
+  check(
+    searches(Select({ id: "s", options: options(1), searchable: true })),
+    "Select searchable: true must not depend on the count",
+  );
+
+  // #123 — Modal resetOnClose is an opt-in attribute.
+  check(
+    out(Modal({ id: "m", body: "x", resetOnClose: true })).includes("data-modal-reset-on-close"),
+    "Modal resetOnClose renders no hook",
+  );
+  check(
+    !out(Modal({ id: "m", body: "x" })).includes("data-modal-reset-on-close"),
+    "Modal resets on close without being asked",
+  );
+
+  // #122 — a row action can name the confirm dialog's heading.
+  const action = out(RowActions({
+    id: "r",
+    label: "Actions",
+    items: [{ label: "Delete", post: "/x", confirm: "Sure?", confirmTitle: "Delete the invoice?" }],
+  }));
+  check(
+    action.includes('data-confirm-title="Delete the invoice?"'),
+    `RowAction.confirmTitle is not rendered (${action.slice(0, 200)})`,
+  );
+
+  // #124 — the html editor's source view is opt-in, implied by a sanitise route, and never in markdown mode.
+  const views = (markup: Html) => count(out(markup), /data-editor-view="(visual|source)"/g);
+  check(views(Editor({ id: "e", name: "e", mode: "html" })) === 0, "Editor html mode shows the source switch unasked");
+  check(
+    views(Editor({ id: "e", name: "e", mode: "html", sourceView: true })) === 2,
+    "Editor sourceView renders no Visual / HTML switch",
+  );
+  const routed = out(Editor({ id: "e", name: "e", mode: "html", sanitizeAction: "/clean" }));
+  check(
+    routed.includes('data-editor-sanitize="/clean"') && routed.includes('data-editor-view="source"') &&
+      routed.includes("data-label-sanitize-failed"),
+    "Editor sanitizeAction must imply the source view and carry the route and its messages",
+  );
+  check(
+    views(Editor({ id: "e", name: "e", sourceView: true, sanitizeAction: "/clean" })) === 0,
+    "Editor markdown mode renders the html source switch",
+  );
+  check(
+    !out(Editor({ id: "e", name: "e", mode: "html", sourceView: true, sanitizeAction: "" })).includes(
+      "data-editor-sanitize",
+    ),
+    "Editor: an empty sanitizeAction is still rendered as a route",
+  );
+
+  // #121 — the style hashes are in source-list form (the browser suite checks them against what the engine injects).
+  check(
+    APEXCHARTS.styleHashes.length > 0 && APEXCHARTS.styleHashes.every((h) => /^'sha256-[A-Za-z0-9+/]{43}='$/.test(h)),
+    `APEXCHARTS.styleHashes are not quoted sha256 sources (${APEXCHARTS.styleHashes.join(" ")})`,
+  );
 }
 
 console.log(`\n${issues.length} issue(s) in the template and bundle rules.`);
