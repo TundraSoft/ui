@@ -1443,6 +1443,12 @@ its first run in WebKit:
   it): the demo site's frame scaler wrote the scale inside its observer callback; it now writes one frame later and only
   on a change. A library observer that writes a size its own box depends on must do the same.
 
+Its first CI run (Linux): Firefox clean; WebKit (GTK, which focuses a button on press as Chrome does) showed **no
+tooltip on a first tap** — focusin showed the bubble before the click and the click's toggle hid it again. Chrome on a
+phone had the same bug; the catalogue's tap check had dispatched synthetic events with no focus. tooltip.js now toggles
+from the state the pointerdown found, and `reviewFixes()` taps for real (Puppeteer `tap()` with `hasTouch`). On CI the
+suite takes about 130 s in WebKit and 155 s in Firefox, plus the install.
+
 Playwright's Firefox does not start on macOS 27 ("Could not find profile folder", even run by hand with any profile
 path; WebKit is fine), so locally run `ENGINES=webkit`; Firefox is checked on CI's Linux runner. These are current
 engine releases, not the floor: the suite finds engine differences, the minifier's `BROWSER_TARGET` holds the floor.

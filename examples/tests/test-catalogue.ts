@@ -4148,6 +4148,27 @@ async function reviewFixes(group: string): Promise<void> {
       `actions: tooltip on a tap without pointerType (${JSON.stringify({ afterTap, afterKey })})`,
     );
     await tip.close();
+
+    // A real tap. Chrome focuses a button on press, so focusin showed the
+    // bubble before the click, and the click's toggle hid it again: a first
+    // tap showed nothing (WebKit on Linux the same; the engine suite found it).
+    const finger = await open("tooltip");
+    await finger.setViewport({ width: 390, height: 844, hasTouch: true, isMobile: true });
+    await finger.reload({ waitUntil: "networkidle0" });
+    const trigger = '[aria-describedby="cat-tip"]';
+    const shown = () => finger.$eval("#cat-tip", (el) => el.classList.contains("is-open"));
+    await finger.$eval(trigger, (el) => el.scrollIntoView({ block: "center", behavior: "instant" }));
+    await finger.tap(trigger);
+    await pause(400);
+    const firstTap = await shown();
+    await finger.tap(trigger);
+    await pause(500);
+    const secondTap = await shown();
+    check(
+      firstTap && !secondTap,
+      `actions: a first tap shows a tooltip, a second hides it (${JSON.stringify({ firstTap, secondTap })})`,
+    );
+    await finger.close();
   }
 
   if (group === "marketing") {
