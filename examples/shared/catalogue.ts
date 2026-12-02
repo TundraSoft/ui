@@ -40,12 +40,11 @@ import { Otp } from "../../components/otp/otp.ts";
 import { PageHeader } from "../../components/page-header/page-header.ts";
 import { Pagination } from "../../components/pagination/pagination.ts";
 import { Popover, PopoverTrigger } from "../../components/popover/popover.ts";
-import { Progress, Spinner } from "../../components/progress/progress.ts";
+import { Progress } from "../../components/progress/progress.ts";
 import { Segmented } from "../../components/segmented/segmented.ts";
 import { Select } from "../../components/select/select.ts";
 import { Sidebar, SidebarToggle } from "../../components/sidebar/sidebar.ts";
 import { Skeleton, SkeletonCard, SkeletonTable } from "../../components/skeleton/skeleton.ts";
-import { Slider } from "../../components/slider/slider.ts";
 import { Stat } from "../../components/stat/stat.ts";
 import { Switch } from "../../components/switch/switch.ts";
 import { TabLinks, Tabs } from "../../components/tabs/tabs.ts";
@@ -97,6 +96,8 @@ import { entry as fileInputEntry } from "./catalogue/file-input.ts";
 import { entry as choiceCardEntry } from "./catalogue/choice-card.ts";
 import { entry as sortableEntry } from "./catalogue/sortable.ts";
 import { entry as inlineEditEntry } from "./catalogue/inline-edit.ts";
+import { entry as sliderEntry } from "./catalogue/slider.ts";
+import { entry as progressEntry } from "./catalogue/progress.ts";
 import {
   commandItems,
   type DemoRoutes,
@@ -329,6 +330,8 @@ const splitEntries: ((routes: DemoRoutes, state: CatalogueState) => CatalogueEnt
   choiceCardEntry,
   sortableEntry,
   inlineEditEntry,
+  sliderEntry,
+  progressEntry,
 ];
 
 const c = (label: string, html: Html): CatalogueCase => ({ label, html });
@@ -3326,16 +3329,6 @@ function entries(routes: DemoRoutes, state: CatalogueState): Omit<CatalogueEntry
       ],
     },
     {
-      name: "progress",
-      cases: [
-        c(
-          "Progress 0 / 60 / max 200",
-          row(Progress({ value: 0 }), Progress({ value: 60 }), Progress({ value: 150, max: 200 })),
-        ),
-        c("Spinner", row(Spinner(), Spinner({ label: "Loading rows" }))),
-      ],
-    },
-    {
       name: "segmented",
       cases: [
         ...segmentedSizes.map((size) =>
@@ -3674,75 +3667,6 @@ function entries(routes: DemoRoutes, state: CatalogueState): Omit<CatalogueEntry
           SkeletonTable({ rows: 2, columns: [["md", "sm", "xs"], ["lg", "sm", "xs"]] }),
         ),
         c("SkeletonCard", SkeletonCard()),
-      ],
-    },
-    {
-      name: "slider",
-      cases: [
-        c(
-          "showValue in a FormField — the field's label names it, the slider shows its value (#cat-sl-field)",
-          FormField({
-            label: "Position size",
-            id: "cat-sl-field",
-            control: Slider({
-              id: "cat-sl-field",
-              name: "size",
-              showValue: true,
-              min: 0,
-              max: 500,
-              step: 50,
-              value: 150,
-              unit: "shares",
-              unitOne: "share",
-            }),
-          }),
-        ),
-        c(
-          "unit / unitOne (#concurrency)",
-          Slider({
-            id: "concurrency",
-            name: "concurrency",
-            label: "Concurrency",
-            min: 1,
-            max: 32,
-            value: 12,
-            unit: "workers",
-            unitOne: "worker",
-          }),
-        ),
-        c(
-          "plain / unit / step",
-          row(
-            Slider({ id: "cat-sl-1", name: "s1", label: "Plain", value: 40 }),
-            Slider({
-              id: "cat-sl-2",
-              name: "s2",
-              label: "Workers",
-              min: 1,
-              max: 32,
-              value: 12,
-              unit: "workers",
-              unitOne: "worker",
-            }),
-            Slider({ id: "cat-sl-3", name: "s3", label: "Step 5", min: 0, max: 50, step: 5, value: 25 }),
-          ),
-        ),
-        c(
-          "scale + format / disabled",
-          row(
-            Slider({
-              id: "cat-sl-4",
-              name: "s4",
-              label: "Size",
-              min: 0,
-              max: 3,
-              value: 1,
-              scale: ["S", "M", "L", "XL"],
-              format: (v) => ["Small", "Medium", "Large", "XL"][v],
-            }),
-            Slider({ id: "cat-sl-5", name: "s5", label: "Disabled", value: 30, disabled: true }),
-          ),
-        ),
       ],
     },
     {

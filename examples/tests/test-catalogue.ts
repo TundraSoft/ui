@@ -81,7 +81,7 @@ for await (const dir of readDir("components", { includeFiles: false })) {
   const { Badge, Chip } = await import("../../components/badge/badge.ts");
   const { Button, ButtonGroup, CopyButton } = await import("../../components/button/button.ts");
   const { Tooltip } = await import("../../components/tooltip/tooltip.ts");
-  const { Progress, Spinner } = await import("../../components/progress/progress.ts");
+  const { Meter, Progress, ProgressRing, Spinner } = await import("../../components/progress/progress.ts");
   const { Switch } = await import("../../components/switch/switch.ts");
   const { Icon } = await import("../../shared/icons.ts");
   const inlines = {
@@ -95,6 +95,11 @@ for await (const dir of readDir("components", { includeFiles: false })) {
     CopyButton: CopyButton({ value: "x" }),
     Tooltip: Tooltip({ id: "t", trigger: "x", content: "y" }),
     Progress: Progress({ value: 1 }),
+    ProgressField: Progress({ value: 1, label: "x", showValue: true }),
+    ProgressInline: Progress({ value: 1, showValue: true, inline: true }),
+    ProgressRing: ProgressRing({ value: 1, label: "x", showValue: true }),
+    Meter: Meter({ value: 1 }),
+    MeterField: Meter({ value: 1, label: "x", showValue: true }),
     Spinner: Spinner(),
     Switch: Switch({ label: "x" }),
     Icon: Icon("x"),
@@ -2867,6 +2872,655 @@ async function reviewFixes(group: string): Promise<void> {
       `marketing: Lightbox captions (${JSON.stringify({ first, second })})`,
     );
     await lb.close();
+  }
+}
+
+/**
+ * The range Slider and the Progress family (2026-12-02). Slider `range`:
+ * two native inputs on one track — both values and the span painted
+ * between them, thumbs that meet and never cross (not even for a listener
+ * of the page), thumbs stacked mid-track and at either end, the keyboard,
+ * a press on the track, a unit, a scale, RTL, disabled, a form reset,
+ * 375px, and a page without the script. Progress: the fill each tone
+ * paints (read off the screen: the engines' pseudo-elements have no
+ * computed style to ask), sizes, label and value, indeterminate with and
+ * without reduced motion, stripes, RTL, forced colours; ProgressRing's
+ * arc; Meter's three readings.
+ */
+async function rangeAndProgress(group: string): Promise<void> {
+  const open = async (name: string, width = 1280, js = true) => {
+    const p = await browser.newPage();
+    await p.setJavaScriptEnabled(js);
+    await p.emulateMediaFeatures([{ name: "prefers-color-scheme", value: "light" }]);
+    await p.setViewport({ width, height: 900 });
+    p.on("pageerror", (e) => fail(`${fileOf(name)} (range and progress): pageerror: ${e}`));
+    await p.goto(`file://${root}/${fileOf(name)}`, { waitUntil: "networkidle0", timeout: 30000 });
+    return p;
+  };
+
+  if (group === "forms") {
+    const p = await open("slider");
+    const state = (id: string, on: Page = p) =>
+      on.$eval(`#${id}`, (from) => {
+        const root = from.closest<HTMLElement>("[data-slider]")!;
+        const to = root.querySelector<HTMLInputElement>("[data-slider-to]")!;
+        return {
+          from: Number((from as HTMLInputElement).value),
+          to: Number(to.value),
+          span: `${root.style.getPropertyValue("--slider-from")} ${root.style.getPropertyValue("--slider-to")}`,
+          out: root.querySelector("[data-slider-output]")?.textContent ?? "",
+          pinned: root.getAttribute("data-slider-pinned") ?? "",
+          spoken: [from, to].map((input) => input.getAttribute("aria-valuetext") ?? ""),
+        };
+      });
+    /** The viewport point of a value on a slider's track. */
+    const pointAt = (id: string, value: number, on: Page = p) =>
+      on.$eval(`#${id}`, (from, value) => {
+        const input = from as HTMLInputElement;
+        const track = input.parentElement!;
+        track.scrollIntoView({ block: "center", behavior: "instant" });
+        const box = track.getBoundingClientRect();
+        let part = (value - Number(input.min)) / (Number(input.max) - Number(input.min));
+        if (getComputedStyle(input).direction === "rtl") part = 1 - part;
+        return { x: box.left + part * box.width, y: box.top + box.height / 2 };
+      }, value);
+    const under = (id: string, value: number, on: Page = p) =>
+      pointAt(id, value, on).then(({ x, y }) => on.evaluate((x, y) => document.elementFromPoint(x, y)?.id ?? "", x, y));
+    /** A real drag: press at one value, move in steps, let go at another. */
+    const drag = async (id: string, start: number, end: number, on: Page = p) => {
+      const a = await pointAt(id, start, on);
+      const b = await pointAt(id, end, on);
+      await on.mouse.move(a.x, a.y);
+      await on.mouse.down();
+      for (let i = 1; i <= 10; i++) await on.mouse.move(a.x + ((b.x - a.x) * i) / 10, a.y);
+      await on.mouse.up();
+    };
+
+    // On load: both values, the span painted between them, two named fields.
+    const load = await state("cat-sl-range");
+    const painted = await p.$eval("#cat-sl-range", (from) => {
+      const root = from.closest<HTMLElement>("[data-slider]")!;
+      const track = from.parentElement!.getBoundingClientRect();
+      const centre = (selector: string) => {
+        const box = root.querySelector(selector)!.getBoundingClientRect();
+        return ((box.left + box.width / 2 - track.left) / track.width) * 100;
+      };
+      const fill = root.querySelector(".slider__fill")!.getBoundingClientRect();
+      const to = root.querySelector<HTMLInputElement>("[data-slider-to]")!;
+      return {
+        thumbs: [centre(".slider__thumb--from"), centre(".slider__thumb--to")].map(Math.round),
+        fill: [fill.left - track.left, fill.right - track.left].map((x) => Math.round((x / track.width) * 100)),
+        names: [(from as HTMLInputElement).name, to.name].join(),
+        ids: [from.id, to.id].join(),
+        types: [(from as HTMLInputElement).type, to.type].join(),
+        opacity: [from, to].map((input) => getComputedStyle(input).opacity).join(),
+        single: root.style.getPropertyValue("--slider-pct"),
+        group: `${from.parentElement!.getAttribute("role")}:${from.parentElement!.getAttribute("aria-labelledby")}`,
+        labelled: [from, to].map((input) =>
+          (input.getAttribute("aria-labelledby") ?? "").split(" ").map((id) => document.getElementById(id)?.textContent)
+            .join(" ")
+        ).join("|"),
+      };
+    });
+    check(
+      load.from === 20 && load.to === 80 && load.span === "20.00% 80.00%" && load.out === "20 – 80" &&
+        painted.thumbs.join() === "20,80" && painted.fill.join() === "20,80" && painted.names === "price,price_end" &&
+        painted.ids === "cat-sl-range,cat-sl-range-end" && painted.types === "range,range" &&
+        painted.opacity === "0,0" && painted.single === "" && painted.group === "group:cat-sl-range-label" &&
+        painted.labelled === "Price From|Price To",
+      `forms: range Slider on load (${JSON.stringify({ load, painted })})`,
+    );
+    // Each painted thumb has its own native thumb under it, and nothing but the thumbs takes a press.
+    const hit = [await under("cat-sl-range", 20), await under("cat-sl-range", 80), await under("cat-sl-range", 50)];
+    check(
+      hit.join() === "cat-sl-range,cat-sl-range-end,",
+      `forms: range Slider thumbs do not take the pointer where they are painted (${hit})`,
+    );
+
+    // What a listener of the page sees: never crossed values, and slider:change with both.
+    await p.evaluate(() => {
+      const seen = { crossed: 0, detail: "" };
+      Object.assign(window, { rangeSeen: seen });
+      document.querySelectorAll("[data-slider-range]").forEach((root) => {
+        root.addEventListener("input", () => {
+          const [a, b] = ["[data-slider-from]", "[data-slider-to]"].map((s) =>
+            Number(root.querySelector<HTMLInputElement>(s)!.value)
+          );
+          if (a > b) seen.crossed++;
+        });
+      });
+      document.addEventListener("slider:change", (event) => {
+        seen.detail = JSON.stringify((event as CustomEvent).detail);
+      });
+    });
+    const seen = () =>
+      p.evaluate(() => (window as unknown as { rangeSeen: { crossed: number; detail: string } }).rangeSeen);
+
+    // A drag moves one thumb and the span with it.
+    await drag("cat-sl-range", 20, 50);
+    const moved = await state("cat-sl-range");
+    check(
+      moved.from === 50 && moved.to === 80 && moved.span === "50.00% 80.00%" && moved.out === "50 – 80" &&
+        (await seen()).detail === '{"value":50,"valueEnd":80}',
+      `forms: range Slider drag (${JSON.stringify({ moved, seen: await seen() })})`,
+    );
+    // Dragged past the other thumb it stops on it; letting go over the track beyond moves nothing else.
+    await drag("cat-sl-range", 50, 95);
+    const met = await state("cat-sl-range");
+    check(
+      met.from === 80 && met.to === 80 && met.span === "80.00% 80.00%" && (await seen()).crossed === 0,
+      `forms: range Slider thumbs cross, or one jumps (${JSON.stringify({ met, seen: await seen() })})`,
+    );
+    // Stacked mid-track, the press cannot choose a thumb: the direction does.
+    await drag("cat-sl-range", 80, 40);
+    const pulledDown = await state("cat-sl-range");
+    await drag("cat-sl-range", 80, 20); // the upper thumb, down onto the lower one
+    const metAgain = await state("cat-sl-range");
+    await drag("cat-sl-range", 40, 70);
+    const pulledUp = await state("cat-sl-range");
+    check(
+      pulledDown.from === 40 && pulledDown.to === 80 && metAgain.from === 40 && metAgain.to === 40 &&
+        pulledUp.from === 40 && pulledUp.to === 70 && (await seen()).crossed === 0,
+      `forms: range Slider stacked thumbs (${JSON.stringify({ pulledDown, metAgain, pulledUp, seen: await seen() })})`,
+    );
+
+    // Met at an end of the track: the thumb that can still move is the one under the pointer.
+    const top = { state: await state("cat-sl-top"), under: await under("cat-sl-top", 100) };
+    await drag("cat-sl-top", 100, 60);
+    const topAfter = await state("cat-sl-top");
+    const bottom = { state: await state("cat-sl-bottom"), under: await under("cat-sl-bottom", 0) };
+    await drag("cat-sl-bottom", 0, 35);
+    const bottomAfter = await state("cat-sl-bottom");
+    check(
+      top.state.pinned === "to" && top.under === "cat-sl-top" && topAfter.from === 60 && topAfter.to === 100 &&
+        topAfter.pinned === "" && bottom.state.pinned === "from" && bottom.under === "cat-sl-bottom-end" &&
+        bottomAfter.from === 0 && bottomAfter.to === 35,
+      `forms: range Slider thumbs met at an end (${JSON.stringify({ top, topAfter, bottom, bottomAfter })})`,
+    );
+
+    // The keyboard is the browser's; the stop is ours. The ring is on the focused thumb only.
+    await p.focus("#cat-sl-range");
+    await p.keyboard.press("ArrowRight");
+    await p.keyboard.press("ArrowRight");
+    const stepped = await state("cat-sl-range");
+    await p.keyboard.press("End");
+    const ended = await state("cat-sl-range");
+    const rings = await p.$eval("#cat-sl-range", (from) => {
+      const root = from.closest("[data-slider]")!;
+      return [".slider__thumb--from", ".slider__thumb--to"].map((s) =>
+        getComputedStyle(root.querySelector(s)!).outlineStyle
+      ).join();
+    });
+    await p.keyboard.press("Tab");
+    const tabbed = await p.evaluate(() => document.activeElement?.id);
+    await p.keyboard.press("Home");
+    const homed = await state("cat-sl-range");
+    await p.keyboard.press("ArrowRight");
+    const nudged = await state("cat-sl-range");
+    check(
+      stepped.from === 42 && stepped.to === 70 && ended.from === 70 && ended.to === 70 && rings === "solid,none" &&
+        tabbed === "cat-sl-range-end" && homed.from === 70 && homed.to === 70 && nudged.to === 71 &&
+        nudged.span === "70.00% 71.00%",
+      `forms: range Slider keyboard (${JSON.stringify({ stepped, ended, rings, tabbed, homed, nudged })})`,
+    );
+
+    // minGap, a unit, and the thumbs' own names.
+    const gapLoad = await state("cat-sl-gap");
+    await drag("cat-sl-gap", 6, 40);
+    const gapHeld = await state("cat-sl-gap");
+    await p.focus("#cat-sl-gap-end");
+    await p.keyboard.press("Home");
+    const gapKey = await state("cat-sl-gap");
+    check(
+      gapLoad.out === "6 people to 21 people" && gapLoad.spoken.join() === "6 people,21 people" &&
+        gapHeld.from === 16 &&
+        gapHeld.to === 21 && gapHeld.out === "16 people to 21 people" && gapHeld.spoken[0] === "16 people" &&
+        gapKey.from === 16 && gapKey.to === 21,
+      `forms: range Slider minGap and unit (${JSON.stringify({ gapLoad, gapHeld, gapKey })})`,
+    );
+
+    // format() ran on the server: its words are there until a thumb moves, then the number is.
+    const formatted = await state("cat-sl-format");
+    const far = await pointAt("cat-sl-format", 900);
+    await p.mouse.click(far.x, far.y);
+    const clickedHigh = await state("cat-sl-format");
+    const near = await pointAt("cat-sl-format", 50);
+    await p.mouse.click(near.x, near.y);
+    const clickedLow = await state("cat-sl-format");
+    const focused = await p.evaluate(() => document.activeElement?.id);
+    check(
+      formatted.out === "$200 – $650" && formatted.spoken.join() === "$200,$650" && clickedHigh.from === 200 &&
+        clickedHigh.to === 900 && clickedHigh.out === "200 – 900" && clickedHigh.spoken.join() === "," &&
+        clickedLow.from === 50 && clickedLow.to === 900 && focused === "cat-sl-format",
+      `forms: range Slider format and a press on the track (${
+        JSON.stringify({ formatted, clickedHigh, clickedLow, focused })
+      })`,
+    );
+
+    // A scale: a notch on every step (the track's ends stand for the first and the last), both labels in the
+    // output, both marked under the track.
+    const scale = () =>
+      p.$eval("#cat-sl-steps", (from) => {
+        const root = from.closest("[data-slider]")!;
+        const track = from.parentElement!.getBoundingClientRect();
+        const ticks = [...root.querySelectorAll(".slider__tick")];
+        return {
+          ticks: ticks.map((tick) => {
+            const box = tick.getBoundingClientRect();
+            return Math.round(((box.left + box.width / 2 - track.left) / track.width) * 100);
+          }).join(),
+          drawn: ticks.filter((tick) => {
+            const box = tick.getBoundingClientRect();
+            return box.width > 0 && box.height > 0 && getComputedStyle(tick).visibility === "visible";
+          }).length,
+          active: [...root.querySelectorAll(".slider__scale-item--active")].map((item) => item.textContent).join(),
+        };
+      });
+    const scaleLoad = { ...(await state("cat-sl-steps")), ...(await scale()) };
+    await drag("cat-sl-steps", 3, 4);
+    const scaleMoved = { ...(await state("cat-sl-steps")), ...(await scale()) };
+    check(
+      scaleLoad.ticks === "0,25,50,75,100" && scaleLoad.drawn === 3 && scaleLoad.out === "S – L" &&
+        scaleLoad.active === "S,L" &&
+        scaleLoad.spoken.join() === "S,L" && scaleMoved.to === 4 && scaleMoved.out === "S – XL" &&
+        scaleMoved.active === "S,XL" && scaleMoved.spoken.join() === "S,XL" && scaleMoved.span === "25.00% 100.00%",
+      `forms: range Slider with a scale (${JSON.stringify({ scaleLoad, scaleMoved })})`,
+    );
+
+    // RTL: the lower thumb is on the right, a drag to the left raises it, the span stays between the two.
+    const rtlBox = await p.$eval("#cat-sl-rtl", (from) => {
+      const root = from.closest("[data-slider]")!;
+      const left = (s: string) => Math.round(root.querySelector(s)!.getBoundingClientRect().left);
+      const fill = root.querySelector(".slider__fill")!.getBoundingClientRect();
+      const mid = (s: string) => {
+        const box = root.querySelector(s)!.getBoundingClientRect();
+        return box.left + box.width / 2;
+      };
+      return {
+        fromRight: left(".slider__thumb--from") > left(".slider__thumb--to"),
+        between: Math.abs(fill.left - mid(".slider__thumb--to")) < 1 &&
+          Math.abs(fill.right - mid(".slider__thumb--from")) < 1,
+      };
+    });
+    const rtlUnder = await under("cat-sl-rtl", 20);
+    const before = await pointAt("cat-sl-rtl", 20);
+    const after = await pointAt("cat-sl-rtl", 40);
+    await drag("cat-sl-rtl", 20, 40);
+    const rtlDragged = await state("cat-sl-rtl");
+    const high = await pointAt("cat-sl-rtl", 90);
+    await p.mouse.click(high.x, high.y);
+    const rtlClicked = await state("cat-sl-rtl");
+    check(
+      rtlBox.fromRight && rtlBox.between && rtlUnder === "cat-sl-rtl" && after.x < before.x && rtlDragged.from === 40 &&
+        rtlDragged.to === 60 && rtlClicked.to === 90 && rtlClicked.span === "40.00% 90.00%",
+      `forms: range Slider in RTL (${JSON.stringify({ rtlBox, rtlUnder, rtlDragged, rtlClicked })})`,
+    );
+
+    // Disabled: nothing moves it, and it does not look live.
+    await drag("cat-sl-off", 30, 50);
+    const off = await pointAt("cat-sl-off", 90);
+    await p.mouse.click(off.x, off.y);
+    const locked = {
+      ...(await state("cat-sl-off")),
+      fill: await p.$eval(
+        "#cat-sl-off",
+        (from) => getComputedStyle(from.closest("[data-slider]")!.querySelector(".slider__fill")!).backgroundColor,
+      ),
+      live: await p.$eval(
+        "#cat-sl-range",
+        (from) => getComputedStyle(from.closest("[data-slider]")!.querySelector(".slider__fill")!).backgroundColor,
+      ),
+    };
+    check(
+      locked.from === 30 && locked.to === 70 && locked.fill !== locked.live,
+      `forms: a disabled range Slider (${JSON.stringify(locked)})`,
+    );
+
+    // In a FormField: the pair is named, the value sits on the label's line, and a reset puts everything back.
+    const field = await p.$eval("#cat-sl-window", (from) => {
+      const root = from.closest("[data-slider]")!;
+      const label = root.parentElement!.querySelector(".form-field__label")!.getBoundingClientRect();
+      const out = root.querySelector("[data-slider-output]")!.getBoundingClientRect();
+      return {
+        group: `${from.parentElement!.getAttribute("role")}:${from.parentElement!.getAttribute("aria-label")}`,
+        sameLine: Math.abs((out.top + out.bottom) / 2 - (label.top + label.bottom) / 2) < 4,
+        posted: [...new FormData(from.closest("form")!).entries()].map((pair) => pair.join("=")).join("&"),
+      };
+    });
+    await drag("cat-sl-window", 10, 12);
+    const changedField = await state("cat-sl-window");
+    await p.click("#cat-sl-form button[type=reset]");
+    await pause(100);
+    const resetField = await state("cat-sl-window");
+    check(
+      field.group === "group:Delivery window" && field.sameLine && field.posted === "window=10&window_end=14" &&
+        changedField.from === 12 && changedField.out === "12 h – 14 h" && resetField.from === 10 &&
+        resetField.to === 14 && resetField.span === "16.67% 50.00%" && resetField.out === "10 h – 14 h",
+      `forms: range Slider in a form (${JSON.stringify({ field, changedField, resetField })})`,
+    );
+    await p.close();
+
+    // 375px: nothing overflows, and a thumb still drags.
+    const phone = await open("slider", 375);
+    const phoneOverflow = await phone.evaluate(() => document.documentElement.scrollWidth - innerWidth);
+    await drag("cat-sl-range", 20, 50, phone);
+    const phoneMoved = await state("cat-sl-range", phone);
+    check(
+      phoneOverflow <= 0 && phoneMoved.from === 50 && phoneMoved.to === 80,
+      `forms: range Slider at 375px (${JSON.stringify({ phoneOverflow, phoneMoved })})`,
+    );
+    await phone.close();
+
+    // No script: two plain native ranges, stacked and labelled; nothing painted claims a value.
+    const plain = await open("slider", 1280, false);
+    const bare = await plain.$eval("#cat-sl-gap", (from) => {
+      const root = from.closest("[data-slider]")!;
+      const to = root.querySelector<HTMLInputElement>("[data-slider-to]")!;
+      const labels = [...root.querySelectorAll<HTMLLabelElement>(".slider__thumb-label")];
+      const shown = (el: Element) => {
+        const box = el.getBoundingClientRect();
+        const style = getComputedStyle(el);
+        return box.width > 0 && box.height > 0 && style.visibility === "visible" && style.opacity === "1";
+      };
+      const row = (a: Element, b: Element) => {
+        const [x, y] = [a.getBoundingClientRect(), b.getBoundingClientRect()];
+        return x.right <= y.left && x.top < y.bottom && y.top < x.bottom;
+      };
+      return {
+        inputs: [from, to].map(shown).join(),
+        position: getComputedStyle(from).position,
+        appearance: getComputedStyle(from).appearance,
+        stacked: to.getBoundingClientRect().top >= from.getBoundingClientRect().bottom - 1,
+        labels: labels.map((label) => (shown(label) ? `${label.textContent}>${label.htmlFor}` : "hidden")).join(),
+        beside: row(labels[0], from) && row(labels[1], to),
+        painted: [".slider__track", ".slider__fill", ".slider__thumb--from", ".slider__thumb--to"].map((s) =>
+          getComputedStyle(root.querySelector(s)!).display
+        ).join(),
+        output: getComputedStyle(root.querySelector("[data-slider-output]")!).display,
+        overflow: document.documentElement.scrollWidth - innerWidth,
+      };
+    });
+    // Still a control: the browser's own keys move it.
+    await plain.focus("#cat-sl-gap");
+    await plain.keyboard.press("ArrowRight");
+    const bareValue = await plain.$eval("#cat-sl-gap", (from) => (from as HTMLInputElement).value);
+    const bareField = await plain.$eval("#cat-sl-window", (from) => {
+      const root = from.closest("[data-slider]")!;
+      const label = root.parentElement!.querySelector(".form-field__label")!.getBoundingClientRect();
+      return from.parentElement!.getBoundingClientRect().top >= label.bottom - 1;
+    });
+    check(
+      bare.inputs === "true,true" && bare.position === "static" && bare.appearance === "auto" && bare.stacked &&
+        bare.labels === "Smallest team>cat-sl-gap,Largest team>cat-sl-gap-end" && bare.beside &&
+        bare.painted === "none,none,none,none" && bare.output === "none" && bare.overflow <= 0 && bareValue === "7" &&
+        bareField,
+      `forms: range Slider without the script (${JSON.stringify({ bare, bareValue, bareField })})`,
+    );
+    await plain.close();
+  }
+
+  if (group === "data") {
+    const p = await open("progress");
+    /** Colours painted inside an element, at fractions of its box, read from a screenshot of it. */
+    const paintedAt = async (selector: string, points: [number, number][], on: Page = p): Promise<number[][]> => {
+      const el = (await on.$(selector))!;
+      await el.evaluate((node) => node.scrollIntoView({ block: "center", behavior: "instant" }));
+      const png = await el.screenshot({ encoding: "base64" });
+      return on.evaluate(
+        async (png, points) => {
+          const img = new Image();
+          img.src = `data:image/png;base64,${png}`;
+          await img.decode();
+          const canvas = document.createElement("canvas");
+          canvas.width = img.naturalWidth;
+          canvas.height = img.naturalHeight;
+          const ctx = canvas.getContext("2d")!;
+          ctx.drawImage(img, 0, 0);
+          return points.map(([x, y]) =>
+            [
+              ...ctx.getImageData(
+                Math.min(canvas.width - 1, Math.floor(canvas.width * x)),
+                Math.min(canvas.height - 1, Math.floor(canvas.height * y)),
+                1,
+                1,
+              ).data,
+            ].slice(0, 3)
+          );
+        },
+        png,
+        points,
+      );
+    };
+    /** A colour (a token, or a system colour) as the browser resolves it. */
+    const colour = (value: string, on: Page = p) =>
+      on.evaluate((value) => {
+        const probe = document.createElement("span");
+        probe.style.setProperty("color", value);
+        document.body.append(probe);
+        const rgb = (getComputedStyle(probe).color.match(/[\d.]+/g) ?? []).slice(0, 3).map(Number);
+        probe.remove();
+        return rgb;
+      }, value);
+    const same = (a: number[], b: number[]) => a.length === 3 && a.every((v, i) => Math.abs(v - b[i]) <= 6);
+    const track = await colour("var(--color-border)");
+
+    // Tones: the fill is the tone's colour, the rest of the track is not.
+    const tones: Record<string, string> = {
+      neutral: "--color-secondary",
+      success: "--color-success",
+      warning: "--color-warning",
+      danger: "--color-danger",
+      info: "--color-info",
+      accent: "--color-accent",
+    };
+    for (const [tone, token] of Object.entries(tones)) {
+      const want = await colour(`var(${token})`);
+      const [fill, rest] = await paintedAt(`#cat-pg-${tone}`, [[0.3, 0.5], [0.8, 0.5]]);
+      check(
+        same(fill, want) && same(rest, track) && !same(fill, track),
+        `data: Progress tone ${tone} paints ${fill} on ${rest}, expected ${want} on ${track}`,
+      );
+    }
+    const [plainFill] = await paintedAt("#cat-pg-label", [[0.1, 0.5]]);
+    check(
+      same(plainFill, await colour("var(--color-primary)")),
+      `data: Progress without a tone paints ${plainFill}, expected the primary colour`,
+    );
+
+    // Sizes, label and value, the bare element.
+    const bars = await p.evaluate(() => {
+      const bar = (id: string) => document.getElementById(id) as HTMLProgressElement;
+      const box = (el: Element) => el.getBoundingClientRect();
+      const wrap = (id: string) => bar(id).closest(".progress-field")!;
+      const value = (id: string) => wrap(id).querySelector(".progress-field__value")!;
+      const label = (id: string) => wrap(id).querySelector(".progress-field__label")!;
+      const oneLine = (...els: Element[]) =>
+        els.every((el, i) =>
+          i === 0 || (box(els[i - 1]).right <= box(el).left + 1 && box(el).top < box(els[0]).bottom)
+        );
+      return {
+        heights: ["sm", "md", "lg"].map((size) => box(bar(`cat-pg-${size}`)).height).join(),
+        named: [bar("cat-pg-label").labels.length, wrap("cat-pg-label").tagName, label("cat-pg-label").textContent]
+          .join(),
+        above: box(label("cat-pg-label")).bottom <= box(bar("cat-pg-label")).top,
+        value: `${value("cat-pg-label").textContent}|${value("cat-pg-label").getAttribute("aria-hidden")}`,
+        format: `${value("cat-pg-format").textContent}|${bar("cat-pg-format").getAttribute("aria-valuetext")}`,
+        inline: oneLine(label("cat-pg-inline"), bar("cat-pg-inline"), value("cat-pg-inline")),
+        valueOnly: `${wrap("cat-pg-value").tagName}|${oneLine(bar("cat-pg-value"), value("cat-pg-value"))}|${
+          bar("cat-pg-value").getAttribute("aria-label")
+        }`,
+        bare: `${bar("cat-pg-bare").parentElement!.classList.contains("progress-field")}|${
+          bar("cat-pg-bare").getAttribute("aria-label")
+        }|${bar("cat-pg-bare").value}/${bar("cat-pg-bare").max}`,
+        overflow: document.documentElement.scrollWidth - innerWidth,
+      };
+    });
+    check(
+      bars.heights === "4,8,12" && bars.named === "1,LABEL,Uploading" && bars.above && bars.value === "32%|true" &&
+        bars.format === "7.2 of 10 GB|7.2 of 10 GB" && bars.inline && bars.valueOnly === "SPAN|true|Battery" &&
+        bars.bare === "false|Import progress|55/100" && bars.overflow <= 0,
+      `data: Progress sizes, label and value (${JSON.stringify(bars)})`,
+    );
+
+    // Stripes: two colours along the fill. RTL: the fill grows from the right.
+    const stripes = await paintedAt(
+      "#cat-pg-striped",
+      Array.from({ length: 24 }, (_, i): [number, number] => [0.05 + i * 0.025, 0.5]),
+    );
+    const bands = new Set(stripes.map((rgb) => rgb.map((v) => Math.round(v / 24)).join()));
+    const [rtlStart, rtlEnd] = await paintedAt("#cat-pg-rtl", [[0.1, 0.5], [0.9, 0.5]]);
+    const primary = await colour("var(--color-primary)");
+    check(bands.size >= 2, `data: a striped Progress paints one colour (${[...bands]})`);
+    check(
+      same(rtlEnd, primary) && same(rtlStart, track),
+      `data: Progress in RTL fills from the left (${rtlStart} … ${rtlEnd})`,
+    );
+
+    // Indeterminate: no value, and it is moving. Under reduced motion it still is, more slowly.
+    const busy = () =>
+      p.evaluate(async () => {
+        const read = () =>
+          ["cat-pg-busy", "cat-ring-busy"].map((id) => {
+            const el = document.getElementById(id)!;
+            const mover = el.matches("progress") ? el : el.querySelector(".progress-ring__svg")!;
+            const animation = mover.getAnimations()[0] as CSSAnimation | undefined;
+            const timing = animation?.effect?.getComputedTiming();
+            return {
+              name: animation?.animationName ?? "",
+              running: animation?.playState === "running",
+              ms: Number(timing?.duration ?? 0),
+              endless: timing?.iterations === Infinity,
+              at: getComputedStyle(mover).backgroundPositionX + getComputedStyle(mover).transform,
+              valueless: !el.hasAttribute("value") && !el.hasAttribute("aria-valuenow"),
+              indeterminate: el.matches("progress") ? el.matches(":indeterminate") : true,
+            };
+          });
+        const first = read();
+        await new Promise((done) => setTimeout(done, 250));
+        return read().map((now, i) => ({ ...now, moved: now.at !== first[i].at, at: undefined }));
+      });
+    const moving = await busy();
+    await p.emulateMediaFeatures([
+      { name: "prefers-color-scheme", value: "light" },
+      { name: "prefers-reduced-motion", value: "reduce" },
+    ]);
+    const reduced = await busy();
+    await p.emulateMediaFeatures([{ name: "prefers-color-scheme", value: "light" }]);
+    check(
+      moving.map((m) => m.name).join() === "progress-travel,progress-ring-turn" &&
+        moving.every((m) => m.running && m.endless && m.moved && m.valueless && m.indeterminate && m.ms > 0) &&
+        reduced.every((r, i) => r.running && r.endless && r.moved && r.ms > moving[i].ms),
+      `data: indeterminate Progress and ProgressRing (${JSON.stringify({ moving, reduced })})`,
+    );
+
+    // ProgressRing: the arc is an attribute against pathLength, the ring says so in ARIA, and it is painted that long.
+    const ring = await p.evaluate(() => {
+      const el = (id: string) => document.getElementById(id)!;
+      const arc = (id: string) => el(id).querySelector<SVGCircleElement>(".progress-ring__arc");
+      const md = el("cat-ring-md");
+      return {
+        aria: ["role", "aria-valuemin", "aria-valuemax", "aria-valuenow", "aria-label"].map((name) =>
+          md.getAttribute(name)
+        ).join(),
+        arc: ["pathLength", "stroke-dasharray", "r", "stroke-width"].map((name) =>
+          arc("cat-ring-md")!.getAttribute(name)
+        )
+          .join("|"),
+        drawn: getComputedStyle(arc("cat-ring-md")!).strokeDasharray,
+        centre: md.querySelector(".progress-ring__value")!.textContent,
+        sizes: ["sm", "md", "lg"].map((size) =>
+          el(`cat-ring-${size}`).querySelector(".progress-ring__dial")!.getBoundingClientRect().width
+        ).join(),
+        empty: arc("cat-ring-empty") === null,
+        full: arc("cat-ring-full")!.getAttribute("stroke-dasharray"),
+        words: `${el("cat-ring-format").getAttribute("aria-valuetext")}|${
+          el("cat-ring-format").querySelector(".progress-ring__value")!.textContent
+        }|${el("cat-ring-format").getAttribute("aria-label")}`,
+        thin: arc("cat-ring-thin")!.getAttribute("stroke-width"),
+        inlineStyle: document.querySelectorAll(".progress-ring [style], .progress-ring[style]").length,
+      };
+    });
+    // 62% from twelve o'clock, clockwise: three and six o'clock are on the arc, nine is bare track.
+    const [three, six, nine] = await paintedAt("#cat-ring-lg .progress-ring__dial", [[0.96, 0.5], [0.5, 0.96], [
+      0.04,
+      0.5,
+    ]]);
+    const success = await colour("var(--color-success)");
+    const [toneArc] = await paintedAt("#cat-ring-success .progress-ring__dial", [[0.96, 0.5]]);
+    check(
+      ring.aria === "progressbar,0,100,62,Storage, md" && ring.arc === "100|62 100|46|8" &&
+        ring.drawn.replace(/px/g, "") === "62, 100" && ring.centre === "62%" && ring.sizes === "40,64,96" &&
+        ring.empty && ring.full === "100 100" && ring.words === "3/5|3/5|Steps done" && ring.thin === "4" &&
+        ring.inlineStyle === 0 && same(three, primary) && same(six, primary) && same(nine, track) &&
+        same(toneArc, success),
+      `data: ProgressRing (${JSON.stringify({ ring, three, six, nine, toneArc })})`,
+    );
+
+    // Meter: a native meter, and the fill is the colour of the part of the range the value is in.
+    const meters = await p.evaluate(() => {
+      const meter = document.getElementById("cat-meter-good") as HTMLMeterElement;
+      return {
+        tag: meter.tagName,
+        range: [meter.min, meter.low, meter.high, meter.optimum, meter.max, meter.value].join(),
+        named: `${meter.labels.length}|${
+          meter.closest(".progress-field")!.querySelector(".progress-field__value")!.textContent
+        }`,
+        heights: ["sm", "md", "lg"].map((size) =>
+          document.getElementById(`cat-meter-${size}`)!.getBoundingClientRect().height
+        ).join(),
+        words: document.getElementById("cat-meter-disk")!.getAttribute("aria-valuetext"),
+      };
+    });
+    check(
+      meters.tag === "METER" && meters.range === "0,30,70,90,100,85" && meters.named === "1|85" &&
+        meters.heights === "4,8,12" && meters.words === "91 of 100 GB, nearly full",
+      `data: Meter (${JSON.stringify(meters)})`,
+    );
+    for (
+      const [id, token] of [
+        ["cat-meter-good", "--color-success"],
+        ["cat-meter-mid", "--color-warning"],
+        ["cat-meter-poor", "--color-danger"],
+        ["cat-meter-disk", "--color-danger"],
+      ]
+    ) {
+      const want = await colour(`var(${token})`);
+      // The second point is a pixel under the top edge: Chromium draws the fill in the middle half
+      // of the box unless its inner grid is given one row.
+      const [fill, edge, rest] = await paintedAt(`#${id}`, [[0.05, 0.5], [0.05, 0.2], [0.97, 0.5]]);
+      check(
+        same(fill, want) && same(edge, want) && same(rest, track),
+        `data: Meter #${id} paints ${fill} (${edge} at its top edge) on ${rest}, expected ${want} on ${track}`,
+      );
+    }
+
+    // Forced colours: an edge round the track, and one system colour for every fill (a tone is not a
+    // system colour), still told apart from the track it runs on.
+    await p.emulateMediaFeatures([
+      { name: "prefers-color-scheme", value: "light" },
+      { name: "forced-colors", value: "active" },
+    ]);
+    const forced = {
+      edge: await p.$eval("#cat-pg-success", (el) => getComputedStyle(el).borderTopWidth),
+      success: await paintedAt("#cat-pg-success", [[0.3, 0.5], [0.8, 0.5]]),
+      danger: await paintedAt("#cat-pg-danger", [[0.3, 0.5]]),
+      meter: await paintedAt("#cat-meter-poor", [[0.05, 0.5], [0.9, 0.5]]),
+      good: await paintedAt("#cat-meter-good", [[0.05, 0.5]]),
+      ring: await paintedAt("#cat-ring-lg .progress-ring__dial", [[0.96, 0.5], [0.04, 0.5]]),
+    };
+    check(
+      forced.edge === "1px" && same(forced.success[0], forced.danger[0]) &&
+        !same(forced.success[0], forced.success[1]) && same(forced.meter[0], forced.success[0]) &&
+        same(forced.good[0], forced.meter[0]) && !same(forced.meter[0], forced.meter[1]) &&
+        !same(forced.ring[0], forced.ring[1]),
+      `data: Progress under forced colours (${JSON.stringify(forced)})`,
+    );
+    await p.close();
+
+    const phone = await open("progress", 375);
+    const phoneOverflow = await phone.evaluate(() => document.documentElement.scrollWidth - innerWidth);
+    check(phoneOverflow <= 0, `data: the progress page overflows by ${phoneOverflow}px at 375px`);
+    await phone.close();
   }
 }
 
@@ -7118,6 +7772,7 @@ for (const group of catalogueGroups) {
   await reviewFixes(group.id);
   await formsBatch(group.id);
   await editingBatch(group.id);
+  await rangeAndProgress(group.id);
 }
 
 await browser.close();
