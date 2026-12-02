@@ -94,7 +94,9 @@ own is not enough on its own: a custom property resolves its `var()`s where it i
 heights in that rule the way `[data-density]` does in `styles/base.css`. Nothing else reads the factor — spacing and
 type stay put, so a compact table is still readable.
 
-**Focus**: `--ring-color`, `--ring-width`, `--ring-offset` (`--focus-ring-*` are aliases).
+**Focus**: `--ring-color`, `--ring-width`, `--ring-offset` — every focus ring reads these, so set them (on `:root`, or
+on a region to retint the rings inside it). `--focus-ring-color|width|offset` are kept as read-only aliases for code
+that reads them; setting one changes no ring.
 
 **Motion and stacking**: `--duration-fast|base|slow|enter|exit` and `--ease-out|in|in-out|spring` (the
 `--transition-fast|base|slow` shorthands are built from them); `--z-dropdown|sticky|popover|overlay|modal|toast`. See

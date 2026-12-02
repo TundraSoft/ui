@@ -141,5 +141,3 @@ Classes defined by `components/tree/tree.css` — structural, token-driven; over
 `components/tree/tree.js` ships in `ui.js` (delegated on `document`, re-initialised after a rAPId swap).
 
 Attributes it reads or writes: `data-tree`, `data-tree-expanded`, `data-tree-ready`, `data-tree-toggle`.
-
-Events: `rapid:swapped`.

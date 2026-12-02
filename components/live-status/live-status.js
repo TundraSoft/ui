@@ -128,8 +128,6 @@
     syncAll();
   });
 
-  // A status swapped in while the connection is down starts its own delay.
-  document.addEventListener("rapid:swapped", syncAll);
-  if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", syncAll);
-  else syncAll();
+  // A status that arrives while the connection is down starts its own delay.
+  globalThis.uiInit(ROOT, sync);
 })();

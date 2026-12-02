@@ -809,5 +809,3 @@ Classes defined by `components/input/input.css` — structural, token-driven; ov
 `components/input/input.js` ships in `ui.js` (delegated on `document`, re-initialised after a rAPId swap).
 
 Attributes it reads or writes: `data-autosize`, `data-counter`, `data-counter-for`, `data-icon-hide`, `data-icon-show`, `data-input-clear`, `data-input-clear-button`, `data-label-counter`, `data-label-hide`, `data-label-mask`, `data-label-show`, `data-label-too-weak`, `data-levels`, `data-mask`, `data-mask-locale`, `data-mask-order`, `data-mask-pattern`, `data-mask-raw`, `data-mask-ready`, `data-mask-value`, `data-msg-mask`, `data-msg-strength`, `data-password`, `data-password-caps`, `data-password-label`, `data-password-reveal`, `data-password-reveal-label`, `data-password-strength`, `data-strength-level`, `data-strength-min`.
-
-Events: `rapid:swapped`.

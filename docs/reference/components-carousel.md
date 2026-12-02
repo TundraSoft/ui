@@ -312,5 +312,3 @@ Classes defined by `components/carousel/carousel.css` — structural, token-driv
 `components/carousel/carousel.js` ships in `ui.js` (delegated on `document`, re-initialised after a rAPId swap).
 
 Attributes it reads or writes: `data-carousel`, `data-carousel-autoplay`, `data-carousel-hold`, `data-carousel-loop`, `data-carousel-next`, `data-carousel-paused`, `data-carousel-pin`, `data-carousel-pinned`, `data-carousel-prev`, `data-carousel-scroll`, `data-carousel-slide`, `data-carousel-to`, `data-carousel-track`, `data-carousel-unfit`.
-
-Events: `rapid:swapped`.

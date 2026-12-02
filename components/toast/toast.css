@@ -154,28 +154,16 @@
 }
 
 .toast__close {
-  flex: 0 0 auto;
+  @mixin close-button;
   align-self: center;
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  min-width: 24px;
-  min-height: 24px;
-  margin: -4px;
-  background: none;
-  border: none;
-  border-radius: var(--radius-sm);
-  padding: 0;
   color: var(--color-text-subtle);
-  cursor: pointer;
 
   &:hover {
     color: var(--color-text);
   }
 
   &:focus-visible {
-    outline: var(--ring-width) solid var(--ring-color);
-    outline-offset: var(--ring-offset);
+    @mixin focus-ring var(--ring-offset);
   }
 }
 

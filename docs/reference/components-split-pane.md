@@ -150,4 +150,4 @@ Classes defined by `components/split-pane/split-pane.css` — structural, token-
 
 Attributes it reads or writes: `data-split-initial`, `data-split-max`, `data-split-min`, `data-split-pane`, `data-split-ready`, `data-split-separator`, `data-split-storage`.
 
-Events: `rapid:swapped`, `split:change`.
+Events: `split:change`.

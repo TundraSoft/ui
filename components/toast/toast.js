@@ -3,7 +3,10 @@
  *
  * 1. Auto-dismiss: a `.toast[data-toast-autodismiss="<ms>"]` removes
  *    itself after that many ms — whether it was in the page at load or
- *    appended anywhere later (a rAPId swap into any region, or 2.).
+ *    appended anywhere later (a rAPId swap into any region, or 2.). The
+ *    clock stops for every toast in a region while the pointer is over it
+ *    or focus is inside it (an Undo must not leave while you reach for
+ *    it), and starts again on leaving with at least 1.5 s to go.
  *
  * 2. Client-side trigger: `[data-toast-open="#template-id"]` clones that
  *    <template>'s content into the region (`data-toast-region`, default
@@ -23,7 +26,11 @@
  *    region stays a fixed element under `--z-toast`.
  */
 (() => {
+  // A toast's clock: the pending timeout (0 while paused), when it is due
+  // and, while paused, how long it had left.
   const timers = new WeakMap();
+  const holds = new WeakMap(); // region → { hover, focus }
+  const RESUME_MIN = 1500;
 
   /** Leave with the exit animation (toast.css `.is-closing`), then go. */
   const leave = (el) => {
@@ -31,11 +38,73 @@
     else el.remove();
   };
 
+  const held = (region) => {
+    const h = region && holds.get(region);
+    return !!h && (h.hover || h.focus);
+  };
+
+  function run(el, ms) {
+    timers.set(el, { id: setTimeout(() => leave(el), ms), due: performance.now() + ms, left: ms });
+  }
+
   function autoDismiss(el) {
     const ms = Number(el.dataset.toastAutodismiss);
     if (!ms || timers.has(el)) return;
-    timers.set(el, setTimeout(() => leave(el), ms));
+    const region = el.closest(".toast-region");
+    if (region) recheck(region);
+    if (held(region)) timers.set(el, { id: 0, due: 0, left: ms });
+    else run(el, ms);
   }
+
+  const clocked = (region) => region.querySelectorAll(":scope > .toast[data-toast-autodismiss]");
+
+  function hold(region, why, on) {
+    const h = holds.get(region) ?? { hover: false, focus: false };
+    const was = h.hover || h.focus;
+    h[why] = on;
+    holds.set(region, h);
+    const now = h.hover || h.focus;
+    if (was === now) return;
+    clocked(region).forEach((el) => {
+      const t = timers.get(el);
+      if (!t) return;
+      if (now && t.id) {
+        clearTimeout(t.id);
+        t.left = Math.max(0, t.due - performance.now());
+        t.id = 0;
+      } else if (!now && !t.id) {
+        run(el, Math.max(t.left, RESUME_MIN));
+      }
+    });
+  }
+
+  // A hold can outlive its cause: Firefox and WebKit fire no focusout when
+  // the focused toast is removed (Enter on its Undo), and a toast removed
+  // under the pointer fires no pointerout — every later toast would stay
+  // paused. So the real state is read again whenever a toast comes or goes.
+  function recheck(region) {
+    const h = holds.get(region);
+    if (!h) return;
+    if (h.hover && !region.matches(":hover")) hold(region, "hover", false);
+    if (h.focus && !region.contains(document.activeElement)) hold(region, "focus", false);
+  }
+
+  document.addEventListener("pointerover", (event) => {
+    const region = event.target.closest?.(".toast-region");
+    if (region) hold(region, "hover", true);
+  });
+  document.addEventListener("pointerout", (event) => {
+    const region = event.target.closest?.(".toast-region");
+    if (region && !region.contains(event.relatedTarget)) hold(region, "hover", false);
+  });
+  document.addEventListener("focusin", (event) => {
+    const region = event.target.closest?.(".toast-region");
+    if (region) hold(region, "focus", true);
+  });
+  document.addEventListener("focusout", (event) => {
+    const region = event.target.closest?.(".toast-region");
+    if (region && !region.contains(event.relatedTarget)) hold(region, "focus", false);
+  });
 
   function cap(region) {
     const max = Number(region.dataset.toastMax) || 4;
@@ -85,6 +154,7 @@
       for (const node of mutation.addedNodes) {
         if (node.nodeType === 1) scan(node);
       }
+      if (mutation.removedNodes.length && mutation.target.matches?.(".toast-region")) recheck(mutation.target);
       // A dialog that just opened sits above the regions: put them back on top.
       if (mutation.type === "attributes" && mutation.target.matches?.("dialog[open]")) {
         document.querySelectorAll(".toast-region").forEach((region) => {
@@ -97,8 +167,8 @@
   document.addEventListener("click", (event) => {
     const trigger = event.target.closest?.("[data-toast-open]");
     if (!trigger) return;
-    const template = document.querySelector(trigger.getAttribute("data-toast-open") ?? "");
-    const target = document.querySelector(trigger.getAttribute("data-toast-region") ?? "#toast-region");
+    const template = globalThis.uiFind(trigger.getAttribute("data-toast-open"));
+    const target = globalThis.uiFind(trigger.getAttribute("data-toast-region") ?? "#toast-region");
     if (!template?.content || !target) return;
     target.append(template.content.cloneNode(true));
   });

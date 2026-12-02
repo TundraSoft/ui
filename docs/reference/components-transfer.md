@@ -273,4 +273,4 @@ Classes defined by `components/transfer/transfer.css` — structural, token-driv
 
 Attributes it reads or writes: `data-empty-text`, `data-index`, `data-no-match-text`, `data-transfer`, `data-transfer-count`, `data-transfer-disabled`, `data-transfer-empty`, `data-transfer-list`, `data-transfer-move`, `data-transfer-ready`, `data-transfer-search`, `data-value`.
 
-Events: `rapid:swapped`, `transfer:change`.
+Events: `transfer:change`.

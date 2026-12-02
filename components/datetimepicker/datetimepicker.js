@@ -187,8 +187,8 @@
   // After the whole bundle has run: the date and time pickers' own
   // listeners (registered by later files) must exist before init talks
   // to them.
-  const initAll = () => queueMicrotask(() => document.querySelectorAll("[data-datetimepicker]").forEach(init));
-  if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", initAll);
-  else initAll();
-  document.addEventListener("rapid:swapped", initAll);
+  // After the date and time pickers inside have set themselves up: they
+  // register later in the bundle, so their setup for the same markup runs
+  // after this one's.
+  globalThis.uiInit("[data-datetimepicker]", (root) => queueMicrotask(() => init(root)));
 })();

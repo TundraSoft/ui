@@ -173,8 +173,7 @@
 }
 
 .choice-card__input:focus-visible + .choice-card__box {
-  outline: var(--ring-width) solid var(--ring-color);
-  outline-offset: var(--ring-offset);
+  @mixin focus-ring var(--ring-offset);
 }
 
 .choice-card__input:disabled {

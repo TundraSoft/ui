@@ -8,16 +8,13 @@
   position: relative;
   display: flex;
   flex-direction: column;
-  border: var(--border-width) solid var(--color-border-control);
-  border-radius: var(--radius-md);
-  background: var(--color-surface);
+  @mixin control-frame;
   /* Clipped so the frame's corners hold; the popover form sits inside. */
   overflow: hidden;
 }
 
 .editor:focus-within {
-  outline: var(--ring-width) solid var(--ring-color);
-  outline-offset: 1px;
+  @mixin focus-ring 1px;
   border-color: var(--color-primary);
 }
 
@@ -78,8 +75,7 @@
 
 .editor__tool:focus-visible,
 .editor__view:focus-visible {
-  outline: var(--ring-width) solid var(--ring-color);
-  outline-offset: -2px;
+  @mixin focus-ring -2px;
 }
 
 .editor__tool:disabled {
@@ -256,10 +252,7 @@
   z-index: var(--z-popover);
   width: min(22rem, calc(100% - 2 * var(--space-2)));
   padding: var(--space-3);
-  border: var(--border-width) solid var(--color-border);
-  border-radius: var(--radius-md);
-  background: var(--color-surface);
-  box-shadow: var(--shadow-inset-top), var(--shadow-lg);
+  @mixin float-surface;
   transform-origin: top left;
   animation: ui-float-in var(--duration-enter) var(--ease-out);
 }

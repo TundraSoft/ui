@@ -8,7 +8,7 @@
   document.addEventListener("change", (event) => {
     const control = event.target.closest?.("[data-view-target]");
     if (!control || (control.type === "radio" && !control.checked)) return;
-    const target = document.querySelector(control.getAttribute("data-view-target") ?? "");
+    const target = globalThis.uiFind(control.getAttribute("data-view-target"));
     if (target) target.setAttribute("data-view", control.value);
   });
 })();

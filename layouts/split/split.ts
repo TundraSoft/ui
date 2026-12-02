@@ -33,6 +33,7 @@ export function SplitLayout(props: SplitLayoutProps): Html {
       props.attrs,
       props.mobileView === "detail" && "layout--show-detail",
       props.stickyHeader === false && "layout--static-header",
+      !props.header && !props.subheader && "layout--no-header",
     )
   }>${frameHeader(props.header, props.subheader)}<div class="layout__body"><section class="layout__pane" id="${
     props.paneId ?? "pane"

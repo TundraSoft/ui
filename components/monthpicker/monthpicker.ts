@@ -308,6 +308,7 @@ function shell(s: Shell): Html {
         "aria-invalid": props.invalid ? "true" : undefined,
         "aria-describedby": props.describedBy,
         "data-monthpicker-trigger": "",
+        "data-field-control": "",
       })}>
         <span class="datepicker__trigger-icon">${Icon("calendar", {
           size: 15,

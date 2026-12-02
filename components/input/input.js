@@ -114,12 +114,7 @@
     if (input?.matches?.("[data-password] .password__input")) updateStrength(input);
   }, true);
 
-  document.addEventListener("click", (event) => {
-    const toggle = event.target.closest?.("[data-password-reveal]");
-    if (!toggle) return;
-    const input = document.getElementById(toggle.getAttribute("aria-controls"));
-    if (!input) return;
-    const show = input.type === "password";
+  function reveal(toggle, input, show) {
     input.type = show ? "text" : "password";
     toggle.setAttribute("aria-pressed", String(show));
     const label = toggle.querySelector("[data-password-reveal-label]");
@@ -132,7 +127,26 @@
     const iconHide = toggle.querySelector("[data-icon-hide]");
     if (iconShow) iconShow.hidden = show;
     if (iconHide) iconHide.hidden = !show;
+  }
+
+  document.addEventListener("click", (event) => {
+    const toggle = event.target.closest?.("[data-password-reveal]");
+    if (!toggle) return;
+    const input = document.getElementById(toggle.getAttribute("aria-controls"));
+    if (!input) return;
+    reveal(toggle, input, input.type === "password");
     input.focus();
+  });
+
+  // A form that really submits hides its passwords again: a password
+  // manager looks for a password field, and the page a back navigation
+  // restores should not show one in the clear. (Bubbling: a submit the
+  // validator stopped never gets here, and the field stays as it was.)
+  document.addEventListener("submit", (event) => {
+    event.target.querySelectorAll?.("[data-password-reveal][aria-pressed=true]").forEach((toggle) => {
+      const input = document.getElementById(toggle.getAttribute("aria-controls"));
+      if (input) reveal(toggle, input, false);
+    });
   });
 
   const capsNotice = (input, on) => {
@@ -191,9 +205,37 @@
   // `field-sizing: content` covers the no-JS case; with JS the height is
   // set from scrollHeight regardless (a `rows` attribute otherwise wins in
   // some engines), shrinking as well as growing.
+  // A box that is not rendered (a closed tab, a closed dialog) measures 0
+  // and would be set to 0px, its text clipped at the minimum height until
+  // the first keystroke: it is skipped, and sized when it first shows or
+  // its width changes (the observer ignores the height this writes). The
+  // write waits a frame: resizing the observed box inside its own callback
+  // is the "ResizeObserver loop" error WebKit reports as a page error.
+  const widths = new WeakMap();
+  const due = new Set();
+  const sizer = typeof ResizeObserver === "function"
+    ? new ResizeObserver((entries) => {
+      for (const { target } of entries) {
+        const w = target.offsetWidth;
+        if (w && w !== widths.get(target)) due.add(target);
+      }
+      if (due.size) {
+        requestAnimationFrame(() => {
+          due.forEach((control) => autosize(control));
+          due.clear();
+        });
+      }
+    })
+    : null;
   function autosize(control) {
+    if (!control.getClientRects().length) return;
+    widths.set(control, control.offsetWidth);
     control.style.height = "auto";
     control.style.height = `${control.scrollHeight}px`;
+  }
+  function watchSize(control) {
+    sizer?.observe(control);
+    autosize(control);
   }
   document.addEventListener("input", (event) => {
     if (event.target?.matches?.("[data-autosize]")) autosize(event.target);
@@ -393,13 +435,23 @@
     if (input.value) applyMask(input, { caret: false });
   }
 
+  // Not while an input method is still composing (an Android keyboard
+  // composes a whole word, a CJK IME a syllable): rewriting the value then
+  // breaks the composition. The mask applies once it ends.
   document.addEventListener("input", (event) => {
+    if (event.isComposing || !event.target?.matches?.("[data-mask]")) return;
+    applyMask(event.target);
+  }, true);
+  document.addEventListener("compositionend", (event) => {
     if (event.target?.matches?.("[data-mask]")) applyMask(event.target);
   }, true);
 
   document.addEventListener("keydown", (event) => {
     const input = event.target;
-    if (event.key !== "Backspace" || !input?.matches?.("[data-mask]") || input.selectionStart !== input.selectionEnd) {
+    if (
+      event.isComposing || event.key !== "Backspace" || !input?.matches?.("[data-mask]") ||
+      input.selectionStart !== input.selectionEnd
+    ) {
       return;
     }
     const { sig } = format(input, input.value);
@@ -440,16 +492,11 @@
     }, 0);
   });
 
-  function initAll() {
-    document.querySelectorAll("[data-mask]").forEach(prepareMask);
-    document.querySelectorAll("[data-password] .password__input").forEach((input) => {
-      if (input.value) updateStrength(input);
-    });
-    document.querySelectorAll("[data-counter]").forEach(updateCounter);
-    document.querySelectorAll("[data-input-clear] input").forEach(updateClear);
-    document.querySelectorAll("[data-autosize]").forEach(autosize);
-  }
-  if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", initAll);
-  else initAll();
-  document.addEventListener("rapid:swapped", initAll);
+  globalThis.uiInit("[data-mask]", prepareMask);
+  globalThis.uiInit("[data-password] .password__input", (input) => {
+    if (input.value) updateStrength(input);
+  });
+  globalThis.uiInit("[data-counter]", updateCounter);
+  globalThis.uiInit("[data-input-clear] input", updateClear);
+  globalThis.uiInit("[data-autosize]", watchSize);
 })();

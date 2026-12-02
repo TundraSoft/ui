@@ -51,8 +51,32 @@
 }
 
 .pricing__toggle-option:has(.pricing__toggle-input:focus-visible) {
-  outline: var(--ring-width) solid var(--ring-color);
-  outline-offset: 1px;
+  @mixin focus-ring 1px;
+}
+
+/* Firefox before 121 has no :has(): the option's ground and focus ring
+   move onto the label, which fills the option instead. */
+@supports not selector(:has(*)) {
+  .pricing__toggle-option {
+    padding-inline: 0;
+  }
+
+  .pricing__toggle-label {
+    align-self: stretch;
+    display: flex;
+    align-items: center;
+    padding-inline: var(--space-3);
+    border-radius: inherit;
+  }
+
+  .pricing__toggle-input:checked + .pricing__toggle-label {
+    background: var(--color-surface);
+    box-shadow: var(--shadow-sm);
+  }
+
+  .pricing__toggle-input:focus-visible + .pricing__toggle-label {
+    @mixin focus-ring 1px;
+  }
 }
 
 .pricing__toggle-note {

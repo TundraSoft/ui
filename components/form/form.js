@@ -42,7 +42,8 @@
  * pending state; a newer check aborts an older one.
  *
  * Guard: form[data-guard] (Form({ guard })) asks before the page is left
- * once any field changed, until the form submits (validly) or resets.
+ * once any field changed, until the form submits (validly) or resets; a
+ * swapped submit that fails (`rapid:error`) marks it unsaved again.
  *
  * Reset: a form reset (a reset button, form.reset(), a Modal with
  * resetOnClose) clears the touched marks, the messages and aria-invalid.
@@ -66,7 +67,7 @@
   /** The visible element a hidden control reports on, if it has one. */
   const proxyOf = (control) => {
     const sel = control.getAttribute?.("data-validate-proxy");
-    return sel ? document.querySelector(sel) : null;
+    return globalThis.uiFind(sel);
   };
   const shown = (el) => el.type === "checkbox" || el.type === "radio" || el.offsetParent !== null;
   const visible = (control) => shown(proxyOf(control) ?? control);
@@ -155,13 +156,19 @@
     return !text;
   };
 
+  // Focus moving between a control's parts, or (Safari, which focuses no
+  // clicked button) to nowhere because one of its own buttons was pressed.
+  const staying = (group, event) =>
+    group.contains(event.relatedTarget) || (!event.relatedTarget && !!globalThis.uiPointer?.pressedIn(group));
+
   // First blur marks the field; from then on it is live.
   document.addEventListener("focusout", (event) => {
     const control = event.target;
     if (!control?.matches?.(CONTROLS) || !formOf(control)) return;
     // Moving between the parts of one control (a time picker's segments
     // and slot list) is not leaving it; the control reports its own blur.
-    if (control.closest("[data-validate-group]")?.contains(event.relatedTarget)) return;
+    const group = control.closest("[data-validate-group]");
+    if (group && staying(group, event)) return;
     if (picking(control, event.relatedTarget)) return;
     control.dataset.touched = "";
     check(control);
@@ -171,7 +178,7 @@
   // button, its search box, its list).
   document.addEventListener("focusout", (event) => {
     const group = event.target.closest?.("[data-validate-group]");
-    if (!group || group.contains(event.relatedTarget) || !formOf(group)) return;
+    if (!group || staying(group, event) || !formOf(group)) return;
     if (picking(event.target, event.relatedTarget)) return;
     group.querySelectorAll("[data-validate-proxy]").forEach((control) => {
       control.dataset.touched = "";
@@ -318,19 +325,63 @@
 
   /* ------------------------------------------------------- guard */
   const dirtyForms = () => document.querySelectorAll("form[data-guard][data-dirty]");
+  // An edit the person made: a trusted event, or one a script fired while
+  // the page holds the person's activation (a Select pick, a stepper or a
+  // picker re-fires `input` / `change` on the native field). Setup code
+  // announcing a value on load does not count, and neither do the events
+  // a form's own reset sets off in the scripts that follow it. A browser
+  // without navigator.userActivation counts every event, as before.
+  const resetAt = new WeakMap();
+  const byPerson = (event, form) => {
+    if (event.isTrusted) return true;
+    if (performance.now() - (resetAt.get(form) ?? -Infinity) < 250) return false;
+    const activation = navigator.userActivation;
+    return activation ? activation.isActive : true;
+  };
   for (const type of ["input", "change"]) {
     document.addEventListener(type, (event) => {
       const form = event.target?.closest?.("form[data-guard]");
-      if (form) form.dataset.dirty = "";
+      // A box that belongs to no form (a Select's or Dropdown's search,
+      // `form="<id>-search-scope"`) is looking, not editing.
+      if (!form || event.target.form === null) return;
+      if (byPerson(event, form)) markDirty(form);
     });
   }
   document.addEventListener("reset", (event) => {
-    if (event.target?.matches?.("form[data-guard]")) delete event.target.dataset.dirty;
+    if (!event.target?.matches?.("form[data-guard]")) return;
+    resetAt.set(event.target, performance.now());
+    delete event.target.dataset.dirty;
+    syncUnload();
   });
-  addEventListener("beforeunload", (event) => {
+
+  // The beforeunload listener is there only while something is unsaved:
+  // a page that has one is kept out of the back/forward cache (Firefox,
+  // Safari), so a page that merely could guard a form must not.
+  const onUnload = (event) => {
     if (!dirtyForms().length) return;
     event.preventDefault();
     event.returnValue = "";
+  };
+  let unloadArmed = false;
+  function syncUnload() {
+    const need = dirtyForms().length > 0;
+    if (need === unloadArmed) return;
+    unloadArmed = need;
+    if (need) addEventListener("beforeunload", onUnload);
+    else removeEventListener("beforeunload", onUnload);
+  }
+  function markDirty(form) {
+    form.dataset.dirty = "";
+    if (!unloadArmed) syncUnload();
+  }
+  // A form the server rendered unsaved (Form({ guard, error })).
+  globalThis.uiInit("form[data-guard][data-dirty]", syncUnload);
+  // A form something else marked unsaved — a Repeater adding, removing or
+  // moving a row, an app's own script — arms the prompt as well.
+  new MutationObserver(syncUnload).observe(document.documentElement, {
+    subtree: true,
+    attributes: true,
+    attributeFilter: ["data-dirty"],
   });
 
   // Capture phase: runs before the rAPId runtime's (bubbling) submit
@@ -347,7 +398,7 @@
       if (!check(control) && !first) first = control;
     }
     if (!first) {
-      delete form.dataset.dirty; // a valid submit leaves nothing unsaved
+      saving(form); // a valid submit leaves nothing unsaved — unless it fails
       return;
     }
     event.preventDefault();
@@ -359,13 +410,58 @@
   // A guarded form that submits natively (no data-validate) is not unsaved either.
   document.addEventListener("submit", (event) => {
     const form = event.target;
-    if (form?.matches?.("form[data-guard]:not([data-validate])")) delete form.dataset.dirty;
+    if (form?.matches?.("form[data-guard]:not([data-validate])")) saving(form);
   }, true);
 
-  function initAll() {
-    document.querySelectorAll("form[data-validate]").forEach((form) => form.setAttribute("novalidate", ""));
+  // A submit clears the mark at once, so a reply that redirects (rAPId's
+  // redirect header, a native post) leaves without asking. A swapped
+  // submit that fails leaves the form on the page with its edits unsaved:
+  // `rapid:error` on the region it targets puts the mark back. (A refusal
+  // the server renders comes back as a form with `data-dirty` on it.)
+  const inFlight = new Map();
+  function saving(form) {
+    if (!form.matches("form[data-guard]")) return;
+    const had = form.hasAttribute("data-dirty");
+    delete form.dataset.dirty;
+    syncUnload();
+    if (!had || !form.matches("[data-action]")) return;
+    const sel = form.getAttribute("data-target");
+    const target = sel ? globalThis.uiFind(sel) : form;
+    if (!target) return;
+    inFlight.set(form, target);
+    // The runtime starts its request in this same task (`rapid:request` on
+    // the target), or sends nothing: a submit the app cancelled, or one it
+    // drops because a POST to the same target is still in flight. Then the
+    // edits were never sent and are still unsaved. (No runtime: the submit
+    // is a real navigation, and the mark must stay off.)
+    if (!globalThis.rapid) return;
+    let started = false;
+    const seen = (event) => {
+      if (event.target === target) started = true;
+    };
+    document.addEventListener("rapid:request", seen, true);
+    setTimeout(() => {
+      document.removeEventListener("rapid:request", seen, true);
+      if (started) return;
+      inFlight.delete(form);
+      if (form.isConnected) markDirty(form);
+    }, 0);
   }
-  if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", initAll);
-  else initAll();
-  document.addEventListener("rapid:swapped", initAll);
+  document.addEventListener("rapid:error", (event) => {
+    for (const [form, target] of inFlight) {
+      if (target !== event.target) continue;
+      inFlight.delete(form);
+      if (form.isConnected) markDirty(form);
+    }
+  });
+  document.addEventListener("rapid:swapped", () => {
+    if (unloadArmed) syncUnload(); // an unsaved form the swap took away
+    for (const [form, target] of inFlight) {
+      if (!form.isConnected || !target.isConnected || target.getAttribute("aria-busy") !== "true") {
+        inFlight.delete(form);
+      }
+    }
+  });
+
+  globalThis.uiInit("form[data-validate]", (form) => form.setAttribute("novalidate", ""));
 })();

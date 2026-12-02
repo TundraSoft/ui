@@ -24,16 +24,13 @@
   height: var(--control-height-md);
   padding-block: 0;
   padding-inline: var(--space-3) calc(var(--space-3) * 2 + 15px);
-  border: var(--border-width) solid var(--color-border-control);
-  border-radius: var(--radius-md);
-  background: var(--color-surface);
+  @mixin control-frame;
   color: var(--color-text);
   font-size: var(--font-size-base);
 }
 
 .select__native:focus-visible {
-  outline: var(--ring-width) solid var(--ring-color);
-  outline-offset: 1px;
+  @mixin focus-ring 1px;
   border-color: var(--color-primary);
 }
 

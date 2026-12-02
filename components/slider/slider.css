@@ -132,8 +132,7 @@
 }
 
 .slider__input:focus-visible ~ .slider__thumb {
-  outline: var(--ring-width) solid var(--ring-color);
-  outline-offset: var(--ring-offset);
+  @mixin focus-ring var(--ring-offset);
 }
 
 .slider__scale {

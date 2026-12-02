@@ -519,5 +519,3 @@ Classes defined by `components/reveal/reveal.css` — structural, token-driven; 
 `components/reveal/reveal.js` ships in `ui.js` (delegated on `document`, re-initialised after a rAPId swap).
 
 Attributes it reads or writes: `data-action`, `data-count-decimals`, `data-count-duration`, `data-count-format`, `data-count-from`, `data-count-locale`, `data-count-up`, `data-counting`, `data-lazy-inert`, `data-lazy-loading`, `data-lazy-margin`, `data-lazy-section`, `data-parallax`, `data-reveal`, `data-reveal-repeat`, `data-reveal-stagger`, `data-scroll-progress`, `data-scroll-step`, `data-scroll-step-media`, `data-scroll-steps`.
-
-Events: `rapid:swapped`.

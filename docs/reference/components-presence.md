@@ -180,4 +180,4 @@ Classes defined by `components/presence/presence.css` — structural, token-driv
 
 Attributes it reads or writes: `data-label-count`, `data-label-joined`, `data-label-left`, `data-label-more`, `data-label-none`, `data-label-one`, `data-presence`, `data-presence-channel`, `data-presence-count`, `data-presence-img`, `data-presence-initials`, `data-presence-leaving`, `data-presence-max`, `data-presence-more`, `data-presence-more-count`, `data-presence-more-label`, `data-presence-name`, `data-presence-new`, `data-presence-none`, `data-presence-quiet`, `data-presence-stack`, `data-presence-template`, `data-presence-user`.
 
-Events: `presence:change`, `rapid:push`, `rapid:swapped`.
+Events: `presence:change`, `rapid:push`.

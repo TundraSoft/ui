@@ -69,8 +69,7 @@
 }
 
 .file-input__input:focus-visible {
-  outline: var(--ring-width) solid var(--ring-color);
-  outline-offset: var(--ring-offset);
+  @mixin focus-ring var(--ring-offset);
 }
 
 /* As wide as its cell and no wider: `width: 0` keeps the native control's
@@ -160,8 +159,7 @@
 }
 
 .file-input__input:focus-visible ~ .file-input__face {
-  outline: var(--ring-width) solid var(--ring-color);
-  outline-offset: var(--ring-offset);
+  @mixin focus-ring var(--ring-offset);
 }
 
 .file-input__input[aria-invalid="true"] ~ .file-input__face {
@@ -210,8 +208,7 @@
 }
 
 .file-input__clear:focus-visible {
-  outline: var(--ring-width) solid var(--ring-color);
-  outline-offset: var(--ring-offset);
+  @mixin focus-ring var(--ring-offset);
 }
 
 .file-input__clear:disabled {

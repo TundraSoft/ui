@@ -315,8 +315,7 @@ th.data-table__cell--pinned {
 }
 
 .data-table__select input:focus-visible {
-  outline: var(--ring-width) solid var(--ring-color);
-  outline-offset: var(--ring-offset);
+  @mixin focus-ring var(--ring-offset);
 }
 
 .data-table__actions {
@@ -386,8 +385,7 @@ td.data-table__cell--pinned {
 }
 
 .data-table--pin-end .data-table__scroll:focus-visible {
-  outline: var(--ring-width) solid var(--ring-color);
-  outline-offset: calc(-1 * var(--ring-width));
+  @mixin focus-ring calc(-1 * var(--ring-width));
 }
 
 /* A sticky cell is a stacking context, and so is a row (data-table.js names
@@ -643,8 +641,7 @@ th[aria-sort] .data-table__sort {
 }
 
 .data-table__sort:focus-visible {
-  outline: var(--ring-width) solid var(--ring-color);
-  outline-offset: var(--ring-offset);
+  @mixin focus-ring var(--ring-offset);
 }
 
 .data-table__empty {
@@ -942,8 +939,7 @@ th[aria-sort] .data-table__sort {
 }
 
 .data-table__expand-toggle:focus-visible {
-  outline: var(--ring-width) solid var(--ring-color);
-  outline-offset: var(--ring-offset);
+  @mixin focus-ring var(--ring-offset);
 }
 
 /* The chevron points along the reading direction and turns down when open. */
@@ -1086,8 +1082,7 @@ th[aria-sort] .data-table__sort {
 }
 
 .data-table__detail-link:focus-visible {
-  outline: var(--ring-width) solid var(--ring-color);
-  outline-offset: var(--ring-offset);
+  @mixin focus-ring var(--ring-offset);
 }
 
 [data-detail-inert] > .data-table__detail-skeleton {

@@ -21,8 +21,7 @@
 
 .command__esc:focus-visible,
 .command__item:focus-visible {
-  outline: var(--ring-width) solid var(--ring-color);
-  outline-offset: -2px;
+  @mixin focus-ring -2px;
 }
 
 .command[hidden] {

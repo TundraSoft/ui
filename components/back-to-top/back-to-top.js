@@ -56,7 +56,5 @@
   addEventListener("scroll", schedule, { passive: true });
   addEventListener("resize", schedule, { passive: true });
   addEventListener("load", syncAll);
-  document.addEventListener("rapid:swapped", syncAll);
-  if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", syncAll);
-  else syncAll();
+  globalThis.uiInit("[data-back-to-top][data-back-to-top-threshold]", sync);
 })();

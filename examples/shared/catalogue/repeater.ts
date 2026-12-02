@@ -6,6 +6,7 @@ import { Form } from "../../../components/form/form.ts";
 import { Input } from "../../../components/input/input.ts";
 import { Repeater, RepeaterNumber } from "../../../components/repeater/repeater.ts";
 import { Select } from "../../../components/select/select.ts";
+import { Slider } from "../../../components/slider/slider.ts";
 import { caseOf, type CatalogueEntryInput, type CatalogueState } from "../catalogue.ts";
 import type { DemoRoutes } from "../data.ts";
 
@@ -192,6 +193,56 @@ export function entry(_routes: DemoRoutes, _state: CatalogueState): CatalogueEnt
                 }),
             })}${FormActions({ content: Button({ label: "Save list", type: "submit" }) })}
           `,
+        }),
+      ),
+      caseOf(
+        "shifts — a date, a time and a slider in every row; a row added in the browser sets its pickers up like the rendered ones (#cat-rp-shifts)",
+        Repeater<Record<string, string>>({
+          id: "cat-rp-shifts",
+          name: "shifts",
+          label: "Shifts",
+          max: 4,
+          labels: { add: "Add shift", row: "Shift {n}", remove: "Remove shift {n}", removed: "Shift {n} removed" },
+          rows: [{ day: "2026-09-16", start: "09:00", hours: "6" }],
+          row: (index, shift) =>
+            FormGrid({
+              fields: [
+                FormField({
+                  id: `shifts-${index}-day`,
+                  label: "Day",
+                  span: 4,
+                  control: Input({
+                    id: `shifts-${index}-day`,
+                    name: `shifts-${index}-day`,
+                    type: "date",
+                    value: shift?.day,
+                  }),
+                }),
+                FormField({
+                  id: `shifts-${index}-start`,
+                  label: "Starts",
+                  span: 4,
+                  control: Input({
+                    id: `shifts-${index}-start`,
+                    name: `shifts-${index}-start`,
+                    type: "time",
+                    value: shift?.start ?? "09:00",
+                  }),
+                }),
+                FormField({
+                  id: `shifts-${index}-hours`,
+                  span: 4,
+                  control: Slider({
+                    id: `shifts-${index}-hours`,
+                    name: `shifts-${index}-hours`,
+                    label: "Hours",
+                    min: 1,
+                    max: 12,
+                    value: Number(shift?.hours ?? 8),
+                  }),
+                }),
+              ],
+            }),
         }),
       ),
     ],

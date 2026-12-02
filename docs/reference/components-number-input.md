@@ -131,5 +131,3 @@ Classes defined by `components/number-input/number-input.css` — structural, to
 `components/number-input/number-input.js` ships in `ui.js` (delegated on `document`, re-initialised after a rAPId swap).
 
 Attributes it reads or writes: `data-number-group`, `data-number-input`, `data-number-step`.
-
-Events: `rapid:swapped`.

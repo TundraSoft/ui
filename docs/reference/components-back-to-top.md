@@ -96,5 +96,3 @@ Classes defined by `components/back-to-top/back-to-top.css` — structural, toke
 `components/back-to-top/back-to-top.js` ships in `ui.js` (delegated on `document`, re-initialised after a rAPId swap).
 
 Attributes it reads or writes: `data-back-to-top`, `data-back-to-top-threshold`.
-
-Events: `rapid:swapped`.

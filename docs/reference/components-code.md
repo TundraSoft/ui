@@ -256,5 +256,3 @@ Classes defined by `components/code/code.css` — structural, token-driven; over
 `components/code/code.js` ships in `ui.js` (delegated on `document`, re-initialised after a rAPId swap).
 
 Attributes it reads or writes: `data-highlight`, `data-highlighted`.
-
-Events: `rapid:swapped`.

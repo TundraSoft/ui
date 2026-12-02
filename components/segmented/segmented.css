@@ -100,8 +100,7 @@
 }
 
 .segmented__input:focus-visible + .segmented__label {
-  outline: var(--ring-width) solid var(--ring-color);
-  outline-offset: 1px;
+  @mixin focus-ring 1px;
 }
 
 .segmented__input:disabled + .segmented__label {

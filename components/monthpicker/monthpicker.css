@@ -53,8 +53,7 @@
 }
 
 .monthpicker__cell:focus-visible {
-  outline: var(--ring-width) solid var(--ring-color);
-  outline-offset: var(--ring-offset);
+  @mixin focus-ring var(--ring-offset);
 }
 
 /* This month, this year: an outline, so it reads without the fill a pick has. */

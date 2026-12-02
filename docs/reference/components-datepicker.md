@@ -170,7 +170,7 @@ DatePicker({ id: "due", name: "due", start: "2026-10-15", min: "2026-09-18", tod
 
 ```html
 <div class="datepicker datepicker--client" id="due" data-datepicker data-datepicker-min="2026-09-18" data-datepicker-today="2026-09-18" data-label-placeholder="Pick a date" data-label-months="January|February|March|April|May|June|July|August|September|October|November|December" data-label-months-short="Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Oct|Nov|Dec">
-  <button type="button" id="due-trigger" class="datepicker__trigger" aria-expanded="false" aria-controls="due-panel" data-datepicker-trigger>
+  <button type="button" id="due-trigger" class="datepicker__trigger" aria-expanded="false" aria-controls="due-panel" data-datepicker-trigger data-field-control>
     <span class="datepicker__trigger-icon">
       <svg width="15" height="15" width="2" width="18" height="16" …>…</svg>
     </span>
@@ -272,7 +272,7 @@ DatePicker({
 
 ```html
 <div class="datepicker datepicker--end datepicker--client" id="period" data-datepicker data-datepicker-range="" data-datepicker-today="2026-09-18" data-label-placeholder="Pick a date" data-label-start="Start date" data-label-end="End date" data-label-months="January|February|March|April|May|June|July|August|September|October|November|December" data-label-months-short="Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Oct|Nov|Dec">
-  <button type="button" id="period-trigger" class="datepicker__trigger" aria-expanded="false" aria-controls="period-panel" data-datepicker-trigger>
+  <button type="button" id="period-trigger" class="datepicker__trigger" aria-expanded="false" aria-controls="period-panel" data-datepicker-trigger data-field-control>
     <span class="datepicker__trigger-icon">
       <svg width="15" height="15" width="2" width="18" height="16" …>…</svg>
     </span>
@@ -370,7 +370,7 @@ DatePicker({ id: "timesheet", name: "timesheet", week: true, start: "2026-W49", 
 
 ```html
 <div class="datepicker datepicker--client datepicker--week" id="timesheet" data-datepicker data-datepicker-today="2026-12-02" data-datepicker-week="" data-label-week="Week {week}, {year}" data-label-placeholder="Pick a week" data-label-months="January|February|March|April|May|June|July|August|September|October|November|December" data-label-months-short="Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Oct|Nov|Dec">
-  <button type="button" id="timesheet-trigger" class="datepicker__trigger" aria-expanded="false" aria-controls="timesheet-panel" data-datepicker-trigger>
+  <button type="button" id="timesheet-trigger" class="datepicker__trigger" aria-expanded="false" aria-controls="timesheet-panel" data-datepicker-trigger data-field-control>
     <span class="datepicker__trigger-icon">
       <svg width="15" height="15" width="2" width="18" height="16" …>…</svg>
     </span>
@@ -485,4 +485,4 @@ Classes defined by `components/datepicker/datepicker.css` — structural, token-
 
 Attributes it reads or writes: `data-action`, `data-datepicker`, `data-datepicker-day`, `data-datepicker-end`, `data-datepicker-fixed-names`, `data-datepicker-label`, `data-datepicker-max`, `data-datepicker-min`, `data-datepicker-range`, `data-datepicker-server`, `data-datepicker-start`, `data-datepicker-today`, `data-datepicker-trigger`, `data-datepicker-view`, `data-datepicker-week`, `data-datetimepicker`, `data-day`, `data-initial`, `data-label-`, `data-label-date`, `data-label-day`, `data-label-end`, `data-label-heading`, `data-label-incomplete`, `data-label-months`, `data-label-months-short`, `data-label-placeholder`, `data-label-start`, `data-label-week`, `data-label-week-day`, `data-month`, `data-msg-incomplete`, `data-nav`, `data-target`, `data-validate-proxy`, `data-week`.
 
-Events: `datepicker:refresh`, `rapid:swapped`.
+Events: `datepicker:refresh`.

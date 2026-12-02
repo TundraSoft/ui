@@ -17,8 +17,5 @@
     if (root) sync(root);
   });
 
-  const initAll = () => document.querySelectorAll("[data-pricing]").forEach(sync);
-  if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", initAll);
-  else initAll();
-  document.addEventListener("rapid:swapped", initAll);
+  globalThis.uiInit("[data-pricing]", sync);
 })();

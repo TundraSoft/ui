@@ -25,6 +25,7 @@ import { SiteFooter } from "../../components/site-footer/site-footer.ts";
 import { Switch } from "../../components/switch/switch.ts";
 import { TabLinks, Tabs } from "../../components/tabs/tabs.ts";
 import { TimePicker } from "../../components/timepicker/timepicker.ts";
+import { SplitLayout } from "../../layouts/split/split.ts";
 import { picksFrom, tagsFrom } from "../../shared/compose.ts";
 import { usage as monthpickerUsage } from "../docs/usage/monthpicker.ts";
 import { entry as monthpickerEntry } from "../shared/catalogue/monthpicker.ts";
@@ -429,6 +430,20 @@ function doubledAttributes(markup: string, name: string): string[] {
   } finally {
     globalThis.Date = RealDate;
   }
+}
+
+/* ------------------------------------------------- split layout header */
+{
+  // A frame with no header row fills the viewport from the top; one with
+  // only a subheader still has a header row (the strip), so it is not
+  // "no header" — the panes would sit under it.
+  const bare = out(SplitLayout({ pane: html`p`, content: html`c` }));
+  const sub = out(SplitLayout({ pane: html`p`, content: html`c`, subheader: html`<nav>tabs</nav>` }));
+  check(/class="[^"]*layout--no-header/.test(bare), "SplitLayout without a header is not marked layout--no-header");
+  check(
+    !/layout--no-header/.test(sub) && /layout__header/.test(sub),
+    "SplitLayout with only a subheader is marked layout--no-header",
+  );
 }
 
 /* ----------------------------------------------------- one class per tag */

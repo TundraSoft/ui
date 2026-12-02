@@ -184,7 +184,7 @@ FormField({
     <span class="form-field__required" aria-hidden="true">*</span>
   </label>
   <div class="monthpicker monthpicker--month datepicker datepicker--client" id="billing" data-monthpicker="month" data-monthpicker-view="2026" data-monthpicker-min="2026-01" data-monthpicker-today="2026-09" data-label-placeholder="Pick a month" data-validate-group="">
-    <button type="button" id="billing-trigger" class="datepicker__trigger" aria-expanded="false" aria-controls="billing-panel" data-monthpicker-trigger="">
+    <button type="button" id="billing-trigger" class="datepicker__trigger" aria-expanded="false" aria-controls="billing-panel" data-monthpicker-trigger="" data-field-control="">
       <span class="datepicker__trigger-icon">
         <svg width="15" height="15" width="2" width="18" height="16" …>…</svg>
       </span>
@@ -247,7 +247,7 @@ MonthPicker({
 
 ```html
 <div class="monthpicker monthpicker--month datepicker datepicker--client datepicker--end" id="period" data-monthpicker="month" data-monthpicker-view="2026" data-monthpicker-range="" data-monthpicker-today="2026-09" data-label-start="From" data-label-end="To" data-label-placeholder="Pick a month">
-  <button type="button" id="period-trigger" class="datepicker__trigger" aria-expanded="false" aria-controls="period-panel" data-monthpicker-trigger="">
+  <button type="button" id="period-trigger" class="datepicker__trigger" aria-expanded="false" aria-controls="period-panel" data-monthpicker-trigger="" data-field-control="">
     <span class="datepicker__trigger-icon">
       <svg width="15" height="15" width="2" width="18" height="16" …>…</svg>
     </span>
@@ -301,7 +301,7 @@ YearPicker({ id: "tax-year", name: "tax_year", value: 2025, min: 2015, max: 2026
 
 ```html
 <div class="monthpicker monthpicker--year datepicker datepicker--client" id="tax-year" data-monthpicker="year" data-monthpicker-view="2016" data-monthpicker-min="2015" data-monthpicker-max="2026" data-monthpicker-today="2026" data-label-placeholder="Pick a year">
-  <button type="button" id="tax-year-trigger" class="datepicker__trigger" aria-expanded="false" aria-controls="tax-year-panel" data-monthpicker-trigger="">
+  <button type="button" id="tax-year-trigger" class="datepicker__trigger" aria-expanded="false" aria-controls="tax-year-panel" data-monthpicker-trigger="" data-field-control="">
     <span class="datepicker__trigger-icon">
       <svg width="15" height="15" width="2" width="18" height="16" …>…</svg>
     </span>
@@ -356,4 +356,4 @@ Classes defined by `components/monthpicker/monthpicker.css` — structural, toke
 
 Attributes it reads or writes: `data-initial`, `data-label-end`, `data-label-month`, `data-label-placeholder`, `data-label-start`, `data-monthpicker`, `data-monthpicker-end`, `data-monthpicker-fixed-names`, `data-monthpicker-heading`, `data-monthpicker-inline`, `data-monthpicker-label`, `data-monthpicker-max`, `data-monthpicker-min`, `data-monthpicker-nav`, `data-monthpicker-panel`, `data-monthpicker-range`, `data-monthpicker-today`, `data-monthpicker-trigger`, `data-monthpicker-value`, `data-monthpicker-view`, `data-msg-incomplete`, `data-validate-proxy`, `data-value`.
 
-Events: `monthpicker:change`, `monthpicker:refresh`, `rapid:swapped`.
+Events: `monthpicker:change`, `monthpicker:refresh`.

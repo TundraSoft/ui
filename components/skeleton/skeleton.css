@@ -161,7 +161,7 @@
 /* Busy regions (shared/js/busy.js): while a swap is in flight the target
    wears a translucent veil with the same shimmer, and ignores pointer
    events, so a double click can't fire a second request. Set only by the
-   script (`data-busy`); `aria-busy` rides along for assistive tech. */
+   script (`data-busy`); the rAPId runtime sets `aria-busy` itself. */
 [data-busy] {
   position: relative;
   pointer-events: none;

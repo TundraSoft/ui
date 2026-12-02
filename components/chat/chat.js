@@ -151,10 +151,8 @@
   function listOf(form) {
     const selector = form.getAttribute("data-chat-target") || form.getAttribute("data-target");
     if (selector) {
-      try {
-        const found = document.querySelector(selector);
-        if (found) return found;
-      } catch { /* not a selector */ }
+      const found = globalThis.uiFind(selector);
+      if (found) return found;
     }
     return form.closest("[data-chat]")?.querySelector(LIST) ?? null;
   }
@@ -270,7 +268,6 @@
   });
 
   document.addEventListener("rapid:swapped", (event) => {
-    init(event.target);
     for (const form of composersOf(event.target)) {
       if (tried.has(form)) {
         // Not emptied yet (this script ran before the runtime's): do it now.
@@ -301,13 +298,6 @@
   });
 
   /* ------------------------------------------------------------ init */
-  function init(root) {
-    const scope = root?.querySelectorAll ? root : document;
-    if (scope !== document && scope.matches(LIST)) setup(scope);
-    scope.querySelectorAll(LIST).forEach(setup);
-    scope.querySelectorAll("[data-chat-input]").forEach(resize);
-  }
-
-  if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", () => init(document));
-  else init(document);
+  globalThis.uiInit(LIST, setup);
+  globalThis.uiInit("[data-chat-input]", resize);
 })();

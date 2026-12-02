@@ -102,8 +102,7 @@ a.calendar__day-number:hover {
 }
 
 a.calendar__day-number:focus-visible {
-  outline: var(--ring-width) solid var(--ring-color);
-  outline-offset: 1px;
+  @mixin focus-ring 1px;
 }
 
 .calendar__day--today .calendar__day-number {
@@ -146,8 +145,7 @@ a.calendar__event:hover {
 }
 
 a.calendar__event:focus-visible {
-  outline: var(--ring-width) solid var(--ring-color);
-  outline-offset: 1px;
+  @mixin focus-ring 1px;
 }
 
 .calendar__time {
@@ -216,8 +214,7 @@ a.calendar__event:focus-visible {
 }
 
 .calendar__more:focus-visible {
-  outline: var(--ring-width) solid var(--ring-color);
-  outline-offset: -2px;
+  @mixin focus-ring -2px;
 }
 
 /* Unfolded: the hidden chips show (calendar.js clears their `hidden`). */

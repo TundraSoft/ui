@@ -25,14 +25,11 @@
   align-items: center;
   height: var(--control-height-md);
   padding-inline: var(--space-2) var(--space-3);
-  border: var(--border-width) solid var(--color-border-control);
-  border-radius: var(--radius-md);
-  background: var(--color-surface);
+  @mixin control-frame;
 }
 
 .combobox__field:focus-within {
-  outline: var(--ring-width) solid var(--ring-color);
-  outline-offset: 1px;
+  @mixin focus-ring 1px;
   border-color: var(--color-primary);
 }
 
@@ -323,8 +320,7 @@
    Delete removes it): the ring goes around the whole token. Where :has()
    is missing, the button's own ring below is what shows. */
 .combobox__token:has(.combobox__token-remove:focus-visible) {
-  outline: var(--ring-width) solid var(--ring-color);
-  outline-offset: var(--border-width);
+  @mixin focus-ring var(--border-width);
 }
 
 .combobox__token:has(.combobox__token-remove:focus-visible) .combobox__token-remove {
@@ -355,8 +351,7 @@
   }
 
   &:focus-visible {
-    outline: var(--ring-width) solid var(--ring-color);
-    outline-offset: 1px;
+    @mixin focus-ring 1px;
   }
 
   &:disabled {

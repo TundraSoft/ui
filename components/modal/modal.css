@@ -54,9 +54,7 @@
 }
 
 .modal__close {
-  background: none;
-  border: none;
-  cursor: pointer;
+  @mixin close-button;
   color: var(--color-text-muted);
   font-size: var(--font-size-xl);
   line-height: 1;
@@ -67,8 +65,7 @@
 }
 
 .modal__close:focus-visible {
-  outline: var(--focus-ring-width) solid var(--focus-ring-color);
-  outline-offset: var(--focus-ring-offset);
+  @mixin focus-ring var(--ring-offset);
 }
 
 .modal__body {

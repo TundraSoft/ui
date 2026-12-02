@@ -26,14 +26,12 @@
     }
   };
 
-  function initAll(root = document) {
-    root.querySelectorAll?.("[data-banner][data-banner-key]").forEach((banner) => {
-      const key = banner.getAttribute("data-banner-key");
-      if (!key) return;
-      if (dismissed(key)) banner.remove();
-      else banner.hidden = false;
-    });
-  }
+  globalThis.uiInit("[data-banner][data-banner-key]", (banner) => {
+    const key = banner.getAttribute("data-banner-key");
+    if (!key) return;
+    if (dismissed(key)) banner.remove();
+    else banner.hidden = false;
+  });
 
   // Before dismiss.js removes the strip (it registers later in the bundle
   // only by file order — capture keeps this independent of that).
@@ -43,8 +41,4 @@
     const key = banner?.getAttribute("data-banner-key");
     if (key) remember(key);
   }, true);
-
-  if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", () => initAll());
-  else initAll();
-  document.addEventListener("rapid:swapped", (event) => initAll(event.target));
 })();

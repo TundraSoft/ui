@@ -48,8 +48,22 @@
       done?.();
       return;
     }
+    // What the closing class starts, and nothing else: an animation or a
+    // transition already running on the element (a hover colour) neither
+    // stands in for an exit nor ends one early. Its descendants and
+    // pseudo-elements count — a Sheet's exit is on its panel and backdrop,
+    // a Lightbox's on its figure — but not an endless one (a spinner).
+    const own = typeof el.getAnimations === "function";
+    const all = () => el.getAnimations({ subtree: true });
+    const before = own ? new Set(all()) : null;
     el.classList.add(className);
-    const total = longest(el);
+    let started = null;
+    let total;
+    if (own) {
+      getComputedStyle(el).opacity; // start what the class changes
+      started = all().filter((a) => !before.has(a) && Number.isFinite(a.effect?.getComputedTiming?.().endTime));
+      total = Math.max(0, ...started.map((a) => a.effect?.getComputedTiming?.().endTime ?? 0));
+    } else total = longest(el);
     if (total < 20) {
       el.classList.remove(className);
       done?.();
@@ -69,10 +83,14 @@
     const onEnd = (event) => {
       if (event.target === el) finish();
     };
-    el.addEventListener("animationend", onEnd);
-    el.addEventListener("transitionend", onEnd);
-    // Never stranded: a cancelled animation (display: none from elsewhere,
-    // a tab in the background) ends no event.
+    // `finished` settles when the animation ends or is cancelled (display:
+    // none from elsewhere); without getAnimations, the first end event.
+    if (started) Promise.allSettled(started.map((a) => a.finished)).then(finish);
+    else {
+      el.addEventListener("animationend", onEnd);
+      el.addEventListener("transitionend", onEnd);
+    }
+    // Never stranded: a tab in the background may hold an animation back.
     const timer = setTimeout(finish, total + 50);
     pending.set(el, {
       finish,

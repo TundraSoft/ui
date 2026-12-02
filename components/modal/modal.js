@@ -1,9 +1,8 @@
 /*
  * Modal: [data-modal-open="#id"] opens a native <dialog> with
- * showModal() (focus trap + ::backdrop for free), [data-modal-close]
- * closes it, and a click on the backdrop closes it — but only when the
- * pointer went DOWN on the backdrop too, so selecting text in a field
- * and releasing outside the dialog does not slam it shut.
+ * showModal() (focus trap + ::backdrop for free) and [data-modal-close]
+ * closes it. The backdrop, Escape, the exit animation and focus going
+ * back to the opener are shared/js/dialog.js (uiDialog).
  *
  * dialog[data-modal-autoopen] (Modal({ open })) opens on load and when a
  * swap brings it in. dialog[data-modal-reset-on-close]
@@ -21,51 +20,20 @@
  * valid yet is let through unasked: form.js reports it first.
  */
 (() => {
-  let downOnBackdrop = false;
-
-  /** Close with the exit animation (modal.css `.is-closing`), then for real. */
-  function closeModal(dialog) {
-    if (!(dialog instanceof HTMLDialogElement) || !dialog.open) return;
-    const motion = globalThis.uiMotion;
-    if (motion) motion.exit(dialog, () => dialog.close());
-    else dialog.close();
-  }
-
-  document.addEventListener("pointerdown", (event) => {
-    downOnBackdrop = event.target instanceof HTMLDialogElement && event.target.open;
-  });
+  const dialogs = globalThis.uiDialog;
+  dialogs.manage("dialog.modal");
+  const closeModal = dialogs.close;
 
   document.addEventListener("click", (event) => {
     const opener = event.target.closest?.("[data-modal-open]");
     if (opener) {
-      const dialog = document.querySelector(opener.getAttribute("data-modal-open") ?? "");
-      if (dialog instanceof HTMLDialogElement && !dialog.open) {
-        globalThis.uiMotion?.cancelExit(dialog);
-        dialog.showModal();
-      }
+      const dialog = globalThis.uiFind(opener.getAttribute("data-modal-open"));
+      if (dialog instanceof HTMLDialogElement && !dialog.open) dialogs.open(dialog, opener);
       return;
     }
-
     const closer = event.target.closest?.("[data-modal-close]");
-    if (closer) {
-      closeModal(closer.closest("dialog"));
-      return;
-    }
-
-    if (downOnBackdrop && event.target instanceof HTMLDialogElement && event.target.open) {
-      closeModal(event.target);
-    }
-    downOnBackdrop = false;
+    if (closer) closeModal(closer.closest("dialog"));
   });
-
-  // Escape: the browser's own close is immediate; take it over so the
-  // dialog leaves the way it arrived. (`cancel` does not bubble — capture.)
-  document.addEventListener("cancel", (event) => {
-    const dialog = event.target;
-    if (!(dialog instanceof HTMLDialogElement) || !dialog.classList.contains("modal")) return;
-    event.preventDefault();
-    closeModal(dialog);
-  }, true);
 
   /* -------------------------------------------------- reset on close */
   // However it closed. (`close` does not bubble — capture.) A reset runs
@@ -78,16 +46,11 @@
   }, true);
 
   /* ------------------------------------------------------ auto-open */
-  function autoOpen() {
-    document.querySelectorAll("dialog[data-modal-autoopen]").forEach((dialog) => {
-      if (dialog.open || dialog.hasAttribute("data-modal-autoopened")) return;
-      dialog.setAttribute("data-modal-autoopened", "");
-      if (typeof dialog.showModal === "function") dialog.showModal();
-    });
-  }
-  if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", autoOpen);
-  else autoOpen();
-  document.addEventListener("rapid:swapped", autoOpen);
+  globalThis.uiInit("dialog[data-modal-autoopen]", (dialog) => {
+    if (dialog.open || dialog.hasAttribute("data-modal-autoopened")) return;
+    dialog.setAttribute("data-modal-autoopened", "");
+    dialogs.open(dialog);
+  });
 
   /* -------------------------------------------------------- confirm */
   const passing = new WeakSet();
@@ -130,10 +93,9 @@
       };
       ok?.addEventListener("click", onOk);
       dialog.addEventListener("close", onClose, { once: true });
-      // Asked again while the last answer is still animating out: keep
-      // the dialog (showModal() on an open dialog throws).
-      globalThis.uiMotion?.cancelExit(dialog);
-      if (!dialog.open) dialog.showModal();
+      // Asked again while the last answer is still animating out, open()
+      // keeps the dialog (showModal() on an open dialog throws).
+      dialogs.open(dialog, trigger);
       ok?.focus();
     });
   }

@@ -220,6 +220,25 @@ for (const name of layoutNames) {
   }));
   ok(busy.seen > 0, "data: the table never wore the busy veil while its swap was in flight");
   ok(busy.left === 0, `data: ${busy.left} region(s) still marked busy after the swap`);
+  // A click the app cancels before the runtime sees it starts no request,
+  // so it must not leave a veil (busy.js used to mark on the click itself).
+  const cancelled = await page.evaluate(async () => {
+    const link = document.querySelector<HTMLElement>('#projects a.data-table__sort[data-action*="psort=name"]')!;
+    const stop = (event: Event) => {
+      if (event.target instanceof Element && event.target.closest("#projects a.data-table__sort")) {
+        // Cancelled, not stopped: the click still reaches every listener
+        // (the old busy.js veiled on the click itself), and the runtime
+        // skips a prevented click.
+        event.preventDefault();
+      }
+    };
+    globalThis.addEventListener("click", stop, true);
+    link.click();
+    await new Promise((r) => setTimeout(r, 50));
+    globalThis.removeEventListener("click", stop, true);
+    return document.querySelectorAll("[data-busy]").length;
+  });
+  ok(cancelled === 0, `data: a cancelled click left ${cancelled} region(s) veiled`);
 
   // Page 2 via pagination — outer-swaps the same table.
   await click(page, '#projects .pagination a[aria-label="Page 2"]');

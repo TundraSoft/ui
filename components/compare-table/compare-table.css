@@ -85,8 +85,7 @@
 }
 
 .compare-table__scroll:focus-visible {
-  outline: var(--ring-width) solid var(--ring-color);
-  outline-offset: var(--ring-offset);
+  @mixin focus-ring var(--ring-offset);
 }
 
 .compare-table__table {
@@ -264,8 +263,7 @@
 }
 
 .compare-table__link:focus-visible {
-  outline: var(--ring-width) solid var(--ring-color);
-  outline-offset: var(--ring-offset);
+  @mixin focus-ring var(--ring-offset);
 }
 
 /* The help button: a 24px target around a small icon. */
@@ -292,8 +290,7 @@
 }
 
 .compare-table__hint:focus-visible {
-  outline: var(--ring-width) solid var(--ring-color);
-  outline-offset: var(--ring-offset);
+  @mixin focus-ring var(--ring-offset);
 }
 
 .compare-table__cell {
@@ -427,8 +424,7 @@
 }
 
 .compare-table__pick:focus-visible + .compare-table__tab > .compare-table__tab-label {
-  outline: var(--ring-width) solid var(--ring-color);
-  outline-offset: calc(-1 * var(--ring-width));
+  @mixin focus-ring calc(-1 * var(--ring-width));
 }
 
 @media screen and (max-width: 767.98px) {

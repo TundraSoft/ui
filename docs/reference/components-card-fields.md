@@ -174,5 +174,3 @@ Classes defined by `components/card-fields/card-fields.css` — structural, toke
 `components/card-fields/card-fields.js` ships in `ui.js` (delegated on `document`, re-initialised after a rAPId swap).
 
 Attributes it reads or writes: `data-brand`, `data-card-brand`, `data-card-cvc`, `data-card-expiry`, `data-card-fields`, `data-card-number`, `data-label-amex`, `data-label-diners`, `data-label-discover`, `data-label-expired`, `data-label-expiry-format`, `data-label-jcb`, `data-label-luhn`, `data-label-mastercard`, `data-label-visa`, `data-luhn`, `data-msg-expired`, `data-msg-luhn`, `data-msg-pattern`.
-
-Events: `rapid:swapped`.

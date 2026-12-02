@@ -242,4 +242,4 @@ Classes defined by `components/chart/chart.css` — structural, token-driven; ov
 
 Attributes it reads or writes: `data-chart`, `data-chart-format`, `data-chart-initialized`, `data-label-legend-hidden`, `data-label-legend-visible`, `data-theme`, `data-theme-default`.
 
-Events: `data:collapsed`, `rapid:swapped`.
+Events: `data:collapsed`.

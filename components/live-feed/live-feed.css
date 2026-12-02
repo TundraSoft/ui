@@ -25,8 +25,7 @@
 }
 
 .live-feed__list:focus-visible {
-  outline: var(--ring-width) solid var(--ring-color);
-  outline-offset: var(--ring-offset);
+  @mixin focus-ring var(--ring-offset);
 }
 
 .live-feed--scroll .live-feed__list {
@@ -94,8 +93,7 @@
 
 /* Focus lands on an item after "Show N new" (it is not a tab stop). */
 .live-feed__list > :focus-visible {
-  outline: var(--ring-width) solid var(--ring-color);
-  outline-offset: calc(var(--ring-offset) * -1);
+  @mixin focus-ring calc(var(--ring-offset) * -1);
   border-radius: var(--radius-sm);
 }
 

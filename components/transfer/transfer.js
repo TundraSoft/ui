@@ -218,16 +218,10 @@
     updateButtons(root);
   }
 
-  function initAll() {
-    document.querySelectorAll("[data-transfer]").forEach((root) => {
-      if (root.hasAttribute("data-transfer-ready")) return;
-      root.setAttribute("data-transfer-ready", "");
-      root.querySelectorAll("[data-transfer-list]").forEach(updateList);
-      updateButtons(root);
-    });
-  }
-
-  if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", initAll);
-  else initAll();
-  document.addEventListener("rapid:swapped", initAll);
+  globalThis.uiInit("[data-transfer]", (root) => {
+    if (root.hasAttribute("data-transfer-ready")) return;
+    root.setAttribute("data-transfer-ready", "");
+    root.querySelectorAll("[data-transfer-list]").forEach(updateList);
+    updateButtons(root);
+  });
 })();

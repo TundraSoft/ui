@@ -150,7 +150,7 @@
   --control-height-md: calc(var(--control-height-md-base) * var(--density));
   --control-height-lg: calc(var(--control-height-lg-base) * var(--density));
 
-  --ring-color: var(--color-accent, var(--color-primary));
+  --ring-color: var(--color-accent);
   --ring-width: 2px;
   --ring-offset: 2px;
 

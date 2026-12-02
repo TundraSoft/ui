@@ -14,9 +14,7 @@
 .otp__value {
   height: var(--control-height-lg);
   padding-inline: var(--space-3);
-  border: var(--border-width) solid var(--color-border-control);
-  border-radius: var(--radius-md);
-  background: var(--color-surface);
+  @mixin control-frame;
   font-family: var(--font-family-mono);
   font-size: var(--font-size-xl);
   letter-spacing: 0.3em;
@@ -24,8 +22,7 @@
 }
 
 .otp__value:focus-visible {
-  outline: var(--ring-width) solid var(--ring-color);
-  outline-offset: 1px;
+  @mixin focus-ring 1px;
   border-color: var(--color-primary);
 }
 
@@ -57,9 +54,7 @@
   width: var(--control-height-lg);
   height: calc(var(--control-height-lg) + 4px);
   padding: 0;
-  border: var(--border-width) solid var(--color-border-control);
-  border-radius: var(--radius-md);
-  background: var(--color-surface);
+  @mixin control-frame;
   text-align: center;
   font-family: var(--font-family-mono);
   font-size: var(--font-size-xl);

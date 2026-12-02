@@ -287,4 +287,4 @@ Classes defined by `components/repeater/repeater.css` — structural, token-driv
 
 Attributes it reads or writes: `data-dirty`, `data-guard`, `data-label-down`, `data-label-moved`, `data-label-remove`, `data-label-removed`, `data-label-row`, `data-label-up`, `data-repeater`, `data-repeater-`, `data-repeater-actions`, `data-repeater-add`, `data-repeater-count`, `data-repeater-down`, `data-repeater-fields`, `data-repeater-index`, `data-repeater-leaving`, `data-repeater-max`, `data-repeater-min`, `data-repeater-new`, `data-repeater-note`, `data-repeater-number`, `data-repeater-placeholder`, `data-repeater-remove`, `data-repeater-row`, `data-repeater-rows`, `data-repeater-status`, `data-repeater-template`, `data-repeater-up`.
 
-Events: `rapid:swapped`, `repeater:change`.
+Events: `repeater:change`.

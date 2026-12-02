@@ -242,5 +242,3 @@ Classes defined by `components/pricing/pricing.css` — structural, token-driven
 `components/pricing/pricing.js` ships in `ui.js` (delegated on `document`, re-initialised after a rAPId swap).
 
 Attributes it reads or writes: `data-billing`, `data-pricing`, `data-pricing-period`.
-
-Events: `rapid:swapped`.

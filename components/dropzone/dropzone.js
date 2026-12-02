@@ -122,15 +122,8 @@
     });
     // The region the reply is swapped into: rAPId reports a failure on it
     // (rapid:error carries a status and body, no url).
-    let target = form;
     const selector = form.getAttribute("data-target");
-    if (selector) {
-      try {
-        target = document.querySelector(selector) ?? form;
-      } catch {
-        target = form;
-      }
-    }
+    const target = (selector && globalThis.uiFind(selector)) || form;
     uploads.set(form.getAttribute("data-action"), { zone, rows, form, target });
   });
 

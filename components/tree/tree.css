@@ -41,8 +41,7 @@
 
 /* Focus sits on the <li>; only its own row shows it. */
 .tree__item:focus-visible > .tree__row {
-  outline: var(--ring-width) solid var(--ring-color);
-  outline-offset: -2px;
+  @mixin focus-ring -2px;
 }
 
 .tree__item--selected > .tree__row {

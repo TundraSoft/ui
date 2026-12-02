@@ -96,4 +96,4 @@ Classes defined by `components/otp/otp.css` — structural, token-driven; overri
 
 Attributes it reads or writes: `data-filled`, `data-otp`, `data-otp-completed`, `data-otp-mode`, `data-otp-ready`, `data-otp-submit`.
 
-Events: `otp:complete`, `rapid:swapped`.
+Events: `otp:complete`.

@@ -11,15 +11,22 @@
  *
  *   uiPointer.type(event)  → "touch" | "pen" | "mouse" | "" (keyboard, script, unknown)
  *   uiPointer.touch(event) → true for a finger
+ *   uiPointer.pressedIn(el) → a pointer went down inside `el` just now
  */
 (() => {
   let last = "";
   let at = -Infinity;
+  let pressed = null;
+  let pressedAt = -Infinity;
   const note = (event) => {
     last = event.pointerType || "";
     at = event.timeStamp;
   };
-  document.addEventListener("pointerdown", note, true);
+  document.addEventListener("pointerdown", (event) => {
+    note(event);
+    pressed = event.target;
+    pressedAt = event.timeStamp;
+  }, true);
   document.addEventListener("pointerup", note, true);
 
   const type = (event) => {
@@ -29,5 +36,10 @@
     if (last && now - at < 1000) return last;
     return event?.pointerType || "";
   };
-  globalThis.uiPointer = { type, touch: (event) => type(event) === "touch" };
+  // Safari does not focus a <button> that is clicked or tapped, so focus
+  // leaving a field for one of its own buttons arrives as a focusout with
+  // no relatedTarget — the same as leaving for nowhere. A press inside the
+  // control just now says it was not left.
+  const pressedIn = (el) => !!pressed && !!el?.contains?.(pressed) && performance.now() - pressedAt < 700;
+  globalThis.uiPointer = { type, touch: (event) => type(event) === "touch", pressedIn };
 })();

@@ -189,4 +189,4 @@ Classes defined by `components/slider/slider.css` — structural, token-driven; 
 
 Attributes it reads or writes: `data-label-range`, `data-slider`, `data-slider-from`, `data-slider-labels`, `data-slider-min-gap`, `data-slider-output`, `data-slider-pinned`, `data-slider-range`, `data-slider-to`, `data-slider-unit`, `data-slider-unit-one`.
 
-Events: `rapid:swapped`, `slider:change`.
+Events: `slider:change`.

@@ -48,8 +48,7 @@
   }
 
   &:focus-visible {
-    outline: var(--focus-ring-width) solid var(--focus-ring-color);
-    outline-offset: var(--focus-ring-offset);
+    @mixin focus-ring var(--ring-offset);
   }
 }
 
@@ -110,8 +109,7 @@
 }
 
 .navbar__disclosure:focus-visible {
-  outline: var(--ring-width) solid var(--ring-color);
-  outline-offset: var(--ring-offset);
+  @mixin focus-ring var(--ring-offset);
 }
 
 /* The open state is not colour alone: the chevron turns over. */
@@ -152,8 +150,7 @@
 }
 
 .navbar__sublink:focus-visible {
-  outline: var(--ring-width) solid var(--ring-color);
-  outline-offset: var(--ring-offset);
+  @mixin focus-ring var(--ring-offset);
 }
 
 .navbar__sublink--active {
@@ -274,8 +271,7 @@
 }
 
 .navbar__toggle:focus-visible {
-  outline: var(--ring-width) solid var(--ring-color);
-  outline-offset: var(--ring-offset);
+  @mixin focus-ring var(--ring-offset);
 }
 
 /* A drawer toggle for a Sidebar (see SidebarToggle) shows whenever the

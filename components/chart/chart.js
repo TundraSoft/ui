@@ -236,7 +236,15 @@
   function init(el) {
     if (el.dataset.chartInitialized) return;
     if (typeof globalThis.ApexCharts === "undefined") return;
-    const config = format(el, JSON.parse(el.dataset.chart || "{}"));
+    let config;
+    try {
+      config = format(el, JSON.parse(el.dataset.chart || "{}"));
+    } catch (error) {
+      // One bad config must not stop the charts after it.
+      console.error("@tundralibs/ui: a chart's data-chart is not valid JSON", el, error);
+      el.dataset.chartInitialized = "error";
+      return;
+    }
     const theme = themeOptions();
     const options = {
       ...config,
@@ -272,11 +280,13 @@
   }
 
   const initAll = () => document.querySelectorAll(SELECTOR).forEach(init);
-  initAll();
+  // Not through uiInit: a chart that leaves the document is destroyed and
+  // one that comes back (moved) is drawn again, which a once-per-element
+  // setup would not do; the observer below sees both.
+  globalThis.uiInit.ready(initAll);
   // The engine is a `defer`red script that runs after this bundle but
   // before `load` — try again then. init is idempotent.
   addEventListener("load", initAll);
-  document.addEventListener("rapid:swapped", initAll);
 
   new MutationObserver((mutations) => {
     for (const mutation of mutations) {

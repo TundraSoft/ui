@@ -89,13 +89,21 @@
     cells[Math.min(i, cells.length - 1)].focus();
   }
 
-  document.addEventListener("input", (event) => {
+  // An IME (a CJK keyboard, Android's predictive keyboard on an
+  // alphanumeric code) composes in the cell first: rewriting the cell or
+  // moving focus mid-composition breaks it, so the cell is read once the
+  // composition ends.
+  const take = (event) => {
     const cell = event.target.closest?.(".otp__cell");
     if (!cell) return;
     const root = cell.closest("[data-otp]");
     const cells = cellsOf(root);
     fill(root, cells.indexOf(cell), cell.value);
+  };
+  document.addEventListener("input", (event) => {
+    if (!event.isComposing) take(event);
   });
+  document.addEventListener("compositionend", take);
 
   document.addEventListener("paste", (event) => {
     const cell = event.target.closest?.(".otp__cell");
@@ -149,20 +157,11 @@
     }, 0);
   });
 
-  function initAll() {
-    document.querySelectorAll("[data-otp]").forEach((root) => {
-      // Once per element: a later swap elsewhere must not re-read a root
-      // the person is typing in.
-      if (root.hasAttribute("data-otp-ready")) return;
-      root.setAttribute("data-otp-ready", "");
-      sync(root, { fromCarrier: true, quiet: true });
-    });
-  }
-
-  if (document.readyState === "loading") {
-    document.addEventListener("DOMContentLoaded", initAll);
-  } else {
-    initAll();
-  }
-  document.addEventListener("rapid:swapped", initAll);
+  globalThis.uiInit("[data-otp]", (root) => {
+    // Once per element: a later swap elsewhere must not re-read a root the
+    // person is typing in.
+    if (root.hasAttribute("data-otp-ready")) return;
+    root.setAttribute("data-otp-ready", "");
+    sync(root, { fromCarrier: true, quiet: true });
+  });
 })();

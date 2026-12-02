@@ -114,8 +114,7 @@ html:not(.js) .inline-edit__cancel {
 }
 
 .inline-edit__text:focus-visible {
-  outline: var(--ring-width) solid var(--ring-color);
-  outline-offset: var(--ring-offset);
+  @mixin focus-ring var(--ring-offset);
 }
 
 .inline-edit__text:disabled {

@@ -122,8 +122,7 @@
 }
 
 .split-pane__separator:focus-visible .split-pane__grip {
-  outline: var(--ring-width) solid var(--ring-color);
-  outline-offset: var(--ring-offset);
+  @mixin focus-ring var(--ring-offset);
 }
 
 /* While dragging, nothing under the pointer selects or steals it. */

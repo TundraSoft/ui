@@ -12,8 +12,8 @@
  * `[data-editor-count]` and `[data-editor-message]` in the status bar.
  *
  * Markdown keeps its own undo history (setting `value` kills the native
- * one); html uses the browser's. Pasting into the html surface inserts
- * plain text; Ctrl/Cmd+Shift+V keeps formatting through a whitelist. A
+ * one); html uses the browser's. Pasting into the html surface keeps the
+ * formatting through a whitelist; Ctrl/Cmd+Shift+V pastes plain text. A
  * dropped or pasted image file is POSTed as multipart `file` to the upload
  * route (CSRF header from `<body data-*>`), which answers with the URL.
  *
@@ -814,6 +814,8 @@
     if (slot) slot.textContent = text || "";
   }
 
+  let uploads = 0;
+
   function upload(root, file) {
     const action = root.getAttribute("data-editor-upload");
     if (!action || !file || !file.type.startsWith("image/")) return false;
@@ -826,11 +828,15 @@
     if (html) {
       const surface = surfaceOf(root);
       surface?.focus();
+      // Each placeholder carries its own token: with two images dropped at
+      // once, the second lookup found the first placeholder, both uploads
+      // settled on it and the other stayed "Uploading…" for good.
+      const token = String(++uploads);
       marker = document.createElement("img");
       marker.alt = uploading;
-      marker.setAttribute("data-editor-uploading", "");
+      marker.setAttribute("data-editor-uploading", token);
       insertHtml(marker.outerHTML);
-      marker = surface?.querySelector("img[data-editor-uploading]");
+      marker = surface?.querySelector(`img[data-editor-uploading="${token}"]`);
       sync(root);
     } else if (ta) {
       marker = `![${uploading}]()`;
@@ -951,10 +957,6 @@
     }
     count(root);
     reflect(root);
-  }
-
-  function initAll() {
-    document.querySelectorAll(SEL).forEach(init);
   }
 
   // A form reset puts the textarea back to what the server rendered: the
@@ -1135,7 +1137,10 @@
     if (inSource && isHtml(root)) return;
     const mod = ev.ctrlKey || ev.metaKey;
     if (mod && ev.shiftKey && ev.key.toLowerCase() === "v") {
-      root._edRichPaste = true;
+      // Paste as plain text, as everywhere else. The mark holds only for
+      // the paste this keystroke makes: a keystroke with nothing on the
+      // clipboard fires no paste, and must not change the next one.
+      root._edPlainPasteAt = performance.now();
       return;
     }
     if (mod && !ev.altKey) {
@@ -1171,16 +1176,23 @@
     if (!root) return;
     const data = ev.clipboardData;
     if (!data) return;
-    if (data.files?.length && uploadFiles(root, data.files)) {
+    // A copy from a spreadsheet or a word processor carries the text, its
+    // formatting (html or rtf) and a picture of it: the text is what was
+    // meant. A file copied in the Finder carries only its name as plain
+    // text, and a copied image or a screenshot no text at all: those upload.
+    const types = Array.from(data.types ?? []);
+    const formatted = data.getData("text/plain").trim() !== "" &&
+      (types.includes("text/html") || types.includes("text/rtf"));
+    if (!formatted && data.files?.length && uploadFiles(root, data.files)) {
       ev.preventDefault();
       return;
     }
     if (!target.matches("[data-editor-surface]")) return;
-    const rich = root._edRichPaste;
-    root._edRichPaste = false;
+    const plain = performance.now() - (root._edPlainPasteAt ?? -Infinity) < 1000;
+    root._edPlainPasteAt = undefined;
     ev.preventDefault();
     const html = data.getData("text/html");
-    if (rich && html) {
+    if (!plain && html) {
       insertHtml(sanitise(html, root));
     } else {
       document.execCommand("insertText", false, data.getData("text/plain"));
@@ -1210,7 +1222,5 @@
     }
   });
 
-  document.addEventListener("rapid:swapped", initAll);
-  if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", initAll);
-  else initAll();
+  globalThis.uiInit(SEL, init);
 })();

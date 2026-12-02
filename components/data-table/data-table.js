@@ -246,7 +246,7 @@
       return;
     }
     if (opener) {
-      const strip = document.querySelector(opener.getAttribute("data-row-actions"));
+      const strip = globalThis.uiFind(opener.getAttribute("data-row-actions"));
       // RowActions({ display: "menu" }): a Dropdown — toggle.js and
       // dropdown.js open it; the attribute is only there for scripts that
       // read a row's actions (the same items, in the panel).
@@ -674,11 +674,7 @@
     });
   }
 
-  if (document.readyState === "loading") {
-    document.addEventListener("DOMContentLoaded", () => initAll(false));
-  } else {
-    initAll(false);
-  }
+  globalThis.uiInit.ready(() => initAll(false));
   document.addEventListener("rapid:swapped", (event) => {
     const method = String(event.detail?.method ?? "get").toLowerCase();
     initAll(method === "get");

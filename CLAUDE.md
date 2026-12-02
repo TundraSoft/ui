@@ -204,9 +204,10 @@ HTML for `style="` and fail on any.
 
 **Behavior scripts** for the v2 components follow the existing convention — one `components/<name>/<name>.js` IIFE each
 (slider, combobox, command, popover, datepicker, data-table, dropzone), picked up automatically by
-`scripts/build-js.ts`, delegated from `document`, keyed off `data-*`/ARIA roles, with `initAll()` re-run on
-`rapid:swapped` (and immediately if the DOM is already ready, so a late-loaded bundle still paints). Do not reintroduce
-a single "behaviors" file — it was split on purpose.
+`scripts/build-js.ts`, delegated from `document`, keyed off `data-*`/ARIA roles, with per-element setup registered
+through `uiInit(selector, setup)` (`shared/js/init.js`, since section 5: it runs for what is in the document and for
+every element that arrives later, so a script no longer keeps its own `initAll()` + `rapid:swapped` pair). Do not
+reintroduce a single "behaviors" file — it was split on purpose.
 
 **`examples/themes/{console,ledger,portal}.css`** came with the revamp (`sunset.css` is the older test theme; all four
 are on every catalogue page's switcher): Console is dark-first (since section 4: the light palette on plain `:root`, the
@@ -621,15 +622,17 @@ reduced motion turns the animation off the script hides it at once, since `anima
 the strip to be hidden rather than sleeping past the animation.
 
 **Loading state is automatic for swaps (`shared/js/busy.js`, 2026-09-16).** On a `[data-action]` click or a
-`form[data-action]` submit, the region the swap will replace gets `aria-busy="true"` + `data-busy`; `skeleton.css`
-paints a translucent veil with the skeleton shimmer over `[data-busy]` and turns pointer events off (no double submits);
-`rapid:swapped` / `rapid:error` clear it, with a 15 s safety timeout. `data-load` regions are left alone — they carry
-their own server-rendered `Skeleton*` until the fragment lands, which stays the right pattern for _content-shaped_
-loading because only the server knows the shape. Images (`.card__media`, `.avatar`) already sit on a sunken ground that
-reads as a placeholder until they paint. `test-app.ts` asserts the projects table wore the veil during its sort swap and
-shed it after. The script only listens to the same delegated events the runtime does and never calls `rapid.*`; it does
-not know whether the runtime is present, which is fine — without it the click is a plain navigation and the veil goes
-with the page.
+`form[data-action]` submit, the region the swap will replace gets `data-busy` once the runtime's `rapid:request` says a
+request really started (section 5: before, a click the app cancelled or a page without the runtime got a veil too; the
+runtime sets and clears `aria-busy` itself); `skeleton.css` paints a translucent veil with the skeleton shimmer over
+`[data-busy]` and turns pointer events off (no double submits); `rapid:swapped` / `rapid:error` clear it, and so does
+the runtime dropping its `aria-busy` (a superseded request ends with no event), with a 15 s safety timeout. `data-load`
+regions are left alone — they carry their own server-rendered `Skeleton*` until the fragment lands, which stays the
+right pattern for _content-shaped_ loading because only the server knows the shape. Images (`.card__media`, `.avatar`)
+already sit on a sunken ground that reads as a placeholder until they paint. `test-app.ts` asserts the projects table
+wore the veil during its sort swap and shed it after. The script only listens to the same delegated events the runtime
+does and never calls `rapid.*`; it does not know whether the runtime is present, which is fine — without it the click is
+a plain navigation and the veil goes with the page.
 
 **Catalogue review round 2 (2026-09-17)** — findings from the user walking `demo/forms.html` and `data.html`:
 
@@ -880,9 +883,11 @@ on 0.19.0 and re-checked against 0.20.0 (none had been fixed). What changed, and
   `aria-hidden` echo.
 - **`ConsentBanner`** (`components/consent/`, `createCoreTemplate({ consent })`): rendered `hidden`; consent.js shows it
   with no stored choice (`data-consent-key`, default `ui-consent`, values `granted`/`denied`, in-memory fallback without
-  storage), appends `data-consent-loaders` in order on Accept and on later visits (attrs copied, `on*` refused, the
-  bundle script's nonce copied), and on Reject calls gtag/clarity consent and expires `data-consent-cookies` on the host
-  and each parent domain. `[data-consent-open]` reopens with focus on the first button and returns focus after; Escape
+  storage), appends `data-consent-loaders` in order on Accept and on later visits (attrs copied, `on*` refused; the
+  page's nonce is **not** copied since section 5 — the loaders' `src` comes from markup, so a nonce would let injected
+  markup load a trusted script; under a nonce policy `'strict-dynamic'` trusts what the bundle inserts, otherwise list
+  the trackers' origins), and on Reject calls gtag/clarity consent and expires `data-consent-cookies` on the host and
+  each parent domain. `[data-consent-open]` reopens with focus on the first button and returns focus after; Escape
   closes only a reopened banner. Same button for Accept and Reject; `z-index: var(--z-toast)` and rendered after the
   toast region so no toast covers Reject. `consent:change` on every choice. Catalogue case id is `cat-consent-banner` —
   **`cat-<component>` is the catalogue's own section id**, so a case element named that collides (the first probe
@@ -1247,9 +1252,9 @@ on the combined branch (96 components, 631 catalogue cases, 135 pages).
   everyday components at ~52 KB against 139 KB for everything; all parts loaded separately ~8 KB heavier than the one
   file) and **the user decided to keep one bundle** (2026-12-02): every page loads `ui.css` + `ui.js`. Do not propose a
   split again unless the user raises it; protect the one file instead (see "The build, hardened").
-- **Open**: a Repeater row cloned in the browser is not initialised by scripts that set up on load (DatePicker,
-  TimePicker, Slider): the library needs one "markup arrived" hook instead of 37 `rapid:swapped` listeners. A
-  `FormField` label still cannot reach a picker's trigger. None of the additions was run in Safari or Firefox.
+- **Open then, closed since**: a Repeater row cloned in the browser was not initialised by scripts that set up on load
+  (DatePicker, TimePicker, Slider), and a `FormField` label could not reach a picker's trigger — both fixed in section 5
+  (`uiInit`, `label-control.js`); the additions now run in WebKit and Firefox through `test:engines`.
 - **How it was built, and what that taught**: twelve builder agents in git worktrees under `.claude/worktrees/`, merged
   one by one. (1) A root `deno fmt` reads those worktrees unless `.claude/` is excluded. (2) Additive registries
   (`catalogue.ts`, `usage.ts`, `nav.ts`, `styles/index.css`, the test suites) conflict on every merge: use
@@ -1450,8 +1455,83 @@ from the state the pointerdown found, and `reviewFixes()` taps for real (Puppete
 suite takes about 130 s in WebKit and 155 s in Firefox, plus the install.
 
 Playwright's Firefox does not start on macOS 27 ("Could not find profile folder", even run by hand with any profile
-path; WebKit is fine), so locally run `ENGINES=webkit`; Firefox is checked on CI's Linux runner. These are current
-engine releases, not the floor: the suite finds engine differences, the minifier's `BROWSER_TARGET` holds the floor.
+path; WebKit is fine), so locally run `ENGINES=webkit` (the local Firefox download was deleted, 2026-12-03); Firefox is
+checked on CI's Linux runner. These are current engine releases, not the floor: the suite finds engine differences, the
+minifier's `BROWSER_TARGET` holds the floor.
+
+**Section 5 of the review: one way to do each shared thing (2026-12-03).** Scripts had each solved setup, closing,
+dialogs and list keyboard handling on their own, and disagreed. Five shared pieces now, all in `shared/js/` (the bundle
+loads `init.js` first, then the rest of `shared/js` alphabetically, then components) and one stylesheet:
+
+- **`uiInit(selector, setup)`** (`init.js`) — the one "markup arrived" hook: setup runs once per matching element, for
+  what the document holds and for everything inserted later (a MutationObserver, plus `rapid:swapped` in the capture
+  phase, scanning the swapped node's parent, so a swap's markup is ready before any script's own swap listener).
+  `uiInit.ready(fn)`, `uiInit.scan(root)` for a script about to use markup it just inserted. About 45 scripts moved onto
+  it, and the Repeater's cloned rows are now set up (their pickers and sliders were inert). The observer tests one
+  combined selector of every registration before trying each, and skips a node whose ancestor was added in the same
+  batch: on the charts page the theme toggle redraws 28 charts, thousands of SVG nodes, and the observer's share of that
+  went from about 65 ms to 6 ms (the other ~300 ms is the charts redrawing). **`uiFind(selector)`** returns `null` for
+  an empty or invalid selector instead of throwing; every lookup of a selector read from markup (`data-toggle`,
+  `data-target`, `data-lightbox`, `data-tour-start`, `data-row-actions`, `data-scroll-progress`, …) goes through it —
+  `reveal.js` threw on every frame of its progress loop for a bad one.
+- **`uiLayer`** (`layer.js`) — open floating panels on one stack: `open(panel, { close, trigger, inside, dismiss })`,
+  `closed(panel)`. A click outside closes a layer unless it landed in a layer above it (a colour picker inside a popover
+  keeps the popover). Escape closes one layer — the topmost holding focus, or a layer opened from inside that one, else
+  the top — from a `window` listener after every document listener (a combobox list inside a popover closes first),
+  consumes the key so a `<dialog>` around it stays open, and returns focus to the trigger when it was lost or inside.
+  Dropdown, Popover, the date, time and colour pickers and the context menu use it (Popover used to close every popover
+  on one Escape); a panel the server rendered open (Popover, a floating DatePicker, a server-mode month link that swaps
+  the picker back in open) joins the stack through `uiInit`. Left on their own handling, on purpose: Menubar (hover
+  switching), Combobox (focus-out, nested lists), the command palette (a modal with its own trap), the editor's
+  popovers, the row-actions strip, the rail flyouts, Tooltip.
+- **`uiDialog`** (`dialog.js`) — Modal, Sheet and Lightbox share open (opener remembered, a pending exit cancelled),
+  close (exit animation, focus back) and `manage()` (backdrop click only when the press began on the backdrop, Escape
+  through the exit). `uiMotion.exit` now counts the animations the closing class starts on descendants and
+  pseudo-elements too (`getAnimations({ subtree: true })`, endless ones ignored): a Sheet's exit is on its panel and a
+  Lightbox's on its figure, so both had closed at once since they were written.
+- **`uiListbox`** (`listbox.js`) — the active option (`data-active`, `aria-activedescendant` on every owner, scrolled
+  clear of a sticky hints bar) and the debounced server search (`rapid.swap(action?q=…)`, `done(ok)`, `cancel(key)`) for
+  Combobox/Select/TagInput, the command palette and the time picker. Transfer keeps its own (two native selects).
+- **`uiKeys.swallowSpaceUp()`** (`keys.js`) — Firefox activates a button on Space's keyup even when the keydown was
+  prevented, so a Space that picked an option re-opened the list; the next Space keyup is cancelled.
+  **`uiPointer.pressedIn(el)`** — Safari does not focus a pressed button and its focus-out has no `relatedTarget`, so
+  "focus left the picker" is checked against where the last press landed (700 ms).
+- **`label-control.js`** — a `FormField` label naming a DatePicker or MonthPicker root (a `<div>`, unlabelable) now
+  names and focuses the control marked `[data-field-control]` (`aria-labelledby="<label> <control>"`). Not
+  `data-label-*`: that prefix is reserved for translatable text and `test-templates.ts` rejects it.
+- **`styles/mixins.css`** — imported first, unlayered, emits nothing: `@mixin focus-ring <offset>` (all 99 focus rings;
+  eight read the `--focus-ring-*` aliases, so a section's ring colour reached some controls and not others — every ring
+  reads `--ring-*` now, and the aliases are read-only), `control-frame` (14 control borders), `float-surface` (nine
+  panels; six lacked the `--shadow-inset-top` hairline that lifts a panel off a dark page), `close-button` (the 24px
+  target — the Modal's × had none). base.css adds a zero-specificity default ring,
+  `:where(a[href], button, input, select, textarea, summary, [tabindex]):where(:focus-visible)`. A custom build imports
+  `mixins.css` first, and concatenates every `shared/js` helper before any component (Lightbox, Sheet, Modal, Combobox
+  and the command palette take a helper when they load).
+
+Pinned in `sectionFiveFixes()` (`test-catalogue.ts`): `uiMotion.exit` waits only for what the closing class starts (a
+hover transition neither ends nor stands in for it), and a Sheet plays its exit; a guarded `Form` rendered with an error
+starts dirty, a `rapid:error` reply puts the mark back, a save the runtime never sent (it drops a second POST to a busy
+target; checked by `rapid:request` in the same task) keeps it, and anything that sets `data-dirty` (a Repeater row
+change) arms `beforeunload`, which is registered only while a guarded form is dirty (bfcache); autosubmit follows a date
+pick, and a time typed into a TimePicker submits once focus leaves the picker, not per keystroke; a colour picker drag
+fires `input` per move and `change` once; a Dropdown reopened by its trigger starts with a fresh search; Escape in one
+of two open popovers closes that one; a DatePicker rendered open closes on an outside click; uiKeys swallows exactly one
+keyup; autosize sizes a box that was hidden when it shows (the write deferred a frame — resizing inside its own
+ResizeObserver callback is WebKit's "loop" page error); CardFields keeps the caret by digit count; a TimePicker press
+that leaves focus nowhere keeps it open; parallax subtracts its own offset. In `test-templates.ts`: a `SplitLayout` with
+only a subheader is not `layout--no-header`. In `test-app.ts`: a click the app cancels gets no busy veil.
+
+Fixed without a dedicated assertion (each read against the code; add one when touching it): Ctrl/Cmd+K leaves an editor
+alone and refocuses an open palette; two images dropped into the editor settle on their own placeholders; a paste
+uploads its files unless it also carries formatted text (a spreadsheet's html/rtf) — a file copied in the Finder carries
+only its name as plain text and still uploads; a malformed `data-chart` logs instead of throwing; a tour whose step left
+the DOM stops; a number field the browser rejects stays a number field; a revealed password is hidden again on a real
+submit; toasts pause while hovered or focused (resume with ≥ 1.5 s) and re-read that state whenever a toast comes or
+goes (Firefox and WebKit fire no focusout when the focused toast is removed, which left later toasts paused); masks and
+OTP wait for IME composition to end; busy.js resets a region's timer and observer when it is marked again; the page-pin
+carousel fits against `svh`; the consent loaders no longer get the page's nonce; the lightbox fills the viewport by
+`inset: 0` and a sideways swipe changes the image (`touch-action: pan-y pinch-zoom`) except while the page is
+pinch-zoomed (`lightbox--zoomed`: the drag pans the photo); `Pricing` draws the selected plan without `:has()` too.
 
 ## Layouts (`layouts/`, 2026-09-15)
 

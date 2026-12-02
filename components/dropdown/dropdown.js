@@ -1,9 +1,8 @@
 /*
  * Dropdown: [data-toggle] (shared/js/toggle.js) opens the panel; this
- * closes it on outside click, on choosing an item (a link, button or
- * rAPId action inside the panel), and on Escape — scoped to the dropdown
- * that has focus, falling back to all open ones. Focus returns to the
- * trigger on Escape.
+ * closes it on choosing an item (a link, button or rAPId action inside the
+ * panel), and uiLayer (shared/js/layer.js) on an outside click or Escape —
+ * the top open panel only, focus back on the trigger.
  *
  * Inside a scroll container (a table body, a card with overflow) an
  * absolutely-positioned panel gets clipped, so the panel is switched to
@@ -128,40 +127,58 @@
     if (!touch) box.focus({ preventScroll: true });
   }
 
+  function unplace(panel) {
+    panel.classList.remove("dropdown__panel--fixed");
+    panel.style.removeProperty("left");
+    panel.style.removeProperty("top");
+    globalThis.uiFloat?.clear(panel);
+  }
+
   function close(panel, trigger) {
+    globalThis.uiLayer?.closed(panel);
     reset(panel);
     trigger?.setAttribute("aria-expanded", "false");
     panel.classList.remove("is-open");
     const hide = () => {
       panel.setAttribute("hidden", "");
-      panel.classList.remove("dropdown__panel--fixed");
-      panel.style.removeProperty("left");
-      panel.style.removeProperty("top");
-      globalThis.uiFloat?.clear(panel);
+      unplace(panel);
     };
     if (globalThis.uiMotion) globalThis.uiMotion.exit(panel, hide);
     else hide();
   }
 
   document.addEventListener("click", (event) => {
+    // Its trigger closed it (toggle.js): off the layer stack.
+    const toggler = event.target.closest?.("[data-toggle]");
+    const toggled = toggler && globalThis.uiFind(toggler.getAttribute("data-toggle"));
+    if (toggled?.classList.contains("dropdown__panel") && !toggled.classList.contains("is-open")) {
+      globalThis.uiLayer?.closed(toggled);
+    }
     openPanels().forEach((panel) => {
       const trigger = triggerFor(panel);
       if (trigger?.contains(event.target)) {
-        // toggle.js just opened it (its listener runs first) — place it.
-        if (!panel.classList.contains("dropdown__panel--fixed")) {
-          place(panel, trigger);
-          if (!panel.classList.contains("dropdown__panel--fixed")) globalThis.uiFloat?.fit(panel);
-          prepare(panel, event);
-        }
+        // toggle.js just opened it (its listener runs first) — place it
+        // afresh. A close by the trigger itself goes through toggle.js, not
+        // close() here, so what the last opening left (fixed coordinates,
+        // a typed search) is cleared now rather than trusted.
+        unplace(panel);
+        place(panel, trigger);
+        if (!panel.classList.contains("dropdown__panel--fixed")) globalThis.uiFloat?.fit(panel);
+        prepare(panel, event);
+        // An outside click or Escape closes it (uiLayer).
+        globalThis.uiLayer?.open(panel, {
+          trigger,
+          inside: [panel.closest(".dropdown")],
+          close: () => close(panel, trigger),
+        });
         return;
       }
       if (panel.contains(event.target)) {
         // A choice was made — close, unless the click was on something
         // that keeps the panel useful (a nested toggle, a form field).
         const item = event.target.closest("a[href], button, [data-action]");
-        if (!item || item.hasAttribute("data-toggle")) return;
+        if (item && !item.hasAttribute("data-toggle")) close(panel, trigger);
       }
-      close(panel, trigger);
     });
   });
 
@@ -195,20 +212,6 @@
     const next = i + (event.key === "ArrowDown" ? 1 : -1);
     if (next < 0) (box && visible(box) ? box : controls[controls.length - 1]).focus();
     else controls[next % controls.length].focus();
-  });
-
-  document.addEventListener("keydown", (event) => {
-    if (event.key !== "Escape" || event.defaultPrevented) return;
-    const own = event.target.closest?.(".dropdown");
-    const panels = own ? own.querySelectorAll(".dropdown__panel.is-open") : openPanels();
-    let closed = false;
-    panels.forEach((panel) => {
-      const trigger = triggerFor(panel);
-      close(panel, trigger);
-      trigger?.focus();
-      closed = true;
-    });
-    if (closed) event.preventDefault();
   });
 
   // Still inside its container's box (the viewport does not matter: a

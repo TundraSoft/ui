@@ -39,9 +39,7 @@
 
   // An enhanced page has no use for the native title (it would show a
   // second tooltip a beat later).
-  function initAll() {
-    document.querySelectorAll(".stat__spark-hit > title").forEach((t) => t.remove());
-  }
+  globalThis.uiInit(".stat__spark-hit > title", (t) => t.remove());
 
   document.addEventListener("mouseover", (event) => {
     const hit = event.target.closest?.(".stat__spark-hit");
@@ -56,8 +54,4 @@
     if (hit) show(hit);
     else hide();
   }, { passive: true });
-
-  if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", initAll);
-  else initAll();
-  document.addEventListener("rapid:swapped", initAll);
 })();
