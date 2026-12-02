@@ -357,8 +357,8 @@ export const COMPONENT_TREE: readonly {
         label: "Choices",
         items: ["select", "combobox", "choice", "choice-card", "switch", "segmented", "slider", "rating", "transfer"],
       },
-      { label: "Form layout", items: ["form", "form-field", "repeater"] },
       { label: "Pickers", items: ["datepicker", "monthpicker", "timepicker", "datetimepicker", "color-picker"] },
+      { label: "Form layout", items: ["form", "form-field", "repeater"] },
     ],
   },
   {
