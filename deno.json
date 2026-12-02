@@ -77,6 +77,7 @@
     "./shared/classnames": "./shared/classnames.ts",
     "./shared/compose": "./shared/compose.ts",
     "./shared/icons": "./shared/icons.ts",
+    "./shared/labels": "./shared/labels.ts",
     "./sheet": "./components/sheet/sheet.ts",
     "./sidebar": "./components/sidebar/sidebar.ts",
     "./site-footer": "./components/site-footer/site-footer.ts",
@@ -171,7 +172,7 @@
     "test:contract": "deno run -A examples/tests/test-contract.ts",
     "test:templates": "deno run -A examples/tests/test-templates.ts",
     "test:catalogue": "deno run -A examples/tests/test-catalogue.ts",
-    "docs:api": "deno doc --json components/*/*.ts layouts/*/*.ts templates/*.ts shared/attrs.ts shared/classnames.ts shared/compose.ts shared/icons.ts assets.ts version.ts > .docs-api.json",
+    "docs:api": "deno doc --json components/*/*.ts layouts/*/*.ts templates/*.ts shared/attrs.ts shared/classnames.ts shared/compose.ts shared/icons.ts shared/labels.ts assets.ts version.ts > .docs-api.json",
     "docs": "deno task docs:api && deno run -A scripts/build-docs.ts",
     "build:icons": "deno run -A scripts/build-icons.ts"
   },

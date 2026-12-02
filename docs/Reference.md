@@ -112,4 +112,5 @@ Every exported function, type and constant, one page per module. Guides: [Gettin
 - [shared-classnames](reference/package-shared-classnames.md) — `cx`
 - [shared-compose](reference/package-shared-compose.md) — `emailFrom`, `telFrom`, `urlFrom`, `dateTimeFrom`
 - [shared-icons](reference/package-shared-icons.md) — `IconSprite`, `spriteSvg`, `Icon`
+- [shared-labels](reference/package-shared-labels.md) — `resolveLabels`, `labelAttrs`, `withLabels`
 - [version](reference/package-version.md)
