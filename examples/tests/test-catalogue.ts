@@ -3517,7 +3517,7 @@ async function issueAsks(group: string): Promise<void> {
       w.sent = [];
       w.failNext = false;
       document.querySelector("#cat-ed-source-editor")!.setAttribute("data-editor-sanitize", "/clean");
-      window.fetch = (input: RequestInfo | URL, init?: RequestInit) => {
+      globalThis.fetch = (input: RequestInfo | URL, init?: RequestInit) => {
         const headers = new Headers(init?.headers);
         w.sent.push({
           url: String(input),
