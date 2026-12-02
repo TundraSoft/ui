@@ -17,7 +17,7 @@ import { Card, CardBody, CardFooter, CardHeader, CardMedia } from "../../compone
 import { Chart, chartTypes } from "../../components/chart/chart.ts";
 import { Checkbox, Choice, ChoiceGroup, Radio } from "../../components/choice/choice.ts";
 import { Accordion, Collapsible } from "../../components/collapsible/collapsible.ts";
-import { Combobox, ComboboxList } from "../../components/combobox/combobox.ts";
+import { Combobox, ComboboxList, TagInput } from "../../components/combobox/combobox.ts";
 import { ConsentBanner } from "../../components/consent/consent.ts";
 import { Command, CommandList } from "../../components/command/command.ts";
 import { CardFields } from "../../components/card-fields/card-fields.ts";
@@ -410,6 +410,20 @@ const requiredForm = (id: string, validate: boolean, fields: Html) =>
     validate,
     content: html`
       ${fields}${Button({ label: "Save", type: "submit", attrs: { id: `${id}-go` } })}
+    `,
+  });
+/** A form around token fields, with Save and Reset: plain (the browser checks) or Form({ validate }). */
+const tokenForm = (id: string, validate: boolean, fields: Html) =>
+  Form({
+    id,
+    action: "?tokens",
+    validate,
+    content: html`
+      ${fields}${FormActions({
+        content: html`${Button({ label: "Save", type: "submit", attrs: { id: `${id}-go` } })}${
+          Button({ label: "Reset", type: "reset", variant: "subtle", attrs: { id: `${id}-reset` } })
+        }`,
+      })}
     `,
   });
 const lorem = html`
@@ -1209,6 +1223,233 @@ function entries(routes: DemoRoutes, state: CatalogueState): Omit<CatalogueEntry
                 options: [{ value: "g", label: "Grace" }, { value: "gb", label: "Graham" }],
               },
             )}</div>
+          `,
+        ),
+        c(
+          "creatable — single: text that matches no option is offered as a Create row and becomes the value (#cat-cb-new)",
+          Combobox({
+            id: "cat-cb-new",
+            name: "city",
+            label: "City",
+            placeholder: "Pick a city, or type a new one",
+            creatable: true,
+            options: cityOptions.slice(0, 6),
+            hint: "Posts city=<value>, and city-new=<text> as well for one that was typed in.",
+          }),
+        ),
+        c(
+          "creatable — multi: a created value is a token; one the server rendered (Zanzibar) is shown as it was typed (#cat-cb-new-many)",
+          Combobox({
+            id: "cat-cb-new-many",
+            name: "stops",
+            label: "Stops",
+            multi: true,
+            creatable: true,
+            selected: ["accra", "Zanzibar"],
+            options: cityOptions.slice(0, 6),
+          }),
+        ),
+        c(
+          "creatable, rendered open on a search nothing matches — the Create row alone, worded by createLabel (#cat-cb-new-open)",
+          html`
+            <div class="cat-room">${Combobox({
+              id: "cat-cb-new-open",
+              name: "label",
+              label: "Label",
+              creatable: true,
+              open: true,
+              query: "Zanz",
+              createLabel: 'Add "{value}" as a new label',
+              options: cityOptions.slice(0, 6).filter((o) => matches(o.label, "Zanz")),
+            })}</div>
+          `,
+        ),
+        c(
+          'creatable + required, single and multi (openOn: "type"), in Form({ validate }) with Reset (#cat-cb-new-form)',
+          tokenForm(
+            "cat-cb-new-form",
+            true,
+            html`
+              ${Combobox({
+                id: "cat-cb-new-owner",
+                name: "owner",
+                label: "Owner",
+                creatable: true,
+                required: true,
+                selected: "accra",
+                options: cityOptions.slice(0, 6),
+              })}${Combobox({
+                id: "cat-cb-new-teams",
+                name: "teams",
+                label: "Teams",
+                multi: true,
+                creatable: true,
+                required: true,
+                requiredMessage: "Add at least one team.",
+                openOn: "type",
+                options: cityOptions.slice(0, 6),
+              })}
+            `,
+          ),
+        ),
+        c(
+          "disabled — nothing can be typed, removed or submitted (#cat-cb-new-off); error — a server-rendered message that goes when the field is edited (#cat-cb-new-err)",
+          html`
+            <div class="stack">${Combobox({
+              id: "cat-cb-new-off",
+              name: "stops",
+              label: "Stops (locked)",
+              multi: true,
+              creatable: true,
+              disabled: true,
+              selected: ["accra", "Zanzibar"],
+              options: cityOptions.slice(0, 6),
+            })}${Combobox({
+              id: "cat-cb-new-err",
+              name: "city",
+              label: "City",
+              creatable: true,
+              selected: "Atlantis",
+              error: "We do not deliver to Atlantis.",
+              hint: "Pick a city, or type a new one.",
+              options: cityOptions.slice(0, 6),
+            })}</div>
+          `,
+        ),
+        c(
+          "ComboboxList({ create }) fragment — the route found no option for the text and offers to create it",
+          html`
+            <div class="cat-listbox" role="listbox" aria-label="Create fragment sample">${ComboboxList(
+              {
+                id: "cat-cb-6",
+                query: "Zanz",
+                options: [],
+                create: "Zanz",
+              },
+            )}</div>
+          `,
+        ),
+        c(
+          "TagInput — Enter, a comma or a pasted list makes tokens; Backspace in the empty box selects the last one, then removes it (#cat-tags)",
+          TagInput({
+            id: "cat-tags",
+            name: "tags",
+            label: "Tags",
+            value: ["design", "ops"],
+            placeholder: "Add a tag…",
+            hint: "Press Enter or type a comma. Paste a list to add several.",
+          }),
+        ),
+        c(
+          "TagInput — required, max: 4, maxLength: 12, pattern — in Form({ validate }) (#cat-tags-form) and in a plain form (#cat-tags-plain); a refused tag stays in the box with the reason",
+          html`
+            <div class="stack">${tokenForm(
+              "cat-tags-form",
+              true,
+              TagInput({
+                id: "cat-tags-rules",
+                name: "labels",
+                label: "Labels",
+                value: ["bug"],
+                required: true,
+                max: 4,
+                maxLength: 12,
+                pattern: "[a-z0-9-]+",
+                hint: "Lowercase letters, digits and dashes; four at most.",
+              }),
+            )}${tokenForm(
+              "cat-tags-plain",
+              false,
+              TagInput({
+                id: "cat-tags-plain-rules",
+                name: "labels",
+                label: "Labels (plain form)",
+                required: true,
+                pattern: "[a-z0-9-]+",
+              }),
+            )}</div>
+          `,
+        ),
+        c(
+          "TagInput — suggestions: a creatable multi Combobox; the list opens as you type and ends with a row that adds the text (#cat-tags-suggest)",
+          html`
+            <div class="cat-room">${TagInput({
+              id: "cat-tags-suggest",
+              name: "skills",
+              label: "Skills",
+              value: ["TypeScript"],
+              suggestions: ["TypeScript", "Deno", "PostCSS", "Puppeteer", "Accessibility", "Design systems"],
+            })}</div>
+          `,
+        ),
+        c(
+          'TagInput — separators: [";", " "], suggestions that open on focus, addOnBlur: false, no visible label (ariaLabel), labels reworded (#cat-tags-sep)',
+          html`
+            <div class="cat-room">${TagInput({
+              id: "cat-tags-sep",
+              name: "to",
+              ariaLabel: "Recipients",
+              placeholder: "name@example.com",
+              value: ["ada@acme.io"],
+              separators: [";", " "],
+              addOnBlur: false,
+              openOn: "focus",
+              suggestions: ["ada@acme.io", "grace@acme.io", "alan@acme.io"],
+              labels: {
+                remove: "Drop {label}",
+                added: "{label} is in.",
+                removed: "{label} is out.",
+                selected: "{count} recipients: {list}.",
+                create: 'Send to "{value}"',
+              },
+            })}</div>
+          `,
+        ),
+        c(
+          "TagInput — disabled (#cat-tags-off); a server-rendered error on the list it was sent (#cat-tags-err)",
+          html`
+            <div class="stack">${TagInput({
+              id: "cat-tags-off",
+              name: "tags",
+              label: "Tags (locked)",
+              value: ["archived", "2024"],
+              disabled: true,
+            })}${TagInput({
+              id: "cat-tags-err",
+              name: "tags",
+              label: "Tags",
+              value: ["ok", "Not Valid!"],
+              error: "“Not Valid!” is not a valid tag.",
+              hint: "Lowercase letters, digits and dashes.",
+            })}</div>
+          `,
+        ),
+        c(
+          "TagInput — right to left (#cat-tags-rtl)",
+          html`
+            <div dir="rtl">${TagInput({
+              id: "cat-tags-rtl",
+              name: "tags",
+              label: "Tags, right to left",
+              value: ["design", "ops", "urgent"],
+              placeholder: "Add a tag…",
+            })}</div>
+          `,
+        ),
+        c(
+          "TagInput — tokens wrap in a narrow column, and one with no place to break still stays inside the field (#cat-tags-narrow)",
+          html`
+            <div class="cat-narrow">${TagInput({
+              id: "cat-tags-narrow",
+              name: "tags",
+              label: "Narrow",
+              value: [
+                "internationalisation_localisation_accessibility_performance",
+                "short",
+                "medium-length",
+                "another",
+              ],
+            })}</div>
           `,
         ),
       ],

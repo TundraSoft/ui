@@ -59,7 +59,8 @@ export const COMPONENTS: Record<string, ComponentInfo> = {
   combobox: {
     label: "Combobox",
     icon: "search",
-    blurb: "Type-ahead single or multiple choice, filtered in the page or by the server.",
+    blurb:
+      "Type-ahead single or multiple choice, filtered in the page or by the server — creatable, and as a free-text tag field (TagInput).",
   },
   choice: {
     label: "Checkbox & radio",

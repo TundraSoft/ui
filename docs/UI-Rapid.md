@@ -229,6 +229,16 @@ const body = ((await ctx.payload) ?? {}) as Record<string, unknown>;
 const email = emailFrom(body, "email"); // "ada@acme.io", or undefined when the local part is empty
 ```
 
+Token fields post lists, and the same module reads them:
+
+```ts
+import { picksFrom, tagsFrom } from "@tundralibs/ui/shared/compose";
+const tags = tagsFrom(body, "tags"); // ["design", "ops"] — from one field per token, or one "design, ops" field (no script)
+const { picked, created } = picksFrom(body, "stops"); // option values, and text typed into a creatable Combobox
+```
+
+`created` is a request, not a fact: match each text against your labels (ignoring case) and create only what is new.
+
 `Input({ validateAction: "/fragments/check-handle" })` is the async check: the validator POSTs `handle=<value>`
 (urlencoded, with the CSRF header the runtime uses) on blur once the native rules pass; answer with the message as plain
 text, or an empty body when fine — the example app's route is three lines.

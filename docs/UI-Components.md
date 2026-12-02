@@ -59,8 +59,9 @@ Select({ name: "market", options: [{ value: "de", label: "Germany", lead: flag("
 
 The composite fields (email domains, tel countries, url scheme) submit two parts each; a handler joins them with
 `emailFrom` / `telFrom` / `urlFrom` from `@tundralibs/ui/shared/compose`, which also pass a whole value through
-untouched. `validateAction` posts `<name>=<value>` once the native rules pass and shows a non-empty text reply as the
-field's error, pinned until the value changes.
+untouched (the same module reads a `TagInput` with `tagsFrom` and a creatable `Combobox` with `picksFrom`).
+`validateAction` posts `<name>=<value>` once the native rules pass and shows a non-empty text reply as the field's
+error, pinned until the value changes.
 
 `FloatingInput({ id, name, label })` is the floating-label variant. `InputIcon({ icon, control, end? })` puts an icon in
 the field; `InputGroup({ start, end, control })` adds prefix/suffix addons — text, or a `Select` (give the inner control
@@ -153,6 +154,83 @@ raw id.
 
 A combobox with no visible `label` — a filter in a toolbar — takes `ariaLabel` ("Organisation"), or `labelledBy` with
 the id of a caption already on the page; either names the input and its list. With a `label`, the label names both.
+
+`disabled` locks the field (nothing typed, picked, removed or submitted); `error` renders a message in the slot
+`Form({ validate })` reports into (`invalid` alone only marks the field), and `attrs` reach the root. With `multi`, the
+arrow keys walk from the start of the text box onto the tokens, Backspace or Delete on a token removes it, the input is
+described by what is picked and every change is announced politely (`labels` rewords it) and fires `combobox:change`
+(`detail.values`). A form reset puts back the picks the page was rendered with.
+
+**Creating a value** — `creatable: true`:
+
+```ts
+Combobox({ id: "client", name: "client", label: "Client", creatable: true, options: clients });
+Combobox({
+  id: "stops",
+  name: "stops",
+  multi: true,
+  creatable: true,
+  options: cities,
+  selected: ["accra", "Zanzibar"],
+});
+```
+
+Text that is no option's label and not already picked (compared trimmed, ignoring case) ends the list with a **Create
+"…"** row (`createLabel`, with `{value}`). It is an option like the others — the arrows reach it, Enter or a click takes
+it, and it is highlighted by itself when nothing else matches. Single: the text becomes the value. `multi`: it becomes a
+token. `combobox:create` fires on the root (`detail.value` is the text) so the page can persist it. It keeps to
+`required` (typed text is still not a value until the row is taken), `disabled`, `hideSelected` and `openOn: "type"`.
+
+What the server receives: **`<name>` carries every pick, and `<name>-new` repeats the ones that were typed in** — so a
+handler whose options are plain words can read `<name>` alone, and one whose options are ids reads `<name>-new` first.
+`picksFrom(body, "stops")` from `@tundralibs/ui/shared/compose` returns `{ picked, created }` either way. Without the
+script nothing can be picked from a list, so the text box itself posts as `<name>-new` and the hidden value stays out:
+look the text up among your labels before creating anything — a handler must do that anyway, because two people can
+create the same thing at once. A value passed in `selected` that no option holds is rendered as a created one.
+
+With `action` the route knows whether the text exists, the page does not: return
+`ComboboxList({ id, options, query, create: exists ? undefined : query })` and the row comes with the fragment (tokens
+on the page survive the swap, and a row for text that is a token already is not shown).
+
+#### TagInput
+
+```ts
+import { TagInput } from "@tundralibs/ui/combobox";
+
+TagInput({ id: "tags", name: "tags", label: "Tags", value: ["design", "ops"] });
+TagInput({
+  id: "labels",
+  name: "labels",
+  label: "Labels",
+  required: true,
+  max: 5,
+  maxLength: 24,
+  pattern: "[a-z0-9-]+",
+  suggestions: ["bug", "feature", "docs"],
+});
+```
+
+A free-text token field. A token is made by Enter, by a separator as it is typed (`separators`, default `[","]`), by a
+pasted list (split on the separators, line breaks and tabs, trimmed, de-duplicated), when focus leaves the field
+(`addOnBlur: false` turns that off) and when the form is submitted — never while an IME is composing. Backspace in the
+empty box selects the last token (focus moves to its button) and a second one removes it; the arrow keys walk the
+tokens; every token has a remove button. A duplicate, however it is cased, is dropped and its token outlined.
+
+`max` tokens, `maxLength` per token and `pattern` per token (written like the `pattern` attribute) are enforced as you
+go: a token that breaks one is **refused, not dropped** — it stays in the box and its message becomes the field's
+validity, shown inline by `Form({ validate: true })` and by the browser in a plain form, and the form will not submit
+until it is fixed. `required` asks for at least one token. `labels` replaces any built-in text, the messages included
+(`{value}`, `{max}`). The server must apply the same rules.
+
+Progressive: the markup is **one text box named `name` holding the separated list** (`value` joined), which is exactly
+what a page without the script posts; the script turns the list into tokens, each a hidden input of the same name.
+`tagsFrom(body, "tags")` from `@tundralibs/ui/shared/compose` returns the tags from either shape (pass the same
+`separators` if you changed them).
+
+`suggestions` makes it a creatable multi Combobox: a list that opens as you type (`openOn`, `minChars`), leaves out what
+is already added and ends with a row that adds the text as typed (`labels.create`). `action` has the server search
+instead, answering with `ComboboxList({ id, options, query, create })` where an option's value and label are both the
+tag. Events are the Combobox's: `combobox:create` for a tag typed in, `combobox:change` for any change.
 
 ### [DatePicker](./reference/components-datepicker.md)
 
