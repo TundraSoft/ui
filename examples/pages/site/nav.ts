@@ -46,6 +46,16 @@ export const COMPONENTS: Record<string, ComponentInfo> = {
     icon: "upload",
     blurb: "File upload over a native input, with per-file progress, done and error rows.",
   },
+  "file-input": {
+    label: "File input",
+    icon: "file",
+    blurb: "A one-line file field over a native input: file names, a clear button, an image or avatar preview.",
+  },
+  repeater: {
+    label: "Repeater",
+    icon: "list",
+    blurb: "Rows of fields a person can add, remove and reorder, by the server without script and in the page with it.",
+  },
   editor: {
     label: "Editor",
     icon: "heading",
@@ -64,7 +74,12 @@ export const COMPONENTS: Record<string, ComponentInfo> = {
   choice: {
     label: "Checkbox & radio",
     icon: "check",
-    blurb: "Checkboxes, radios and groups of them, inline or stacked.",
+    blurb: "Checkboxes, radios and groups of them, with hints, errors, an indeterminate state and select-all.",
+  },
+  "choice-card": {
+    label: "Choice card",
+    icon: "listChecks",
+    blurb: "Radios and checkboxes drawn as cards, alone or as a fieldset with columns, a hint and an error.",
   },
   switch: {
     label: "Switch",
@@ -292,13 +307,16 @@ export const COMPONENT_TREE: readonly {
     icon: "edit",
     blurb: "Fields, choices, pickers and the form around them.",
     sections: [
-      { label: "Fields", items: ["input", "textarea", "number-input", "otp", "card-fields", "dropzone", "editor"] },
+      {
+        label: "Fields",
+        items: ["input", "textarea", "number-input", "otp", "card-fields", "file-input", "dropzone", "editor"],
+      },
       {
         label: "Choices",
-        items: ["select", "combobox", "choice", "switch", "segmented", "slider", "rating", "transfer"],
+        items: ["select", "combobox", "choice", "choice-card", "switch", "segmented", "slider", "rating", "transfer"],
       },
       { label: "Pickers", items: ["datepicker", "timepicker", "datetimepicker", "color-picker"] },
-      { label: "Form layout", items: ["form", "form-field"] },
+      { label: "Form layout", items: ["form", "form-field", "repeater"] },
     ],
   },
   {

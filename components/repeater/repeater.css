@@ -1,0 +1,98 @@
+/*
+ * Repeater: rows of fields with their Remove (and move) buttons, and an
+ * Add button under them. On a phone a row is a small card with its
+ * buttons on a line of their own; from 576px the buttons sit at the row's
+ * end, level with the last line of fields.
+ */
+.repeater {
+  --repeater-gap: var(--space-3);
+
+  position: relative; /* holds the visually hidden default button and status */
+  display: block;
+  min-width: 0;
+}
+
+.repeater__label {
+  margin-block-end: var(--space-2);
+  font-size: var(--font-size-sm);
+  font-weight: var(--font-weight-medium);
+  color: var(--color-text);
+}
+
+.repeater__row {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  min-width: 0;
+  margin-block-end: var(--repeater-gap);
+  padding: var(--space-3);
+  border: var(--border-width) solid var(--color-border);
+  border-radius: var(--radius-md);
+  background: var(--color-surface);
+}
+
+.repeater__fields {
+  flex: 1 1 auto;
+  min-width: 0;
+}
+
+.repeater__actions {
+  display: flex;
+  flex: 0 0 auto;
+  align-items: center;
+  justify-content: flex-end;
+  gap: var(--space-1);
+}
+
+@media screen and (min-width: 576px) {
+  .repeater__row {
+    flex-direction: row;
+    align-items: flex-end;
+    padding: 0;
+    border: none;
+    border-radius: 0;
+    background: none;
+  }
+
+  /* As tall as a control, so an icon button lines up with the field beside it. */
+  .repeater__actions {
+    min-height: var(--control-height-md);
+  }
+}
+
+/* Unavailable (aria-disabled, so it can still be focused and its reason
+   read): the icon dims; a ghost button gains no ground of its own. */
+.repeater__button[aria-disabled="true"] {
+  background: transparent;
+  color: var(--color-disabled-text);
+  opacity: 0.6;
+}
+
+/* A row the script just added, and one on its way out (uiMotion.exit). */
+.repeater__row[data-repeater-new] {
+  animation: ui-rise-in var(--duration-enter) var(--ease-out);
+}
+
+.repeater__row.is-closing {
+  animation: ui-fade-out var(--duration-exit) var(--ease-in) forwards;
+  pointer-events: none;
+}
+
+@media (forced-colors: active) {
+  .repeater__button[aria-disabled="true"] {
+    color: GrayText;
+    opacity: 1;
+  }
+}
+
+.repeater__foot {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2) var(--space-3);
+}
+
+.repeater__note {
+  font-size: var(--font-size-xs);
+  color: var(--color-text-muted);
+}

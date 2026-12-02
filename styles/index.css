@@ -106,3 +106,8 @@
 @import "../components/fab/fab.css" layer(components);
 @import "../components/code/code.css" layer(components);
 @import "../components/diff/diff.css" layer(components);
+
+/* Forms additions: a row list, a one-line file field, choice cards */
+@import "../components/repeater/repeater.css" layer(components);
+@import "../components/file-input/file-input.css" layer(components);
+@import "../components/choice-card/choice-card.css" layer(components);

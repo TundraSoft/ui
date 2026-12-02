@@ -101,6 +101,9 @@ import { usage as tourUsage } from "./usage/tour.ts";
 import { usage as fabUsage } from "./usage/fab.ts";
 import { usage as codeUsage } from "./usage/code.ts";
 import { usage as diffUsage } from "./usage/diff.ts";
+import { usage as repeaterUsage } from "./usage/repeater.ts";
+import { usage as fileInputUsage } from "./usage/file-input.ts";
+import { usage as choiceCardUsage } from "./usage/choice-card.ts";
 
 export type UsageExample = {
   title: string;
@@ -149,6 +152,9 @@ const splitUsage: Record<string, UsageExample[]>[] = [
   fabUsage,
   codeUsage,
   diffUsage,
+  repeaterUsage,
+  fileInputUsage,
+  choiceCardUsage,
 ];
 
 type Invoice = { id: string; client: string; total: string };
@@ -313,6 +319,34 @@ const ownUsage: Record<string, UsageExample[]> = {
           items: [
             Radio({ name: "plan", value: "monthly", label: "Monthly", checked: true }),
             Radio({ name: "plan", value: "yearly", label: "Yearly — two months free" }),
+          ],
+        }),
+    },
+    {
+      title: "A hint, and the error a failed submit brings back",
+      note:
+        "`hint` and `error` sit under the label and describe the input (`aria-describedby`); they need the `id`. `error` also marks it `aria-invalid`.",
+      render: () =>
+        Checkbox({
+          id: "terms",
+          name: "terms",
+          value: "yes",
+          label: "I accept the terms",
+          hint: "You can read them first.",
+          error: "Accept the terms to continue.",
+          required: true,
+        }),
+    },
+    {
+      title: "Select all",
+      note:
+        "`selectAll` names the boxes this one stands for. choice.js checks or clears them with it and shows it checked, unchecked or indeterminate as they change; without the script it is a plain checkbox, so do not rely on it server-side.",
+      render: () =>
+        ChoiceGroup({
+          items: [
+            Checkbox({ id: "notify-all", label: "All channels", selectAll: "notify" }),
+            Checkbox({ name: "notify", value: "email", label: "Email", checked: true }),
+            Checkbox({ name: "notify", value: "sms", label: "SMS" }),
           ],
         }),
     },

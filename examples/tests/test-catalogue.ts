@@ -17,10 +17,11 @@
  *    (actions); and the theme switcher — each theme's computed body
  *    background, light and dark, through the site header's theme switch.
  */
-import { ensureDir, readDir, readTextFile, realPath, writeTextFile } from "@tundralibs/compat/file";
+import { ensureDir, readDir, readTextFile, realPath, writeFile, writeTextFile } from "@tundralibs/compat/file";
 import { exit, getEnv } from "@tundralibs/compat/runtime";
 import type { Page } from "puppeteer-core";
 import { catalogue, catalogueGroups } from "../shared/catalogue.ts";
+import { applyRowOp, rowOpFrom, rowsFrom } from "../../shared/compose.ts";
 import { iconNames } from "../../shared/icons.ts";
 import { closeIsolated, isBlockedRequest, isNetworkNoise, isolatedPage, launch, pool } from "./browser.ts";
 
@@ -3272,6 +3273,875 @@ async function consoleGaps(page: Page, group: string): Promise<void> {
   }
 }
 
+/**
+ * The forms batch: Repeater, FileInput, ChoiceCard and Choice's hint /
+ * error / indeterminate / select-all. Each on its own page, with script
+ * and without, at 1280 and 375, and inside `Form({ validate })`.
+ */
+async function formsBatch(group: string): Promise<void> {
+  if (group !== "forms") return;
+  const open = async (name: string, width = 1280, js = true) => {
+    const p = await browser.newPage();
+    await p.setJavaScriptEnabled(js);
+    await p.emulateMediaFeatures([{ name: "prefers-color-scheme", value: "light" }]);
+    await p.setViewport({ width, height: 900 });
+    p.on("pageerror", (e) => fail(`${fileOf(name)} (forms batch): pageerror: ${e}`));
+    p.on("console", (m) => {
+      if (m.type() === "error" && !isNetworkNoise(m)) fail(`${fileOf(name)} (forms batch): console: ${m.text()}`);
+    });
+    await p.goto(`file://${root}/${fileOf(name)}`, { waitUntil: "networkidle0", timeout: 30000 });
+    return p;
+  };
+  const show = (p: Page, selector: string) =>
+    p.$eval(selector, (el) => el.scrollIntoView({ block: "center", behavior: "instant" }));
+  const overflow = (p: Page) => p.evaluate(() => document.documentElement.scrollWidth - innerWidth);
+  const json = JSON.stringify;
+  // A step that cannot run (a row that never appeared, a button that never
+  // showed) is reported like any failed check, and the other sections go on.
+  const section = async (name: string, run: () => Promise<void>) => {
+    try {
+      await run();
+    } catch (error) {
+      fail(`${name}: the forms batch could not finish: ${error instanceof Error ? error.message : error}`);
+    }
+  };
+
+  /* ---------------------------------------------- the handler's helpers */
+  {
+    // What a no-script post looks like to a handler, and what it renders next.
+    const body = {
+      "lines-count": "3",
+      "lines-0-desc": "Design",
+      "lines-0-qty": "2",
+      "lines-2-desc": "Print",
+      "lines-op": "remove:1",
+      "lines-9-desc": "past the count",
+      "lines-x-desc": "not a row",
+      lines: ["a", "b"],
+      "phones-0": "111",
+      "phones-4": "222",
+    };
+    const rows = rowsFrom(body, "lines");
+    check(
+      json(rows) === json([{ desc: "Design", qty: "2" }, {}, { desc: "Print" }]),
+      `repeater: rowsFrom does not read flat indexed names (${json(rows)})`,
+    );
+    check(
+      json(rowsFrom(body, "phones")) === json([{ value: "111" }, { value: "222" }]),
+      `repeater: rowsFrom without a count does not close the rows up (${json(rowsFrom(body, "phones"))})`,
+    );
+    check(
+      rowsFrom({ "lines-count": "999999999" }, "lines", { max: 5 }).length === 5,
+      "repeater: rowsFrom trusts a posted count past its max",
+    );
+    const op = rowOpFrom(body, "lines");
+    check(json(op) === json({ type: "remove", index: 1 }), `repeater: rowOpFrom (${json(op)})`);
+    check(rowOpFrom({ "lines-op": "drop:1" }, "lines") === undefined, "repeater: rowOpFrom accepts an unknown op");
+    const blank = {};
+    check(
+      json(applyRowOp(rows, op, { blank })) === json([{ desc: "Design", qty: "2" }, { desc: "Print" }]),
+      "repeater: applyRowOp remove",
+    );
+    check(applyRowOp(rows, { type: "add" }, { blank, max: 3 }).length === 3, "repeater: applyRowOp add ignores max");
+    check(
+      applyRowOp([blank], { type: "remove", index: 0 }, { blank, min: 1 }).length === 1,
+      "repeater: applyRowOp remove ignores min",
+    );
+    check(
+      json(applyRowOp(["a", "b", "c"], { type: "up", index: 2 }, { blank: "" })) === json(["a", "c", "b"]) &&
+        json(applyRowOp(["a", "b", "c"], { type: "down", index: 0 }, { blank: "" })) === json(["b", "a", "c"]) &&
+        json(applyRowOp(["a", "b"], { type: "up", index: 0 }, { blank: "" })) === json(["a", "b"]),
+      "repeater: applyRowOp up / down",
+    );
+  }
+
+  /* ------------------------------------------------------------ Repeater */
+  await section("repeater", async () => {
+    const p = await open("repeater");
+    await p.evaluate(() => {
+      // deno-lint-ignore no-explicit-any
+      const w = globalThis as any;
+      w.__rp = [];
+      document.addEventListener("repeater:change", (e) => {
+        const d = (e as CustomEvent).detail;
+        w.__rp.push(`${d.type}:${d.index}:${d.count}`);
+      });
+    });
+    const state = (id: string) =>
+      p.$eval(`#${id}`, (root) => {
+        const rows = [...root.querySelectorAll<HTMLElement>(":scope > [data-repeater-rows] > [data-repeater-row]")];
+        const add = root.querySelector<HTMLElement>("[data-repeater-add]")!;
+        const note = root.querySelector<HTMLElement>('[data-repeater-note="max"]');
+        const active = document.activeElement as HTMLElement | null;
+        return {
+          count: (root.querySelector("[data-repeater-count]") as HTMLInputElement).value,
+          indices: rows.map((r) => r.getAttribute("data-repeater-index")).join(","),
+          labels: rows.map((r) => r.getAttribute("aria-label")).join("|"),
+          names: rows.map((r) =>
+            [...r.querySelectorAll<HTMLInputElement>("input[name], select[name]")].map((f) => f.name).join("+")
+          ).join("|"),
+          values: rows.map((r) => r.querySelector<HTMLInputElement>("input:not([type=hidden])")?.value ?? "").join("|"),
+          // Every label still points at a field of its own row.
+          wired: rows.every((r) =>
+            [...r.querySelectorAll("label[for]")].every((l) =>
+              r.querySelector(`#${CSS.escape(l.getAttribute("for")!)}`)
+            )
+          ),
+          removeValues: rows.map((r) => r.querySelector<HTMLButtonElement>("[data-repeater-remove]")!.value).join(","),
+          removeLabels: rows.map((r) => r.querySelector("[data-repeater-remove]")!.getAttribute("aria-label")).join(
+            "|",
+          ),
+          removeOff: rows.map((r) => r.querySelector("[data-repeater-remove]")!.getAttribute("aria-disabled") ?? "")
+            .join(","),
+          numbers: rows.map((r) => r.querySelector("[data-repeater-number]")?.textContent ?? "").join(","),
+          addOff: add.getAttribute("aria-disabled"),
+          addWhy: add.getAttribute("aria-describedby"),
+          noteShown: note ? !note.hidden && note.getBoundingClientRect().height > 0 : false,
+          focus: active?.id || active?.getAttribute("aria-label") || active?.textContent?.trim() || "",
+          status: root.querySelector("[data-repeater-status]")!.textContent,
+          // deno-lint-ignore no-explicit-any
+          events: ((globalThis as any).__rp as string[]).join(" "),
+        };
+      });
+    const url = p.url();
+
+    // Add: a clone of the template row, numbered, focused; nothing is posted.
+    await show(p, "#cat-rp-lines");
+    await p.click("#cat-rp-lines [data-repeater-add]");
+    await pause();
+    let s = await state("cat-rp-lines");
+    check(
+      s.count === "3" && s.indices === "0,1,2" && s.labels === "Line 1|Line 2|Line 3" &&
+        s.names.endsWith("lines-2-desc+lines-2-qty+lines-2-price") && s.wired &&
+        s.removeValues === "remove:0,remove:1,remove:2" &&
+        s.focus === "lines-2-desc" && s.events === "add:2:3" && p.url() === url,
+      `repeater: Add does not clone, number and focus a row (${json(s)})`,
+    );
+    // max: the button stays focusable, says it is unavailable and why.
+    await p.click("#cat-rp-lines [data-repeater-add]");
+    await pause();
+    await p.click("#cat-rp-lines [data-repeater-add]");
+    await pause();
+    s = await state("cat-rp-lines");
+    const maxNote = await p.$eval("#cat-rp-lines-max", (el) => el.textContent!.trim());
+    check(
+      s.count === "4" && s.addOff === "true" && s.addWhy === "cat-rp-lines-max" && s.noteShown &&
+        maxNote === "An invoice holds 4 lines at most." &&
+        (await p.$eval(
+          "#cat-rp-lines [data-repeater-add]",
+          (el) => !(el as HTMLButtonElement).disabled && (el as HTMLButtonElement).tabIndex === 0,
+        )),
+      `repeater: Add at max is not aria-disabled with its reason (${json(s)}, ${maxNote})`,
+    );
+
+    // Remove: the row leaves, the rest close up, focus lands in the next row.
+    await p.type("#lines-2-desc", "Third");
+    await p.type("#lines-3-desc", "Fourth");
+    await p.click('#cat-rp-lines [data-repeater-row][data-repeater-index="1"] [data-repeater-remove]');
+    await pause(400);
+    s = await state("cat-rp-lines");
+    check(
+      s.count === "3" && s.indices === "0,1,2" && s.values === "Design sprint|Third|Fourth" &&
+        s.names ===
+          "lines-0-desc+lines-0-qty+lines-0-price|lines-1-desc+lines-1-qty+lines-1-price|lines-2-desc+lines-2-qty+lines-2-price" &&
+        s.wired && s.removeLabels === "Remove line 1|Remove line 2|Remove line 3" && s.focus === "lines-1-desc" &&
+        s.status === "Line 2 removed" && s.addOff === null && !s.noteShown && s.events.endsWith("remove:1:3"),
+      `repeater: Remove does not renumber, refocus and announce (${json(s)})`,
+    );
+    // The last row's Remove sends focus to Add.
+    await p.click('#cat-rp-lines [data-repeater-row][data-repeater-index="2"] [data-repeater-remove]');
+    await pause(400);
+    s = await state("cat-rp-lines");
+    check(s.count === "2" && s.focus === "Add line", `repeater: removing the last row does not focus Add (${json(s)})`);
+    // min: Remove turns unavailable, with the reason, and does nothing.
+    await p.click('#cat-rp-lines [data-repeater-row][data-repeater-index="1"] [data-repeater-remove]');
+    await pause(400);
+    const lastRemove = '#cat-rp-lines [data-repeater-row][data-repeater-index="0"] [data-repeater-remove]';
+    const minWhy = await p.$eval(lastRemove, (el) => {
+      const why = document.getElementById(el.getAttribute("aria-describedby") ?? "");
+      return `${el.getAttribute("aria-disabled")}|${why?.textContent?.trim()}`;
+    });
+    await p.click(lastRemove);
+    await pause(400);
+    s = await state("cat-rp-lines");
+    check(
+      s.count === "1" && s.removeOff === "true" && minWhy === "true|An invoice needs at least 1 line.",
+      `repeater: Remove at min is not held with its reason (${json(s)}, ${minWhy})`,
+    );
+
+    // Reorder: the rows swap, the indices follow the new order, the pressed button keeps focus.
+    await show(p, "#cat-rp-steps");
+    await p.focus('#cat-rp-steps [data-repeater-row][data-repeater-index="1"] [data-repeater-up]');
+    await p.keyboard.press("Enter");
+    await pause();
+    s = await state("cat-rp-steps");
+    const upOff = await p.$eval(
+      "#cat-rp-steps",
+      (root) =>
+        [...root.querySelectorAll("[data-repeater-up], [data-repeater-down]")].map((b) =>
+          b.getAttribute("aria-disabled") ?? "-"
+        ).join(","),
+    );
+    check(
+      s.values === "Review|Draft|Publish" && s.names === "steps-0|steps-1|steps-2" && s.numbers === "1,2,3" &&
+        s.wired &&
+        s.focus === "Move step 1 up" && upOff === "true,-,-,-,-,true" &&
+        s.status === "Step 2 moved to position 1" && s.events.endsWith("move:0:3"),
+      `repeater: move up does not swap, renumber and keep focus (${json(s)}, ${upOff})`,
+    );
+    await p.click('#cat-rp-steps [data-repeater-row][data-repeater-index="0"] [data-repeater-down]');
+    await pause();
+    s = await state("cat-rp-steps");
+    check(s.values === "Draft|Review|Publish", `repeater: move down does not swap back (${json(s)})`);
+
+    // A delegated component in a cloned row works: the Select's ids were rewritten with the row's.
+    await show(p, "#cat-rp-invites");
+    await p.click("#cat-rp-invites [data-repeater-add]");
+    await pause();
+    await p.click("#invites-0-role");
+    await pause();
+    await p.click('#invites-0-role-list [role="option"][data-value="admin"]');
+    await pause();
+    const picked = await p.evaluate(() => ({
+      native: (document.getElementById("invites-0-role-native") as HTMLSelectElement | null)?.value,
+      name: (document.getElementById("invites-0-role-native") as HTMLSelectElement | null)?.name,
+      shown: document.querySelector("#invites-0-role [data-select-text]")?.textContent?.trim(),
+      leftover: document.querySelector("#cat-rp-invites [data-repeater-rows]")!.innerHTML.includes("__i__"),
+    }));
+    check(
+      picked.native === "admin" && picked.name === "invites-0-role" && picked.shown === "Admin" && !picked.leftover,
+      `repeater: a Select in a cloned row does not work (${json(picked)})`,
+    );
+
+    // In a validated form: Add posts nothing and validates nothing; a row's fields are checked on submit.
+    await show(p, "#cat-rp-form");
+    await p.click("#cat-rp-items [data-repeater-add]");
+    await pause();
+    const quiet = await p.$$eval("#cat-rp-form .form-field__error", (els) => els.length);
+    // From the keyboard: the new row's field has focus, and its blur message
+    // would move the button between a pointer's press and release.
+    await p.focus('#cat-rp-form button[type="submit"]:not([name]):not([tabindex])');
+    await p.keyboard.press("Enter");
+    await pause();
+    const invalid = await p.evaluate(() => {
+      const field = (id: string) => {
+        const el = document.getElementById(id) as HTMLInputElement;
+        const error = document.getElementById(`${id}-error`);
+        return `${el.getAttribute("aria-invalid")}:${error?.textContent}:${el.getAttribute("aria-describedby")}`;
+      };
+      return { first: field("items-0-name"), second: field("items-1-name"), focus: document.activeElement?.id };
+    });
+    check(
+      quiet === 0 && p.url() === url && invalid.focus === "items-0-name" &&
+        invalid.first === "true:Name the item.:items-0-name-error" &&
+        invalid.second === "true:Name the item.:items-1-name-error",
+      `repeater: rows in a validated form are not checked like fields (${json({ quiet, ...invalid })})`,
+    );
+    // Removing a row carries the next row's state with it: value, error slot and wiring renumbered together.
+    await p.type("#items-1-name", "Tent");
+    await p.click('#cat-rp-items [data-repeater-row][data-repeater-index="0"] [data-repeater-remove]');
+    await pause(400);
+    const carried = await p.evaluate(() => {
+      const el = document.getElementById("items-0-name") as HTMLInputElement;
+      return {
+        value: el.value,
+        invalid: el.getAttribute("aria-invalid"),
+        rows: document.querySelectorAll("#cat-rp-items [data-repeater-rows] > [data-repeater-row]").length,
+        strays: document.querySelectorAll('#cat-rp-items [id^="items-1-"]').length,
+      };
+    });
+    check(
+      carried.value === "Tent" && carried.invalid === null && carried.rows === 1 && carried.strays === 0,
+      `repeater: a removal in a validated form leaves stale ids or state (${json(carried)})`,
+    );
+    // Enter in a row's field submits the form itself: not Add, not a row's Remove.
+    await p.focus("#items-0-name");
+    await Promise.all([p.waitForNavigation({ waitUntil: "load" }), p.keyboard.press("Enter")]);
+    const sent = new URL(p.url()).searchParams;
+    check(
+      sent.get("items-count") === "1" && sent.get("items-0-name") === "Tent" && !sent.has("items-op"),
+      `repeater: Enter in a row does not submit the form as a whole (${p.url()})`,
+    );
+    await p.close();
+
+    // Without script: the buttons are real submits that carry the op, past the browser's own validation.
+    const n = await open("repeater", 1280, false);
+    await show(n, "#cat-rp-form");
+    await Promise.all([n.waitForNavigation({ waitUntil: "load" }), n.click("#cat-rp-items [data-repeater-add]")]);
+    const posted = Object.fromEntries(new URL(n.url()).searchParams);
+    const next = applyRowOp(rowsFrom(posted, "items"), rowOpFrom(posted, "items"), { blank: {}, max: 5 });
+    check(
+      posted["items-op"] === "add" && posted["items-count"] === "1" && posted["items-0-qty"] === "1" &&
+        json(next) === json([{ name: "", qty: "1" }, {}]),
+      `repeater: without script Add does not post the rows and the op (${n.url()})`,
+    );
+    await show(n, "#cat-rp-steps");
+    const plain = await n.$eval("#cat-rp-steps", (root) => {
+      const buttons = [...root.querySelectorAll<HTMLButtonElement>("[data-repeater-rows] button")];
+      return {
+        submits: buttons.every((b) => b.type === "submit" && b.name === "steps-op" && b.formNoValidate),
+        values: buttons.slice(0, 3).map((b) => b.value).join(","),
+        rows: root.querySelectorAll("[data-repeater-rows] > [data-repeater-row]").length,
+        // The template row is inert: none of its fields are in the document.
+        templated: document.querySelectorAll('[name*="__i__"]').length,
+      };
+    });
+    check(
+      plain.submits && plain.values === "up:0,down:0,remove:0" && plain.rows === 3 && plain.templated === 0,
+      `repeater: the no-script markup is not plain submit buttons (${json(plain)})`,
+    );
+    // Enter without script: the hidden default button submits the form, no op.
+    await show(n, "#cat-rp-form");
+    await n.type("#items-0-name", "Stove");
+    await Promise.all([n.waitForNavigation({ waitUntil: "load" }), n.keyboard.press("Enter")]);
+    const entered = new URL(n.url()).searchParams;
+    check(
+      entered.get("items-0-name") === "Stove" && !entered.has("items-op"),
+      `repeater: without script Enter presses a row button (${n.url()})`,
+    );
+    await n.close();
+
+    // A phone: a row is a card with its buttons under the fields; nothing runs off the side.
+    const m = await open("repeater", 375);
+    await show(m, "#cat-rp-steps");
+    const card = await m.$eval("#cat-rp-steps [data-repeater-row]", (row) => {
+      const fields = row.querySelector("[data-repeater-fields]")!.getBoundingClientRect();
+      const actions = row.querySelector("[data-repeater-actions]")!.getBoundingClientRect();
+      const button = row.querySelector("[data-repeater-remove]")!.getBoundingClientRect();
+      return {
+        stacked: actions.top >= fields.bottom - 1,
+        framed: getComputedStyle(row).borderTopWidth !== "0px",
+        target: Math.min(button.width, button.height),
+      };
+    });
+    check(
+      card.stacked && card.framed && card.target >= 24 && (await overflow(m)) <= 0,
+      `repeater: the phone layout (${json(card)}, overflow ${await overflow(m)})`,
+    );
+    await m.close();
+  });
+
+  /* ----------------------------------------------------------- FileInput */
+  await section("file-input", async () => {
+    const dir = `${outDir}/files`;
+    await ensureDir(dir);
+    const png = Uint8Array.from(
+      atob("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNkYPhfDwAChwGA60e6kgAAAABJRU5ErkJggg=="),
+      (c) => c.charCodeAt(0),
+    );
+    await writeFile(`${dir}/photo.png`, png);
+    await writeTextFile(`${dir}/note.txt`, "a note\n");
+    await writeTextFile(`${dir}/second.txt`, "another\n");
+    await writeTextFile(`${dir}/form.pdf`, "%PDF-1.4 small\n");
+    await writeTextFile(`${dir}/big.pdf`, "%PDF-1.4\n" + "x".repeat(20 * 1024));
+    const pick = async (p: Page, id: string, ...names: string[]) => {
+      const input = await p.$(`#${id}`);
+      // deno-lint-ignore no-explicit-any
+      await (input as any).uploadFile(...names.map((name) => `${dir}/${name}`));
+      await pause(120);
+    };
+
+    const p = await open("file-input");
+    await p.evaluate(() => {
+      // deno-lint-ignore no-explicit-any
+      const w = globalThis as any;
+      w.__fi = [];
+      w.__revoked = [];
+      const revoke = URL.revokeObjectURL.bind(URL);
+      URL.revokeObjectURL = (url: string) => {
+        w.__revoked.push(url);
+        revoke(url);
+      };
+      document.addEventListener("file-input:change", (e) => {
+        const d = (e as CustomEvent).detail;
+        w.__fi.push(`${d.files.map((f: { name: string }) => f.name).join("+")}:${d.removed}`);
+      });
+    });
+    const face = (id: string) =>
+      p.$eval(`#${id}`, (el) => {
+        const input = el as HTMLInputElement;
+        const root = input.closest<HTMLElement>("[data-file-input]")!;
+        const shown = (sel: string) => {
+          const node = root.querySelector<HTMLElement>(sel);
+          return !!node && getComputedStyle(node).display !== "none" && node.getBoundingClientRect().width > 0;
+        };
+        const faceBox = root.querySelector(".file-input__face")!.getBoundingClientRect();
+        const box = input.getBoundingClientRect();
+        const img = root.querySelector<HTMLImageElement>("[data-file-preview] img");
+        return {
+          name: root.querySelector("[data-file-name]")?.textContent ?? "",
+          filled: root.hasAttribute("data-filled"),
+          choose: shown(".file-input__choose"),
+          change: shown(".file-input__change"),
+          clear: shown("[data-file-clear]"),
+          files: input.files!.length,
+          // The real control lies over the face, invisible, and is what a click hits.
+          over: Math.abs(box.left - faceBox.left) < 2 && Math.abs(box.width - faceBox.width) < 2 &&
+            Math.abs(box.height - faceBox.height) < 2 && getComputedStyle(input).opacity === "0",
+          hit: document.elementFromPoint(faceBox.left + faceBox.width / 2, faceBox.top + faceBox.height / 2) === input,
+          message: input.validationMessage,
+          invalid: input.getAttribute("aria-invalid"),
+          required: input.required,
+          flag: root.querySelector<HTMLInputElement>("[data-file-remove]")?.checked ?? null,
+          img: img && !img.hidden ? img.getAttribute("src")!.slice(0, 5) : "",
+          placeholder: shown(".file-input__placeholder"),
+          focus: document.activeElement === input,
+          // deno-lint-ignore no-explicit-any
+          events: ((globalThis as any).__fi as string[]).join(" "),
+        };
+      });
+
+    await show(p, "#cat-fi-md");
+    let f = await face("cat-fi-md");
+    check(
+      f.name === "No file chosen" && !f.filled && f.choose && !f.change && !f.clear && f.over && f.hit,
+      `file-input: the face is not a cover over the native input (${json(f)})`,
+    );
+    await pick(p, "cat-fi-md", "note.txt");
+    f = await face("cat-fi-md");
+    check(
+      f.name === "note.txt" && f.filled && !f.choose && f.change && f.clear && f.files === 1 &&
+        f.events === "note.txt:false",
+      `file-input: a pick does not reach the face (${json(f)})`,
+    );
+    await p.click("#cat-fi-md-field [data-file-clear]");
+    await pause(120);
+    f = await face("cat-fi-md");
+    check(
+      f.name === "No file chosen" && !f.filled && !f.clear && f.files === 0 && f.focus && f.events.endsWith(":false") &&
+        f.events.split(" ").length === 2,
+      `file-input: clear does not empty the input and keep focus (${json(f)})`,
+    );
+
+    // Several files read as a count; a wrong type and an over-size file become custom validities.
+    await show(p, "#cat-fi-docs");
+    await pick(p, "cat-fi-docs", "note.txt", "second.txt");
+    f = await face("cat-fi-docs");
+    check(f.name === "2 files" && f.files === 2 && f.message === "", `file-input: several files (${json(f)})`);
+    await pick(p, "cat-fi-docs", "note.txt", "photo.png");
+    f = await face("cat-fi-docs");
+    check(
+      f.message === "photo.png is not an accepted file type.",
+      `file-input: a file outside accept is not refused (${json(f)})`,
+    );
+
+    // preview: the picked picture from an object URL, revoked when it goes.
+    for (const kind of ["image", "avatar"]) {
+      const id = `cat-fi-${kind}`;
+      await show(p, `#${id}`);
+      await pick(p, id, "photo.png");
+      f = await face(id);
+      const drawn = await p.$eval(`#${id}-field [data-file-preview] img`, async (el) => {
+        const img = el as HTMLImageElement;
+        if (!img.complete) await new Promise((done) => img.addEventListener("load", done, { once: true }));
+        const frame = img.parentElement!;
+        return {
+          src: img.src,
+          loaded: img.naturalWidth > 0,
+          round: parseFloat(getComputedStyle(frame).borderTopLeftRadius) >= frame.getBoundingClientRect().width / 2,
+        };
+      });
+      check(
+        f.img === "blob:" && !f.placeholder && drawn.loaded && drawn.round === (kind === "avatar"),
+        `file-input: preview ${kind} does not show the picked image (${json({ ...f, ...drawn })})`,
+      );
+      await p.click(`#${id}-field [data-file-clear]`);
+      await pause(120);
+      f = await face(id);
+      // deno-lint-ignore no-explicit-any
+      const revoked = await p.evaluate((src) => ((globalThis as any).__revoked as string[]).includes(src), drawn.src);
+      check(
+        f.img === "" && f.placeholder && revoked,
+        `file-input: preview ${kind} keeps the picture or its object URL after a clear (${json({ ...f, revoked })})`,
+      );
+    }
+
+    // A stored file: shown, not required again, removable through the <name>-remove flag.
+    await show(p, "#cat-fi-stored");
+    f = await face("cat-fi-stored");
+    check(
+      f.name === "contract-2026.pdf" && f.filled && f.clear && f.change && !f.required && f.flag === false,
+      `file-input: a stored file is not shown as the field's value (${json(f)})`,
+    );
+    await p.click("#cat-fi-stored-field [data-file-clear]");
+    await pause(120);
+    f = await face("cat-fi-stored");
+    check(
+      f.name === "No file chosen" && !f.filled && f.flag === true && f.required && f.events.endsWith(":true"),
+      `file-input: Remove does not flag the stored file (${json(f)})`,
+    );
+    await pick(p, "cat-fi-stored", "form.pdf");
+    f = await face("cat-fi-stored");
+    check(f.name === "form.pdf" && f.flag === false, `file-input: a new pick keeps the remove flag (${json(f)})`);
+    await show(p, "#cat-fi-stored-avatar");
+    f = await face("cat-fi-stored-avatar");
+    const before = f.img;
+    await p.click("#cat-fi-stored-avatar-field [data-file-clear]");
+    await pause(120);
+    f = await face("cat-fi-stored-avatar");
+    check(
+      before === "data:" && f.img === "" && f.placeholder && f.flag === true && !f.clear,
+      `file-input: an avatar's Remove does not drop the stored picture (${json({ before, ...f })})`,
+    );
+
+    // In a validated form: missing, wrong type, too large, then fine.
+    await show(p, "#cat-fi-form");
+    const url = p.url();
+    await p.click('#cat-fi-form button[type="submit"]');
+    await pause();
+    const slot = () =>
+      p.$eval("#cat-fi-form .form-field", (field) => {
+        const input = field.querySelector<HTMLInputElement>("input[type=file]")!;
+        const faceEl = field.querySelector<HTMLElement>(".file-input__face")!;
+        const error = field.querySelector<HTMLElement>(":scope > .form-field__error");
+        return {
+          error: error?.textContent ?? "",
+          invalid: input.getAttribute("aria-invalid"),
+          described: input.getAttribute("aria-describedby"),
+          framed: !!error && getComputedStyle(faceEl).borderTopColor === getComputedStyle(error).color,
+          help: field.querySelector<HTMLElement>(".form-field__help")?.hidden,
+        };
+      });
+    let v = await slot();
+    check(
+      p.url() === url && v.error.length > 0 && v.invalid === "true" && v.framed && v.help === true &&
+        !!v.described?.includes("cat-fi-req-error"),
+      `file-input: a missing required file is not reported in the field (${json(v)})`,
+    );
+    await pick(p, "cat-fi-req", "photo.png");
+    v = await slot();
+    check(
+      v.error === "photo.png is not a PDF." && v.invalid === "true",
+      `file-input: wrong type in a form (${json(v)})`,
+    );
+    await pick(p, "cat-fi-req", "big.pdf");
+    v = await slot();
+    check(
+      v.error === "big.pdf is 20 KB; the limit is 10 KB." && v.invalid === "true",
+      `file-input: too large in a form (${json(v)})`,
+    );
+    await p.click('#cat-fi-form button[type="submit"]');
+    await pause();
+    check(p.url() === url, "file-input: a form submits a file over maxSize");
+    await pick(p, "cat-fi-req", "form.pdf");
+    v = await slot();
+    check(
+      v.error === "" && v.invalid === null && !v.framed && v.help === false,
+      `file-input: a good file does not clear the error (${json(v)})`,
+    );
+    await p.close();
+
+    // Without script: the native control, plainly; a checkbox removes the stored file.
+    const n = await open("file-input", 1280, false);
+    const bare = await n.evaluate(() => {
+      const input = document.getElementById("cat-fi-md") as HTMLInputElement;
+      const root = input.closest("[data-file-input]")!;
+      const flag = document.querySelector<HTMLInputElement>('#cat-fi-stored-field input[name="contract-remove"]')!;
+      const box = input.getBoundingClientRect();
+      return {
+        native: getComputedStyle(input).opacity === "1" && box.width > 40 && box.height > 10,
+        face: getComputedStyle(root.querySelector(".file-input__face")!).display,
+        clear: getComputedStyle(document.querySelector("#cat-fi-stored-field [data-file-clear]")!).display,
+        flag: flag.type === "checkbox" && flag.value === "1" && flag.getBoundingClientRect().width > 0,
+        flagText: flag.closest("label")!.textContent!.trim(),
+      };
+    });
+    await (await n.$("#cat-fi-md") as unknown as { uploadFile(path: string): Promise<void> }).uploadFile(
+      `${dir}/note.txt`,
+    );
+    const kept = await n.$eval("#cat-fi-md", (el) => (el as HTMLInputElement).files!.length);
+    check(
+      bare.native && bare.face === "none" && bare.clear === "none" && bare.flag &&
+        bare.flagText === "Remove contract-2026.pdf" && kept === 1,
+      `file-input: without script it is not the plain native control (${json({ ...bare, kept })})`,
+    );
+    await n.close();
+
+    const m = await open("file-input", 375);
+    const fits = await m.evaluate(() =>
+      [...document.querySelectorAll<HTMLElement>("#cat-file-input [data-file-input]")].every((root) => {
+        const box = root.getBoundingClientRect();
+        return box.right <= innerWidth + 1 && box.left >= 0;
+      })
+    );
+    check(fits && (await overflow(m)) <= 0, `file-input: runs off a 375px page (overflow ${await overflow(m)})`);
+    await m.close();
+  });
+
+  /* ---------------------------------------------------------- ChoiceCard */
+  await section("choice-card", async () => {
+    const p = await open("choice-card");
+    const card = (id: string) =>
+      p.$eval(`#${id}`, (el) => {
+        const input = el as HTMLInputElement;
+        const box = input.nextElementSibling as HTMLElement;
+        const mark = box.querySelector<HTMLElement>(".choice-card__mark > *")!;
+        const style = getComputedStyle(box);
+        const label = input.closest("label")!.getBoundingClientRect();
+        const own = input.getBoundingClientRect();
+        return {
+          checked: input.checked,
+          border: style.borderTopColor,
+          outline: `${style.outlineStyle} ${style.outlineWidth}`,
+          mark: getComputedStyle(mark).opacity,
+          // The input covers its card: real, focusable, the thing a click lands on.
+          covers: Math.abs(own.width - label.width) < 1 && Math.abs(own.height - label.height) < 1 &&
+            getComputedStyle(input).opacity === "0" && input.tabIndex === 0,
+          focused: document.activeElement === input,
+          name: input.labels?.[0] === input.closest("label") &&
+            document.getElementById(input.getAttribute("aria-labelledby") ?? "")?.textContent,
+          described: (input.getAttribute("aria-describedby") ?? "").split(" ").map((id) =>
+            document.getElementById(id)?.textContent ?? "?"
+          ).join("|"),
+        };
+      });
+    const danger = await p.$eval("#cat-cc-error-error", (el) => getComputedStyle(el).color);
+
+    // One card: the whole card is the label; checked is drawn by shape as well as colour.
+    await show(p, "#cat-cc-plan");
+    let off = await card("cat-cc-plan-0");
+    let on = await card("cat-cc-plan-1");
+    check(
+      off.covers && !off.checked && on.checked && off.border !== on.border && off.mark === "0" && on.mark === "1" &&
+        on.name === "Team" && on.described === "Unlimited workspaces and roles.|$12 / seat",
+      `choice-card: checked is not drawn off the input, or the card is not its label (${json({ off, on })})`,
+    );
+    const starter = await p.$("#cat-cc-plan-0 + .choice-card__box .choice-card__description");
+    await starter!.click();
+    await pause(160);
+    off = await card("cat-cc-plan-1");
+    on = await card("cat-cc-plan-0");
+    check(
+      on.checked && !off.checked && on.mark === "1",
+      `choice-card: a click on the card's text does not pick it (${json(on)})`,
+    );
+    // Radios: the arrow keys move the choice natively, and focus shows on the card.
+    await p.focus("#cat-cc-plan-0");
+    await p.keyboard.press("ArrowRight");
+    await pause(160);
+    on = await card("cat-cc-plan-1");
+    check(
+      on.checked && on.focused && on.outline.startsWith("solid") && parseFloat(on.outline.split(" ")[1]) >= 2,
+      `choice-card: an arrow key does not move the choice, or focus is not drawn (${json(on)})`,
+    );
+    // Checkboxes: Space toggles; a disabled card takes no click.
+    await show(p, "#cat-cc-addons");
+    await p.focus("#cat-cc-addons-3");
+    await p.keyboard.press("Space");
+    await p.$eval("#cat-cc-addons-2", (el) => (el.nextElementSibling as HTMLElement).click());
+    const boxes = await p.$$eval(
+      "#cat-cc-addons input",
+      (els) => els.map((el) => (el as HTMLInputElement).checked).join(","),
+    );
+    check(boxes === "true,true,false,true", `choice-card: checkbox cards (${boxes})`);
+
+    // The group: a fieldset named by its legend, described by its hint or error; an error frames every card.
+    const group = await p.evaluate(() => {
+      const plan = document.getElementById("cat-cc-plan") as HTMLFieldSetElement;
+      const bad = document.getElementById("cat-cc-error")!;
+      const tops = [...plan.querySelectorAll(".choice-card")].map((c) => Math.round(c.getBoundingClientRect().top));
+      const error = document.getElementById("cat-cc-error-error")!;
+      const cards = bad.querySelector(".choice-card-group__cards")!;
+      return {
+        tag: plan.tagName,
+        role: plan.getAttribute("role"),
+        legend: plan.querySelector("legend")!.textContent,
+        described: document.getElementById(plan.getAttribute("aria-describedby")!)?.textContent,
+        row: new Set(tops).size,
+        errorDescribed: bad.getAttribute("aria-describedby"),
+        frames: [...bad.querySelectorAll(".choice-card__box")].map((b) => getComputedStyle(b).borderTopColor),
+        // Drawn under the cards though it comes first in the markup.
+        under: error.getBoundingClientRect().top >= cards.getBoundingClientRect().bottom - 1,
+        hint: document.getElementById("cat-cc-error-hint")!.hidden,
+        required: bad.getAttribute("aria-required"),
+      };
+    });
+    check(
+      group.tag === "FIELDSET" && group.role === "radiogroup" && group.legend === "Plan" &&
+        group.described === "You can change plans at any time." && group.row === 1 &&
+        group.errorDescribed === "cat-cc-error-error cat-cc-error-hint" && group.frames.length === 4 &&
+        group.frames.every((c) => c === danger) && group.under && group.hint && group.required === "true",
+      `choice-card: the group is not a described fieldset, or its error does not frame the cards (${json(group)})`,
+    );
+
+    // A required radio set in a validated form: one message for the set, gone with the first pick.
+    await show(p, "#cat-cc-form");
+    const url = p.url();
+    await p.click('#cat-cc-form button[type="submit"]');
+    await pause();
+    const report = () =>
+      p.$eval("#cat-cc-req", (set) => {
+        const errors = [...set.querySelectorAll<HTMLElement>(".form-field__error")];
+        const cards = set.querySelector(".choice-card-group__cards")!;
+        return {
+          errors: errors.length,
+          text: errors[0]?.textContent ?? "",
+          under: errors[0] ? errors[0].getBoundingClientRect().top >= cards.getBoundingClientRect().bottom - 1 : false,
+          frames: [...set.querySelectorAll(".choice-card__box")].map((b) => getComputedStyle(b).borderTopColor),
+          hint: set.querySelector<HTMLElement>(".form-field__help")!.hidden,
+          focus: document.activeElement?.id,
+        };
+      });
+    let r = await report();
+    check(
+      p.url() === url && r.errors === 1 && r.text.length > 0 && r.under && r.frames.every((c) => c === danger) &&
+        r.hint && r.focus === "cat-cc-req-0",
+      `choice-card: a required set is not reported once, under the cards (${json(r)})`,
+    );
+    await p.keyboard.press("ArrowRight");
+    await pause();
+    r = await report();
+    check(
+      r.errors === 0 && !r.hint && r.frames.every((c) => c !== danger) && r.focus === "cat-cc-req-1",
+      `choice-card: a pick leaves the set's error or a card's danger frame behind (${json(r)})`,
+    );
+    await p.close();
+
+    // A phone stacks the cards; from 576 two to a row; nothing runs off the side.
+    const m = await open("choice-card", 375);
+    const stacked = await m.$eval("#cat-cc-plan", (set) => {
+      const boxes = [...set.querySelectorAll(".choice-card")].map((c) => c.getBoundingClientRect());
+      return new Set(boxes.map((b) => Math.round(b.top))).size === boxes.length &&
+        boxes.every((b) => b.right <= innerWidth && b.height >= 24);
+    });
+    check(
+      stacked && (await overflow(m)) <= 0,
+      `choice-card: cards do not stack at 375 (overflow ${await overflow(m)})`,
+    );
+    await m.close();
+  });
+
+  /* -------------------------------------------------------------- Choice */
+  await section("choice", async () => {
+    const p = await open("choice");
+    // hint / error: under the label, in its column; the label alone is the name.
+    const described = await p.evaluate(() => {
+      const read = (id: string) => {
+        const input = document.getElementById(id) as HTMLInputElement;
+        const label = document.getElementById(`${id}-label`)!;
+        const texts = (input.getAttribute("aria-describedby") ?? "").split(" ").filter(Boolean).map((ref) =>
+          document.getElementById(ref)!
+        );
+        const shown = texts.filter((t) => !t.hidden);
+        return {
+          name: document.getElementById(input.getAttribute("aria-labelledby")!)?.textContent,
+          described: texts.map((t) => t.textContent).join("|"),
+          invalid: input.getAttribute("aria-invalid"),
+          under: shown.every((t) =>
+            t.getBoundingClientRect().top >= label.getBoundingClientRect().bottom - 1 &&
+            Math.abs(t.getBoundingClientRect().left - label.getBoundingClientRect().left) < 1
+          ),
+          shown: shown.map((t) => t.textContent).join("|"),
+        };
+      };
+      return { hint: read("cat-ch-hint"), error: read("cat-ch-error") };
+    });
+    check(
+      described.hint.name === "Product news" && described.hint.described === "One email a month, no more." &&
+        described.hint.invalid === null && described.hint.under &&
+        described.error.described === "Accept the terms to continue.|You can read them first." &&
+        described.error.shown === "Accept the terms to continue." && described.error.invalid === "true" &&
+        described.error.under,
+      `choice: hint / error are not wired under the label (${json(described)})`,
+    );
+
+    // indeterminate: a property the script sets, drawn as a dash, gone with the first change.
+    const mixed = () =>
+      p.$eval("#cat-ch-mixed", (el) => {
+        const box = el as HTMLInputElement;
+        const style = getComputedStyle(box);
+        return {
+          mixed: box.indeterminate,
+          checked: box.checked,
+          hook: box.hasAttribute("data-indeterminate"),
+          dash: style.appearance === "none" && style.backgroundImage.includes("gradient"),
+        };
+      });
+    let dash = await mixed();
+    check(dash.mixed && dash.dash && !dash.checked, `choice: indeterminate is not set and drawn (${json(dash)})`);
+    await p.click("#cat-ch-mixed");
+    dash = await mixed();
+    check(
+      !dash.mixed && dash.checked && !dash.hook && !dash.dash,
+      `choice: indeterminate outlives a change (${json(dash)})`,
+    );
+
+    // selectAll: the parent reflects its boxes and sets them.
+    await p.evaluate(() => {
+      // deno-lint-ignore no-explicit-any
+      const w = globalThis as any;
+      w.__ch = [];
+      document.addEventListener("choice:change", (e) => {
+        const d = (e as CustomEvent).detail;
+        w.__ch.push(`${d.checked}:${d.count}/${d.total}`);
+      });
+    });
+    const all = () =>
+      p.evaluate(() => {
+        const parent = document.getElementById("cat-ch-all") as HTMLInputElement;
+        const boxes = [...document.querySelectorAll<HTMLInputElement>('input[name="cat-ch-notify"]')];
+        // deno-lint-ignore no-explicit-any
+        const events = ((globalThis as any).__ch as string[]).join(" ");
+        return `${parent.checked}/${parent.indeterminate}/${boxes.map((b) => (b.checked ? 1 : 0)).join("")} ${events}`;
+      });
+    const start = await all();
+    await p.click("#cat-ch-all");
+    const checkedAll = await all();
+    await p.click("#cat-ch-n2");
+    const some = await all();
+    await p.click("#cat-ch-all");
+    await p.click("#cat-ch-all");
+    const none = await all();
+    check(
+      start === "false/true/100 " && checkedAll === "true/false/111 true:3/3" &&
+        some === "false/true/101 true:3/3 false:2/3" && none.startsWith("false/false/000 "),
+      `choice: selectAll does not set and reflect its boxes (${json({ start, checkedAll, some, none })})`,
+    );
+
+    // In a validated form: the browser's rule, reported under the label, cleared by the tick.
+    await show(p, "#cat-ch-form");
+    const url = p.url();
+    await p.click('#cat-ch-form button[type="submit"]');
+    await pause();
+    const agree = () =>
+      p.$eval("#cat-ch-agree", (el) => {
+        const label = document.getElementById("cat-ch-agree-label")!.getBoundingClientRect();
+        const error = el.closest("label")!.querySelector<HTMLElement>(".form-field__error");
+        const box = error?.getBoundingClientRect();
+        return {
+          error: error?.textContent ?? "",
+          placed: !!box && box.top >= label.bottom - 1 && Math.abs(box.left - label.left) < 1,
+          invalid: el.getAttribute("aria-invalid"),
+          hint: document.getElementById("cat-ch-agree-hint")!.hidden,
+        };
+      });
+    let a = await agree();
+    check(
+      p.url() === url && a.error === "Tick the box to go on." && a.placed && a.invalid === "true" && a.hint,
+      `choice: a required box in a validated form is not reported under its label (${json(a)})`,
+    );
+    await p.click("#cat-ch-agree");
+    a = await agree();
+    check(
+      a.error === "" && a.invalid === null && !a.hint,
+      `choice: ticking the box does not clear the error (${json(a)})`,
+    );
+    await p.close();
+
+    // Without script the box is what the server rendered: unchecked, no dash.
+    const n = await open("choice", 1280, false);
+    const plain = await n.$eval("#cat-ch-mixed", (el) => {
+      const box = el as HTMLInputElement;
+      return { mixed: box.matches(":indeterminate"), checked: box.checked, drawn: getComputedStyle(box).appearance };
+    });
+    check(
+      !plain.mixed && !plain.checked && plain.drawn !== "none",
+      `choice: without script an indeterminate box is not a plain unchecked one (${json(plain)})`,
+    );
+    await n.close();
+  });
+}
+
 // CATALOGUE_GROUPS=forms,data runs only those groups (a debugging aid; CI runs all).
 const onlyGroups = (getEnv().CATALOGUE_GROUPS ?? "").split(",").map((s) => s.trim()).filter(Boolean);
 const wanted = (group: string) => !onlyGroups.length || onlyGroups.includes(group);
@@ -4552,6 +5422,7 @@ for (const group of catalogueGroups) {
   await designAsks(group.id);
   await playbookAsks(group.id);
   await auditAsks(group.id);
+  await formsBatch(group.id);
 }
 
 await browser.close();
