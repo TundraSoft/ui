@@ -3371,6 +3371,134 @@ async function detailWidthAfterShrink(group: string): Promise<void> {
 }
 
 /**
+ * Section 3 of the library review (2026-12-02). A floating panel re-placed
+ * on every scroll event restarted its fade-in, so a tooltip read opacity 0
+ * while the page scrolled; every list option carried an SVG tick of its
+ * own; and a revealed block kept `will-change`, which made it the
+ * containing block of every fixed descendant.
+ */
+async function perfFixes(group: string): Promise<void> {
+  const open = async (name: string) => {
+    const p = await browser.newPage();
+    await p.emulateMediaFeatures([{ name: "prefers-color-scheme", value: "light" }]);
+    await p.setViewport({ width: 1280, height: 900 });
+    p.on("pageerror", (e) => fail(`${fileOf(name)} (perf): pageerror: ${e}`));
+    await p.goto(`file://${root}/${fileOf(name)}`, { waitUntil: "networkidle0", timeout: 30000 });
+    return p;
+  };
+  const frame = (p: Page) => p.evaluate(() => new Promise((r) => requestAnimationFrame(() => r(null))));
+
+  if (group === "actions") {
+    const p = await open("tooltip");
+    const trigger = (await p.$(".tooltip"))!;
+    await trigger.evaluate((el) => el.scrollIntoView({ block: "center", behavior: "instant" }));
+    await trigger.hover();
+    await pause(500);
+    const seen: string[] = [];
+    for (let i = 0; i < 5; i++) {
+      await p.evaluate(() => scrollBy({ top: 3, behavior: "instant" }));
+      await frame(p);
+      seen.push(
+        await p.evaluate(() => {
+          const bubble = document.querySelector(".tooltip__content.is-open");
+          return bubble ? getComputedStyle(bubble).opacity : "closed";
+        }),
+      );
+    }
+    check(
+      seen.every((o) => Number(o) >= 0.95),
+      `actions: an open tooltip stays visible while the page scrolls (opacity one frame after each 3px: ${
+        seen.join(" ")
+      })`,
+    );
+    await p.close();
+
+    // uiFloat.fit on a panel that is still fading in neither restarts nor ends its animation. The test is the
+    // animation object itself: the old fit cancelled it and a new one began, which event counts cannot tell apart.
+    const q = await open("popover");
+    const fit = await q.evaluate(async () => {
+      const panel = document.getElementById("gh-card")!;
+      const ends: EventTarget[] = [];
+      panel.addEventListener("animationend", (e) => ends.push(e.target!));
+      document.querySelector<HTMLElement>('[data-popover-trigger][aria-controls="gh-card"]')!.click();
+      await new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r)));
+      const anim = document.getAnimations().find((a) => {
+        const target = (a.effect as KeyframeEffect | null)?.target;
+        return target instanceof Element && (target === panel || panel.contains(target));
+      });
+      if (!anim) return "no enter animation ran";
+      const target = (anim.effect as KeyframeEffect).target as HTMLElement;
+      // Pending until the compositor takes it (currentTime stays 0 until then): wait for it to tick.
+      await anim.ready;
+      await new Promise((r) => requestAnimationFrame(r));
+      const before = anim.currentTime as number;
+      if (!(before > 0)) return `the animation had not started (${before})`;
+      (globalThis as unknown as { uiFloat: { fit: (el: Element) => unknown } }).uiFloat.fit(target);
+      const same = target.getAnimations()[0] === anim;
+      const state = `${same ? "same animation" : "replaced"}, ${anim.playState}, ${
+        anim.currentTime === before ? "same time" : `${Math.round(before)} → ${anim.currentTime} ms`
+      }`;
+      await new Promise((r) => setTimeout(r, 800));
+      return `${state}, ${ends.filter((el) => el === target).length} end`;
+    });
+    check(
+      fit === "same animation, running, same time, 1 end",
+      `actions: uiFloat.fit mid-fade leaves the animation alone (${fit})`,
+    );
+    await q.close();
+  }
+
+  if (group === "forms") {
+    for (const name of ["select", "combobox", "timepicker"]) {
+      const p = await open(name);
+      const r = await p.evaluate(() => {
+        const ticks = [...document.querySelectorAll(".combobox__check, .timepicker__check")];
+        const picked = ticks.find((t) => t.closest('[aria-selected="true"]'));
+        const mark = picked ? getComputedStyle(picked, "::before") : undefined;
+        return {
+          ticks: ticks.length,
+          drawn: ticks.filter((t) => t.childElementCount > 0).length,
+          shown: mark ? `${getComputedStyle(picked!).visibility} ${mark.borderRightWidth} ${mark.height}` : "none",
+        };
+      });
+      check(
+        r.ticks > 0 && r.drawn === 0 && /^visible 2px [1-9]/.test(r.shown),
+        `forms: ${name} options draw their tick in CSS, not one element tree each (${JSON.stringify(r)})`,
+      );
+      await p.close();
+    }
+  }
+
+  if (group === "marketing") {
+    const p = await open("reveal");
+    for (let i = 0; i < 24; i++) {
+      await p.evaluate(() => scrollBy({ top: 600, behavior: "instant" }));
+      await pause(100);
+    }
+    await pause(1200);
+    const r = await p.evaluate(() => {
+      const revealed = [...document.querySelectorAll<HTMLElement>(".reveal.is-revealed")];
+      const holding = revealed.filter((el) => getComputedStyle(el).willChange !== "auto").length;
+      const probe = document.createElement("div");
+      probe.style.position = "fixed";
+      probe.style.top = "0";
+      probe.style.left = "0";
+      probe.style.width = "1px";
+      probe.style.height = "1px";
+      revealed[0]?.append(probe);
+      const at = probe.getBoundingClientRect();
+      probe.remove();
+      return { revealed: revealed.length, holding, fixedAt: `${Math.round(at.left)},${Math.round(at.top)}` };
+    });
+    check(
+      r.revealed > 0 && r.holding === 0 && r.fixedAt === "0,0",
+      `marketing: a revealed block lets go of will-change and of its fixed descendants (${JSON.stringify(r)})`,
+    );
+    await p.close();
+  }
+}
+
+/**
  * Issues #121–#125 (2026-12-02): the chart engine's style hashes for a
  * strict CSP, a confirm dialog heading per trigger, Modal resetOnClose
  * (and every kit control following a form reset), the html editor's
@@ -14285,6 +14413,7 @@ for (const group of catalogueGroups) {
   await reviewFixes(group.id);
   await issueAsks(group.id);
   await detailWidthAfterShrink(group.id);
+  await perfFixes(group.id);
   await formsBatch(group.id);
   await editingBatch(group.id);
   await rangeAndProgress(group.id);

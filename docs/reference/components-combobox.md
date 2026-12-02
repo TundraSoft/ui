@@ -246,16 +246,12 @@ Combobox({
       <div class="combobox__option" role="option" id="reviewer-opt-0" aria-selected="false" data-value="ada">
         <span class="combobox__option-label">Ada Lovelace</span>
         <span class="combobox__option-meta">Finance</span>
-        <span class="combobox__check" aria-hidden="true">
-          <svg width="15" height="15" width="2" …>…</svg>
-        </span>
+        <span class="combobox__check" aria-hidden="true"></span>
       </div>
       <div class="combobox__option" role="option" id="reviewer-opt-1" aria-selected="false" data-value="grace">
         <span class="combobox__option-label">Grace Hopper</span>
         <span class="combobox__option-meta">Ops</span>
-        <span class="combobox__check" aria-hidden="true">
-          <svg width="15" height="15" width="2" …>…</svg>
-        </span>
+        <span class="combobox__check" aria-hidden="true"></span>
       </div>
       <div class="combobox__hints">
         <span>&uarr;&darr; navigate</span>
@@ -295,15 +291,11 @@ Combobox({
     <div class="combobox__list" id="org-scope-list" role="listbox" aria-label="Organisation" hidden>
       <div class="combobox__option" role="option" id="org-scope-opt-0" aria-selected="false" data-value="acme">
         <span class="combobox__option-label">Acme</span>
-        <span class="combobox__check" aria-hidden="true">
-          <svg width="15" height="15" width="2" …>…</svg>
-        </span>
+        <span class="combobox__check" aria-hidden="true"></span>
       </div>
       <div class="combobox__option" role="option" id="org-scope-opt-1" aria-selected="false" data-value="globex">
         <span class="combobox__option-label">Globex</span>
-        <span class="combobox__check" aria-hidden="true">
-          <svg width="15" height="15" width="2" …>…</svg>
-        </span>
+        <span class="combobox__check" aria-hidden="true"></span>
       </div>
       <div class="combobox__hints">
         <span>&uarr;&darr; navigate</span>
@@ -332,9 +324,7 @@ ComboboxList({
     ace Hopper
   </span>
   <span class="combobox__option-meta">Ops</span>
-  <span class="combobox__check" aria-hidden="true">
-    <svg width="15" height="15" width="2" …>…</svg>
-  </span>
+  <span class="combobox__check" aria-hidden="true"></span>
 </div>
 <div class="combobox__hints">
   <span>&uarr;&darr; navigate</span>
@@ -429,15 +419,11 @@ Combobox({
     <div class="combobox__list" id="client-list" role="listbox" aria-labelledby="client-label" hidden>
       <div class="combobox__option" role="option" id="client-opt-0" aria-selected="false" data-value="c_101">
         <span class="combobox__option-label">Northwind Traders</span>
-        <span class="combobox__check" aria-hidden="true">
-          <svg width="15" height="15" width="2" …>…</svg>
-        </span>
+        <span class="combobox__check" aria-hidden="true"></span>
       </div>
       <div class="combobox__option" role="option" id="client-opt-1" aria-selected="false" data-value="c_102">
         <span class="combobox__option-label">Contoso Ltd</span>
-        <span class="combobox__check" aria-hidden="true">
-          <svg width="15" height="15" width="2" …>…</svg>
-        </span>
+        <span class="combobox__check" aria-hidden="true"></span>
       </div>
       <div class="combobox__hints">
         <span>&uarr;&darr; navigate</span>
@@ -549,21 +535,15 @@ TagInput({
     <div class="combobox__list" id="skills-list" role="listbox" aria-multiselectable="true" aria-labelledby="skills-label" hidden>
       <div class="combobox__option" role="option" id="skills-opt-0" aria-selected="true" data-value="TypeScript">
         <span class="combobox__option-label">TypeScript</span>
-        <span class="combobox__check" aria-hidden="true">
-          <svg width="15" height="15" width="2" …>…</svg>
-        </span>
+        <span class="combobox__check" aria-hidden="true"></span>
       </div>
       <div class="combobox__option" role="option" id="skills-opt-1" aria-selected="false" data-value="Deno">
         <span class="combobox__option-label">Deno</span>
-        <span class="combobox__check" aria-hidden="true">
-          <svg width="15" height="15" width="2" …>…</svg>
-        </span>
+        <span class="combobox__check" aria-hidden="true"></span>
       </div>
       <div class="combobox__option" role="option" id="skills-opt-2" aria-selected="false" data-value="PostCSS">
         <span class="combobox__option-label">PostCSS</span>
-        <span class="combobox__check" aria-hidden="true">
-          <svg width="15" height="15" width="2" …>…</svg>
-        </span>
+        <span class="combobox__check" aria-hidden="true"></span>
       </div>
       <div class="combobox__hints">
         <span>&uarr;&darr; navigate</span>

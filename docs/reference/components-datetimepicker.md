@@ -248,579 +248,387 @@ DateTimePicker({
       <div class="timepicker__list" id="go-live-time-list" role="listbox" tabindex="-1" aria-label="Times" data-step="15" hidden>
         <div class="timepicker__slot" role="option" id="go-live-time-slot-0000" data-value="00:00" aria-selected="false">
           <span>00:00</span>
-          <span class="timepicker__check" aria-hidden="true">
-            <svg width="14" height="14" width="2" …>…</svg>
-          </span>
+          <span class="timepicker__check" aria-hidden="true"></span>
         </div>
         <div class="timepicker__slot" role="option" id="go-live-time-slot-0015" data-value="00:15" aria-selected="false">
           <span>00:15</span>
-          <span class="timepicker__check" aria-hidden="true">
-            <svg width="14" height="14" width="2" …>…</svg>
-          </span>
+          <span class="timepicker__check" aria-hidden="true"></span>
         </div>
         <div class="timepicker__slot" role="option" id="go-live-time-slot-0030" data-value="00:30" aria-selected="false">
           <span>00:30</span>
-          <span class="timepicker__check" aria-hidden="true">
-            <svg width="14" height="14" width="2" …>…</svg>
-          </span>
+          <span class="timepicker__check" aria-hidden="true"></span>
         </div>
         <div class="timepicker__slot" role="option" id="go-live-time-slot-0045" data-value="00:45" aria-selected="false">
           <span>00:45</span>
-          <span class="timepicker__check" aria-hidden="true">
-            <svg width="14" height="14" width="2" …>…</svg>
-          </span>
+          <span class="timepicker__check" aria-hidden="true"></span>
         </div>
         <div class="timepicker__slot" role="option" id="go-live-time-slot-0100" data-value="01:00" aria-selected="false">
           <span>01:00</span>
-          <span class="timepicker__check" aria-hidden="true">
-            <svg width="14" height="14" width="2" …>…</svg>
-          </span>
+          <span class="timepicker__check" aria-hidden="true"></span>
         </div>
         <div class="timepicker__slot" role="option" id="go-live-time-slot-0115" data-value="01:15" aria-selected="false">
           <span>01:15</span>
-          <span class="timepicker__check" aria-hidden="true">
-            <svg width="14" height="14" width="2" …>…</svg>
-          </span>
+          <span class="timepicker__check" aria-hidden="true"></span>
         </div>
         <div class="timepicker__slot" role="option" id="go-live-time-slot-0130" data-value="01:30" aria-selected="false">
           <span>01:30</span>
-          <span class="timepicker__check" aria-hidden="true">
-            <svg width="14" height="14" width="2" …>…</svg>
-          </span>
+          <span class="timepicker__check" aria-hidden="true"></span>
         </div>
         <div class="timepicker__slot" role="option" id="go-live-time-slot-0145" data-value="01:45" aria-selected="false">
           <span>01:45</span>
-          <span class="timepicker__check" aria-hidden="true">
-            <svg width="14" height="14" width="2" …>…</svg>
-          </span>
+          <span class="timepicker__check" aria-hidden="true"></span>
         </div>
         <div class="timepicker__slot" role="option" id="go-live-time-slot-0200" data-value="02:00" aria-selected="false">
           <span>02:00</span>
-          <span class="timepicker__check" aria-hidden="true">
-            <svg width="14" height="14" width="2" …>…</svg>
-          </span>
+          <span class="timepicker__check" aria-hidden="true"></span>
         </div>
         <div class="timepicker__slot" role="option" id="go-live-time-slot-0215" data-value="02:15" aria-selected="false">
           <span>02:15</span>
-          <span class="timepicker__check" aria-hidden="true">
-            <svg width="14" height="14" width="2" …>…</svg>
-          </span>
+          <span class="timepicker__check" aria-hidden="true"></span>
         </div>
         <div class="timepicker__slot" role="option" id="go-live-time-slot-0230" data-value="02:30" aria-selected="false">
           <span>02:30</span>
-          <span class="timepicker__check" aria-hidden="true">
-            <svg width="14" height="14" width="2" …>…</svg>
-          </span>
+          <span class="timepicker__check" aria-hidden="true"></span>
         </div>
         <div class="timepicker__slot" role="option" id="go-live-time-slot-0245" data-value="02:45" aria-selected="false">
           <span>02:45</span>
-          <span class="timepicker__check" aria-hidden="true">
-            <svg width="14" height="14" width="2" …>…</svg>
-          </span>
+          <span class="timepicker__check" aria-hidden="true"></span>
         </div>
         <div class="timepicker__slot" role="option" id="go-live-time-slot-0300" data-value="03:00" aria-selected="false">
           <span>03:00</span>
-          <span class="timepicker__check" aria-hidden="true">
-            <svg width="14" height="14" width="2" …>…</svg>
-          </span>
+          <span class="timepicker__check" aria-hidden="true"></span>
         </div>
         <div class="timepicker__slot" role="option" id="go-live-time-slot-0315" data-value="03:15" aria-selected="false">
           <span>03:15</span>
-          <span class="timepicker__check" aria-hidden="true">
-            <svg width="14" height="14" width="2" …>…</svg>
-          </span>
+          <span class="timepicker__check" aria-hidden="true"></span>
         </div>
         <div class="timepicker__slot" role="option" id="go-live-time-slot-0330" data-value="03:30" aria-selected="false">
           <span>03:30</span>
-          <span class="timepicker__check" aria-hidden="true">
-            <svg width="14" height="14" width="2" …>…</svg>
-          </span>
+          <span class="timepicker__check" aria-hidden="true"></span>
         </div>
         <div class="timepicker__slot" role="option" id="go-live-time-slot-0345" data-value="03:45" aria-selected="false">
           <span>03:45</span>
-          <span class="timepicker__check" aria-hidden="true">
-            <svg width="14" height="14" width="2" …>…</svg>
-          </span>
+          <span class="timepicker__check" aria-hidden="true"></span>
         </div>
         <div class="timepicker__slot" role="option" id="go-live-time-slot-0400" data-value="04:00" aria-selected="false">
           <span>04:00</span>
-          <span class="timepicker__check" aria-hidden="true">
-            <svg width="14" height="14" width="2" …>…</svg>
-          </span>
+          <span class="timepicker__check" aria-hidden="true"></span>
         </div>
         <div class="timepicker__slot" role="option" id="go-live-time-slot-0415" data-value="04:15" aria-selected="false">
           <span>04:15</span>
-          <span class="timepicker__check" aria-hidden="true">
-            <svg width="14" height="14" width="2" …>…</svg>
-          </span>
+          <span class="timepicker__check" aria-hidden="true"></span>
         </div>
         <div class="timepicker__slot" role="option" id="go-live-time-slot-0430" data-value="04:30" aria-selected="false">
           <span>04:30</span>
-          <span class="timepicker__check" aria-hidden="true">
-            <svg width="14" height="14" width="2" …>…</svg>
-          </span>
+          <span class="timepicker__check" aria-hidden="true"></span>
         </div>
         <div class="timepicker__slot" role="option" id="go-live-time-slot-0445" data-value="04:45" aria-selected="false">
           <span>04:45</span>
-          <span class="timepicker__check" aria-hidden="true">
-            <svg width="14" height="14" width="2" …>…</svg>
-          </span>
+          <span class="timepicker__check" aria-hidden="true"></span>
         </div>
         <div class="timepicker__slot" role="option" id="go-live-time-slot-0500" data-value="05:00" aria-selected="false">
           <span>05:00</span>
-          <span class="timepicker__check" aria-hidden="true">
-            <svg width="14" height="14" width="2" …>…</svg>
-          </span>
+          <span class="timepicker__check" aria-hidden="true"></span>
         </div>
         <div class="timepicker__slot" role="option" id="go-live-time-slot-0515" data-value="05:15" aria-selected="false">
           <span>05:15</span>
-          <span class="timepicker__check" aria-hidden="true">
-            <svg width="14" height="14" width="2" …>…</svg>
-          </span>
+          <span class="timepicker__check" aria-hidden="true"></span>
         </div>
         <div class="timepicker__slot" role="option" id="go-live-time-slot-0530" data-value="05:30" aria-selected="false">
           <span>05:30</span>
-          <span class="timepicker__check" aria-hidden="true">
-            <svg width="14" height="14" width="2" …>…</svg>
-          </span>
+          <span class="timepicker__check" aria-hidden="true"></span>
         </div>
         <div class="timepicker__slot" role="option" id="go-live-time-slot-0545" data-value="05:45" aria-selected="false">
           <span>05:45</span>
-          <span class="timepicker__check" aria-hidden="true">
-            <svg width="14" height="14" width="2" …>…</svg>
-          </span>
+          <span class="timepicker__check" aria-hidden="true"></span>
         </div>
         <div class="timepicker__slot" role="option" id="go-live-time-slot-0600" data-value="06:00" aria-selected="false">
           <span>06:00</span>
-          <span class="timepicker__check" aria-hidden="true">
-            <svg width="14" height="14" width="2" …>…</svg>
-          </span>
+          <span class="timepicker__check" aria-hidden="true"></span>
         </div>
         <div class="timepicker__slot" role="option" id="go-live-time-slot-0615" data-value="06:15" aria-selected="false">
           <span>06:15</span>
-          <span class="timepicker__check" aria-hidden="true">
-            <svg width="14" height="14" width="2" …>…</svg>
-          </span>
+          <span class="timepicker__check" aria-hidden="true"></span>
         </div>
         <div class="timepicker__slot" role="option" id="go-live-time-slot-0630" data-value="06:30" aria-selected="false">
           <span>06:30</span>
-          <span class="timepicker__check" aria-hidden="true">
-            <svg width="14" height="14" width="2" …>…</svg>
-          </span>
+          <span class="timepicker__check" aria-hidden="true"></span>
         </div>
         <div class="timepicker__slot" role="option" id="go-live-time-slot-0645" data-value="06:45" aria-selected="false">
           <span>06:45</span>
-          <span class="timepicker__check" aria-hidden="true">
-            <svg width="14" height="14" width="2" …>…</svg>
-          </span>
+          <span class="timepicker__check" aria-hidden="true"></span>
         </div>
         <div class="timepicker__slot" role="option" id="go-live-time-slot-0700" data-value="07:00" aria-selected="false">
           <span>07:00</span>
-          <span class="timepicker__check" aria-hidden="true">
-            <svg width="14" height="14" width="2" …>…</svg>
-          </span>
+          <span class="timepicker__check" aria-hidden="true"></span>
         </div>
         <div class="timepicker__slot" role="option" id="go-live-time-slot-0715" data-value="07:15" aria-selected="false">
           <span>07:15</span>
-          <span class="timepicker__check" aria-hidden="true">
-            <svg width="14" height="14" width="2" …>…</svg>
-          </span>
+          <span class="timepicker__check" aria-hidden="true"></span>
         </div>
         <div class="timepicker__slot" role="option" id="go-live-time-slot-0730" data-value="07:30" aria-selected="false">
           <span>07:30</span>
-          <span class="timepicker__check" aria-hidden="true">
-            <svg width="14" height="14" width="2" …>…</svg>
-          </span>
+          <span class="timepicker__check" aria-hidden="true"></span>
         </div>
         <div class="timepicker__slot" role="option" id="go-live-time-slot-0745" data-value="07:45" aria-selected="false">
           <span>07:45</span>
-          <span class="timepicker__check" aria-hidden="true">
-            <svg width="14" height="14" width="2" …>…</svg>
-          </span>
+          <span class="timepicker__check" aria-hidden="true"></span>
         </div>
         <div class="timepicker__slot" role="option" id="go-live-time-slot-0800" data-value="08:00" aria-selected="false">
           <span>08:00</span>
-          <span class="timepicker__check" aria-hidden="true">
-            <svg width="14" height="14" width="2" …>…</svg>
-          </span>
+          <span class="timepicker__check" aria-hidden="true"></span>
         </div>
         <div class="timepicker__slot" role="option" id="go-live-time-slot-0815" data-value="08:15" aria-selected="false">
           <span>08:15</span>
-          <span class="timepicker__check" aria-hidden="true">
-            <svg width="14" height="14" width="2" …>…</svg>
-          </span>
+          <span class="timepicker__check" aria-hidden="true"></span>
         </div>
         <div class="timepicker__slot" role="option" id="go-live-time-slot-0830" data-value="08:30" aria-selected="false">
           <span>08:30</span>
-          <span class="timepicker__check" aria-hidden="true">
-            <svg width="14" height="14" width="2" …>…</svg>
-          </span>
+          <span class="timepicker__check" aria-hidden="true"></span>
         </div>
         <div class="timepicker__slot" role="option" id="go-live-time-slot-0845" data-value="08:45" aria-selected="false">
           <span>08:45</span>
-          <span class="timepicker__check" aria-hidden="true">
-            <svg width="14" height="14" width="2" …>…</svg>
-          </span>
+          <span class="timepicker__check" aria-hidden="true"></span>
         </div>
         <div class="timepicker__slot" role="option" id="go-live-time-slot-0900" data-value="09:00" aria-selected="true">
           <span>09:00</span>
-          <span class="timepicker__check" aria-hidden="true">
-            <svg width="14" height="14" width="2" …>…</svg>
-          </span>
+          <span class="timepicker__check" aria-hidden="true"></span>
         </div>
         <div class="timepicker__slot" role="option" id="go-live-time-slot-0915" data-value="09:15" aria-selected="false">
           <span>09:15</span>
-          <span class="timepicker__check" aria-hidden="true">
-            <svg width="14" height="14" width="2" …>…</svg>
-          </span>
+          <span class="timepicker__check" aria-hidden="true"></span>
         </div>
         <div class="timepicker__slot" role="option" id="go-live-time-slot-0930" data-value="09:30" aria-selected="false">
           <span>09:30</span>
-          <span class="timepicker__check" aria-hidden="true">
-            <svg width="14" height="14" width="2" …>…</svg>
-          </span>
+          <span class="timepicker__check" aria-hidden="true"></span>
         </div>
         <div class="timepicker__slot" role="option" id="go-live-time-slot-0945" data-value="09:45" aria-selected="false">
           <span>09:45</span>
-          <span class="timepicker__check" aria-hidden="true">
-            <svg width="14" height="14" width="2" …>…</svg>
-          </span>
+          <span class="timepicker__check" aria-hidden="true"></span>
         </div>
         <div class="timepicker__slot" role="option" id="go-live-time-slot-1000" data-value="10:00" aria-selected="false">
           <span>10:00</span>
-          <span class="timepicker__check" aria-hidden="true">
-            <svg width="14" height="14" width="2" …>…</svg>
-          </span>
+          <span class="timepicker__check" aria-hidden="true"></span>
         </div>
         <div class="timepicker__slot" role="option" id="go-live-time-slot-1015" data-value="10:15" aria-selected="false">
           <span>10:15</span>
-          <span class="timepicker__check" aria-hidden="true">
-            <svg width="14" height="14" width="2" …>…</svg>
-          </span>
+          <span class="timepicker__check" aria-hidden="true"></span>
         </div>
         <div class="timepicker__slot" role="option" id="go-live-time-slot-1030" data-value="10:30" aria-selected="false">
           <span>10:30</span>
-          <span class="timepicker__check" aria-hidden="true">
-            <svg width="14" height="14" width="2" …>…</svg>
-          </span>
+          <span class="timepicker__check" aria-hidden="true"></span>
         </div>
         <div class="timepicker__slot" role="option" id="go-live-time-slot-1045" data-value="10:45" aria-selected="false">
           <span>10:45</span>
-          <span class="timepicker__check" aria-hidden="true">
-            <svg width="14" height="14" width="2" …>…</svg>
-          </span>
+          <span class="timepicker__check" aria-hidden="true"></span>
         </div>
         <div class="timepicker__slot" role="option" id="go-live-time-slot-1100" data-value="11:00" aria-selected="false">
           <span>11:00</span>
-          <span class="timepicker__check" aria-hidden="true">
-            <svg width="14" height="14" width="2" …>…</svg>
-          </span>
+          <span class="timepicker__check" aria-hidden="true"></span>
         </div>
         <div class="timepicker__slot" role="option" id="go-live-time-slot-1115" data-value="11:15" aria-selected="false">
           <span>11:15</span>
-          <span class="timepicker__check" aria-hidden="true">
-            <svg width="14" height="14" width="2" …>…</svg>
-          </span>
+          <span class="timepicker__check" aria-hidden="true"></span>
         </div>
         <div class="timepicker__slot" role="option" id="go-live-time-slot-1130" data-value="11:30" aria-selected="false">
           <span>11:30</span>
-          <span class="timepicker__check" aria-hidden="true">
-            <svg width="14" height="14" width="2" …>…</svg>
-          </span>
+          <span class="timepicker__check" aria-hidden="true"></span>
         </div>
         <div class="timepicker__slot" role="option" id="go-live-time-slot-1145" data-value="11:45" aria-selected="false">
           <span>11:45</span>
-          <span class="timepicker__check" aria-hidden="true">
-            <svg width="14" height="14" width="2" …>…</svg>
-          </span>
+          <span class="timepicker__check" aria-hidden="true"></span>
         </div>
         <div class="timepicker__slot" role="option" id="go-live-time-slot-1200" data-value="12:00" aria-selected="false">
           <span>12:00</span>
-          <span class="timepicker__check" aria-hidden="true">
-            <svg width="14" height="14" width="2" …>…</svg>
-          </span>
+          <span class="timepicker__check" aria-hidden="true"></span>
         </div>
         <div class="timepicker__slot" role="option" id="go-live-time-slot-1215" data-value="12:15" aria-selected="false">
           <span>12:15</span>
-          <span class="timepicker__check" aria-hidden="true">
-            <svg width="14" height="14" width="2" …>…</svg>
-          </span>
+          <span class="timepicker__check" aria-hidden="true"></span>
         </div>
         <div class="timepicker__slot" role="option" id="go-live-time-slot-1230" data-value="12:30" aria-selected="false">
           <span>12:30</span>
-          <span class="timepicker__check" aria-hidden="true">
-            <svg width="14" height="14" width="2" …>…</svg>
-          </span>
+          <span class="timepicker__check" aria-hidden="true"></span>
         </div>
         <div class="timepicker__slot" role="option" id="go-live-time-slot-1245" data-value="12:45" aria-selected="false">
           <span>12:45</span>
-          <span class="timepicker__check" aria-hidden="true">
-            <svg width="14" height="14" width="2" …>…</svg>
-          </span>
+          <span class="timepicker__check" aria-hidden="true"></span>
         </div>
         <div class="timepicker__slot" role="option" id="go-live-time-slot-1300" data-value="13:00" aria-selected="false">
           <span>13:00</span>
-          <span class="timepicker__check" aria-hidden="true">
-            <svg width="14" height="14" width="2" …>…</svg>
-          </span>
+          <span class="timepicker__check" aria-hidden="true"></span>
         </div>
         <div class="timepicker__slot" role="option" id="go-live-time-slot-1315" data-value="13:15" aria-selected="false">
           <span>13:15</span>
-          <span class="timepicker__check" aria-hidden="true">
-            <svg width="14" height="14" width="2" …>…</svg>
-          </span>
+          <span class="timepicker__check" aria-hidden="true"></span>
         </div>
         <div class="timepicker__slot" role="option" id="go-live-time-slot-1330" data-value="13:30" aria-selected="false">
           <span>13:30</span>
-          <span class="timepicker__check" aria-hidden="true">
-            <svg width="14" height="14" width="2" …>…</svg>
-          </span>
+          <span class="timepicker__check" aria-hidden="true"></span>
         </div>
         <div class="timepicker__slot" role="option" id="go-live-time-slot-1345" data-value="13:45" aria-selected="false">
           <span>13:45</span>
-          <span class="timepicker__check" aria-hidden="true">
-            <svg width="14" height="14" width="2" …>…</svg>
-          </span>
+          <span class="timepicker__check" aria-hidden="true"></span>
         </div>
         <div class="timepicker__slot" role="option" id="go-live-time-slot-1400" data-value="14:00" aria-selected="false">
           <span>14:00</span>
-          <span class="timepicker__check" aria-hidden="true">
-            <svg width="14" height="14" width="2" …>…</svg>
-          </span>
+          <span class="timepicker__check" aria-hidden="true"></span>
         </div>
         <div class="timepicker__slot" role="option" id="go-live-time-slot-1415" data-value="14:15" aria-selected="false">
           <span>14:15</span>
-          <span class="timepicker__check" aria-hidden="true">
-            <svg width="14" height="14" width="2" …>…</svg>
-          </span>
+          <span class="timepicker__check" aria-hidden="true"></span>
         </div>
         <div class="timepicker__slot" role="option" id="go-live-time-slot-1430" data-value="14:30" aria-selected="false">
           <span>14:30</span>
-          <span class="timepicker__check" aria-hidden="true">
-            <svg width="14" height="14" width="2" …>…</svg>
-          </span>
+          <span class="timepicker__check" aria-hidden="true"></span>
         </div>
         <div class="timepicker__slot" role="option" id="go-live-time-slot-1445" data-value="14:45" aria-selected="false">
           <span>14:45</span>
-          <span class="timepicker__check" aria-hidden="true">
-            <svg width="14" height="14" width="2" …>…</svg>
-          </span>
+          <span class="timepicker__check" aria-hidden="true"></span>
         </div>
         <div class="timepicker__slot" role="option" id="go-live-time-slot-1500" data-value="15:00" aria-selected="false">
           <span>15:00</span>
-          <span class="timepicker__check" aria-hidden="true">
-            <svg width="14" height="14" width="2" …>…</svg>
-          </span>
+          <span class="timepicker__check" aria-hidden="true"></span>
         </div>
         <div class="timepicker__slot" role="option" id="go-live-time-slot-1515" data-value="15:15" aria-selected="false">
           <span>15:15</span>
-          <span class="timepicker__check" aria-hidden="true">
-            <svg width="14" height="14" width="2" …>…</svg>
-          </span>
+          <span class="timepicker__check" aria-hidden="true"></span>
         </div>
         <div class="timepicker__slot" role="option" id="go-live-time-slot-1530" data-value="15:30" aria-selected="false">
           <span>15:30</span>
-          <span class="timepicker__check" aria-hidden="true">
-            <svg width="14" height="14" width="2" …>…</svg>
-          </span>
+          <span class="timepicker__check" aria-hidden="true"></span>
         </div>
         <div class="timepicker__slot" role="option" id="go-live-time-slot-1545" data-value="15:45" aria-selected="false">
           <span>15:45</span>
-          <span class="timepicker__check" aria-hidden="true">
-            <svg width="14" height="14" width="2" …>…</svg>
-          </span>
+          <span class="timepicker__check" aria-hidden="true"></span>
         </div>
         <div class="timepicker__slot" role="option" id="go-live-time-slot-1600" data-value="16:00" aria-selected="false">
           <span>16:00</span>
-          <span class="timepicker__check" aria-hidden="true">
-            <svg width="14" height="14" width="2" …>…</svg>
-          </span>
+          <span class="timepicker__check" aria-hidden="true"></span>
         </div>
         <div class="timepicker__slot" role="option" id="go-live-time-slot-1615" data-value="16:15" aria-selected="false">
           <span>16:15</span>
-          <span class="timepicker__check" aria-hidden="true">
-            <svg width="14" height="14" width="2" …>…</svg>
-          </span>
+          <span class="timepicker__check" aria-hidden="true"></span>
         </div>
         <div class="timepicker__slot" role="option" id="go-live-time-slot-1630" data-value="16:30" aria-selected="false">
           <span>16:30</span>
-          <span class="timepicker__check" aria-hidden="true">
-            <svg width="14" height="14" width="2" …>…</svg>
-          </span>
+          <span class="timepicker__check" aria-hidden="true"></span>
         </div>
         <div class="timepicker__slot" role="option" id="go-live-time-slot-1645" data-value="16:45" aria-selected="false">
           <span>16:45</span>
-          <span class="timepicker__check" aria-hidden="true">
-            <svg width="14" height="14" width="2" …>…</svg>
-          </span>
+          <span class="timepicker__check" aria-hidden="true"></span>
         </div>
         <div class="timepicker__slot" role="option" id="go-live-time-slot-1700" data-value="17:00" aria-selected="false">
           <span>17:00</span>
-          <span class="timepicker__check" aria-hidden="true">
-            <svg width="14" height="14" width="2" …>…</svg>
-          </span>
+          <span class="timepicker__check" aria-hidden="true"></span>
         </div>
         <div class="timepicker__slot" role="option" id="go-live-time-slot-1715" data-value="17:15" aria-selected="false">
           <span>17:15</span>
-          <span class="timepicker__check" aria-hidden="true">
-            <svg width="14" height="14" width="2" …>…</svg>
-          </span>
+          <span class="timepicker__check" aria-hidden="true"></span>
         </div>
         <div class="timepicker__slot" role="option" id="go-live-time-slot-1730" data-value="17:30" aria-selected="false">
           <span>17:30</span>
-          <span class="timepicker__check" aria-hidden="true">
-            <svg width="14" height="14" width="2" …>…</svg>
-          </span>
+          <span class="timepicker__check" aria-hidden="true"></span>
         </div>
         <div class="timepicker__slot" role="option" id="go-live-time-slot-1745" data-value="17:45" aria-selected="false">
           <span>17:45</span>
-          <span class="timepicker__check" aria-hidden="true">
-            <svg width="14" height="14" width="2" …>…</svg>
-          </span>
+          <span class="timepicker__check" aria-hidden="true"></span>
         </div>
         <div class="timepicker__slot" role="option" id="go-live-time-slot-1800" data-value="18:00" aria-selected="false">
           <span>18:00</span>
-          <span class="timepicker__check" aria-hidden="true">
-            <svg width="14" height="14" width="2" …>…</svg>
-          </span>
+          <span class="timepicker__check" aria-hidden="true"></span>
         </div>
         <div class="timepicker__slot" role="option" id="go-live-time-slot-1815" data-value="18:15" aria-selected="false">
           <span>18:15</span>
-          <span class="timepicker__check" aria-hidden="true">
-            <svg width="14" height="14" width="2" …>…</svg>
-          </span>
+          <span class="timepicker__check" aria-hidden="true"></span>
         </div>
         <div class="timepicker__slot" role="option" id="go-live-time-slot-1830" data-value="18:30" aria-selected="false">
           <span>18:30</span>
-          <span class="timepicker__check" aria-hidden="true">
-            <svg width="14" height="14" width="2" …>…</svg>
-          </span>
+          <span class="timepicker__check" aria-hidden="true"></span>
         </div>
         <div class="timepicker__slot" role="option" id="go-live-time-slot-1845" data-value="18:45" aria-selected="false">
           <span>18:45</span>
-          <span class="timepicker__check" aria-hidden="true">
-            <svg width="14" height="14" width="2" …>…</svg>
-          </span>
+          <span class="timepicker__check" aria-hidden="true"></span>
         </div>
         <div class="timepicker__slot" role="option" id="go-live-time-slot-1900" data-value="19:00" aria-selected="false">
           <span>19:00</span>
-          <span class="timepicker__check" aria-hidden="true">
-            <svg width="14" height="14" width="2" …>…</svg>
-          </span>
+          <span class="timepicker__check" aria-hidden="true"></span>
         </div>
         <div class="timepicker__slot" role="option" id="go-live-time-slot-1915" data-value="19:15" aria-selected="false">
           <span>19:15</span>
-          <span class="timepicker__check" aria-hidden="true">
-            <svg width="14" height="14" width="2" …>…</svg>
-          </span>
+          <span class="timepicker__check" aria-hidden="true"></span>
         </div>
         <div class="timepicker__slot" role="option" id="go-live-time-slot-1930" data-value="19:30" aria-selected="false">
           <span>19:30</span>
-          <span class="timepicker__check" aria-hidden="true">
-            <svg width="14" height="14" width="2" …>…</svg>
-          </span>
+          <span class="timepicker__check" aria-hidden="true"></span>
         </div>
         <div class="timepicker__slot" role="option" id="go-live-time-slot-1945" data-value="19:45" aria-selected="false">
           <span>19:45</span>
-          <span class="timepicker__check" aria-hidden="true">
-            <svg width="14" height="14" width="2" …>…</svg>
-          </span>
+          <span class="timepicker__check" aria-hidden="true"></span>
         </div>
         <div class="timepicker__slot" role="option" id="go-live-time-slot-2000" data-value="20:00" aria-selected="false">
           <span>20:00</span>
-          <span class="timepicker__check" aria-hidden="true">
-            <svg width="14" height="14" width="2" …>…</svg>
-          </span>
+          <span class="timepicker__check" aria-hidden="true"></span>
         </div>
         <div class="timepicker__slot" role="option" id="go-live-time-slot-2015" data-value="20:15" aria-selected="false">
           <span>20:15</span>
-          <span class="timepicker__check" aria-hidden="true">
-            <svg width="14" height="14" width="2" …>…</svg>
-          </span>
+          <span class="timepicker__check" aria-hidden="true"></span>
         </div>
         <div class="timepicker__slot" role="option" id="go-live-time-slot-2030" data-value="20:30" aria-selected="false">
           <span>20:30</span>
-          <span class="timepicker__check" aria-hidden="true">
-            <svg width="14" height="14" width="2" …>…</svg>
-          </span>
+          <span class="timepicker__check" aria-hidden="true"></span>
         </div>
         <div class="timepicker__slot" role="option" id="go-live-time-slot-2045" data-value="20:45" aria-selected="false">
           <span>20:45</span>
-          <span class="timepicker__check" aria-hidden="true">
-            <svg width="14" height="14" width="2" …>…</svg>
-          </span>
+          <span class="timepicker__check" aria-hidden="true"></span>
         </div>
         <div class="timepicker__slot" role="option" id="go-live-time-slot-2100" data-value="21:00" aria-selected="false">
           <span>21:00</span>
-          <span class="timepicker__check" aria-hidden="true">
-            <svg width="14" height="14" width="2" …>…</svg>
-          </span>
+          <span class="timepicker__check" aria-hidden="true"></span>
         </div>
         <div class="timepicker__slot" role="option" id="go-live-time-slot-2115" data-value="21:15" aria-selected="false">
           <span>21:15</span>
-          <span class="timepicker__check" aria-hidden="true">
-            <svg width="14" height="14" width="2" …>…</svg>
-          </span>
+          <span class="timepicker__check" aria-hidden="true"></span>
         </div>
         <div class="timepicker__slot" role="option" id="go-live-time-slot-2130" data-value="21:30" aria-selected="false">
           <span>21:30</span>
-          <span class="timepicker__check" aria-hidden="true">
-            <svg width="14" height="14" width="2" …>…</svg>
-          </span>
+          <span class="timepicker__check" aria-hidden="true"></span>
         </div>
         <div class="timepicker__slot" role="option" id="go-live-time-slot-2145" data-value="21:45" aria-selected="false">
           <span>21:45</span>
-          <span class="timepicker__check" aria-hidden="true">
-            <svg width="14" height="14" width="2" …>…</svg>
-          </span>
+          <span class="timepicker__check" aria-hidden="true"></span>
         </div>
         <div class="timepicker__slot" role="option" id="go-live-time-slot-2200" data-value="22:00" aria-selected="false">
           <span>22:00</span>
-          <span class="timepicker__check" aria-hidden="true">
-            <svg width="14" height="14" width="2" …>…</svg>
-          </span>
+          <span class="timepicker__check" aria-hidden="true"></span>
         </div>
         <div class="timepicker__slot" role="option" id="go-live-time-slot-2215" data-value="22:15" aria-selected="false">
           <span>22:15</span>
-          <span class="timepicker__check" aria-hidden="true">
-            <svg width="14" height="14" width="2" …>…</svg>
-          </span>
+          <span class="timepicker__check" aria-hidden="true"></span>
         </div>
         <div class="timepicker__slot" role="option" id="go-live-time-slot-2230" data-value="22:30" aria-selected="false">
           <span>22:30</span>
-          <span class="timepicker__check" aria-hidden="true">
-            <svg width="14" height="14" width="2" …>…</svg>
-          </span>
+          <span class="timepicker__check" aria-hidden="true"></span>
         </div>
         <div class="timepicker__slot" role="option" id="go-live-time-slot-2245" data-value="22:45" aria-selected="false">
           <span>22:45</span>
-          <span class="timepicker__check" aria-hidden="true">
-            <svg width="14" height="14" width="2" …>…</svg>
-          </span>
+          <span class="timepicker__check" aria-hidden="true"></span>
         </div>
         <div class="timepicker__slot" role="option" id="go-live-time-slot-2300" data-value="23:00" aria-selected="false">
           <span>23:00</span>
-          <span class="timepicker__check" aria-hidden="true">
-            <svg width="14" height="14" width="2" …>…</svg>
-          </span>
+          <span class="timepicker__check" aria-hidden="true"></span>
         </div>
         <div class="timepicker__slot" role="option" id="go-live-time-slot-2315" data-value="23:15" aria-selected="false">
           <span>23:15</span>
-          <span class="timepicker__check" aria-hidden="true">
-            <svg width="14" height="14" width="2" …>…</svg>
-          </span>
+          <span class="timepicker__check" aria-hidden="true"></span>
         </div>
         <div class="timepicker__slot" role="option" id="go-live-time-slot-2330" data-value="23:30" aria-selected="false">
           <span>23:30</span>
-          <span class="timepicker__check" aria-hidden="true">
-            <svg width="14" height="14" width="2" …>…</svg>
-          </span>
+          <span class="timepicker__check" aria-hidden="true"></span>
         </div>
         <div class="timepicker__slot" role="option" id="go-live-time-slot-2345" data-value="23:45" aria-selected="false">
           <span>23:45</span>
-          <span class="timepicker__check" aria-hidden="true">
-            <svg width="14" height="14" width="2" …>…</svg>
-          </span>
+          <span class="timepicker__check" aria-hidden="true"></span>
         </div>
       </div>
     </div>
@@ -943,147 +751,99 @@ DateTimePicker({ id: "log-from", name: "from", local: true, step: 60, today: "20
       <div class="timepicker__list" id="log-from-time-list" role="listbox" tabindex="-1" aria-label="Times" data-step="60" hidden>
         <div class="timepicker__slot" role="option" id="log-from-time-slot-0000" data-value="00:00" aria-selected="false">
           <span>00:00</span>
-          <span class="timepicker__check" aria-hidden="true">
-            <svg width="14" height="14" width="2" …>…</svg>
-          </span>
+          <span class="timepicker__check" aria-hidden="true"></span>
         </div>
         <div class="timepicker__slot" role="option" id="log-from-time-slot-0100" data-value="01:00" aria-selected="false">
           <span>01:00</span>
-          <span class="timepicker__check" aria-hidden="true">
-            <svg width="14" height="14" width="2" …>…</svg>
-          </span>
+          <span class="timepicker__check" aria-hidden="true"></span>
         </div>
         <div class="timepicker__slot" role="option" id="log-from-time-slot-0200" data-value="02:00" aria-selected="false">
           <span>02:00</span>
-          <span class="timepicker__check" aria-hidden="true">
-            <svg width="14" height="14" width="2" …>…</svg>
-          </span>
+          <span class="timepicker__check" aria-hidden="true"></span>
         </div>
         <div class="timepicker__slot" role="option" id="log-from-time-slot-0300" data-value="03:00" aria-selected="false">
           <span>03:00</span>
-          <span class="timepicker__check" aria-hidden="true">
-            <svg width="14" height="14" width="2" …>…</svg>
-          </span>
+          <span class="timepicker__check" aria-hidden="true"></span>
         </div>
         <div class="timepicker__slot" role="option" id="log-from-time-slot-0400" data-value="04:00" aria-selected="false">
           <span>04:00</span>
-          <span class="timepicker__check" aria-hidden="true">
-            <svg width="14" height="14" width="2" …>…</svg>
-          </span>
+          <span class="timepicker__check" aria-hidden="true"></span>
         </div>
         <div class="timepicker__slot" role="option" id="log-from-time-slot-0500" data-value="05:00" aria-selected="false">
           <span>05:00</span>
-          <span class="timepicker__check" aria-hidden="true">
-            <svg width="14" height="14" width="2" …>…</svg>
-          </span>
+          <span class="timepicker__check" aria-hidden="true"></span>
         </div>
         <div class="timepicker__slot" role="option" id="log-from-time-slot-0600" data-value="06:00" aria-selected="false">
           <span>06:00</span>
-          <span class="timepicker__check" aria-hidden="true">
-            <svg width="14" height="14" width="2" …>…</svg>
-          </span>
+          <span class="timepicker__check" aria-hidden="true"></span>
         </div>
         <div class="timepicker__slot" role="option" id="log-from-time-slot-0700" data-value="07:00" aria-selected="false">
           <span>07:00</span>
-          <span class="timepicker__check" aria-hidden="true">
-            <svg width="14" height="14" width="2" …>…</svg>
-          </span>
+          <span class="timepicker__check" aria-hidden="true"></span>
         </div>
         <div class="timepicker__slot" role="option" id="log-from-time-slot-0800" data-value="08:00" aria-selected="false">
           <span>08:00</span>
-          <span class="timepicker__check" aria-hidden="true">
-            <svg width="14" height="14" width="2" …>…</svg>
-          </span>
+          <span class="timepicker__check" aria-hidden="true"></span>
         </div>
         <div class="timepicker__slot" role="option" id="log-from-time-slot-0900" data-value="09:00" aria-selected="false">
           <span>09:00</span>
-          <span class="timepicker__check" aria-hidden="true">
-            <svg width="14" height="14" width="2" …>…</svg>
-          </span>
+          <span class="timepicker__check" aria-hidden="true"></span>
         </div>
         <div class="timepicker__slot" role="option" id="log-from-time-slot-1000" data-value="10:00" aria-selected="false">
           <span>10:00</span>
-          <span class="timepicker__check" aria-hidden="true">
-            <svg width="14" height="14" width="2" …>…</svg>
-          </span>
+          <span class="timepicker__check" aria-hidden="true"></span>
         </div>
         <div class="timepicker__slot" role="option" id="log-from-time-slot-1100" data-value="11:00" aria-selected="false">
           <span>11:00</span>
-          <span class="timepicker__check" aria-hidden="true">
-            <svg width="14" height="14" width="2" …>…</svg>
-          </span>
+          <span class="timepicker__check" aria-hidden="true"></span>
         </div>
         <div class="timepicker__slot" role="option" id="log-from-time-slot-1200" data-value="12:00" aria-selected="false">
           <span>12:00</span>
-          <span class="timepicker__check" aria-hidden="true">
-            <svg width="14" height="14" width="2" …>…</svg>
-          </span>
+          <span class="timepicker__check" aria-hidden="true"></span>
         </div>
         <div class="timepicker__slot" role="option" id="log-from-time-slot-1300" data-value="13:00" aria-selected="false">
           <span>13:00</span>
-          <span class="timepicker__check" aria-hidden="true">
-            <svg width="14" height="14" width="2" …>…</svg>
-          </span>
+          <span class="timepicker__check" aria-hidden="true"></span>
         </div>
         <div class="timepicker__slot" role="option" id="log-from-time-slot-1400" data-value="14:00" aria-selected="false">
           <span>14:00</span>
-          <span class="timepicker__check" aria-hidden="true">
-            <svg width="14" height="14" width="2" …>…</svg>
-          </span>
+          <span class="timepicker__check" aria-hidden="true"></span>
         </div>
         <div class="timepicker__slot" role="option" id="log-from-time-slot-1500" data-value="15:00" aria-selected="false">
           <span>15:00</span>
-          <span class="timepicker__check" aria-hidden="true">
-            <svg width="14" height="14" width="2" …>…</svg>
-          </span>
+          <span class="timepicker__check" aria-hidden="true"></span>
         </div>
         <div class="timepicker__slot" role="option" id="log-from-time-slot-1600" data-value="16:00" aria-selected="false">
           <span>16:00</span>
-          <span class="timepicker__check" aria-hidden="true">
-            <svg width="14" height="14" width="2" …>…</svg>
-          </span>
+          <span class="timepicker__check" aria-hidden="true"></span>
         </div>
         <div class="timepicker__slot" role="option" id="log-from-time-slot-1700" data-value="17:00" aria-selected="false">
           <span>17:00</span>
-          <span class="timepicker__check" aria-hidden="true">
-            <svg width="14" height="14" width="2" …>…</svg>
-          </span>
+          <span class="timepicker__check" aria-hidden="true"></span>
         </div>
         <div class="timepicker__slot" role="option" id="log-from-time-slot-1800" data-value="18:00" aria-selected="false">
           <span>18:00</span>
-          <span class="timepicker__check" aria-hidden="true">
-            <svg width="14" height="14" width="2" …>…</svg>
-          </span>
+          <span class="timepicker__check" aria-hidden="true"></span>
         </div>
         <div class="timepicker__slot" role="option" id="log-from-time-slot-1900" data-value="19:00" aria-selected="false">
           <span>19:00</span>
-          <span class="timepicker__check" aria-hidden="true">
-            <svg width="14" height="14" width="2" …>…</svg>
-          </span>
+          <span class="timepicker__check" aria-hidden="true"></span>
         </div>
         <div class="timepicker__slot" role="option" id="log-from-time-slot-2000" data-value="20:00" aria-selected="false">
           <span>20:00</span>
-          <span class="timepicker__check" aria-hidden="true">
-            <svg width="14" height="14" width="2" …>…</svg>
-          </span>
+          <span class="timepicker__check" aria-hidden="true"></span>
         </div>
         <div class="timepicker__slot" role="option" id="log-from-time-slot-2100" data-value="21:00" aria-selected="false">
           <span>21:00</span>
-          <span class="timepicker__check" aria-hidden="true">
-            <svg width="14" height="14" width="2" …>…</svg>
-          </span>
+          <span class="timepicker__check" aria-hidden="true"></span>
         </div>
         <div class="timepicker__slot" role="option" id="log-from-time-slot-2200" data-value="22:00" aria-selected="false">
           <span>22:00</span>
-          <span class="timepicker__check" aria-hidden="true">
-            <svg width="14" height="14" width="2" …>…</svg>
-          </span>
+          <span class="timepicker__check" aria-hidden="true"></span>
         </div>
         <div class="timepicker__slot" role="option" id="log-from-time-slot-2300" data-value="23:00" aria-selected="false">
           <span>23:00</span>
-          <span class="timepicker__check" aria-hidden="true">
-            <svg width="14" height="14" width="2" …>…</svg>
-          </span>
+          <span class="timepicker__check" aria-hidden="true"></span>
         </div>
       </div>
     </div>

@@ -59,10 +59,9 @@
   }
 
   /**
-   * The same for a panel that is already open (the window was resized).
-   * uiFloat.fit switches the enter animation off to measure, which replays
-   * it: only when the panel sticks out, or sits on a shift that may no
-   * longer be needed.
+   * The same for a panel that is already open (the window was resized):
+   * only when the panel sticks out, or sits on a shift that may no longer
+   * be needed.
    */
   function refit(panel) {
     const box = panel.getBoundingClientRect();

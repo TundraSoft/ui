@@ -216,8 +216,24 @@
 
 /* Every slot carries the tick; aria-selected shows it (see the combobox). */
 .timepicker__check {
+  --timepicker-check-size: var(--space-4);
   display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  inline-size: var(--timepicker-check-size);
+  block-size: var(--timepicker-check-size);
   visibility: hidden;
+
+  /* Drawn here, not an icon in every slot (see the combobox). */
+  &::before {
+    content: "";
+    inline-size: calc(var(--timepicker-check-size) * 0.32);
+    block-size: calc(var(--timepicker-check-size) * 0.62);
+    margin-block-start: calc(var(--timepicker-check-size) * -0.16);
+    border: solid currentColor;
+    border-width: 0 var(--border-width-thick) var(--border-width-thick) 0;
+    transform: rotate(45deg);
+  }
 }
 
 .timepicker__slot[aria-selected="true"] .timepicker__check {

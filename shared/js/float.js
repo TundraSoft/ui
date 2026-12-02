@@ -24,24 +24,31 @@
 
   /**
    * The panel's box as laid out, not as its enter animation is drawing it
-   * this frame (a scale from 98% would measure 2% small). The animation is
-   * switched off for the measurement and starts afresh after it.
+   * this frame (a scale from 98% would measure 2% small). A running
+   * animation is seeked to its end for the measurement and straight back,
+   * in the same task, so it neither restarts nor ends early. Switching it
+   * off and on again (animation-name) would restart it, and a panel
+   * re-measured on every scroll event never finished fading in.
    */
-  function measure(panel) {
-    const prior = panel.style.animationName;
-    panel.style.animationName = "none";
+  function layoutRect(panel) {
+    const running = (panel.getAnimations?.() ?? []).filter((a) =>
+      a.playState === "running" && Number.isFinite(a.effect?.getComputedTiming().endTime)
+    );
+    const times = running.map((a) => a.currentTime);
+    running.forEach((a) => {
+      a.currentTime = a.effect.getComputedTiming().endTime;
+    });
     const r = panel.getBoundingClientRect();
-    const w = panel.offsetWidth;
-    const h = panel.offsetHeight;
-    if (prior) panel.style.animationName = prior;
-    else panel.style.removeProperty("animation-name");
-    return { r, w, h };
+    running.forEach((a, i) => {
+      a.currentTime = times[i];
+    });
+    return r;
   }
 
   function fit(panel, { gutter = GUTTER, anchor, flip = false } = {}) {
     if (!panel) return { shift: 0, below: true };
     panel.style.setProperty("--float-shift-x", "0px");
-    const { r } = measure(panel);
+    const r = layoutRect(panel);
     const vw = document.documentElement.clientWidth;
     let shift = 0;
     if (r.right > vw - gutter) shift = vw - gutter - r.right;
@@ -67,7 +74,9 @@
     const a = anchor.getBoundingClientRect();
     const vw = document.documentElement.clientWidth;
     const vh = document.documentElement.clientHeight;
-    const { w, h } = measure(panel);
+    // Layout sizes: a transform (the enter animation's scale) never changes them.
+    const w = panel.offsetWidth;
+    const h = panel.offsetHeight;
     const rtl = getComputedStyle(panel).direction === "rtl";
     const vertical = side === "top" || side === "bottom";
 
