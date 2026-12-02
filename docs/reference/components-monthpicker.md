@@ -354,6 +354,6 @@ Classes defined by `components/monthpicker/monthpicker.css` — structural, toke
 
 `components/monthpicker/monthpicker.js` ships in `ui.js` (delegated on `document`, re-initialised after a rAPId swap).
 
-Attributes it reads or writes: `data-label-end`, `data-label-month`, `data-label-placeholder`, `data-label-start`, `data-monthpicker`, `data-monthpicker-end`, `data-monthpicker-fixed-names`, `data-monthpicker-heading`, `data-monthpicker-inline`, `data-monthpicker-label`, `data-monthpicker-max`, `data-monthpicker-min`, `data-monthpicker-nav`, `data-monthpicker-panel`, `data-monthpicker-range`, `data-monthpicker-today`, `data-monthpicker-trigger`, `data-monthpicker-value`, `data-monthpicker-view`, `data-msg-incomplete`, `data-validate-proxy`, `data-value`.
+Attributes it reads or writes: `data-initial`, `data-label-end`, `data-label-month`, `data-label-placeholder`, `data-label-start`, `data-monthpicker`, `data-monthpicker-end`, `data-monthpicker-fixed-names`, `data-monthpicker-heading`, `data-monthpicker-inline`, `data-monthpicker-label`, `data-monthpicker-max`, `data-monthpicker-min`, `data-monthpicker-nav`, `data-monthpicker-panel`, `data-monthpicker-range`, `data-monthpicker-today`, `data-monthpicker-trigger`, `data-monthpicker-value`, `data-monthpicker-view`, `data-msg-incomplete`, `data-validate-proxy`, `data-value`.
 
 Events: `monthpicker:change`, `monthpicker:refresh`, `rapid:swapped`.

@@ -395,10 +395,36 @@
     commit(root);
   });
 
+  // A form reset. The browser does not put a hidden input back (its value
+  // is its attribute), so the picker restores what it rendered with.
+  document.addEventListener("reset", (event) => {
+    const form = event.target;
+    if (!(form instanceof HTMLFormElement)) return;
+    setTimeout(() => {
+      if (event.defaultPrevented) return;
+      const seen = new Set();
+      for (const control of form.elements) {
+        const picker = control.closest?.("[data-timepicker]");
+        // Inside a DateTimePicker the wrapper restores both halves.
+        if (!picker || seen.has(picker) || picker.closest("[data-datetimepicker]")) continue;
+        seen.add(picker);
+        const { carrier } = parts(picker);
+        if (!carrier?.hasAttribute("data-initial")) continue;
+        picker.dispatchEvent(
+          new CustomEvent("timepicker:refresh", {
+            bubbles: true,
+            detail: { value: carrier.getAttribute("data-initial") },
+          }),
+        );
+      }
+    }, 0);
+  });
+
   function init(root) {
     const { carrier } = parts(root);
     if (!carrier || carrier.type === "hidden") return;
     const value = carrier.value;
+    carrier.setAttribute("data-initial", value); // what a form reset goes back to
     carrier.type = "hidden";
     carrier.value = value;
     carrier.removeAttribute("aria-invalid");

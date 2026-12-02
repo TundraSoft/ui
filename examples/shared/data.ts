@@ -52,6 +52,8 @@ export type DemoRoutes = {
   orderDetail?: (id: string) => string;
   /** The editor's Markdown preview route — receives `text`, answers with an HTML fragment. */
   preview: string;
+  /** The html editor's `sanitizeAction` — receives `html`, answers with the cleaned fragment; empty on a static page (the editor's own whitelist cleans there). */
+  sanitize: string;
   /** The dropzone's upload form posts here (multipart); the server answers with the re-rendered `Dropzone`. */
   upload: string;
   /** Removes one stored file of the `#cat-dz-3` dropzone (POST); the server answers with that `Dropzone` re-rendered. */
@@ -94,6 +96,7 @@ export const staticRoutes: DemoRoutes = {
   ordersFilter: "",
   ordersSort: (key, dir) => `?osort=${key}&odir=${dir}`,
   preview: "/preview",
+  sanitize: "",
   upload: "?upload",
   removeUpload: (name) => `?remove=${name}`,
   checkHandle: "",

@@ -79,9 +79,12 @@ export type SelectProps = {
    * A search box at the top of the open list that filters the options as
    * you type (and typing on the closed field starts a search). It is
    * unnamed and belongs to no form, so it never submits and never stops
-   * Enter in a sibling field from submitting. @default true
+   * Enter in a sibling field from submitting. A number is a threshold: the
+   * box is rendered only when the list holds at least that many options
+   * (`searchable: 12`), so a two-option select stays plain while a long
+   * one can be searched, from one call site or one wrapper. @default true
    */
-  searchable?: boolean;
+  searchable?: boolean | number;
   /**
    * Older form of `labels.searchPlaceholder`: still honoured, and wins over it when both are set.
    * @deprecated Use `labels.searchPlaceholder`.
@@ -129,7 +132,9 @@ export function Select(props: SelectProps): Html {
   // the scrolling listbox inside it, under the search box.
   const listId = `${base}-list`;
   const listboxId = `${base}-listbox`;
-  const searchable = props.searchable !== false;
+  const searchable = typeof props.searchable === "number"
+    ? props.options.length >= props.searchable
+    : props.searchable !== false;
   // Like a native select: with no value and no placeholder, the first
   // option is the selection (and what submits).
   const current = props.options.find((o) => o.value === props.value) ??

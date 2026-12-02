@@ -16,7 +16,7 @@
  * Run: `deno task app` (Node: `npm run app`, Bun: `bun run bun:app`).
  */
 import { Application } from "@tundralibs/rapid";
-import { type Html, html, type RapidFormError, template } from "@tundralibs/rapid/ui";
+import { type Html, html, type RapidFormError, raw, template } from "@tundralibs/rapid/ui";
 import { type CoreAssets, createCoreTemplate } from "../../templates/core.ts";
 import { asRapidLayout, PageCrumbs } from "../../templates/layout.ts";
 import { Parts } from "./parts.ts";
@@ -214,6 +214,7 @@ const appRoutes = (period: PeriodState): DemoRoutes => {
     ordersSort: (key, d, state) => `/components/data?${ordersQuery(state, { key, dir: d })}`,
     orderDetail: (id) => `/fragments/order?id=${encodeURIComponent(id)}`,
     preview: "/fragments/preview",
+    sanitize: "/fragments/sanitize",
     upload: "/fragments/upload",
     removeUpload: (name) => `/fragments/stored?remove=${encodeURIComponent(name)}`,
     checkHandle: "/fragments/check-handle",
@@ -663,6 +664,27 @@ function renderMarkdown(src: string): Html {
   }
   return html`${blocks}`;
 }
+/**
+ * The demo's stand-in for an HTML sanitiser (`Editor({ sanitizeAction })`):
+ * every character is escaped, then a fixed list of bare tags is let back
+ * in. No attribute survives, so nothing can carry a handler or a URL. It
+ * shows the contract — source in, clean fragment out — and nothing more:
+ * an app puts a real sanitiser here, and runs it again when it saves.
+ */
+function demoSanitise(source: string): string {
+  const escaped = source
+    .replace(/&(?!(?:[a-z]+|#\d+|#x[0-9a-f]+);)/gi, "&amp;")
+    .replace(/</g, "&lt;")
+    .replace(/>/g, "&gt;")
+    .replace(/"/g, "&quot;");
+  return escaped.replace(
+    /&lt;(\/?)(p|h2|h3|strong|em|u|s|ul|ol|li|blockquote|code|pre|br|hr)&gt;/gi,
+    (_all, close: string, tag: string) => `<${close}${tag.toLowerCase()}>`,
+  );
+}
+// `raw()` on text this function has just escaped and rebuilt, never on the request's own.
+const SanitizeFragment = template<{ html: string }>((d) => raw(demoSanitise(d.html)), "SanitizeFragment");
+
 const PreviewFragment = template<{ text: string }>(
   (d) => d.text.trim() ? renderMarkdown(d.text) : html`<p class="text-muted">Nothing to preview.</p>`,
   "PreviewFragment",
@@ -951,6 +973,11 @@ export async function createApp(options: AppOptions = {}): Promise<Application> 
     };
     if (!ctx.isSwap) return { content: result, redirect: "/components/forms" };
     return { content: result };
+  });
+  // Editor.sanitizeAction: the HTML source comes in as `html`, the cleaned fragment goes back.
+  app.post("/fragments/sanitize", { template: SanitizeFragment }, async (ctx) => {
+    const body = ((await ctx.payload) ?? {}) as Record<string, string>;
+    return { content: { html: String(body.html ?? "") } };
   });
   app.post("/fragments/preview", { template: PreviewFragment }, async (ctx) => {
     const body = ((await ctx.payload) ?? {}) as Record<string, string>;

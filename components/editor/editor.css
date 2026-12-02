@@ -376,8 +376,20 @@ html:not(.js) .editor__table-tools {
 
 .js .editor--html .editor__source,
 .js .editor[data-editor-view="preview"] .editor__source,
-.js .editor[data-editor-view="preview"] .editor__surface {
+.js .editor[data-editor-view="preview"] .editor__surface,
+.js .editor[data-editor-view="source"] .editor__surface,
+.js .editor[data-editor-view="source"] .editor__table-tools {
   display: none;
+}
+
+/* The HTML view (html mode, sourceView): the editor's own textarea, shown
+   as source. */
+.js .editor--html[data-editor-view="source"] .editor__source {
+  display: block;
+  font-family: var(--font-family-mono);
+  font-size: var(--font-size-sm);
+  tab-size: 2;
+  white-space: pre-wrap;
 }
 
 .editor__preview-note {

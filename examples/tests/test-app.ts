@@ -639,6 +639,38 @@ for (const name of layoutNames) {
     `forms page: preview was not rendered by the server (${preview.slice(0, 120)})`,
   );
   ok(await stillSamePage(page), "forms page: a swap caused a full navigation");
+  // The html editor's HTML view with a real sanitise route (#124): what
+  // comes back into the editing surface is the server's answer. The demo
+  // route lets a few bare tags through and escapes everything else, so the
+  // <b onclick> the editor's own whitelist would have kept as an element
+  // arrives as text.
+  {
+    const editor = "#cat-ed-source-editor";
+    await click(page, `${editor} [data-editor-view="source"]`);
+    await page.$eval(`${editor} textarea.editor__source`, (el) => {
+      (el as HTMLTextAreaElement).value =
+        '<p>Hi <b onclick="window.__owned=1">there</b></p><script>window.__owned=2</' + "script>";
+      el.dispatchEvent(new Event("input", { bubbles: true }));
+    });
+    await click(page, `${editor} [data-editor-view="visual"]`);
+    await page.waitForFunction(
+      (editor) => !document.querySelector(editor)?.hasAttribute("data-editor-view"),
+      { timeout: 4000 },
+      editor,
+    ).catch(() => fail("forms page: the editor never left the HTML view after the sanitise route answered"));
+    const cleaned = await page.$eval(`${editor} [data-editor-surface]`, (el) => ({
+      paragraphs: el.querySelectorAll("p").length,
+      hostile: el.querySelectorAll("script, b, [onclick]").length,
+      text: el.textContent ?? "",
+      owned: (window as unknown as { __owned?: number }).__owned ?? null,
+    }));
+    ok(
+      cleaned.paragraphs === 1 && cleaned.hostile === 0 && cleaned.text.includes("<b onclick=") &&
+        cleaned.owned === null,
+      `forms page: the editor did not take the sanitise route's answer (${JSON.stringify(cleaned)})`,
+    );
+    ok(await stillSamePage(page), "forms page: the sanitise request caused a navigation");
+  }
   // A real multipart upload: pending row on submit, then the server's row.
   {
     const samplePath = `${outDir}/sample-upload.txt`;

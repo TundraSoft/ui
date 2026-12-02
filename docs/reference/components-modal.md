@@ -57,6 +57,7 @@ The text `Modal` prints of its own.
 | `label` | `string` |  | Older name of `ariaLabel`: still honoured, and `ariaLabel` wins when both are set. **Deprecated.** Use `ariaLabel`. |
 | `labels` | `Partial` |  | Built-in text; see `ModalLabels`. |
 | `open` | `boolean` |  | Open as soon as it is on the page — on load, and when a swap puts it there (modal.js). Re-render a form's modal with `open` after a failed submit so its errors are in front of the person, not behind a click. |
+| `resetOnClose` | `boolean` |  | Put the forms inside back to how they rendered whenever the dialog closes (Cancel, the close button, Escape, the backdrop): values, and the validator's state with them — touched marks, inline errors, `aria-invalid`. A quick-create dialog then opens clean the second time. modal.js calls `form.reset()`; every kit control follows a reset. |
 | `attrs` | `Attrs` |  |  |
 
 ### `ConfirmModalLabels`
@@ -214,6 +215,6 @@ Classes defined by `components/modal/modal.css` — structural, token-driven; ov
 
 `components/modal/modal.js` ships in `ui.js` (delegated on `document`, re-initialised after a rAPId swap).
 
-Attributes it reads or writes: `data-confirm`, `data-confirm-default`, `data-confirm-dialog`, `data-confirm-label`, `data-confirm-ok`, `data-confirm-text`, `data-confirm-tone`, `data-label-confirm`, `data-modal-autoopen`, `data-modal-autoopened`, `data-modal-close`, `data-modal-open`, `data-validate`.
+Attributes it reads or writes: `data-confirm`, `data-confirm-default`, `data-confirm-dialog`, `data-confirm-label`, `data-confirm-ok`, `data-confirm-text`, `data-confirm-title`, `data-confirm-title-default`, `data-confirm-tone`, `data-label-confirm`, `data-modal-autoopen`, `data-modal-autoopened`, `data-modal-close`, `data-modal-open`, `data-modal-reset-on-close`, `data-validate`.
 
 Events: `rapid:swapped`.

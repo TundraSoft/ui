@@ -1102,6 +1102,6 @@ Classes defined by `components/datetimepicker/datetimepicker.css` — structural
 
 `components/datetimepicker/datetimepicker.js` ships in `ui.js` (delegated on `document`, re-initialised after a rAPId swap).
 
-Attributes it reads or writes: `data-datepicker`, `data-datepicker-max`, `data-datepicker-min`, `data-datepicker-start`, `data-datetime-clear`, `data-datetime-preset`, `data-datetime-value`, `data-datetimepicker`, `data-datetimepicker-local`, `data-datetimepicker-max`, `data-datetimepicker-min`, `data-datetimepicker-ready`, `data-datetimepicker-required`, `data-datetimepicker-zone`, `data-label-date-required`, `data-label-time-required`, `data-msg-date`, `data-msg-required`, `data-segment`, `data-timepicker`, `data-timepicker-error`, `data-timepicker-max`, `data-timepicker-min`, `data-timepicker-value`.
+Attributes it reads or writes: `data-datepicker`, `data-datepicker-max`, `data-datepicker-min`, `data-datepicker-start`, `data-datetime-clear`, `data-datetime-preset`, `data-datetime-value`, `data-datetimepicker`, `data-datetimepicker-local`, `data-datetimepicker-max`, `data-datetimepicker-min`, `data-datetimepicker-ready`, `data-datetimepicker-required`, `data-datetimepicker-zone`, `data-initial`, `data-label-date-required`, `data-label-time-required`, `data-msg-date`, `data-msg-required`, `data-segment`, `data-timepicker`, `data-timepicker-error`, `data-timepicker-max`, `data-timepicker-min`, `data-timepicker-value`.
 
 Events: `datepicker:refresh`, `rapid:swapped`, `timepicker:refresh`.

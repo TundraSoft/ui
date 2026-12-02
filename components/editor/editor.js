@@ -263,6 +263,102 @@
     }
   }
 
+  /* ---------------------------------------------------- html source */
+  /** Put markup into the editing surface and mirror it into the textarea. */
+  function load(root, markup) {
+    const surface = surfaceOf(root);
+    if (!surface) return;
+    surface.innerHTML = markup;
+    surface.querySelectorAll('input[type="checkbox"]').forEach((box) => markBox(box, root));
+    sync(root);
+    count(root);
+  }
+
+  const inSource = (root) => root.getAttribute("data-editor-view") === "source";
+
+  /** The Visual / HTML buttons, and the tools that only make sense on the surface. */
+  function showSource(root, on) {
+    if (on) root.setAttribute("data-editor-view", "source");
+    else root.removeAttribute("data-editor-view");
+    root.querySelectorAll("[data-editor-view]").forEach((b) => {
+      b.setAttribute("aria-pressed", String(b.getAttribute("data-editor-view") === (on ? "source" : "visual")));
+    });
+    root.querySelectorAll(".editor__toolbar :is([data-editor-cmd], [data-editor-level])").forEach((tool) => {
+      // Remember what was already disabled, so leaving the view only frees the rest.
+      if (on) {
+        if (tool.disabled) tool.setAttribute("data-editor-was-disabled", "");
+        tool.disabled = true;
+      } else {
+        tool.disabled = tool.hasAttribute("data-editor-was-disabled");
+        tool.removeAttribute("data-editor-was-disabled");
+      }
+    });
+  }
+
+  /**
+   * HTML → Visual. Hand-written source never becomes live markup as typed:
+   * the server cleans it (data-editor-sanitize), or the editor's own
+   * whitelist does. A failed request leaves the editor in the HTML view.
+   */
+  async function leaveSource(root) {
+    const ta = sourceOf(root);
+    if (!ta) return;
+    const raw = ta.value;
+    const action = root.getAttribute("data-editor-sanitize");
+    let markup;
+    if (action) {
+      const cfg = document.body?.dataset ?? {};
+      const headers = {
+        "content-type": "application/x-www-form-urlencoded",
+        [cfg.swapHeader || "rapid-swap"]: "1",
+      };
+      const token = cookie(cfg.csrfCookie || "csrf");
+      if (token) headers[cfg.csrfHeader || "x-csrf-token"] = decodeURIComponent(token);
+      root.setAttribute("aria-busy", "true");
+      message(root, say(root, "data-label-sanitizing", "Checking the HTML…"));
+      try {
+        const res = await fetch(action, {
+          method: "POST",
+          headers,
+          body: new URLSearchParams({ html: raw }).toString(),
+          credentials: "same-origin",
+          // A redirect (an expired session's sign-in page) is not an answer.
+          redirect: "error",
+        });
+        if (!res.ok) throw new Error(String(res.status));
+        markup = await res.text();
+      } catch {
+        root.removeAttribute("aria-busy");
+        message(
+          root,
+          say(root, "data-label-sanitize-failed", "The HTML could not be checked. Still showing the source."),
+        );
+        ta.focus();
+        return;
+      }
+      root.removeAttribute("aria-busy");
+      message(root, "");
+      // Edited again while the server was answering: that text has not been checked.
+      if (ta.value !== raw || !inSource(root)) return;
+    } else {
+      markup = sanitise(raw, root);
+    }
+    showSource(root, false);
+    load(root, markup);
+    surfaceOf(root)?.focus();
+  }
+
+  function sourceView(root, on) {
+    if (on === inSource(root) || root.getAttribute("aria-busy") === "true") return;
+    if (!on) {
+      leaveSource(root);
+      return;
+    }
+    sync(root); // the textarea is current before it is shown
+    showSource(root, true);
+    sourceOf(root)?.focus();
+  }
+
   /* ------------------------------------------------------------ html */
   /**
    * Chrome's execCommand writes inline styles (text-align on justify, font
@@ -284,7 +380,8 @@
   function sync(root) {
     const ta = sourceOf(root);
     const surface = surfaceOf(root);
-    if (ta && surface) {
+    // In the HTML view the textarea is what the person is editing: nothing overwrites it.
+    if (ta && surface && root.getAttribute("data-editor-view") !== "source") {
       clean(surface);
       // Task-list checkboxes carry contenteditable="false" while editing; the submitted HTML does not need it.
       const copy = surface.cloneNode(true);
@@ -706,7 +803,11 @@
   }
 
   /* ---------------------------------------------------------- upload */
-  const cookie = (name) => document.cookie.split("; ").map((c) => c.split("=")).find(([k]) => k === name)?.[1] ?? "";
+  // The value is everything after the first "=" (a token may hold more).
+  const cookie = (name) => {
+    const found = document.cookie.split("; ").find((c) => c.startsWith(`${name}=`));
+    return found ? found.slice(name.length + 1) : "";
+  };
 
   function message(root, text) {
     const slot = root.querySelector("[data-editor-message]");
@@ -856,6 +957,25 @@
     document.querySelectorAll(SEL).forEach(init);
   }
 
+  // A form reset puts the textarea back to what the server rendered: the
+  // html surface shows that again (trusted as the initial value is), in
+  // the Visual view.
+  document.addEventListener("reset", (event) => {
+    const form = event.target;
+    if (!(form instanceof HTMLFormElement)) return;
+    setTimeout(() => {
+      if (event.defaultPrevented) return;
+      form.querySelectorAll(SEL).forEach((root) => {
+        const ta = sourceOf(root);
+        if (!ta) return;
+        if (isHtml(root)) {
+          if (inSource(root)) showSource(root, false);
+          load(root, ta.value);
+        } else count(root);
+      });
+    }, 0);
+  });
+
   /* ----------------------------------------------------------- events */
   document.addEventListener("click", (ev) => {
     const target = ev.target;
@@ -913,7 +1033,8 @@
       const root = rootOf(view);
       if (root) {
         if (root._edDialog) closeDialog(root, false);
-        preview(root, view.getAttribute("data-editor-view") === "preview");
+        if (isHtml(root)) sourceView(root, view.getAttribute("data-editor-view") === "source");
+        else preview(root, view.getAttribute("data-editor-view") === "preview");
       }
       return;
     }
@@ -1010,6 +1131,8 @@
     const inSurface = target.matches("[data-editor-surface]");
     const inSource = target.matches(".editor__source");
     if (!inSurface && !inSource) return;
+    // The HTML view of html mode is a plain textarea: no Markdown shortcuts or list handling there.
+    if (inSource && isHtml(root)) return;
     const mod = ev.ctrlKey || ev.metaKey;
     if (mod && ev.shiftKey && ev.key.toLowerCase() === "v") {
       root._edRichPaste = true;

@@ -32,6 +32,14 @@ export type ModalProps = {
    * submit so its errors are in front of the person, not behind a click.
    */
   open?: boolean;
+  /**
+   * Put the forms inside back to how they rendered whenever the dialog
+   * closes (Cancel, the close button, Escape, the backdrop): values, and
+   * the validator's state with them — touched marks, inline errors,
+   * `aria-invalid`. A quick-create dialog then opens clean the second
+   * time. modal.js calls `form.reset()`; every kit control follows a reset.
+   */
+  resetOnClose?: boolean;
   attrs?: Attrs;
 };
 
@@ -49,6 +57,7 @@ export function Modal(props: ModalProps): Html {
       "aria-labelledby": props.title ? titleId : undefined,
       "aria-label": props.title ? undefined : props.ariaLabel ?? props.label,
       "data-modal-autoopen": props.open ? "" : undefined,
+      "data-modal-reset-on-close": props.resetOnClose ? "" : undefined,
     })
   }>${
     props.title &&

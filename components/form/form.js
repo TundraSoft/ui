@@ -43,6 +43,9 @@
  *
  * Guard: form[data-guard] (Form({ guard })) asks before the page is left
  * once any field changed, until the form submits (validly) or resets.
+ *
+ * Reset: a form reset (a reset button, form.reset(), a Modal with
+ * resetOnClose) clears the touched marks, the messages and aria-invalid.
  */
 (() => {
   const CONTROLS = "input:not([type=hidden]):not([type=submit]):not([type=button]):not([type=reset]), textarea, select";
@@ -280,6 +283,37 @@
       control.setCustomValidity("");
       if (control.dataset.touched !== undefined) check(control);
     }
+  });
+
+  /* ------------------------------------------------------- reset */
+  // A reset takes the validator's state with it: touched marks, messages
+  // and aria-invalid (the validator's, or a server-rendered one — the
+  // values it spoke about are gone), and an answer a validateAction
+  // pinned. A control's own custom validity (a time picker's "required",
+  // a password's strength) is its script's to recompute, not cleared here.
+  document.addEventListener("reset", (event) => {
+    const form = event.target;
+    if (!(form instanceof HTMLFormElement)) return;
+    // Once the browser has put the fields back.
+    setTimeout(() => {
+      if (event.defaultPrevented) return;
+      // Both the form's own controls (some join it by their `form`
+      // attribute) and every control inside it (a Select's search box
+      // belongs to no form, yet a submit marks it too).
+      for (const control of new Set([...form.elements, ...form.querySelectorAll(CONTROLS)])) {
+        if (!control.matches?.(CONTROLS)) continue;
+        inflight.get(control)?.abort();
+        if (control.dataset.remoteValue !== undefined) {
+          delete control.dataset.remoteValue;
+          control.setCustomValidity("");
+        }
+        const marked = control.dataset.touched !== undefined || control.dataset.validated ||
+          (proxyOf(control) ?? control).getAttribute("aria-invalid") === "true";
+        delete control.dataset.touched;
+        if (marked) render(control, "");
+        delete control.dataset.validated;
+      }
+    }, 0);
   });
 
   /* ------------------------------------------------------- guard */

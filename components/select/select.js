@@ -36,12 +36,11 @@
   });
 
   // native → UI
-  document.addEventListener("change", (event) => {
-    if (!event.target.matches?.(".select__native")) return;
-    const select = event.target.closest("[data-select]");
+  function mirror(native) {
+    const select = native.closest("[data-select]");
     const u = ui(select);
     if (!u) return;
-    const value = event.target.value;
+    const value = native.value;
     const picked = u.options.find((o) => o.getAttribute("data-value") === value);
     const label = picked
       ? (picked.querySelector(".combobox__option-label")?.textContent ?? picked.textContent).trim()
@@ -58,6 +57,18 @@
       slot.replaceChildren(...(lead ? [...lead.cloneNode(true).childNodes] : []));
     }
     u.options.forEach((o) => o.setAttribute("aria-selected", String(o === picked)));
+  }
+  document.addEventListener("change", (event) => {
+    if (event.target.matches?.(".select__native")) mirror(event.target);
+  });
+  // A form reset puts the native control back without a `change`.
+  document.addEventListener("reset", (event) => {
+    const form = event.target;
+    if (!(form instanceof HTMLFormElement)) return;
+    setTimeout(() => {
+      if (event.defaultPrevented) return;
+      for (const control of form.elements) if (control.matches?.(".select__native")) mirror(control);
+    }, 0);
   });
 
   // Type-ahead on the read-only field.
