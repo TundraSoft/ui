@@ -457,8 +457,18 @@
 
   /* The detail's wrap sticks to the scroll box's start; while the table is
      wider than the box, it is told how wide the box is (CSSOM), so a detail
-     stays whole in view instead of stretching across every column. */
+     stays whole in view instead of stretching across every column.
+
+     A box with almost no width is a passing state, not a size to fit:
+     Chrome shrinks the page to 1×1 while it takes a full-page screenshot,
+     and a container can collapse on its way to being hidden. Writing that
+     width (0px, 24px) set every open detail one word per line, and a frame
+     painted before the observer caught up showed it — the visual suite's
+     intermittent data-table failure. Such a measurement is ignored; the
+     last real width stays until the box has room again. */
+  const MIN_DETAIL_WIDTH = 64;
   function fitDetails(box) {
+    if (box.clientWidth < MIN_DETAIL_WIDTH) return;
     if (box.scrollWidth > box.clientWidth + 1) {
       box.style.setProperty("--data-table-view-width", `${box.clientWidth}px`);
     } else box.style.removeProperty("--data-table-view-width");
