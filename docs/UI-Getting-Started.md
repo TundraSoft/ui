@@ -18,8 +18,8 @@ error pages that plug straight into `Application.initialize`.
   [Theming](./UI-Theming.md).
 - **No inline styles or scripts, ever** — a strict CSP (`style-src 'self';
   script-src 'self'`) works out of the box.
-- **Chrome/Edge 105, Firefox 108, Safari 16 and later** (late 2022); only Chrome is tested. High contrast, right to left
-  and print are supported. See [Browsers](#browsers).
+- **Chrome/Edge 105, Firefox 108, Safari 16 and later** (late 2022); tested in Chrome, with a smoke suite in current
+  WebKit and Firefox. High contrast, right to left and print are supported. See [Browsers](#browsers).
 
 ---
 
@@ -238,8 +238,14 @@ screen-only: paper always gets the light palette (see [Printing](#printing)).
 
 The floor is **Chrome and Edge 105, Firefox 108, Safari 16 (iOS 16)**, the browsers of late 2022. The minifier is held
 to it (`BROWSER_TARGET` in `scripts/minify.ts`): syntax newer than the floor is rewritten or fails the build, so
-`ui.css` and `ui.js` parse in every browser from there on, and each script starts inside its own error guard. **Every
-suite runs in Chrome only.** Firefox and Safari are not tested; a bug report from either is welcome.
+`ui.css` and `ui.js` parse in every browser from there on, and each script starts inside its own error guard.
+
+**What is tested:** every suite runs in Chrome. Every pull request also runs a smoke suite in Playwright's WebKit
+(Safari's engine) and Firefox: each demo page at desktop and phone width, with no script errors, the bundle started, no
+sideways overflow and dark mode applied, plus the behaviours most likely to differ between engines (the Select and
+Combobox lists, the date picker, Otp, form validation, the native `<dialog>`, `<details>` rows, the Popover API tooltip,
+the editor's `execCommand`, charts) and, in WebKit, a phone with touch. Those engines are current releases, so the floor
+itself is only held by the build; a bug report from an older Safari or Firefox is welcome.
 
 A few newer features are used where a browser in the range has them. Below their version a component loses an extra,
 never its function:

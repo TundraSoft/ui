@@ -50,6 +50,8 @@
     "test:layouts": "tsx examples/tests/test-layouts.ts",
     "test:all": "tsx examples/tests/test-all-pages.ts",
     "test:visual": "tsx examples/tests/test-visual.ts",
+    "test:engines": "tsx examples/tests/test-engines.ts",
+    "engines:install": "playwright-core install webkit firefox",
     "test:visual:update": "tsx examples/tests/test-visual.ts --update",
     "test:admin": "tsx examples/tests/test-admin.ts",
     "test": "npm run build && npm run build:demos && npm run test:suites && npm run test:visual",
@@ -63,6 +65,7 @@
     "app": "tsx examples/app/serve.ts",
     "test:app": "tsx examples/tests/test-app.ts",
     "bun:app": "bun examples/app/serve.ts",
+    "bun:test:engines": "bun examples/tests/test-engines.ts",
     "test:catalogue": "tsx examples/tests/test-catalogue.ts",
     "test:contract": "tsx examples/tests/test-contract.ts",
     "test:templates": "tsx examples/tests/test-templates.ts",
@@ -77,6 +80,7 @@
     "postcss-import": "^16.1.0",
     "postcss-mixins": "^11.0.0",
     "postcss-nesting": "^13.0.0",
+    "playwright-core": "1.65.2",
     "puppeteer-core": "^25.19.0",
     "tsx": "^4.21.0"
   }

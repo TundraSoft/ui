@@ -155,16 +155,52 @@ jobs:
           if-no-files-found: ignore
           retention-days: 7
 
+  # The two engines Chrome is not: Playwright's WebKit (Safari's engine) and
+  # Firefox, through examples/tests/test-engines.ts — every demo page at two
+  # widths and a pass through the behaviours most likely to differ. The
+  # builds come with the system libraries they need (--with-deps, apt).
+  engines:
+    name: Browser engines (webkit, firefox)
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@9c091bb21b7c1c1d1991bb908d89e4e9dddfe3e0 # v7
+
+      - name: Setup Deno
+        uses: denoland/setup-deno@667a34cdef165d8d2b2e98dde39547c9daac7282 # v2.0.4
+        with:
+          deno-version: v2.x
+          cache: true
+
+      - name: Build and demos
+        run: deno task build && deno task build:demos
+
+      - name: Install WebKit and Firefox
+        run: deno task engines:install --with-deps
+
+      - name: Engine smoke suite
+        run: deno task test:engines
+
+      - name: Upload screenshots on failure
+        if: failure()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: screenshots-engines
+          path: .test-output/
+          include-hidden-files: true
+          if-no-files-found: ignore
+          retention-days: 7
+
   # The one name main's ruleset requires for the browser suites: it passes
   # only when every part above passed (a skipped or cancelled part fails it).
   browser-suites:
     name: Browser suites (deno)
-    needs: browser
+    needs: [browser, engines]
     if: always()
     runs-on: ubuntu-latest
     steps:
       - name: Every part passed
-        run: test "${{ needs.browser.result }}" = "success"
+        run: test "${{ needs.browser.result }}" = "success" && test "${{ needs.engines.result }}" = "success"
 
   visual:
     name: Visual baselines

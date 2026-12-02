@@ -60,8 +60,9 @@ validated forms, toasts) speaks rAPId's `data-*` swap contract and needs no clie
 
 Chrome and Edge 105, Firefox 108, Safari 16 (iOS 16) and later: the browsers of late 2022. The build holds the bundle to
 that floor, so nothing in `ui.css` or `ui.js` fails to parse there; a few newer features (`:has()`, the Popover API,
-container queries) are extras that older browsers in the range go without. Every suite runs in Chrome only: Firefox and
-Safari are not tested, and bug reports from them are welcome. High-contrast mode, right-to-left pages and printing are
+container queries) are extras that older browsers in the range go without. The full test suites run in Chrome; every
+pull request also runs a smoke suite in current WebKit (Safari's engine) and Firefox, so older Safari and Firefox
+versions are untested, and bug reports from them are welcome. High-contrast mode, right-to-left pages and printing are
 supported. [Getting started](docs/UI-Getting-Started.md#browsers) lists what degrades where.
 
 ## Documentation
