@@ -14,37 +14,67 @@ Shown on its demo page (`deno task build:demos`, then `demo/components/tabs.html
 Tabs(props: TabsProps): Html
 ```
 
+Panels behind a strip of tabs. tabs.js selects on click and with the
+arrow keys (roving tabindex, Home / End; Up / Down when the list is
+vertical), honours a `#tab-<id>` deep link, glides the indicator to the
+selected tab and scrolls a long strip — never the page — to show it.
+
 ### `TabLinks`
 
 ```ts
 TabLinks(props: TabLinksProps): Html
 ```
 
+Tabs that are pages: a `<nav>` of links in the tab strip's look, the
+current one `aria-current="page"`. Needs no script; with it the
+indicator glides and a long strip scrolls to the current link.
+
 ## Types
+
+### `TabsOrientation`
+
+Where the tab list sits. `"vertical"` puts it beside the panels from
+768px (below that it is the horizontal, scrolling strip again), and the
+arrow keys follow: Up / Down instead of Left / Right.
+
+- `"horizontal"`
+- `"vertical"`
+
+### `TabsVariant`
+
+How the selected tab is marked: `"underline"` is a bar gliding along the
+list's edge, `"pills"` a filled thumb gliding behind the tab.
+
+- `"underline"`
+- `"pills"`
 
 ### `TabItem`
 
 | Prop | Type | Required | Description |
 | --- | --- | --- | --- |
 | `id` | `string` | yes | Page-unique: becomes `tab-<id>` / `panel-<id>`, and the `#tab-<id>` deep link tabs.js honours. Two Tabs on one page must not share ids. |
-| `label` | `string | Html` | yes |  |
-| `content` | `Html` | yes |  |
+| `label` | `string | Html` | yes | The tab's text (or markup: an icon and a word). |
+| `content` | `Html` | yes | The panel this tab shows. |
+| `disabled` | `boolean` |  | Shown, but not selectable: `aria-disabled`, skipped by the arrow keys, and neither a click nor a `#tab-<id>` deep link activates it. |
 
 ### `TabsProps`
 
 | Prop | Type | Required | Description |
 | --- | --- | --- | --- |
-| `id` | `string` |  |  |
-| `items` | `TabItem[]` | yes |  |
-| `active` | `string` |  |  |
-| `attrs` | `Attrs` |  |  |
+| `id` | `string` |  | The root's id. |
+| `items` | `TabItem[]` | yes | The tabs, in order, each with its panel. |
+| `active` | `string` |  | The selected tab's id. @default the first tab that is not disabled |
+| `orientation` | `TabsOrientation` |  | Default: "horizontal". |
+| `variant` | `TabsVariant` |  | Default: "underline". |
+| `ariaLabel` | `string` |  | The tab list's accessible name, when no heading beside it names it. |
+| `attrs` | `Attrs` |  | Extra attributes on the root; a `class` merges. |
 
 ### `TabLink`
 
 | Prop | Type | Required | Description |
 | --- | --- | --- | --- |
-| `label` | `string | Html` | yes |  |
-| `href` | `string` | yes |  |
+| `label` | `string | Html` | yes | The link's text. |
+| `href` | `string` | yes | The page this tab is. |
 | `current` | `boolean` |  | The page being shown. |
 | `icon` | `Html` |  | Before the label. |
 | `count` | `number | string | Html` |  | A number after the label: plain, or markup (a compact figure). |
@@ -61,11 +91,13 @@ when the panels are all on this page.
 
 | Prop | Type | Required | Description |
 | --- | --- | --- | --- |
-| `items` | `TabLink[]` | yes |  |
+| `items` | `TabLink[]` | yes | The links, in order. |
 | `label` | `string` |  | The nav's accessible name. @default "Sections" |
-| `id` | `string` |  |  |
+| `id` | `string` |  | The nav's id. |
+| `orientation` | `TabsOrientation` |  | `"vertical"` stacks the links from 768px (a section nav beside the page); below that they are the horizontal strip. @default "horizontal" |
+| `variant` | `TabsVariant` |  | Default: "underline". |
 | `listAttrs` | `Attrs` |  | Attributes on the strip (`.tabs__list`) itself — a class merges (a scroll fade, a sticky strip). |
-| `attrs` | `Attrs` |  |  |
+| `attrs` | `Attrs` |  | Extra attributes on the `<nav>`; a `class` merges. |
 
 ## Usage
 
@@ -138,11 +170,91 @@ Tabs({
 </div>
 ```
 
+### A vertical list of pills, one of them unavailable
+
+`orientation: "vertical"` puts the list beside the panels from 768px (Up / Down move between tabs); `variant: "pills"` fills the selected tab instead of underlining it. A `disabled` tab is shown but cannot be chosen.
+
+```ts
+Tabs({
+  id: "account",
+  orientation: "vertical",
+  variant: "pills",
+  ariaLabel: "Account",
+  items: [
+    {
+      id: "profile",
+      label: "Profile",
+      content: html`
+        <p>Name and photo.</p>
+      `,
+    },
+    {
+      id: "security",
+      label: "Security",
+      content: html`
+        <p>Password and two-step sign-in.</p>
+      `,
+    },
+    {
+      id: "sso",
+      label: "Single sign-on",
+      disabled: true,
+      content: html`
+        <p>On the Business plan.</p>
+      `,
+    },
+  ],
+})
+```
+
+```html
+<div class="tabs tabs--vertical tabs--pills" id="account">
+  <div class="tabs__list" role="tablist" aria-orientation="vertical" aria-label="Account">
+    <button type="button" class="tabs__tab" role="tab" id="tab-profile" aria-selected="true" tabindex="0" aria-controls="panel-profile">Profile</button>
+    <button type="button" class="tabs__tab" role="tab" id="tab-security" aria-selected="false" tabindex="-1" aria-controls="panel-security">Security</button>
+    <button type="button" class="tabs__tab" role="tab" id="tab-sso" aria-selected="false" tabindex="-1" aria-controls="panel-sso" aria-disabled="true">Single sign-on</button>
+  </div>
+  <div class="tabs__panel" role="tabpanel" id="panel-profile" aria-labelledby="tab-profile" tabindex="0">
+    <p>Name and photo.</p>
+  </div>
+  <div class="tabs__panel" role="tabpanel" id="panel-security" aria-labelledby="tab-security" tabindex="0" hidden>
+    <p>Password and two-step sign-in.</p>
+  </div>
+  <div class="tabs__panel" role="tabpanel" id="panel-sso" aria-labelledby="tab-sso" tabindex="0" hidden>
+    <p>On the Business plan.</p>
+  </div>
+</div>
+```
+
+### A section nav beside the page
+
+`TabLinks` takes the same `orientation` and `variant`.
+
+```ts
+TabLinks({
+  label: "Account",
+  orientation: "vertical",
+  items: [{ label: "Profile", href: "/account", current: true }, {
+    label: "Security",
+    href: "/account/security",
+  }],
+})
+```
+
+```html
+<nav class="tabs tabs--links tabs--vertical" aria-label="Account">
+  <div class="tabs__list">
+    <a class="tabs__tab" href="/account" aria-current="page">Profile</a>
+    <a class="tabs__tab" href="/account/security">Security</a>
+  </div>
+</nav>
+```
+
 ## CSS hooks
 
 Classes defined by `components/tabs/tabs.css` — structural, token-driven; override from an unlayered stylesheet (see [Theming](../UI-Theming.md)):
 
-`.js`, `.tabs__count`, `.tabs__icon`, `.tabs__list`, `.tabs__panel`, `.tabs__tab`
+`.js`, `.tabs`, `.tabs--pills`, `.tabs--vertical`, `.tabs__count`, `.tabs__icon`, `.tabs__list`, `.tabs__panel`, `.tabs__tab`
 
 ## Behaviour
 
@@ -150,4 +262,4 @@ Classes defined by `components/tabs/tabs.css` — structural, token-driven; over
 
 Attributes it reads or writes: `data-tabs-ready`.
 
-Events: `rapid:swapped`.
+Events: `rapid:swapped`, `tabs:change`.

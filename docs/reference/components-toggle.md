@@ -65,7 +65,8 @@ is a row of bordered buttons sharing their edges.
 | Prop | Type | Required | Description |
 | --- | --- | --- | --- |
 | `id` | `string` | yes |  |
-| `label` | `string` | yes | Accessible name of the group. |
+| `ariaLabel` | `string` |  | Accessible name of the group. |
+| `label` | `string` |  | Older name of `ariaLabel`: still honoured, and `ariaLabel` wins when both are set. **Deprecated.** Use `ariaLabel`. |
 | `items` | `ToggleProps[]` | yes |  |
 | `exclusive` | `boolean` |  | Radio-like: pressing one unpresses the others. |
 | `size` | `ToggleSize` |  |  |

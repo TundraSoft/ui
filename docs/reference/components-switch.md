@@ -16,6 +16,16 @@ Switch(props: SwitchProps): Html
 
 ## Types
 
+### `SwitchLabels`
+
+The words that follow a switch's state. The library has no default for
+them — a switch without `labels` shows none — so both are given.
+
+| Prop | Type | Required | Description |
+| --- | --- | --- | --- |
+| `on` | `string | Html` | yes | Shown while the switch is checked ("On", "Shown"). |
+| `off` | `string | Html` | yes | Shown while it is not ("Off", "Hidden"). |
+
 ### `SwitchProps`
 
 | Prop | Type | Required | Description |
@@ -26,7 +36,7 @@ Switch(props: SwitchProps): Html
 | `checked` | `boolean` |  |  |
 | `disabled` | `boolean` |  |  |
 | `label` | `string | Html` |  |  |
-| `labels` | `{ on: string | Html; off: string | Html }` |  | Words that follow the checked state ("On" / "Off", "Shown" / "Hidden"): both are rendered and CSS shows the one that matches, so the word agrees with the control at every moment with no script and no re-render. Alone, the word is the switch's label. Beside a `label`, the label stays the switch's name and the word is a visual echo of the state (hidden from assistive tech, which announces checked/unchecked). |
+| `labels` | `SwitchLabels` |  | Words that follow the checked state ("On" / "Off", "Shown" / "Hidden"): both are rendered and CSS shows the one that matches, so the word agrees with the control at every moment with no script and no re-render. Alone, the word is the switch's label. Beside a `label`, the label stays the switch's name and the word is a visual echo of the state (hidden from assistive tech, which announces checked/unchecked). |
 | `hint` | `string | Html` |  | Secondary line under the label explaining the consequence. |
 | `attrs` | `Attrs` |  |  |
 

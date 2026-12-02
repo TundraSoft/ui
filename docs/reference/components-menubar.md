@@ -36,14 +36,28 @@ One top-level menu of the bar: a button and the panel it opens.
 | `disabled` | `boolean` |  |  |
 | `attrs` | `Attrs` |  | Attributes on the button. |
 
+### `MenubarLabels`
+
+The text `Menubar` prints of its own.
+
+| Prop | Type | Required | Description |
+| --- | --- | --- | --- |
+| `name` | `string` | yes | The bar's accessible name when `ariaLabel` is not given. Default "Application". |
+
 ### `MenubarProps`
 
 | Prop | Type | Required | Description |
 | --- | --- | --- | --- |
 | `id` | `string` | yes | Required: panel ids derive from it. |
-| `label` | `string` |  | Accessible name of the bar. @default "Application" |
+| `ariaLabel` | `string` |  | Accessible name of the bar. @default `labels.name` ("Application") |
+| `label` | `string` |  | Older name of `ariaLabel`: still honoured, and `ariaLabel` wins when both are set. **Deprecated.** Use `ariaLabel`. |
 | `items` | `MenubarItem[]` | yes |  |
+| `labels` | `Partial` |  | Built-in text; see `MenubarLabels`. |
 | `attrs` | `Attrs` |  |  |
+
+## Constants
+
+- `MENUBAR_LABELS`: `MenubarLabels` — English defaults of `MenubarLabels`.
 
 ## Usage
 

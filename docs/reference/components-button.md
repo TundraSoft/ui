@@ -29,7 +29,7 @@ CopyButton(props: CopyButtonProps): Html
 ```
 
 A button that copies `value` to the clipboard (shared/js/copy.js) and
-says so: its label turns into `doneLabel` with a check for two seconds,
+says so: its label turns into `labels.copied` with a check for two seconds,
 and the change is announced through the toast region. Without script
 it is an inert button — pair it with the visible text it copies.
 
@@ -69,19 +69,33 @@ it is an inert button — pair it with the visible text it copies.
 | `block` | `boolean` |  |  |
 | `attrs` | `Attrs` |  |  |
 
+### `CopyButtonLabels`
+
+The words a `CopyButton` prints of its own.
+
+| Prop | Type | Required | Description |
+| --- | --- | --- | --- |
+| `copy` | `string` | yes | The visible text, and the accessible name of an icon-only button. @default "Copy" |
+| `copied` | `string` | yes | Shown for two seconds after a copy, and announced. @default "Copied" |
+
 ### `CopyButtonProps`
 
 | Prop | Type | Required | Description |
 | --- | --- | --- | --- |
 | `id` | `string` |  |  |
 | `value` | `string` | yes | The text copied. |
-| `label` | `string | "false"` |  | The visible text. `false`: icon-only — the copy icon turns into a check for two seconds, and `ariaLabel` names the button. @default "Copy" |
-| `doneLabel` | `string` |  | Shown for two seconds after a copy. @default "Copied" |
+| `label` | `string | "false"` |  | The visible text. `false`: icon-only — the copy icon turns into a check for two seconds, and `ariaLabel` names the button. @default `labels.copy`, "Copy" |
+| `doneLabel` | `string` |  | Shown for two seconds after a copy. Deprecated: use `labels.copied`. **Deprecated.** Use `labels.copied`. |
+| `labels` | `Partial` |  | Built-in text, any subset replaced (see {@link CopyButtonLabels}). |
 | `icon` | `Html | "false"` |  | Leading icon. @default the copy icon |
 | `variant` | `ButtonVariant` |  |  |
-| `size` | `ButtonSize` |  |  |
-| `ariaLabel` | `string` |  | Accessible name when the label alone is not enough ("Copy short link"). |
+| `size` | `ButtonSize` |  | Default: "sm". |
+| `ariaLabel` | `string` |  | Accessible name when the label alone is not enough ("Copy short link"); an icon-only button falls back to `labels.copy`. |
 | `attrs` | `Attrs` |  |  |
+
+## Constants
+
+- `COPY_BUTTON_LABELS`: `CopyButtonLabels` — English defaults of {@link CopyButtonLabels}.
 
 ## Usage
 

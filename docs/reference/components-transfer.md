@@ -27,6 +27,24 @@ stack and the buttons turn into a row between them.
 
 ## Types
 
+### `TransferLabels`
+
+The text `Transfer` prints of its own.
+
+| Prop | Type | Required | Description |
+| --- | --- | --- | --- |
+| `sourceTitle` | `string` | yes | Heading of the available list when `sourceTitle` is not given. Default "Available". |
+| `targetTitle` | `string` | yes | Heading of the chosen list, and the native select's name, when `targetTitle` is not given. Default "Chosen". |
+| `searchPlaceholder` | `string` | yes | Placeholder of each list's search box. Default "Search". |
+| `search` | `string` | yes | Accessible name of a list's search box: `{title}` is that list's heading as given, `{titleLower}` the same in lower case. Default "Search {titleLower}". |
+| `empty` | `string` | yes | Shown in a list with nothing in it (transfer.js reads `data-empty-text`). Default "Nothing here". |
+| `noMatch` | `string` | yes | Shown when a search matches nothing (`data-no-match-text`). Default "No matches". |
+| `controls` | `string` | yes | Accessible name of the group of move buttons. Default "Move items". |
+| `allToTarget` | `string` | yes | Name and tooltip of the » button. Default "Move all to chosen". |
+| `toTarget` | `string` | yes | Name and tooltip of the › button. Default "Move selected to chosen". |
+| `toSource` | `string` | yes | Name and tooltip of the ‹ button. Default "Move selected to available". |
+| `allToSource` | `string` | yes | Name and tooltip of the « button. Default "Move all to available". |
+
 ### `TransferSize`
 
 Height of each list: sm 12rem, md 16rem, lg 24rem.
@@ -51,17 +69,22 @@ Height of each list: sm 12rem, md 16rem, lg 24rem.
 | `id` | `string` | yes | Required: the native select is `<id>-native`, the lists `<id>-source` / `<id>-target`. |
 | `name` | `string` | yes | Posted once per chosen item (`<select multiple>`). |
 | `options` | `TransferOption[]` | yes |  |
-| `sourceTitle` | `string` |  | Heading of the available list. @default "Available" |
-| `targetTitle` | `string` |  | Heading of the chosen list. @default "Chosen" |
+| `sourceTitle` | `string` |  | Heading of the available list. @default `labels.sourceTitle` ("Available") |
+| `targetTitle` | `string` |  | Heading of the chosen list. @default `labels.targetTitle` ("Chosen") |
 | `searchable` | `boolean` |  | A search box above each list that filters its items. @default true |
-| `searchPlaceholder` | `string` |  |  |
-| `size` | `TransferSize` |  |  |
+| `searchPlaceholder` | `string` |  | Older form of `labels.searchPlaceholder`: still honoured, and wins over it when both are set. **Deprecated.** Use `labels.searchPlaceholder`. |
+| `size` | `TransferSize` |  | Default: "md". |
 | `required` | `boolean` |  | At least one item must be chosen. |
 | `requiredMessage` | `string` |  | Text for `required` (→ `data-msg-required` on the native select). |
-| `emptyText` | `string` |  | Shown in a list with nothing in it. @default "Nothing here" |
-| `noMatchText` | `string` |  | Shown when a search matches nothing. @default "No matches" |
+| `emptyText` | `string` |  | Older form of `labels.empty`: still honoured, and wins over it when both are set. **Deprecated.** Use `labels.empty`. |
+| `noMatchText` | `string` |  | Older form of `labels.noMatch`: still honoured, and wins over it when both are set. **Deprecated.** Use `labels.noMatch`. |
 | `disabled` | `boolean` |  |  |
+| `labels` | `Partial` |  | Built-in text; see `TransferLabels`. |
 | `attrs` | `Attrs` |  |  |
+
+## Constants
+
+- `TRANSFER_LABELS`: `TransferLabels` — English defaults of `TransferLabels`.
 
 ## Usage
 

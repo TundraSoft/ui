@@ -75,7 +75,7 @@ How tall the view may grow before it scrolls inside itself: 12 / 20 / 32 rem.
 | --- | --- | --- | --- |
 | `id` | `string` |  |  |
 | `lines` | `DiffLine[]` | yes | The lines, in order — from {@link diffLines} or a parsed patch. |
-| `view` | `DiffViewMode` |  |  |
+| `view` | `DiffViewMode` |  | Default: "unified". |
 | `title` | `string` |  | The file's path, shown in the header. |
 | `stats` | `boolean` |  | Show `+N −M` in the header. @default true |
 | `wrap` | `boolean` |  | Wrap long lines instead of scrolling sideways. |

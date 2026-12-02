@@ -26,7 +26,7 @@ The title row at the top of a page: breadcrumb, h1, actions.
 | `subtitle` | `string | Html` |  |  |
 | `breadcrumb` | `Html` |  | Usually a `Breadcrumb`. |
 | `actions` | `Html` |  | Buttons, a Segmented, a search… |
-| `level` | `"1" | "2"` |  | The heading level: `1` for the page, `2` for a section's own header under the page's (a settings sub-page) — smaller, same layout. |
+| `level` | `"1" | "2"` |  | The heading level: `1` for the page, `2` for a section's own header under the page's (a settings sub-page) — smaller, same layout. Default: 1. |
 | `badge` | `Html` |  | Beside the title: a status or plan `Badge`, a count. |
 | `attrs` | `Attrs` |  |  |
 

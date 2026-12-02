@@ -18,12 +18,21 @@ Icon rail + content; the rail becomes a bottom tab bar on phones.
 
 ## Types
 
+### `RailLayoutLabels`
+
+The text `RailLayout` prints of its own.
+
+| Prop | Type | Required | Description |
+| --- | --- | --- | --- |
+| `nav` | `string` | yes | The rail nav's accessible name. Default "Main". |
+
 ### `RailItem`
 
 | Prop | Type | Required | Description |
 | --- | --- | --- | --- |
 | `href` | `string` | yes |  |
-| `label` | `string` | yes | Accessible name — the rail shows only the icon. |
+| `ariaLabel` | `string` |  | The link's accessible name and tooltip — the rail shows only the icon, so give one. |
+| `label` | `string` |  | Older name of `ariaLabel`: still honoured, and `ariaLabel` wins when both are set. **Deprecated.** Use `ariaLabel`. |
 | `icon` | `Html` | yes |  |
 | `active` | `boolean` |  |  |
 
@@ -39,7 +48,12 @@ Icon rail + content; the rail becomes a bottom tab bar on phones.
 | `content` | `Html` | yes |  |
 | `width` | `"fluid" | "boxed"` |  |  |
 | `contentId` | `string` |  |  |
+| `labels` | `Partial` |  | Built-in text; see `RailLayoutLabels`. |
 | `attrs` | `Attrs` |  |  |
+
+## Constants
+
+- `RAIL_LAYOUT_LABELS`: `RailLayoutLabels` — English defaults of `RailLayoutLabels`.
 
 ## Usage
 

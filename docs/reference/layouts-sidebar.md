@@ -18,6 +18,14 @@ Header + side navigation + content. The app frame.
 
 ## Types
 
+### `SidebarLayoutLabels`
+
+The text `SidebarLayout` prints of its own.
+
+| Prop | Type | Required | Description |
+| --- | --- | --- | --- |
+| `drawerToggle` | `string` | yes | Accessible name of the button that opens the sidebar drawer. Default "Open navigation". |
+
 ### `SidebarLayoutProps`
 
 | Prop | Type | Required | Description |
@@ -34,7 +42,12 @@ Header + side navigation + content. The app frame.
 | `stickyHeader` | `boolean` |  |  |
 | `drawerToggle` | `boolean` |  | Set false if the header already contains its own `SidebarToggle`. |
 | `contentId` | `string` |  |  |
+| `labels` | `Partial` |  | Built-in text; see `SidebarLayoutLabels`. |
 | `attrs` | `Attrs` |  |  |
+
+## Constants
+
+- `SIDEBAR_LAYOUT_LABELS`: `SidebarLayoutLabels` — English defaults of `SidebarLayoutLabels`.
 
 ## Usage
 

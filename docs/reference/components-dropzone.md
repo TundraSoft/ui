@@ -14,6 +14,12 @@ Shown on its demo page (`deno task build:demos`, then `demo/components/dropzone.
 Dropzone(props: DropzoneProps): Html
 ```
 
+A drop area over a native `<input type="file">` (click, keyboard and a
+plain form post work with no script), with the server's upload rows
+under it. The markup also carries one empty pending row in a
+`<template data-dropzone-row>`: dropzone.js clones it for each picked
+file while an upload is in flight, so the row is drawn in one place.
+
 ## Types
 
 ### `DropzoneFile`
@@ -27,6 +33,22 @@ Dropzone(props: DropzoneProps): Html
 | `error` | `string` |  |  |
 | `removeHref` | `string` |  | POST endpoint that removes the upload and answers with the re-rendered `Dropzone` (it is swapped `outer` into `#<id>`). Removal is a state change, so it is a POST, never a GET link — and never a form of its own, because a Dropzone sits inside the upload form and HTML has no nested forms. The control is a submit button: with rAPId's runtime its `data-action` makes the POST swap; without it (or without JS) its `formaction` posts the surrounding form's fields there instead (urlencoded, so no file is uploaded, and unvalidated), which is how the form's CSRF field reaches the route. |
 
+### `DropzoneLabels`
+
+The words a `Dropzone` prints of its own.
+
+| Prop | Type | Required | Description |
+| --- | --- | --- | --- |
+| `prompt` | `string` | yes | The area's prompt when `label` gives none; `{browse}` is where the underlined word goes. @default "Drop files, or {browse}" |
+| `browse` | `string` | yes | The underlined word in the prompt. @default "browse" |
+| `remove` | `string` | yes | Accessible name of a row's Remove button; `{name}` is the file's name. @default "Remove {name}" |
+| `progress` | `string` | yes | Accessible name of a server-rendered row's progress bar. @default "Upload progress" |
+| `uploading` | `string` | yes | Accessible name of the bar of a file being uploaded (dropzone.js); `{name}` is the file's name. @default "Uploading {name}" |
+| `failed` | `string` | yes | Shown on a row whose upload failed (dropzone.js). @default "Upload failed" |
+| `sizeBytes` | `string` | yes | The size of a picked file under 1 KB (dropzone.js); `{n}` is the number. @default "{n} B" |
+| `sizeKb` | `string` | yes | The size of a picked file under 1 MB. @default "{n} KB" |
+| `sizeMb` | `string` | yes | The size of a larger picked file, one decimal. @default "{n} MB" |
+
 ### `DropzoneProps`
 
 | Prop | Type | Required | Description |
@@ -35,9 +57,14 @@ Dropzone(props: DropzoneProps): Html
 | `name` | `string` | yes |  |
 | `accept` | `string` |  |  |
 | `multiple` | `boolean` |  |  |
-| `label` | `Html | string` |  |  |
+| `label` | `Html | string` |  | The area's prompt. @default `labels.prompt` with `labels.browse` underlined |
 | `hint` | `string` |  |  |
+| `labels` | `Partial` |  | Built-in text, any subset replaced (see {@link DropzoneLabels}). |
 | `files` | `DropzoneFile[]` |  | Server-rendered upload records. A file input is never echoed back into re-rendered markup (keptValues() strips it), so this list must come from your own store, not the submitted form values. |
+
+## Constants
+
+- `DROPZONE_LABELS`: `DropzoneLabels` — English defaults of {@link DropzoneLabels}.
 
 ## Usage
 
@@ -64,7 +91,7 @@ Dropzone({
 ```
 
 ```html
-<div class="dropzone" id="attachments" data-dropzone>
+<div class="dropzone" id="attachments" data-dropzone data-label-uploading="Uploading {name}" data-label-failed="Upload failed" data-label-size-bytes="{n} B" data-label-size-kb="{n} KB" data-label-size-mb="{n} MB">
   <div class="dropzone__area">
     <input class="dropzone__input" id="attachments-input" type="file" name="files" aria-labelledby="attachments-label" accept=".pdf,.png" multiple="" aria-describedby="attachments-hint">
     <span class="dropzone__icon">
@@ -92,6 +119,18 @@ Dropzone({
       </button>
     </div>
   </div>
+  <template data-dropzone-row>
+    <div class="dropzone__file dropzone__file--pending">
+      <span class="dropzone__file-icon"></span>
+      <span class="dropzone__file-body">
+        <span class="dropzone__file-row">
+          <span class="dropzone__file-name"></span>
+          <span class="dropzone__file-size"></span>
+        </span>
+        <progress class="dropzone__bar" max="100"></progress>
+      </span>
+    </div>
+  </template>
 </div>
 ```
 
@@ -105,6 +144,6 @@ Classes defined by `components/dropzone/dropzone.css` — structural, token-driv
 
 `components/dropzone/dropzone.js` ships in `ui.js` (delegated on `document`, re-initialised after a rAPId swap).
 
-Attributes it reads or writes: `data-action`, `data-dropzone`, `data-dropzone-remove`, `data-label-failed`, `data-target`.
+Attributes it reads or writes: `data-action`, `data-dropzone`, `data-dropzone-remove`, `data-dropzone-row`, `data-label-failed`, `data-label-size-bytes`, `data-label-size-kb`, `data-label-size-mb`, `data-label-uploading`, `data-target`.
 
 Events: `rapid:error`, `rapid:progress`, `rapid:swapped`.

@@ -14,11 +14,23 @@ createCoreTemplate(options = …: CoreOptions): RapidTemplate
 
 Builds the document shell — `Application.initialize({ ui: { core:
 createCoreTemplate({...}) } })`. Head/meta/viewport, this library's
-assets (CDN or self-hosted), a skip-link, the toast region and the
-confirmation dialog; `htmlAttrs` / `bodyAttrs` / `viewport` reach the
+assets (CDN or self-hosted), a skip-link, the toast region, the
+confirmation dialog and, with `loadingBar`, the bar that shows while a
+swap is in flight; `htmlAttrs` / `bodyAttrs` / `viewport` reach the
 parts rAPId's `htmlDocument` keeps fixed.
 
 ## Types
+
+### `CoreLabels`
+
+The text the document shell prints of its own. The parts it renders
+bring theirs: pass a `ConfirmModal`'s through `confirmDialog`, a
+`LoadingBar`'s through `loadingBar`, a `ConsentBanner`'s through
+`consent`.
+
+| Prop | Type | Required | Description |
+| --- | --- | --- | --- |
+| `skipLink` | `string` | yes | The skip link, the first thing on every page (it jumps to `#main-content`). @default "Skip to content" |
 
 ### `CoreAssets`
 
@@ -57,12 +69,15 @@ runtime's `<body data-*>` overrides, a page class.
 | `toastPosition` | `ToastPosition` |  | Where that region stacks its toasts. @default "bottom-end" |
 | `history` | `boolean` |  | Also load rAPId's opt-in history module (`/__rapid/history.js`) — pair with `ui: { history: true }`. @default false |
 | `live` | `boolean` |  | Also load rAPId's live bridge (`/__rapid/live.js`) — pair with `ui: { live: true }`. @default false |
-| `viewport` | `string` |  | The viewport meta's content — `"width=device-width, initial-scale=1, viewport-fit=cover"` for a layout that reads `env(safe-area-inset-*)`. |
+| `viewport` | `string` |  | The viewport meta's content — `"width=device-width, initial-scale=1, viewport-fit=cover"` for a layout that reads `env(safe-area-inset-*)`. Default: "width=device-width, initial-scale=1". |
 | `htmlAttrs` | `DocumentAttrs` |  | Attributes on `<html>` (besides `lang`), see {@link DocumentAttrs}. |
 | `bodyAttrs` | `DocumentAttrs` |  | Attributes on `<body>`, see {@link DocumentAttrs}. |
-| `confirmDialog` | `boolean` |  | Render the page's `ConfirmModal`, which every `data-confirm` trigger asks in (without it modal.js uses the browser's `confirm()`). |
+| `confirmDialog` | `boolean | ConfirmModalProps` |  | Render the page's `ConfirmModal`, which every `data-confirm` trigger asks in (without it modal.js uses the browser's `confirm()`). Its props instead of `true` word it: `{ labels: { title, confirm, cancel, close } }`. @default true |
 | `consent` | `ConsentBannerProps` |  | Render a `ConsentBanner` on every page (hidden until consent.js finds no stored choice) — the analytics loaders run only after Accept. |
+| `loadingBar` | `boolean | LoadingBarProps` |  | Render a `LoadingBar`: a thin bar across the top of the page while a rAPId swap has been in flight for more than a moment. Its props instead of `true` set its name and delay. @default false |
+| `labels` | `Partial` |  | Built-in text of the shell itself, any subset replaced — see {@link CoreLabels}. |
 
 ## Constants
 
+- `CORE_LABELS`: `CoreLabels` — English defaults of {@link CoreLabels}.
 - `CoreTemplate`: `RapidTemplate` — The zero-config shell: assets from the versioned CDN.

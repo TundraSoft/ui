@@ -26,6 +26,14 @@ Several testimonials in columns (one on a phone).
 
 ## Types
 
+### `TestimonialLabels`
+
+The text `Testimonial` prints of its own.
+
+| Prop | Type | Required | Description |
+| --- | --- | --- | --- |
+| `rating` | `string` | yes | Accessible name of the star rating; `{n}` and `{max}` are filled. Default "{n} out of {max} stars". |
+
 ### `TestimonialVariant`
 
 A bordered card, a plain quote on the page ground, or one large pull quote.
@@ -44,7 +52,8 @@ A bordered card, a plain quote on the page ground, or one large pull quote.
 | `avatar` | `Html` |  | An `Avatar(...)`. |
 | `logo` | `Html` |  | The customer's logo (an `<img>` or an inline SVG), shown at the top. |
 | `rating` | `number` |  | 1–5, drawn as stars. |
-| `variant` | `TestimonialVariant` |  |  |
+| `variant` | `TestimonialVariant` |  | Default: "card". |
+| `labels` | `Partial` |  | Built-in text; see `TestimonialLabels`. |
 | `attrs` | `Attrs` |  |  |
 
 ### `TestimonialGridProps`
@@ -53,7 +62,12 @@ A bordered card, a plain quote on the page ground, or one large pull quote.
 | --- | --- | --- | --- |
 | `items` | `TestimonialProps[]` | yes |  |
 | `columns` | `"2" | "3"` |  | Columns from 768px up. @default "3" |
+| `labels` | `Partial` |  | Built-in text of every item (an item's own `labels` win); see `TestimonialLabels`. |
 | `attrs` | `Attrs` |  |  |
+
+## Constants
+
+- `TESTIMONIAL_LABELS`: `TestimonialLabels` — English defaults of `TestimonialLabels`.
 
 ## Usage
 

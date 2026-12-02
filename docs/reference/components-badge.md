@@ -17,7 +17,7 @@ Badge(props: { label: string | Html; variant?: BadgeVariant; dot?: boolean; attr
 ### `Chip`
 
 ```ts
-Chip(props: { label: string | Html; removable?: boolean; static?: boolean; attrs?: Attrs }): Html
+Chip(props: { label: string | Html; removable?: boolean; static?: boolean; labels?: Partial; attrs?: Attrs }): Html
 ```
 
 ## Types
@@ -32,6 +32,18 @@ Chip(props: { label: string | Html; removable?: boolean; static?: boolean; attrs
 - `"danger"`
 - `"info"`
 - `"code"`
+
+### `ChipLabels`
+
+The words a `Chip` prints of its own.
+
+| Prop | Type | Required | Description |
+| --- | --- | --- | --- |
+| `remove` | `string` | yes | Accessible name of the remove button; `{name}` is the chip's label (empty when it is markup). @default "Remove {name}" |
+
+## Constants
+
+- `CHIP_LABELS`: `ChipLabels` — English defaults of {@link ChipLabels}.
 
 ## Usage
 

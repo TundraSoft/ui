@@ -17,7 +17,7 @@ Sidebar(props: SidebarProps): Html
 ### `SidebarToggle`
 
 ```ts
-SidebarToggle(props: { targetId: string; label?: string | Html; attrs?: Attrs }): Html
+SidebarToggle(props: SidebarToggleProps): Html
 ```
 
 Off-canvas drawer trigger — pair with a `Sidebar` whose `id` matches.
@@ -27,6 +27,17 @@ never get `hidden`, or it would stay `display:none` after resizing to
 desktop.
 
 ## Types
+
+### `SidebarLabels`
+
+The text `Sidebar` prints of its own.
+
+| Prop | Type | Required | Description |
+| --- | --- | --- | --- |
+| `nav` | `string` | yes | The nav landmark's accessible name — make it distinct per nav when a page has several. Default "Main". |
+| `close` | `string` | yes | Accessible name of the drawer's close (×) button. Default "Close navigation". |
+| `collapse` | `string` | yes | Accessible name of the desktop collapse toggle. Default "Collapse sidebar". |
+| `collapseText` | `string` | yes | The collapse toggle's visible text (the foot position shows it). Default "Collapse". |
 
 ### `SidebarSection`
 
@@ -54,11 +65,35 @@ Where the desktop collapse toggle sits.
 | `items` | `MenuItem[]` |  | The main links. |
 | `sections` | `SidebarSection[]` |  | Labelled groups after `items`, in the same nav. |
 | `foot` | `Html` |  | Above the collapse toggle, pinned to the bottom: a usage card, a help link. Hidden on the collapsed rail — a theme's unlayered `.sidebar--collapsed .sidebar__foot` rule restyles it there instead. |
-| `navLabel` | `string` |  | The nav's accessible name (default "Main") — distinct per nav when a page has several. |
+| `navLabel` | `string` |  | Older form of `labels.nav`: still honoured, and wins over it when both are set. **Deprecated.** Use `labels.nav`. |
 | `collapsible` | `boolean | { position?: SidebarTogglePosition }` |  | Adds a desktop-only "collapse to icons" toggle (§ mini sidebar). Needs `id` set — the toggle targets it by selector. `true` puts it at the foot; `{ position: "edge" }` makes it a small round button straddling the sidebar's end border at the top (Linear/Notion style), and the nav scrolls between a fixed head and foot. |
 | `closeButton` | `boolean` |  | A close (×) button at the top of the off-canvas drawer (below 992px, with script), after the brand: a `[data-toggle-close]` that closes the drawer and returns focus to the toggle that opened it. Needs `id`. Never shown on desktop. @default true |
-| `closeLabel` | `string` |  | Accessible name of the drawer's close button. @default "Close navigation" |
+| `closeLabel` | `string` |  | Older form of `labels.close`: still honoured, and wins over it when both are set. **Deprecated.** Use `labels.close`. |
+| `labels` | `Partial` |  | Built-in text; see `SidebarLabels`. |
 | `attrs` | `Attrs` |  |  |
+
+### `SidebarToggleLabels`
+
+The text `SidebarToggle` prints of its own.
+
+| Prop | Type | Required | Description |
+| --- | --- | --- | --- |
+| `name` | `string` | yes | The button's accessible name when `ariaLabel` is not given. Default "Open navigation". |
+
+### `SidebarToggleProps`
+
+| Prop | Type | Required | Description |
+| --- | --- | --- | --- |
+| `targetId` | `string` | yes | The `id` of the `Sidebar` it opens. |
+| `label` | `string | Html` |  | What the button shows. @default the ☰ glyph |
+| `ariaLabel` | `string` |  | The button's accessible name. @default `labels.name` ("Open navigation") |
+| `labels` | `Partial` |  | Built-in text; see `SidebarToggleLabels`. |
+| `attrs` | `Attrs` |  |  |
+
+## Constants
+
+- `SIDEBAR_LABELS`: `SidebarLabels` — English defaults of `SidebarLabels`.
+- `SIDEBAR_TOGGLE_LABELS`: `SidebarToggleLabels` — English defaults of `SidebarToggleLabels`.
 
 ## Usage
 
@@ -217,7 +252,7 @@ Sidebar({
   <div class="sidebar__foot" data-dropdown-clip>
     <div class="card p-3 stack stack--sm">
       <p class="text-sm">1,240 of 2,000 links</p>
-      <progress value="62" max="100" class="progress" aria-label="Links used"></progress>
+      <progress class="progress" aria-label="Links used" value="62" max="100">62%</progress>
       <a class="text-sm" href="/billing">Upgrade</a>
     </div>
   </div>

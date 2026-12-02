@@ -30,16 +30,30 @@ Which bottom corner the button sits in.
 - `"end"`
 - `"start"`
 
+### `BackToTopLabels`
+
+The words a `BackToTop` button prints of its own.
+
+| Prop | Type | Required | Description |
+| --- | --- | --- | --- |
+| `label` | `string` | yes | The button's accessible name and tooltip, when `ariaLabel` gives none. @default "Back to top" |
+
 ### `BackToTopProps`
 
 | Prop | Type | Required | Description |
 | --- | --- | --- | --- |
-| `id` | `string` |  |  |
-| `label` | `string` |  | Accessible name. @default "Back to top" |
+| `id` | `string` |  | Default: "back-to-top". |
+| `ariaLabel` | `string` |  | Accessible name (and tooltip) of the button. @default `labels.label`, "Back to top" |
+| `label` | `string` |  | The old name of `ariaLabel`, which wins when both are set. **Deprecated.** Use `ariaLabel`. |
+| `labels` | `Partial` |  | Built-in text, any subset replaced (see {@link BackToTopLabels}). |
 | `threshold` | `number` |  | Pixels scrolled before the button appears. @default 600 |
-| `position` | `BackToTopPosition` |  |  |
+| `position` | `BackToTopPosition` |  | Default: "end". |
 | `static` | `boolean` |  | In flow, always shown (a catalogue, a footer slot) instead of fixed to the corner and shown past `threshold`. |
 | `attrs` | `Attrs` |  |  |
+
+## Constants
+
+- `BACK_TO_TOP_LABELS`: `BackToTopLabels` — English defaults of {@link BackToTopLabels}.
 
 ## Usage
 

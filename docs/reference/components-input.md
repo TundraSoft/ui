@@ -27,16 +27,26 @@ messageAttrs(messages?: ValidationMessages): Attrs
 ### `Counter`
 
 ```ts
-Counter(forId: string, max: number, length = …: number): Html
+Counter(forId: string, max: number, length = …: number, pattern = …: string): Html
 ```
 
-The live counter under a control with `counter` + `maxLength` (input.js keeps it current).
+The live counter under a control with `counter` + `maxLength` (input.js
+keeps it current). `pattern` is `labels.counter` — `{n}` typed, `{max}`
+allowed — and travels to the script only where it is not the default.
 
 ### `Input`
 
 ```ts
 Input(props: InputProps): Html
 ```
+
+A text field: the native `<input>` with every constraint as an
+attribute, and — by `type` or prop — the richer control over the same
+native field (a picker for `date` / `week` / `month` / `time`, the
+password toggle, a mask, the composite email / tel / url fields, a
+prefix or suffix, a search field's clear button, a counter). Its own
+words are `labels`; a picker's are `pickerLabels`, a password's
+`passwordLabels`, a composite field's select's `selectLabels`.
 
 ### `FloatingInput`
 
@@ -101,13 +111,36 @@ the raw number submitted; `card` groups a card number 4-4-4-4 (Amex
 - `"postcode"`
 - `"custom"`
 
+### `InputLabels`
+
+The text an `Input` prints of its own (a password field's is `PasswordLabels`, a picker's its picker's).
+
+| Prop | Type | Required | Description |
+| --- | --- | --- | --- |
+| `clear` | `string` | yes | Accessible name of a search field's clear button. @default "Clear" |
+| `counter` | `string` | yes | The live counter under a field with `counter`: `{n}` characters typed, `{max}` allowed. @default "{n} / {max}" |
+| `emailDomain` | `string` | yes | Accessible name of the domain select of an email field with `domains`. @default "Email domain" |
+| `countryCode` | `string` | yes | Accessible name of the country-code select of a tel field with `countries`. @default "Country code" |
+| `maskDate` | `string` | yes | Reported (by input.js) for an impossible date in a `date` mask, unless `messages.mask` words it. @default "Enter a real date" |
+| `maskTime` | `string` | yes | The same for a `time` mask. @default "Enter a time between 00:00 and 23:59" |
+
+### `InputPickerLabels`
+
+The labels of the picker an `Input` renders in place of the native
+control: `DatePickerLabels` for `type: "date"` and `"week"`,
+`MonthPickerLabels` for `"month"`, `TimePickerLabels` for `"time"`.
+
+- `Partial`
+- `Partial`
+- `Partial`
+
 ### `InputProps`
 
 | Prop | Type | Required | Description |
 | --- | --- | --- | --- |
 | `id` | `string` |  |  |
 | `name` | `string` |  |  |
-| `type` | `string` |  |  |
+| `type` | `string` |  | The native `type`. Some render a picker in place of the browser's own control: `date` the DatePicker, `week` the DatePicker in week mode (the value is `YYYY-Www`), `month` the MonthPicker (`YYYY-MM`), `time` the TimePicker — each over the same native field, which is what a page without the script shows. |
 | `value` | `string` |  |  |
 | `placeholder` | `string` |  |  |
 | `size` | `InputSize` |  |  |
@@ -136,7 +169,10 @@ the raw number submitted; `card` groups a card number 4-4-4-4 (Amex
 | `strength` | `boolean` |  | `type: "password"` only: show the strength bar (new passwords). The password field has a Show/Hide toggle by default, the bar with `strength`, `strengthMin` as the validator's floor, `match` for a confirm field, and a Caps Lock notice while it is on. |
 | `strengthMin` | `PasswordStrength` |  | `type: "password"` only, with `strength`: the lowest level (1–4) the validator accepts. |
 | `reveal` | `boolean` |  | `type: "password"` only: `false` renders the bare native control (no toggle, no bar) — inside an `InputGroup`, or when the page must not offer to reveal the value. |
-| `passwordLabels` | `Partial` |  | `type: "password"` only: the toggle's, strength levels' and Caps Lock notice's text, for translation. |
+| `passwordLabels` | `Partial` |  | `type: "password"` only: the toggle's, strength levels' and Caps Lock notice's text (see {@link PasswordLabels}). |
+| `labels` | `Partial` |  | Built-in text of the field itself, any subset replaced (see {@link InputLabels}). |
+| `pickerLabels` | `InputPickerLabels` |  | `type: "date"`, `"week"`, `"month"` or `"time"`: the text of the picker that is rendered, passed on as its `labels` (see {@link InputPickerLabels}). |
+| `selectLabels` | `Partial` |  | `domains` / `countries`: the text of the select in the field (its search box, the list's notes), passed on as its `labels`. |
 | `mask` | `InputMask` |  | Format the value as it is typed — see {@link InputMask}. The control stays a plain text input: without the script whatever was typed is submitted as is, so the server must parse leniently (it must anyway). |
 | `maskPattern` | `string` |  | `mask: "custom"`: the shape, one character per position — `#` a digit, `A` a letter, `*` either, anything else a literal that is inserted for the person (`"AA-####"`, `"(###) ###-####"`). |
 | `maskLocale` | `string` |  | BCP 47 locale for `date` (day/month order) and `currency` (separators, symbol). @default "en-US" |
@@ -177,11 +213,12 @@ Text of the password field's toggle, strength levels and Caps Lock notice, for t
 
 | Prop | Type | Required | Description |
 | --- | --- | --- | --- |
-| `show` | `string` | yes |  |
-| `hide` | `string` | yes |  |
-| `strength` | `string` | yes |  |
-| `levels` | `typeOperator` | yes |  |
-| `capsLock` | `string` | yes |  |
+| `show` | `string` | yes | The reveal toggle's name while the value is hidden. @default "Show" |
+| `hide` | `string` | yes | The toggle's name while the value is shown. @default "Hide" |
+| `strength` | `string` | yes | What the strength level is announced as the level of. @default "Password strength" |
+| `levels` | `typeOperator` | yes | The four strength levels, weakest first. @default "Too weak", "Weak", "Good", "Strong" |
+| `capsLock` | `string` | yes | The notice shown while Caps Lock is on. @default "Caps Lock is on" |
+| `tooWeak` | `string` | yes | Reported (by input.js) for a password under `strengthMin`, unless `messages.strength` words it. @default "Choose a stronger password" |
 
 ### `FloatingInputProps`
 
@@ -208,6 +245,11 @@ Extends `InputProps`.
 | `end` | `boolean` |  | Put the glyph after the control instead of before. |
 | `control` | `Html` | yes | The control itself — a plain `Input(...)`. |
 | `attrs` | `Attrs` |  |  |
+
+## Constants
+
+- `INPUT_LABELS`: `InputLabels` — English defaults of {@link InputLabels}.
+- `PASSWORD_LABELS`: `PasswordLabels` — English defaults of {@link PasswordLabels}.
 
 ## Usage
 
@@ -687,7 +729,7 @@ html`
   </label>
   <div class="password" data-password data-strength-level="0">
     <div class="password__field">
-      <input type="password" class="input password__input" data-msg-min-length="Use at least 12 characters." data-strength-min="3" data-msg-strength="Choose a stronger password." id="new-password" name="password" required="" minlength="12" autocomplete="new-password">
+      <input type="password" class="input password__input" data-msg-min-length="Use at least 12 characters." data-strength-min="3" data-msg-strength="Choose a stronger password." data-label-too-weak="Choose a stronger password" id="new-password" name="password" required="" minlength="12" autocomplete="new-password">
       <button type="button" class="password__reveal js-only" data-password-reveal aria-controls="new-password" aria-pressed="false" data-label-show="Show" data-label-hide="Hide">
         <span class="password__reveal-icon" data-icon-show>
           <svg width="16" height="16" width="2" …>…</svg>
@@ -784,6 +826,6 @@ Classes defined by `components/input/input.css` — structural, token-driven; ov
 
 `components/input/input.js` ships in `ui.js` (delegated on `document`, re-initialised after a rAPId swap).
 
-Attributes it reads or writes: `data-autosize`, `data-counter`, `data-counter-for`, `data-icon-hide`, `data-icon-show`, `data-input-clear`, `data-input-clear-button`, `data-label-hide`, `data-label-show`, `data-levels`, `data-mask`, `data-mask-locale`, `data-mask-order`, `data-mask-pattern`, `data-mask-raw`, `data-mask-ready`, `data-mask-value`, `data-msg-mask`, `data-msg-strength`, `data-password`, `data-password-caps`, `data-password-label`, `data-password-reveal`, `data-password-reveal-label`, `data-password-strength`, `data-strength-level`, `data-strength-min`.
+Attributes it reads or writes: `data-autosize`, `data-counter`, `data-counter-for`, `data-icon-hide`, `data-icon-show`, `data-input-clear`, `data-input-clear-button`, `data-label-counter`, `data-label-hide`, `data-label-mask`, `data-label-show`, `data-label-too-weak`, `data-levels`, `data-mask`, `data-mask-locale`, `data-mask-order`, `data-mask-pattern`, `data-mask-raw`, `data-mask-ready`, `data-mask-value`, `data-msg-mask`, `data-msg-strength`, `data-password`, `data-password-caps`, `data-password-label`, `data-password-reveal`, `data-password-reveal-label`, `data-password-strength`, `data-strength-level`, `data-strength-min`.
 
 Events: `rapid:swapped`.

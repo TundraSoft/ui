@@ -59,10 +59,10 @@ The ground: the page's, the inverse surface, or a soft accent wash.
 | `text` | `string | Html` |  |  |
 | `actions` | `Html` |  | Buttons, usually a primary and an outline one. |
 | `media` | `Html` |  | An `<img>`, a `<video>`, an illustration — anything that fills a box. |
-| `align` | `HeroAlign` |  |  |
-| `layout` | `HeroLayout` |  |  |
-| `size` | `HeroSize` |  |  |
-| `tone` | `HeroTone` |  |  |
+| `align` | `HeroAlign` |  | Default: "start". |
+| `layout` | `HeroLayout` |  | Default: "stacked". |
+| `size` | `HeroSize` |  | Default: "lg". |
+| `tone` | `HeroTone` |  | Default: "default". |
 | `parallax` | `boolean` |  | The media drifts against the scroll (see `Parallax`); still under reduced motion and on phones. |
 | `fill` | `boolean` |  | Fill the first screen: at least the small viewport's height (`svh`, so a phone's collapsing toolbar never pushes the bottom off) minus `--hero-fill-offset` (default `--scroll-padding-top`, the sticky header's height), the text centred in the room. With a `footer`, hero and footer together are exactly that first screen. |
 | `footer` | `Html` |  | A strip at the hero's foot — a facts row, logos — inside the band, so `fill` counts it. |

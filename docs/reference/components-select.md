@@ -27,6 +27,22 @@ unless `searchable: false`.
 
 ## Types
 
+### `SelectLabels`
+
+The text `Select` prints: its search box, and the words of the list it
+shares with the Combobox (the note for no match and the keyboard-hint
+bar), which it passes on to the `ComboboxList` it renders.
+
+| Prop | Type | Required | Description |
+| --- | --- | --- | --- |
+| `searchPlaceholder` | `string` | yes | Placeholder of the search box at the top of the list. Default "Search…". |
+| `search` | `string` | yes | Accessible name of the search box. Default "Search options". |
+| `empty` | `string` | yes | Shown in the list when the search matches nothing. Default "No matches.". |
+| `navigate` | `string` | yes | The hint bar under the list: what the arrow keys do. Default "navigate". |
+| `select` | `string` | yes | The hint bar: what Enter does. Default "select". |
+| `matchOne` | `string` | yes | The hint bar's count when one option matches; `{n}` is the number. Default "{n} match". |
+| `matchOther` | `string` | yes | The hint bar's count otherwise. Default "{n} matches". |
+
 ### `SelectOption`
 
 | Prop | Type | Required | Description |
@@ -45,17 +61,23 @@ unless `searchable: false`.
 | `value` | `string` |  |  |
 | `placeholder` | `string` |  |  |
 | `options` | `SelectOption[]` | yes |  |
+| `ariaLabel` | `string` |  | Accessible name when no `<label for>` points at the control — a toolbar filter. It names the visible button and the native select. |
 | `disabled` | `boolean` |  |  |
 | `required` | `boolean` |  |  |
 | `requiredMessage` | `string` |  | The message for a missing required value (`data-msg-required`). Shown on the visible field — by form.js in a `Form({ validate })`, and in a plain form too, where the browser cannot show its own bubble on a hidden native control. @default the browser's text |
 | `invalid` | `boolean` |  |  |
 | `size` | `InputSize` |  | Control height and type size, matching `Input({ size })`. @default "md" |
 | `searchable` | `boolean` |  | A search box at the top of the open list that filters the options as you type (and typing on the closed field starts a search). It is unnamed and belongs to no form, so it never submits and never stops Enter in a sibling field from submitting. @default true |
-| `searchPlaceholder` | `string` |  | Placeholder of the search box. @default "Search…" |
-| `searchLabel` | `string` |  | Accessible name of the search box. @default "Search options" |
-| `emptyText` | `string` |  | Shown when nothing matches the search. @default "No matches." |
+| `searchPlaceholder` | `string` |  | Older form of `labels.searchPlaceholder`: still honoured, and wins over it when both are set. **Deprecated.** Use `labels.searchPlaceholder`. |
+| `searchLabel` | `string` |  | Older form of `labels.search`: still honoured, and wins over it when both are set. **Deprecated.** Use `labels.search`. |
+| `emptyText` | `string` |  | Older form of `labels.empty`: still honoured, and wins over it when both are set. **Deprecated.** Use `labels.empty`. |
+| `labels` | `Partial` |  | Built-in text; see `SelectLabels`. |
 | `extraClass` | `string` |  |  |
 | `attrs` | `Attrs` |  |  |
+
+## Constants
+
+- `SELECT_LABELS`: `SelectLabels` — English defaults of `SelectLabels` (the list's words are the Combobox's).
 
 ## Usage
 

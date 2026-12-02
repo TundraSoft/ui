@@ -45,3 +45,8 @@ Labels passed at a call site still win. The result is a plain function
 with the component's own props, so it composes like the original; keep
 one wrapped set per language (templates are pure, so nothing here is
 global state and two requests in different languages never meet).
+
+## Constants
+
+- `MONTH_NAMES`: `string[]` — The English month names, January first: the one list behind the default `months` of every component that prints a month (`DatePicker`, `MonthPicker`, `Calendar`). A component's own `labels.months` replaces it; scripts hold no copy (they read the names from the markup).
+- `MONTH_NAMES_SHORT`: `string[]` — The English short month names, January first: the default `monthsShort` of `DatePicker` and `MonthPicker`.

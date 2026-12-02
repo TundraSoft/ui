@@ -14,11 +14,17 @@ Shown on its demo page (`deno task build:demos`, then `demo/components/choice.ht
 Choice(props: ChoiceProps): Html
 ```
 
+A native checkbox or radio inside its label. With `hint` or `error` the
+text sits under the label and describes the input, and the label alone
+stays its name.
+
 ### `Checkbox`
 
 ```ts
 Checkbox(props: Omit): Html
 ```
+
+`Choice` as a checkbox.
 
 ### `Radio`
 
@@ -26,11 +32,15 @@ Checkbox(props: Omit): Html
 Radio(props: Omit): Html
 ```
 
+`Choice` as a radio.
+
 ### `ChoiceGroup`
 
 ```ts
 ChoiceGroup(props: ChoiceGroupProps): Html
 ```
+
+Several choices stacked, or in a row with `inline`.
 
 ## Types
 
@@ -44,21 +54,27 @@ ChoiceGroup(props: ChoiceGroupProps): Html
 | Prop | Type | Required | Description |
 | --- | --- | --- | --- |
 | `type` | `ChoiceType` | yes |  |
-| `id` | `string` |  |  |
-| `name` | `string` |  |  |
-| `value` | `string` |  |  |
+| `id` | `string` |  | The input's id. `hint` and `error` need it: their ids (`<id>-hint`, `<id>-error`) and the label's (`<id>-label`) derive from it, and without one they are shown but not wired to the input. |
+| `name` | `string` |  | The field name; radios of one name are one set. |
+| `value` | `string` |  | What is submitted while checked. @default "on" (the browser's) |
 | `checked` | `boolean` |  |  |
 | `disabled` | `boolean` |  |  |
-| `label` | `string | Html` |  |  |
-| `attrs` | `Attrs` |  |  |
+| `required` | `boolean` |  | The native rule: this box must be ticked, or one radio of the set picked. |
+| `label` | `string | Html` |  | Visible label text. |
+| `hint` | `string | Html` |  | Help text under the label; the input's description (`aria-describedby`). |
+| `error` | `string` |  | An error message under the label (`RapidFormError.fields[name]`): it takes the hint's place, joins the input's description and marks the input `aria-invalid`. In a `Form({ validate })` it is cleared when the box is changed, like a FormField's. |
+| `invalid` | `boolean` |  | The invalid state without a message of its own. |
+| `indeterminate` | `boolean` |  | Checkbox only: the "some, not all" state. HTML has no attribute for it, so the box carries `data-indeterminate` and choice.js sets the property on load and after a swap; the mark goes once the box is changed. Without the script the box shows as the server rendered it, unchecked or checked: CSS could not tell when to stop drawing a dash, and assistive technology would hear "not checked" either way. |
+| `selectAll` | `string` |  | Checkbox only: makes this the "select all" box of the checkboxes named `selectAll` in the same form (choice.js). Checking it checks them all, clearing it clears them, and it shows checked, unchecked or indeterminate as they change. Do not give it that same `name`. Without the script it is a plain checkbox. |
+| `attrs` | `Attrs` |  | Extra attributes on the `<input>`; a `class` merges. |
 
 ### `ChoiceGroupProps`
 
 | Prop | Type | Required | Description |
 | --- | --- | --- | --- |
-| `items` | `Html[]` | yes |  |
-| `inline` | `boolean` |  |  |
-| `attrs` | `Attrs` |  |  |
+| `items` | `Html[]` | yes | The `Choice`s, already rendered. |
+| `inline` | `boolean` |  | Side by side, wrapping, instead of stacked. |
+| `attrs` | `Attrs` |  | Extra attributes on the root; a `class` merges. |
 
 ## Usage
 
@@ -113,8 +129,72 @@ ChoiceGroup({
 </div>
 ```
 
+### A hint, and the error a failed submit brings back
+
+`hint` and `error` sit under the label and describe the input (`aria-describedby`); they need the `id`. `error` also marks it `aria-invalid`.
+
+```ts
+Checkbox({
+  id: "terms",
+  name: "terms",
+  value: "yes",
+  label: "I accept the terms",
+  hint: "You can read them first.",
+  error: "Accept the terms to continue.",
+  required: true,
+})
+```
+
+```html
+<label class="choice choice--described">
+  <input type="checkbox" class="choice__input choice__input--invalid" id="terms" name="terms" value="yes" required="" aria-labelledby="terms-label" aria-describedby="terms-error terms-hint" aria-invalid="true">
+  <span id="terms-label" class="choice__label">I accept the terms</span>
+  <span id="terms-error" class="choice__error form-field__error" role="alert">Accept the terms to continue.</span>
+  <span id="terms-hint" class="choice__hint form-field__help" hidden="">You can read them first.</span>
+</label>
+```
+
+### Select all
+
+`selectAll` names the boxes this one stands for. choice.js checks or clears them with it and shows it checked, unchecked or indeterminate as they change; without the script it is a plain checkbox, so do not rely on it server-side.
+
+```ts
+ChoiceGroup({
+  items: [
+    Checkbox({ id: "notify-all", label: "All channels", selectAll: "notify" }),
+    Checkbox({ name: "notify", value: "email", label: "Email", checked: true }),
+    Checkbox({ name: "notify", value: "sms", label: "SMS" }),
+  ],
+})
+```
+
+```html
+<div class="choice-group">
+  <label class="choice">
+    <input type="checkbox" class="choice__input" id="notify-all" data-choice-parent="notify">
+    <span class="choice__label">All channels</span>
+  </label>
+  <label class="choice">
+    <input type="checkbox" class="choice__input" name="notify" value="email" checked="">
+    <span class="choice__label">Email</span>
+  </label>
+  <label class="choice">
+    <input type="checkbox" class="choice__input" name="notify" value="sms">
+    <span class="choice__label">SMS</span>
+  </label>
+</div>
+```
+
 ## CSS hooks
 
 Classes defined by `components/choice/choice.css` — structural, token-driven; override from an unlayered stylesheet (see [Theming](../UI-Theming.md)):
 
-`.choice`, `.choice-group`, `.choice-group--inline`, `.choice__input`, `.choice__label`
+`.choice`, `.choice--described`, `.choice-group`, `.choice-group--inline`, `.choice__error`, `.choice__hint`, `.choice__input`, `.choice__input--invalid`, `.choice__label`
+
+## Behaviour
+
+`components/choice/choice.js` ships in `ui.js` (delegated on `document`, re-initialised after a rAPId swap).
+
+Attributes it reads or writes: `data-choice-parent`, `data-indeterminate`.
+
+Events: `choice:change`, `rapid:swapped`.

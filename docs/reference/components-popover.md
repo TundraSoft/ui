@@ -34,7 +34,8 @@ Convenience trigger; any element with data-popover-trigger works.
 | `align` | `"center" | "start" | "end"` |  |  |
 | `open` | `boolean` |  |  |
 | `loadFrom` | `string` |  | Lazy-load the panel body on mount (rAPId `data-action` + `data-load`, GET only). |
-| `label` | `string` |  | Accessible name for the dialog panel. |
+| `ariaLabel` | `string` |  | Accessible name for the dialog panel. |
+| `label` | `string` |  | Older name of `ariaLabel`: still honoured, and `ariaLabel` wins when both are set. **Deprecated.** Use `ariaLabel`. |
 
 ### `PopoverTriggerProps`
 

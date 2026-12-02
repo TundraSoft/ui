@@ -20,6 +20,16 @@ top); every Dropdown is searchable unless `searchable: false`.
 
 ## Types
 
+### `DropdownLabels`
+
+The words a `Dropdown` prints of its own.
+
+| Prop | Type | Required | Description |
+| --- | --- | --- | --- |
+| `search` | `string` | yes | Accessible name of the search box. @default "Search items" |
+| `searchPlaceholder` | `string` | yes | Placeholder of the search box. @default "Search…" |
+| `empty` | `string` | yes | Shown when nothing matches the search. @default "No matches." |
+
 ### `DropdownProps`
 
 | Prop | Type | Required | Description |
@@ -30,13 +40,18 @@ top); every Dropdown is searchable unless `searchable: false`.
 | `align` | `"start" | "end"` |  |  |
 | `triggerClass` | `string` |  | Extra classes on the trigger, e.g. `btn btn--outline btn--icon` to make it the caret half of a split button inside a `ButtonGroup`. |
 | `searchable` | `boolean` |  | A search box above the content that filters its items as you type — the `<li>`s of a `Menu` (a parent stays while any child matches) or any `[data-dropdown-item]`. dropdown.js hides the box when the panel holds nothing to filter (a notifications panel, a form). It belongs to no form and is unnamed, so it never submits. @default true |
-| `searchPlaceholder` | `string` |  | Placeholder of the search box. @default "Search…" |
-| `searchLabel` | `string` |  | Accessible name of the search box. @default "Search items" |
-| `emptyText` | `string` |  | Shown when nothing matches the search. @default "No matches." |
+| `searchPlaceholder` | `string` |  | Placeholder of the search box. Deprecated: use `labels.searchPlaceholder`. **Deprecated.** Use `labels.searchPlaceholder`. |
+| `searchLabel` | `string` |  | Accessible name of the search box. Deprecated: use `labels.search`. **Deprecated.** Use `labels.search`. |
+| `emptyText` | `string` |  | Shown when nothing matches the search. Deprecated: use `labels.empty`. **Deprecated.** Use `labels.empty`. |
+| `labels` | `Partial` |  | Built-in text, any subset replaced (see {@link DropdownLabels}). |
 | `triggerAttrs` | `Attrs` |  | Extra attributes on the trigger button (an `aria-label` for an icon trigger, a `data-*` hook). The trigger's own `data-toggle`, `aria-expanded` and `aria-controls` cannot be replaced; `class` merges. |
 | `panelAttrs` | `Attrs` |  | Extra attributes on the panel (a `role` and `aria-label`, a `data-*` hook); `class` merges. |
 | `focusFirst` | `boolean` |  | Opened from the keyboard, move focus to the panel's first item (when there is no search box to take it). @default false |
 | `attrs` | `Attrs` |  |  |
+
+## Constants
+
+- `DROPDOWN_LABELS`: `DropdownLabels` — English defaults of {@link DropdownLabels}.
 
 ## Usage
 

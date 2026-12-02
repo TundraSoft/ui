@@ -40,13 +40,27 @@ A thumbnail that opens its `Lightbox` — and is a plain link to the image witho
 | `alt` | `string` | yes |  |
 | `caption` | `string | Html` |  |  |
 
+### `LightboxLabels`
+
+The words a `Lightbox` prints of its own.
+
+| Prop | Type | Required | Description |
+| --- | --- | --- | --- |
+| `label` | `string` | yes | Accessible name of the dialog, when `ariaLabel` gives none. @default "Image viewer" |
+| `close` | `string` | yes | Accessible name of the close button. @default "Close" |
+| `prev` | `string` | yes | Accessible name of the previous button. @default "Previous image" |
+| `next` | `string` | yes | Accessible name of the next button. @default "Next image" |
+| `counter` | `string` | yes | The counter: `{n}` the image shown, `{total}` how many there are. @default "{n} / {total}" |
+
 ### `LightboxProps`
 
 | Prop | Type | Required | Description |
 | --- | --- | --- | --- |
 | `id` | `string` | yes |  |
 | `items` | `LightboxItem[]` | yes |  |
-| `label` | `string` |  | Accessible name of the dialog. @default "Image viewer" |
+| `ariaLabel` | `string` |  | Accessible name of the dialog. @default `labels.label`, "Image viewer" |
+| `label` | `string` |  | The old name of `ariaLabel`, which wins when both are set. **Deprecated.** Use `ariaLabel`. |
+| `labels` | `Partial` |  | Built-in text, any subset replaced (see {@link LightboxLabels}). |
 | `attrs` | `Attrs` |  |  |
 
 ### `LightboxLinkProps`
@@ -58,6 +72,10 @@ A thumbnail that opens its `Lightbox` — and is a plain link to the image witho
 | `href` | `string` | yes | The full-size image — what a page without the script navigates to. |
 | `content` | `Html` | yes | The thumbnail (an `<img>`), or anything clickable. |
 | `attrs` | `Attrs` |  |  |
+
+## Constants
+
+- `LIGHTBOX_LABELS`: `LightboxLabels` — English defaults of {@link LightboxLabels}.
 
 ## Usage
 
@@ -90,7 +108,7 @@ html`
 <a class="lightbox-link" href="/photos/office-2.jpg" data-lightbox="#office" data-lightbox-index="1">
   <img src="/photos/office-2-thumb.jpg" width="400" height="250" alt="The office, evening" loading="lazy">
 </a>
-<dialog class="lightbox" id="office" data-lightbox-dialog="" data-lightbox-items="[{&quot;src&quot;:&quot;/photos/office-1.jpg&quot;,&quot;alt&quot;:&quot;The office, morning&quot;,&quot;caption&quot;:&quot;Morning light&quot;},{&quot;src&quot;:&quot;/photos/office-2.jpg&quot;,&quot;alt&quot;:&quot;The office, evening&quot;}]" aria-label="Image viewer">
+<dialog class="lightbox" id="office" data-lightbox-dialog="" data-lightbox-items="[{&quot;src&quot;:&quot;/photos/office-1.jpg&quot;,&quot;alt&quot;:&quot;The office, morning&quot;,&quot;caption&quot;:&quot;Morning light&quot;},{&quot;src&quot;:&quot;/photos/office-2.jpg&quot;,&quot;alt&quot;:&quot;The office, evening&quot;}]" aria-label="Image viewer" data-label-counter="{n} / {total}">
   <div class="lightbox__chrome">
     <span class="lightbox__counter" data-lightbox-counter>1 / 2</span>
     <button type="button" class="btn btn--ghost btn--icon lightbox__close" data-lightbox-close aria-label="Close">
@@ -120,4 +138,4 @@ Classes defined by `components/lightbox/lightbox.css` — structural, token-driv
 
 `components/lightbox/lightbox.js` ships in `ui.js` (delegated on `document`, re-initialised after a rAPId swap).
 
-Attributes it reads or writes: `data-lightbox`, `data-lightbox-caption`, `data-lightbox-close`, `data-lightbox-counter`, `data-lightbox-dialog`, `data-lightbox-image`, `data-lightbox-index`, `data-lightbox-items`, `data-lightbox-next`, `data-lightbox-prev`.
+Attributes it reads or writes: `data-label-counter`, `data-lightbox`, `data-lightbox-caption`, `data-lightbox-close`, `data-lightbox-counter`, `data-lightbox-dialog`, `data-lightbox-image`, `data-lightbox-index`, `data-lightbox-items`, `data-lightbox-next`, `data-lightbox-prev`.

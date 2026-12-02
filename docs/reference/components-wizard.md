@@ -16,6 +16,14 @@ Wizard(props: WizardProps): Html
 
 ## Types
 
+### `WizardLabels`
+
+The text `Wizard` prints of its own.
+
+| Prop | Type | Required | Description |
+| --- | --- | --- | --- |
+| `done` | `string` | yes | Read before a done step's label by screen readers (the visible mark is a check). Default "Done". |
+
 ### `WizardStepStatus`
 
 - `"pending"`
@@ -36,10 +44,16 @@ Wizard(props: WizardProps): Html
 | `id` | `string` |  |  |
 | `steps` | `WizardStep[]` | yes |  |
 | `content` | `Html` |  | The current step's body. Leave it out to draw the step strip alone — a multi-page flow whose pages carry their own content. |
-| `label` | `string` |  | The step list's accessible name ("Import steps"). |
-| `doneLabel` | `string` |  | Read before a done step's label by screen readers (the visible mark is a check). @default "Done" |
+| `ariaLabel` | `string` |  | The step list's accessible name ("Import steps"). |
+| `label` | `string` |  | Older name of `ariaLabel`: still honoured, and `ariaLabel` wins when both are set. **Deprecated.** Use `ariaLabel`. |
+| `doneLabel` | `string` |  | Older form of `labels.done`: still honoured, and wins over it when both are set. **Deprecated.** Use `labels.done`. |
+| `labels` | `Partial` |  | Built-in text; see `WizardLabels`. |
 | `listAttrs` | `Attrs` |  | Attributes on the `<ol>` itself (a class merges). |
 | `attrs` | `Attrs` |  |  |
+
+## Constants
+
+- `WIZARD_LABELS`: `WizardLabels` — English defaults of `WizardLabels`.
 
 ## Usage
 

@@ -54,15 +54,30 @@ Stack the slides into a plain list below this breakpoint: 576 / 768 / 992px.
 - `"md"`
 - `"lg"`
 
+### `CarouselLabels`
+
+The words a `Carousel` prints of its own (all of them for screen readers).
+
+| Prop | Type | Required | Description |
+| --- | --- | --- | --- |
+| `carousel` | `string` | yes | What the region is called (`aria-roledescription`). @default "carousel" |
+| `slide` | `string` | yes | What each slide is called (`aria-roledescription`). @default "slide" |
+| `prev` | `string` | yes | Accessible name of the previous button. @default "Previous slide" |
+| `next` | `string` | yes | Accessible name of the next button. @default "Next slide" |
+| `goTo` | `string` | yes | Accessible name of a dot; `{n}` is the slide's number. @default "Go to slide {n}" |
+| `position` | `string` | yes | Accessible name of a slide: `{n}` its number, `{total}` how many there are. @default "{n} of {total}" |
+
 ### `CarouselProps`
 
 | Prop | Type | Required | Description |
 | --- | --- | --- | --- |
 | `id` | `string` |  | Only needed to refer to the carousel; carousel.js finds its parts without it. |
-| `label` | `string` | yes | Accessible name of the region — "Customer stories". |
+| `ariaLabel` | `string` |  | Accessible name of the region — "Customer stories". Every carousel needs one. |
+| `label` | `string` |  | The old name of `ariaLabel`, which wins when both are set. **Deprecated.** Use `ariaLabel`. |
+| `labels` | `Partial` |  | Built-in text, any subset replaced (see {@link CarouselLabels}). |
 | `items` | `Html[]` | yes |  |
-| `perView` | `CarouselPerView` |  |  |
-| `gap` | `CarouselGap` |  |  |
+| `perView` | `CarouselPerView` |  | Default: "1". |
+| `gap` | `CarouselGap` |  | Default: "md". |
 | `loop` | `boolean` |  | Next from the last slide goes back to the first. |
 | `autoplay` | `number` |  | Advance every this many ms; pauses while hovered, focused or off screen. |
 | `controls` | `boolean | CarouselControls` |  | Prev/next buttons: `true` / `"bar"` in the bar under the slides, `"sides"` one at each middle edge (44px, outside the slides when the page has room beside them, inside the edge when it does not), or `false` for none. @default "bar" |
@@ -71,9 +86,13 @@ Stack the slides into a plain list below this breakpoint: 576 / 768 / 992px.
 | `stack` | `CarouselStack` |  | Below this breakpoint the track becomes a plain list (a grid of the slides, no buttons, no dots, no autoplay) — what a narrow screen reads best. |
 | `stackReducedMotion` | `boolean` |  | Stack whenever the reader asks for reduced motion (`prefers-reduced-motion: reduce`). |
 | `stackNoScript` | `boolean` |  | Stack on a page without the script, instead of the hand-scrolled strip. |
-| `scroll` | `"track" | "page"` |  | `"page"`: the slides move sideways as the page scrolls down. The carousel pins (sticky under `--scroll-padding-top`, slides filling the frame) in a band of that screen plus one more per slide, each slide holding for `hold` of its screen; buttons, dots and arrow keys scroll the page to a slide's place, so page and track never disagree. Only with the script, never under reduced motion, never while stacked, and only when the tallest slide fits the frame — otherwise it is a plain carousel (pair it with `stack` to get a list). |
+| `scroll` | `"track" | "page"` |  | `"page"`: the slides move sideways as the page scrolls down. The carousel pins (sticky under `--scroll-padding-top`, slides filling the frame) in a band of that screen plus one more per slide, each slide holding for `hold` of its screen; buttons, dots and arrow keys scroll the page to a slide's place, so page and track never disagree. Only with the script, never under reduced motion, never while stacked, and only when the tallest slide fits the frame — otherwise it is a plain carousel (pair it with `stack` to get a list). Default: "track". |
 | `hold` | `number` |  | With `scroll: "page"`, the share of each slide's screen it stays still (0–0.95); the rest is the move to the next, during which the outgoing slide fades. The first and last slides get half of it at the band's ends. @default 0.8 |
 | `attrs` | `Attrs` |  |  |
+
+## Constants
+
+- `CAROUSEL_LABELS`: `CarouselLabels` — English defaults of {@link CarouselLabels}.
 
 ## Usage
 

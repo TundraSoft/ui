@@ -66,7 +66,19 @@ Extends `TimePickerMessages`.
 
 | Prop | Type | Required | Description |
 | --- | --- | --- | --- |
-| `date` | `string` |  | A time without a date (or `required` and no date). Default "Pick a date." |
+| `date` | `string` |  | A time without a date (or `required` and no date). Deprecated: use `labels.dateRequired`. **Deprecated.** Use `labels.dateRequired`. |
+
+### `DateTimePickerLabels`
+
+The words a `DateTimePicker` prints of its own (its date and time halves have theirs).
+
+| Prop | Type | Required | Description |
+| --- | --- | --- | --- |
+| `clear` | `string` | yes | The Clear button's text (`clearable`). @default "Clear" |
+| `presets` | `string` | yes | Accessible name of the group of preset buttons. @default "Presets" |
+| `utc` | `string` | yes | The zone chip while the parts are UTC and `zone` names nothing else. @default "UTC" |
+| `dateRequired` | `string` | yes | Reported for a time without a date, or `required` and no date. @default "Pick a date." |
+| `timeRequired` | `string` | yes | Reported for a date without a time, when the time picker has no `messages.required` of its own. @default "Enter a time." |
 
 ### `DateTimePickerProps`
 
@@ -79,7 +91,7 @@ Extends `TimePickerMessages`.
 | `max` | `string` |  | Latest instant accepted (ISO). |
 | `step` | `number` |  | Minutes between the time slots (default 15). |
 | `local` | `boolean` |  | The parts are the viewer's own wall time: the script converts the value and bounds into the browser's zone, names it in the zone chip, and posts the UTC instant. Default: the parts are UTC. |
-| `zone` | `string` |  | The zone chip's text. Default `"UTC"` (in `local` mode the script replaces it with the browser's zone). |
+| `zone` | `string` |  | The zone chip's text. Default `labels.utc`, "UTC" (in `local` mode the script replaces it with the browser's zone). |
 | `presets` | `DateTimePreset[]` |  | One-click values under the fields (`dateTimePresets(now)` builds the usual three). Shown only with JS. |
 | `today` | `string` |  | Today's date for the calendar (ISO `yyyy-mm-dd`); defaults to the clock. |
 | `required` | `boolean` |  |  |
@@ -87,16 +99,34 @@ Extends `TimePickerMessages`.
 | `invalid` | `boolean` |  | Paint the error state (a server-side `RapidFormError` for this field). |
 | `align` | `"start" | "end"` |  | Which edge the floating panels align to. |
 | `clearable` | `boolean` |  | A Clear button beside the fields that empties both halves (an optional moment: an expiry, a schedule). Shown only with JS, and only while there is something to clear. |
-| `clearLabel` | `string` |  | The Clear button's text. @default "Clear" |
+| `clearLabel` | `string` |  | The Clear button's text. Deprecated: use `labels.clear`. **Deprecated.** Use `labels.clear`. |
+| `labels` | `Partial` |  | Built-in text, any subset replaced (see {@link DateTimePickerLabels}). |
+| `dateLabels` | `Partial` |  | The date part's own text (its trigger, the calendar's buttons, month and weekday names): see `DatePickerLabels`. |
+| `timeLabels` | `Partial` |  | The time part's own text (segment names, the slot list, its validation wording): see `TimePickerLabels`. |
 | `messages` | `DateTimePickerMessages` |  |  |
 | `attrs` | `Attrs` |  | Extra attributes for the root (a caller's `class` is merged). |
+
+### `DateTimePresetLabels`
+
+The names `dateTimePresets()` gives its three presets.
+
+| Prop | Type | Required | Description |
+| --- | --- | --- | --- |
+| `tomorrow` | `string` | yes | Tomorrow at `time`; `{time}` is that time. @default "Tomorrow {time}" |
+| `week` | `string` | yes | One week from now. @default "In 1 week" |
+| `monthEnd` | `string` | yes | The last minute of this month. @default "End of month" |
 
 ### `DateTimePresetOptions`
 
 | Prop | Type | Required | Description |
 | --- | --- | --- | --- |
 | `time` | `string` |  | The time "Tomorrow" lands on, UTC `HH:MM` (default `"09:00"`). |
-| `labels` | `{ tomorrow?: string; week?: string; monthEnd?: string }` |  |  |
+| `labels` | `Partial` |  | The presets' names, any subset replaced (see {@link DateTimePresetLabels}). |
+
+## Constants
+
+- `DATE_TIME_PICKER_LABELS`: `DateTimePickerLabels` — English defaults of {@link DateTimePickerLabels}.
+- `DATE_TIME_PRESET_LABELS`: `DateTimePresetLabels` — English defaults of {@link DateTimePresetLabels}.
 
 ## Usage
 
@@ -118,9 +148,9 @@ DateTimePicker({
 ```
 
 ```html
-<div class="datetimepicker" id="go-live" data-datetimepicker="" data-datetimepicker-min="2026-09-30T12:00:00Z">
+<div class="datetimepicker" id="go-live" data-datetimepicker="" data-datetimepicker-min="2026-09-30T12:00:00Z" data-label-date-required="Pick a date." data-label-time-required="Enter a time.">
   <div class="datetimepicker__fields">
-    <div class="datepicker datepicker--client" id="go-live-date" data-datepicker data-datepicker-min="2026-09-30" data-datepicker-today="2026-09-30">
+    <div class="datepicker datepicker--client" id="go-live-date" data-datepicker data-datepicker-min="2026-09-30" data-datepicker-today="2026-09-30" data-label-placeholder="Pick a date" data-label-months="January|February|March|April|May|June|July|August|September|October|November|December" data-label-months-short="Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Oct|Nov|Dec">
       <button type="button" id="go-live-date-trigger" class="datepicker__trigger" aria-expanded="false" aria-controls="go-live-date-panel" data-datepicker-trigger>
         <span class="datepicker__trigger-icon">
           <svg width="15" height="15" width="2" width="18" height="16" …>…</svg>
@@ -195,6 +225,9 @@ DateTimePicker({
             <button type="button" class="datepicker__day" data-day="2026-10-31" aria-label="31 October 2026">31</button>
             <button type="button" class="datepicker__day datepicker__day--outside" data-day="2026-11-01" aria-label="1 November 2026">1</button>
           </div>
+          <template data-datepicker-day>
+            <button type="button" class="datepicker__day" data-day=""></button>
+          </template>
         </div>
       </div>
     </div>
@@ -204,7 +237,7 @@ DateTimePicker({
         <span class="timepicker__icon" aria-hidden="true">
           <svg width="15" height="15" width="2" …>…</svg>
         </span>
-        <input id="go-live-time" class="timepicker__segment" type="text" inputmode="numeric" autocomplete="off" maxlength="2" placeholder="--" value="09" role="spinbutton" aria-label="Hours" aria-valuemin="0" aria-valuemax="23" aria-valuenow="9" data-segment="hour">
+        <input id="go-live-time" class="timepicker__segment" type="text" inputmode="numeric" autocomplete="off" maxlength="2" placeholder="--" value="09" role="spinbutton" aria-label="Hours" aria-valuemin="0" aria-valuemax="23" aria-valuenow="9" data-segment="hour" data-label-required="Enter a time." data-label-incomplete="Enter hours and minutes." data-label-min="Pick {min} or later." data-label-max="Pick {max} or earlier.">
         <span class="timepicker__sep" aria-hidden="true">:</span>
         <input id="go-live-time-minute" class="timepicker__segment" type="text" inputmode="numeric" autocomplete="off" maxlength="2" placeholder="--" value="00" role="spinbutton" aria-label="Minutes" aria-valuemin="0" aria-valuemax="59" aria-valuenow="0" data-segment="minute" data-validate-skip="">
         <span class="timepicker__zone">UTC</span>
@@ -810,9 +843,9 @@ DateTimePicker({ id: "log-from", name: "from", local: true, step: 60, today: "20
 ```
 
 ```html
-<div class="datetimepicker" id="log-from" data-datetimepicker="" data-datetimepicker-local="" data-datetimepicker-zone="auto">
+<div class="datetimepicker" id="log-from" data-datetimepicker="" data-datetimepicker-local="" data-datetimepicker-zone="auto" data-label-date-required="Pick a date." data-label-time-required="Enter a time.">
   <div class="datetimepicker__fields">
-    <div class="datepicker datepicker--client" id="log-from-date" data-datepicker data-datepicker-today="2026-09-30">
+    <div class="datepicker datepicker--client" id="log-from-date" data-datepicker data-datepicker-today="2026-09-30" data-label-placeholder="Pick a date" data-label-months="January|February|March|April|May|June|July|August|September|October|November|December" data-label-months-short="Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Oct|Nov|Dec">
       <button type="button" id="log-from-date-trigger" class="datepicker__trigger" aria-expanded="false" aria-controls="log-from-date-panel" data-datepicker-trigger aria-label="Pick a date">
         <span class="datepicker__trigger-icon">
           <svg width="15" height="15" width="2" width="18" height="16" …>…</svg>
@@ -887,6 +920,9 @@ DateTimePicker({ id: "log-from", name: "from", local: true, step: 60, today: "20
             <button type="button" class="datepicker__day datepicker__day--outside" data-day="2026-10-03" aria-label="3 October 2026">3</button>
             <button type="button" class="datepicker__day datepicker__day--outside" data-day="2026-10-04" aria-label="4 October 2026">4</button>
           </div>
+          <template data-datepicker-day>
+            <button type="button" class="datepicker__day" data-day=""></button>
+          </template>
         </div>
       </div>
     </div>
@@ -896,7 +932,7 @@ DateTimePicker({ id: "log-from", name: "from", local: true, step: 60, today: "20
         <span class="timepicker__icon" aria-hidden="true">
           <svg width="15" height="15" width="2" …>…</svg>
         </span>
-        <input id="log-from-time" class="timepicker__segment" type="text" inputmode="numeric" autocomplete="off" maxlength="2" placeholder="--" value="" role="spinbutton" aria-label="Hours" aria-valuemin="0" aria-valuemax="23" data-segment="hour">
+        <input id="log-from-time" class="timepicker__segment" type="text" inputmode="numeric" autocomplete="off" maxlength="2" placeholder="--" value="" role="spinbutton" aria-label="Hours" aria-valuemin="0" aria-valuemax="23" data-segment="hour" data-label-required="Enter a time." data-label-incomplete="Enter hours and minutes." data-label-min="Pick {min} or later." data-label-max="Pick {max} or earlier.">
         <span class="timepicker__sep" aria-hidden="true">:</span>
         <input id="log-from-time-minute" class="timepicker__segment" type="text" inputmode="numeric" autocomplete="off" maxlength="2" placeholder="--" value="" role="spinbutton" aria-label="Minutes" aria-valuemin="0" aria-valuemax="59" data-segment="minute" data-validate-skip="">
         <span class="timepicker__zone">UTC</span>
@@ -1066,6 +1102,6 @@ Classes defined by `components/datetimepicker/datetimepicker.css` — structural
 
 `components/datetimepicker/datetimepicker.js` ships in `ui.js` (delegated on `document`, re-initialised after a rAPId swap).
 
-Attributes it reads or writes: `data-datepicker`, `data-datepicker-max`, `data-datepicker-min`, `data-datepicker-start`, `data-datetime-clear`, `data-datetime-preset`, `data-datetime-value`, `data-datetimepicker`, `data-datetimepicker-local`, `data-datetimepicker-max`, `data-datetimepicker-min`, `data-datetimepicker-ready`, `data-datetimepicker-required`, `data-datetimepicker-zone`, `data-msg-date`, `data-msg-required`, `data-segment`, `data-timepicker`, `data-timepicker-error`, `data-timepicker-max`, `data-timepicker-min`, `data-timepicker-value`.
+Attributes it reads or writes: `data-datepicker`, `data-datepicker-max`, `data-datepicker-min`, `data-datepicker-start`, `data-datetime-clear`, `data-datetime-preset`, `data-datetime-value`, `data-datetimepicker`, `data-datetimepicker-local`, `data-datetimepicker-max`, `data-datetimepicker-min`, `data-datetimepicker-ready`, `data-datetimepicker-required`, `data-datetimepicker-zone`, `data-label-date-required`, `data-label-time-required`, `data-msg-date`, `data-msg-required`, `data-segment`, `data-timepicker`, `data-timepicker-error`, `data-timepicker-max`, `data-timepicker-min`, `data-timepicker-value`.
 
 Events: `datepicker:refresh`, `rapid:swapped`, `timepicker:refresh`.

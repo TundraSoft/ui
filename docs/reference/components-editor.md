@@ -39,6 +39,87 @@ Preview view follow their own props.
 - `"basic"`
 - `"minimal"`
 
+### `EditorLabels`
+
+The words an `Editor` prints of its own: every toolbar button, the
+link / image / code-block form, the table tools, the status bar, and
+what editor.js says and inserts. `{…}` marks a value filled in.
+
+| Prop | Type | Required | Description |
+| --- | --- | --- | --- |
+| `label` | `string` | yes | Accessible name of the editing surface when neither `ariaLabel` nor `placeholder` names it. @default "Editor" |
+| `toolbar` | `string` | yes | Accessible name of the toolbar. @default "Formatting" |
+| `undo` | `string` | yes | Toolbar button (name and tooltip). @default "Undo" |
+| `redo` | `string` | yes | Toolbar button. @default "Redo" |
+| `heading` | `string` | yes | Toolbar button. @default "Heading" |
+| `quote` | `string` | yes | Toolbar button. @default "Quote" |
+| `code` | `string` | yes | Toolbar button (inline code in markdown, a code paragraph in html). @default "Code" |
+| `codeblock` | `string` | yes | Toolbar button. @default "Code block" |
+| `bold` | `string` | yes | Toolbar button. @default "Bold" |
+| `italic` | `string` | yes | Toolbar button. @default "Italic" |
+| `underline` | `string` | yes | Toolbar button (html mode). @default "Underline" |
+| `strike` | `string` | yes | Toolbar button. @default "Strikethrough" |
+| `ul` | `string` | yes | Toolbar button. @default "Bulleted list" |
+| `ol` | `string` | yes | Toolbar button. @default "Numbered list" |
+| `task` | `string` | yes | Toolbar button. @default "Task list" |
+| `link` | `string` | yes | Toolbar button. @default "Link" |
+| `image` | `string` | yes | Toolbar button. @default "Image" |
+| `table` | `string` | yes | Toolbar button. @default "Table" |
+| `hr` | `string` | yes | Toolbar button. @default "Horizontal rule" |
+| `alignLeft` | `string` | yes | Toolbar button (html mode). @default "Align left" |
+| `alignCenter` | `string` | yes | Toolbar button (html mode). @default "Align centre" |
+| `alignRight` | `string` | yes | Toolbar button (html mode). @default "Align right" |
+| `indent` | `string` | yes | Toolbar button (html mode). @default "Indent" |
+| `outdent` | `string` | yes | Toolbar button (html mode). @default "Outdent" |
+| `clear` | `string` | yes | Toolbar button. @default "Clear formatting" |
+| `shortcut` | `string` | yes | Tooltip of a button that has a shortcut: `{label}` its name, `{key}` the keys. @default "{label} ({key})" |
+| `ctrl` | `string` | yes | The Control key in a shortcut ("Ctrl+B"). @default "Ctrl" |
+| `shift` | `string` | yes | The Shift key in a shortcut. @default "Shift" |
+| `blockStyle` | `string` | yes | Accessible name of the block-style select. @default "Block style" |
+| `paragraph` | `string` | yes | Block-style option. @default "Paragraph" |
+| `heading1` | `string` | yes | Block-style option. @default "Heading 1" |
+| `heading2` | `string` | yes | Block-style option. @default "Heading 2" |
+| `heading3` | `string` | yes | Block-style option. @default "Heading 3" |
+| `views` | `string` | yes | Accessible name of the Write / Preview group (markdown). @default "View" |
+| `write` | `string` | yes | The Write view's button. @default "Write" |
+| `preview` | `string` | yes | The Preview view's button. @default "Preview" |
+| `fullscreen` | `string` | yes | Accessible name of the full-screen button. @default "Full screen" |
+| `fullscreenTitle` | `string` | yes | Tooltip of the full-screen button. @default "Full screen (Esc leaves)" |
+| `fullscreenLeave` | `string` | yes | Accessible name of the full-screen button while in full screen (editor.js). @default "Leave full screen" |
+| `dialog` | `string` | yes | Accessible name of the link / image / code-block form. @default "Insert" |
+| `url` | `string` | yes | The form's address field, for a link. @default "URL" |
+| `urlPlaceholder` | `string` | yes | Placeholder of the address field. @default "https://" |
+| `text` | `string` | yes | The form's text field, for a link. @default "Text" |
+| `language` | `string` | yes | The form's language field, for a code block. @default "Language" |
+| `languagePlain` | `string` | yes | The language option that means none. @default "plain" |
+| `cancel` | `string` | yes | The form's Cancel button. @default "Cancel" |
+| `insert` | `string` | yes | The form's confirm button before a command names it. @default "Insert" |
+| `insertLink` | `string` | yes | The form's confirm button for a link (editor.js). @default "Insert link" |
+| `imageUrl` | `string` | yes | The form's address field, for an image (editor.js). @default "Image URL" |
+| `imageAlt` | `string` | yes | The form's text field, for an image (editor.js). @default "Alt text" |
+| `insertImage` | `string` | yes | The form's confirm button for an image (editor.js). @default "Insert image" |
+| `insertCodeblock` | `string` | yes | The form's confirm button for a code block (editor.js). @default "Insert code block" |
+| `tableTools` | `string` | yes | Accessible name of the table tools (html mode). @default "Table" |
+| `rowAdd` | `string` | yes | Table tool. @default "+ Row" |
+| `columnAdd` | `string` | yes | Table tool. @default "+ Column" |
+| `rowRemove` | `string` | yes | Table tool. @default "− Row" |
+| `columnRemove` | `string` | yes | Table tool. @default "− Column" |
+| `tableColumn` | `string` | yes | A header cell of the table the Table button inserts in markdown (editor.js). @default "Column" |
+| `tableCell` | `string` | yes | A body cell of that table (editor.js). @default "Cell" |
+| `taskDone` | `string` | yes | Accessible name of a task-list checkbox in the html surface (editor.js). @default "Done" |
+| `count` | `string` | yes | The status bar's count: `{words}` and `{characters}` are the two parts below. @default "{words} · {characters}" |
+| `wordsOne` | `string` | yes | The word count for exactly one word; `{n}` is the number. @default "{n} word" |
+| `wordsOther` | `string` | yes | The word count otherwise. @default "{n} words" |
+| `charactersOne` | `string` | yes | The character count for exactly one character. @default "{n} character" |
+| `charactersOther` | `string` | yes | The character count otherwise. @default "{n} characters" |
+| `charactersMax` | `string` | yes | The character count against `maxLength`: `{n}` typed, `{max}` allowed (editor.js). @default "{n} / {max} characters" |
+| `previewMissing` | `string` | yes | The Preview view's note when the page has no preview route (editor.js). @default "No preview route on this page — showing the Markdown source." |
+| `uploading` | `string` | yes | The placeholder shown while an image uploads; `{name}` is the file (editor.js). @default "Uploading {name}…" |
+| `uploadName` | `string` | yes | What a pasted image without a file name is called (editor.js). @default "image" |
+| `uploadFailed` | `string` | yes | The status message for an upload that failed with no other reason (editor.js). @default "Upload failed" |
+| `uploadFailedStatus` | `string` | yes | The status message for an upload the server refused; `{status}` is the HTTP status (editor.js). @default "Upload failed ({status})" |
+| `uploadNoUrl` | `string` | yes | The status message for an upload whose reply held no usable URL (editor.js). @default "Upload failed: no URL returned" |
+
 ### `EditorProps`
 
 | Prop | Type | Required | Description |
@@ -48,7 +129,9 @@ Preview view follow their own props.
 | `mode` | `EditorMode` |  |  |
 | `value` | `string` |  | Markdown source, or (html mode) trusted HTML the server already sanitised. |
 | `placeholder` | `string` |  |  |
-| `label` | `string` |  | Accessible name of the editing surface in html mode (a `<label for>` reaches the textarea, not the surface). @default the placeholder, else "Editor" |
+| `ariaLabel` | `string` |  | Accessible name of the editing surface in html mode (a `<label for>` reaches the textarea, not the surface), and of the textarea in markdown mode. @default the placeholder, else `labels.label` ("Editor") |
+| `label` | `string` |  | The old name of `ariaLabel`, which wins when both are set. **Deprecated.** Use `ariaLabel`. |
+| `labels` | `Partial` |  | Built-in text, any subset replaced (see {@link EditorLabels}). |
 | `rows` | `number` |  |  |
 | `disabled` | `boolean` |  |  |
 | `required` | `boolean` |  |  |
@@ -59,6 +142,10 @@ Preview view follow their own props.
 | `statusBar` | `boolean` |  | The footer with the live word and character count. @default true |
 | `maxLength` | `number` |  | Longest text accepted: the status bar counts down to it and the textarea carries `maxlength` (markdown mode — in html mode the limit applies to the visible text and is reported in the status bar only). |
 | `attrs` | `Attrs` |  |  |
+
+## Constants
+
+- `EDITOR_LABELS`: `EditorLabels` — English defaults of {@link EditorLabels}.
 
 ## Usage
 
@@ -79,7 +166,7 @@ Editor({
 ```
 
 ```html
-<div class="editor editor--markdown" id="notes-editor" data-editor data-editor-mode="markdown" data-editor-preview="/fragments/preview">
+<div class="editor editor--markdown" id="notes-editor" data-editor data-editor-mode="markdown" data-editor-preview="/fragments/preview" data-label-fullscreen="Full screen" data-label-fullscreen-leave="Leave full screen" data-label-url="URL" data-label-text="Text" data-label-insert-link="Insert link" data-label-image-url="Image URL" data-label-image-alt="Alt text" data-label-insert-image="Insert image" data-label-insert-codeblock="Insert code block" data-label-table-column="Column" data-label-table-cell="Cell" data-label-task-done="Done" data-label-count="{words} · {characters}" data-label-words-one="{n} word" data-label-words-other="{n} words" data-label-characters-one="{n} character" data-label-characters-other="{n} characters" data-label-characters-max="{n} / {max} characters" data-label-preview-missing="No preview route on this page — showing the Markdown source." data-label-uploading="Uploading {name}…" data-label-upload-name="image" data-label-upload-failed="Upload failed" data-label-upload-failed-status="Upload failed ({status})" data-label-upload-no-url="Upload failed: no URL returned">
   <div class="editor__toolbar" role="toolbar" aria-label="Formatting">
     <button type="button" class="editor__tool" data-editor-cmd="undo" aria-label="Undo" title="Undo (Ctrl+Z)">
       <svg width="15" height="15" width="2" …>…</svg>
@@ -213,7 +300,7 @@ Editor({
 ```
 
 ```html
-<div class="editor editor--markdown" id="comment-editor" data-editor data-editor-mode="markdown" data-editor-upload="/fragments/upload" data-editor-max="2000">
+<div class="editor editor--markdown" id="comment-editor" data-editor data-editor-mode="markdown" data-editor-upload="/fragments/upload" data-editor-max="2000" data-label-fullscreen="Full screen" data-label-fullscreen-leave="Leave full screen" data-label-url="URL" data-label-text="Text" data-label-insert-link="Insert link" data-label-image-url="Image URL" data-label-image-alt="Alt text" data-label-insert-image="Insert image" data-label-insert-codeblock="Insert code block" data-label-table-column="Column" data-label-table-cell="Cell" data-label-task-done="Done" data-label-count="{words} · {characters}" data-label-words-one="{n} word" data-label-words-other="{n} words" data-label-characters-one="{n} character" data-label-characters-other="{n} characters" data-label-characters-max="{n} / {max} characters" data-label-preview-missing="No preview route on this page — showing the Markdown source." data-label-uploading="Uploading {name}…" data-label-upload-name="image" data-label-upload-failed="Upload failed" data-label-upload-failed-status="Upload failed ({status})" data-label-upload-no-url="Upload failed: no URL returned">
   <div class="editor__toolbar" role="toolbar" aria-label="Formatting">
     <button type="button" class="editor__tool" data-editor-cmd="heading" aria-label="Heading" title="Heading">
       <svg width="15" height="15" width="2" …>…</svg>
@@ -311,7 +398,7 @@ Editor({
 ```
 
 ```html
-<div class="editor editor--html" id="bio-editor" data-editor data-editor-mode="html">
+<div class="editor editor--html" id="bio-editor" data-editor data-editor-mode="html" data-label-fullscreen="Full screen" data-label-fullscreen-leave="Leave full screen" data-label-url="URL" data-label-text="Text" data-label-insert-link="Insert link" data-label-image-url="Image URL" data-label-image-alt="Alt text" data-label-insert-image="Insert image" data-label-insert-codeblock="Insert code block" data-label-table-column="Column" data-label-table-cell="Cell" data-label-task-done="Done" data-label-count="{words} · {characters}" data-label-words-one="{n} word" data-label-words-other="{n} words" data-label-characters-one="{n} character" data-label-characters-other="{n} characters" data-label-characters-max="{n} / {max} characters" data-label-preview-missing="No preview route on this page — showing the Markdown source." data-label-uploading="Uploading {name}…" data-label-upload-name="image" data-label-upload-failed="Upload failed" data-label-upload-failed-status="Upload failed ({status})" data-label-upload-no-url="Upload failed: no URL returned">
   <div class="editor__toolbar" role="toolbar" aria-label="Formatting">
     <button type="button" class="editor__tool" data-editor-cmd="bold" aria-label="Bold" title="Bold (Ctrl+B)">
       <svg width="15" height="15" width="2" …>…</svg>
@@ -376,6 +463,6 @@ Classes defined by `components/editor/editor.css` — structural, token-driven; 
 
 `components/editor/editor.js` ships in `ui.js` (delegated on `document`, re-initialised after a rAPId swap).
 
-Attributes it reads or writes: `data-editor`, `data-editor-cmd`, `data-editor-count`, `data-editor-dialog`, `data-editor-dialog-cancel`, `data-editor-dialog-label`, `data-editor-dialog-ok`, `data-editor-field`, `data-editor-field-wrap`, `data-editor-fullscreen`, `data-editor-level`, `data-editor-max`, `data-editor-message`, `data-editor-mode`, `data-editor-popover`, `data-editor-preview`, `data-editor-preview-panel`, `data-editor-ready`, `data-editor-surface`, `data-editor-table`, `data-editor-table-tools`, `data-editor-upload`, `data-editor-uploading`, `data-editor-view`.
+Attributes it reads or writes: `data-editor`, `data-editor-cmd`, `data-editor-count`, `data-editor-dialog`, `data-editor-dialog-cancel`, `data-editor-dialog-label`, `data-editor-dialog-ok`, `data-editor-field`, `data-editor-field-wrap`, `data-editor-fullscreen`, `data-editor-level`, `data-editor-max`, `data-editor-message`, `data-editor-mode`, `data-editor-popover`, `data-editor-preview`, `data-editor-preview-panel`, `data-editor-ready`, `data-editor-surface`, `data-editor-table`, `data-editor-table-tools`, `data-editor-upload`, `data-editor-uploading`, `data-editor-view`, `data-label-characters-max`, `data-label-characters-one`, `data-label-characters-other`, `data-label-count`, `data-label-fullscreen`, `data-label-fullscreen-leave`, `data-label-image-alt`, `data-label-image-url`, `data-label-insert-codeblock`, `data-label-insert-image`, `data-label-insert-link`, `data-label-preview-missing`, `data-label-table-cell`, `data-label-table-column`, `data-label-task-done`, `data-label-text`, `data-label-upload-failed`, `data-label-upload-failed-status`, `data-label-upload-name`, `data-label-upload-no-url`, `data-label-uploading`, `data-label-url`, `data-label-words-one`, `data-label-words-other`.
 
 Events: `editor:upload`, `rapid:swapped`.

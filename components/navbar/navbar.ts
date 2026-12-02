@@ -2,6 +2,7 @@ import { type Html, html } from "@tundralibs/rapid/ui";
 import { type Attrs, classAttrs, mergeAttrs, renderAttrs } from "../../shared/attrs.ts";
 import { cx } from "../../shared/classnames.ts";
 import { Icon } from "../../shared/icons.ts";
+import { resolveLabels } from "../../shared/labels.ts";
 
 /** One column of a mega panel: an optional heading over a list of links. */
 export type NavbarMegaColumn = {
@@ -58,7 +59,8 @@ export type NavbarLabels = {
   submenu: string;
 };
 
-const NAVBAR_LABELS: NavbarLabels = {
+/** English defaults of {@link NavbarLabels}. */
+export const NAVBAR_LABELS: NavbarLabels = {
   toggle: "Toggle navigation",
   submenu: "{label} submenu",
 };
@@ -197,10 +199,7 @@ function parentItem(link: NavbarLink, kind: "mega" | "dropdown", panelId: string
 export function Navbar(props: NavbarProps): Html {
   const navId = `${props.id ?? "navbar"}-nav`;
   const hasMenu = Boolean(props.links && props.links.length > 0) || Boolean(props.menuActions);
-  const labels: NavbarLabels = {
-    toggle: props.labels?.toggle ?? NAVBAR_LABELS.toggle,
-    submenu: props.labels?.submenu ?? NAVBAR_LABELS.submenu,
-  };
+  const labels = resolveLabels(NAVBAR_LABELS, props.labels);
   const hasPanels = (props.links ?? []).some((link) => panelKind(link));
 
   const links = (props.links ?? []).map((link, index) => {

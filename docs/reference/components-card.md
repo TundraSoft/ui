@@ -91,6 +91,14 @@ Card(props: CardProps): Html
 | `content` | `string | Html` | yes |  |
 | `split` | `boolean` |  |  |
 
+### `CardLabels`
+
+The words a `Card` prints of its own.
+
+| Prop | Type | Required | Description |
+| --- | --- | --- | --- |
+| `view` | `string` | yes | Screen-reader text of the full-card link of a card with `href` and no title. @default "View" |
+
 ### `CardProps`
 
 Extends `CardHeaderProps`.
@@ -108,7 +116,12 @@ Extends `CardHeaderProps`.
 | `body` | `string | Html` |  |  |
 | `footer` | `string | Html` |  |  |
 | `footerSplit` | `boolean` |  |  |
+| `labels` | `Partial` |  | Built-in text, any subset replaced (see {@link CardLabels}). |
 | `attrs` | `Attrs` |  | Escape hatch for rAPId's data-* wiring, aria-*, etc. |
+
+## Constants
+
+- `CARD_LABELS`: `CardLabels` — English defaults of {@link CardLabels}.
 
 ## Usage
 

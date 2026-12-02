@@ -22,6 +22,14 @@ table of contents does. Without the script it is a plain list of links.
 
 ## Types
 
+### `ScrollSpyLabels`
+
+The text `ScrollSpy` prints of its own.
+
+| Prop | Type | Required | Description |
+| --- | --- | --- | --- |
+| `name` | `string` | yes | The nav's accessible name when `ariaLabel` is not given. Default "On this page". |
+
 ### `ScrollSpyItem`
 
 One link of the spy; `href` is a hash to a section on the page.
@@ -38,10 +46,16 @@ One link of the spy; `href` is a hash to a section on the page.
 | --- | --- | --- | --- |
 | `id` | `string` | yes |  |
 | `items` | `ScrollSpyItem[]` | yes |  |
-| `label` | `string` |  | The nav's accessible name. @default "On this page" |
-| `offset` | `number` |  | Pixels under a sticky header where a section counts as "current". |
+| `ariaLabel` | `string` |  | The nav's accessible name. @default `labels.name` ("On this page") |
+| `label` | `string` |  | Older name of `ariaLabel`: still honoured, and `ariaLabel` wins when both are set. **Deprecated.** Use `ariaLabel`. |
+| `labels` | `Partial` |  | Built-in text; see `ScrollSpyLabels`. |
+| `offset` | `number` |  | Pixels under a sticky header where a section counts as "current". Default: the `--scroll-padding-top` token (the sticky navbar's height). |
 | `sticky` | `boolean` |  | Stick to the top of the viewport (under the sticky header) while its column scrolls. |
 | `attrs` | `Attrs` |  |  |
+
+## Constants
+
+- `SCROLL_SPY_LABELS`: `ScrollSpyLabels` — English defaults of `ScrollSpyLabels`.
 
 ## Usage
 

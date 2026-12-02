@@ -23,13 +23,27 @@ Breadcrumb(props: BreadcrumbProps): Html
 | `label` | `string` | yes |  |
 | `href` | `string` |  |  |
 
+### `BreadcrumbLabels`
+
+The words a `Breadcrumb` prints of its own.
+
+| Prop | Type | Required | Description |
+| --- | --- | --- | --- |
+| `nav` | `string` | yes | Accessible name of the `<nav>` landmark. @default "Breadcrumb" |
+| `more` | `string` | yes | Accessible name of the "…" disclosure that holds the folded crumbs (`collapse`). @default "Show the path" |
+
 ### `BreadcrumbProps`
 
 | Prop | Type | Required | Description |
 | --- | --- | --- | --- |
 | `items` | `BreadcrumbItem[]` | yes |  |
 | `collapse` | `boolean` |  | When the trail does not fit its container, fold the middle crumbs into a "…" disclosure listing them, keeping the first and the current page whole. A container query, no script: give the breadcrumb a width to measure (it is a block; in a flex row, let it grow). |
+| `labels` | `Partial` |  | Built-in text, any subset replaced (see {@link BreadcrumbLabels}). |
 | `attrs` | `Attrs` |  |  |
+
+## Constants
+
+- `BREADCRUMB_LABELS`: `BreadcrumbLabels` — English defaults of {@link BreadcrumbLabels}.
 
 ## Usage
 

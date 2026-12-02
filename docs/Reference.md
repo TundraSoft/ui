@@ -18,16 +18,19 @@ Every exported function, type and constant, one page per module. Guides: [Gettin
 - [card-fields](reference/components-card-fields.md) — `CardFields`
 - [carousel](reference/components-carousel.md) — `Carousel`
 - [chart](reference/components-chart.md) — `ChartScript`, `chartOptions`, `Chart`
+- [chat](reference/components-chat.md) — `ChatMessage`, `ChatDay`, `ChatNote`, `ChatList`, `ChatTyping`, `ChatComposer`, `Chat`
 - [choice](reference/components-choice.md) — `Choice`, `Checkbox`, `Radio`, `ChoiceGroup`
+- [choice-card](reference/components-choice-card.md) — `ChoiceCard`, `ChoiceCardGroup`
 - [code](reference/components-code.md) — `codeHtml`, `CodeBlock`
 - [collapsible](reference/components-collapsible.md) — `Collapsible`, `Accordion`
 - [color-picker](reference/components-color-picker.md) — `ColorPicker`
-- [combobox](reference/components-combobox.md) — `ComboboxList`, `Combobox`
+- [combobox](reference/components-combobox.md) — `ComboboxList`, `Combobox`, `TagInput`
 - [command](reference/components-command.md) — `CommandList`, `Command`
+- [compare-table](reference/components-compare-table.md) — `CompareTable`
 - [consent](reference/components-consent.md) — `ConsentBanner`
 - [context-menu](reference/components-context-menu.md) — `ContextMenu`
 - [data-table](reference/components-data-table.md) — `RowActions`, `DataTable`
-- [datepicker](reference/components-datepicker.md) — `formatDate`, `DatePickerPanel`, `DatePicker`
+- [datepicker](reference/components-datepicker.md) — `formatDate`, `isoWeek`, `weekDates`, `formatWeek`, `DatePickerPanel`, `DatePicker`
 - [datetimepicker](reference/components-datetimepicker.md) — `toUtcIso`, `utcParts`, `dateTimePresets`, `DateTimePicker`
 - [description-list](reference/components-description-list.md) — `DescriptionList`
 - [diff](reference/components-diff.md) — `diffLines`, `DiffView`
@@ -38,31 +41,42 @@ Every exported function, type and constant, one page per module. Guides: [Gettin
 - [fab](reference/components-fab.md) — `Fab`
 - [feature-grid](reference/components-feature-grid.md) — `FeatureGrid`
 - [figure](reference/components-figure.md) — `Figure`
+- [file-input](reference/components-file-input.md) — `FileInput`
 - [form](reference/components-form.md) — `CsrfField`, `Form`
 - [form-field](reference/components-form-field.md) — `FormField`, `FormGrid`, `FormActions`
 - [grid](reference/components-grid.md) — `Grid`, `gridColClasses`, `GridCol`
 - [hero](reference/components-hero.md) — `Hero`
+- [inline-edit](reference/components-inline-edit.md) — `InlineEdit`
 - [input](reference/components-input.md) — `attr`, `messageAttrs`, `Counter`, `Input`, `FloatingInput`, `InputIcon`, `InputGroup`
 - [kbd](reference/components-kbd.md) — `Kbd`
 - [lightbox](reference/components-lightbox.md) — `Lightbox`, `LightboxLink`
 - [list-group](reference/components-list-group.md) — `ListGroup`
+- [live-feed](reference/components-live-feed.md) — `LiveFeedItem`, `LiveFeed`
+- [live-status](reference/components-live-status.md) — `LiveStatus`
+- [load-more](reference/components-load-more.md) — `LoadMore`
+- [loading-bar](reference/components-loading-bar.md) — `LoadingBar`
+- [logo-cloud](reference/components-logo-cloud.md) — `LogoCloud`
 - [menu](reference/components-menu.md) — `Menu`
 - [menubar](reference/components-menubar.md) — `Menubar`
 - [modal](reference/components-modal.md) — `Modal`, `ConfirmModal`
+- [monthpicker](reference/components-monthpicker.md) — `formatMonth`, `MonthPicker`, `YearPicker`
 - [navbar](reference/components-navbar.md) — `Navbar`
 - [number-input](reference/components-number-input.md) — `NumberInput`
 - [otp](reference/components-otp.md) — `Otp`
 - [page-header](reference/components-page-header.md) — `PageHeader`
 - [pagination](reference/components-pagination.md) — `Pagination`
 - [popover](reference/components-popover.md) — `Popover`, `PopoverTrigger`
+- [presence](reference/components-presence.md) — `Presence`
 - [pricing](reference/components-pricing.md) — `PricingTable`
-- [progress](reference/components-progress.md) — `Progress`, `Spinner`
+- [progress](reference/components-progress.md) — `Progress`, `ProgressRing`, `Meter`, `Spinner`
 - [prose](reference/components-prose.md) — `Prose`, `proseHtml`
 - [rating](reference/components-rating.md) — `Rating`
 - [ratio](reference/components-ratio.md) — `Ratio`
+- [repeater](reference/components-repeater.md) — `RepeaterNumber`, `Repeater`
 - [reveal](reference/components-reveal.md) — `Reveal`, `RevealGroup`, `Parallax`, `LazySection`, `ScrollProgress`, `CountUp`, `ScrollSteps`
 - [scroll-area](reference/components-scroll-area.md) — `ScrollArea`
 - [scrollspy](reference/components-scrollspy.md) — `ScrollSpy`
+- [section](reference/components-section.md) — `Section`
 - [segmented](reference/components-segmented.md) — `Segmented`
 - [select](reference/components-select.md) — `Select`
 - [separator](reference/components-separator.md) — `Separator`
@@ -71,6 +85,7 @@ Every exported function, type and constant, one page per module. Guides: [Gettin
 - [site-footer](reference/components-site-footer.md) — `SiteFooter`
 - [skeleton](reference/components-skeleton.md) — `Skeleton`, `SkeletonTable`, `SkeletonCard`
 - [slider](reference/components-slider.md) — `Slider`
+- [sortable](reference/components-sortable.md) — `sortableAttrs`, `sortableItemAttrs`, `SortableHandle`, `SortableList`, `sortableOrder`
 - [split-pane](reference/components-split-pane.md) — `SplitPane`
 - [stat](reference/components-stat.md) — `Stat`
 - [switch](reference/components-switch.md) — `Switch`
@@ -102,7 +117,7 @@ Every exported function, type and constant, one page per module. Guides: [Gettin
 ## templates
 
 - [core](reference/templates-core.md) — `createCoreTemplate`
-- [errors](reference/templates-errors.md)
+- [errors](reference/templates-errors.md) — `createErrorTemplate`, `createErrorTemplates`
 - [layout](reference/templates-layout.md) — `asRapidLayout`, `PageCrumbs`, `createLayoutTemplate`
 
 ## package
@@ -110,7 +125,7 @@ Every exported function, type and constant, one page per module. Guides: [Gettin
 - [assets](reference/package-assets.md) — `uiAssetUrl`, `uiAssetsDir`, `copyUiAssets`
 - [shared-attrs](reference/package-shared-attrs.md) — `mergeAttrs`, `renderAttrs`, `classAttrs`
 - [shared-classnames](reference/package-shared-classnames.md) — `cx`
-- [shared-compose](reference/package-shared-compose.md) — `emailFrom`, `telFrom`, `urlFrom`, `dateTimeFrom`
+- [shared-compose](reference/package-shared-compose.md) — `emailFrom`, `telFrom`, `urlFrom`, `dateTimeFrom`, `rowsFrom`, `rowOpFrom`, `applyRowOp`, `tagsFrom`, `picksFrom`
 - [shared-icons](reference/package-shared-icons.md) — `IconSprite`, `spriteSvg`, `Icon`
 - [shared-labels](reference/package-shared-labels.md) — `resolveLabels`, `labelAttrs`, `withLabels`
 - [version](reference/package-version.md)

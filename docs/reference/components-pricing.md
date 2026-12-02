@@ -20,6 +20,15 @@ counts. A `toggle` adds the monthly/yearly switch.
 
 ## Types
 
+### `PricingLabels`
+
+The text `PricingTable` prints of its own.
+
+| Prop | Type | Required | Description |
+| --- | --- | --- | --- |
+| `billingPeriod` | `string` | yes | Accessible name of the monthly / yearly switch. Default "Billing period". |
+| `yearlySuffix` | `string` | yes | Printed after a yearly price on a page without the script, where both prices show (pricing.css reads it from `data-label-yearly-suffix`). Default " / yr". |
+
 ### `PricingColumns`
 
 Plans per row from 768px up (they stack below).
@@ -61,9 +70,14 @@ Plans per row from 768px up (they stack below).
 | Prop | Type | Required | Description |
 | --- | --- | --- | --- |
 | `plans` | `PricingPlan[]` | yes |  |
-| `columns` | `PricingColumns` |  |  |
+| `columns` | `PricingColumns` |  | Default: "3". |
 | `toggle` | `PricingToggle` |  | A monthly / yearly switch above the plans: real radios (they submit, they work without JS); pricing.js mirrors the choice to `data-billing` on the root and the stylesheet shows the matching price. Without JS both prices show, labelled. |
+| `labels` | `Partial` |  | Built-in text; see `PricingLabels`. |
 | `attrs` | `Attrs` |  |  |
+
+## Constants
+
+- `PRICING_LABELS`: `PricingLabels` — English defaults of `PricingLabels`.
 
 ## Usage
 
@@ -153,7 +167,7 @@ PricingTable({
       </div>
       <div class="pricing__amount">
         <span class="pricing__price" data-period="monthly">$24</span>
-        <span class="pricing__price" data-period="yearly">$19</span>
+        <span data-label-yearly-suffix=" / yr" class="pricing__price" data-period="yearly">$19</span>
         <span class="pricing__period">per seat / month</span>
       </div>
       <ul class="pricing__features">
@@ -186,7 +200,7 @@ PricingTable({
       </div>
       <div class="pricing__amount">
         <span class="pricing__price" data-period="monthly">$59</span>
-        <span class="pricing__price" data-period="yearly">$49</span>
+        <span data-label-yearly-suffix=" / yr" class="pricing__price" data-period="yearly">$49</span>
         <span class="pricing__period">per seat / month</span>
       </div>
       <ul class="pricing__features">

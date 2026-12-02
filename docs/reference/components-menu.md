@@ -29,7 +29,7 @@ Menu(props: MenuProps): Html
 | `expanded` | `boolean` |  | Render a parent with its sublist open (e.g. the section the current page lives in). menu.js also opens it when a child matches the URL. |
 | `badge` | `string | number | Html` |  | A count or short status after the label (`Tickets 6`; a parent can carry its children's sum). A string or number is drawn as a `Badge` in `badgeVariant`; `Html` goes in as it is. It sits outside `.menu__link-label`, so the collapsed rail's flyout title and link tooltip read the label alone, and the rail hides it. |
 | `badgeVariant` | `BadgeVariant` |  | Variant of a string/number `badge`. @default "neutral" |
-| `alert` | `boolean` |  | On the collapsed rail, where the badge is hidden, mark the icon with a dot (`.menu__link--alert`) so the item still asks for attention. |
+| `alert` | `boolean` |  | On the collapsed rail, where the badge is hidden, mark the icon with a dot (`.menu__link--alert`) so the item still asks for attention. Default: true when `badgeVariant` is "danger". |
 
 ### `MenuProps`
 

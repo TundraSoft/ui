@@ -30,7 +30,8 @@ without the script the browser's own context menu stays.
 | --- | --- | --- | --- |
 | `id` | `string` | yes | Required: triggers point at it with `data-context-menu="#<id>"`. |
 | `content` | `Html` | yes | The items — a `Menu({ items })`, or any list of `.menu__link` links and buttons. |
-| `label` | `string` |  | Accessible name of the menu. |
+| `ariaLabel` | `string` |  | Accessible name of the menu. |
+| `label` | `string` |  | The old name of `ariaLabel`, which wins when both are set. **Deprecated.** Use `ariaLabel`. |
 | `attrs` | `Attrs` |  |  |
 
 ## Usage

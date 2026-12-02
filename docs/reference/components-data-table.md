@@ -32,7 +32,112 @@ swapped with `target`) or are bare buttons; any may `confirm` first.
 DataTable<T>(props: DataTableProps): Html
 ```
 
+The one table: sticky header, pinned / mono / numeric columns, sort
+links that swap the table, selection with a bulk bar that posts, row
+actions, group headings, a card layout for phones, and — all opt-in —
+expandable detail rows (`rowDetail` / `rowDetailAction`), a Columns
+menu (`columnToggle`) and a filter row (`DataTableColumn.filter`,
+server-driven with `filterAction`). A table that uses none of the
+opt-in props renders exactly the markup it always did. It renders
+forms of its own (the bulk bar's, a posting row action's, the filter
+and Columns forms), so it must not itself sit inside a `<form>`.
+
 ## Types
+
+### `DataTableFilterType`
+
+The control a column filter renders: a text box (matches anywhere) or a select (one of `options`).
+
+- `"text"`
+- `"select"`
+
+### `DataTableFilterOption`
+
+One choice of a `select` column filter.
+
+| Prop | Type | Required | Description |
+| --- | --- | --- | --- |
+| `value` | `string` | yes | What is submitted (server mode) or compared with the cell's text (client mode, whole words: "Active" never keeps "Inactive"). |
+| `label` | `string` |  | What the list shows. @default the value |
+
+### `DataTableFilter`
+
+A filter control for one column, drawn in a second header row under the
+column's heading (sticky with it).
+
+- Without `DataTable.filterAction` it filters the rendered rows in the
+  browser (shared/js/filter.js): a `text` filter keeps rows whose cell
+  in this column contains what was typed, a `select` keeps rows whose
+  cell holds the chosen value as whole words (the cell's
+  `data-filter-value` attribute, from `cellAttrs`, is compared instead
+  of its text when set). Every filter, the toolbar's
+  `[data-table-search]` box and any other `[data-table-filter]` in the
+  table combine with AND.
+- With `filterAction` the control is a field of the table's filter form
+  (`<id>-filters`, a GET the runtime swaps into the table): Enter in a
+  text filter and a pick in a select submit it.
+
+| Prop | Type | Required | Description |
+| --- | --- | --- | --- |
+| `type` | `DataTableFilterType` | yes |  |
+| `options` | `DataTableFilterOption[]` |  | `select`: the choices. A first "all" choice with an empty value is added for you. |
+| `value` | `string` |  | The current value: what the request carried (server mode), or a filter applied on load (client mode). |
+| `name` | `string` |  | Field name. @default the column key |
+| `placeholder` | `string` |  | `text`: the placeholder. `select`: the label of the empty "all" choice. |
+| `ariaLabel` | `string` |  | Accessible name of the control. @default "Filter <column label>" |
+
+### `DataTableFields`
+
+Hidden fields a form of the table carries, by name. A list is one field
+per entry under the same name (the visible columns, `cols=a&cols=b`).
+
+```ts
+type DataTableFields = Readonly
+```
+
+### `DataTableColumnToggle`
+
+The Columns menu (`DataTable.columnToggle`). Every field is optional:
+`columnToggle: true` is the menu with the defaults.
+
+| Prop | Type | Required | Description |
+| --- | --- | --- | --- |
+| `action` | `string` |  | Where the menu's form GETs on a page without the script (its Apply button only shows there). @default the current URL |
+| `name` | `string` |  | Field name of the checkboxes: one entry per visible column. @default "cols" |
+| `visible` | `typeOperator` |  | The request's entries for `name` (`url.searchParams.getAll("cols")`), passed straight through. With any entry, a hideable column is visible only when its key is listed, and that choice replaces the one the browser stored; with none (or `undefined`) each column's own `hidden` decides. The form always sends one empty entry, so a submit with every box unticked still reads as a choice. |
+| `fields` | `DataTableFields` |  | Hidden fields the form carries: the sort, the filters, the page. |
+
+### `DataTableLabels`
+
+Every piece of text the table writes of its own: the selection column
+and the bulk bar, the empty state, the detail rows, the Columns menu and
+the column filters.
+
+| Prop | Type | Required | Description |
+| --- | --- | --- | --- |
+| `selectAllRows` | `string` | yes | Accessible name of the header checkbox that ticks every row. @default "Select all rows" |
+| `selectRow` | `string` | yes | Accessible name of a row's checkbox; `{key}` is the row key. @default "Select row {key}" |
+| `actions` | `string` | yes | The row-actions column's heading, for assistive technology. @default "Actions" |
+| `countOne` | `string` | yes | The bulk bar's count with one row ticked (data-table.js writes it too). @default "1 row selected" |
+| `countOther` | `string` | yes | The bulk bar's count otherwise; `{n}` is the number. @default "{n} rows selected" |
+| `selectAll` | `string` | yes | The bulk bar's offer of every row the server matched (`selectAll`); `{n}` is the total. @default "Select all {n}" |
+| `allSelected` | `string` | yes | The bulk bar's count once that offer is taken; `{n}` is the total. @default "All {n} selected" |
+| `clearSelection` | `string` | yes | The offer's button once taken: back to the ticked rows. @default "Clear selection" |
+| `scroll` | `string` | yes | Accessible name of the scroll box (`pinEnd`) of a table with no `ariaLabel` and no `title`. @default "Table" |
+| `empty` | `string` | yes | Shown instead of the body when `rows` is empty and `empty` is not given. @default "Nothing to show." |
+| `expand` | `string` | yes | Accessible name of a row's detail toggle; `{row}` is `rowLabel(row)`. @default "Details for {row}" |
+| `expandColumn` | `string` | yes | The toggle column's heading, for assistive technology. @default "Details" |
+| `detailLink` | `string` | yes | The link to a lazy detail (`rowDetailAction`) where nothing can fetch it: no script, or no rAPId runtime. @default "Open details" |
+| `columns` | `string` | yes | The Columns menu's button. @default "Columns" |
+| `columnsApply` | `string` | yes | The Columns form's submit button (shown without the script). @default "Apply" |
+| `columnsSearch` | `string` | yes | Accessible name of the search box a Columns menu of more than eight columns gets. @default "Search columns" |
+| `filter` | `string` | yes | Accessible name of a column's filter; `{column}` is the column's label. @default "Filter {column}" |
+| `filterAny` | `string` | yes | A select filter's empty "all" choice. @default "All" |
+| `filterSearch` | `string` | yes | Accessible name of the search box a select filter of more than eight choices gets. @default "Search options" |
+| `filterApply` | `string` | yes | The filter form's submit button (shown without the script). @default "Apply filters" |
+| `searchPlaceholder` | `string` | yes | Placeholder of those two search boxes. @default "Search…" |
+| `searchEmpty` | `string` | yes | What they show when the search matches nothing. @default "No matches." |
+| `noMatches` | `string` | yes | Client-side filters: what shows when no row matches. @default "No matching rows." |
 
 ### `DataTableColumn`
 
@@ -47,6 +152,9 @@ DataTable<T>(props: DataTableProps): Html
 | `render` | `(row: T) => Html | string` |  |  |
 | `headAttrs` | `Attrs` |  | Extra attributes on this column's header cell (`data-*`, `title`…); a `class` merges with the cell's own. |
 | `cellAttrs` | `Attrs | ((row: T) => Attrs)` |  | Extra attributes on every body cell of this column — fixed, or worked out from the row (a responsive role, a tooltip, a state hook). A `class` merges with the cell's own. This is the hook for re-laying a table out at another width (cards on a phone) from CSS alone. |
+| `hideable` | `boolean` |  | With `columnToggle`: whether the Columns menu lists this column. Default: true, except for the first column (the row's identity) and the column `pinEnd` pins when there are no row actions. |
+| `hidden` | `boolean` |  | Render the column hidden (its cells carry the `hidden` attribute). With `columnToggle` this is the state the menu starts from. |
+| `filter` | `DataTableFilter` |  | A filter control under this column's heading — see {@link DataTableFilter}. |
 
 ### `DataTableSelectAll`
 
@@ -61,9 +169,9 @@ button again ("Clear selection"), goes back to the ticked rows.
 | --- | --- | --- | --- |
 | `total` | `number` | yes | How many rows the server would act on (cap it yourself if it caps). |
 | `fields` | `Readonly` |  | Hidden fields the bulk form carries with `all=1` — the current filter. |
-| `label` | `string` |  | The offer. @default "Select all <total>" |
-| `selectedLabel` | `string` |  | The bar's count once taken. @default "All <total> selected" |
-| `clearLabel` | `string` |  | The button once taken. @default "Clear selection" |
+| `label` | `string` |  | The offer, as written (no placeholder is filled). Still honoured, and wins over `labels.selectAll`. **Deprecated.** Use `labels.selectAll` (`"Select all {n}"`). |
+| `selectedLabel` | `string` |  | The bar's count once taken, as written. Still honoured, and wins over `labels.allSelected`. **Deprecated.** Use `labels.allSelected` (`"All {n} selected"`). |
+| `clearLabel` | `string` |  | The button once taken. Still honoured, and wins over `labels.clearSelection`. **Deprecated.** Use `labels.clearSelection`. |
 
 ### `DataTableResponsive`
 
@@ -99,15 +207,26 @@ numbers right-aligned, the checkbox and the actions at the corners.
 | `csrfToken` | `string` |  | `view.csrfToken`: a hidden CSRF field in the bulk form, for a submit without the runtime (which sends the header). |
 | `csrfField` | `string` |  | The form field rAPId's `csrf()` middleware reads. @default "_csrf" |
 | `selectAll` | `DataTableSelectAll` |  | Offer every row the server matched, not just this page — see {@link DataTableSelectAll}. |
-| `countLabels` | `{ one: string; other: string }` |  | The bar's count, `{n}` standing for the number. |
+| `countLabels` | `{ one: string; other: string }` |  | The bar's count, `{n}` standing for the number. Still honoured, and wins over `labels.countOne` / `labels.countOther`. **Deprecated.** Use `labels.countOne` and `labels.countOther`. |
 | `toolbar` | `Html` |  |  |
 | `footer` | `Html` |  |  |
 | `rowActions` | `(row: T) => Html` |  |  |
 | `maxHeight` | `"sm" | "md" | "lg"` |  | Caps the scroll body (sm 240px / md 400px / lg 600px) so the sticky header has something to stick to. A step, not a length: it maps to `.data-table__scroll--*`, so no inline style is emitted (CSP). A theme can retune the steps via `--data-table-max-height` on that class. |
 | `pinEnd` | `boolean` |  | From 768px, pin the last column (the row actions, or the last of `columns` when there are none) and its header to the box's end while the rest scrolls sideways inside the box. While it overflows, the box is a tab stop, so the keyboard can scroll it, and the pinned cell draws an edge. Below 768px nothing is pinned, so a phone layout is untouched. |
-| `scrollLabel` | `string` |  | Accessible name of the scroll box with `pinEnd`. @default title, else "Table" |
+| `ariaLabel` | `string` |  | Accessible name of the table's scroll box — a named group with `pinEnd` — when the `title` is not the name it should have. Default: `title`, else `labels.scroll` ("Table"). |
+| `scrollLabel` | `string` |  | Older name of `ariaLabel`: still honoured, and `ariaLabel` wins when both are set. **Deprecated.** Use `ariaLabel`. |
 | `empty` | `Html` |  | Shown instead of the body when `rows` is empty — an `Empty`, or anything. |
-| `emptyMessage` | `string` |  | Plain-text alternative to `empty`. @default "Nothing to show." |
+| `emptyMessage` | `string` |  | Plain-text alternative to `empty`. Still honoured, and wins over `labels.empty`. **Deprecated.** Use `labels.empty`. |
+| `rowDetail` | `(row: T) => Html | undefined` |  | A detail for a row, drawn in a row of its own under it and opened by a chevron button in a leading cell (`aria-expanded`, `aria-controls`). Return `undefined` for a row that has none: it keeps an empty cell, so the columns stay aligned. The detail row is `<tr class="data-table__detail" id="<id>-detail-<key>">` holding one cell that spans the table; it is no `data-table__row` and carries no `data-row-key`. On a page without the script every detail is shown. |
+| `rowDetailAction` | `(row: T) => string | undefined` |  | A detail the server renders when the row is first opened: the URL of its fragment. The detail holds a placeholder (`data-action`, a `Skeleton` inside) which the rAPId runtime replaces (`outer`) with the reply: data-table.js asks for it the first time the row opens, and a row rendered open (`expanded`) carries `data-load` as well, so the runtime fetches it on mount. With `rowDetail` too, that content is the placeholder instead of the skeleton. Where nothing can fetch it (no script, no runtime, a failed request) the placeholder shows a link to the URL, so answer a plain GET there with a page. |
+| `expanded` | `(row: T) => boolean` |  | Rows the server renders with their detail open. |
+| `rowLabel` | `(row: T) => string` |  | What a row is called in accessible names (the detail toggle). @default the row key |
+| `columnToggle` | `boolean | DataTableColumnToggle` |  | A "Columns" menu at the end of the toolbar listing every hideable column (`DataTableColumn.hideable`) as a checkbox. data-table.js hides a column by setting `hidden` on its cells (every cell carries `data-col="<key>"`), remembers the choice per table id in `localStorage`, re-applies it after a swap and fires `data-table:columns`. Without the script the menu is a small GET form (`<id>-columns-form`) with an Apply button: pass what it sent back as `visible` — see {@link DataTableColumnToggle}. |
+| `filterAction` | `string` |  | Makes the column filters (`DataTableColumn.filter`) server-driven: the URL their form GETs. The form (`<id>-filters`) is a rAPId swap that replaces this table (`outer` into `#<id>`, history push) and the controls join it through their `form` attribute, so it wraps nothing and never nests in the bulk form. Enter in a text filter and a pick in a select submit it; without the script its Apply button shows. Without `filterAction` the filters work on the rendered rows instead. |
+| `filterFields` | `DataTableFields` |  | Hidden fields the filter form carries: the sort, the visible columns, anything the URL must keep. |
+| `labels` | `Partial` |  | Built-in text, any subset replaced — see {@link DataTableLabels}. |
+| `selectLabels` | `indexedAccess` |  | Built-in text of the `Select` a `select` column filter renders, beyond the three strings `labels` already words for it (`filterSearch`, `searchPlaceholder`, `searchEmpty`, which win): its keyboard hints. |
+| `inputLabels` | `indexedAccess` |  | Built-in text of the `Input` a text column filter renders: its clear button (`InputLabels.clear`). |
 | `attrs` | `Attrs` |  |  |
 
 ### `RowAction`
@@ -131,16 +250,33 @@ values. `menu`: a Dropdown anchored to the kebab, over the rows below.
 - `"strip"`
 - `"menu"`
 
+### `RowActionsLabels`
+
+The text `RowActions` prints of its own.
+
+| Prop | Type | Required | Description |
+| --- | --- | --- | --- |
+| `actions` | `string` | yes | Accessible name of the kebab and the group when neither `ariaLabel` nor `label` is given. @default "Actions" |
+| `close` | `string` | yes | Accessible name of the strip's close button. @default "Close actions" |
+
 ### `RowActionsProps`
 
 | Prop | Type | Required | Description |
 | --- | --- | --- | --- |
 | `id` | `string` | yes | Base id. Derive it from the row key (§4). The strip is `<id>-strip`; the menu is the Dropdown `<id>-menu`, its panel `<id>-menu-panel`. |
-| `display` | `RowActionsDisplay` |  |  |
-| `label` | `string` | yes | Accessible name of the group, e.g. "Actions for INV-2048". |
+| `display` | `RowActionsDisplay` |  | Default: "strip" — see {@link RowActionsDisplay}.. |
+| `ariaLabel` | `string` |  | Accessible name of the kebab and of the group it opens, e.g. "Actions for INV-2048" — say which row. @default `labels.actions` |
+| `label` | `string` |  | Older name of `ariaLabel` (it was never visible text): still honoured, and `ariaLabel` wins when both are set. **Deprecated.** Use `ariaLabel`. |
 | `items` | `RowAction[]` | yes |  |
 | `csrfToken` | `string` |  | `view.csrfToken`, for the items that `post`. |
 | `csrfField` | `string` |  | The form field rAPId's `csrf()` middleware reads. @default "_csrf" |
+| `labels` | `Partial` |  | Built-in text, any subset replaced — see {@link RowActionsLabels}. |
+| `dropdownLabels` | `Partial` |  | `display: "menu"`: built-in text of the `Dropdown` the menu is. (As rendered here it has no search box, so today it prints none.) |
+
+## Constants
+
+- `DATA_TABLE_LABELS`: `DataTableLabels` — English defaults of {@link DataTableLabels}.
+- `ROW_ACTIONS_LABELS`: `RowActionsLabels` — English defaults of {@link RowActionsLabels}.
 
 ## Usage
 
@@ -671,6 +807,489 @@ DataTable<Invoice>({
 </div>
 ```
 
+### A detail under each row, fetched when it opens
+
+`rowDetailAction` is the URL of the row's detail fragment: the runtime swaps it in the first time the chevron opens the row. `rowDetail` instead renders the detail with the table. `rowLabel` names the row in the toggle's accessible name.
+
+```ts
+DataTable<Invoice>({
+  id: "invoices",
+  columns: [{ key: "id", label: "Invoice", mono: true }, { key: "client", label: "Client" }, {
+    key: "total",
+    label: "Total",
+    numeric: true,
+  }],
+  rows: invoices,
+  rowKey: (r) => r.id,
+  rowLabel: (r) => `${r.id}, ${r.client}`,
+  rowDetailAction: (r) => `/invoices/${r.id}/lines`,
+})
+```
+
+```html
+<div class="data-table data-table--expandable" id="invoices">
+  <div class="data-table__scroll">
+    <table class="data-table__table">
+      <thead>
+        <tr>
+          <th class="data-table__expand">
+            <span class="sr-only">Details</span>
+          </th>
+          <th class="">INVOICE</th>
+          <th class="">CLIENT</th>
+          <th class="data-table__num">TOTAL</th>
+        </tr>
+      </thead>
+      <tbody>
+        <tr class="data-table__row" data-row-key="INV-2048">
+          <td class="data-table__expand">
+            <button type="button" class="data-table__expand-toggle js-only" data-row-expand aria-expanded="false" aria-controls="invoices-detail-INV-2048" aria-label="Details for INV-2048, Northwind Traders">
+              <svg width="14" height="14" width="2" …>…</svg>
+            </button>
+          </td>
+          <td class="data-table__mono">INV-2048</td>
+          <td class="">Northwind Traders</td>
+          <td class="data-table__num">$12,400.00</td>
+        </tr>
+        <tr class="data-table__detail" id="invoices-detail-INV-2048" data-detail-for="INV-2048" data-filter-follow>
+          <td class="data-table__detail-cell" colspan="4">
+            <div class="data-table__detail-wrap">
+              <div class="data-table__detail-inner">
+                <div class="data-table__detail-body">
+                  <div class="data-table__detail-load" data-detail-load data-action="/invoices/INV-2048/lines" data-swap="outer">
+                    <div class="data-table__detail-skeleton">
+                      <span class="skeleton skeleton--text skeleton--w-lg" aria-hidden="true"></span>
+                      <span class="skeleton skeleton--text skeleton--w-xl" aria-hidden="true"></span>
+                      <span class="skeleton skeleton--text skeleton--w-md" aria-hidden="true"></span>
+                    </div>
+                    <a class="data-table__detail-link" href="/invoices/INV-2048/lines">Open details</a>
+                  </div>
+                </div>
+              </div>
+            </div>
+          </td>
+        </tr>
+        <tr class="data-table__row" data-row-key="INV-2047">
+          <td class="data-table__expand">
+            <button type="button" class="data-table__expand-toggle js-only" data-row-expand aria-expanded="false" aria-controls="invoices-detail-INV-2047" aria-label="Details for INV-2047, Contoso Ltd">
+              <svg width="14" height="14" width="2" …>…</svg>
+            </button>
+          </td>
+          <td class="data-table__mono">INV-2047</td>
+          <td class="">Contoso Ltd</td>
+          <td class="data-table__num">$3,120.00</td>
+        </tr>
+        <tr class="data-table__detail" id="invoices-detail-INV-2047" data-detail-for="INV-2047" data-filter-follow>
+          <td class="data-table__detail-cell" colspan="4">
+            <div class="data-table__detail-wrap">
+              <div class="data-table__detail-inner">
+                <div class="data-table__detail-body">
+                  <div class="data-table__detail-load" data-detail-load data-action="/invoices/INV-2047/lines" data-swap="outer">
+                    <div class="data-table__detail-skeleton">
+                      <span class="skeleton skeleton--text skeleton--w-lg" aria-hidden="true"></span>
+                      <span class="skeleton skeleton--text skeleton--w-xl" aria-hidden="true"></span>
+                      <span class="skeleton skeleton--text skeleton--w-md" aria-hidden="true"></span>
+                    </div>
+                    <a class="data-table__detail-link" href="/invoices/INV-2047/lines">Open details</a>
+                  </div>
+                </div>
+              </div>
+            </div>
+          </td>
+        </tr>
+      </tbody>
+    </table>
+  </div>
+</div>
+```
+
+### Filters under the headings and a Columns menu, both the server's
+
+With `filterAction` the filters are fields of one GET form (`<id>-filters`) that swaps the table and pushes the URL; Enter in a text filter and a pick in a select submit it. `filterFields` and `columnToggle.fields` carry the rest of the state. `columnToggle.visible` is what the request sent for the Columns form (a page without the script); with the script a tick hides the column at once and is remembered.
+
+```ts
+// What the route read from the URL: ?q=north&status=Open&sort=id&dir=desc&cols=&cols=client&cols=status
+const query = { q: "north", status: "Open", sort: "id", dir: "desc", cols: ["", "client", "status"] };
+return DataTable<Invoice>({
+  id: "invoices",
+  title: "Invoices",
+  sort: { key: "id", dir: "desc" },
+  buildSortHref: (key, dir) => `/invoices?sort=${key}&dir=${dir}&q=${query.q}&status=${query.status}`,
+  filterAction: "/invoices",
+  filterFields: { sort: query.sort, dir: query.dir, cols: query.cols },
+  columnToggle: {
+    action: "/invoices",
+    visible: query.cols,
+    fields: { sort: query.sort, dir: query.dir, q: query.q, status: query.status },
+  },
+  columns: [
+    { key: "id", label: "Invoice", mono: true, sortable: true },
+    {
+      key: "client",
+      label: "Client",
+      sortable: true,
+      filter: { type: "text", name: "q", value: query.q, placeholder: "Any client" },
+    },
+    {
+      key: "status",
+      label: "Status",
+      filter: {
+        type: "select",
+        value: query.status,
+        options: [{ value: "Open" }, { value: "Paid" }, { value: "Overdue" }],
+      },
+    },
+    { key: "total", label: "Total", numeric: true },
+  ],
+  rows: invoices,
+  rowKey: (r) => r.id,
+});
+```
+
+```html
+<div class="data-table data-table--filters" id="invoices">
+  <div class="data-table__toolbar">
+    <span class="data-table__title">Invoices</span>
+    <div class="dropdown data-table__columns" id="invoices-columns">
+      <button type="button" class="dropdown__trigger btn btn--outline btn--sm" data-toggle="#invoices-columns-panel" aria-expanded="false" aria-controls="invoices-columns-panel">
+        <svg width="14" height="14" width="2" width="18" height="16" …>…</svg>
+        Columns
+        <svg width="14" height="14" width="2" …>…</svg>
+      </button>
+      <div class="dropdown__panel dropdown__panel--end" id="invoices-columns-panel" data-noscript-open="" data-toggle-panel hidden>
+        <div class="dropdown__body">
+          <form class="data-table__columns-form" id="invoices-columns-form" method="get" action="/invoices" data-table-columns="#invoices" data-columns-chosen="">
+            <input type="hidden" name="cols" value="">
+            <input type="hidden" name="sort" value="id">
+            <input type="hidden" name="dir" value="desc">
+            <input type="hidden" name="q" value="north">
+            <input type="hidden" name="status" value="Open">
+            <ul class="data-table__columns-list">
+              <li data-dropdown-item>
+                <label class="choice">
+                  <input type="checkbox" class="choice__input" data-col-toggle="client" name="cols" value="client" checked="">
+                  <span class="choice__label">Client</span>
+                </label>
+              </li>
+              <li data-dropdown-item>
+                <label class="choice">
+                  <input type="checkbox" class="choice__input" data-col-toggle="status" name="cols" value="status" checked="">
+                  <span class="choice__label">Status</span>
+                </label>
+              </li>
+              <li data-dropdown-item>
+                <label class="choice">
+                  <input type="checkbox" class="choice__input" data-col-toggle="total" name="cols" value="total">
+                  <span class="choice__label">Total</span>
+                </label>
+              </li>
+            </ul>
+            <button type="submit" class="btn btn--sm data-table__columns-apply">Apply</button>
+          </form>
+        </div>
+      </div>
+    </div>
+  </div>
+  <div class="data-table__scroll">
+    <form class="data-table__filter-form" id="invoices-filters" method="get" action="/invoices" data-action="/invoices" data-method="get" data-target="#invoices" data-swap="outer" data-push>
+      <input type="hidden" name="sort" value="id">
+      <input type="hidden" name="dir" value="desc">
+      <input type="hidden" name="cols" value="">
+      <input type="hidden" name="cols" value="client">
+      <input type="hidden" name="cols" value="status">
+      <button type="submit" class="btn btn--sm data-table__filter-apply">Apply filters</button>
+    </form>
+    <table class="data-table__table">
+      <thead>
+        <tr>
+          <th class="" aria-sort="descending" data-col="id">
+            <a class="data-table__sort" href="/invoices?sort=id&amp;dir=asc&amp;q=north&amp;status=Open" data-action="/invoices?sort=id&amp;dir=asc&amp;q=north&amp;status=Open" data-target="#invoices" data-swap="outer" data-push>
+              INVOICE
+              <svg width="11" height="11" width="2" …>…</svg>
+            </a>
+          </th>
+          <th class="" data-col="client">
+            <a class="data-table__sort" href="/invoices?sort=client&amp;dir=asc&amp;q=north&amp;status=Open" data-action="/invoices?sort=client&amp;dir=asc&amp;q=north&amp;status=Open" data-target="#invoices" data-swap="outer" data-push>CLIENT</a>
+          </th>
+          <th class="" data-col="status">STATUS</th>
+          <th class="data-table__num" data-col="total" hidden="">TOTAL</th>
+        </tr>
+        <tr class="data-table__filters">
+          <td class="data-table__filter" data-col="id"></td>
+          <td class="data-table__filter" data-col="client">
+            <input type="search" class="input input--sm" aria-label="Filter Client" form="invoices-filters" data-col-filter="client" id="invoices-filter-client" name="q" value="north" placeholder="Any client">
+          </td>
+          <td class="data-table__filter" data-col="status">
+            <div class="select select--sm" data-select data-validate-group>
+              <select class="select__native" aria-label="Filter Status" form="invoices-filters" data-col-filter="status" id="invoices-filter-status-native" name="status" data-validate-proxy="#invoices-filter-status">
+                <option value="">All</option>
+                <option value="Open" selected>Open</option>
+                <option value="Paid">Paid</option>
+                <option value="Overdue">Overdue</option>
+              </select>
+              <div class="combobox select__ui" data-combobox data-select-ui>
+                <div class="combobox__anchor">
+                  <div class="combobox__field">
+                    <input type="hidden" value="Open" data-combobox-value>
+                    <button type="button" class="combobox__input select__button" id="invoices-filter-status" role="combobox" aria-haspopup="listbox" aria-expanded="false" aria-controls="invoices-filter-status-listbox" aria-label="Filter Status">
+                      <span class="select__text" data-select-text>Open</span>
+                    </button>
+                    <span class="combobox__caret">
+                      <svg width="15" height="15" width="2" …>…</svg>
+                    </span>
+                  </div>
+                  <div class="combobox__list combobox__list--popup" id="invoices-filter-status-list" hidden>
+                    <div class="combobox__options" id="invoices-filter-status-listbox" role="listbox" data-combobox-empty="No matches.">
+                      <div class="combobox__option" role="option" id="invoices-filter-status-opt-0" aria-selected="false" data-value="">
+                        <span class="combobox__option-label">All</span>
+                        <span class="combobox__check" aria-hidden="true">
+                          <svg width="15" height="15" width="2" …>…</svg>
+                        </span>
+                      </div>
+                      <div class="combobox__option" role="option" id="invoices-filter-status-opt-1" aria-selected="true" data-value="Open">
+                        <span class="combobox__option-label">Open</span>
+                        <span class="combobox__check" aria-hidden="true">
+                          <svg width="15" height="15" width="2" …>…</svg>
+                        </span>
+                      </div>
+                      <div class="combobox__option" role="option" id="invoices-filter-status-opt-2" aria-selected="false" data-value="Paid">
+                        <span class="combobox__option-label">Paid</span>
+                        <span class="combobox__check" aria-hidden="true">
+                          <svg width="15" height="15" width="2" …>…</svg>
+                        </span>
+                      </div>
+                      <div class="combobox__option" role="option" id="invoices-filter-status-opt-3" aria-selected="false" data-value="Overdue">
+                        <span class="combobox__option-label">Overdue</span>
+                        <span class="combobox__check" aria-hidden="true">
+                          <svg width="15" height="15" width="2" …>…</svg>
+                        </span>
+                      </div>
+                      <div class="combobox__hints">
+                        <span>&uarr;&darr; navigate</span>
+                        <span>&crarr; select</span>
+                        <span class="combobox__count">4 matches</span>
+                      </div>
+                    </div>
+                  </div>
+                </div>
+              </div>
+            </div>
+          </td>
+          <td class="data-table__filter" data-col="total" hidden=""></td>
+        </tr>
+      </thead>
+      <tbody>
+        <tr class="data-table__row" data-row-key="INV-2048">
+          <td class="data-table__mono" data-col="id">INV-2048</td>
+          <td class="" data-col="client">Northwind Traders</td>
+          <td class="" data-col="status">Paid</td>
+          <td class="data-table__num" data-col="total" hidden="">$12,400.00</td>
+        </tr>
+        <tr class="data-table__row" data-row-key="INV-2047">
+          <td class="data-table__mono" data-col="id">INV-2047</td>
+          <td class="" data-col="client">Contoso Ltd</td>
+          <td class="" data-col="status">Open</td>
+          <td class="data-table__num" data-col="total" hidden="">$3,120.00</td>
+        </tr>
+      </tbody>
+    </table>
+  </div>
+</div>
+```
+
+### The same filters with no server
+
+Without `filterAction` the table filters its rendered rows in the browser: a text filter matches anywhere in its column, a select value as whole words (`Paid` never keeps `Unpaid`). They combine with each other and with a `[data-table-search]` box in the toolbar.
+
+```ts
+DataTable<Invoice>({
+  id: "invoices",
+  columnToggle: true,
+  columns: [
+    { key: "id", label: "Invoice", mono: true },
+    { key: "client", label: "Client", filter: { type: "text", placeholder: "Any client" } },
+    {
+      key: "status",
+      label: "Status",
+      filter: { type: "select", options: [{ value: "Open" }, { value: "Paid" }] },
+    },
+    { key: "total", label: "Total", numeric: true, hidden: true },
+  ],
+  rows: invoices,
+  rowKey: (r) => r.id,
+  rowDetail: (r) => html`<p>${r.client} owes ${r.total}.</p>`,
+  toolbar: Input({ type: "search", size: "sm", placeholder: "Search", attrs: { "data-table-search": "" } }),
+})
+```
+
+```html
+<div class="data-table data-table--expandable data-table--filters" id="invoices" data-filter-scope="">
+  <div class="data-table__toolbar">
+    <span class="input-clear" data-input-clear>
+      <input type="search" class="input input--sm" data-table-search="" placeholder="Search">
+      <button type="button" class="input-clear__button js-only" data-input-clear-button aria-label="Clear" hidden>&times;</button>
+    </span>
+    <div class="dropdown data-table__columns" id="invoices-columns">
+      <button type="button" class="dropdown__trigger btn btn--outline btn--sm" data-toggle="#invoices-columns-panel" aria-expanded="false" aria-controls="invoices-columns-panel">
+        <svg width="14" height="14" width="2" width="18" height="16" …>…</svg>
+        Columns
+        <svg width="14" height="14" width="2" …>…</svg>
+      </button>
+      <div class="dropdown__panel dropdown__panel--end" id="invoices-columns-panel" data-noscript-open="" data-toggle-panel hidden>
+        <div class="dropdown__body">
+          <form class="data-table__columns-form" id="invoices-columns-form" method="get" data-table-columns="#invoices">
+            <input type="hidden" name="cols" value="">
+            <ul class="data-table__columns-list">
+              <li data-dropdown-item>
+                <label class="choice">
+                  <input type="checkbox" class="choice__input" data-col-toggle="client" name="cols" value="client" checked="">
+                  <span class="choice__label">Client</span>
+                </label>
+              </li>
+              <li data-dropdown-item>
+                <label class="choice">
+                  <input type="checkbox" class="choice__input" data-col-toggle="status" name="cols" value="status" checked="">
+                  <span class="choice__label">Status</span>
+                </label>
+              </li>
+              <li data-dropdown-item>
+                <label class="choice">
+                  <input type="checkbox" class="choice__input" data-col-toggle="total" name="cols" value="total">
+                  <span class="choice__label">Total</span>
+                </label>
+              </li>
+            </ul>
+            <button type="submit" class="btn btn--sm data-table__columns-apply">Apply</button>
+          </form>
+        </div>
+      </div>
+    </div>
+  </div>
+  <div class="data-table__scroll">
+    <table class="data-table__table">
+      <thead>
+        <tr>
+          <th class="data-table__expand">
+            <span class="sr-only">Details</span>
+          </th>
+          <th class="" data-col="id">INVOICE</th>
+          <th class="" data-col="client">CLIENT</th>
+          <th class="" data-col="status">STATUS</th>
+          <th class="data-table__num" data-col="total" hidden="">TOTAL</th>
+        </tr>
+        <tr class="data-table__filters data-table__filters--client">
+          <td class="data-table__expand"></td>
+          <td class="data-table__filter" data-col="id"></td>
+          <td class="data-table__filter" data-col="client">
+            <span class="input-clear" data-input-clear>
+              <input type="search" class="input input--sm" aria-label="Filter Client" data-col-filter="client" data-table-search="" data-filter-col="client" id="invoices-filter-client" name="client" placeholder="Any client">
+              <button type="button" class="input-clear__button js-only" data-input-clear-button aria-controls="invoices-filter-client" aria-label="Clear" hidden>&times;</button>
+            </span>
+          </td>
+          <td class="data-table__filter" data-col="status">
+            <div class="select select--sm" data-select data-validate-group>
+              <select class="select__native" aria-label="Filter Status" data-col-filter="status" data-table-filter="" data-filter-col="status" id="invoices-filter-status-native" name="status" data-validate-proxy="#invoices-filter-status">
+                <option value="" selected>All</option>
+                <option value="Open">Open</option>
+                <option value="Paid">Paid</option>
+              </select>
+              <div class="combobox select__ui" data-combobox data-select-ui>
+                <div class="combobox__anchor">
+                  <div class="combobox__field">
+                    <input type="hidden" value="" data-combobox-value>
+                    <button type="button" class="combobox__input select__button" id="invoices-filter-status" role="combobox" aria-haspopup="listbox" aria-expanded="false" aria-controls="invoices-filter-status-listbox" aria-label="Filter Status">
+                      <span class="select__text" data-select-text>All</span>
+                    </button>
+                    <span class="combobox__caret">
+                      <svg width="15" height="15" width="2" …>…</svg>
+                    </span>
+                  </div>
+                  <div class="combobox__list combobox__list--popup" id="invoices-filter-status-list" hidden>
+                    <div class="combobox__options" id="invoices-filter-status-listbox" role="listbox" data-combobox-empty="No matches.">
+                      <div class="combobox__option" role="option" id="invoices-filter-status-opt-0" aria-selected="false" data-value="">
+                        <span class="combobox__option-label">All</span>
+                        <span class="combobox__check" aria-hidden="true">
+                          <svg width="15" height="15" width="2" …>…</svg>
+                        </span>
+                      </div>
+                      <div class="combobox__option" role="option" id="invoices-filter-status-opt-1" aria-selected="false" data-value="Open">
+                        <span class="combobox__option-label">Open</span>
+                        <span class="combobox__check" aria-hidden="true">
+                          <svg width="15" height="15" width="2" …>…</svg>
+                        </span>
+                      </div>
+                      <div class="combobox__option" role="option" id="invoices-filter-status-opt-2" aria-selected="false" data-value="Paid">
+                        <span class="combobox__option-label">Paid</span>
+                        <span class="combobox__check" aria-hidden="true">
+                          <svg width="15" height="15" width="2" …>…</svg>
+                        </span>
+                      </div>
+                      <div class="combobox__hints">
+                        <span>&uarr;&darr; navigate</span>
+                        <span>&crarr; select</span>
+                        <span class="combobox__count">3 matches</span>
+                      </div>
+                    </div>
+                  </div>
+                </div>
+              </div>
+            </div>
+          </td>
+          <td class="data-table__filter" data-col="total" hidden=""></td>
+        </tr>
+      </thead>
+      <tbody>
+        <tr class="data-table__row" data-row-key="INV-2048">
+          <td class="data-table__expand">
+            <button type="button" class="data-table__expand-toggle js-only" data-row-expand aria-expanded="false" aria-controls="invoices-detail-INV-2048" aria-label="Details for INV-2048">
+              <svg width="14" height="14" width="2" …>…</svg>
+            </button>
+          </td>
+          <td class="data-table__mono" data-col="id">INV-2048</td>
+          <td class="" data-col="client">Northwind Traders</td>
+          <td class="" data-col="status">Paid</td>
+          <td class="data-table__num" data-col="total" hidden="">$12,400.00</td>
+        </tr>
+        <tr class="data-table__detail" id="invoices-detail-INV-2048" data-detail-for="INV-2048" data-filter-follow>
+          <td class="data-table__detail-cell" colspan="4">
+            <div class="data-table__detail-wrap">
+              <div class="data-table__detail-inner">
+                <div class="data-table__detail-body">
+                  <p>Northwind Traders owes $12,400.00.</p>
+                </div>
+              </div>
+            </div>
+          </td>
+        </tr>
+        <tr class="data-table__row" data-row-key="INV-2047">
+          <td class="data-table__expand">
+            <button type="button" class="data-table__expand-toggle js-only" data-row-expand aria-expanded="false" aria-controls="invoices-detail-INV-2047" aria-label="Details for INV-2047">
+              <svg width="14" height="14" width="2" …>…</svg>
+            </button>
+          </td>
+          <td class="data-table__mono" data-col="id">INV-2047</td>
+          <td class="" data-col="client">Contoso Ltd</td>
+          <td class="" data-col="status">Open</td>
+          <td class="data-table__num" data-col="total" hidden="">$3,120.00</td>
+        </tr>
+        <tr class="data-table__detail" id="invoices-detail-INV-2047" data-detail-for="INV-2047" data-filter-follow>
+          <td class="data-table__detail-cell" colspan="4">
+            <div class="data-table__detail-wrap">
+              <div class="data-table__detail-inner">
+                <div class="data-table__detail-body">
+                  <p>Contoso Ltd owes $3,120.00.</p>
+                </div>
+              </div>
+            </div>
+          </td>
+        </tr>
+      </tbody>
+    </table>
+    <div class="data-table__empty" data-filter-empty hidden>No matching rows.</div>
+  </div>
+</div>
+```
+
 ### Nothing to show
 
 ```ts
@@ -713,12 +1332,12 @@ DataTable<Invoice>({
 
 Classes defined by `components/data-table/data-table.css` — structural, token-driven; override from an unlayered stylesheet (see [Theming](../UI-Theming.md)):
 
-`.btn`, `.btn--danger`, `.btn--icon`, `.data-table`, `.data-table--cards`, `.data-table--pin-end`, `.data-table__actions`, `.data-table__bulk`, `.data-table__bulk-all`, `.data-table__bulk-all-button`, `.data-table__bulk-count`, `.data-table__bulk-sep`, `.data-table__cell--pinned`, `.data-table__empty`, `.data-table__footer`, `.data-table__form`, `.data-table__group`, `.data-table__mono`, `.data-table__num`, `.data-table__row`, `.data-table__row--selected`, `.data-table__row-action-form`, `.data-table__row-actions`, `.data-table__row-actions-items`, `.data-table__row-actions-more`, `.data-table__row-actions-sep`, `.data-table__row-actions-view`, `.data-table__row-menu`, `.data-table__row-menu-item`, `.data-table__row-menu-item--danger`, `.data-table__row-menu-list`, `.data-table__row-menu-sep`, `.data-table__scroll`, `.data-table__scroll--lg`, `.data-table__scroll--md`, `.data-table__scroll--sm`, `.data-table__select`, `.data-table__sort`, `.data-table__table`, `.data-table__title`, `.data-table__toolbar`, `.dropdown__panel`, `.empty`, `.float-escaped`, `.js`, `.popover__arrow`, `.table`
+`.btn`, `.btn--danger`, `.btn--icon`, `.choice`, `.choice__label`, `.data-table`, `.data-table--cards`, `.data-table--filters`, `.data-table--pin-end`, `.data-table__actions`, `.data-table__bulk`, `.data-table__bulk-all`, `.data-table__bulk-all-button`, `.data-table__bulk-count`, `.data-table__bulk-sep`, `.data-table__cell--pinned`, `.data-table__columns`, `.data-table__columns-apply`, `.data-table__columns-form`, `.data-table__columns-list`, `.data-table__detail`, `.data-table__detail-body`, `.data-table__detail-inner`, `.data-table__detail-link`, `.data-table__detail-skeleton`, `.data-table__detail-wrap`, `.data-table__empty`, `.data-table__expand`, `.data-table__expand-toggle`, `.data-table__filter`, `.data-table__filter-form`, `.data-table__filters`, `.data-table__filters--client`, `.data-table__footer`, `.data-table__form`, `.data-table__group`, `.data-table__mono`, `.data-table__num`, `.data-table__row`, `.data-table__row--expanded`, `.data-table__row--selected`, `.data-table__row-action-form`, `.data-table__row-actions`, `.data-table__row-actions-items`, `.data-table__row-actions-more`, `.data-table__row-actions-sep`, `.data-table__row-actions-view`, `.data-table__row-menu`, `.data-table__row-menu-item`, `.data-table__row-menu-item--danger`, `.data-table__row-menu-list`, `.data-table__row-menu-sep`, `.data-table__scroll`, `.data-table__scroll--lg`, `.data-table__scroll--md`, `.data-table__scroll--sm`, `.data-table__select`, `.data-table__sort`, `.data-table__table`, `.data-table__title`, `.data-table__toolbar`, `.dropdown__panel`, `.dropdown__trigger`, `.empty`, `.float-escaped`, `.is-closing`, `.is-opening`, `.js`, `.popover__arrow`, `.select`, `.table`
 
 ## Behaviour
 
 `components/data-table/data-table.js` ships in `ui.js` (delegated on `document`, re-initialised after a rAPId swap).
 
-Attributes it reads or writes: `data-bulk-all`, `data-bulk-bar`, `data-bulk-clear`, `data-bulk-count`, `data-bulk-select-all`, `data-clear`, `data-label`, `data-more-end`, `data-more-start`, `data-one`, `data-other`, `data-pin-fits`, `data-row-actions`, `data-row-actions-close`, `data-row-actions-menu`, `data-row-actions-more`, `data-row-key`, `data-select-all`, `data-select-row`, `data-selected`, `data-table`, `data-table--pin-end`, `data-table-pin-end-width`, `data-total`.
+Attributes it reads or writes: `data-action`, `data-autosubmit`, `data-bulk-all`, `data-bulk-bar`, `data-bulk-clear`, `data-bulk-count`, `data-bulk-select-all`, `data-clear`, `data-col`, `data-col-filter`, `data-col-toggle`, `data-columns-chosen`, `data-detail-for`, `data-detail-inert`, `data-detail-load`, `data-label`, `data-load`, `data-more-end`, `data-more-start`, `data-one`, `data-open`, `data-other`, `data-pin-fits`, `data-row-actions`, `data-row-actions-close`, `data-row-actions-menu`, `data-row-actions-more`, `data-row-expand`, `data-row-key`, `data-select-all`, `data-select-row`, `data-selected`, `data-table`, `data-table--expandable`, `data-table--pin-end`, `data-table-columns`, `data-table-pin-end-width`, `data-table-view-width`, `data-total`.
 
-Events: `rapid:swapped`.
+Events: `data-table:columns`, `data-table:expand`, `rapid:error`, `rapid:swapped`.
