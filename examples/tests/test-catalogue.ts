@@ -2434,6 +2434,436 @@ async function auditAsks(group: string): Promise<void> {
 }
 
 /**
+ * The bugs the 2026-12 review of the library found, each reproduced in
+ * Chrome before it was fixed: a code already in an OTP submitting itself,
+ * `Input({ type: "date" })` dropping `required`, forms inside forms
+ * (DataTable row actions, Dropzone Remove), a tab deep link overriding a
+ * later choice, a filter value matching inside another word, disabled
+ * buttons answering hover, the Menubar's no-script fallback, the RTL
+ * drawer, and taps in a browser whose click carries no pointerType
+ * (simulated: a touch pointerdown, then a bare MouseEvent click).
+ */
+async function reviewFixes(group: string): Promise<void> {
+  type Options = { width?: number; js?: boolean; hash?: string; before?: () => void; path?: string };
+  const open = async (name: string, o: Options = {}) => {
+    const p = await browser.newPage();
+    await p.emulateMediaFeatures([{ name: "prefers-color-scheme", value: "light" }]);
+    await p.setViewport({ width: o.width ?? 1280, height: 900 });
+    if (o.js === false) await p.setJavaScriptEnabled(false);
+    else p.on("pageerror", (e) => fail(`${fileOf(name)} (review): pageerror: ${e}`));
+    if (o.before) await p.evaluateOnNewDocument(o.before);
+    await p.goto(`file://${root}/${o.path ?? fileOf(name)}${o.hash ?? ""}`, {
+      waitUntil: "networkidle0",
+      timeout: 30000,
+    });
+    return p;
+  };
+  // A click as Safari sends it: the pointer events say "touch" (or
+  // "mouse"), the click itself is a MouseEvent with no pointerType.
+  const bareClick = (p: Page, selector: string, pointerType: string) =>
+    p.$eval(selector, (el, pointerType) => {
+      const at = { bubbles: true, cancelable: true, pointerType, isPrimary: true };
+      el.dispatchEvent(new PointerEvent("pointerdown", at));
+      el.dispatchEvent(new PointerEvent("pointerup", at));
+      el.dispatchEvent(new MouseEvent("click", { bubbles: true, cancelable: true, detail: 1 }));
+    }, pointerType);
+
+  if (group === "forms") {
+    // OTP: the wrong code the server re-rendered is not submitted again —
+    // not on load, not after a swap elsewhere — and a changed digit is.
+    const otp = await open("otp", {
+      before: () => {
+        const w = window as unknown as { submits: number; completes: string[] };
+        w.submits = 0;
+        w.completes = [];
+        document.addEventListener("submit", (e) => {
+          w.submits++;
+          e.preventDefault();
+        }, true);
+        document.addEventListener("otp:complete", (e) => w.completes.push((e as CustomEvent).detail.value));
+      },
+    });
+    const otpState = () =>
+      otp.evaluate(() => {
+        const w = window as unknown as { submits: number; completes: string[] };
+        const rootEl = document.querySelector("#cat-otp-refill-value")!.closest("[data-otp]")!;
+        return {
+          submits: w.submits,
+          completes: w.completes,
+          cells: [...rootEl.querySelectorAll<HTMLInputElement>(".otp__cell")].map((c) => c.value).join(""),
+          carrier: rootEl.querySelector<HTMLInputElement>(".otp__value")!.value,
+        };
+      });
+    await pause();
+    let state = await otpState();
+    check(
+      state.submits === 0 && state.completes.length === 0 && state.cells === "4821",
+      `forms: a code already in an OTP is submitted on load (${JSON.stringify(state)})`,
+    );
+    await otp.evaluate(() =>
+      document.body.dispatchEvent(new CustomEvent("rapid:swapped", { bubbles: true, detail: {} }))
+    );
+    await pause();
+    state = await otpState();
+    check(state.submits === 0, `forms: a swap elsewhere re-submits the OTP's code (${JSON.stringify(state)})`);
+    const cells = await otp.$$("#cat-otp-form .otp__cell");
+    await cells[3].focus();
+    await otp.keyboard.type("7");
+    await pause();
+    state = await otpState();
+    check(
+      state.submits === 1 && state.completes.join() === "4827" && state.carrier === "4827",
+      `forms: a changed digit of a full OTP code does not submit once (${JSON.stringify(state)})`,
+    );
+    await otp.close();
+
+    // A required date picker. In a validated form: Save with no date shows
+    // the message on the picker and keeps the page; a pick clears it.
+    const dp = await open("datepicker");
+    const picker = (id: string) =>
+      dp.$eval(`#${id}`, (el) => {
+        const trigger = el.querySelector<HTMLElement>("[data-datepicker-trigger]")!;
+        const field = el.closest(".form-field")!;
+        const input = el.querySelector<HTMLInputElement>("[data-datepicker-start]")!;
+        return {
+          invalid: trigger.getAttribute("aria-invalid"),
+          border: getComputedStyle(trigger).borderTopColor,
+          error: field.querySelector(".form-field__error")?.textContent ?? null,
+          describedBy: trigger.getAttribute("aria-describedby"),
+          focused: document.activeElement === trigger,
+          type: input.type,
+          shown: getComputedStyle(input).display,
+          value: input.value,
+        };
+      });
+    const resting = await picker("cat-dp-req");
+    check(
+      resting.type === "date" && resting.shown === "none" && resting.invalid === null,
+      `forms: a required picker's field must stay a (hidden) date input (${JSON.stringify(resting)})`,
+    );
+    const urlBefore = dp.url();
+    await dp.click("#cat-dp-form button[type=submit]");
+    await pause();
+    const refused = await picker("cat-dp-req");
+    check(
+      dp.url() === urlBefore && refused.invalid === "true" && refused.error === "Pick a start date." &&
+        refused.focused && refused.border !== resting.border && (refused.describedBy ?? "").includes("-error"),
+      `forms: a required date picker lets an empty form through (${JSON.stringify(refused)})`,
+    );
+    await dp.click("#cat-dp-req [data-datepicker-trigger]");
+    await pause(400);
+    await dp.$eval("#cat-dp-req button[data-day]:not([disabled])", (el) => (el as HTMLElement).click());
+    await pause(400);
+    const picked = await picker("cat-dp-req");
+    check(
+      picked.invalid === null && picked.error === null && /^\d{4}-\d{2}-\d{2}$/.test(picked.value),
+      `forms: picking a date leaves the required error up (${JSON.stringify(picked)})`,
+    );
+
+    // In a plain form the browser's own check is taken over: same message
+    // slot, the submit stays blocked; a start without an end is not enough.
+    await dp.click("#cat-dp-plain button[type=submit]");
+    await pause();
+    const plain = await picker("cat-dp-req-range");
+    check(
+      dp.url() === urlBefore && plain.invalid === "true" && plain.error === "Pick the dates of the stay.",
+      `forms: a required range in a plain form is not reported on the picker (${JSON.stringify(plain)})`,
+    );
+    await dp.click("#cat-dp-req-range [data-datepicker-trigger]");
+    await pause(400);
+    const dayButtons = "#cat-dp-req-range button[data-day]:not([disabled])";
+    await dp.$$eval(dayButtons, (els) => (els[9] as HTMLElement).click());
+    await pause();
+    const half = await dp.$eval(
+      "#cat-dp-req-range [data-datepicker-start]",
+      (el) => (el as HTMLInputElement).validationMessage,
+    );
+    check(half === "Pick an end date.", `forms: a required range with no end counts as answered ("${half}")`);
+    await dp.$$eval(dayButtons, (els) => (els[12] as HTMLElement).click());
+    await pause(400);
+    const whole = await picker("cat-dp-req-range");
+    check(
+      whole.invalid === null && whole.error === null,
+      `forms: a complete required range still shows its error (${JSON.stringify(whole)})`,
+    );
+    await dp.close();
+
+    // Dropzone with stored files in an upload form: no form inside the
+    // form, Remove and Upload both belong to it, Remove posts to its own
+    // route without validating or uploading.
+    const dz = await open("dropzone");
+    const owners = await dz.evaluate(() => {
+      const form = document.querySelector<HTMLFormElement>("#cat-dz-form-3")!;
+      const removes = [...form.querySelectorAll<HTMLButtonElement>(".dropzone__remove")];
+      const upload = form.querySelector<HTMLButtonElement>(".form-actions button[type=submit]")!;
+      return {
+        inner: form.querySelectorAll("form").length,
+        removes: removes.length,
+        owned: removes.every((b) => b.form === form),
+        upload: upload.form === form,
+        actions: removes.map((b) => new URL(b.formAction).search),
+        post: removes.every((b) =>
+          b.formMethod === "post" && b.formNoValidate && b.formEnctype === "application/x-www-form-urlencoded" &&
+          b.dataset.method === "post" && b.dataset.target === "#cat-dz-3"
+        ),
+      };
+    });
+    check(
+      owners.inner === 0 && owners.removes === 2 && owners.owned && owners.upload && owners.post &&
+        owners.actions.join() === "?remove=contract.pdf,?remove=logo.png",
+      `forms: Dropzone Remove inside an upload form (${JSON.stringify(owners)})`,
+    );
+    await dz.close();
+
+    // A tap on a Select where the click has no pointerType (Safari): the
+    // list opens and the search box is left alone, so no keyboard covers it.
+    const sel = await open("select");
+    const tapped = async (pointerType: string) => {
+      await bareClick(sel, "#cat-sel-size-sm", pointerType);
+      await pause(400);
+      const result = await sel.evaluate(() => ({
+        open: document.querySelector("#cat-sel-size-sm")!.getAttribute("aria-expanded"),
+        inSearch: document.activeElement?.matches("[data-combobox-search]") ?? false,
+      }));
+      // Close it again with a click elsewhere (focus never moved in, so
+      // Escape would go to the page).
+      await sel.evaluate(() => document.body.dispatchEvent(new MouseEvent("click", { bubbles: true, detail: 1 })));
+      await pause(400);
+      return result;
+    };
+    const byFinger = await tapped("touch");
+    const byMouse = await tapped("mouse");
+    check(
+      byFinger.open === "true" && !byFinger.inSearch && byMouse.open === "true" && byMouse.inSearch,
+      `forms: a tap whose click has no pointerType focuses the Select's search box (${
+        JSON.stringify({ byFinger, byMouse })
+      })`,
+    );
+    await sel.close();
+  }
+
+  if (group === "data") {
+    // DataTable: a row action that posts keeps its own form, the bulk form
+    // holds only the bar, and the row checkboxes still post with it.
+    const dt = await open("data-table");
+    const forms = await dt.evaluate(() => {
+      const table = document.querySelector("#cat-dt-adv")!;
+      const bulk = table.querySelector<HTMLFormElement>("form.data-table__form")!;
+      const rowButtons = [...table.querySelectorAll<HTMLButtonElement>("tbody button[type=submit]")];
+      const boxes = [...table.querySelectorAll<HTMLInputElement>("[data-select-row]")];
+      boxes[0].checked = true;
+      const keys = [...new FormData(bulk).keys()];
+      const bar = table.querySelector<HTMLElement>("[data-bulk-bar]")!;
+      return {
+        rowButtons: rowButtons.length,
+        rowForms: table.querySelectorAll("tbody form.data-table__row-action-form").length,
+        own: rowButtons.every((b) => b.form?.classList.contains("data-table__row-action-form")),
+        stray: [...bulk.elements].filter((el) => el.closest("tbody") && !el.matches("[data-select-row]")).length,
+        boxes: boxes.length > 0 && boxes.every((b) => b.form === bulk),
+        posted: keys.includes(boxes[0].name),
+        barInForm: bar.closest("form") === bulk,
+        formBox: getComputedStyle(bulk).display,
+      };
+    });
+    check(
+      forms.rowButtons > 0 && forms.rowForms === forms.rowButtons && forms.own && forms.stray === 0 && forms.boxes &&
+        forms.posted && forms.barInForm && forms.formBox === "contents",
+      `data: DataTable row actions and the bulk form (${JSON.stringify(forms)})`,
+    );
+
+    // filter.js: a filter value matches whole words, in one element.
+    const kept = await dt.evaluate(() => {
+      const scope = document.createElement("div");
+      scope.setAttribute("data-filter-scope", "");
+      const select = document.createElement("select");
+      select.setAttribute("data-table-filter", "");
+      for (const value of ["", "Active"]) select.add(new Option(value || "All", value));
+      const search = document.createElement("input");
+      search.setAttribute("data-table-search", "");
+      const table = document.createElement("table");
+      const body = table.createTBody();
+      for (const [name, status] of [["Acme Co", "Active"], ["Beta", "Inactive"], ["Coactive Ltd", "Paused"]]) {
+        const tr = body.insertRow();
+        tr.insertCell().textContent = name;
+        tr.insertCell().textContent = status;
+      }
+      scope.append(select, search, table);
+      document.body.append(scope);
+      const visible = () => [...body.rows].filter((r) => !r.hidden).map((r) => r.cells[0].textContent);
+      select.value = "Active";
+      select.dispatchEvent(new Event("change", { bubbles: true }));
+      const filtered = visible();
+      select.value = "";
+      select.dispatchEvent(new Event("change", { bubbles: true }));
+      search.value = "active";
+      search.dispatchEvent(new Event("input", { bubbles: true }));
+      const searched = visible();
+      scope.remove();
+      return { filtered, searched };
+    });
+    check(
+      kept.filtered.join() === "Acme Co" && kept.searched.length === 3,
+      `data: a filter value matches inside other words, or the search stopped matching anywhere (${
+        JSON.stringify(kept)
+      })`,
+    );
+    await dt.close();
+  }
+
+  if (group === "cards") {
+    // Tabs: a #tab deep link picks the tab once. A later swap elsewhere
+    // must not undo the tab the person chose since; a swap that brings the
+    // tabs themselves follows the hash again.
+    const probe = await open("tabs");
+    const ids = await probe.$$eval(".tabs", (all) => {
+      const tabs = all.find((t) => t.querySelectorAll(":scope > .tabs__list > button.tabs__tab[id]").length > 1)!;
+      return [...tabs.querySelectorAll(":scope > .tabs__list > button.tabs__tab")].map((t) => t.id);
+    });
+    await probe.close();
+    const tabs = await open("tabs", { hash: `#${ids[1]}` });
+    await pause(400);
+    const selected = () =>
+      tabs.$$eval(
+        ids.map((id) => `#${id}`).join(","),
+        (els) => els.filter((el) => el.getAttribute("aria-selected") === "true").map((el) => el.id).join(),
+      );
+    const linked = await selected();
+    await tabs.$eval(`#${ids[0]}`, (el) => (el as HTMLElement).click());
+    await tabs.evaluate(() =>
+      document.body.dispatchEvent(new CustomEvent("rapid:swapped", { bubbles: true, detail: {} }))
+    );
+    await pause();
+    const afterSwap = await selected();
+    await tabs.$eval(
+      `#${ids[0]}`,
+      (el) => el.closest(".tabs")!.dispatchEvent(new CustomEvent("rapid:swapped", { bubbles: true, detail: {} })),
+    );
+    await pause();
+    const afterOwnSwap = await selected();
+    check(
+      linked === ids[1] && afterSwap === ids[0] && afterOwnSwap === ids[1],
+      `cards: a tab deep link after swaps (${JSON.stringify({ linked, afterSwap, afterOwnSwap, ids })})`,
+    );
+    await tabs.close();
+  }
+
+  if (group === "navigation") {
+    // Menubar with scripting off: the menus sit in flow under their buttons.
+    const bar = await open("menubar", { js: false });
+    const panels = await bar.$$eval(".menubar__panel", (els) =>
+      els.map((el) => {
+        const style = getComputedStyle(el);
+        return { display: style.display, position: style.position, height: el.getBoundingClientRect().height };
+      }));
+    check(
+      panels.length > 0 && panels.every((p) => p.display === "block" && p.position === "static" && p.height > 0),
+      `navigation: the Menubar's menus are unreachable with scripting off (${JSON.stringify(panels.slice(0, 2))})`,
+    );
+    await bar.close();
+    // ...and scripted, they are closed until asked for.
+    const live = await open("menubar");
+    const closed = await live.$$eval(
+      ".menubar__panel",
+      (els) => els.every((el) => getComputedStyle(el).display === "none"),
+    );
+    check(closed, "navigation: the Menubar's menus are open on a scripted page");
+    await live.close();
+
+    // The drawer in a right-to-left page waits off the right edge, not
+    // across the content.
+    const rtl = await open("sidebar", { width: 375, path: "frames/sidebar.html" });
+    const drawer = await rtl.evaluate(() => {
+      document.documentElement.setAttribute("dir", "rtl");
+      const el = document.querySelector<HTMLElement>(".sidebar")!;
+      const r = el.getBoundingClientRect();
+      return { left: Math.round(r.left), width: Math.round(r.width), viewport: innerWidth };
+    });
+    check(
+      drawer.width > 0 && drawer.left >= drawer.viewport,
+      `navigation: the closed drawer covers a right-to-left page (${JSON.stringify(drawer)})`,
+    );
+    await rtl.close();
+  }
+
+  if (group === "actions") {
+    // A disabled button does not answer the pointer, whatever its variant.
+    const btn = await open("button");
+    await btn.evaluate(() => {
+      const row = document.createElement("p");
+      row.id = "review-disabled";
+      for (const variant of ["", "outline", "subtle", "ghost", "accent", "danger", "secondary"]) {
+        const b = document.createElement("button");
+        b.className = variant ? `btn btn--${variant}` : "btn";
+        b.disabled = true;
+        b.textContent = variant || "default";
+        row.append(b);
+      }
+      document.querySelector("main")!.prepend(row);
+    });
+    const paint = (p: Page, i: number) =>
+      p.$eval(`#review-disabled button:nth-child(${i})`, (el) => {
+        const s = getComputedStyle(el);
+        return [s.color, s.backgroundColor, s.borderTopColor, s.filter].join(" | ");
+      });
+    const moved: string[] = [];
+    for (let i = 1; i <= 7; i++) {
+      await btn.mouse.move(0, 0);
+      await pause(200);
+      const before = await paint(btn, i);
+      await btn.hover(`#review-disabled button:nth-child(${i})`);
+      await pause(200);
+      const after = await paint(btn, i);
+      if (before !== after) moved.push(`${i}: ${before} → ${after}`);
+    }
+    check(moved.length === 0, `actions: disabled buttons change on hover (${moved.join("; ")})`);
+    await btn.close();
+
+    // Tooltip: a tap whose click has no pointerType shows the bubble; a
+    // click from the keyboard does not toggle it.
+    const tip = await open("tooltip");
+    const first = await tip.$eval("[data-tooltip]", (el) => {
+      el.id ||= "review-tip";
+      return el.id;
+    });
+    const openNow = () => tip.$eval(`#${first} > .tooltip__content`, (el) => el.classList.contains("is-open"));
+    await bareClick(tip, `#${first}`, "touch");
+    await pause(300);
+    const afterTap = await openNow();
+    await tip.$eval(`#${first}`, (el) => el.dispatchEvent(new MouseEvent("click", { bubbles: true, detail: 0 })));
+    await pause(300);
+    const afterKey = await openNow();
+    check(
+      afterTap && afterKey,
+      `actions: tooltip on a tap without pointerType (${JSON.stringify({ afterTap, afterKey })})`,
+    );
+    await tip.close();
+  }
+
+  if (group === "marketing") {
+    // Lightbox: a caption passed as Html shows its markup; a text caption stays text.
+    const lb = await open("lightbox");
+    await lb.$eval("#cat-lb-thumb-0", (el) => (el as HTMLElement).click());
+    await pause(500);
+    const first = await lb.$eval("#cat-lb [data-lightbox-caption]", (el) => ({
+      strong: el.querySelector("strong")?.textContent ?? null,
+      text: el.textContent,
+    }));
+    await lb.keyboard.press("ArrowRight");
+    await pause(400);
+    const second = await lb.$eval("#cat-lb [data-lightbox-caption]", (el) => ({
+      children: el.children.length,
+      text: el.textContent,
+    }));
+    check(
+      first.strong === "Figure 1." && !first.text?.includes("[object") && second.children === 0 &&
+        second.text === "Caption for photograph 2",
+      `marketing: Lightbox captions (${JSON.stringify({ first, second })})`,
+    );
+    await lb.close();
+  }
+}
+
+/**
  * The pieces added for the Brevily console (2026-10-04): column and cell
  * attributes, per-row selection, select-all, POST row actions, the
  * confirmation dialog, an open-on-arrival modal, a Select that never
@@ -3709,9 +4139,11 @@ for (const group of catalogueGroups) {
     });
     check(progressed === 25, `forms: rapid:progress fills the pending row's bar (${progressed})`);
     const failed = await page.evaluate(() => {
-      const form = document.querySelector("#cat-dz-form")!;
-      const url = form.getAttribute("data-action");
-      form.dispatchEvent(new CustomEvent("rapid:error", { bubbles: true, detail: { url, status: 500, body: "" } }));
+      // What rAPId's runtime really sends: on the swap target, a status
+      // and a body, no url (the script used to wait for a url that never came).
+      document.querySelector("#cat-dz-1")!.dispatchEvent(
+        new CustomEvent("rapid:error", { bubbles: true, detail: { status: 500, body: "" } }),
+      );
       const row = document.querySelector("#cat-dz-1 .dropzone__file--error");
       return { error: row?.querySelector(".dropzone__file-error")?.textContent, bar: !!row?.querySelector("progress") };
     });
@@ -4552,6 +4984,7 @@ for (const group of catalogueGroups) {
   await designAsks(group.id);
   await playbookAsks(group.id);
   await auditAsks(group.id);
+  await reviewFixes(group.id);
 }
 
 await browser.close();

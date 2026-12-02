@@ -28,8 +28,16 @@
       /\b(?:abstract|assert|boolean|break|byte|case|catch|char|class|const|continue|default|do|double|else|enum|extends|false|final|finally|float|for|goto|if|implements|import|instanceof|int|interface|long|native|new|null|package|private|protected|public|record|return|sealed|short|static|strictfp|super|switch|synchronized|this|throw|throws|transient|true|try|var|void|volatile|while|yield)\b/y,
   };
 
-  // Each language: ordered [class, sticky regex] rules tried at every
-  // position; the first match wins; otherwise one character of plain text.
+  // What must (or must not) come before a match. Written as a test on the
+  // text before the position instead of a regex lookbehind: Safari before
+  // 16.4 cannot parse a lookbehind, and a script that does not parse takes
+  // the whole bundle with it.
+  const after = (re) => (line, i) => re.test(line.slice(0, i));
+  const notAfter = (re) => (line, i) => i === 0 || !re.test(line[i - 1]);
+
+  // Each language: ordered [class, sticky regex, guard?] rules tried at
+  // every position; the first match (whose guard agrees) wins; otherwise
+  // one character of plain text.
   const RULES = {
     json: [
       ["attr", /"(?:[^"\\]|\\.)*"(?=\s*:)/y],
@@ -42,7 +50,7 @@
       ["com", /#.*/y],
       ["str", /"(?:[^"\\]|\\.)*"|'[^']*'/y],
       ["var", /\$(?:\{[^}]*\}|[A-Za-z_][A-Za-z0-9_]*|[0-9@#?*$!-])/y],
-      ["attr", /(?<![\w-])--?[A-Za-z][\w-]*/y],
+      ["attr", /--?[A-Za-z][\w-]*/y, notAfter(/[\w-]/)],
       ["kw", KW.bash],
       ["num", /\b\d+\b/y],
       ["op", /&&|\|\||[|&;><]+/y],
@@ -51,11 +59,11 @@
       ["com", /\/\*[\s\S]*?\*\//y],
       ["str", /"(?:[^"\\]|\\.)*"|'[^']*'/y],
       ["kw", KW.css],
-      ["attr", /(?<=^\s*|[;{]\s*)--?[a-zA-Z][\w-]*(?=\s*:)/y],
+      ["attr", /--?[a-zA-Z][\w-]*(?=\s*:)/y, after(/(?:^|[;{])\s*$/)],
       ["fn", /[a-zA-Z-]+(?=\()/y],
       ["num", /-?(?:\d+\.?\d*|\.\d+)(?:%|[a-zA-Z]+)?/y],
       ["str", /#[0-9a-fA-F]{3,8}\b/y],
-      ["tag", /(?:^|(?<=[,{}]\s*))[^{};:]+?(?=\s*\{)/y],
+      ["tag", /[^{};:]+?(?=\s*\{)/y, after(/(?:^|[,{}]\s*)$/)],
       ["punct", /[{}();,:]/y],
     ],
     html: [
@@ -64,7 +72,7 @@
       ["tag", /<\/?[a-zA-Z][\w:-]*/y],
       ["punct", /\/?>/y],
       ["str", /"[^"]*"|'[^']*'/y],
-      ["attr", /(?<=<[^>]*\s)[a-zA-Z_:][\w:.-]*(?=\s*=|[\s/>])/y],
+      ["attr", /[a-zA-Z_:][\w:.-]*(?=\s*=|[\s/>])/y, after(/<[^>]*\s$/)],
       ["op", /=/y],
     ],
     js: [
@@ -81,7 +89,8 @@
       ["com", /#.*/y],
       [
         "str",
-        /(?<!\w)[rRbBfFuU]{0,2}(?:""".*?"""|'''.*?'''|"(?!"")(?:[^"\\]|\\.)*"|'(?!'')(?:[^'\\]|\\.)*')/y,
+        /[rRbBfFuU]{0,2}(?:""".*?"""|'''.*?'''|"(?!"")(?:[^"\\]|\\.)*"|'(?!'')(?:[^'\\]|\\.)*')/y,
+        notAfter(/\w/),
       ],
       ["fn", /@[A-Za-z_][\w.]*/y],
       ["num", /\b0[xXbBoO][\da-fA-F_]+\b|\b\d[\d_]*(?:\.\d+)?(?:[eE][+-]?\d+)?j?\b/y],
@@ -168,10 +177,10 @@
         break;
       }
       let hit = null;
-      for (const [cls, re] of rules) {
+      for (const [cls, re, guard] of rules) {
         re.lastIndex = i;
         const m = re.exec(line);
-        if (m && m[0].length) {
+        if (m && m[0].length && (!guard || guard(line, i))) {
           hit = [cls, m[0]];
           break;
         }

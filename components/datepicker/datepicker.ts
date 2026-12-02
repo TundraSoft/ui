@@ -64,6 +64,24 @@ export type DatePickerProps = {
   inline?: boolean;
   /** Disable the trigger (and the hidden inputs). */
   disabled?: boolean;
+  /**
+   * Client mode: a date must be picked (a range: both ends). The native
+   * field carries `required`, so a page without the script enforces it;
+   * enhanced, the field stays a (CSS-hidden) date input that reports
+   * through the trigger — `Form({ validate: true })` shows the message in
+   * the field's error slot, a plain form blocks the submit and shows it
+   * the same way. Server mode ignores it (each pick is a round trip; the
+   * route checks). The server must check it either way.
+   */
+  required?: boolean;
+  /** Text shown when `required` fails, instead of the browser's wording. */
+  requiredMessage?: string;
+  /** A required range with a start and no end. @default "Pick an end date." */
+  incompleteMessage?: string;
+  /** Paint the error state on the trigger (a server-side `RapidFormError` for this field). */
+  invalid?: boolean;
+  /** Id of the text that describes the control (a `FormField`'s help or error) → the trigger's `aria-describedby`. */
+  describedBy?: string;
 };
 
 const pad = (n: number) => String(n).padStart(2, "0");
@@ -266,7 +284,9 @@ export function DatePicker(props: DatePickerProps): Html {
   // travels in a hidden input. Client mode needs its script to pick
   // anything, so its value input is a native date field — what a no-JS
   // page shows and posts — that datepicker.js turns hidden on enhance.
-  const valueInput = (name: string, value: string | undefined, marker: string, label: string) =>
+  const triggerId = `${props.id}-trigger`;
+  const required = !serverMode && props.required;
+  const valueInput = (name: string, value: string | undefined, marker: string, label: string, reports = false) =>
     serverMode
       ? html`
         <input type="hidden" ${renderAttrs({ name, value: value ?? "", [marker]: "" })}>
@@ -274,13 +294,21 @@ export function DatePicker(props: DatePickerProps): Html {
       : html`
         <input ${renderAttrs({
           type: "date",
+          id: reports ? `${props.id}-value` : `${props.id}-value-end`,
           class: "input datepicker__native",
           name,
           value: value ?? "",
           min: props.min,
           max: props.max,
           disabled: props.disabled ? "" : undefined,
+          required: required ? "" : undefined,
           "aria-label": label,
+          // The one field that reports for the picker: datepicker.js leaves
+          // it a date input so the browser still checks it, and the
+          // validator shows its message on the trigger.
+          "data-validate-proxy": required && reports ? `#${triggerId}` : undefined,
+          "data-msg-required": required && reports ? props.requiredMessage : undefined,
+          "data-msg-incomplete": required && reports && props.range ? props.incompleteMessage : undefined,
           [marker]: "",
         })}>
       `;
@@ -299,10 +327,12 @@ export function DatePicker(props: DatePickerProps): Html {
       "data-datepicker-max": props.max,
       "data-datepicker-today": props.today,
       "data-datepicker-server": serverMode ? "" : undefined,
+      "data-validate-group": required ? "" : undefined,
     })}>
       <button
         type="button"
-        class="datepicker__trigger"
+        id="${triggerId}"
+        class="${cx("datepicker__trigger", props.invalid && "datepicker__trigger--invalid")}"
         ${props.disabled
           ? html`
             disabled
@@ -313,6 +343,8 @@ export function DatePicker(props: DatePickerProps): Html {
           .id}-panel"
         data-datepicker-trigger${renderAttrs({
           "aria-label": triggerLabel ? undefined : "Pick a date",
+          "aria-invalid": props.invalid ? "true" : undefined,
+          "aria-describedby": props.describedBy,
         })}
       >
         <span class="datepicker__trigger-icon">${Icon("calendar", {
@@ -324,6 +356,7 @@ export function DatePicker(props: DatePickerProps): Html {
         props.start,
         "data-datepicker-start",
         props.range ? "Start date" : "Date",
+        true,
       )}${props.range ? valueInput(`${props.name}_end`, props.end, "data-datepicker-end", "End date") : ""}<div
         class="datepicker__panel"
         id="${props.id}-panel"

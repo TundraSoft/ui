@@ -54,6 +54,8 @@ export function SiteFooter(props: SiteFooterProps): Html {
       </nav>
     `;
   const hasBrand = props.brand || props.tagline || props.newsletter;
+  // A boolean, not `social?.length`: an empty list would print its "0".
+  const hasSocial = Boolean(props.social?.length);
   const inner = html`
     <div class="container site-footer__inner">
         <div class="site-footer__top">${hasBrand &&
@@ -69,13 +71,13 @@ export function SiteFooter(props: SiteFooterProps): Html {
           }</div>`}<div
             class="site-footer__columns">${props.columns.map(
               column,
-            )}</div></div>${(props.bottom || props.social?.length) &&
+            )}</div></div>${(props.bottom || hasSocial) &&
               html`<div class="site-footer__bottom">${
                 props.bottom && html`<div class="site-footer__legal">${props.bottom}</div>`
               }${
-                props.social?.length &&
+                hasSocial &&
                 html`<ul class="site-footer__social">${
-                  props.social.map((s) =>
+                  props.social!.map((s) =>
                     html`<li><a class="site-footer__social-link" href="${s.href}" aria-label="${s.label}">${s.icon}</a></li>`
                   )
                 }</ul>`

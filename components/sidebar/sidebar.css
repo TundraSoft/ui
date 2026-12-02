@@ -307,7 +307,10 @@
     box-shadow: var(--shadow-xl);
   }
 
-  [dir="rtl"] .js .sidebar {
+  /* `.js` is on <html>, so `dir` is either on that same element or on
+     something inside it (never above it). */
+  .js[dir="rtl"] .sidebar,
+  .js [dir="rtl"] .sidebar {
     transform: translateX(100%);
   }
 

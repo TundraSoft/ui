@@ -274,13 +274,17 @@ html:not(.js) .carousel--stack-noscript {
 
 .carousel--page[data-carousel-pinned] {
   height: calc(100vh - var(--scroll-padding-top, 0px) + (var(--carousel-page-count, 1) - 1) * 100vh);
-  height: calc(100svh - var(--scroll-padding-top, 0px) + (var(--carousel-page-count, 1) - 1) * 100svh);
+  @supports (height: 100svh) {
+    height: calc(100svh - var(--scroll-padding-top, 0px) + (var(--carousel-page-count, 1) - 1) * 100svh);
+  }
 }
 
 .carousel--page[data-carousel-pinned] .carousel__pin {
   position: sticky;
   height: calc(100vh - var(--scroll-padding-top, 0px));
-  height: calc(100svh - var(--scroll-padding-top, 0px));
+  @supports (height: 100svh) {
+    height: calc(100svh - var(--scroll-padding-top, 0px));
+  }
 }
 
 .carousel--page[data-carousel-pinned] .carousel__frame {

@@ -204,14 +204,15 @@ then run it through PostCSS with `postcss-import`, `postcss-mixins` and `postcss
 Keep `tokens`, `reset`, `base` (all three files), `page.css` and `layouts/layout.css`; everything else is optional. Some
 components style their neighbours' hooks — `skeleton.css` paints the `[data-busy]` veil every swap wears, `form-field`
 holds the error slot `input`, `select` and the pickers report into, `combobox` is what `select` and `datepicker` render
-their lists with — so take a component's dependencies with it (its stylesheet's class names say which). The
-`color-mix()` fallback lines and the `@layer` statement survive minification with esbuild; other minifiers may not keep
+their lists with — so take a component's dependencies with it (its stylesheet's class names say which). The `@supports`
+blocks around `color-mix()` and the `@layer` statement survive minification with esbuild; other minifiers may not keep
 either, so check the output for both.
 
-**JS.** Concatenate `shared/js/enhance.js`, `shared/js/motion.js` and `shared/js/float.js` first (every script that
-shows or hides a panel calls `uiMotion` / `uiFloat`), then the shared behaviours you use (`toggle`, `dismiss`, `busy`,
-`theme-toggle`, …) and each chosen component's `.js`. Each file is an IIFE that reads nothing from another at load time,
-so order among components does not matter — the same rule `scripts/build-js.ts` relies on. Serve it `defer`.
+**JS.** Concatenate `shared/js/enhance.js`, `shared/js/motion.js`, `shared/js/float.js` and `shared/js/pointer.js` first
+(every script that shows or hides a panel calls `uiMotion` / `uiFloat`; Select, Dropdown and Tooltip ask `uiPointer`
+whether a click came from a finger), then the shared behaviours you use (`toggle`, `dismiss`, `busy`, `theme-toggle`, …)
+and each chosen component's `.js`. Each file is an IIFE that reads nothing from another at load time, so order among
+components does not matter — the same rule `scripts/build-js.ts` relies on. Serve it `defer`.
 
 **rAPId apps** need no custom build to drop unused _templates_: those are tree-shaken by the import graph. A custom
 build only trims the shipped CSS and JS, so do it when the ~35 KB gzipped of styles and ~40 KB of scripts the full

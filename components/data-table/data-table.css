@@ -27,23 +27,11 @@
   border-end-end-radius: inherit;
 }
 
-/* The bulk form (`bulkAction`) is a transparent wrapper around the bar
-   and the rows: same column, and the corner radii it inherits from the
-   root pass on to its own first/last child. */
+/* The bulk form (`bulkAction`) holds only the bar; the row checkboxes join
+   it through their `form` attribute. It generates no box of its own, so
+   the bar stays sticky against the scroll box, exactly as without a form. */
 .data-table__form {
-  display: flex;
-  flex-direction: column;
-  min-height: 0;
-}
-
-.data-table__form > :first-child {
-  border-start-start-radius: inherit;
-  border-start-end-radius: inherit;
-}
-
-.data-table__form > :last-child {
-  border-end-start-radius: inherit;
-  border-end-end-radius: inherit;
+  display: contents;
 }
 
 .data-table__toolbar {
@@ -133,7 +121,9 @@
   width: var(--border-width);
   height: 16px;
   background: var(--color-text-muted);
-  background: color-mix(in oklab, var(--color-text-inverse) 20%, transparent);
+  @supports (color: color-mix(in oklab, red, blue)) {
+    background: color-mix(in oklab, var(--color-text-inverse) 20%, transparent);
+  }
 }
 
 .data-table__bulk .btn {
@@ -143,14 +133,18 @@
   font-size: var(--font-size-xs);
   background: transparent;
   border-color: var(--color-text-muted);
-  border-color: color-mix(in oklab, var(--color-text-inverse) 22%, transparent);
+  @supports (color: color-mix(in oklab, red, blue)) {
+    border-color: color-mix(in oklab, var(--color-text-inverse) 22%, transparent);
+  }
   color: var(--color-text-inverse);
   box-shadow: none;
 }
 
 .data-table__bulk .btn:hover {
   background: rgb(128 128 128 / 0.25);
-  background: color-mix(in oklab, var(--color-text-inverse) 10%, transparent);
+  @supports (color: color-mix(in oklab, red, blue)) {
+    background: color-mix(in oklab, var(--color-text-inverse) 10%, transparent);
+  }
 }
 
 .data-table__bulk .btn--danger {
@@ -244,7 +238,9 @@
    "acted on" rather than just "hovered". */
 .data-table__row--selected td {
   background: var(--color-surface-sunken, var(--color-surface-alt));
-  background: color-mix(in oklab, var(--color-accent, var(--color-primary)) 5%, var(--color-surface));
+  @supports (color: color-mix(in oklab, red, blue)) {
+    background: color-mix(in oklab, var(--color-accent, var(--color-primary)) 5%, var(--color-surface));
+  }
 }
 
 /* The selection column sticks at the start (a row stays selectable after
@@ -360,7 +356,9 @@ td.data-table__cell--pinned {
 
   .data-table--pin-end .data-table__row--selected > td:last-child {
     background: var(--color-surface-sunken, var(--color-surface-alt));
-    background: color-mix(in oklab, var(--color-accent, var(--color-primary)) 5%, var(--color-surface));
+    @supports (color: color-mix(in oklab, red, blue)) {
+      background: color-mix(in oklab, var(--color-accent, var(--color-primary)) 5%, var(--color-surface));
+    }
   }
 
   .data-table--pin-end .data-table__row:hover > td:last-child {
@@ -514,14 +512,18 @@ td.data-table__cell--pinned {
   font-size: var(--font-size-xs);
   background: transparent;
   border-color: var(--color-text-muted);
-  border-color: color-mix(in oklab, var(--color-text-inverse) 22%, transparent);
+  @supports (color: color-mix(in oklab, red, blue)) {
+    border-color: color-mix(in oklab, var(--color-text-inverse) 22%, transparent);
+  }
   color: var(--color-text-inverse);
   box-shadow: none;
 }
 
 .data-table__row-actions .btn:hover {
   background: var(--color-surface-alt);
-  background: color-mix(in oklab, var(--color-text-inverse) 12%, transparent);
+  @supports (color: color-mix(in oklab, red, blue)) {
+    background: color-mix(in oklab, var(--color-text-inverse) 12%, transparent);
+  }
 }
 
 .data-table__row-actions .btn--danger {
@@ -581,7 +583,9 @@ td.data-table__cell--pinned {
   width: var(--border-width);
   height: 16px;
   background: var(--color-text-muted);
-  background: color-mix(in oklab, var(--color-text-inverse) 20%, transparent);
+  @supports (color: color-mix(in oklab, red, blue)) {
+    background: color-mix(in oklab, var(--color-text-inverse) 20%, transparent);
+  }
 }
 
 .data-table__footer {

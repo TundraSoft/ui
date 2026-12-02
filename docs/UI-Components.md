@@ -513,13 +513,15 @@ start, a pinned column sits right after it.
 covers no columns. Either way the kebab's `data-row-actions` names the element holding the `a`/`button` items and the
 group's `aria-label`, for a script that reads them (a phone action sheet).
 
-**Bulk actions post the selection.** With `bulkAction` set, the bulk bar and the rows sit in a `<form method="post">`
-that is a rAPId swap replacing the table (`outer` into `#<id>`); the toolbar and footer stay outside it, so a search box
-never submits it. Make each bulk button a submit that names its operation (`type: "submit"`,
-`attrs: { name: "op", value: "archive" }`) — the runtime posts the submitter too, so the handler receives `op` plus one
-`selected` entry per checked row, and answers with the re-rendered table (or a redirect without JavaScript, PRG). A
-selection survives sort and page swaps and back/forward: the script remembers it per table id and re-applies it after a
-GET swap; a POST reply renders whatever `selected` the server passes (usually nothing).
+**Bulk actions post the selection.** With `bulkAction` set, the bulk bar sits in a `<form method="post" id="<id>-bulk">`
+that is a rAPId swap replacing the table (`outer` into `#<id>`), and each row checkbox joins it through its `form`
+attribute. The rows themselves are in no form, so a row action that posts keeps a form of its own, and a search box
+never submits the selection. `csrfToken` adds the hidden CSRF field for a submit without the runtime. Make each bulk
+button a submit that names its operation (`type: "submit"`, `attrs: { name: "op", value: "archive" }`) — the runtime
+posts the submitter too, so the handler receives `op` plus one `selected` entry per checked row, and answers with the
+re-rendered table (or a redirect without JavaScript, PRG). A selection survives sort and page swaps and back/forward:
+the script remembers it per table id and re-applies it after a GET swap; a POST reply renders whatever `selected` the
+server passes (usually nothing).
 
 ### [Pagination](./reference/components-pagination.md)
 

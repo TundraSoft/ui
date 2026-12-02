@@ -189,7 +189,9 @@
 .toast--ink .toast__meta,
 .toast--ink .toast__close {
   color: var(--color-text-inverse);
-  color: color-mix(in oklab, var(--color-text-inverse) 60%, transparent);
+  @supports (color: color-mix(in oklab, red, blue)) {
+    color: color-mix(in oklab, var(--color-text-inverse) 60%, transparent);
+  }
 }
 
 .toast--ink .toast__action {

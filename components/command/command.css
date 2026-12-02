@@ -179,7 +179,9 @@
 .command__item[data-active] .command__item-meta,
 .command__item[data-active] .command__item-badge {
   color: var(--color-primary-contrast);
-  color: color-mix(in oklab, var(--color-primary-contrast) 70%, transparent);
+  @supports (color: color-mix(in oklab, red, blue)) {
+    color: color-mix(in oklab, var(--color-primary-contrast) 70%, transparent);
+  }
   background: transparent;
 }
 
@@ -196,7 +198,9 @@
 
 .command__item[data-active] .command__kbd {
   background: rgb(128 128 128 / 0.3);
-  background: color-mix(in oklab, var(--color-primary-contrast) 16%, transparent);
+  @supports (color: color-mix(in oklab, red, blue)) {
+    background: color-mix(in oklab, var(--color-primary-contrast) 16%, transparent);
+  }
   color: var(--color-primary-contrast);
 }
 

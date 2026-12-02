@@ -21,12 +21,14 @@
   inset: 0;
   transform: translateX(-100%);
   background: linear-gradient(90deg, transparent, var(--color-surface-alt), transparent);
-  background: linear-gradient(
-    90deg,
-    transparent,
-    color-mix(in oklab, var(--color-border-subtle) 45%, var(--color-surface)),
-    transparent
-  );
+  @supports (color: color-mix(in oklab, red, blue)) {
+    background: linear-gradient(
+      90deg,
+      transparent,
+      color-mix(in oklab, var(--color-border-subtle) 45%, var(--color-surface)),
+      transparent
+    );
+  }
   animation: skeleton-shimmer 1.3s linear infinite;
 }
 
@@ -182,12 +184,14 @@
   z-index: 2;
   transform: translateX(-100%);
   background: linear-gradient(90deg, transparent, var(--color-surface-alt), transparent);
-  background: linear-gradient(
-    90deg,
-    transparent,
-    color-mix(in oklab, var(--color-border-subtle) 45%, var(--color-surface)),
-    transparent
-  );
+  @supports (color: color-mix(in oklab, red, blue)) {
+    background: linear-gradient(
+      90deg,
+      transparent,
+      color-mix(in oklab, var(--color-border-subtle) 45%, var(--color-surface)),
+      transparent
+    );
+  }
   animation: skeleton-shimmer 1.3s linear infinite;
 }
 
@@ -219,12 +223,14 @@
   inset: 0;
   transform: translateX(-100%);
   background: linear-gradient(90deg, transparent, var(--color-surface-alt), transparent);
-  background: linear-gradient(
-    90deg,
-    transparent,
-    color-mix(in oklab, var(--color-border-subtle) 45%, var(--color-surface)),
-    transparent
-  );
+  @supports (color: color-mix(in oklab, red, blue)) {
+    background: linear-gradient(
+      90deg,
+      transparent,
+      color-mix(in oklab, var(--color-border-subtle) 45%, var(--color-surface)),
+      transparent
+    );
+  }
   animation: skeleton-shimmer 1.3s linear infinite;
 }
 

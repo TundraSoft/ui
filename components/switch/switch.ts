@@ -1,6 +1,6 @@
 import { type Html, html } from "@tundralibs/rapid/ui";
 import { inline } from "../../shared/inline.ts";
-import { type Attrs, mergeAttrs, renderAttrs } from "../../shared/attrs.ts";
+import { type Attrs, classAttrs, mergeAttrs } from "../../shared/attrs.ts";
 
 export type SwitchProps = {
   id?: string;
@@ -48,7 +48,8 @@ export function Switch(props: SwitchProps): Html {
 
   return inline(html`
     <label
-      class="switch"><input type="checkbox" class="switch__input"${renderAttrs(
+      class="switch"><input type="checkbox"${classAttrs(
+        "switch__input",
         attrs,
       )}><span class="switch__track"><span class="switch__thumb"></span></span>${text}</label>
   `);

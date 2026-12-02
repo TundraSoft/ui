@@ -29,10 +29,6 @@
   --sheet-size: 40rem;
 }
 
-.sheet::backdrop {
-  background: var(--color-overlay);
-}
-
 .sheet[open]::backdrop {
   animation: ui-fade-in var(--duration-enter) var(--ease-out);
 }

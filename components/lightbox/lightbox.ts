@@ -1,4 +1,4 @@
-import { type Html, html } from "@tundralibs/rapid/ui";
+import { type Html, html, render } from "@tundralibs/rapid/ui";
 import { type Attrs, classAttrs, mergeAttrs, renderAttrs } from "../../shared/attrs.ts";
 import { Icon } from "../../shared/icons.ts";
 
@@ -32,7 +32,15 @@ export function Lightbox(props: LightboxProps): Html {
     id: props.id,
     "data-lightbox-dialog": "",
     "data-lightbox-items": JSON.stringify(
-      props.items.map((i) => ({ src: i.src, alt: i.alt, caption: i.caption ? String(i.caption) : undefined })),
+      // A text caption travels as text; a caption with markup as the
+      // rendered (already escaped) HTML, which lightbox.js parses into
+      // nodes — the same trust as the markup around it.
+      props.items.map((i) => ({
+        src: i.src,
+        alt: i.alt,
+        caption: typeof i.caption === "string" ? i.caption : undefined,
+        captionHtml: i.caption && typeof i.caption !== "string" ? render(i.caption).trim() : undefined,
+      })),
     ),
     "aria-label": props.label ?? "Image viewer",
   });

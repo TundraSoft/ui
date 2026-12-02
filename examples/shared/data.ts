@@ -7,6 +7,7 @@
  * the demo and the integration bed.
  */
 import { type Html, html } from "@tundralibs/rapid/ui";
+import type { DropzoneProps } from "../../components/dropzone/dropzone.ts";
 import { Badge } from "../../components/badge/badge.ts";
 import { Alert } from "../../components/alert/alert.ts";
 import { Button } from "../../components/button/button.ts";
@@ -40,6 +41,8 @@ export type DemoRoutes = {
   preview: string;
   /** The dropzone's upload form posts here (multipart); the server answers with the re-rendered `Dropzone`. */
   upload: string;
+  /** Removes one stored file of the `#cat-dz-3` dropzone (POST); the server answers with that `Dropzone` re-rendered. */
+  removeUpload: (name: string) => string;
   /** `Input.validateAction` for the handle field — answers a message (taken) or nothing; empty on a static page. */
   checkHandle: string;
   /** The invite form (email domains, tel countries, url scheme) posts here; the server joins the parts. */
@@ -71,6 +74,7 @@ export const staticRoutes: DemoRoutes = {
   invoiceBulk: () => "?bulk",
   preview: "/preview",
   upload: "?upload",
+  removeUpload: (name) => `?remove=${name}`,
   checkHandle: "",
   invite: "?invite",
   month: (y, m) => `?month=${y}-${String(m + 1).padStart(2, "0")}`,
@@ -346,5 +350,24 @@ export function periodPicker(routes: DemoRoutes, state: PeriodState = {}): DateP
       { label: "Last 30d", href: routes.preset("30d") },
       { label: "This quarter", href: routes.preset("q") },
     ],
+  };
+}
+
+/** The files the `#cat-dz-3` dropzone shows as already stored. */
+export const storedFileNames = ["contract.pdf", "logo.png"] as const;
+
+/** Props of the catalogue's dropzone with stored files (`#cat-dz-3`), for the page and for the route that re-renders it. */
+export function storedDropzone(routes: DemoRoutes, names: readonly string[] = storedFileNames): DropzoneProps {
+  const sizes: Record<string, string> = { "contract.pdf": "1.2 MB", "logo.png": "64 KB" };
+  return {
+    id: "cat-dz-3",
+    name: "files",
+    multiple: true,
+    files: names.map((name) => ({
+      name,
+      kind: name.split(".").pop(),
+      size: sizes[name],
+      removeHref: routes.removeUpload(name),
+    })),
   };
 }

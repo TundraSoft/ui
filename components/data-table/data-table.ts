@@ -100,15 +100,20 @@ export type DataTableProps<T> = {
    */
   bulkActions?: Html;
   /**
-   * URL the selection posts to. When set, the bulk bar and the rows sit in
-   * a `<form method="post">` carrying `data-action` (a rAPId swap that
-   * replaces this table, `outer` into `#<id>`; a plain navigation without
-   * the runtime — answer with a redirect, PRG). The toolbar and footer stay
-   * outside the form, so a search box or a filter never submits it.
-   * Without it the bulk bar is a view concern only and its buttons need
-   * their own wiring.
+   * URL the selection posts to. When set, the bulk bar sits in a
+   * `<form method="post" id="<id>-bulk">` carrying `data-action` (a rAPId
+   * swap that replaces this table, `outer` into `#<id>`; a plain navigation
+   * without the runtime — answer with a redirect, PRG), and every row
+   * checkbox joins it through its `form` attribute. The rows themselves
+   * are in no form, so a row action that posts keeps its own form, and a
+   * search box or a filter never submits the selection. Without it the
+   * bulk bar is a view concern only and its buttons need their own wiring.
    */
   bulkAction?: string;
+  /** `view.csrfToken`: a hidden CSRF field in the bulk form, for a submit without the runtime (which sends the header). */
+  csrfToken?: string;
+  /** The form field rAPId's `csrf()` middleware reads. @default "_csrf" */
+  csrfField?: string;
   /** Offer every row the server matched, not just this page — see {@link DataTableSelectAll}. */
   selectAll?: DataTableSelectAll;
   /**
@@ -183,6 +188,9 @@ export type RowAction = {
    * form, carrying the CSRF field (`RowActionsProps.csrfToken`) and
    * `fields`. A plain POST (answer with a redirect, PRG) unless `target`
    * makes it a rAPId swap. A destructive action is a POST, never a link.
+   * Because it is a form, the table must not itself sit inside a `<form>`
+   * (HTML has no nested forms); a DataTable's own bulk form is built so
+   * that it does not wrap the rows.
    */
   post?: string;
   /** Hidden fields the POST carries (`op: "lock"`, `next: "list"`). */
@@ -361,6 +369,7 @@ export function DataTable<T extends Record<string, unknown>>(
   // A table whose rows all opt out draws no selection column and no bar.
   const noneSelectable = Boolean(props.selectable && props.rowSelectable) && selectableRows.length === 0;
   const selectable = Boolean(props.selectable) && !noneSelectable;
+  const bulkFormId = props.bulkAction && !noneSelectable ? `${props.id}-bulk` : undefined;
   const allSelected = selectableRows.length > 0 &&
     selectableRows.every((row) => selected.has(props.rowKey(row)));
 
@@ -400,7 +409,7 @@ export function DataTable<T extends Record<string, unknown>>(
         ? html`
           <td
             class="data-table__select"><input type="checkbox" name="${selectName}" aria-label="Select row ${key}"${renderAttrs(
-              { checked: isSelected ? "" : undefined },
+              { checked: isSelected ? "" : undefined, form: bulkFormId },
             )} data-select-row value="${key}"></td>
         `
         : html`<td class="data-table__select"></td>`}${props.columns.map((col) =>
@@ -442,6 +451,23 @@ export function DataTable<T extends Record<string, unknown>>(
 
   const scrollCls = cx("data-table__scroll", props.maxHeight && `data-table__scroll--${props.maxHeight}`);
 
+  // The bulk form holds the bar and nothing else. The row checkboxes join
+  // it through their `form` attribute, so the rows are in no form at all:
+  // a row action that posts renders a form of its own, and a form inside
+  // a form is dropped by the parser (its button would submit the bulk
+  // form, its fields would ride along on every bulk submit). It also means
+  // a toolbar search box can never implicitly submit a bulk operation.
+  const bulkForm = bulkFormId
+    ? html`
+      <form class="data-table__form" id="${bulkFormId}" method="post" action="${props.bulkAction!}" data-action="${props
+        .bulkAction!}"
+        data-target="#${props.id}"
+        data-swap="outer">${props.csrfToken === undefined
+          ? ""
+          : html`<input type="hidden" name="${props.csrfField ?? "_csrf"}" value="${props.csrfToken}">`}${bulk}</form>
+    `
+    : bulk;
+
   // The bulk bar lives inside the scroll box, sticky over the header row,
   // so it never takes up flow space: rows stay put when a selection starts.
   // A capped box scrolls, so it is focusable: the keyboard can scroll it.
@@ -453,22 +479,12 @@ export function DataTable<T extends Record<string, unknown>>(
         tabindex: props.maxHeight || props.pinEnd ? "0" : undefined,
         role: props.pinEnd ? "group" : undefined,
         "aria-label": props.pinEnd ? props.scrollLabel ?? props.title ?? "Table" : undefined,
-      })}>${bulk}<table class="data-table__table"><thead>${head}</thead><tbody>${props.rows.length
+      })}>${bulkForm}<table class="data-table__table"><thead>${head}</thead><tbody>${props.rows.length
         ? body
         : ""}</tbody></table>${props.rows.length
         ? ""
         : html`<div class="data-table__empty">${props.empty ?? props.emptyMessage ?? "Nothing to show."}</div>`}</div>
   `;
-
-  // The form wraps only the bar and the rows: a toolbar search box or a
-  // filter must never implicitly submit a bulk operation.
-  const rowsRegion = props.bulkAction && !noneSelectable
-    ? html`
-      <form class="data-table__form" method="post" action="${props.bulkAction}" data-action="${props
-        .bulkAction}" data-target="#${props.id}"
-        data-swap="outer">${region}</form>
-    `
-    : region;
 
   const rootAttrs = classAttrs(
     "data-table",
@@ -482,5 +498,5 @@ export function DataTable<T extends Record<string, unknown>>(
         props.title ? html`<span class="data-table__title">${props.title}</span>` : ""
       }${props.toolbar ?? ""}</div>`
       : ""
-  }${rowsRegion}${props.footer ? html`<div class="data-table__footer">${props.footer}</div>` : ""}</div>`;
+  }${region}${props.footer ? html`<div class="data-table__footer">${props.footer}</div>` : ""}</div>`;
 }

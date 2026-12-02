@@ -106,6 +106,7 @@ import {
   projectsTable,
   reviewerOptions,
   staticRoutes,
+  storedDropzone,
 } from "./data.ts";
 
 /** Server-side state of the server-driven cases (the app threads the URL's through). */
@@ -1689,6 +1690,68 @@ function entries(routes: DemoRoutes, state: CatalogueState): Omit<CatalogueEntry
           DatePicker({ id: "cat-dp-1", name: "d1", start: "2026-09-14", today: "2026-09-14" }),
         ),
         c(
+          "required, in a validated form (#cat-dp-req) — Save with no date shows the message on the picker; a pick clears it",
+          Form({
+            id: "cat-dp-form",
+            action: "#",
+            validate: true,
+            content: html`
+              ${FormField({
+                id: "cat-dp-req",
+                label: "Start date",
+                required: true,
+                help: "The first day of the booking.",
+                control: ({ describedBy }) =>
+                  Input({
+                    type: "date",
+                    id: "cat-dp-req",
+                    name: "starts",
+                    required: true,
+                    messages: { required: "Pick a start date." },
+                    attrs: { min: "2026-09-01", "aria-describedby": describedBy },
+                  }),
+              })}${FormActions({ content: Button({ label: "Save", type: "submit" }) })}
+            `,
+          }),
+        ),
+        c(
+          "required range in a plain form (#cat-dp-req-range) — the browser's own check is shown on the picker",
+          html`
+            <form id="cat-dp-plain" action="#" method="get">${FormField({
+              id: "cat-dp-req-range",
+              label: "Stay",
+              required: true,
+              control: DatePicker({
+                id: "cat-dp-req-range",
+                name: "stay",
+                range: true,
+                required: true,
+                requiredMessage: "Pick the dates of the stay.",
+                today: "2026-09-14",
+                year: 2026,
+                month: 8,
+              }),
+            })}${FormActions({ content: Button({ label: "Book", type: "submit" }) })}</form>
+          `,
+        ),
+        c(
+          "invalid — a server-side error for the field",
+          FormField({
+            id: "cat-dp-invalid",
+            label: "Delivery date",
+            error: "Pick a weekday.",
+            control: ({ describedBy }) =>
+              DatePicker({
+                id: "cat-dp-invalid",
+                name: "delivery",
+                start: "2026-09-13",
+                today: "2026-09-14",
+                invalid: true,
+                describedBy,
+              }),
+          }),
+        ),
+        c(
           "range, inline, open, min/max",
           DatePicker({
             id: "cat-dp-2",
@@ -1913,6 +1976,20 @@ function entries(routes: DemoRoutes, state: CatalogueState): Omit<CatalogueEntry
               ${Dropzone({ id: "cat-dz-1", name: "files", multiple: true, hint: "Anything up to 10 MB" })}${FormActions(
                 { content: Button({ label: "Upload", type: "submit" }) },
               )}
+            `,
+          }),
+        ),
+        c(
+          "an upload form with stored files (#cat-dz-3) — each Remove is a submit button of the upload form (no form inside a form) that posts to its own route",
+          Form({
+            id: "cat-dz-form-3",
+            action: routes.upload,
+            csrfToken: "demo-token",
+            attrs: { "data-action": routes.upload, "data-target": "#cat-dz-3", "data-swap": "outer" },
+            content: html`
+              ${Dropzone(storedDropzone(routes))}${FormActions({
+                content: Button({ label: "Upload", type: "submit" }),
+              })}
             `,
           }),
         ),
@@ -3033,6 +3110,25 @@ function entries(routes: DemoRoutes, state: CatalogueState): Omit<CatalogueEntry
             Otp({ id: "cat-otp-dis", name: "d", length: 4, disabled: true }),
             Otp({ id: "cat-otp-auto", name: "a", length: 4, autoSubmit: true, autofocus: false }),
           ),
+        ),
+        c(
+          "autoSubmit, re-rendered after a wrong code (#cat-otp-refill) — the code that is already there is not submitted again; changing a digit submits",
+          Form({
+            id: "cat-otp-form",
+            action: "#",
+            content: html`
+              ${Otp({
+                id: "cat-otp-refill",
+                name: "code",
+                label: "Verification code",
+                length: 4,
+                value: "4821",
+                error: "That code is wrong. Try again.",
+                autoSubmit: true,
+                autofocus: false,
+              })}${FormActions({ content: Button({ label: "Verify", type: "submit" }) })}
+            `,
+          }),
         ),
       ],
     },

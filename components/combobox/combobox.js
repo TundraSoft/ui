@@ -493,7 +493,8 @@
     // input already had focus, e.g. after Escape closed the list).
     // A finger tap does not move focus into a search box: the phone's
     // keyboard would cover the list it just opened.
-    const focusSearch = event.pointerType !== "touch";
+    // (Asked of uiPointer: a click carries no pointerType in Safari.)
+    const focusSearch = !(globalThis.uiPointer ? globalThis.uiPointer.touch(event) : event.pointerType === "touch");
     const input = event.target.closest?.("[data-combobox] [role='combobox']");
     if (input && !input.disabled) {
       const root = input.closest("[data-combobox]");

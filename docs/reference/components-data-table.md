@@ -95,7 +95,9 @@ numbers right-aligned, the checkbox and the actions at the corners.
 | `sort` | `{ key: string; dir: "asc" | "desc" }` |  |  |
 | `buildSortHref` | `(key: string, dir: "asc" | "desc") => string` |  | Sort links are rAPId swaps (`outer` into `#<id>`, history push) — implement with `withQuery()` (§7) so other params survive. |
 | `bulkActions` | `Html` |  | Bulk actions, shown only when `selected` is non-empty. With `bulkAction` set, make each one a submit button that names the operation — `Button({ type: "submit", attrs: { name: "op", value: "archive" } })` — and the server receives `op` plus one `selectName` entry per checked row. |
-| `bulkAction` | `string` |  | URL the selection posts to. When set, the bulk bar and the rows sit in a `<form method="post">` carrying `data-action` (a rAPId swap that replaces this table, `outer` into `#<id>`; a plain navigation without the runtime — answer with a redirect, PRG). The toolbar and footer stay outside the form, so a search box or a filter never submits it. Without it the bulk bar is a view concern only and its buttons need their own wiring. |
+| `bulkAction` | `string` |  | URL the selection posts to. When set, the bulk bar sits in a `<form method="post" id="<id>-bulk">` carrying `data-action` (a rAPId swap that replaces this table, `outer` into `#<id>`; a plain navigation without the runtime — answer with a redirect, PRG), and every row checkbox joins it through its `form` attribute. The rows themselves are in no form, so a row action that posts keeps its own form, and a search box or a filter never submits the selection. Without it the bulk bar is a view concern only and its buttons need their own wiring. |
+| `csrfToken` | `string` |  | `view.csrfToken`: a hidden CSRF field in the bulk form, for a submit without the runtime (which sends the header). |
+| `csrfField` | `string` |  | The form field rAPId's `csrf()` middleware reads. @default "_csrf" |
 | `selectAll` | `DataTableSelectAll` |  | Offer every row the server matched, not just this page — see {@link DataTableSelectAll}. |
 | `countLabels` | `{ one: string; other: string }` |  | The bar's count, `{n}` standing for the number. |
 | `toolbar` | `Html` |  |  |
@@ -114,7 +116,7 @@ numbers right-aligned, the checkbox and the actions at the corners.
 | --- | --- | --- | --- |
 | `label` | `string` | yes |  |
 | `href` | `string` |  | A link (GET). Without it (and without `post`) the item is a `<button>` — give it `attrs`. |
-| `post` | `string` |  | POST to this URL instead: the item is a submit button in its own small form, carrying the CSRF field (`RowActionsProps.csrfToken`) and `fields`. A plain POST (answer with a redirect, PRG) unless `target` makes it a rAPId swap. A destructive action is a POST, never a link. |
+| `post` | `string` |  | POST to this URL instead: the item is a submit button in its own small form, carrying the CSRF field (`RowActionsProps.csrfToken`) and `fields`. A plain POST (answer with a redirect, PRG) unless `target` makes it a rAPId swap. A destructive action is a POST, never a link. Because it is a form, the table must not itself sit inside a `<form>` (HTML has no nested forms); a DataTable's own bulk form is built so that it does not wrap the rows. |
 | `fields` | `Readonly` |  | Hidden fields the POST carries (`op: "lock"`, `next: "list"`). |
 | `target` | `string` |  | With `post`: swap the reply `outer` into this selector (usually the table, `#<id>`) instead of navigating. |
 | `confirm` | `string` |  | Ask first: the question a confirmation dialog shows (modal.js, using the page's `ConfirmModal`; the browser's own `confirm()` without one). |
@@ -179,8 +181,8 @@ DataTable<Invoice>({
 
 ```html
 <div class="data-table data-table--cards" id="members">
-  <form class="data-table__form" method="post" action="/members/bulk" data-action="/members/bulk" data-target="#members" data-swap="outer">
-    <div class="data-table__scroll">
+  <div class="data-table__scroll">
+    <form class="data-table__form" id="members-bulk" method="post" action="/members/bulk" data-action="/members/bulk" data-target="#members" data-swap="outer">
       <div class="data-table__bulk" hidden data-bulk-bar>
         <span class="data-table__bulk-count" data-bulk-count data-one="1 member selected" data-other="{n} members selected">0 members selected</span>
         <span class="data-table__bulk-all">
@@ -191,100 +193,100 @@ DataTable<Invoice>({
         <span class="data-table__bulk-sep"></span>
         <button type="submit" class="btn btn--sm" name="op" value="remove">Remove</button>
       </div>
-      <table class="data-table__table">
-        <thead>
-          <tr>
-            <th class="data-table__select">
-              <input type="checkbox" aria-label="Select all rows" data-select-all>
-            </th>
-            <th class="">NAME</th>
-            <th class="data-table__num">SEATS</th>
-            <th class="data-table__actions">
-              <span class="sr-only">Actions</span>
-            </th>
-          </tr>
-        </thead>
-        <tbody>
-          <tr class="data-table__row" data-row-key="INV-2048">
-            <td class="data-table__select">
-              <input type="checkbox" name="selected" aria-label="Select row INV-2048" data-select-row value="INV-2048">
-            </td>
-            <td class="" data-label="Name" data-card="primary">Northwind Traders</td>
-            <td class="data-table__num" data-label="Seats" data-card="meta">$12,400.00</td>
-            <td class="data-table__actions">
-              <button type="button" class="btn btn--ghost btn--sm btn--icon" data-row-actions="#members-INV-2048-strip" aria-expanded="false" aria-controls="members-INV-2048-strip">
-                <svg width="16" height="16" width="2" …>…</svg>
-                <span class="sr-only">Actions for Northwind Traders</span>
-              </button>
-              <div class="data-table__row-actions" id="members-INV-2048-strip" role="group" aria-label="Actions for Northwind Traders" hidden>
-                <div class="data-table__row-actions-view">
-                  <div class="data-table__row-actions-items">
-                    <form class="data-table__row-action-form" method="post" action="/members/INV-2048/resend" data-action="/members/INV-2048/resend" data-target="#members" data-swap="outer">
-                      <input type="hidden" name="_csrf" value="masked-token">
-                      <button type="submit" class="btn btn--sm">Resend invite</button>
-                    </form>
-                    <span class="data-table__row-actions-sep"></span>
-                    <form class="data-table__row-action-form" method="post" action="/members/INV-2048/remove">
-                      <input type="hidden" name="_csrf" value="masked-token">
-                      <button type="submit" class="btn btn--sm btn--danger" data-confirm="Remove Northwind Traders?">Remove</button>
-                    </form>
-                  </div>
-                  <span class="data-table__row-actions-more" data-row-actions-more="start" aria-hidden="true">
-                    <svg width="14" height="14" width="2" …>…</svg>
-                  </span>
-                  <span class="data-table__row-actions-more" data-row-actions-more="end" aria-hidden="true">
-                    <svg width="14" height="14" width="2" …>…</svg>
-                  </span>
+    </form>
+    <table class="data-table__table">
+      <thead>
+        <tr>
+          <th class="data-table__select">
+            <input type="checkbox" aria-label="Select all rows" data-select-all>
+          </th>
+          <th class="">NAME</th>
+          <th class="data-table__num">SEATS</th>
+          <th class="data-table__actions">
+            <span class="sr-only">Actions</span>
+          </th>
+        </tr>
+      </thead>
+      <tbody>
+        <tr class="data-table__row" data-row-key="INV-2048">
+          <td class="data-table__select">
+            <input type="checkbox" name="selected" aria-label="Select row INV-2048" form="members-bulk" data-select-row value="INV-2048">
+          </td>
+          <td class="" data-label="Name" data-card="primary">Northwind Traders</td>
+          <td class="data-table__num" data-label="Seats" data-card="meta">$12,400.00</td>
+          <td class="data-table__actions">
+            <button type="button" class="btn btn--ghost btn--sm btn--icon" data-row-actions="#members-INV-2048-strip" aria-expanded="false" aria-controls="members-INV-2048-strip">
+              <svg width="16" height="16" width="2" …>…</svg>
+              <span class="sr-only">Actions for Northwind Traders</span>
+            </button>
+            <div class="data-table__row-actions" id="members-INV-2048-strip" role="group" aria-label="Actions for Northwind Traders" hidden>
+              <div class="data-table__row-actions-view">
+                <div class="data-table__row-actions-items">
+                  <form class="data-table__row-action-form" method="post" action="/members/INV-2048/resend" data-action="/members/INV-2048/resend" data-target="#members" data-swap="outer">
+                    <input type="hidden" name="_csrf" value="masked-token">
+                    <button type="submit" class="btn btn--sm">Resend invite</button>
+                  </form>
+                  <span class="data-table__row-actions-sep"></span>
+                  <form class="data-table__row-action-form" method="post" action="/members/INV-2048/remove">
+                    <input type="hidden" name="_csrf" value="masked-token">
+                    <button type="submit" class="btn btn--sm btn--danger" data-confirm="Remove Northwind Traders?">Remove</button>
+                  </form>
                 </div>
-                <span class="data-table__row-actions-sep"></span>
-                <button type="button" class="btn btn--ghost btn--sm btn--icon" data-row-actions-close aria-label="Close actions">
+                <span class="data-table__row-actions-more" data-row-actions-more="start" aria-hidden="true">
                   <svg width="14" height="14" width="2" …>…</svg>
-                </button>
+                </span>
+                <span class="data-table__row-actions-more" data-row-actions-more="end" aria-hidden="true">
+                  <svg width="14" height="14" width="2" …>…</svg>
+                </span>
               </div>
-            </td>
-          </tr>
-          <tr class="data-table__row" data-row-key="INV-2047">
-            <td class="data-table__select">
-              <input type="checkbox" name="selected" aria-label="Select row INV-2047" data-select-row value="INV-2047">
-            </td>
-            <td class="" data-label="Name" data-card="primary">Contoso Ltd</td>
-            <td class="data-table__num" data-label="Seats" data-card="meta">$3,120.00</td>
-            <td class="data-table__actions">
-              <button type="button" class="btn btn--ghost btn--sm btn--icon" data-row-actions="#members-INV-2047-strip" aria-expanded="false" aria-controls="members-INV-2047-strip">
-                <svg width="16" height="16" width="2" …>…</svg>
-                <span class="sr-only">Actions for Contoso Ltd</span>
+              <span class="data-table__row-actions-sep"></span>
+              <button type="button" class="btn btn--ghost btn--sm btn--icon" data-row-actions-close aria-label="Close actions">
+                <svg width="14" height="14" width="2" …>…</svg>
               </button>
-              <div class="data-table__row-actions" id="members-INV-2047-strip" role="group" aria-label="Actions for Contoso Ltd" hidden>
-                <div class="data-table__row-actions-view">
-                  <div class="data-table__row-actions-items">
-                    <form class="data-table__row-action-form" method="post" action="/members/INV-2047/resend" data-action="/members/INV-2047/resend" data-target="#members" data-swap="outer">
-                      <input type="hidden" name="_csrf" value="masked-token">
-                      <button type="submit" class="btn btn--sm">Resend invite</button>
-                    </form>
-                    <span class="data-table__row-actions-sep"></span>
-                    <form class="data-table__row-action-form" method="post" action="/members/INV-2047/remove">
-                      <input type="hidden" name="_csrf" value="masked-token">
-                      <button type="submit" class="btn btn--sm btn--danger" data-confirm="Remove Contoso Ltd?">Remove</button>
-                    </form>
-                  </div>
-                  <span class="data-table__row-actions-more" data-row-actions-more="start" aria-hidden="true">
-                    <svg width="14" height="14" width="2" …>…</svg>
-                  </span>
-                  <span class="data-table__row-actions-more" data-row-actions-more="end" aria-hidden="true">
-                    <svg width="14" height="14" width="2" …>…</svg>
-                  </span>
+            </div>
+          </td>
+        </tr>
+        <tr class="data-table__row" data-row-key="INV-2047">
+          <td class="data-table__select">
+            <input type="checkbox" name="selected" aria-label="Select row INV-2047" form="members-bulk" data-select-row value="INV-2047">
+          </td>
+          <td class="" data-label="Name" data-card="primary">Contoso Ltd</td>
+          <td class="data-table__num" data-label="Seats" data-card="meta">$3,120.00</td>
+          <td class="data-table__actions">
+            <button type="button" class="btn btn--ghost btn--sm btn--icon" data-row-actions="#members-INV-2047-strip" aria-expanded="false" aria-controls="members-INV-2047-strip">
+              <svg width="16" height="16" width="2" …>…</svg>
+              <span class="sr-only">Actions for Contoso Ltd</span>
+            </button>
+            <div class="data-table__row-actions" id="members-INV-2047-strip" role="group" aria-label="Actions for Contoso Ltd" hidden>
+              <div class="data-table__row-actions-view">
+                <div class="data-table__row-actions-items">
+                  <form class="data-table__row-action-form" method="post" action="/members/INV-2047/resend" data-action="/members/INV-2047/resend" data-target="#members" data-swap="outer">
+                    <input type="hidden" name="_csrf" value="masked-token">
+                    <button type="submit" class="btn btn--sm">Resend invite</button>
+                  </form>
+                  <span class="data-table__row-actions-sep"></span>
+                  <form class="data-table__row-action-form" method="post" action="/members/INV-2047/remove">
+                    <input type="hidden" name="_csrf" value="masked-token">
+                    <button type="submit" class="btn btn--sm btn--danger" data-confirm="Remove Contoso Ltd?">Remove</button>
+                  </form>
                 </div>
-                <span class="data-table__row-actions-sep"></span>
-                <button type="button" class="btn btn--ghost btn--sm btn--icon" data-row-actions-close aria-label="Close actions">
+                <span class="data-table__row-actions-more" data-row-actions-more="start" aria-hidden="true">
                   <svg width="14" height="14" width="2" …>…</svg>
-                </button>
+                </span>
+                <span class="data-table__row-actions-more" data-row-actions-more="end" aria-hidden="true">
+                  <svg width="14" height="14" width="2" …>…</svg>
+                </span>
               </div>
-            </td>
-          </tr>
-        </tbody>
-      </table>
-    </div>
-  </form>
+              <span class="data-table__row-actions-sep"></span>
+              <button type="button" class="btn btn--ghost btn--sm btn--icon" data-row-actions-close aria-label="Close actions">
+                <svg width="14" height="14" width="2" …>…</svg>
+              </button>
+            </div>
+          </td>
+        </tr>
+      </tbody>
+    </table>
+  </div>
 </div>
 ```
 
@@ -444,106 +446,106 @@ DataTable<Invoice>({
   <div class="data-table__toolbar">
     <span class="data-table__title">Invoices</span>
   </div>
-  <form class="data-table__form" method="post" action="/invoices/bulk" data-action="/invoices/bulk" data-target="#invoices" data-swap="outer">
-    <div class="data-table__scroll">
+  <div class="data-table__scroll">
+    <form class="data-table__form" id="invoices-bulk" method="post" action="/invoices/bulk" data-action="/invoices/bulk" data-target="#invoices" data-swap="outer">
       <div class="data-table__bulk" hidden data-bulk-bar>
         <span class="data-table__bulk-count" data-bulk-count>0 rows selected</span>
         <span class="data-table__bulk-sep"></span>
         <button type="submit" class="btn btn--sm" name="op" value="archive">Archive</button>
         <button type="button" class="btn btn--sm" data-bulk-clear="">Clear</button>
       </div>
-      <table class="data-table__table">
-        <thead>
-          <tr>
-            <th class="data-table__select">
-              <input type="checkbox" aria-label="Select all rows" data-select-all>
-            </th>
-            <th class="data-table__cell--pinned" aria-sort="descending">
-              <a class="data-table__sort" href="/invoices?sort=id&amp;dir=asc" data-action="/invoices?sort=id&amp;dir=asc" data-target="#invoices" data-swap="outer" data-push>
-                INVOICE
-                <svg width="11" height="11" width="2" …>…</svg>
-              </a>
-            </th>
-            <th class="">
-              <a class="data-table__sort" href="/invoices?sort=client&amp;dir=asc" data-action="/invoices?sort=client&amp;dir=asc" data-target="#invoices" data-swap="outer" data-push>CLIENT</a>
-            </th>
-            <th class="data-table__num">TOTAL</th>
-            <th class="data-table__actions">
-              <span class="sr-only">Actions</span>
-            </th>
-          </tr>
-        </thead>
-        <tbody>
-          <tr class="data-table__row" data-row-key="INV-2048">
-            <td class="data-table__select">
-              <input type="checkbox" name="selected" aria-label="Select row INV-2048" data-select-row value="INV-2048">
-            </td>
-            <td class="data-table__cell--pinned data-table__mono">INV-2048</td>
-            <td class="">Northwind Traders</td>
-            <td class="data-table__num">$12,400.00</td>
-            <td class="data-table__actions">
-              <button type="button" class="btn btn--ghost btn--sm btn--icon" data-row-actions="#inv-INV-2048-strip" aria-expanded="false" aria-controls="inv-INV-2048-strip">
-                <svg width="16" height="16" width="2" …>…</svg>
-                <span class="sr-only">Actions for INV-2048</span>
-              </button>
-              <div class="data-table__row-actions" id="inv-INV-2048-strip" role="group" aria-label="Actions for INV-2048" hidden>
-                <div class="data-table__row-actions-view">
-                  <div class="data-table__row-actions-items">
-                    <a class="btn btn--sm" href="/invoices/INV-2048">View</a>
-                    <span class="data-table__row-actions-sep"></span>
-                    <button type="button" class="btn btn--sm btn--danger" data-action="/invoices/INV-2048/archive" data-method="post" data-target="#invoices" data-swap="outer">Archive</button>
-                  </div>
-                  <span class="data-table__row-actions-more" data-row-actions-more="start" aria-hidden="true">
-                    <svg width="14" height="14" width="2" …>…</svg>
-                  </span>
-                  <span class="data-table__row-actions-more" data-row-actions-more="end" aria-hidden="true">
-                    <svg width="14" height="14" width="2" …>…</svg>
-                  </span>
+    </form>
+    <table class="data-table__table">
+      <thead>
+        <tr>
+          <th class="data-table__select">
+            <input type="checkbox" aria-label="Select all rows" data-select-all>
+          </th>
+          <th class="data-table__cell--pinned" aria-sort="descending">
+            <a class="data-table__sort" href="/invoices?sort=id&amp;dir=asc" data-action="/invoices?sort=id&amp;dir=asc" data-target="#invoices" data-swap="outer" data-push>
+              INVOICE
+              <svg width="11" height="11" width="2" …>…</svg>
+            </a>
+          </th>
+          <th class="">
+            <a class="data-table__sort" href="/invoices?sort=client&amp;dir=asc" data-action="/invoices?sort=client&amp;dir=asc" data-target="#invoices" data-swap="outer" data-push>CLIENT</a>
+          </th>
+          <th class="data-table__num">TOTAL</th>
+          <th class="data-table__actions">
+            <span class="sr-only">Actions</span>
+          </th>
+        </tr>
+      </thead>
+      <tbody>
+        <tr class="data-table__row" data-row-key="INV-2048">
+          <td class="data-table__select">
+            <input type="checkbox" name="selected" aria-label="Select row INV-2048" form="invoices-bulk" data-select-row value="INV-2048">
+          </td>
+          <td class="data-table__cell--pinned data-table__mono">INV-2048</td>
+          <td class="">Northwind Traders</td>
+          <td class="data-table__num">$12,400.00</td>
+          <td class="data-table__actions">
+            <button type="button" class="btn btn--ghost btn--sm btn--icon" data-row-actions="#inv-INV-2048-strip" aria-expanded="false" aria-controls="inv-INV-2048-strip">
+              <svg width="16" height="16" width="2" …>…</svg>
+              <span class="sr-only">Actions for INV-2048</span>
+            </button>
+            <div class="data-table__row-actions" id="inv-INV-2048-strip" role="group" aria-label="Actions for INV-2048" hidden>
+              <div class="data-table__row-actions-view">
+                <div class="data-table__row-actions-items">
+                  <a class="btn btn--sm" href="/invoices/INV-2048">View</a>
+                  <span class="data-table__row-actions-sep"></span>
+                  <button type="button" class="btn btn--sm btn--danger" data-action="/invoices/INV-2048/archive" data-method="post" data-target="#invoices" data-swap="outer">Archive</button>
                 </div>
-                <span class="data-table__row-actions-sep"></span>
-                <button type="button" class="btn btn--ghost btn--sm btn--icon" data-row-actions-close aria-label="Close actions">
+                <span class="data-table__row-actions-more" data-row-actions-more="start" aria-hidden="true">
                   <svg width="14" height="14" width="2" …>…</svg>
-                </button>
+                </span>
+                <span class="data-table__row-actions-more" data-row-actions-more="end" aria-hidden="true">
+                  <svg width="14" height="14" width="2" …>…</svg>
+                </span>
               </div>
-            </td>
-          </tr>
-          <tr class="data-table__row" data-row-key="INV-2047">
-            <td class="data-table__select">
-              <input type="checkbox" name="selected" aria-label="Select row INV-2047" data-select-row value="INV-2047">
-            </td>
-            <td class="data-table__cell--pinned data-table__mono">INV-2047</td>
-            <td class="">Contoso Ltd</td>
-            <td class="data-table__num">$3,120.00</td>
-            <td class="data-table__actions">
-              <button type="button" class="btn btn--ghost btn--sm btn--icon" data-row-actions="#inv-INV-2047-strip" aria-expanded="false" aria-controls="inv-INV-2047-strip">
-                <svg width="16" height="16" width="2" …>…</svg>
-                <span class="sr-only">Actions for INV-2047</span>
+              <span class="data-table__row-actions-sep"></span>
+              <button type="button" class="btn btn--ghost btn--sm btn--icon" data-row-actions-close aria-label="Close actions">
+                <svg width="14" height="14" width="2" …>…</svg>
               </button>
-              <div class="data-table__row-actions" id="inv-INV-2047-strip" role="group" aria-label="Actions for INV-2047" hidden>
-                <div class="data-table__row-actions-view">
-                  <div class="data-table__row-actions-items">
-                    <a class="btn btn--sm" href="/invoices/INV-2047">View</a>
-                    <span class="data-table__row-actions-sep"></span>
-                    <button type="button" class="btn btn--sm btn--danger" data-action="/invoices/INV-2047/archive" data-method="post" data-target="#invoices" data-swap="outer">Archive</button>
-                  </div>
-                  <span class="data-table__row-actions-more" data-row-actions-more="start" aria-hidden="true">
-                    <svg width="14" height="14" width="2" …>…</svg>
-                  </span>
-                  <span class="data-table__row-actions-more" data-row-actions-more="end" aria-hidden="true">
-                    <svg width="14" height="14" width="2" …>…</svg>
-                  </span>
+            </div>
+          </td>
+        </tr>
+        <tr class="data-table__row" data-row-key="INV-2047">
+          <td class="data-table__select">
+            <input type="checkbox" name="selected" aria-label="Select row INV-2047" form="invoices-bulk" data-select-row value="INV-2047">
+          </td>
+          <td class="data-table__cell--pinned data-table__mono">INV-2047</td>
+          <td class="">Contoso Ltd</td>
+          <td class="data-table__num">$3,120.00</td>
+          <td class="data-table__actions">
+            <button type="button" class="btn btn--ghost btn--sm btn--icon" data-row-actions="#inv-INV-2047-strip" aria-expanded="false" aria-controls="inv-INV-2047-strip">
+              <svg width="16" height="16" width="2" …>…</svg>
+              <span class="sr-only">Actions for INV-2047</span>
+            </button>
+            <div class="data-table__row-actions" id="inv-INV-2047-strip" role="group" aria-label="Actions for INV-2047" hidden>
+              <div class="data-table__row-actions-view">
+                <div class="data-table__row-actions-items">
+                  <a class="btn btn--sm" href="/invoices/INV-2047">View</a>
+                  <span class="data-table__row-actions-sep"></span>
+                  <button type="button" class="btn btn--sm btn--danger" data-action="/invoices/INV-2047/archive" data-method="post" data-target="#invoices" data-swap="outer">Archive</button>
                 </div>
-                <span class="data-table__row-actions-sep"></span>
-                <button type="button" class="btn btn--ghost btn--sm btn--icon" data-row-actions-close aria-label="Close actions">
+                <span class="data-table__row-actions-more" data-row-actions-more="start" aria-hidden="true">
                   <svg width="14" height="14" width="2" …>…</svg>
-                </button>
+                </span>
+                <span class="data-table__row-actions-more" data-row-actions-more="end" aria-hidden="true">
+                  <svg width="14" height="14" width="2" …>…</svg>
+                </span>
               </div>
-            </td>
-          </tr>
-        </tbody>
-      </table>
-    </div>
-  </form>
+              <span class="data-table__row-actions-sep"></span>
+              <button type="button" class="btn btn--ghost btn--sm btn--icon" data-row-actions-close aria-label="Close actions">
+                <svg width="14" height="14" width="2" …>…</svg>
+              </button>
+            </div>
+          </td>
+        </tr>
+      </tbody>
+    </table>
+  </div>
   <div class="data-table__footer">
     <nav aria-label="Pagination">
       <ul class="pagination">

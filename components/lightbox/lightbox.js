@@ -38,7 +38,14 @@
         img.classList.add("is-entering");
       }
     }
-    if (caption) caption.textContent = item.caption || "";
+    if (caption) {
+      // `captionHtml` is markup the server rendered and escaped (a caption
+      // passed as Html); a plain caption is text and stays text.
+      if (item.captionHtml) {
+        const parsed = new DOMParser().parseFromString(item.captionHtml, "text/html");
+        caption.replaceChildren(...parsed.body.childNodes);
+      } else caption.textContent = item.caption || "";
+    }
     if (counter) counter.textContent = `${i + 1} / ${items.length}`;
     const prev = dialog.querySelector("[data-lightbox-prev]");
     const next = dialog.querySelector("[data-lightbox-next]");

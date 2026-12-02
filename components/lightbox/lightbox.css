@@ -27,8 +27,10 @@
   display: flex;
 }
 
+/* The fallback is for a browser whose ::backdrop cannot read custom
+   properties (see the reset's dialog::backdrop). */
 .lightbox::backdrop {
-  background: var(--color-media-scrim);
+  background: var(--color-media-scrim, rgb(0 0 0 / 0.6));
   animation: ui-fade-in var(--duration-enter) var(--ease-out);
 }
 

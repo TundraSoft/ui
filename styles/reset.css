@@ -93,12 +93,30 @@ dialog {
   margin: auto;
 }
 
+/* `::backdrop` inherits custom properties from its dialog only since early
+   2024 (Chrome 122, Firefox 120, Safari 17.4). Before that every var() on
+   it is undefined, so the scrim names a plain fallback: the one literal
+   colour in this file, and the reason modal and sheet set no backdrop
+   colour of their own. */
 dialog::backdrop {
-  background: var(--color-overlay);
+  background: var(--color-overlay, rgb(0 0 0 / 0.5));
 }
 
 [hidden] {
   display: none !important;
+}
+
+/* The one way past that rule, for a panel that has to stay reachable when
+   scripting is off (the Menubar's menus, which then sit in flow under
+   their buttons). Keyed off the scripting media feature, not the `.js`
+   class: that class arrives with the deferred bundle, and a rule waiting
+   for it would flash every such panel open on each page load. A browser
+   without the feature keeps the panel hidden. An !important in this layer
+   is the only thing that can answer the one above. */
+@media (scripting: none) {
+  [hidden][data-noscript-open] {
+    display: block !important;
+  }
 }
 
 :disabled,

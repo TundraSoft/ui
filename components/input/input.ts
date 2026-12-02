@@ -1,5 +1,5 @@
 import { type Html, html } from "@tundralibs/rapid/ui";
-import { type Attrs, classAttrs, renderAttrs } from "../../shared/attrs.ts";
+import { type Attrs, classAttrs, mergeAttrs, renderAttrs } from "../../shared/attrs.ts";
 import { cx } from "../../shared/classnames.ts";
 import { DatePicker } from "../datepicker/datepicker.ts";
 import { TimePicker } from "../timepicker/timepicker.ts";
@@ -226,10 +226,10 @@ function nativeInput(props: InputProps, over: Partial<InputProps> = {}, extraAtt
     p.invalid && "input--invalid",
     p.extraClass,
   );
-  const attrs: Attrs = {
-    ...messageAttrs(p.messages),
-    ...p.attrs,
-    ...extraAttrs,
+  // What the props say goes on top of the caller's `attrs`, but a prop left
+  // unset never erases the caller's value (`attrs: { placeholder }` with no
+  // `placeholder` prop keeps the placeholder).
+  const own: Attrs = {
     id: p.id,
     name: p.name,
     value: p.value,
@@ -250,6 +250,7 @@ function nativeInput(props: InputProps, over: Partial<InputProps> = {}, extraAtt
     "data-counter": p.counter && p.maxLength ? "" : undefined,
     "aria-invalid": p.invalid ? "true" : undefined,
   };
+  const attrs = mergeAttrs(mergeAttrs(mergeAttrs(messageAttrs(p.messages), p.attrs ?? {}), extraAttrs), own);
   return html`<input type="${p.type ?? "text"}" ${classAttrs(className, attrs)}>`;
 }
 
@@ -264,10 +265,12 @@ const groupControl = (props: InputProps): string =>
   props.extraClass ? `input-group__control ${props.extraClass}` : "input-group__control";
 
 /** Wrap a control with the search clear button (`type: "search"`). */
-function ClearableField(control: Html, id: string): Html {
+function ClearableField(control: Html, id: string | undefined): Html {
   return html`
     <span class="input-clear"
-      data-input-clear>${control}<button type="button" class="input-clear__button js-only" data-input-clear-button aria-controls="${id}" aria-label="Clear" hidden>&times;</button></span>
+      data-input-clear>${control}<button type="button" class="input-clear__button js-only" data-input-clear-button${renderAttrs(
+        { "aria-controls": id },
+      )} aria-label="Clear" hidden>&times;</button></span>
   `;
 }
 
@@ -320,36 +323,50 @@ function PasswordField(props: InputProps): Html {
   `;
 }
 
+const isoBound = (v: number | string | undefined) => (typeof v === "string" ? v : undefined);
+
+/**
+ * `type: "date"` renders the DatePicker (client mode). `min`/`max` are ISO
+ * `yyyy-mm-dd` (the props, or `attrs.min` / `attrs.max`); `required`,
+ * `invalid`, `messages.required` and `attrs["aria-describedby"]` carry
+ * over to it.
+ */
 function DateInput(props: InputProps): Html {
   const name = props.name ?? props.id ?? "date";
   return DatePicker({
     id: props.id ?? `${name}-date`,
     name,
     start: props.value,
-    min: props.attrs?.min,
-    max: props.attrs?.max,
+    min: isoBound(props.min) ?? props.attrs?.min,
+    max: isoBound(props.max) ?? props.attrs?.max,
     disabled: props.disabled,
+    required: props.required,
+    requiredMessage: props.messages?.required,
+    invalid: props.invalid,
+    describedBy: props.attrs?.["aria-describedby"],
   });
 }
 
 /**
  * `type: "time"` renders the TimePicker. `step` keeps the native unit
- * (seconds) and becomes the slot spacing in minutes; `min`/`max` are
+ * (seconds) and becomes the slot spacing in minutes from five minutes up;
+ * a finer step (the native default is 60 — "any minute") keeps the
+ * default slots, since typing reaches any minute anyway. `min`/`max` are
  * ISO `HH:MM`.
  */
 function TimeInput(props: InputProps): Html {
   const name = props.name ?? props.id ?? "time";
-  const bound = (v: number | string | undefined) => (typeof v === "string" ? v : undefined);
   return TimePicker({
     id: props.id ?? `${name}-time`,
     name,
     value: props.value,
-    step: typeof props.step === "number" && props.step >= 60 ? Math.round(props.step / 60) : undefined,
-    min: bound(props.min) ?? props.attrs?.min,
-    max: bound(props.max) ?? props.attrs?.max,
+    step: typeof props.step === "number" && props.step >= 300 ? Math.round(props.step / 60) : undefined,
+    min: isoBound(props.min) ?? props.attrs?.min,
+    max: isoBound(props.max) ?? props.attrs?.max,
     required: props.required,
     disabled: props.disabled,
     invalid: props.invalid,
+    describedBy: props.attrs?.["aria-describedby"],
     messages: props.messages
       ? { required: props.messages.required, min: props.messages.min, max: props.messages.max }
       : undefined,
@@ -550,8 +567,11 @@ export function Input(props: InputProps): Html {
       ),
     });
   } else if (props.type === "search" && props.clearable !== false) {
-    const id = props.id ?? props.name ?? "search";
-    control = ClearableField(nativeInput(props, { id }), id);
+    // The clear button finds its field through the wrapper; an id is only
+    // for `aria-controls`. With none given there is none to invent — a
+    // made-up "search" id would repeat on a page with two search boxes.
+    const id = props.id ?? props.attrs?.id ?? props.name;
+    control = ClearableField(id ? nativeInput(props, { id }) : nativeInput(props), id);
   } else control = nativeInput(props);
 
   if (props.counter && props.maxLength) {

@@ -211,7 +211,9 @@
 .combobox__match {
   font-weight: var(--font-weight-semibold);
   background: var(--color-warning-soft);
-  background: color-mix(in oklab, var(--color-accent, var(--color-primary)) 22%, var(--color-surface));
+  @supports (color: color-mix(in oklab, red, blue)) {
+    background: color-mix(in oklab, var(--color-accent, var(--color-primary)) 22%, var(--color-surface));
+  }
   border-radius: 2px;
 }
 

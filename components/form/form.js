@@ -64,10 +64,15 @@
   };
   const shown = (el) => el.type === "checkbox" || el.type === "radio" || el.offsetParent !== null;
   const visible = (control) => shown(proxyOf(control) ?? control);
-  /** An open combobox list: a press on an option blurs the field before the pick lands. */
+  /**
+   * An open combobox list or calendar: a press on an option (or a day)
+   * blurs the field before the pick lands — where buttons take no focus on
+   * a click, focus goes to nothing first.
+   */
   const picking = (el, to) =>
     !to &&
-    !!(el.closest?.(".combobox--open") || el.closest?.("[data-validate-group]")?.querySelector(".combobox--open"));
+    !!(el.closest?.(".combobox--open") || el.closest?.("[data-validate-group]")?.querySelector(".combobox--open") ||
+      el.closest?.("[data-datepicker]")?.querySelector(".datepicker__panel:not([hidden])"));
 
   /** Apply the rules the browser cannot express, then read the outcome. */
   function message(control) {
@@ -291,6 +296,9 @@
   document.addEventListener("submit", (event) => {
     const form = event.target;
     if (!form?.matches?.("form[data-validate]")) return;
+    // A submit button that opts out (`formnovalidate`: Cancel, Save draft,
+    // a Dropzone row's Remove) is not validated, as in a native form.
+    if (event.submitter?.formNoValidate) return;
     let first = null;
     for (const control of form.querySelectorAll(CONTROLS)) {
       control.dataset.touched = "";

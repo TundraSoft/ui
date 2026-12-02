@@ -167,7 +167,9 @@ a.calendar__event:focus-visible {
 .calendar__event--accent {
   border-inline-start-color: var(--color-accent, var(--color-primary));
   background: var(--color-surface-sunken);
-  background: color-mix(in oklab, var(--color-accent, var(--color-primary)) 14%, var(--color-surface));
+  @supports (color: color-mix(in oklab, red, blue)) {
+    background: color-mix(in oklab, var(--color-accent, var(--color-primary)) 14%, var(--color-surface));
+  }
 }
 
 .calendar__event--success {

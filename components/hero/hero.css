@@ -91,7 +91,9 @@
   display: flex;
   flex-direction: column;
   min-height: calc(100vh - var(--hero-fill-offset));
-  min-height: calc(100svh - var(--hero-fill-offset));
+  @supports (height: 100svh) {
+    min-height: calc(100svh - var(--hero-fill-offset));
+  }
 }
 
 /* Auto margins centre the inner block vertically and push the footer to
@@ -144,17 +146,21 @@
 
 .hero--inverse .btn--outline:hover {
   background: var(--color-surface-inverse);
-  background: color-mix(in oklab, var(--color-text-inverse) 12%, var(--color-surface-inverse));
+  @supports (color: color-mix(in oklab, red, blue)) {
+    background: color-mix(in oklab, var(--color-text-inverse) 12%, var(--color-surface-inverse));
+  }
   border-color: var(--color-text-inverse);
 }
 
 .hero--accent {
   background: var(--color-surface-sunken);
-  background: linear-gradient(
-    160deg,
-    color-mix(in oklab, var(--color-accent, var(--color-primary)) 14%, var(--color-canvas)),
-    var(--color-canvas) 60%
-  );
+  @supports (color: color-mix(in oklab, red, blue)) {
+    background: linear-gradient(
+      160deg,
+      color-mix(in oklab, var(--color-accent, var(--color-primary)) 14%, var(--color-canvas)),
+      var(--color-canvas) 60%
+    );
+  }
 }
 
 @media screen and (min-width: 992px) {

@@ -90,7 +90,9 @@
   &:focus {
     outline: none;
     background: var(--color-surface-sunken);
-    background: color-mix(in oklab, var(--color-accent, var(--color-primary)) 16%, var(--color-surface));
+    @supports (color: color-mix(in oklab, red, blue)) {
+      background: color-mix(in oklab, var(--color-accent, var(--color-primary)) 16%, var(--color-surface));
+    }
   }
 
   &:disabled {

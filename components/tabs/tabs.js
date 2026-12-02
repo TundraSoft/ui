@@ -27,10 +27,14 @@
     activate(next);
   });
 
-  function deepLink() {
+  // `within`: after a swap only a tab that arrived with the swapped markup
+  // follows the hash. Re-applying it to tabs that were already on the page
+  // would undo the choice the person made since.
+  function deepLink(within) {
     if (location.hash.length < 2) return;
     const target = document.querySelector(`.tabs__tab#${CSS.escape(location.hash.slice(1))}`);
     if (!target) return;
+    if (within && !(within instanceof Element && within.contains(target))) return;
     activate(target);
     // Fragment navigation focuses the target element, and since that is
     // not a pointer interaction the tab paints its :focus-visible ring —
@@ -45,9 +49,9 @@
   }
 
   deepLink();
-  addEventListener("load", deepLink);
-  addEventListener("hashchange", deepLink);
-  document.addEventListener("rapid:swapped", deepLink);
+  addEventListener("load", () => deepLink());
+  addEventListener("hashchange", () => deepLink());
+  document.addEventListener("rapid:swapped", (event) => deepLink(event.target));
 
   function activate(tab) {
     const tabs = tab.closest(".tabs");

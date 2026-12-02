@@ -52,10 +52,12 @@ export function Menubar(props: MenubarProps): Html {
             tabindex: i === 0 ? "0" : "-1",
             "data-menubar-button": "",
           })}>${item
-            .label}</button><div class="menubar__panel" id="${panelId}" role="menu" data-menubar-panel hidden>${Menu({
-              items: item.items,
-              id: `${panelId}-list`,
-            })}</div></div>
+            .label}</button><div class="menubar__panel" id="${panelId}" role="menu" data-menubar-panel data-noscript-open hidden>${Menu(
+              {
+                items: item.items,
+                id: `${panelId}-list`,
+              },
+            )}</div></div>
       `;
     })
   }</div>`;
