@@ -270,6 +270,48 @@ second label.
 at every moment without a script or a re-render. Alone, the word is the switch's label; beside a `label` it is a quiet
 echo after it, hidden from assistive tech (which announces checked / unchecked itself).
 
+```ts
+Checkbox({ id: "terms", name: "terms", label: "I accept the terms", hint: "Read them first.", error: fields.terms });
+Checkbox({ id: "all", label: "All channels", selectAll: "notify" }); // checks and reflects every name="notify" box
+Checkbox({ name: "some", label: "Some of them", indeterminate: true });
+```
+
+A `Choice` takes `hint` and `error` (with an `id`): the text sits under the label and describes the input
+(`aria-describedby`), the label alone stays its name, and `error` marks it `aria-invalid`. In a `Form({ validate })` a
+required box's message lands in the same place. `indeterminate` has no HTML attribute, so the box carries
+`data-indeterminate` and choice.js sets the property on load and after a swap; without the script the box shows as the
+server rendered it, unchecked or checked. `selectAll: "<name>"` makes a box the parent of the checkboxes of that name in
+its form: it checks or clears them and shows checked, unchecked or indeterminate as they change (`choice:change`). The
+server still reads the children, never the parent.
+
+### [ChoiceCard, ChoiceCardGroup](./reference/components-choice-card.md)
+
+```ts
+ChoiceCardGroup({
+  id: "plan",
+  type: "radio", // or "checkbox"
+  name: "plan",
+  label: "Plan",
+  columns: 3,
+  required: true,
+  value: values.plan,
+  error: fields.plan,
+  hint: "You can change plans at any time.",
+  items: [
+    { value: "starter", label: "Starter", description: "Three seats.", aside: "Free" },
+    { value: "team", label: "Team", description: "Unlimited workspaces.", aside: "$12 / seat", media: Icon("users") },
+  ],
+});
+ChoiceCard({ type: "checkbox", id: "audit", name: "addons", value: "audit", label: "Audit log", aside: "+$4" });
+```
+
+Radios and checkboxes drawn as cards. The whole card is the `<label>` of a real input that stays in the tab order, so
+the arrow keys move through a radio set and Space toggles a checkbox with no script; checked, focused, disabled and
+invalid are sibling rules off the input, and the corner mark changes shape as well as colour. The group is a
+`<fieldset>` with a `<legend>`, `columns` 1 to 4 (stacked on a phone, two per row from 576px) and a `hint` or `error`
+wired with `aria-describedby`; an `error` frames every card for as long as the message is there. A required radio set in
+a `Form({ validate })` gets one message for the whole set. "At least one" of a checkbox group is the server's rule.
+
 ### [Dropzone](./reference/components-dropzone.md)
 
 ```ts
@@ -292,6 +334,39 @@ A native `<input type=file>` covers the area. Upload rows are server state (`pro
 `data-target="#<dropzone id>"` / `data-swap="outer"` and the upload is a swap: dropzone.js renders a pending row per
 picked file on submit, fills its bar from rAPId's `rapid:progress`, and the reply (the `Dropzone` again, with your rows)
 replaces them. See the [upload recipe](./UI-Recipes.md#5-attachments-with-upload-progress).
+
+### [FileInput](./reference/components-file-input.md)
+
+```ts
+FormField({
+  id: "contract",
+  label: "Signed contract",
+  help: "A PDF, 5 MB at most.",
+  control: (a) =>
+    FileInput({
+      id: a.id,
+      name: "contract",
+      accept: ".pdf",
+      maxSize: 5 * 1024 * 1024,
+      required: true,
+      describedBy: a.describedBy,
+    }),
+});
+FileInput({ id: "avatar", name: "avatar", accept: "image/*", preview: "avatar", value: { name: "amara.png", url } });
+```
+
+The one-line file field (the `Dropzone` is the large drop area). The native `<input type="file">` is the control: it
+lies, invisible, over a button-like face that shows the chosen name ("3 files" for several), so a click, a key press and
+a drop all reach the real input. `multiple`, `accept`, `capture`, `disabled` and `required` are the native attributes
+and `size` the control height. A file over `maxSize` (bytes) or outside `accept` becomes a custom validity
+(`labels.tooLarge`, `labels.wrongType`) that `Form({ validate })` reports and a plain form refuses.
+`preview: "image" | "avatar"` shows the picked picture from an object URL, revoked when it is replaced, so a
+Content-Security-Policy needs `img-src blob:`.
+
+`value: { name, url? }` describes a file the server already holds. It is display only, because a file input can never be
+pre-filled, and it comes from your own store, never from the submitted values. Remove then posts `<name>-remove=1` (a
+checkbox the script drives, and a visible "Remove …" checkbox without it); a new pick posts the file under `<name>` and
+clears the flag. Without the script the field is the plain native control.
 
 ### [NumberInput](./reference/components-number-input.md)
 
@@ -425,6 +500,71 @@ the browser validates natively, and the server validates regardless — the clie
 `Form({ error })` renders rAPId's `RapidFormError` as a banner (`FormErrorAlert`), `FormField({ error })` wires
 `aria-describedby` and `aria-invalid` through the `control` callback, `FormGrid` is a 12-column field grid,
 `FormActions` the button row.
+
+### [Repeater](./reference/components-repeater.md)
+
+```ts
+Repeater({
+  id: "lines",
+  name: "lines",
+  label: "Invoice lines",
+  min: 1,
+  max: 20,
+  reorder: true,
+  labels: { add: "Add line", row: "Line {n}", remove: "Remove line {n}", removed: "Line {n} removed" },
+  rows, // one value per row
+  row: (index, line) =>
+    FormGrid({
+      fields: [
+        FormField({
+          id: `lines-${index}-desc`,
+          label: "Description",
+          span: 6,
+          error: fields[`lines-${index}-desc`],
+          control: Input({ id: `lines-${index}-desc`, name: `lines-${index}-desc`, value: line?.desc }),
+        }),
+        FormField({
+          id: `lines-${index}-qty`,
+          label: "Qty",
+          span: 6,
+          control: Input({ id: `lines-${index}-qty`, name: `lines-${index}-qty`, type: "number", value: line?.qty }),
+        }),
+      ],
+    }),
+});
+```
+
+A list of field rows a person can add to, remove from and (with `reorder`) rearrange. It renders no `<form>`; put it in
+yours. `row` is called with a number for every real row and once with a placeholder for the `<template>` row the script
+clones, so every id, name, `for` and `aria-*` reference carries the index.
+
+**Names.** rAPId's body parser keeps a form's keys flat and as written (a repeated name becomes an array, brackets are
+not parsed), and `formState()` hands back only top-level strings in `values`. So a row's fields are named
+`<name>-<index>-<field>`: each is a top-level string, survives a failed validation, and can carry its own message in
+`fields`. `@tundralibs/ui/shared/compose` reads them:
+
+```ts
+import { applyRowOp, rowOpFrom, rowsFrom } from "@tundralibs/ui/shared/compose";
+
+const body = await ctx.payload;
+const op = rowOpFrom(body, "lines"); // a Repeater button submitted (no script): add, remove:2, up:1, down:0
+if (op) {
+  return {
+    content: { state: "editing", rows: applyRowOp(rowsFrom(body, "lines"), op, { blank: {}, min: 1, max: 20 }) },
+  };
+}
+const form = await formState(InvoiceBody, body);
+if (!form.ok) return { content: { ...form.error, rows: rowsFrom(form.error.values, "lines") } };
+```
+
+**Without script** Add, Remove and the move buttons are real submit buttons (`<name>-op`, with `formnovalidate`): the
+handler applies the op and renders the form again. **With repeater.js** nothing is posted: Add clones the template row,
+Remove fades the row out and renumbers the rest so the indices stay dense, focus moves to the new row's first control
+(after a removal to the next row's, else to Add), removals and moves are announced, and `repeater:change` fires. At
+`min` and `max` the buttons are `aria-disabled` and described by the reason. A hidden submit button ahead of the rows
+keeps Enter in a field from pressing the first Remove (`defaultSubmit`). A cloned row is not initialised by other
+components' scripts: fields that work by delegation (a plain Input, Textarea, Select, Checkbox, Switch) are fine in a
+row; one that sets itself up on load (DatePicker and so `Input({ type: "date" })`, TimePicker, Slider) is not.
 
 ---
 

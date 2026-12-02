@@ -1,48 +1,122 @@
 import { type Html, html } from "@tundralibs/rapid/ui";
-import { type Attrs, classAttrs, mergeAttrs } from "../../shared/attrs.ts";
+import { type Attrs, classAttrs, mergeAttrs, renderAttrs } from "../../shared/attrs.ts";
 import { cx } from "../../shared/classnames.ts";
 
 export type ChoiceType = "checkbox" | "radio";
 
 export type ChoiceProps = {
   type: ChoiceType;
+  /**
+   * The input's id. `hint` and `error` need it: their ids (`<id>-hint`,
+   * `<id>-error`) and the label's (`<id>-label`) derive from it, and
+   * without one they are shown but not wired to the input.
+   */
   id?: string;
+  /** The field name; radios of one name are one set. */
   name?: string;
+  /** What is submitted while checked. @default "on" (the browser's) */
   value?: string;
   checked?: boolean;
   disabled?: boolean;
+  /** The native rule: this box must be ticked, or one radio of the set picked. */
+  required?: boolean;
+  /** Visible label text. */
   label?: string | Html;
+  /** Help text under the label; the input's description (`aria-describedby`). */
+  hint?: string | Html;
+  /**
+   * An error message under the label (`RapidFormError.fields[name]`): it
+   * takes the hint's place, joins the input's description and marks the
+   * input `aria-invalid`. In a `Form({ validate })` it is cleared when the
+   * box is changed, like a FormField's.
+   */
+  error?: string;
+  /** The invalid state without a message of its own. */
+  invalid?: boolean;
+  /**
+   * Checkbox only: the "some, not all" state. HTML has no attribute for
+   * it, so the box carries `data-indeterminate` and choice.js sets the
+   * property on load and after a swap; the mark goes once the box is
+   * changed. Without the script the box shows as the server rendered it,
+   * unchecked or checked: CSS could not tell when to stop drawing a dash,
+   * and assistive technology would hear "not checked" either way.
+   */
+  indeterminate?: boolean;
+  /**
+   * Checkbox only: makes this the "select all" box of the checkboxes
+   * named `selectAll` in the same form (choice.js). Checking it checks
+   * them all, clearing it clears them, and it shows checked, unchecked or
+   * indeterminate as they change. Do not give it that same `name`. Without
+   * the script it is a plain checkbox.
+   */
+  selectAll?: string;
+  /** Extra attributes on the `<input>`; a `class` merges. */
   attrs?: Attrs;
 };
 
+/**
+ * A native checkbox or radio inside its label. With `hint` or `error` the
+ * text sits under the label and describes the input, and the label alone
+ * stays its name.
+ */
 export function Choice(props: ChoiceProps): Html {
+  const box = props.type === "checkbox";
+  const invalid = Boolean(props.error) || Boolean(props.invalid);
+  const described = Boolean(props.hint) || Boolean(props.error);
+  const wired = described && props.id ? props.id : undefined;
+  const describedBy = wired && cx(props.error && `${wired}-error`, props.hint && `${wired}-hint`);
   const attrs: Attrs = mergeAttrs(props.attrs, {
     id: props.id,
     name: props.name,
     value: props.value,
     checked: props.checked ? "" : undefined,
     disabled: props.disabled ? "" : undefined,
+    required: props.required ? "" : undefined,
+    "aria-labelledby": wired && props.label ? `${wired}-label` : undefined,
+    "aria-describedby": describedBy || undefined,
+    "aria-invalid": invalid ? "true" : undefined,
+    "data-indeterminate": box && props.indeterminate ? "" : undefined,
+    "data-choice-parent": box ? props.selectAll : undefined,
   });
 
-  return html`<label class="choice"><input type="${props.type}" ${classAttrs("choice__input", attrs)}>${
-    props.label && html`<span class="choice__label">${props.label}</span>`
-  }</label>`;
+  // Each piece is one short template: `deno fmt` reflows a long one, and
+  // the plain Choice's markup stays what it always was.
+  const text = (part: "label" | "hint" | "error", content: string | Html, extra: Attrs = {}) =>
+    html`<span${renderAttrs({ id: wired && `${wired}-${part}`, ...extra })}>${content}</span>`;
+  const label = props.label &&
+    (wired
+      ? text("label", props.label, { class: "choice__label" })
+      : html`<span class="choice__label">${props.label}</span>`);
+  const error = props.error && text("error", props.error, { class: "choice__error form-field__error", role: "alert" });
+  const hint = props.hint &&
+    text("hint", props.hint, { class: "choice__hint form-field__help", hidden: props.error ? "" : undefined });
+  const input = classAttrs("choice__input", attrs, invalid && "choice__input--invalid");
+
+  return html`<label${
+    renderAttrs({ class: cx("choice", described && "choice--described") })
+  }><input type="${props.type}" ${input}>${label}${error}${hint}</label>`;
 }
 
+/** `Choice` as a checkbox. */
 export function Checkbox(props: Omit<ChoiceProps, "type">): Html {
   return Choice({ ...props, type: "checkbox" });
 }
 
-export function Radio(props: Omit<ChoiceProps, "type">): Html {
+/** `Choice` as a radio. */
+export function Radio(props: Omit<ChoiceProps, "type" | "indeterminate" | "selectAll">): Html {
   return Choice({ ...props, type: "radio" });
 }
 
 export type ChoiceGroupProps = {
+  /** The `Choice`s, already rendered. */
   items: Html[];
+  /** Side by side, wrapping, instead of stacked. */
   inline?: boolean;
+  /** Extra attributes on the root; a `class` merges. */
   attrs?: Attrs;
 };
 
+/** Several choices stacked, or in a row with `inline`. */
 export function ChoiceGroup(props: ChoiceGroupProps): Html {
   const className = cx("choice-group", props.inline && "choice-group--inline");
   return html`

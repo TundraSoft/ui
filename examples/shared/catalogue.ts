@@ -92,6 +92,9 @@ import { entry as tourEntry } from "./catalogue/tour.ts";
 import { entry as fabEntry } from "./catalogue/fab.ts";
 import { entry as codeEntry } from "./catalogue/code.ts";
 import { entry as diffEntry } from "./catalogue/diff.ts";
+import { entry as repeaterEntry } from "./catalogue/repeater.ts";
+import { entry as fileInputEntry } from "./catalogue/file-input.ts";
+import { entry as choiceCardEntry } from "./catalogue/choice-card.ts";
 import {
   commandItems,
   type DemoRoutes,
@@ -271,6 +274,9 @@ const GROUP_OF: Record<string, CatalogueGroup> = {
   "fab": "actions",
   "code": "cards",
   "diff": "cards",
+  "repeater": "forms",
+  "file-input": "forms",
+  "choice-card": "forms",
 };
 
 /**
@@ -314,6 +320,9 @@ const splitEntries: ((routes: DemoRoutes, state: CatalogueState) => CatalogueEnt
   fabEntry,
   codeEntry,
   diffEntry,
+  repeaterEntry,
+  fileInputEntry,
+  choiceCardEntry,
 ];
 
 const c = (label: string, html: Html): CatalogueCase => ({ label, html });
@@ -940,6 +949,59 @@ function entries(routes: DemoRoutes, state: CatalogueState): Omit<CatalogueEntry
             ChoiceGroup({ inline: true, items: [Checkbox({ label: "A" }), Checkbox({ label: "B" })] }),
             ChoiceGroup({ items: [Radio({ name: "cat-g", label: "One" }), Radio({ name: "cat-g", label: "Two" })] }),
           ),
+        ),
+        c(
+          "hint / error / invalid — text under the label, wired with aria-describedby (#cat-ch-hint, #cat-ch-error)",
+          row(
+            Checkbox({ id: "cat-ch-hint", name: "news", label: "Product news", hint: "One email a month, no more." }),
+            Checkbox({
+              id: "cat-ch-error",
+              name: "terms",
+              label: "I accept the terms",
+              hint: "You can read them first.",
+              error: "Accept the terms to continue.",
+            }),
+            Radio({ id: "cat-ch-radio-hint", name: "cat-ch-plan", label: "Yearly", hint: "Two months free." }),
+            Checkbox({ id: "cat-ch-invalid", name: "age", label: "Invalid, no message", invalid: true }),
+          ),
+        ),
+        c(
+          "indeterminate — set by choice.js from data-indeterminate; gone once the box changes (#cat-ch-mixed)",
+          row(
+            Checkbox({ id: "cat-ch-mixed", name: "mixed", label: "Some of them", indeterminate: true }),
+            Checkbox({ name: "mixed-off", label: "Disabled", indeterminate: true, disabled: true }),
+          ),
+        ),
+        c(
+          "selectAll — a parent box that checks and reflects the boxes of one name (#cat-ch-all → cat-ch-notify)",
+          ChoiceGroup({
+            items: [
+              Checkbox({ id: "cat-ch-all", label: "All channels", selectAll: "cat-ch-notify" }),
+              Checkbox({ id: "cat-ch-n1", name: "cat-ch-notify", value: "email", label: "Email", checked: true }),
+              Checkbox({ id: "cat-ch-n2", name: "cat-ch-notify", value: "sms", label: "SMS" }),
+              Checkbox({ id: "cat-ch-n3", name: "cat-ch-notify", value: "push", label: "Push" }),
+            ],
+          }),
+        ),
+        c(
+          "required, in a validated form — the message lands under the label (#cat-ch-form)",
+          Form({
+            id: "cat-ch-form",
+            action: "?choice",
+            method: "get",
+            validate: true,
+            content: html`
+              ${Checkbox({
+                id: "cat-ch-agree",
+                name: "agree",
+                value: "yes",
+                label: "I agree to the processing terms",
+                hint: "Needed before we can create the workspace.",
+                required: true,
+                attrs: { "data-msg-required": "Tick the box to go on." },
+              })}${FormActions({ content: Button({ label: "Create", type: "submit" }) })}
+            `,
+          }),
         ),
       ],
     },

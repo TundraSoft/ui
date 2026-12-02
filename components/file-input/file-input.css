@@ -1,0 +1,289 @@
+/*
+ * FileInput: the native <input type="file"> and, with script, a face laid
+ * in the same grid cell. The input comes first and is made transparent;
+ * the face lets the pointer through, so a click, a drop and focus all land
+ * on the real control. Without script (no `.js` on <html>) the face and
+ * the clear button are not drawn and the native control shows as it is.
+ */
+.file-input {
+  --file-input-height: var(--control-height-md);
+  --file-input-radius: var(--radius-md);
+  --file-input-pad: var(--space-3);
+  --file-input-preview-size: var(--file-input-height);
+  --file-input-avatar-size: var(--space-10);
+
+  position: relative;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  grid-template-areas: "control clear";
+  align-items: center;
+  gap: var(--space-1) var(--space-2);
+  min-width: 0;
+}
+
+.file-input--sm {
+  --file-input-height: var(--control-height-sm);
+  --file-input-radius: var(--radius-sm);
+  --file-input-pad: var(--space-2);
+}
+
+.file-input--lg {
+  --file-input-height: var(--control-height-lg);
+  --file-input-pad: var(--space-4);
+}
+
+.file-input--image,
+.file-input--avatar {
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  grid-template-areas: "preview control clear";
+}
+
+.file-input--avatar {
+  --file-input-preview-size: var(--file-input-avatar-size);
+
+  grid-template-columns: auto auto auto;
+  justify-content: start;
+  column-gap: var(--space-3);
+}
+
+.file-input__input {
+  grid-area: control;
+  max-width: 100%;
+  min-width: 0;
+  font-family: inherit;
+  font-size: var(--font-size-sm);
+  color: var(--color-text);
+}
+
+.file-input__input::file-selector-button {
+  height: var(--control-height-sm);
+  margin-inline-end: var(--space-3);
+  padding-inline: var(--space-3);
+  border: var(--border-width) solid var(--color-border);
+  border-radius: var(--radius-sm);
+  background: var(--color-surface);
+  color: var(--color-text);
+  font: inherit;
+  font-weight: var(--font-weight-medium);
+  cursor: pointer;
+}
+
+.file-input__input:focus-visible {
+  outline: var(--ring-width) solid var(--ring-color);
+  outline-offset: var(--ring-offset);
+}
+
+/* As wide as its cell and no wider: `width: 0` keeps the native control's
+   own width out of the column's size (an avatar's column is the button). */
+.js .file-input__input {
+  align-self: stretch;
+  width: 0;
+  min-width: 100%;
+  height: 100%;
+  opacity: 0;
+  cursor: pointer;
+}
+
+.js .file-input__input::file-selector-button {
+  /* The whole control is the target; the native button must not show its own cursor. */
+  height: 100%;
+  cursor: inherit;
+}
+
+.js .file-input__input:disabled {
+  cursor: not-allowed;
+}
+
+.js .file-input__face {
+  grid-area: control;
+  display: flex;
+  align-items: center;
+  min-width: 0;
+  height: var(--file-input-height);
+  border: var(--border-width) solid var(--color-border-control, var(--color-border-strong));
+  border-radius: var(--file-input-radius);
+  background: var(--color-surface);
+  color: var(--color-text);
+  box-shadow: var(--shadow-sm);
+  overflow: hidden;
+  pointer-events: none;
+  transition: border-color var(--transition-fast);
+}
+
+.file-input__button {
+  display: inline-flex;
+  flex: 0 0 auto;
+  align-items: center;
+  align-self: stretch;
+  gap: var(--space-2);
+  padding-inline: var(--file-input-pad);
+  border-inline-end: var(--border-width) solid var(--color-border);
+  background: var(--color-surface-sunken);
+  font-size: var(--font-size-sm);
+  font-weight: var(--font-weight-medium);
+  white-space: nowrap;
+  transition: background var(--transition-fast);
+}
+
+.file-input__name {
+  flex: 1 1 auto;
+  min-width: 0;
+  padding-inline: var(--file-input-pad);
+  overflow: hidden;
+  font-size: var(--font-size-sm);
+  color: var(--color-text-muted);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.file-input[data-filled] .file-input__name {
+  color: var(--color-text);
+}
+
+/* "Choose file" until there is one, then "Change". */
+.file-input__change,
+.file-input[data-filled] .file-input__choose {
+  display: none;
+}
+
+.file-input[data-filled] .file-input__change {
+  display: inline;
+}
+
+.file-input__input:hover:not(:disabled) ~ .file-input__face .file-input__button {
+  background: var(--color-border);
+}
+
+.file-input__input:focus-visible ~ .file-input__face {
+  outline: var(--ring-width) solid var(--ring-color);
+  outline-offset: var(--ring-offset);
+}
+
+.file-input__input[aria-invalid="true"] ~ .file-input__face {
+  border-color: var(--color-danger);
+}
+
+.file-input__input:disabled ~ .file-input__face {
+  border-color: var(--color-border);
+  background: var(--color-surface-sunken);
+  color: var(--color-disabled-text);
+  box-shadow: none;
+}
+
+.file-input__input:disabled ~ .file-input__face .file-input__name {
+  color: var(--color-disabled-text);
+}
+
+/* The clear button: no `display` here, .js-only decides whether it shows. */
+.file-input__clear {
+  grid-area: clear;
+  align-items: center;
+  justify-content: center;
+  min-width: var(--control-height-sm);
+  height: var(--control-height-sm);
+  padding: 0;
+  border: none;
+  border-radius: var(--radius-sm);
+  background: transparent;
+  color: var(--color-text-muted);
+  font: inherit;
+  font-size: var(--font-size-sm);
+  cursor: pointer;
+  transition:
+    background var(--transition-fast),
+    color var(--transition-fast);
+}
+
+.file-input__clear--text {
+  padding-inline: var(--space-2);
+  font-weight: var(--font-weight-medium);
+}
+
+.file-input__clear:hover:not(:disabled) {
+  background: var(--color-surface-sunken);
+  color: var(--color-text);
+}
+
+.file-input__clear:focus-visible {
+  outline: var(--ring-width) solid var(--ring-color);
+  outline-offset: var(--ring-offset);
+}
+
+.file-input__clear:disabled {
+  color: var(--color-disabled-text);
+  cursor: not-allowed;
+}
+
+/* ---------------------------------------------------------- preview */
+.file-input__preview {
+  grid-area: preview;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: var(--file-input-preview-size);
+  height: var(--file-input-preview-size);
+  border: var(--border-width) solid var(--color-border);
+  border-radius: var(--file-input-radius);
+  background: var(--color-surface-sunken);
+  color: var(--color-text-subtle);
+  overflow: hidden;
+}
+
+.file-input--avatar .file-input__preview {
+  border-radius: var(--radius-full);
+}
+
+.file-input__image {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.file-input__placeholder {
+  display: inline-flex;
+}
+
+.file-input__image:not([hidden]) ~ .file-input__placeholder {
+  display: none;
+}
+
+/* An avatar's face is the button alone. */
+.js .file-input--avatar .file-input__face {
+  justify-self: start;
+}
+
+.file-input--avatar .file-input__button {
+  border-inline-end: none;
+  background: transparent;
+}
+
+/* ------------------------------------------- no script, and messages */
+.file-input__flag {
+  grid-column: 1 / -1;
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+  font-size: var(--font-size-sm);
+  color: var(--color-text-muted);
+}
+
+/* With script the Remove button drives the flag. */
+.js .file-input__flag {
+  display: none;
+}
+
+/* A message form.js adds when the field stands outside a FormField. */
+.file-input > .form-field__error {
+  grid-column: 1 / -1;
+}
+
+@media (forced-colors: active) {
+  .file-input__input:disabled ~ .file-input__face {
+    border-color: GrayText;
+    color: GrayText;
+  }
+
+  .file-input__input[aria-invalid="true"] ~ .file-input__face {
+    border-style: dashed;
+  }
+}
