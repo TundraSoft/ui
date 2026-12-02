@@ -361,6 +361,214 @@ for (const name of layoutNames) {
   await page.close();
 }
 
+/* ---- components: the orders table (filters, lazy details, columns), server-driven */
+{
+  const page = await open("/components/data");
+  const orders = () =>
+    page.$eval("#orders", (table) => {
+      const shown = (el: Element | null) => !!el && el.getClientRects().length > 0;
+      return {
+        rows: [...table.querySelectorAll("tr[data-row-key]")].filter(shown).map((r) => r.getAttribute("data-row-key"))
+          .join(),
+        open: [...table.querySelectorAll("tr[data-detail-for]")].filter(shown).map((r) =>
+          r.getAttribute("data-detail-for")
+        ).join(),
+        loaded: [...table.querySelectorAll("[data-order-detail]")].filter(shown).map((el) =>
+          el.getAttribute("data-order-detail")
+        ).join(),
+        columns: [...table.querySelectorAll("thead th[data-col]")].filter(shown).map((th) =>
+          th.getAttribute("data-col")
+        ).join(),
+        count: table.querySelector("[data-orders-count]")?.textContent ?? "",
+        customer: (table.querySelector("#orders-filter-customer") as HTMLInputElement | null)?.value,
+        status: (table.querySelector("#orders-filter-status-native") as HTMLSelectElement | null)?.value,
+        sort: table.querySelector("th[aria-sort]")?.getAttribute("aria-sort") ?? null,
+        empty: table.querySelector(".data-table__empty")?.textContent?.trim() ?? null,
+        url: location.pathname + location.search,
+        focus: document.activeElement?.id ?? "",
+        others: !!document.querySelector("#projects") && !!document.querySelector("#invoices"),
+        nested: document.querySelectorAll("form form").length,
+      };
+    });
+  /** The detail fragments the page asked the server for. */
+  const fetched: string[] = [];
+  page.on("request", (r) => {
+    if (r.url().includes("/fragments/order")) fetched.push(new URL(r.url()).searchParams.get("id") ?? "");
+  });
+  let n = await swaps(page);
+  let state = await orders();
+  ok(
+    state.rows.split(",").length === 8 && state.open === "" && state.count === "8 of 8 orders" && state.nested === 0 &&
+      fetched.length === 0,
+    `orders: as first rendered (${JSON.stringify(state)}, fetched ${fetched})`,
+  );
+
+  // A text filter: Enter submits the filter form as a swap of the table,
+  // the URL is pushed, the field keeps its text and the focus.
+  await click(page, "#orders-filter-customer");
+  await page.keyboard.type("north");
+  await page.keyboard.press("Enter");
+  await waitForSwaps(page, ++n, "orders text filter");
+  state = await orders();
+  ok(
+    state.rows === "SO-1041,SO-1045" && state.count === "2 of 8 orders" && state.customer === "north" &&
+      state.url.includes("ocustomer=north") && state.focus === "orders-filter-customer" && state.others,
+    `orders: the text filter did not filter on the server (${JSON.stringify(state)})`,
+  );
+  ok(await stillSamePage(page), "orders: a filter caused a full navigation");
+
+  // A select filter: a pick submits. "Shipped" is not "Unshipped".
+  await page.$eval("#orders-filter-customer", (el) => {
+    (el as HTMLInputElement).value = "";
+  });
+  await click(page, "#orders-filter-status");
+  await pause(300);
+  await click(page, '#orders-filter-status-listbox [role="option"][data-value="Shipped"]');
+  await waitForSwaps(page, ++n, "orders select filter");
+  state = await orders();
+  ok(
+    state.rows === "SO-1041,SO-1045,SO-1047" && state.status === "Shipped" && state.url.includes("ostatus=Shipped") &&
+      state.count === "3 of 8 orders",
+    `orders: the select filter (${JSON.stringify(state)})`,
+  );
+
+  // A sort link carries the filter along.
+  await click(page, '#orders a.data-table__sort[data-action*="osort=total"]');
+  await waitForSwaps(page, ++n, "orders sort");
+  state = await orders();
+  ok(
+    state.rows === "SO-1045,SO-1041,SO-1047" && state.sort === "ascending" && state.status === "Shipped" &&
+      state.url.includes("osort=total") && state.url.includes("ostatus=Shipped"),
+    `orders: a sort lost the filter (${JSON.stringify(state)})`,
+  );
+
+  // A detail is fetched from the server the first time its row opens, once.
+  await click(page, '#orders [data-row-key="SO-1041"] [data-row-expand]');
+  // The fragment is a swap like any other: wait out its View Transition
+  // before the next click (a click during one lands on its overlay).
+  await waitForSwaps(page, ++n, "orders lazy detail");
+  ok(
+    await page.$('#orders-detail-SO-1041 [data-order-detail="SO-1041"]'),
+    "orders: a lazy detail never arrived",
+  );
+  await click(page, '#orders [data-row-key="SO-1041"] [data-row-expand]');
+  await pause(400);
+  await click(page, '#orders [data-row-key="SO-1041"] [data-row-expand]');
+  await pause(400);
+  state = await orders();
+  ok(
+    state.open === "SO-1041" && state.loaded === "SO-1041" && fetched.join() === "SO-1041" &&
+      !(await page.$("#orders-detail-SO-1041 .skeleton")),
+    `orders: a lazy detail (${JSON.stringify(state)}, fetched ${fetched})`,
+  );
+
+  // Hide a column, then sort: the new table arrives with every column,
+  // and the choice is applied to it; the open detail is opened (and
+  // fetched) again.
+  await click(page, "#orders-columns [data-toggle]");
+  await pause(300);
+  await click(page, '#orders [data-col-toggle="region"]');
+  await page.keyboard.press("Escape");
+  await pause(300);
+  await page.$eval('#orders a.data-table__sort[data-action*="osort=id"]', (a) => (a as HTMLElement).click());
+  // Two swaps: the table, then the detail it opened again.
+  n += 2;
+  await waitForSwaps(page, n, "orders sort with a detail open");
+  ok(
+    await page.$('#orders-detail-SO-1041 [data-order-detail="SO-1041"]'),
+    "orders: an open detail was not opened again after a sort",
+  );
+  state = await orders();
+  ok(
+    state.columns === "id,customer,status,total" && state.rows === "SO-1041,SO-1045,SO-1047" &&
+      state.open === "SO-1041" && fetched.join() === "SO-1041,SO-1041" && state.nested === 0,
+    `orders: the column choice or the open detail did not survive a sort (${
+      JSON.stringify(state)
+    }, fetched ${fetched})`,
+  );
+  ok(await stillSamePage(page), "orders: something caused a full navigation");
+
+  // No match: the server's empty message.
+  await click(page, "#orders-filter-customer");
+  await page.keyboard.type("zzz");
+  await page.keyboard.press("Enter");
+  await page.waitForFunction(() => !!document.querySelector("#orders .data-table__empty"), { timeout: 5000 }).catch(
+    () => fail("orders: the empty state never arrived"),
+  );
+  state = await orders();
+  ok(
+    state.rows === "" && state.empty === "No order matches these filters." && state.count === "0 of 8 orders",
+    `orders: no match (${JSON.stringify(state)})`,
+  );
+
+  // A pushed URL is a page: a reload renders the whole page, filtered.
+  await page.goto(`${base}/components/data?ocustomer=north&ostatus=&osort=total&odir=desc`, {
+    waitUntil: "networkidle0",
+  });
+  const reloaded = await page.evaluate(() => ({
+    sections: document.querySelectorAll("[data-catalogue]").length,
+    rows: [...document.querySelectorAll("#orders tr[data-row-key]")].map((r) => r.getAttribute("data-row-key")).join(),
+    customer: (document.querySelector("#orders-filter-customer") as HTMLInputElement).value,
+    sort: document.querySelector("#orders th[aria-sort]")?.getAttribute("aria-sort"),
+  }));
+  ok(
+    reloaded.sections > 5 && reloaded.rows === "SO-1041,SO-1045" && reloaded.customer === "north" &&
+      reloaded.sort === "descending",
+    `orders: reload of a pushed filter URL (${JSON.stringify(reloaded)})`,
+  );
+  await page.screenshot({ path: `${outDir}/components-data-orders.png`, fullPage: true });
+
+  // A row the server renders open with a lazy detail carries `data-load`:
+  // the runtime fetches it as the page mounts, once, with no click.
+  fetched.length = 0;
+  await page.goto(`${base}/components/data?oload=SO-1046`, { waitUntil: "networkidle0" });
+  await page.waitForSelector('#orders-detail-SO-1046 [data-order-detail="SO-1046"]', { timeout: 5000 }).catch(() =>
+    fail("orders: a detail rendered open (data-load) never loaded")
+  );
+  const mounted = await page.$eval("#orders", (table) => ({
+    expanded: table.querySelector('[data-row-key="SO-1046"] [data-row-expand]')?.getAttribute("aria-expanded"),
+    shown: (table.querySelector("#orders-detail-SO-1046")?.getClientRects().length ?? 0) > 0,
+    skeletons: table.querySelectorAll("#orders-detail-SO-1046 .skeleton").length,
+  }));
+  ok(
+    mounted.expanded === "true" && mounted.shown && mounted.skeletons === 0 && fetched.join() === "SO-1046",
+    `orders: a detail rendered open (${JSON.stringify(mounted)}, fetched ${fetched})`,
+  );
+  await page.close();
+
+  // Without the script: the Columns form's query hides columns on the
+  // server, and a lazy detail's link comes back as the page with that
+  // detail rendered open.
+  const columns = await (await fetch(`${base}/components/data?ocols=&ocols=status&ocols=total`)).text();
+  const hiddenOnServer = (key: string) =>
+    new RegExp(`<th[^>]*data-col="${key}"[^>]*hidden`).test(columns.replace(/\s+/g, " "));
+  ok(
+    hiddenOnServer("customer") && hiddenOnServer("region") && !hiddenOnServer("status") && !hiddenOnServer("total") &&
+      !hiddenOnServer("id") && columns.includes("data-columns-chosen"),
+    "orders: the Columns form's query did not hide columns on the server",
+  );
+  const link = await fetch(`${base}/fragments/order?id=SO-1042`, { redirect: "manual" });
+  ok(
+    link.status >= 300 && link.status < 400 && (link.headers.get("location") ?? "").includes("oopen=SO-1042"),
+    `orders: a lazy detail's link without the script should redirect to the page (${link.status} ${
+      link.headers.get("location")
+    })`,
+  );
+  await link.body?.cancel();
+  const opened = (await (await fetch(`${base}/components/data?oopen=SO-1042`)).text()).replace(/\s+/g, " ");
+  ok(
+    /<tr class="data-table__detail" id="orders-detail-SO-1042"[^>]*data-open/.test(opened) &&
+      opened.includes('data-order-detail="SO-1042"') && !opened.includes('data-order-detail="SO-1041"'),
+    "orders: the page a no-script detail link lands on does not show that detail",
+  );
+  // The swap of one detail is that detail alone.
+  const fragment = await (await fetch(`${base}/fragments/order?id=SO-1043`, { headers: { "rapid-swap": "1" } })).text();
+  ok(
+    fragment.includes('data-order-detail="SO-1043"') && !fragment.includes("<html") && !fragment.includes("data-table"),
+    `orders: the detail fragment is not a bare fragment (${fragment.slice(0, 120)})`,
+  );
+}
+
 /* -------------------------------------------- components: forms page */
 {
   const page = await open("/components/forms");

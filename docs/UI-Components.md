@@ -523,6 +523,129 @@ re-rendered table (or a redirect without JavaScript, PRG). A selection survives 
 the script remembers it per table id and re-applies it after a GET swap; a POST reply renders whatever `selected` the
 server passes (usually nothing).
 
+Three more features are opt-in. A table that uses none of them renders the markup it always did.
+
+**Detail rows.** `rowDetail` gives a row a detail, drawn in a row of its own under it and opened by a chevron button in
+a leading cell.
+
+```ts
+DataTable<Invoice>({
+  id: "invoices",
+  columns,
+  rows,
+  rowKey: (r) => r.id,
+  rowLabel: (r) => `${r.id}, ${r.client}`, // "Details for INV-2048, Northwind"
+  rowDetail: (r) => InvoiceLines(r), // rendered with the table
+  expanded: (r) => r.id === openId, // the rows the server renders open
+});
+
+// Or let the server render a detail the first time its row opens:
+DataTable<Invoice>({
+  id: "invoices",
+  columns,
+  rows,
+  rowKey: (r) => r.id,
+  rowDetailAction: (r) => `/invoices/${r.id}/lines`,
+});
+```
+
+The toggle carries `aria-expanded`, `aria-controls` and a name per row. The detail row is
+`<tr class="data-table__detail" id="<id>-detail-<key>">` with one cell spanning the table. It is not a `data-table__row`
+and has no `data-row-key`, so code that walks the rows never meets it. It opens and shuts with the grid-rows animation
+(off under reduced motion), takes the selected ground when its row is selected, stays in view while a wide table scrolls
+sideways, and hangs under its card with `responsive: "cards"`. What is open is remembered per table id and put back
+after a sort or page swap, like the selection. A row for which `rowDetail` returns `undefined` keeps an empty cell; when
+no row has a detail there is no toggle column.
+
+With `rowDetailAction` the detail holds a placeholder (`data-action`, a `Skeleton` inside) that the runtime replaces
+with the fragment the URL answers. The script asks for it the first time the row opens (`window.rapid.swap`); a row
+rendered `expanded` carries `data-load` as well, so the runtime fetches it on mount. Where nothing can fetch it (no
+script, no runtime, a failed request) the placeholder shows a link to the URL, so answer a plain GET there with a page.
+Pass `rowDetail` as well and that content is the placeholder.
+
+**Without the script every detail is shown**, and the toggle (a script's control) is not rendered at all. A native
+`<details>` was the other candidate; it needs its `<summary>` inside the detail row, so each row would grow a second row
+that only says "Details", and the script would then have two toggles to keep in step. Showing everything costs a longer
+table and keeps every detail readable.
+
+**The Columns menu.** `columnToggle: true` adds a "Columns" menu at the toolbar's end, a checkbox per column that may be
+hidden: every column but the first, unless `hideable: false`. A column with `hidden: true` starts hidden.
+
+```ts
+DataTable<Invoice>({
+  id: "invoices",
+  columnToggle: true,
+  columns: [
+    { key: "id", label: "Invoice" }, // the first column is never offered
+    { key: "client", label: "Client" },
+    { key: "status", label: "Status", hideable: false },
+    { key: "notes", label: "Notes", hidden: true },
+  ],
+  rows,
+  rowKey: (r) => r.id,
+});
+```
+
+Every header and body cell of a column carries `data-col="<key>"`, and the script hides a column by setting `hidden` on
+those cells: no stylesheet is generated, so a strict CSP holds. Cells that span the table (group headings, details) are
+re-spanned. The choice is kept in `localStorage` per table id, applied again on load and after every swap, and announced
+with `data-table:columns` (`detail: { hidden, visible }`) on the table, for an app that wants to save it.
+
+The menu is also a small GET form (`<id>-columns-form`), which is what a page without the script uses: its panel sits
+open in the toolbar with an Apply button. Hand the request's entries back and the server renders the choice:
+
+```ts
+columnToggle: {
+  action: "/invoices",
+  name: "cols", // the default
+  visible: url.searchParams.getAll("cols"), // none = no choice was made
+  fields: { sort, dir, q }, // what else the URL must keep
+},
+```
+
+**Column filters.** `filter` on a column draws a control under its heading, in a second header row that is sticky with
+the first: `type: "text"` (matches anywhere in the column) or `type: "select"` (one of `options`; an empty "all" choice
+is added for you).
+
+```ts
+columns: [
+  { key: "client", label: "Client", filter: { type: "text", placeholder: "Any client" } },
+  { key: "status", label: "Status", filter: { type: "select", options: [{ value: "Open" }, { value: "Paid" }] } },
+],
+```
+
+Without `filterAction` the filters work on the rendered rows, in the browser. The table is its own `data-filter-scope`
+and each control is a `filter.js` control scoped to its column with `data-filter-col`: a text filter is a substring
+match in that column's cell, a select value matches whole words there (`Paid` never keeps `Unpaid`; a cell's
+`data-filter-value`, from `cellAttrs`, is compared instead of its text when set). They combine with each other, with a
+`[data-table-search]` box in the toolbar and with any other `[data-table-filter]` by AND. A row that is filtered out
+takes its detail with it, and a detail is never matched or counted. On a page without the script this filter row is not
+shown, since nothing there could run it.
+
+With `filterAction` the server filters:
+
+```ts
+DataTable<Invoice>({
+  id: "invoices",
+  filterAction: "/invoices", // the page route: the swap is pushed
+  filterFields: { sort: sort.key, dir: sort.dir }, // hidden fields: what else the URL must keep
+  columns: [
+    { key: "client", label: "Client", filter: { type: "text", name: "q", value: query.q } },
+    { key: "status", label: "Status", filter: { type: "select", value: query.status, options: statuses } },
+  ],
+  rows, // already filtered
+  rowKey: (r) => r.id,
+});
+```
+
+The controls join one GET form (`<id>-filters`) through their `form` attribute, so the form wraps nothing and never
+nests in the bulk form. It is a rAPId swap that replaces the table and pushes the URL
+([make it the page route](./UI-Rapid.md#a-pushable-regions-url-is-the-page-route)). Enter in a text filter and a pick in
+a select submit it. A GET form's fields replace the action's query string, which is why the sort travels as
+`filterFields` and the filters travel in the sort links you build. Without the script the form's Apply button shows.
+
+`labels` translates every piece of text these three write (`DataTableLabels`).
+
 ### [Pagination](./reference/components-pagination.md)
 
 ```ts

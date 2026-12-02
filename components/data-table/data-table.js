@@ -20,6 +20,32 @@
  * `data-one` / `data-other` on [data-bulk-count] (`{n}` = the number).
  *
  * `DataTable.pinEnd`: see fitPinned.
+ *
+ * Detail rows (`rowDetail` / `rowDetailAction`): [data-row-expand] is the
+ * toggle; its `aria-controls` names the detail row, which shows while it
+ * carries `data-open`. Opening and closing animate the row's wrap
+ * (`.is-opening`, and `.is-closing` through uiMotion); a lazy detail's
+ * placeholder ([data-detail-load][data-action]) is fetched once, on first
+ * open, through `window.rapid.swap`, and shows its link when there is no
+ * runtime (`data-detail-inert`). What is open is remembered per table id
+ * and re-applied after a GET swap, like the selection. Fires
+ * `data-table:expand` (`detail: { key, expanded }`) on the row.
+ *
+ * Column visibility (`columnToggle`): the checkboxes
+ * ([data-col-toggle="<key>"]) of form[data-table-columns="#<table id>"]
+ * set `hidden` on every cell carrying that `data-col` (no stylesheet is
+ * generated: CSP), the cells that span the table are re-spanned, the
+ * choice is kept in localStorage per table id and re-applied on load and
+ * after every swap, and `data-table:columns`
+ * (`detail: { hidden, visible }`) fires on the table. A choice the server
+ * rendered from the request (`data-columns-chosen`) replaces the stored
+ * one. The form itself never submits while this script runs.
+ *
+ * Column filters, server mode (`filterAction`): the controls
+ * ([data-col-filter]) join the filter form by their `form` attribute; a
+ * pick in a select and Enter in a text filter submit it with
+ * `requestSubmit()`, so the runtime swaps instead of navigating. (Client
+ * mode is shared/js/filter.js.)
  */
 (() => {
   /** table id → Set of checked row keys, as of the last change. */
@@ -236,7 +262,11 @@
         const scroll = strip.closest(".data-table__scroll");
         if (scroll) {
           const left = scroll.getBoundingClientRect().left;
-          const stuck = [...strip.closest("tr").querySelectorAll("td.data-table__select, td.data-table__cell--pinned")]
+          const stuck = [
+            ...strip.closest("tr").querySelectorAll(
+              "td.data-table__select, td.data-table__expand, td.data-table__cell--pinned",
+            ),
+          ]
             .map((td) => td.getBoundingClientRect().right - left);
           const free = scroll.clientWidth - Math.max(0, ...stuck);
           const cover = free < MIN_STRIP;
@@ -281,7 +311,301 @@
       const key = (row.getAttribute("data-row-key") || "").replace(/[^a-zA-Z0-9_-]/g, "_");
       row.style.viewTransitionName = `${id}-${key}`;
     });
+    // A detail row gets a name of its own (never its row's: two elements
+    // with one name cancel the whole transition), so an open detail moves
+    // with its row when a sort re-orders them.
+    table.querySelectorAll("tr[data-detail-for]").forEach((row) => {
+      const key = (row.getAttribute("data-detail-for") || "").replace(/[^a-zA-Z0-9_-]/g, "_");
+      row.style.viewTransitionName = `${id}--detail-${key}`;
+    });
   }
+
+  /* ----------------------------------------------------------- detail rows */
+  /** table id → Map(row key → open?), as of the last toggle or swap. */
+  const detailMemory = new Map();
+  const detailFor = (toggle) => document.getElementById(toggle.getAttribute("aria-controls") || "");
+  const toggleFor = (detail) =>
+    detail.id ? document.querySelector(`[data-row-expand][aria-controls="${CSS.escape(detail.id)}"]`) : null;
+  const wrapOf = (detail) => detail.querySelector(":scope > td > .data-table__detail-wrap");
+  /** This table's own detail rows (not those of a table inside a detail). */
+  const detailsOf = (table) =>
+    [...table.querySelectorAll("tr[data-detail-for]")].filter((row) => row.closest(".data-table") === table);
+
+  function captureDetails(table) {
+    if (!table.id) return;
+    const rows = detailsOf(table);
+    if (!rows.length) return detailMemory.delete(table.id);
+    detailMemory.set(table.id, new Map(rows.map((row) => [row.getAttribute("data-detail-for"), isOpen(row)])));
+  }
+
+  /** Runs `done` when the element's animation is over, or at once when none plays. */
+  function afterAnimation(el, done) {
+    const cs = getComputedStyle(el);
+    if (cs.animationName === "none") return done();
+    let settled = false;
+    const finish = (event) => {
+      if ((event && event.target !== el) || settled) return;
+      settled = true;
+      el.removeEventListener("animationend", finish);
+      el.removeEventListener("animationcancel", finish);
+      clearTimeout(timer);
+      done();
+    };
+    el.addEventListener("animationend", finish);
+    el.addEventListener("animationcancel", finish);
+    const first = cs.animationDuration.split(",")[0].trim();
+    const ms = first.endsWith("ms") ? parseFloat(first) : parseFloat(first) * 1000;
+    const timer = setTimeout(finish, (ms || 0) + 80);
+  }
+
+  // A lazy detail: its placeholder is fetched once, the first time the row
+  // opens. A row the server rendered open carries `data-load`: the runtime
+  // fetches that one on mount, and it is left alone here. This script never
+  // sets `data-load` itself — right after a swap the runtime loads every
+  // [data-action][data-load] the new markup holds, and a row re-opened in
+  // that swap's `rapid:swapped` would be fetched twice. Without the runtime
+  // nothing can fetch it: the placeholder shows its link.
+  const requested = new WeakSet();
+  function loadDetail(detail) {
+    const slot = detail.querySelector(
+      ":scope > td > .data-table__detail-wrap > .data-table__detail-inner > .data-table__detail-body > [data-detail-load]",
+    );
+    if (!slot || slot.hasAttribute("data-load") || slot.hasAttribute("data-detail-inert") || requested.has(slot)) {
+      return;
+    }
+    const url = slot.getAttribute("data-action");
+    const rapid = globalThis.rapid;
+    if (!url || typeof rapid?.swap !== "function") {
+      slot.setAttribute("data-detail-inert", "");
+      return;
+    }
+    requested.add(slot);
+    Promise.resolve(rapid.swap(url, slot, { swap: "outer" })).catch(() => {});
+  }
+  // A failed request (`rapid:error` fires on the swap target): the link.
+  document.addEventListener("rapid:error", (event) => {
+    if (event.target.matches?.("[data-detail-load]")) event.target.setAttribute("data-detail-inert", "");
+  });
+
+  const isOpen = (detail) => {
+    const wrap = wrapOf(detail);
+    return detail.hasAttribute("data-open") && !(wrap && globalThis.uiMotion?.isExiting(wrap));
+  };
+
+  function setDetail(toggle, open, animate) {
+    const detail = detailFor(toggle);
+    if (!detail || isOpen(detail) === open) return false;
+    const wrap = wrapOf(detail);
+    const row = toggle.closest("tr");
+    toggle.setAttribute("aria-expanded", String(open));
+    if (open) {
+      if (wrap) {
+        globalThis.uiMotion?.cancelExit(wrap);
+        wrap.classList.toggle("is-opening", animate);
+      }
+      row?.classList.add("data-table__row--expanded");
+      detail.setAttribute("data-open", "");
+      if (wrap && animate) afterAnimation(wrap, () => wrap.classList.remove("is-opening"));
+      loadDetail(detail);
+      return true;
+    }
+    // Focus inside a detail that is going away moves to its toggle.
+    if (detail.contains(document.activeElement)) toggle.focus({ preventScroll: true });
+    const done = () => {
+      detail.removeAttribute("data-open");
+      row?.classList.remove("data-table__row--expanded");
+      wrap?.classList.remove("is-opening");
+    };
+    if (wrap && animate && globalThis.uiMotion) globalThis.uiMotion.exit(wrap, done);
+    else done();
+    return true;
+  }
+
+  document.addEventListener("click", (event) => {
+    const toggle = event.target.closest?.("[data-row-expand]");
+    if (!toggle) return;
+    const open = toggle.getAttribute("aria-expanded") !== "true";
+    if (!setDetail(toggle, open, true)) return;
+    const table = toggle.closest(".data-table");
+    if (table) captureDetails(table);
+    const row = toggle.closest("tr");
+    row?.dispatchEvent(
+      new CustomEvent("data-table:expand", {
+        bubbles: true,
+        detail: { key: row.getAttribute("data-row-key"), expanded: open },
+      }),
+    );
+  });
+
+  // After a sort or page swap: the rows the person had open (or shut) are
+  // put back as they were, without the animation.
+  function restoreDetails(table) {
+    const memory = table.id && detailMemory.get(table.id);
+    if (!memory) return;
+    detailsOf(table).forEach((detail) => {
+      const open = memory.get(detail.getAttribute("data-detail-for"));
+      const toggle = toggleFor(detail);
+      if (toggle && typeof open === "boolean") setDetail(toggle, open, false);
+    });
+  }
+
+  /* The detail's wrap sticks to the scroll box's start; while the table is
+     wider than the box, it is told how wide the box is (CSSOM), so a detail
+     stays whole in view instead of stretching across every column. */
+  function fitDetails(box) {
+    if (box.scrollWidth > box.clientWidth + 1) {
+      box.style.setProperty("--data-table-view-width", `${box.clientWidth}px`);
+    } else box.style.removeProperty("--data-table-view-width");
+  }
+  const DETAIL_BOX = ".data-table--expandable .data-table__scroll";
+  const detailWatched = new WeakSet();
+  const detailObserver = "ResizeObserver" in window
+    ? new ResizeObserver((entries) =>
+      entries.forEach((entry) => {
+        const box = entry.target.closest(DETAIL_BOX);
+        if (box) fitDetails(box);
+      })
+    )
+    : null;
+  function watchDetails() {
+    document.querySelectorAll(DETAIL_BOX).forEach((box) => {
+      fitDetails(box);
+      if (!detailObserver || detailWatched.has(box)) return;
+      detailWatched.add(box);
+      detailObserver.observe(box);
+      const grid = box.querySelector("table");
+      if (grid) detailObserver.observe(grid);
+    });
+  }
+
+  /* ------------------------------------------------------ column visibility */
+  const columnsKey = (id) => `ui-data-table-columns:${id}`;
+  function readColumns(id) {
+    try {
+      const stored = JSON.parse(localStorage.getItem(columnsKey(id)) || "null");
+      return stored && typeof stored === "object" ? stored : null;
+    } catch {
+      return null; // storage is off, or what it held was not ours
+    }
+  }
+  function writeColumns(id, state) {
+    try {
+      localStorage.setItem(columnsKey(id), JSON.stringify(state));
+    } catch { /* private mode, storage full: the choice lasts for this page */ }
+  }
+  // The menu sits in its table's toolbar.
+  const tableOf = (form) => form.closest(".data-table");
+  const boxesOf = (form) => [...form.querySelectorAll("[data-col-toggle]")];
+  const stateOf = (form) =>
+    Object.fromEntries(boxesOf(form).map((box) => [box.getAttribute("data-col-toggle"), box.checked]));
+
+  /** Cells that span the table (a group heading, a detail) follow the visible column count. */
+  function fixSpans(grid) {
+    const head = grid.tHead?.rows[0];
+    if (!head) return;
+    const count = Math.max(1, [...head.cells].filter((cell) => !cell.hidden).length);
+    for (const body of grid.tBodies) {
+      for (const row of body.rows) {
+        const cell = row.cells[0];
+        if (row.cells.length === 1 && cell.hasAttribute("colspan")) cell.colSpan = count;
+      }
+    }
+  }
+
+  /** Shows and hides the cells of every column the form lists, by its ticks. Only this table's own rows. */
+  function applyColumns(table, form) {
+    const grid = table.querySelector(".data-table__table");
+    if (!grid) return;
+    const state = stateOf(form);
+    for (const section of [grid.tHead, ...grid.tBodies]) {
+      for (const row of section?.rows ?? []) {
+        for (const cell of row.cells) {
+          const key = cell.getAttribute("data-col");
+          if (key !== null && key in state) cell.hidden = !state[key];
+        }
+      }
+    }
+    fixSpans(grid);
+    // The widths the sticky cells and the detail wrap were fitted to moved.
+    const box = grid.closest(".data-table__scroll");
+    if (box?.matches(PIN_BOX)) fitPinned(box);
+    if (box?.matches(DETAIL_BOX)) fitDetails(box);
+  }
+
+  function initColumns() {
+    document.querySelectorAll("form[data-table-columns]").forEach((form) => {
+      const table = tableOf(form);
+      if (!table) return;
+      // A choice the request carried is the newest one: it is kept. With
+      // none, what the browser stored goes over the server's defaults.
+      if (form.hasAttribute("data-columns-chosen")) {
+        if (table.id) writeColumns(table.id, stateOf(form));
+      } else {
+        const stored = table.id ? readColumns(table.id) : null;
+        if (stored) {
+          boxesOf(form).forEach((box) => {
+            const value = stored[box.getAttribute("data-col-toggle")];
+            if (typeof value === "boolean") box.checked = value;
+          });
+        }
+      }
+      applyColumns(table, form);
+    });
+  }
+
+  document.addEventListener("change", (event) => {
+    const box = event.target;
+    if (!box.matches?.("[data-col-toggle]")) return;
+    const form = box.closest("form[data-table-columns]");
+    const table = form && tableOf(form);
+    if (!table) return;
+    applyColumns(table, form);
+    const state = stateOf(form);
+    if (table.id) writeColumns(table.id, state);
+    const keys = Object.keys(state);
+    table.dispatchEvent(
+      new CustomEvent("data-table:columns", {
+        bubbles: true,
+        detail: { hidden: keys.filter((key) => !state[key]), visible: keys.filter((key) => state[key]) },
+      }),
+    );
+  });
+
+  // The form is the no-script path; here every tick has already applied.
+  document.addEventListener("submit", (event) => {
+    if (event.target.matches?.("form[data-table-columns]")) event.preventDefault();
+  });
+
+  /* ------------------------------------------- column filters, server mode */
+  function submitForm(form) {
+    if (typeof form.requestSubmit === "function") form.requestSubmit();
+    else form.submit();
+  }
+  const filterForm = (control) => (control.hasAttribute("form") ? control.form : null);
+
+  // A pick submits, like form[data-autosubmit] — which cannot do it here:
+  // autosubmit.js looks for the form around a control, and these controls
+  // sit in the header row, outside the form they belong to.
+  document.addEventListener("change", (event) => {
+    const control = event.target;
+    if (!control.matches?.("select[data-col-filter]")) return;
+    const form = filterForm(control);
+    if (form) submitForm(form);
+  });
+
+  // Enter submits. Not left to the browser: the form's default button is
+  // not rendered while the script runs, and WebKit clicks a default button
+  // only when it is; with two text filters nothing would happen there.
+  // (Chrome submits either way; this takes its place, so nothing is sent twice.)
+  document.addEventListener("keydown", (event) => {
+    if (event.key !== "Enter" || event.defaultPrevented || event.isComposing) return;
+    const control = event.target;
+    if (!control.matches?.("input[data-col-filter]")) return;
+    const form = filterForm(control);
+    if (!form) return;
+    event.preventDefault();
+    submitForm(form);
+  });
 
   /* pinEnd: the scroll box is a tab stop only while there is something to
      scroll, and focus scrolling keeps clear of the pinned cell's width.
@@ -318,12 +642,19 @@
   }
 
   function initAll(keepSelection) {
+    // Columns first: hiding one changes the widths everything below fits to.
+    initColumns();
     watchPinned();
+    watchDetails();
     document.querySelectorAll(".data-table").forEach(nameRows);
     document.querySelectorAll(".data-table").forEach((table) => {
-      if (keepSelection) restore(table);
+      if (keepSelection) {
+        restore(table);
+        restoreDetails(table);
+      }
       refresh(table);
       remember(table);
+      captureDetails(table);
     });
   }
 

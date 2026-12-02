@@ -56,6 +56,10 @@ import {
   type InvoiceEdits,
   invoicesTable,
   matches,
+  orderDetail,
+  orders,
+  type OrdersState,
+  ordersTable,
   periodPicker,
   type PeriodState,
   type ProjectsState,
@@ -161,16 +165,31 @@ const Static = (name: string, body: Html) => template<Record<never, never>>(() =
  * navigation renders the whole page. That is what makes `data-push`
  * safe — a reload or deep link of a pushed URL renders the full page in
  * the right state. Regions on one page use distinct query keys
- * (`psort/pdir/page` → projects, `sort/dir` → invoices) and build their
- * links from a fixed base, so one region's state never leaks into
- * another's URLs. */
+ * (`psort/pdir/page` → projects, `sort/dir` → invoices, `o…` → orders)
+ * and build their links from a fixed base, so one region's state never
+ * leaks into another's URLs. */
 type GroupData = {
   group: CatalogueGroup;
   projects: ProjectsState;
   invoices: { key: string; dir: Dir };
   invoiceEdits: InvoiceEdits;
+  orders: OrdersState;
   period: PeriodState;
-  fragment: "projects" | "invoices" | "period" | false;
+  fragment: "projects" | "invoices" | "orders" | "period" | false;
+};
+/** The orders table's state as its query string — what its sort links carry besides the sort. */
+const ordersQuery = (state: OrdersState, sort?: { key: string; dir: Dir }): string => {
+  const q = new URLSearchParams();
+  const by = sort ?? state.sort;
+  if (by) {
+    q.set("osort", by.key);
+    q.set("odir", by.dir);
+  }
+  q.set("ocustomer", state.customer ?? "");
+  q.set("ostatus", state.status ?? "");
+  for (const col of state.cols ?? []) q.append("ocols", col);
+  for (const id of state.open ?? []) q.append("oopen", id);
+  return q.toString();
 };
 const appRoutes = (period: PeriodState): DemoRoutes => {
   const range = `&start=${period.start ?? ""}&end=${period.end ?? ""}`;
@@ -182,6 +201,11 @@ const appRoutes = (period: PeriodState): DemoRoutes => {
     projectsPage: (p) => `/components/data?page=${p}`,
     invoiceSort: (key, d) => `/components/data?sort=${key}&dir=${d}`,
     invoiceBulk: (sort) => `/components/data/invoices?sort=${sort.key}&dir=${sort.dir}`,
+    // The orders region is the page route too: the filter form and the
+    // Columns form GET it, the sort links carry the filters along.
+    ordersFilter: "/components/data",
+    ordersSort: (key, d, state) => `/components/data?${ordersQuery(state, { key, dir: d })}`,
+    orderDetail: (id) => `/fragments/order?id=${encodeURIComponent(id)}`,
     preview: "/fragments/preview",
     upload: "/fragments/upload",
     removeUpload: (name) => `/fragments/stored?remove=${encodeURIComponent(name)}`,
@@ -197,6 +221,7 @@ const GroupPage = template<GroupData>((data) => {
   const routes = appRoutes(data.period);
   if (data.fragment === "projects") return projectsTable(routes, data.projects);
   if (data.fragment === "invoices") return invoicesTable(routes, data.invoices, data.invoiceEdits);
+  if (data.fragment === "orders") return ordersTable(routes, data.orders);
   if (data.fragment === "period") return DatePicker(periodPicker(routes, data.period));
   const group = catalogueGroups.find((g) => g.id === data.group)!;
   const entries = catalogue(routes, {
@@ -204,6 +229,7 @@ const GroupPage = template<GroupData>((data) => {
     invoices: data.invoices,
     invoiceEdits: data.invoiceEdits,
     period: data.period,
+    orders: data.orders,
   })
     .filter((e) => e.group === data.group);
   return html`${PageHeader({ title: group.title, subtitle: group.blurb })}${catalogueHtml(entries)}`;
@@ -265,13 +291,28 @@ function groupData(group: CatalogueGroup, url: string, isSwap: boolean, invoiceE
     period.year = 2026;
     period.month = 8;
   }
+  // The orders table: its filter form sends `ocustomer` / `ostatus` (empty
+  // when unset), its sort links add `osort` / `odir`, its Columns form
+  // `ocols` (one per visible column, plus the empty entry that marks a
+  // choice), and `oopen` names the details a no-script visitor opened.
+  const orders: OrdersState = {
+    sort: q.has("osort") ? { key: q.get("osort")!, dir: dir(q.get("odir")) } : undefined,
+    customer: q.get("ocustomer") || undefined,
+    status: q.get("ostatus") || undefined,
+    cols: q.has("ocols") ? q.getAll("ocols") : undefined,
+    open: q.getAll("oopen"),
+    load: q.getAll("oload"),
+  };
   let fragment: GroupData["fragment"] = false;
   if (isSwap) {
     if (q.has("month") || q.has("day") || q.has("preset")) fragment = "period";
     else if (q.has("psort") || q.has("page")) fragment = "projects";
     else if (q.has("sort")) fragment = "invoices";
+    else if (["osort", "ocustomer", "ostatus", "ocols", "oopen", "oload"].some((key) => q.has(key))) {
+      fragment = "orders";
+    }
   }
-  return { group, projects, invoices, invoiceEdits, period, fragment };
+  return { group, projects, invoices, invoiceEdits, orders, period, fragment };
 }
 
 /* Forms — the union rAPId's formState() produces, rendered straight. */
@@ -617,6 +658,11 @@ const PreviewFragment = template<{ text: string }>(
   "PreviewFragment",
 );
 
+const OrderFragment = template<{ id: string }>((d) => {
+  const order = orders.find((o) => o.id === d.id);
+  return order ? orderDetail(order) : html`<p class="text-muted">No such order.</p>`;
+}, "OrderFragment");
+
 const ReviewersFragment = template<{ q: string }>(
   (d) =>
     ComboboxList({
@@ -795,6 +841,14 @@ export async function createApp(options: AppOptions = {}): Promise<Application> 
     throw new Error("The example route threw on purpose.");
   });
 
+  // An order's detail (DataTable.rowDetailAction): the fragment the runtime
+  // swaps into the detail row the first time it opens. A plain GET is the
+  // row's no-script link: back to the page with that detail rendered open.
+  app.get("/fragments/order", { template: { render: OrderFragment, prefer: "html" as const } }, (ctx) => {
+    const id = new URL(ctx.url).searchParams.get("id") ?? "";
+    const content = { id };
+    return ctx.isSwap ? { content } : { content, redirect: `/components/data?oopen=${encodeURIComponent(id)}#orders` };
+  });
   app.get("/fragments/stats", { template: StatsFragment }, () => ({ content: {} }));
   app.get("/fragments/toast", { template: ToastFragment }, () => ({ content: { n: ++toasts } }));
   app.get("/fragments/profile", { template: ProfileFragment }, () => ({ content: {} }));

@@ -151,10 +151,10 @@ const splitUsage: Record<string, UsageExample[]>[] = [
   diffUsage,
 ];
 
-type Invoice = { id: string; client: string; total: string };
+type Invoice = { id: string; client: string; status: string; total: string };
 const invoices: Invoice[] = [
-  { id: "INV-2048", client: "Northwind Traders", total: "$12,400.00" },
-  { id: "INV-2047", client: "Contoso Ltd", total: "$3,120.00" },
+  { id: "INV-2048", client: "Northwind Traders", status: "Paid", total: "$12,400.00" },
+  { id: "INV-2047", client: "Contoso Ltd", status: "Open", total: "$3,120.00" },
 ];
 
 const ownUsage: Record<string, UsageExample[]> = {
@@ -589,6 +589,91 @@ const ownUsage: Record<string, UsageExample[]> = {
                 { label: "Delete", post: `/invoices/${r.id}/delete`, danger: true, confirm: `Delete ${r.id}?` },
               ],
             }),
+        }),
+    },
+    {
+      title: "A detail under each row, fetched when it opens",
+      note:
+        "`rowDetailAction` is the URL of the row's detail fragment: the runtime swaps it in the first time the chevron opens the row. `rowDetail` instead renders the detail with the table. `rowLabel` names the row in the toggle's accessible name.",
+      render: () =>
+        DataTable<Invoice>({
+          id: "invoices",
+          columns: [{ key: "id", label: "Invoice", mono: true }, { key: "client", label: "Client" }, {
+            key: "total",
+            label: "Total",
+            numeric: true,
+          }],
+          rows: invoices,
+          rowKey: (r) => r.id,
+          rowLabel: (r) => `${r.id}, ${r.client}`,
+          rowDetailAction: (r) => `/invoices/${r.id}/lines`,
+        }),
+    },
+    {
+      title: "Filters under the headings and a Columns menu, both the server's",
+      note:
+        "With `filterAction` the filters are fields of one GET form (`<id>-filters`) that swaps the table and pushes the URL; Enter in a text filter and a pick in a select submit it. `filterFields` and `columnToggle.fields` carry the rest of the state. `columnToggle.visible` is what the request sent for the Columns form (a page without the script); with the script a tick hides the column at once and is remembered.",
+      render: () => {
+        // What the route read from the URL: ?q=north&status=Open&sort=id&dir=desc&cols=&cols=client&cols=status
+        const query = { q: "north", status: "Open", sort: "id", dir: "desc", cols: ["", "client", "status"] };
+        return DataTable<Invoice>({
+          id: "invoices",
+          title: "Invoices",
+          sort: { key: "id", dir: "desc" },
+          buildSortHref: (key, dir) => `/invoices?sort=${key}&dir=${dir}&q=${query.q}&status=${query.status}`,
+          filterAction: "/invoices",
+          filterFields: { sort: query.sort, dir: query.dir, cols: query.cols },
+          columnToggle: {
+            action: "/invoices",
+            visible: query.cols,
+            fields: { sort: query.sort, dir: query.dir, q: query.q, status: query.status },
+          },
+          columns: [
+            { key: "id", label: "Invoice", mono: true, sortable: true },
+            {
+              key: "client",
+              label: "Client",
+              sortable: true,
+              filter: { type: "text", name: "q", value: query.q, placeholder: "Any client" },
+            },
+            {
+              key: "status",
+              label: "Status",
+              filter: {
+                type: "select",
+                value: query.status,
+                options: [{ value: "Open" }, { value: "Paid" }, { value: "Overdue" }],
+              },
+            },
+            { key: "total", label: "Total", numeric: true },
+          ],
+          rows: invoices,
+          rowKey: (r) => r.id,
+        });
+      },
+    },
+    {
+      title: "The same filters with no server",
+      note:
+        "Without `filterAction` the table filters its rendered rows in the browser: a text filter matches anywhere in its column, a select value as whole words (`Paid` never keeps `Unpaid`). They combine with each other and with a `[data-table-search]` box in the toolbar.",
+      render: () =>
+        DataTable<Invoice>({
+          id: "invoices",
+          columnToggle: true,
+          columns: [
+            { key: "id", label: "Invoice", mono: true },
+            { key: "client", label: "Client", filter: { type: "text", placeholder: "Any client" } },
+            {
+              key: "status",
+              label: "Status",
+              filter: { type: "select", options: [{ value: "Open" }, { value: "Paid" }] },
+            },
+            { key: "total", label: "Total", numeric: true, hidden: true },
+          ],
+          rows: invoices,
+          rowKey: (r) => r.id,
+          rowDetail: (r) => html`<p>${r.client} owes ${r.total}.</p>`,
+          toolbar: Input({ type: "search", size: "sm", placeholder: "Search", attrs: { "data-table-search": "" } }),
         }),
     },
     {

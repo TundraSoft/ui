@@ -8,6 +8,14 @@
   --data-table-header-height: 34px;
   --data-table-select-width: 48px;
   --data-table-strip-fade: 2rem;
+  /* Detail rows, the Columns menu and the filter row (all opt-in). */
+  --data-table-toggle-size: var(--space-5);
+  --data-table-expand-width: calc(var(--space-4) + var(--data-table-toggle-size));
+  --data-table-detail-ground: var(--color-surface-sunken, var(--color-surface-alt));
+  --data-table-filter-min-width: calc(var(--space-16) + var(--space-4));
+  --data-table-layer-cell: 2;
+  --data-table-layer-head: 3;
+  --data-table-layer-head-stuck: 4;
   display: flex;
   flex-direction: column;
   border: var(--border-width) solid var(--color-border);
@@ -230,7 +238,10 @@
   background: var(--color-surface);
 }
 
-.data-table__table tbody tr:hover td {
+/* Not a detail row: its one cell keeps its own ground, and whatever it
+   holds (a nested table) is not this table's row. :where() keeps the
+   selector's weight what it always was. */
+.data-table__table tbody tr:where(:not(.data-table__detail)):hover td {
   background: var(--color-surface-alt);
 }
 
@@ -261,6 +272,13 @@ th.data-table__select {
 }
 
 .data-table__select + .data-table__cell--pinned {
+  inset-inline-start: var(--data-table-select-width);
+}
+
+/* The same offset when a column the Columns menu hid sits between the two:
+   a hidden cell is still a sibling. (The detail toggle between them adds
+   its own width, further down.) */
+.data-table__select ~ [data-col][hidden] ~ .data-table__cell--pinned {
   inset-inline-start: var(--data-table-select-width);
 }
 
@@ -860,4 +878,534 @@ th[aria-sort] .data-table__sort {
   height: var(--border-width);
   margin-block: var(--space-1);
   background: var(--color-border-subtle, var(--color-border));
+}
+
+/* ------------------------------------------------- expandable detail rows
+   DataTable({ rowDetail | rowDetailAction }). A leading cell holds the
+   toggle, sticky like the selection cell and right after it; the detail
+   is a row of its own under the row, one cell wide. */
+/* Named through the table, to outweigh the cells' own inline padding. */
+.data-table__table .data-table__expand {
+  position: sticky;
+  inset-inline-start: 0;
+  box-sizing: border-box;
+  width: var(--data-table-expand-width);
+  min-width: var(--data-table-expand-width);
+  padding-inline: var(--space-4) 0;
+}
+
+.data-table__table td.data-table__expand {
+  z-index: var(--data-table-layer-cell);
+  background: var(--color-surface);
+}
+
+/* Under the bulk bar, which covers the header band, like a pinned heading. */
+.data-table__table th.data-table__expand {
+  z-index: var(--data-table-layer-head-stuck);
+}
+
+/* After the selection cell, which ends in room of its own, the toggle's
+   cell is the toggle and nothing more. */
+.data-table__table .data-table__select + .data-table__expand {
+  inset-inline-start: var(--data-table-select-width);
+  width: var(--data-table-toggle-size);
+  min-width: var(--data-table-toggle-size);
+  padding-inline-start: 0;
+}
+
+.data-table__expand ~ .data-table__cell--pinned {
+  inset-inline-start: var(--data-table-expand-width);
+}
+
+.data-table__select + .data-table__expand ~ .data-table__cell--pinned {
+  inset-inline-start: calc(var(--data-table-select-width) + var(--data-table-toggle-size));
+}
+
+/* No `display` here: the toggle is js-only, and base.css shows it. */
+.data-table__expand-toggle {
+  align-items: center;
+  justify-content: center;
+  width: var(--data-table-toggle-size);
+  height: var(--data-table-toggle-size);
+  padding: 0;
+  border: none;
+  border-radius: var(--radius-sm);
+  background: none;
+  color: var(--color-text-muted);
+  cursor: pointer;
+}
+
+.data-table__expand-toggle:hover:where(:not(:disabled, [aria-disabled="true"])) {
+  background: var(--color-surface-sunken, var(--color-surface-alt));
+  color: var(--color-text);
+}
+
+.data-table__expand-toggle:focus-visible {
+  outline: var(--ring-width) solid var(--ring-color);
+  outline-offset: var(--ring-offset);
+}
+
+/* The chevron points along the reading direction and turns down when open. */
+.data-table__expand-toggle svg {
+  transition: rotate var(--transition-fast);
+}
+
+.data-table__expand-toggle[aria-expanded="true"] svg {
+  rotate: 90deg;
+}
+
+[dir="rtl"] .data-table__expand-toggle svg {
+  scale: -1 1;
+}
+
+[dir="rtl"] .data-table__expand-toggle[aria-expanded="true"] svg {
+  rotate: -90deg;
+}
+
+@media (forced-colors: active) {
+  .data-table__expand-toggle {
+    color: ButtonText;
+  }
+}
+
+/* Shut unless data-open: the script sets it, and the server for a row it
+   renders open. With scripting off every detail shows (and the toggle, a
+   js-only control, is not there). Keyed off the scripting media feature,
+   not the .js class: that class arrives with the deferred bundle, and a
+   rule waiting for it would flash every detail open on each load. A row
+   filter.js hid carries `hidden`, which beats both. */
+.data-table__detail:not([data-open]) {
+  display: none;
+}
+
+@media (scripting: none) {
+  .data-table__detail:not([data-open]) {
+    display: table-row;
+  }
+}
+
+.data-table__table .data-table__detail > td {
+  height: auto;
+  padding: 0;
+  white-space: normal;
+  background: var(--data-table-detail-ground);
+}
+
+/* A selected row's detail takes the selected ground. */
+.data-table__table .data-table__row--selected + .data-table__detail > td {
+  background: var(--color-surface-sunken, var(--color-surface-alt));
+  @supports (color: color-mix(in oklab, red, blue)) {
+    background: color-mix(in oklab, var(--color-accent, var(--color-primary)) 5%, var(--color-surface));
+  }
+}
+
+/* The wrap is a one-row grid whose row goes 0fr → 1fr: a height animation
+   with no measuring. It sticks at the scroll box's start and is as wide as
+   the box (data-table.js writes --data-table-view-width while the table is
+   wider than it), so the detail of a wide table stays in view while the
+   columns scroll. The body carries the padding, so a shut row is truly
+   zero. */
+.data-table__detail-wrap {
+  position: sticky;
+  inset-inline-start: 0;
+  display: grid;
+  grid-template-rows: 1fr;
+  box-sizing: border-box;
+  width: var(--data-table-view-width, auto);
+  max-width: 100%;
+}
+
+.data-table__detail-inner {
+  min-width: 0;
+  min-height: 0;
+  overflow: hidden;
+}
+
+/* Fully open, the content may overflow (a dropdown inside it). */
+.data-table__detail-wrap:not(.is-opening, .is-closing) > .data-table__detail-inner {
+  overflow: visible;
+}
+
+.data-table__detail-body {
+  padding: var(--space-3) var(--space-4);
+}
+
+@keyframes data-table-detail-in {
+  from {
+    grid-template-rows: 0fr;
+  }
+
+  to {
+    grid-template-rows: 1fr;
+  }
+}
+
+@keyframes data-table-detail-out {
+  from {
+    grid-template-rows: 1fr;
+  }
+
+  to {
+    grid-template-rows: 0fr;
+  }
+}
+
+.data-table__detail-wrap.is-opening {
+  animation: data-table-detail-in var(--duration-enter) var(--ease-out);
+}
+
+.data-table__detail-wrap.is-closing {
+  animation: data-table-detail-out var(--duration-exit) var(--ease-in) forwards;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .data-table__detail-wrap.is-opening,
+  .data-table__detail-wrap.is-closing {
+    animation: none;
+  }
+}
+
+/* A lazy detail's placeholder: a skeleton until the fragment lands, a
+   link where nothing can fetch it (no script; no runtime or a failed
+   request, which data-table.js marks data-detail-inert). */
+.data-table__detail-skeleton {
+  display: grid;
+  gap: var(--space-2);
+}
+
+.data-table__detail-link {
+  display: none;
+  border-radius: var(--radius-sm);
+  color: var(--color-accent, var(--color-primary));
+  text-decoration: underline;
+}
+
+.data-table__detail-link:hover {
+  color: var(--color-accent-strong, var(--color-primary-strong));
+}
+
+.data-table__detail-link:focus-visible {
+  outline: var(--ring-width) solid var(--ring-color);
+  outline-offset: var(--ring-offset);
+}
+
+[data-detail-inert] > .data-table__detail-skeleton {
+  display: none;
+}
+
+[data-detail-inert] > .data-table__detail-link {
+  display: inline;
+}
+
+@media (scripting: none) {
+  .data-table__detail-skeleton {
+    display: none;
+  }
+
+  .data-table__detail-link {
+    display: inline;
+  }
+}
+
+@media screen and (max-width: 767px) {
+  /* Cards: the toggle sits at the card's top end, before the actions. */
+  .data-table--cards.data-table--expandable .data-table__row {
+    grid-template-columns: auto minmax(0, 1fr) auto auto;
+  }
+
+  /* Weightier than the "first column titles the card" rules, which would
+     otherwise take the toggle's cell for the title. */
+  .data-table--cards .data-table__table .data-table__row > td.data-table__expand {
+    position: static;
+    display: block;
+    grid-area: 1 / 3;
+    width: auto;
+    min-width: 0;
+    padding: 0;
+    background: transparent;
+  }
+
+  .data-table--cards .data-table__table .data-table__row > td.data-table__expand::before {
+    content: none;
+  }
+
+  /* The title is then the cell after the toggle. */
+  .data-table--cards .data-table__row > td.data-table__expand + td {
+    display: block;
+    grid-area: 1 / 2;
+    font-size: var(--font-size-base);
+    font-weight: var(--font-weight-semibold);
+    color: var(--color-text);
+    border-inline-end: none;
+  }
+
+  .data-table--cards .data-table__row > td.data-table__expand + td::before {
+    content: none;
+  }
+
+  .data-table--cards.data-table--expandable .data-table__table td.data-table__actions {
+    grid-area: 1 / 4;
+  }
+
+  /* The detail hangs under its card: same frame, no gap, square joint. */
+  .data-table--cards .data-table__detail {
+    display: block;
+  }
+
+  .data-table--cards .data-table__detail:not([data-open]) {
+    display: none;
+  }
+
+  .data-table--cards .data-table__table td.data-table__detail-cell {
+    display: block;
+    border: var(--border-width) solid var(--color-border);
+    border-block-start: none;
+    border-end-start-radius: var(--radius-md);
+    border-end-end-radius: var(--radius-md);
+  }
+
+  .data-table--cards .data-table__table td.data-table__detail-cell::before {
+    content: none;
+  }
+
+  .data-table--cards .data-table__row--expanded {
+    border-end-start-radius: 0;
+    border-end-end-radius: 0;
+  }
+
+  /* A detail row sits between two cards even while it is shut, so the
+     card-to-card gap above no longer matches. */
+  .data-table--cards .data-table__detail + .data-table__row,
+  .data-table--cards .data-table__detail + .data-table__group {
+    margin-block-start: var(--space-3);
+  }
+}
+
+@media (scripting: none) and (max-width: 767px) {
+  .data-table--cards .data-table__detail:not([data-open]) {
+    display: block;
+  }
+
+  /* Every detail shows, so every card with one has a square joint. In a
+     rule of its own: without :has() the corners just stay round. */
+  .data-table--cards .data-table__row:has(+ .data-table__detail) {
+    border-end-start-radius: 0;
+    border-end-end-radius: 0;
+  }
+}
+
+/* ---------------------------------------------------------- columns menu
+   DataTable({ columnToggle }): a Dropdown at the toolbar's end holding a
+   small GET form of checkboxes. With the script a tick applies at once and
+   the Apply button never shows; with scripting off the panel sits open in
+   the toolbar (reset.css lets [data-noscript-open] past [hidden]) and
+   Apply sends the choice to the server. */
+.data-table__columns {
+  margin-inline-start: auto;
+}
+
+.data-table__columns-list {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.data-table__columns-list .choice {
+  display: flex;
+  padding: var(--space-1) var(--space-2);
+  border-radius: var(--radius-sm);
+  white-space: nowrap;
+}
+
+.data-table__columns-list .choice:hover {
+  background: var(--color-surface-alt);
+}
+
+.data-table__columns-list .choice__label {
+  font-size: var(--font-size-sm);
+}
+
+.data-table__columns-apply {
+  display: none;
+}
+
+@media (scripting: none) {
+  .data-table__columns {
+    flex: 1 1 100%;
+  }
+
+  .data-table__columns > .dropdown__trigger {
+    display: none;
+  }
+
+  .data-table__columns > .dropdown__panel {
+    position: static;
+    width: auto;
+    min-width: 0;
+    max-width: none;
+    max-height: none;
+    margin: 0;
+    padding: 0;
+    border: none;
+    border-radius: 0;
+    background: none;
+    box-shadow: none;
+    translate: none;
+    animation: none;
+  }
+
+  .data-table__columns-form {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--space-2) var(--space-3);
+  }
+
+  .data-table__columns-list {
+    flex-direction: row;
+    flex-wrap: wrap;
+    gap: var(--space-1) var(--space-2);
+  }
+
+  .data-table__columns-apply {
+    display: inline-flex;
+  }
+}
+
+/* ------------------------------------------------------------ filter row
+   DataTableColumn.filter: a second header row, sticky under the first,
+   one cell per column. Its cells are <td>s (they head nothing), so they
+   take the sticky header's place and ground here. */
+.data-table--filters thead > tr:first-child > th {
+  border-block-end-color: transparent;
+}
+
+/* Filters that work on the rendered rows are a script's (filter.js): with
+   scripting off they would be controls that do nothing, so the row is not
+   shown. Server filters stay: their form submits without a script. */
+@media (scripting: none) {
+  /* The second selector outweighs the card layout's own rule for the row. */
+  .data-table__filters--client,
+  .data-table--cards.data-table--filters .data-table__filters.data-table__filters--client {
+    display: none;
+  }
+
+  /* The heading row gets its bottom line back. In a rule of its own: without
+     :has() the line is just missing. */
+  .data-table--filters thead:has(.data-table__filters--client) > tr:first-child > th {
+    border-block-end-color: var(--color-border);
+  }
+}
+
+.data-table__table .data-table__filters > td {
+  position: sticky;
+  inset-block-start: var(--data-table-header-height);
+  z-index: var(--data-table-layer-head);
+  height: auto;
+  padding: var(--space-1) var(--space-2) var(--space-2);
+  background: var(--color-surface-alt);
+  border-block-end: var(--border-width) solid var(--color-border);
+}
+
+/* Sticky both ways: above the cells that only stick to the top. */
+.data-table__table .data-table__filters > td.data-table__select,
+.data-table__table .data-table__filters > td.data-table__expand,
+.data-table__table .data-table__filters > td.data-table__cell--pinned {
+  z-index: var(--data-table-layer-head-stuck);
+}
+
+/* A filter never makes its column narrower than a usable control. */
+.data-table__filter {
+  min-width: var(--data-table-filter-min-width);
+}
+
+.data-table__filter .select {
+  --select-min-width: var(--data-table-filter-min-width);
+}
+
+@media screen and (min-width: 768px) {
+  .data-table--pin-end .data-table__filters > td:last-child {
+    inset-inline-end: 0;
+    z-index: var(--data-table-layer-head-stuck);
+  }
+
+  .data-table--pin-end .data-table__scroll:not([data-pin-fits]) .data-table__filters > td:last-child {
+    border-inline-start: var(--border-width) solid var(--color-border-strong);
+  }
+}
+
+/* Server mode (filterAction): the form the filters join by their `form`
+   attribute holds hidden fields and the Apply button. The button is the
+   form's default one, so Enter in a filter submits; it only shows with
+   scripting off, where a select has no other way to submit. */
+.data-table__filter-form {
+  display: none;
+}
+
+@media (scripting: none) {
+  .data-table__filter-form {
+    position: sticky;
+    inset-inline-start: 0;
+    display: flex;
+    justify-content: flex-end;
+    gap: var(--space-2);
+    padding: var(--space-2) var(--space-4);
+    border-block-end: var(--border-width) solid var(--color-border-subtle);
+  }
+}
+
+/* Cards: the header is hidden from sight below 768px, but the filters
+   must stay usable, so here only the heading row is hidden and the filter
+   row lays its controls out above the cards. */
+@media screen and (max-width: 767px) {
+  .data-table--cards.data-table--filters .data-table__table thead {
+    position: static;
+    display: block;
+    width: auto;
+    height: auto;
+    margin: 0;
+    overflow: visible;
+    clip: auto;
+    white-space: normal;
+  }
+
+  .data-table--cards.data-table--filters .data-table__table thead > tr:first-child {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    padding: 0;
+    margin: -1px;
+    overflow: hidden;
+    clip: rect(0, 0, 0, 0);
+    white-space: nowrap;
+    border: 0;
+  }
+
+  .data-table--cards.data-table--filters .data-table__filters {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--space-2);
+    margin-block-end: var(--space-3);
+  }
+
+  .data-table--cards.data-table--filters .data-table__table .data-table__filters > td {
+    position: static;
+    display: block;
+    flex: 1 1 var(--data-table-filter-min-width);
+    padding: 0;
+    border: none;
+    background: transparent;
+  }
+
+  .data-table--cards.data-table--filters .data-table__table .data-table__filters > td::before {
+    content: none;
+  }
+
+  /* The spacer cells (selection, toggle, actions, a column with no filter). */
+  .data-table--cards.data-table--filters .data-table__table .data-table__filters > td:empty {
+    display: none;
+  }
 }
