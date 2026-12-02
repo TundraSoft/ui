@@ -1337,7 +1337,10 @@ units (`100cqi` on the wrap, the box an inline-size container) were tried first 
 the wrap to 0 in the first frame after the restore. `detailWidthAfterShrink()` in `test-catalogue.ts` shrinks the page
 to 1×1, restores it, and reads the open details in the first animation frame, before any observer has run; it fails with
 the guard removed. **Any script that writes a measured size through the CSSOM has the same exposure**: a 1×1 measurement
-during a capture, or while a container collapses, must not be written.
+during a capture, or while a container collapses, must not be written. The same moment later failed release PR #119 on
+`components/chat.html` at 375 (`.chat` is capped at `80vh`, which is 0 at that instant — nothing a component can guard),
+so the visual suite now takes up to three more screenshots of a drifting page before it reloads it; a capture fault
+injected once is absorbed, the same fault on every capture still fails.
 
 ## Layouts (`layouts/`, 2026-09-15)
 
@@ -1903,13 +1906,15 @@ agents built the batch in parallel against the same hard rules; what changed and
   `examples/tests/visual-baseline.json`, keyed by `navigator.platform` so a macOS run never compares with a Linux
   baseline (no baseline for the platform = pass with a note). A cell is one hex digit of grey (16 levels), changed when
   it moved ≥ 2 levels — not an above-the-mean bit: a mostly white page sits at its mean everywhere and a hairline would
-  flip half the bits. Fails above 5% changed cells (`VISUAL_TOLERANCE`) or on a row-count change, **after one fresh
-  re-render of that page** (a first capture once landed with every inline command list collapsed, identically never
-  again — a one-off state is not a drift), saving the screenshot to `.test-output/visual/`. `VISUAL_PAGES=a,b` limits a
-  run or an update (which then merges) to matching paths, `VISUAL_SAVE=1` keeps every screenshot. **Any intended visual
-  change updates the baseline in the same PR**: run `deno task test:visual:update` on the platform the baseline carries
-  (CI's Linux Chrome is the committed one) and commit the JSON. A drift on a page nobody touched that repeats
-  identically across runs is a baseline captured mid-state: update it.
+  flip half the bits. Fails above 5% changed cells (`VISUAL_TOLERANCE`) or on a row-count change, **only after up to
+  three more captures of the same loaded page (`VISUAL_RECAPTURES`) and then one fresh re-render have drifted too** (a
+  first capture once landed with every inline command list collapsed, identically never again; Chrome's 1×1 shrink
+  during a full-page capture once collapsed the 80vh-capped chat — a one-off state is not a drift; the end of the run
+  lists every recapture and whether it matched), saving the screenshot to `.test-output/visual/`. `VISUAL_PAGES=a,b`
+  limits a run or an update (which then merges) to matching paths, `VISUAL_SAVE=1` keeps every screenshot. **Any
+  intended visual change updates the baseline in the same PR**: run `deno task test:visual:update` on the platform the
+  baseline carries (CI's Linux Chrome is the committed one) and commit the JSON. A drift on a page nobody touched that
+  repeats identically across runs is a baseline captured mid-state: update it.
 - **Density**: `--control-height-{sm,md,lg}` are `calc(var(--control-height-<size>-base) * var(--density))` (bases
   30/36/44, factor 1); `[data-density="compact|comfortable|default"]` (0.85 / 1.15 / 1, styles/base.css) on any ancestor
   retunes the controls inside. **A custom property resolves its `var()`s where it is declared**, so the `:root` calc
