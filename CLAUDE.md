@@ -1302,14 +1302,17 @@ making that one file hard to break and the same on every runtime:
   turns syntax newer than the floor into a build error or a rewrite — a regex lookbehind becomes a `new RegExp()` that
   fails at run time inside its guard instead of a parse error that kills the bundle. The README's browser statement must
   name the same versions.
-- **Node and Bun install from committed lockfiles.** `package-lock.json` and `bun.lock` are no longer gitignored; the PR
-  jobs run `npm ci` and `bun install --frozen-lockfile`, Bun is pinned (`1.4.5`), and every browser job checks
-  `git diff --exit-code -- version.ts` after its own build — `version.ts` holds each built file's sha384, so that is the
-  byte-identical claim, enforced per runtime. The weekly health run keeps unlocked installs and the latest Bun on
-  purpose (it is the drift probe). `rapid-bump.yml` regenerates both lockfiles with full installs and commits them with
-  `deno.lock`. **Never write them with `npm install --package-lock-only` or `bun install
-  --lockfile-only`**: both skip
-  the JSR packages' manifests, so the lockfile gets guessed `npm.jsr.io/@jsr/x/-/x.tgz` URLs (404; the real ones are
+- **Node and Bun install from committed lockfiles.** `package-lock.json` and `bun.lock` are no longer gitignored, and
+  Bun is pinned (`1.4.5`) wherever a lockfile is written. **Node and Bun left the pull request CI the same day** (the
+  user's call: the browser sees the same pages whatever runtime built them, and three full runs only tripled the chance
+  of a flake): they run the full suite every Monday in `health.yml` (Deno stable/canary, Bun latest, Node
+  22/24/current), which also checks `git diff --exit-code -- version.ts` after each runtime's build — `version.ts` holds
+  each built file's sha384, so that is the byte-identical claim. A Node- or Bun-only break now surfaces in the weekly
+  issue, not before merging. The health run keeps unlocked installs and the latest Bun on purpose (it is the drift
+  probe). `rapid-bump.yml` regenerates both lockfiles with full installs and commits them with `deno.lock`. **Never
+  write them with `npm install --package-lock-only` or `bun install
+  --lockfile-only`**: both skip the JSR packages'
+  manifests, so the lockfile gets guessed `npm.jsr.io/@jsr/x/-/x.tgz` URLs (404; the real ones are
   `npm.jsr.io/~/11/@jsr/x/<v>.tgz`) and no integrity hashes — the first frozen install in CI failed on exactly that.
   `test-templates.ts` checks both lockfiles for it. release-please updates `package-lock.json`'s root version itself
   (release-type node).
@@ -1686,17 +1689,21 @@ checks the sprite holds every name.
 
 - **`ci.yml`** on every pull request — when it opens and on each push to it; not after the merge (2026-10-29: the
   post-merge run repeated the PR's last one, and the merge-skew it alone caught still shows in the release PR's CI and
-  the weekly health run) (**`main` is protected by a ruleset**, 2026-09-17: PR required, the five CI job names below are
-  required status checks, no force-push or deletion; there is no review-count requirement since there is one maintainer,
-  so land changes as a branch + PR and `gh pr merge --squash` once green — a direct push to `main` is refused):
-  `quality` (fmt check, lint, build, **version-manifest drift**, `deno task check`, JSR `publish --dry-run`,
-  `npm pack --dry-run` asserting `dist/ui.{css,js}` are in the tarball), `audit` (high+), `browser` × {deno, node, bun}
-  running build + demos + `test:suites` (every suite except the visual baselines) with the runner's Chrome, and `visual`
-  ("Visual baselines", 2026-10-29) running `test:visual` once — the screenshots come from the same Chrome whatever the
-  runtime (CI's hashes were byte-identical across all three), so running it per runtime only tripled its cost.
-  Screenshots upload on failure (`include-hidden-files: true`: `.test-output` is a dot-directory and upload-artifact v4
-  skipped it, so no failed run had ever uploaded any). `deno task test` locally is still everything: build → demos →
-  `test:suites` → `test:visual`.
+  the weekly health run) (**`main` is protected by a ruleset**, 2026-09-17: PR required, the CI job names below are
+  required status checks — since 2026-12-02 `Format, lint, type-check, publish dry-run`, `Dependency audit (high+)`,
+  `Browser suites (deno)` and `Visual baselines` — no force-push or deletion; there is no review-count requirement since
+  there is one maintainer, so land changes as a branch + PR and `gh pr merge --squash` once green — a direct push to
+  `main` is refused): `quality` (fmt check, lint, build, **version-manifest drift**, `deno task check`, JSR
+  `publish --dry-run`, `npm pack --dry-run` asserting `dist/ui.{css,js}` are in the tarball), `audit` (high+), `browser`
+  — **Deno only, in four parallel parts** since 2026-12-02 (`Browser suites (deno, <part>)`: the catalogue split by
+  component group with `CATALOGUE_GROUPS` into forms / data+charts / the other five groups, and every other suite
+  together) behind a summary job named `Browser suites (deno)` that passes only when every part did (the name the
+  ruleset requires; a pull request went from ~14 minutes to the slowest part plus setup) — with the runner's Chrome, and
+  `visual` ("Visual baselines", 2026-10-29) running `test:visual` once — the screenshots come from the same Chrome
+  whatever the runtime (CI's hashes were byte-identical across all three), so running it per runtime only tripled its
+  cost. Screenshots upload on failure (`include-hidden-files: true`: `.test-output` is a dot-directory and
+  upload-artifact v4 skipped it, so no failed run had ever uploaded any). `deno task test` locally is still everything:
+  build → demos → `test:suites` → `test:visual`.
 - **npm 12 and the JSR aliases (2026-11-13).** npm 12 (`allow-remote=none` by default) refuses a tarball whose host is
   not the registry of the dependency's own scope (`EALLOWREMOTE`), and for an alias like
   `"@tundralibs/rapid": "npm:@jsr/tundralibs__rapid@…"` that scope is `@tundralibs`, so `.npmrc` maps

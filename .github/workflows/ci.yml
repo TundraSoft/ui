@@ -97,103 +97,74 @@ jobs:
         # severities and files an issue.
         run: deno audit --level=high
 
+  # The browser suites on Deno, split four ways so they run side by side:
+  # the catalogue (9 of the 13 minutes on one job) by component group, and
+  # every other suite together. The parts share nothing but the checkout.
+  # Node and Bun run the full suite weekly (health.yml), not per pull
+  # request: the browser sees the same pages whatever runtime built them,
+  # and version.ts proves the builds are byte-identical.
   browser:
-    name: Browser suites (${{ matrix.name }})
+    name: Browser suites (deno, ${{ matrix.name }})
     runs-on: ubuntu-latest
     strategy:
       fail-fast: false
       matrix:
         include:
-          - name: deno
-            runtime: deno
-          - name: node
-            runtime: node
-          - name: bun
-            runtime: bun
+          - name: catalogue forms
+            groups: forms
+          - name: catalogue data, charts
+            groups: data,charts
+          - name: catalogue cards, navigation, actions, feedback, marketing
+            groups: cards,navigation,actions,feedback,marketing
+          - name: contract, templates, layouts, pages, admin, app
+            groups: ""
     steps:
       - name: Checkout
         uses: actions/checkout@9c091bb21b7c1c1d1991bb908d89e4e9dddfe3e0 # v7
 
       - name: Setup Deno
-        if: matrix.runtime == 'deno'
         uses: denoland/setup-deno@667a34cdef165d8d2b2e98dde39547c9daac7282 # v2.0.4
         with:
           deno-version: v2.x
+          cache: true
 
-      - name: Setup Node
-        if: matrix.runtime == 'node'
-        uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020 # v6
-        with:
-          node-version: "22"
+      - name: Build and demos
+        run: deno task build && deno task build:demos
 
-      - name: Setup Bun
-        if: matrix.runtime == 'bun'
-        uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2
-        with:
-          # Pinned, like the lockfile it reads: a newer Bun may write a
-          # different lockfile format, and the build must not move under us.
-          # The weekly health run tries the latest Bun.
-          bun-version: "1.4.5"
+      - name: Catalogue (${{ matrix.groups }})
+        if: matrix.groups != ''
+        env:
+          CATALOGUE_GROUPS: ${{ matrix.groups }}
+        run: deno task test:catalogue
 
-      # From the committed lockfiles, never re-resolved: all three runtimes
-      # must build the same bytes, and that is only true of the same
-      # dependency versions.
-      - name: Install (node)
-        if: matrix.runtime == 'node'
-        run: npm ci --no-audit --no-fund
-
-      - name: Install (bun)
-        if: matrix.runtime == 'bun'
-        run: bun install --frozen-lockfile
-
-      # Each runtime builds the bundle, generates the demo pages, then runs
-      # every behaviour suite (`test:suites`): the rAPId contract, the
-      # catalogue, layouts at six viewport bands, every demo page light+dark,
-      # the admin demo's interactions, and the rAPId example app end to end.
-      # The visual baselines are not here: they screenshot the same Chrome
-      # whatever the runtime (the hashes are byte-identical across all three),
-      # so they run once, in the `visual` job beside these.
-      - name: Build (deno)
-        if: matrix.runtime == 'deno'
-        run: deno task build
-
-      - name: Build (node)
-        if: matrix.runtime == 'node'
-        run: npm run build
-
-      - name: Build (bun)
-        if: matrix.runtime == 'bun'
-        run: bun run bun:build
-
-      # version.ts holds the sha384 of every built file, so an unchanged
-      # version.ts after this runtime's build means it produced the same
-      # bytes as the build that was committed (made with Deno).
-      - name: Built files match version.ts
-        run: git diff --exit-code -- version.ts
-
-      - name: Demos and every browser suite (deno)
-        if: matrix.runtime == 'deno'
-        run: deno task build:demos && deno task test:suites
-
-      - name: Demos and every browser suite (node)
-        if: matrix.runtime == 'node'
-        run: npm run build:demos && npm run test:suites
-
-      - name: Demos and every browser suite (bun)
-        if: matrix.runtime == 'bun'
-        run: bun run bun:build:demos && bun run bun:test:suites
+      - name: Every other suite
+        if: matrix.groups == ''
+        run: >-
+          deno task test:contract && deno task test:templates && deno task test:layouts &&
+          deno task test:all && deno task test:admin && deno task test:app
 
       - name: Upload screenshots on failure
         if: failure()
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         with:
-          name: screenshots-${{ matrix.name }}
+          name: screenshots-deno-${{ strategy.job-index }}
           path: .test-output/
           # .test-output is a dot-directory: upload-artifact v4 skips hidden
           # paths unless told otherwise, so failed runs uploaded nothing.
           include-hidden-files: true
           if-no-files-found: ignore
           retention-days: 7
+
+  # The one name main's ruleset requires for the browser suites: it passes
+  # only when every part above passed (a skipped or cancelled part fails it).
+  browser-suites:
+    name: Browser suites (deno)
+    needs: browser
+    if: always()
+    runs-on: ubuntu-latest
+    steps:
+      - name: Every part passed
+        run: test "${{ needs.browser.result }}" = "success"
 
   visual:
     name: Visual baselines
@@ -206,6 +177,7 @@ jobs:
         uses: denoland/setup-deno@667a34cdef165d8d2b2e98dde39547c9daac7282 # v2.0.4
         with:
           deno-version: v2.x
+          cache: true
 
       # Every demo page × 1440/375 × light/dark against
       # examples/tests/visual-baseline.json — the committed hashes are this
