@@ -87,12 +87,22 @@ jobs:
         if: matrix.runtime == 'bun'
         run: bun run bun:test
 
+      # Pull requests run the suites on Deno only, so this is where Node and
+      # Bun prove they still build the same bytes: version.ts holds every
+      # built file's sha384, so it must be unchanged by this runtime's build.
+      # (Runs even when a suite failed: the two are separate questions.)
+      - name: Built files match version.ts
+        if: success() || failure()
+        run: git diff --exit-code -- version.ts
+
       - name: Upload screenshots on failure
         if: failure()
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         with:
           name: health-screenshots-${{ matrix.name }}
           path: .test-output/
+          # A dot-directory: upload-artifact v4 skips hidden paths unless told.
+          include-hidden-files: true
           if-no-files-found: ignore
           retention-days: 14
 
