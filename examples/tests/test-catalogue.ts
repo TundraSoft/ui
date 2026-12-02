@@ -13506,11 +13506,15 @@ async function printLayer(group: string): Promise<void> {
       } catch { /* about:blank */ }
     });
     await p.goto(`file://${root}/${fileOf(name)}`, { waitUntil: "networkidle0", timeout: 30000 });
+    // Switching the theme or the media type starts colour transitions, and
+    // a transition advances only with frames: a tab the runner does not
+    // paint (CI's lanes) read the colours one switch behind. The check is
+    // about which palette applies, so the switch takes effect at once.
+    await p.bringToFront();
+    await p.addStyleTag({ content: "*, *::before, *::after { transition: none !important; }" });
     return p;
   };
   const textColour = (p: Page) => p.evaluate(() => getComputedStyle(document.body).color);
-  // Switching the media type starts colour transitions (0.01ms under
-  // reduced motion, still a frame): read what settles, not what starts.
   const toPaper = async (p: Page) => {
     await p.emulateMediaType("print");
     await pause(300);

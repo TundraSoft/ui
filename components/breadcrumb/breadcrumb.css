@@ -126,3 +126,13 @@
 .breadcrumb__menu-link:hover {
   background: var(--color-surface-sunken);
 }
+
+/* High contrast: every colour is the system's, so the current crumb keeps
+   only its weight — and a font without a 500 (Linux's fallback sans has a
+   regular and a bold) renders medium as regular. Semibold resolves to the
+   bold where there is no 600. */
+@media (forced-colors: active) {
+  .breadcrumb__item[aria-current="page"] {
+    font-weight: var(--font-weight-semibold);
+  }
+}
