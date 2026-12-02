@@ -64,8 +64,8 @@
   color: var(--color-secondary-contrast);
 
   &:hover:where(:not(:disabled, [aria-disabled="true"])) {
-    background: var(--color-secondary-strong, var(--color-secondary));
-    border-color: var(--color-secondary-strong, var(--color-secondary));
+    background: var(--color-secondary-strong);
+    border-color: var(--color-secondary-strong);
   }
 }
 
@@ -111,13 +111,13 @@
 
 .btn--accent {
   --btn-loading-color: var(--color-accent-contrast);
-  background: var(--color-accent, var(--color-primary));
-  border-color: var(--color-accent, var(--color-primary));
-  color: var(--color-accent-contrast, var(--color-primary-contrast));
+  background: var(--color-accent);
+  border-color: var(--color-accent);
+  color: var(--color-accent-contrast);
 
   &:hover:where(:not(:disabled, [aria-disabled="true"])) {
-    background: var(--color-accent-strong, var(--color-primary-strong));
-    border-color: var(--color-accent-strong, var(--color-primary-strong));
+    background: var(--color-accent-strong);
+    border-color: var(--color-accent-strong);
   }
 }
 

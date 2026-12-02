@@ -29,6 +29,17 @@ needs the script.
 - `"md"`
 - `"lg"`
 
+### `RatingLabels`
+
+The text `Rating` prints of its own.
+
+| Prop | Type | Required | Description |
+| --- | --- | --- | --- |
+| `star` | `string` | yes | Accessible name and tooltip of each star; `{n}` and `{max}` are filled. Default "{n} of {max} stars". |
+| `stars` | `string[]` |  | A name per star, first star first, over `star` ("Poor", "Fair", "Good" …). |
+| `value` | `string` | yes | Accessible name of a read-only rating; `{label}`, `{value}` and `{max}` are filled. Default "{label}: {value} out of {max}". |
+| `name` | `string` | yes | The group's accessible name when neither `ariaLabel` nor `label` is given. Default "Rating". |
+
 ### `RatingProps`
 
 | Prop | Type | Required | Description |
@@ -36,14 +47,19 @@ needs the script.
 | `id` | `string` | yes |  |
 | `name` | `string` |  | Field name; the picked star submits as its number. |
 | `value` | `number` |  | Current value, 0–`max`; a half (4.5) shows as a half star when `readOnly`. |
-| `max` | `number` |  |  |
+| `max` | `number` |  | Default: 5. |
 | `readOnly` | `boolean` |  | Display only: no inputs, a `role="img"` with the value as its name. |
 | `size` | `RatingSize` |  |  |
-| `label` | `string` | yes | The group's accessible name ("Your rating", "Average rating"). |
-| `labels` | `string[]` |  | Per-star accessible names; default "N of max stars". |
+| `ariaLabel` | `string` |  | The group's accessible name ("Your rating", "Average rating"). @default `labels.name` ("Rating") |
+| `label` | `string` |  | Older name of `ariaLabel`: still honoured, and `ariaLabel` wins when both are set. **Deprecated.** Use `ariaLabel`. |
+| `labels` | `Partial | string[]` |  | Built-in text; see `RatingLabels`. An array is the older way to give `labels.stars` (one accessible name per star) and still works. |
 | `clearable` | `boolean` |  | Clicking the picked star again clears the rating (rating.js). |
 | `disabled` | `boolean` |  |  |
 | `attrs` | `Attrs` |  |  |
+
+## Constants
+
+- `RATING_LABELS`: `RatingLabels` — English defaults of `RatingLabels`.
 
 ## Usage
 

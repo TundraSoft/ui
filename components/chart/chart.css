@@ -6,17 +6,17 @@
    a multi-series chart reads like the rest of the UI. Override any of
    these on `.chart` (or a theme's own selector) to retune charts alone. */
 :root {
-  --apx-accent: var(--color-accent, var(--color-primary));
+  --apx-accent: var(--color-accent);
   --apx-fore: var(--color-text);
   --apx-grid: var(--color-border);
   --apx-surface: var(--color-surface);
   --apx-bg: transparent;
-  --apx-series-1: var(--color-accent, var(--color-primary));
+  --apx-series-1: var(--color-accent);
   --apx-series-2: var(--color-info);
   --apx-series-3: var(--color-success);
   --apx-series-4: var(--color-warning);
   --apx-series-5: var(--color-danger);
-  --apx-series-6: var(--color-secondary, var(--color-text-muted));
+  --apx-series-6: var(--color-secondary);
 }
 
 .chart {
@@ -48,7 +48,7 @@
 }
 
 .chart .apexcharts-tooltip-title {
-  background: var(--color-surface-sunken, var(--color-surface-alt));
+  background: var(--color-surface-sunken);
   border-bottom: var(--border-width) solid var(--color-border);
 }
 
@@ -61,5 +61,5 @@
 }
 
 .chart .apexcharts-menu-item:hover {
-  background: var(--color-surface-sunken, var(--color-surface-alt));
+  background: var(--color-surface-sunken);
 }

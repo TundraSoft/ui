@@ -17,11 +17,12 @@ import { Card, CardBody, CardFooter, CardHeader, CardMedia } from "../../compone
 import { Chart, chartTypes } from "../../components/chart/chart.ts";
 import { Checkbox, Choice, ChoiceGroup, Radio } from "../../components/choice/choice.ts";
 import { Accordion, Collapsible } from "../../components/collapsible/collapsible.ts";
-import { Combobox, ComboboxList } from "../../components/combobox/combobox.ts";
+import { Combobox, ComboboxList, TagInput } from "../../components/combobox/combobox.ts";
 import { ConsentBanner } from "../../components/consent/consent.ts";
 import { Command, CommandList } from "../../components/command/command.ts";
 import { CardFields } from "../../components/card-fields/card-fields.ts";
 import { DataTable, type DataTableColumn, type RowAction, RowActions } from "../../components/data-table/data-table.ts";
+import { cases as dataTableCases } from "./catalogue/data-table.ts";
 import { DatePicker, DatePickerPanel } from "../../components/datepicker/datepicker.ts";
 import { DateTimePicker, dateTimePresets } from "../../components/datetimepicker/datetimepicker.ts";
 import { Dropdown } from "../../components/dropdown/dropdown.ts";
@@ -36,19 +37,20 @@ import { flags, sampleCountries } from "./flags.ts";
 import { Menu } from "../../components/menu/menu.ts";
 import { ConfirmModal, Modal } from "../../components/modal/modal.ts";
 import { Navbar } from "../../components/navbar/navbar.ts";
+import { cases as navbarCases } from "./catalogue/navbar.ts";
 import { Otp } from "../../components/otp/otp.ts";
 import { PageHeader } from "../../components/page-header/page-header.ts";
 import { Pagination } from "../../components/pagination/pagination.ts";
 import { Popover, PopoverTrigger } from "../../components/popover/popover.ts";
-import { Progress, Spinner } from "../../components/progress/progress.ts";
+import { Progress } from "../../components/progress/progress.ts";
 import { Segmented } from "../../components/segmented/segmented.ts";
 import { Select } from "../../components/select/select.ts";
 import { Sidebar, SidebarToggle } from "../../components/sidebar/sidebar.ts";
 import { Skeleton, SkeletonCard, SkeletonTable } from "../../components/skeleton/skeleton.ts";
-import { Slider } from "../../components/slider/slider.ts";
 import { Stat } from "../../components/stat/stat.ts";
 import { Switch } from "../../components/switch/switch.ts";
 import { TabLinks, Tabs } from "../../components/tabs/tabs.ts";
+import { cases as tabsCases } from "./catalogue/tabs.ts";
 import { Textarea } from "../../components/textarea/textarea.ts";
 import { Timeline } from "../../components/timeline/timeline.ts";
 import { TimePicker } from "../../components/timepicker/timepicker.ts";
@@ -63,6 +65,7 @@ import { entry as bannerEntry } from "./catalogue/banner.ts";
 import { entry as descriptionListEntry } from "./catalogue/description-list.ts";
 import { entry as calendarEntry } from "./catalogue/calendar.ts";
 import { entry as numberInputEntry } from "./catalogue/number-input.ts";
+import { entry as monthpickerEntry } from "./catalogue/monthpicker.ts";
 import { entry as proseEntry } from "./catalogue/prose.ts";
 import { entry as treeEntry } from "./catalogue/tree.ts";
 import { entry as carouselEntry } from "./catalogue/carousel.ts";
@@ -92,6 +95,22 @@ import { entry as tourEntry } from "./catalogue/tour.ts";
 import { entry as fabEntry } from "./catalogue/fab.ts";
 import { entry as codeEntry } from "./catalogue/code.ts";
 import { entry as diffEntry } from "./catalogue/diff.ts";
+import { entry as repeaterEntry } from "./catalogue/repeater.ts";
+import { entry as fileInputEntry } from "./catalogue/file-input.ts";
+import { entry as choiceCardEntry } from "./catalogue/choice-card.ts";
+import { entry as sortableEntry } from "./catalogue/sortable.ts";
+import { entry as inlineEditEntry } from "./catalogue/inline-edit.ts";
+import { entry as sliderEntry } from "./catalogue/slider.ts";
+import { entry as progressEntry } from "./catalogue/progress.ts";
+import { entry as sectionEntry } from "./catalogue/section.ts";
+import { entry as compareTableEntry } from "./catalogue/compare-table.ts";
+import { entry as logoCloudEntry } from "./catalogue/logo-cloud.ts";
+import { entry as chatEntry } from "./catalogue/chat.ts";
+import { entry as liveStatusEntry } from "./catalogue/live-status.ts";
+import { entry as liveFeedEntry } from "./catalogue/live-feed.ts";
+import { entry as presenceEntry } from "./catalogue/presence.ts";
+import { entry as loadingBarEntry } from "./catalogue/loading-bar.ts";
+import { entry as loadMoreEntry } from "./catalogue/load-more.ts";
 import {
   commandItems,
   type DemoRoutes,
@@ -100,6 +119,7 @@ import {
   type InvoiceEdits,
   invoicesTable,
   matches,
+  type OrdersState,
   periodPicker,
   type PeriodState,
   type ProjectsState,
@@ -116,6 +136,8 @@ export type CatalogueState = {
   /** What the app's bulk form has done to the invoices so far. */
   invoiceEdits?: InvoiceEdits;
   period?: PeriodState;
+  /** The orders table's sort, filters, columns and open details. */
+  orders?: OrdersState;
 };
 
 export type CatalogueCase = { label: string; html: Html };
@@ -201,6 +223,7 @@ const GROUP_OF: Record<string, CatalogueGroup> = {
   datepicker: "forms",
   timepicker: "forms",
   datetimepicker: "forms",
+  monthpicker: "forms",
   otp: "forms",
   "card-fields": "forms",
   dropzone: "forms",
@@ -271,6 +294,20 @@ const GROUP_OF: Record<string, CatalogueGroup> = {
   "fab": "actions",
   "code": "cards",
   "diff": "cards",
+  "repeater": "forms",
+  "file-input": "forms",
+  "choice-card": "forms",
+  "sortable": "data",
+  "inline-edit": "data",
+  "section": "marketing",
+  "compare-table": "marketing",
+  "logo-cloud": "marketing",
+  "chat": "data",
+  "live-status": "feedback",
+  "live-feed": "data",
+  "presence": "data",
+  "loading-bar": "feedback",
+  "load-more": "navigation",
 };
 
 /**
@@ -285,6 +322,7 @@ const splitEntries: ((routes: DemoRoutes, state: CatalogueState) => CatalogueEnt
   descriptionListEntry,
   calendarEntry,
   numberInputEntry,
+  monthpickerEntry,
   proseEntry,
   treeEntry,
   carouselEntry,
@@ -314,6 +352,22 @@ const splitEntries: ((routes: DemoRoutes, state: CatalogueState) => CatalogueEnt
   fabEntry,
   codeEntry,
   diffEntry,
+  repeaterEntry,
+  fileInputEntry,
+  choiceCardEntry,
+  sortableEntry,
+  inlineEditEntry,
+  sliderEntry,
+  progressEntry,
+  sectionEntry,
+  compareTableEntry,
+  logoCloudEntry,
+  chatEntry,
+  liveStatusEntry,
+  liveFeedEntry,
+  presenceEntry,
+  loadingBarEntry,
+  loadMoreEntry,
 ];
 
 const c = (label: string, html: Html): CatalogueCase => ({ label, html });
@@ -410,6 +464,20 @@ const requiredForm = (id: string, validate: boolean, fields: Html) =>
     validate,
     content: html`
       ${fields}${Button({ label: "Save", type: "submit", attrs: { id: `${id}-go` } })}
+    `,
+  });
+/** A form around token fields, with Save and Reset: plain (the browser checks) or Form({ validate }). */
+const tokenForm = (id: string, validate: boolean, fields: Html) =>
+  Form({
+    id,
+    action: "?tokens",
+    validate,
+    content: html`
+      ${fields}${FormActions({
+        content: html`${Button({ label: "Save", type: "submit", attrs: { id: `${id}-go` } })}${
+          Button({ label: "Reset", type: "reset", variant: "subtle", attrs: { id: `${id}-reset` } })
+        }`,
+      })}
     `,
   });
 const lorem = html`
@@ -941,6 +1009,59 @@ function entries(routes: DemoRoutes, state: CatalogueState): Omit<CatalogueEntry
             ChoiceGroup({ items: [Radio({ name: "cat-g", label: "One" }), Radio({ name: "cat-g", label: "Two" })] }),
           ),
         ),
+        c(
+          "hint / error / invalid — text under the label, wired with aria-describedby (#cat-ch-hint, #cat-ch-error)",
+          row(
+            Checkbox({ id: "cat-ch-hint", name: "news", label: "Product news", hint: "One email a month, no more." }),
+            Checkbox({
+              id: "cat-ch-error",
+              name: "terms",
+              label: "I accept the terms",
+              hint: "You can read them first.",
+              error: "Accept the terms to continue.",
+            }),
+            Radio({ id: "cat-ch-radio-hint", name: "cat-ch-plan", label: "Yearly", hint: "Two months free." }),
+            Checkbox({ id: "cat-ch-invalid", name: "age", label: "Invalid, no message", invalid: true }),
+          ),
+        ),
+        c(
+          "indeterminate — set by choice.js from data-indeterminate; gone once the box changes (#cat-ch-mixed)",
+          row(
+            Checkbox({ id: "cat-ch-mixed", name: "mixed", label: "Some of them", indeterminate: true }),
+            Checkbox({ name: "mixed-off", label: "Disabled", indeterminate: true, disabled: true }),
+          ),
+        ),
+        c(
+          "selectAll — a parent box that checks and reflects the boxes of one name (#cat-ch-all → cat-ch-notify)",
+          ChoiceGroup({
+            items: [
+              Checkbox({ id: "cat-ch-all", label: "All channels", selectAll: "cat-ch-notify" }),
+              Checkbox({ id: "cat-ch-n1", name: "cat-ch-notify", value: "email", label: "Email", checked: true }),
+              Checkbox({ id: "cat-ch-n2", name: "cat-ch-notify", value: "sms", label: "SMS" }),
+              Checkbox({ id: "cat-ch-n3", name: "cat-ch-notify", value: "push", label: "Push" }),
+            ],
+          }),
+        ),
+        c(
+          "required, in a validated form — the message lands under the label (#cat-ch-form)",
+          Form({
+            id: "cat-ch-form",
+            action: "?choice",
+            method: "get",
+            validate: true,
+            content: html`
+              ${Checkbox({
+                id: "cat-ch-agree",
+                name: "agree",
+                value: "yes",
+                label: "I agree to the processing terms",
+                hint: "Needed before we can create the workspace.",
+                required: true,
+                attrs: { "data-msg-required": "Tick the box to go on." },
+              })}${FormActions({ content: Button({ label: "Create", type: "submit" }) })}
+            `,
+          }),
+        ),
       ],
     },
     {
@@ -1209,6 +1330,233 @@ function entries(routes: DemoRoutes, state: CatalogueState): Omit<CatalogueEntry
                 options: [{ value: "g", label: "Grace" }, { value: "gb", label: "Graham" }],
               },
             )}</div>
+          `,
+        ),
+        c(
+          "creatable — single: text that matches no option is offered as a Create row and becomes the value (#cat-cb-new)",
+          Combobox({
+            id: "cat-cb-new",
+            name: "city",
+            label: "City",
+            placeholder: "Pick a city, or type a new one",
+            creatable: true,
+            options: cityOptions.slice(0, 6),
+            hint: "Posts city=<value>, and city-new=<text> as well for one that was typed in.",
+          }),
+        ),
+        c(
+          "creatable — multi: a created value is a token; one the server rendered (Zanzibar) is shown as it was typed (#cat-cb-new-many)",
+          Combobox({
+            id: "cat-cb-new-many",
+            name: "stops",
+            label: "Stops",
+            multi: true,
+            creatable: true,
+            selected: ["accra", "Zanzibar"],
+            options: cityOptions.slice(0, 6),
+          }),
+        ),
+        c(
+          "creatable, rendered open on a search nothing matches — the Create row alone, worded by createLabel (#cat-cb-new-open)",
+          html`
+            <div class="cat-room">${Combobox({
+              id: "cat-cb-new-open",
+              name: "label",
+              label: "Label",
+              creatable: true,
+              open: true,
+              query: "Zanz",
+              createLabel: 'Add "{value}" as a new label',
+              options: cityOptions.slice(0, 6).filter((o) => matches(o.label, "Zanz")),
+            })}</div>
+          `,
+        ),
+        c(
+          'creatable + required, single and multi (openOn: "type"), in Form({ validate }) with Reset (#cat-cb-new-form)',
+          tokenForm(
+            "cat-cb-new-form",
+            true,
+            html`
+              ${Combobox({
+                id: "cat-cb-new-owner",
+                name: "owner",
+                label: "Owner",
+                creatable: true,
+                required: true,
+                selected: "accra",
+                options: cityOptions.slice(0, 6),
+              })}${Combobox({
+                id: "cat-cb-new-teams",
+                name: "teams",
+                label: "Teams",
+                multi: true,
+                creatable: true,
+                required: true,
+                requiredMessage: "Add at least one team.",
+                openOn: "type",
+                options: cityOptions.slice(0, 6),
+              })}
+            `,
+          ),
+        ),
+        c(
+          "disabled — nothing can be typed, removed or submitted (#cat-cb-new-off); error — a server-rendered message that goes when the field is edited (#cat-cb-new-err)",
+          html`
+            <div class="stack">${Combobox({
+              id: "cat-cb-new-off",
+              name: "stops",
+              label: "Stops (locked)",
+              multi: true,
+              creatable: true,
+              disabled: true,
+              selected: ["accra", "Zanzibar"],
+              options: cityOptions.slice(0, 6),
+            })}${Combobox({
+              id: "cat-cb-new-err",
+              name: "city",
+              label: "City",
+              creatable: true,
+              selected: "Atlantis",
+              error: "We do not deliver to Atlantis.",
+              hint: "Pick a city, or type a new one.",
+              options: cityOptions.slice(0, 6),
+            })}</div>
+          `,
+        ),
+        c(
+          "ComboboxList({ create }) fragment — the route found no option for the text and offers to create it",
+          html`
+            <div class="cat-listbox" role="listbox" aria-label="Create fragment sample">${ComboboxList(
+              {
+                id: "cat-cb-6",
+                query: "Zanz",
+                options: [],
+                create: "Zanz",
+              },
+            )}</div>
+          `,
+        ),
+        c(
+          "TagInput — Enter, a comma or a pasted list makes tokens; Backspace in the empty box selects the last one, then removes it (#cat-tags)",
+          TagInput({
+            id: "cat-tags",
+            name: "tags",
+            label: "Tags",
+            value: ["design", "ops"],
+            placeholder: "Add a tag…",
+            hint: "Press Enter or type a comma. Paste a list to add several.",
+          }),
+        ),
+        c(
+          "TagInput — required, max: 4, maxLength: 12, pattern — in Form({ validate }) (#cat-tags-form) and in a plain form (#cat-tags-plain); a refused tag stays in the box with the reason",
+          html`
+            <div class="stack">${tokenForm(
+              "cat-tags-form",
+              true,
+              TagInput({
+                id: "cat-tags-rules",
+                name: "labels",
+                label: "Labels",
+                value: ["bug"],
+                required: true,
+                max: 4,
+                maxLength: 12,
+                pattern: "[a-z0-9-]+",
+                hint: "Lowercase letters, digits and dashes; four at most.",
+              }),
+            )}${tokenForm(
+              "cat-tags-plain",
+              false,
+              TagInput({
+                id: "cat-tags-plain-rules",
+                name: "labels",
+                label: "Labels (plain form)",
+                required: true,
+                pattern: "[a-z0-9-]+",
+              }),
+            )}</div>
+          `,
+        ),
+        c(
+          "TagInput — suggestions: a creatable multi Combobox; the list opens as you type and ends with a row that adds the text (#cat-tags-suggest)",
+          html`
+            <div class="cat-room">${TagInput({
+              id: "cat-tags-suggest",
+              name: "skills",
+              label: "Skills",
+              value: ["TypeScript"],
+              suggestions: ["TypeScript", "Deno", "PostCSS", "Puppeteer", "Accessibility", "Design systems"],
+            })}</div>
+          `,
+        ),
+        c(
+          'TagInput — separators: [";", " "], suggestions that open on focus, addOnBlur: false, no visible label (ariaLabel), labels reworded (#cat-tags-sep)',
+          html`
+            <div class="cat-room">${TagInput({
+              id: "cat-tags-sep",
+              name: "to",
+              ariaLabel: "Recipients",
+              placeholder: "name@example.com",
+              value: ["ada@acme.io"],
+              separators: [";", " "],
+              addOnBlur: false,
+              openOn: "focus",
+              suggestions: ["ada@acme.io", "grace@acme.io", "alan@acme.io"],
+              labels: {
+                remove: "Drop {label}",
+                added: "{label} is in.",
+                removed: "{label} is out.",
+                selected: "{count} recipients: {list}.",
+                create: 'Send to "{value}"',
+              },
+            })}</div>
+          `,
+        ),
+        c(
+          "TagInput — disabled (#cat-tags-off); a server-rendered error on the list it was sent (#cat-tags-err)",
+          html`
+            <div class="stack">${TagInput({
+              id: "cat-tags-off",
+              name: "tags",
+              label: "Tags (locked)",
+              value: ["archived", "2024"],
+              disabled: true,
+            })}${TagInput({
+              id: "cat-tags-err",
+              name: "tags",
+              label: "Tags",
+              value: ["ok", "Not Valid!"],
+              error: "“Not Valid!” is not a valid tag.",
+              hint: "Lowercase letters, digits and dashes.",
+            })}</div>
+          `,
+        ),
+        c(
+          "TagInput — right to left (#cat-tags-rtl)",
+          html`
+            <div dir="rtl">${TagInput({
+              id: "cat-tags-rtl",
+              name: "tags",
+              label: "Tags, right to left",
+              value: ["design", "ops", "urgent"],
+              placeholder: "Add a tag…",
+            })}</div>
+          `,
+        ),
+        c(
+          "TagInput — tokens wrap in a narrow column, and one with no place to break still stays inside the field (#cat-tags-narrow)",
+          html`
+            <div class="cat-narrow">${TagInput({
+              id: "cat-tags-narrow",
+              name: "tags",
+              label: "Narrow",
+              value: [
+                "internationalisation_localisation_accessibility_performance",
+                "short",
+                "medium-length",
+                "another",
+              ],
+            })}</div>
           `,
         ),
       ],
@@ -1676,6 +2024,8 @@ function entries(routes: DemoRoutes, state: CatalogueState): Omit<CatalogueEntry
             empty: Empty({ variant: "inline", title: "No rows", icon: "table" }),
           }),
         ),
+        // Detail rows, the Columns menu and the filter row: ./catalogue/data-table.ts.
+        ...dataTableCases(routes, state),
       ],
     },
     {
@@ -1783,6 +2133,60 @@ function entries(routes: DemoRoutes, state: CatalogueState): Omit<CatalogueEntry
         c(
           "DatePickerPanel fragment",
           DatePickerPanel({ id: "cat-dp-4", name: "d4", year: 2026, month: 8, today: "2026-09-14" }),
+        ),
+        c(
+          "week mode — a pick takes the whole ISO week (#cat-dp-week); with min/max, weeks 45 to 50 (#cat-dp-week-bounds)",
+          row(
+            DatePicker({ id: "cat-dp-week", name: "wk", week: true, start: "2026-W49", today: "2026-12-02" }),
+            DatePicker({
+              id: "cat-dp-week-bounds",
+              name: "wk-bounds",
+              week: true,
+              min: "2026-W45",
+              max: "2026-W50",
+              today: "2026-12-02",
+            }),
+          ),
+        ),
+        c(
+          "week mode, inline, open, across New Year (#cat-dp-week-ny) — 28 December 2026 to 3 January 2027 is week 53 of 2026",
+          DatePicker({
+            id: "cat-dp-week-ny",
+            name: "wk-ny",
+            week: true,
+            inline: true,
+            open: true,
+            year: 2026,
+            month: 11,
+            today: "2026-12-02",
+          }),
+        ),
+        c(
+          "week mode, required, in a validated form (#cat-dp-week-req) — Save with no week shows the message on the picker",
+          Form({
+            id: "cat-dp-week-form",
+            action: "#",
+            validate: true,
+            content: html`
+              ${FormField({
+                id: "cat-dp-week-req",
+                label: "Timesheet week",
+                required: true,
+                help: "Weeks run Monday to Sunday.",
+                control: ({ describedBy }) =>
+                  DatePicker({
+                    id: "cat-dp-week-req",
+                    name: "timesheet",
+                    week: true,
+                    required: true,
+                    requiredMessage: "Pick a week.",
+                    describedBy,
+                    today: "2026-12-02",
+                    labels: { week: "Wk {week} · {year}" },
+                  }),
+              })}${FormActions({ content: Button({ label: "Save", type: "submit" }) })}
+            `,
+          }),
         ),
       ],
     },
@@ -3025,6 +3429,7 @@ function entries(routes: DemoRoutes, state: CatalogueState): Omit<CatalogueEntry
             menuActions: Button({ label: "Status: all systems go", size: "sm", variant: "ghost" }),
           }),
         ),
+        ...navbarCases(),
       ],
     },
     {
@@ -3255,16 +3660,6 @@ function entries(routes: DemoRoutes, state: CatalogueState): Omit<CatalogueEntry
             trigger: PopoverTrigger({ controls: "cat-pop-lazy", label: "Lazy" }),
           }),
         ),
-      ],
-    },
-    {
-      name: "progress",
-      cases: [
-        c(
-          "Progress 0 / 60 / max 200",
-          row(Progress({ value: 0 }), Progress({ value: 60 }), Progress({ value: 150, max: 200 })),
-        ),
-        c("Spinner", row(Spinner(), Spinner({ label: "Loading rows" }))),
       ],
     },
     {
@@ -3609,75 +4004,6 @@ function entries(routes: DemoRoutes, state: CatalogueState): Omit<CatalogueEntry
       ],
     },
     {
-      name: "slider",
-      cases: [
-        c(
-          "showValue in a FormField — the field's label names it, the slider shows its value (#cat-sl-field)",
-          FormField({
-            label: "Position size",
-            id: "cat-sl-field",
-            control: Slider({
-              id: "cat-sl-field",
-              name: "size",
-              showValue: true,
-              min: 0,
-              max: 500,
-              step: 50,
-              value: 150,
-              unit: "shares",
-              unitOne: "share",
-            }),
-          }),
-        ),
-        c(
-          "unit / unitOne (#concurrency)",
-          Slider({
-            id: "concurrency",
-            name: "concurrency",
-            label: "Concurrency",
-            min: 1,
-            max: 32,
-            value: 12,
-            unit: "workers",
-            unitOne: "worker",
-          }),
-        ),
-        c(
-          "plain / unit / step",
-          row(
-            Slider({ id: "cat-sl-1", name: "s1", label: "Plain", value: 40 }),
-            Slider({
-              id: "cat-sl-2",
-              name: "s2",
-              label: "Workers",
-              min: 1,
-              max: 32,
-              value: 12,
-              unit: "workers",
-              unitOne: "worker",
-            }),
-            Slider({ id: "cat-sl-3", name: "s3", label: "Step 5", min: 0, max: 50, step: 5, value: 25 }),
-          ),
-        ),
-        c(
-          "scale + format / disabled",
-          row(
-            Slider({
-              id: "cat-sl-4",
-              name: "s4",
-              label: "Size",
-              min: 0,
-              max: 3,
-              value: 1,
-              scale: ["S", "M", "L", "XL"],
-              format: (v) => ["Small", "Medium", "Large", "XL"][v],
-            }),
-            Slider({ id: "cat-sl-5", name: "s5", label: "Disabled", value: 30, disabled: true }),
-          ),
-        ),
-      ],
-    },
-    {
       name: "stat",
       cases: [
         c(
@@ -3872,6 +4198,7 @@ function entries(routes: DemoRoutes, state: CatalogueState): Omit<CatalogueEntry
             items: [{ id: "a", label: "First", content: lorem }, { id: "b", label: "Second", content: lorem }],
           }),
         ),
+        ...tabsCases(),
       ],
     },
     {
@@ -4235,5 +4562,14 @@ export const catalogueCss =
 .cat-tip-edge { display: flex; justify-content: flex-end; }
 .cat-banner-scroll { max-height: 8rem; overflow-y: auto; border: var(--border-width) dashed var(--color-border); border-radius: var(--radius-md); }
 .cat-banner-scroll p { padding: var(--space-3) var(--space-4); margin: 0; }
+.cat-live-actions { display: flex; align-items: center; gap: var(--space-3); margin-bottom: var(--space-3); min-width: 0; }
+.cat-feed-short { --live-feed-max-height: 14rem; }
+.cat-more { display: flex; flex-direction: column; margin: 0; padding: 0; }
+.cat-more__item { padding: var(--space-3); border-bottom: var(--border-width) solid var(--color-border-subtle); list-style: none; }
+.cat-more-scroll { max-height: 10rem; overflow-y: auto; border: var(--border-width) solid var(--color-border); border-radius: var(--radius-md); }
+.cat-table { width: 100%; border-collapse: collapse; }
+.cat-table th, .cat-table td { padding: var(--space-2) var(--space-3); text-align: start; border-bottom: var(--border-width) solid var(--color-border-subtle); }
+.cat-case .navbar:focus-within { z-index: calc(var(--z-sticky) + 1); } /* several bars on one page: the one in use, and its open menu, above the next case's */
+.cat-case .navbar:has([aria-expanded="true"]) { z-index: calc(var(--z-sticky) + 1); }
 .cat-swatch { background: var(--color-surface-alt); border: var(--border-width) dashed var(--color-border-strong); border-radius: var(--radius-md); padding: var(--space-2); text-align: center; font-size: var(--font-size-xs); }
 `;

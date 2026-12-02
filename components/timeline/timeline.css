@@ -126,6 +126,6 @@
 
 .timeline__item--accent .timeline__marker {
   border: none;
-  background: var(--color-accent, var(--color-primary));
-  color: var(--color-accent-contrast, var(--color-primary-contrast));
+  background: var(--color-accent);
+  color: var(--color-accent-contrast);
 }

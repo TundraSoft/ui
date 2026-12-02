@@ -2,6 +2,7 @@ import { type Html, html } from "@tundralibs/rapid/ui";
 import { type Attrs, classAttrs, mergeAttrs, renderAttrs } from "../../shared/attrs.ts";
 import { cx } from "../../shared/classnames.ts";
 import { Icon } from "../../shared/icons.ts";
+import { resolveLabels } from "../../shared/labels.ts";
 
 /** Slides per view from 768px up (always one on a phone); `auto` keeps each slide's own width. */
 export type CarouselPerView = "1" | "2" | "3" | "auto";
@@ -12,11 +13,44 @@ export type CarouselControls = "bar" | "sides";
 /** Stack the slides into a plain list below this breakpoint: 576 / 768 / 992px. */
 export type CarouselStack = "sm" | "md" | "lg";
 
+/** The words a `Carousel` prints of its own (all of them for screen readers). */
+export type CarouselLabels = {
+  /** What the region is called (`aria-roledescription`). @default "carousel" */
+  carousel: string;
+  /** What each slide is called (`aria-roledescription`). @default "slide" */
+  slide: string;
+  /** Accessible name of the previous button. @default "Previous slide" */
+  prev: string;
+  /** Accessible name of the next button. @default "Next slide" */
+  next: string;
+  /** Accessible name of a dot; `{n}` is the slide's number. @default "Go to slide {n}" */
+  goTo: string;
+  /** Accessible name of a slide: `{n}` its number, `{total}` how many there are. @default "{n} of {total}" */
+  position: string;
+};
+
+/** English defaults of {@link CarouselLabels}. */
+export const CAROUSEL_LABELS: CarouselLabels = {
+  carousel: "carousel",
+  slide: "slide",
+  prev: "Previous slide",
+  next: "Next slide",
+  goTo: "Go to slide {n}",
+  position: "{n} of {total}",
+};
+
 export type CarouselProps = {
   /** Only needed to refer to the carousel; carousel.js finds its parts without it. */
   id?: string;
-  /** Accessible name of the region — "Customer stories". */
-  label: string;
+  /** Accessible name of the region — "Customer stories". Every carousel needs one. */
+  ariaLabel?: string;
+  /**
+   * The old name of `ariaLabel`, which wins when both are set.
+   * @deprecated Use `ariaLabel`.
+   */
+  label?: string;
+  /** Built-in text, any subset replaced (see {@link CarouselLabels}). */
+  labels?: Partial<CarouselLabels>;
   items: Html[];
   /** @default "1" */
   perView?: CarouselPerView;
@@ -77,6 +111,7 @@ export type CarouselProps = {
  * autoplay. Buttons and dots are hidden without it.
  */
 export function Carousel(props: CarouselProps): Html {
+  const l = resolveLabels(CAROUSEL_LABELS, props.labels);
   const sides = props.controls === "sides";
   const attrs = mergeAttrs(props.attrs, {
     id: props.id,
@@ -85,8 +120,8 @@ export function Carousel(props: CarouselProps): Html {
     "data-carousel-autoplay": props.autoplay ? String(props.autoplay) : undefined,
     "data-carousel-scroll": props.scroll === "page" ? "page" : undefined,
     "data-carousel-hold": props.scroll === "page" && props.hold !== undefined ? String(props.hold) : undefined,
-    "aria-roledescription": "carousel",
-    "aria-label": props.label,
+    "aria-roledescription": l.carousel,
+    "aria-label": props.ariaLabel ?? props.label,
   });
   const cls = cx(
     "carousel",
@@ -106,19 +141,20 @@ export function Carousel(props: CarouselProps): Html {
         "btn btn--outline btn--icon carousel__button",
         sides && "carousel__side carousel__side--prev",
       )}"
-          data-carousel-prev aria-label="Previous slide">${Icon("chevronLeft", { size: iconSize })}</button><button
+          data-carousel-prev aria-label="${l.prev}">${Icon("chevronLeft", { size: iconSize })}</button><button
           type="button" class="${cx(
             "btn btn--outline btn--icon carousel__button",
             sides && "carousel__side carousel__side--next",
           )}" data-carousel-next
-          aria-label="Next slide">${Icon("chevronRight", { size: iconSize })}</button></div>
+          aria-label="${l.next}">${Icon("chevronRight", { size: iconSize })}</button></div>
     `;
   const dots = props.dots !== false &&
     html`
       <div class="carousel__dots" data-carousel-dots>${props.items.map((_, i) =>
         html`
-          <button type="button" class="carousel__dot" data-carousel-to="${String(i)}" aria-label="Go to slide ${String(
-            i + 1,
+          <button type="button" class="carousel__dot" data-carousel-to="${String(i)}" aria-label="${l.goTo.replace(
+            "{n}",
+            String(i + 1),
           )}"
             ${renderAttrs({ "aria-current": i === 0 ? "true" : undefined })}></button>
         `
@@ -127,9 +163,8 @@ export function Carousel(props: CarouselProps): Html {
   const track = html`<div class="carousel__track" data-carousel-track tabindex="0">${
     props.items.map((item, i) =>
       html`
-        <div class="carousel__slide" role="group" aria-roledescription="slide" aria-label="${String(i + 1)} of ${String(
-          props.items.length,
-        )}"
+        <div class="carousel__slide" role="group" aria-roledescription="${l.slide}" aria-label="${l.position
+          .replace("{n}", String(i + 1)).replace("{total}", String(props.items.length))}"
           data-carousel-slide>${item}</div>
       `
     )

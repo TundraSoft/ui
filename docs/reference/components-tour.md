@@ -26,6 +26,19 @@ button does nothing.
 
 ## Types
 
+### `TourLabels`
+
+The text `Tour` prints of its own.
+
+| Prop | Type | Required | Description |
+| --- | --- | --- | --- |
+| `skip` | `string` | yes | The button that ends the tour early. Default "Skip". |
+| `back` | `string` | yes | The button to the previous step. Default "Back". |
+| `next` | `string` | yes | The button to the next step (tour.js writes it from `data-next-label`). Default "Next". |
+| `done` | `string` | yes | The same button on the last step (`data-done-label`). Default "Done". |
+| `progress` | `string` | yes | The progress line; `{n}` and `{total}` are filled by tour.js (`data-template`). Default "{n} of {total}". |
+| `name` | `string` | yes | The dialog's accessible name when `ariaLabel` is not given. Default "Tour". |
+
 ### `TourPlacement`
 
 Where the card sits relative to the step's target; flipped by the script when there is no room.
@@ -49,7 +62,7 @@ Where the card sits relative to the step's target; flipped by the script when th
 | `target` | `string` |  | CSS selector of the element this step points at; none → the card is centred. |
 | `title` | `string | Html` | yes |  |
 | `body` | `string | Html` | yes |  |
-| `placement` | `TourPlacement` |  |  |
+| `placement` | `TourPlacement` |  | Default: "bottom". |
 
 ### `TourProps`
 
@@ -57,12 +70,17 @@ Where the card sits relative to the step's target; flipped by the script when th
 | --- | --- | --- | --- |
 | `id` | `string` | yes | Required: `data-tour-start="#<id>"` on any element starts it. |
 | `steps` | `TourStep[]` | yes |  |
-| `label` | `string` |  | Accessible name of the dialog. @default "Tour" |
-| `startOn` | `TourStart` |  |  |
+| `ariaLabel` | `string` |  | Accessible name of the dialog. @default `labels.name` ("Tour") |
+| `label` | `string` |  | Older name of `ariaLabel`: still honoured, and `ariaLabel` wins when both are set. **Deprecated.** Use `ariaLabel`. |
+| `startOn` | `TourStart` |  | Default: "manual". |
 | `storageKey` | `string` |  | A `localStorage` key under which finishing (or skipping) is recorded, so a `load` tour runs once per browser. Omit it and a `load` tour runs on every visit. |
-| `progress` | `string` |  | Text of the progress line; `{n}` and `{total}` are filled. @default "{n} of {total}" |
-| `labels` | `{ skip?: string; back?: string; next?: string; done?: string }` |  | Button labels. |
+| `progress` | `string` |  | Older form of `labels.progress`: still honoured, and wins over it when both are set. **Deprecated.** Use `labels.progress`. |
+| `labels` | `Partial` |  | Built-in text — the buttons, the progress line, the dialog's name; see `TourLabels`. |
 | `attrs` | `Attrs` |  |  |
+
+## Constants
+
+- `TOUR_LABELS`: `TourLabels` — English defaults of `TourLabels`.
 
 ## Usage
 

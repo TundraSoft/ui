@@ -115,7 +115,7 @@ a.calendar__day-number:focus-visible {
 .calendar__today-label {
   font-size: var(--font-size-2xs);
   font-weight: var(--font-weight-medium);
-  color: var(--color-accent, var(--color-primary));
+  color: var(--color-accent);
 }
 
 .calendar__events {
@@ -165,10 +165,10 @@ a.calendar__event:focus-visible {
 }
 
 .calendar__event--accent {
-  border-inline-start-color: var(--color-accent, var(--color-primary));
+  border-inline-start-color: var(--color-accent);
   background: var(--color-surface-sunken);
   @supports (color: color-mix(in oklab, red, blue)) {
-    background: color-mix(in oklab, var(--color-accent, var(--color-primary)) 14%, var(--color-surface));
+    background: color-mix(in oklab, var(--color-accent) 14%, var(--color-surface));
   }
 }
 

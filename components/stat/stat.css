@@ -37,7 +37,7 @@
 
 .stat--primary .stat__icon {
   background: var(--color-surface-sunken);
-  color: var(--color-accent, var(--color-primary));
+  color: var(--color-accent);
 }
 
 .stat--success .stat__icon {
@@ -93,7 +93,7 @@
   grid-area: note;
   min-width: 0;
   font-size: var(--font-size-xs);
-  color: var(--color-text-subtle, var(--color-text-muted));
+  color: var(--color-text-subtle);
 }
 
 /* A linked stat: the label is the link, and its ::after is stretched over
@@ -171,7 +171,7 @@
   width: 100%;
   height: 2rem;
   margin-top: var(--space-1);
-  color: var(--color-accent, var(--color-primary));
+  color: var(--color-accent);
   overflow: visible;
 }
 

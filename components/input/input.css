@@ -3,7 +3,7 @@
   width: 100%;
   height: var(--control-height-md);
   padding-inline: var(--space-3);
-  border: var(--border-width) solid var(--color-border-control, var(--color-border-strong));
+  border: var(--border-width) solid var(--color-border-control);
   border-radius: var(--radius-md);
   background: var(--color-surface);
   color: var(--color-text);
@@ -134,7 +134,7 @@
 .input-group {
   display: flex;
   align-items: stretch;
-  border: var(--border-width) solid var(--color-border-control, var(--color-border-strong));
+  border: var(--border-width) solid var(--color-border-control);
   border-radius: var(--radius-md);
   background: var(--color-surface);
   box-shadow: inset 0 1px 2px rgb(var(--shadow-color) / 0.04);
@@ -306,7 +306,7 @@ html.js .password__field .password__input {
 .password__bar i {
   flex: 1;
   height: 4px;
-  border-radius: var(--radius-full, 999px);
+  border-radius: var(--radius-full);
   background: var(--color-border);
   transition: background var(--transition-fast);
 }
@@ -326,7 +326,7 @@ html.js .password__field .password__input {
 }
 
 [data-strength-level="3"] .password__bar i:nth-child(-n + 3) {
-  background: var(--color-accent, var(--color-primary));
+  background: var(--color-accent);
 }
 
 [data-strength-level="4"] .password__bar i {
@@ -393,7 +393,7 @@ html.js .input-clear > .input {
   width: 24px;
   height: 24px;
   border: 0;
-  border-radius: var(--radius-full, 999px);
+  border-radius: var(--radius-full);
   background: transparent;
   color: var(--color-text-muted);
   font: inherit;

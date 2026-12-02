@@ -5,7 +5,8 @@
  * images; prev/next, Left/Right, a horizontal swipe and the dots move
  * between them with a short fade on the image. Escape (the dialog's own
  * cancel) and a click on the backdrop close it through uiMotion.exit, and
- * focus returns to what opened it.
+ * focus returns to what opened it. The counter is worded by the dialog's
+ * `data-label-counter` (`{n}` of `{total}`; Lightbox({ labels })).
  */
 (() => {
   const openers = new WeakMap();
@@ -46,7 +47,10 @@
         caption.replaceChildren(...parsed.body.childNodes);
       } else caption.textContent = item.caption || "";
     }
-    if (counter) counter.textContent = `${i + 1} / ${items.length}`;
+    if (counter) {
+      const text = dialog.getAttribute("data-label-counter") || "{n} / {total}";
+      counter.textContent = text.replace("{n}", String(i + 1)).replace("{total}", String(items.length));
+    }
     const prev = dialog.querySelector("[data-lightbox-prev]");
     const next = dialog.querySelector("[data-lightbox-next]");
     if (prev) prev.hidden = items.length < 2;

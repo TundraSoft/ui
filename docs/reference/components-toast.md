@@ -31,6 +31,14 @@ region as a manual popover so it sits in the top layer above any open
 
 ## Types
 
+### `ToastLabels`
+
+The text `Toast` prints of its own.
+
+| Prop | Type | Required | Description |
+| --- | --- | --- | --- |
+| `dismiss` | `string` | yes | Accessible name of the × button. Default "Dismiss". |
+
 ### `ToastVariant`
 
 - `"neutral"`
@@ -52,6 +60,7 @@ region as a manual popover so it sits in the top layer above any open
 | `action` | `{ label: string; attrs?: Attrs }` |  | Inline action such as "Undo" — give it `data-action`/`data-target` to swap. |
 | `dismissible` | `boolean` |  |  |
 | `autoDismissMs` | `number` |  | Auto-remove after this many ms (see toast.js). |
+| `labels` | `Partial` |  | Built-in text; see `ToastLabels`. |
 | `attrs` | `Attrs` |  |  |
 
 ### `ToastPosition`
@@ -69,10 +78,14 @@ Which viewport corner (or edge middle) the toast stack grows from.
 
 | Prop | Type | Required | Description |
 | --- | --- | --- | --- |
-| `id` | `string` |  |  |
+| `id` | `string` |  | Default: "toast-region". |
 | `toasts` | `Html[]` |  | Toasts rendered with the page. |
 | `max` | `number` |  | Most toasts shown at once; the oldest leave first. @default 4 |
-| `position` | `ToastPosition` |  |  |
+| `position` | `ToastPosition` |  | Default: "bottom-end". |
+
+## Constants
+
+- `TOAST_LABELS`: `ToastLabels` — English defaults of `ToastLabels`.
 
 ## Usage
 

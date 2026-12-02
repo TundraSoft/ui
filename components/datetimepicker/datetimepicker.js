@@ -19,6 +19,10 @@
  *    time: the server-rendered UTC value and bounds are converted on
  *    init, the zone chip names the browser's zone, and the posted value
  *    is converted back to UTC
+ *
+ * The two messages are worded by the root's `data-label-date-required` /
+ * `data-label-time-required` (DateTimePicker({ labels })); the English
+ * here is for hand-written markup.
  */
 (() => {
   const pad = (n) => String(n).padStart(2, "0");
@@ -74,8 +78,12 @@
 
     const required = root.hasAttribute("data-datetimepicker-required");
     let error = "";
-    if (!date && (time || required)) error = root.getAttribute("data-msg-date") || "Pick a date.";
-    else if (date && !time && !required) error = p.hour?.getAttribute("data-msg-required") || "Enter a time.";
+    if (!date && (time || required)) {
+      error = root.getAttribute("data-label-date-required") || root.getAttribute("data-msg-date") || "Pick a date.";
+    } else if (date && !time && !required) {
+      error = p.hour?.getAttribute("data-msg-required") || root.getAttribute("data-label-time-required") ||
+        "Enter a time.";
+    }
     setAttr(p.time, "data-timepicker-error", error);
     p.time.dispatchEvent(new CustomEvent("timepicker:refresh", { bubbles: true }));
 

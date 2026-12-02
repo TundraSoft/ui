@@ -2,7 +2,28 @@ import { type Html, html } from "@tundralibs/rapid/ui";
 import { type Attrs, classAttrs, mergeAttrs } from "../../shared/attrs.ts";
 import { cx } from "../../shared/classnames.ts";
 import { Icon } from "../../shared/icons.ts";
+import { resolveLabels } from "../../shared/labels.ts";
 import { Menu, type MenuItem } from "../menu/menu.ts";
+
+/** The text `Sidebar` prints of its own. */
+export type SidebarLabels = {
+  /** The nav landmark's accessible name — make it distinct per nav when a page has several. Default "Main". */
+  nav: string;
+  /** Accessible name of the drawer's close (×) button. Default "Close navigation". */
+  close: string;
+  /** Accessible name of the desktop collapse toggle. Default "Collapse sidebar". */
+  collapse: string;
+  /** The collapse toggle's visible text (the foot position shows it). Default "Collapse". */
+  collapseText: string;
+};
+
+/** English defaults of `SidebarLabels`. */
+export const SIDEBAR_LABELS: SidebarLabels = {
+  nav: "Main",
+  close: "Close navigation",
+  collapse: "Collapse sidebar",
+  collapseText: "Collapse",
+};
 
 /** A labelled, non-collapsing group of links (`Sidebar({ sections })`). */
 export type SidebarSection = {
@@ -34,7 +55,10 @@ export type SidebarProps = {
    * `.sidebar--collapsed .sidebar__foot` rule restyles it there instead.
    */
   foot?: Html;
-  /** The nav's accessible name (default "Main") — distinct per nav when a page has several. */
+  /**
+   * Older form of `labels.nav`: still honoured, and wins over it when both are set.
+   * @deprecated Use `labels.nav`.
+   */
   navLabel?: string;
   /**
    * Adds a desktop-only "collapse to icons" toggle (§ mini sidebar). Needs
@@ -51,12 +75,18 @@ export type SidebarProps = {
    * Never shown on desktop. @default true
    */
   closeButton?: boolean;
-  /** Accessible name of the drawer's close button. @default "Close navigation" */
+  /**
+   * Older form of `labels.close`: still honoured, and wins over it when both are set.
+   * @deprecated Use `labels.close`.
+   */
   closeLabel?: string;
+  /** Built-in text; see `SidebarLabels`. */
+  labels?: Partial<SidebarLabels>;
   attrs?: Attrs;
 };
 
 export function Sidebar(props: SidebarProps): Html {
+  const l = resolveLabels(SIDEBAR_LABELS, props.labels, { nav: props.navLabel, close: props.closeLabel });
   const position: SidebarTogglePosition =
     (typeof props.collapsible === "object" ? props.collapsible.position : undefined) ?? "foot";
   // The collapse toggle needs a selector to target; without an id it
@@ -67,19 +97,17 @@ export function Sidebar(props: SidebarProps): Html {
         "sidebar__collapse-toggle js-only",
         position === "edge" && "sidebar__collapse-toggle--edge",
       )}" data-collapse="#${props.id}" aria-expanded="true" aria-controls="${props.id}"
-        aria-label="Collapse sidebar"
+        aria-label="${l.collapse}"
       ><span class="sidebar__collapse-icon" aria-hidden="true">${Icon("chevronLeft", {
         size: 16,
       })}</span><span class="sidebar__collapse-label"
-        >Collapse</span></button>
+        >${l.collapseText}</span></button>
     `;
   const edge = position === "edge" && !!collapseToggle;
   const close = props.closeButton !== false && props.id &&
     html`<button type="button" class="${
       cx("sidebar__close btn btn--ghost btn--sm btn--icon", !props.brand && "sidebar__close--flow")
-    }" data-toggle-close="#${props.id}" aria-label="${props.closeLabel ?? "Close navigation"}">${
-      Icon("x", { size: 16 })
-    }</button>`;
+    }" data-toggle-close="#${props.id}" aria-label="${l.close}">${Icon("x", { size: 16 })}</button>`;
   const sections = (props.sections ?? []).map((section, index) => {
     const labelId = props.id ? `${props.id}-section-${index}` : undefined;
     const name: Attrs = section.label === undefined
@@ -105,12 +133,33 @@ export function Sidebar(props: SidebarProps): Html {
     )
   }>${props.brand && html`<div class="sidebar__brand">${props.brand}</div>`}${close}${edge && collapseToggle}${
     props.head && html`<div class="sidebar__head" data-dropdown-clip>${props.head}</div>`
-  }<nav class="sidebar__nav" aria-label="${props.navLabel ?? "Main"}">${
+  }<nav class="sidebar__nav" aria-label="${l.nav}">${
     props.items && Menu({ items: props.items, id: props.id ? `${props.id}-menu` : undefined })
   }${sections}</nav>${props.foot && html`<div class="sidebar__foot" data-dropdown-clip>${props.foot}</div>`}${
     !edge && collapseToggle
   }</aside>`;
 }
+
+/** The text `SidebarToggle` prints of its own. */
+export type SidebarToggleLabels = {
+  /** The button's accessible name when `ariaLabel` is not given. Default "Open navigation". */
+  name: string;
+};
+
+/** English defaults of `SidebarToggleLabels`. */
+export const SIDEBAR_TOGGLE_LABELS: SidebarToggleLabels = { name: "Open navigation" };
+
+export type SidebarToggleProps = {
+  /** The `id` of the `Sidebar` it opens. */
+  targetId: string;
+  /** What the button shows. @default the ☰ glyph */
+  label?: string | Html;
+  /** The button's accessible name. @default `labels.name` ("Open navigation") */
+  ariaLabel?: string;
+  /** Built-in text; see `SidebarToggleLabels`. */
+  labels?: Partial<SidebarToggleLabels>;
+  attrs?: Attrs;
+};
 
 /**
  * Off-canvas drawer trigger — pair with a `Sidebar` whose `id` matches.
@@ -119,15 +168,16 @@ export function Sidebar(props: SidebarProps): Html {
  * never get `hidden`, or it would stay `display:none` after resizing to
  * desktop.
  */
-export function SidebarToggle(
-  props: { targetId: string; label?: string | Html; attrs?: Attrs },
-): Html {
+export function SidebarToggle(props: SidebarToggleProps): Html {
+  const l = resolveLabels(SIDEBAR_TOGGLE_LABELS, props.labels, {
+    name: props.ariaLabel ?? props.attrs?.["aria-label"],
+  });
   const attrs: Attrs = mergeAttrs(props.attrs, {
     "data-toggle": `#${props.targetId}`,
     "data-toggle-class": "",
     "aria-expanded": "false",
     "aria-controls": props.targetId,
-    "aria-label": props.attrs?.["aria-label"] ?? "Open navigation",
+    "aria-label": l.name,
   });
   return html`
     <button type="button" ${classAttrs("navbar__toggle navbar__toggle--sidebar js-only", attrs)}>${props.label ??

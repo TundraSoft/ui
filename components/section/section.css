@@ -1,0 +1,285 @@
+/*
+ * One band of a page. The knobs are custom properties on the root, so a
+ * theme retunes a section without touching a rule:
+ *
+ *   --section-padding-block   the vertical room (fluid; `spacing` picks it)
+ *   --section-max-width       the container (`width` picks it)
+ *   --section-gutter          the container's inline padding
+ *   --section-gap             header to content
+ *   --section-header-measure  how wide the title and lead run
+ *   --section-title-size-1…4  the title, by heading level
+ *   --section-scroll-margin   extra room above an anchor target
+ *
+ * The title scale sits inside the kit's own: a level-2 title is never
+ * smaller than a card or plan title set in it (2xl) and never larger than
+ * the page's Hero, and each level stays above the next at every width.
+ */
+.section {
+  --section-padding-block: clamp(var(--space-8), 8vw, var(--space-12));
+  --section-max-width: var(--container-max-width);
+  --section-gutter: var(--space-4);
+  --section-gap: var(--space-8);
+  --section-header-measure: var(--layout-focus-width);
+  --section-title-size-1: clamp(var(--font-size-3xl), 5vw, calc(var(--font-size-4xl) * 1.2));
+  --section-title-size-2: clamp(calc(var(--font-size-2xl) * 1.125), 4vw, calc(var(--font-size-3xl) * 1.2));
+  --section-title-size-3: clamp(var(--font-size-xl), 2.6vw, var(--font-size-2xl));
+  --section-title-size-4: clamp(var(--font-size-lg), 2vw, var(--font-size-xl));
+  /* reset.css already gives the page `scroll-padding-top`, and a target's
+     scroll-margin adds to it: the default is none, so an anchor lands
+     right under the sticky header rather than a header's height lower. */
+  --section-scroll-margin: 0px;
+  padding-block: var(--section-padding-block);
+  color: var(--color-text);
+  scroll-margin-top: var(--section-scroll-margin);
+}
+
+.section--sm {
+  --section-padding-block: clamp(var(--space-6), 5vw, var(--space-8));
+  --section-gap: var(--space-6);
+}
+
+.section--lg {
+  --section-padding-block: clamp(var(--space-10), 12vw, var(--space-16));
+  --section-gap: var(--space-10);
+}
+
+.section--divider {
+  border-block-start: var(--border-width) solid var(--color-border);
+}
+
+/* The container. */
+.section__inner {
+  width: 100%;
+  max-width: var(--section-max-width);
+  margin-inline: auto;
+  padding-inline: var(--section-gutter);
+}
+
+/* A reading measure: the content box is --layout-measure wide. */
+.section--narrow {
+  --section-max-width: calc(var(--layout-measure) + 2 * var(--section-gutter));
+}
+
+.section--wide {
+  --section-max-width: var(--layout-max-width);
+}
+
+/* Bleed: the content runs edge to edge; the header keeps the page column. */
+.section--bleed > .section__inner {
+  max-width: none;
+  padding-inline: 0;
+}
+
+.section--bleed .section__header {
+  width: 100%;
+  max-width: var(--section-max-width);
+  margin-inline: auto;
+  padding-inline: var(--section-gutter);
+}
+
+.section__header {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-5);
+  margin-block-end: var(--section-gap);
+}
+
+.section__header:last-child {
+  margin-block-end: 0;
+}
+
+.section__heading {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: var(--space-3);
+  min-width: 0;
+  max-width: var(--section-header-measure);
+}
+
+.section__eyebrow {
+  margin: 0;
+  font-family: var(--font-family-mono);
+  font-size: var(--font-size-xs);
+  font-weight: var(--font-weight-medium);
+  letter-spacing: var(--letter-spacing-caps);
+  text-transform: uppercase;
+  color: var(--color-accent);
+}
+
+.section__title {
+  margin: 0;
+  font-size: var(--section-title-size-2);
+  line-height: var(--line-height-tight);
+  letter-spacing: var(--letter-spacing-tight);
+  overflow-wrap: break-word;
+  text-wrap: balance;
+}
+
+h1.section__title {
+  font-size: var(--section-title-size-1);
+  letter-spacing: var(--letter-spacing-tighter);
+}
+
+h3.section__title {
+  font-size: var(--section-title-size-3);
+}
+
+h4.section__title {
+  font-size: var(--section-title-size-4);
+}
+
+.section__lead {
+  margin: 0;
+  font-size: var(--font-size-lg);
+  line-height: var(--line-height-base);
+  color: var(--color-text-muted);
+  text-wrap: pretty;
+}
+
+.section__actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-3);
+}
+
+.section__content {
+  min-width: 0;
+}
+
+/* Centred: text and actions on the middle line. */
+.section--center .section__header {
+  align-items: center;
+  text-align: center;
+}
+
+.section--center .section__heading {
+  align-items: center;
+}
+
+.section--center .section__actions {
+  justify-content: center;
+}
+
+/* From a tablet up a start-aligned header puts its actions beside the
+   title, on the text's last line. */
+@media screen and (min-width: 768px) {
+  .section:not(.section--center) .section__header {
+    flex-direction: row;
+    align-items: flex-end;
+    justify-content: space-between;
+    gap: var(--space-6);
+  }
+
+  .section:not(.section--center) .section__actions {
+    flex: 0 0 auto;
+  }
+}
+
+/*
+ * Grounds. The band paints --section-ground, and that colour becomes the
+ * canvas for what is inside (set one level down, on the container: a
+ * custom property that referred to the canvas while re-declaring it on
+ * the same element would be a cycle), so a sticky header or an edge fade
+ * that paints "the page ground" matches the band it sits in.
+ */
+.section--sunken {
+  --section-ground: var(--color-surface-sunken);
+}
+
+/* A soft wash of the accent; the sunken surface where color-mix() is missing. */
+.section--accent {
+  --section-ground: var(--color-surface-sunken);
+}
+
+@supports (color: color-mix(in srgb, red, blue)) {
+  .section--accent {
+    --section-ground: color-mix(in oklab, var(--color-accent) 8%, var(--color-canvas));
+  }
+}
+
+.section--sunken,
+.section--accent,
+.section--inverse {
+  background: var(--section-ground);
+}
+
+.section--sunken > .section__inner,
+.section--accent > .section__inner,
+.section--inverse > .section__inner {
+  --color-canvas: var(--section-ground);
+}
+
+/*
+ * Inverse: the band is the inverse surface, and inside it the neutral
+ * palette is turned over. The band keeps the page's values under private
+ * names; the container re-maps every token a component reads for text,
+ * surfaces, borders, the primary and accent buttons, links and the focus
+ * ring to its counterpart — and the `-inverse` tokens back to the page's
+ * plain ones, so a tooltip or an ink toast inside still stands off its
+ * ground. A Button, a Card, an Input or a link placed here needs no rule
+ * of its own. `--ring-color` is re-declared because a custom property
+ * resolves its var()s where it is declared (:root baked the page's accent
+ * in). Status colours (success, danger…) are not re-mapped: a status tone
+ * keeps its own soft ground and text.
+ *
+ * Without color-mix() the quieter steps fall back to the nearest solid
+ * token: muted text is the inverse text, borders the secondary colour.
+ */
+.section--inverse {
+  --section-ground: var(--color-surface-inverse);
+  --section-ink: var(--color-text-inverse);
+  --section-accent: var(--color-accent-inverse);
+  --section-flip-ground: var(--color-surface);
+  --section-flip-ink: var(--color-text);
+  --section-flip-accent: var(--color-accent);
+  color: var(--section-ink);
+}
+
+.section--inverse > .section__inner {
+  --color-surface: var(--section-ground);
+  --color-surface-alt: var(--section-ground);
+  --color-surface-sunken: var(--section-ground);
+  --color-surface-inverse: var(--section-flip-ground);
+  --color-text: var(--section-ink);
+  --color-text-muted: var(--section-ink);
+  --color-text-subtle: var(--section-ink);
+  --color-text-inverse: var(--section-flip-ink);
+  --color-border-subtle: var(--color-secondary);
+  --color-border: var(--color-secondary);
+  --color-border-strong: var(--color-secondary);
+  --color-border-control: var(--section-ink);
+  --color-primary: var(--section-ink);
+  --color-primary-strong: var(--section-ink);
+  --color-primary-contrast: var(--section-ground);
+  --color-accent: var(--section-accent);
+  --color-accent-strong: var(--section-accent);
+  --color-accent-contrast: var(--section-ground);
+  --color-accent-inverse: var(--section-flip-accent);
+  --ring-color: var(--section-accent);
+  --focus-ring-color: var(--section-accent);
+}
+
+@supports (color: color-mix(in srgb, red, blue)) {
+  .section--inverse > .section__inner {
+    --color-surface-alt: color-mix(in oklab, var(--section-ink) 5%, var(--section-ground));
+    --color-surface-sunken: color-mix(in oklab, var(--section-ink) 5%, var(--section-ground));
+    --color-text-muted: color-mix(in oklab, var(--section-ink) 74%, var(--section-ground));
+    --color-text-subtle: color-mix(in oklab, var(--section-ink) 68%, var(--section-ground));
+    --color-border-subtle: color-mix(in oklab, var(--section-ink) 10%, var(--section-ground));
+    --color-border: color-mix(in oklab, var(--section-ink) 18%, var(--section-ground));
+    --color-border-strong: color-mix(in oklab, var(--section-ink) 28%, var(--section-ground));
+    --color-border-control: color-mix(in oklab, var(--section-ink) 55%, var(--section-ground));
+    --color-primary-strong: color-mix(in oklab, var(--section-ink) 86%, var(--section-ground));
+    --color-accent-strong: color-mix(in oklab, var(--section-accent) 86%, var(--section-ink));
+  }
+}
+
+/* Forced colours drop every ground: a hairline keeps the bands apart. */
+@media (forced-colors: active) {
+  .section--sunken,
+  .section--accent,
+  .section--inverse {
+    border-block: var(--border-width) solid CanvasText;
+  }
+}

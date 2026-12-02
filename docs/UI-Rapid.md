@@ -61,6 +61,7 @@ optional history/live modules, `ui.js`, and your own scripts — all `defer`red.
 | `lang`                   | `<html lang>`, default `en`.                                                                                                                  |
 | `htmlAttrs`, `bodyAttrs` | Attributes on `<html>` / `<body>`, fixed or `(data, view) => Attrs` — a saved `data-theme`, a site's `data-theme-default`, `<body data-*>`.   |
 | `consent`                | `ConsentBannerProps`: every page carries the [consent banner](./UI-Components.md#consentbanner); analytics load only after Accept.            |
+| `loadingBar`             | `true` renders the [loading bar](./UI-Components.md#livestatus-loadingbar): a thin bar across the top while a swap is in flight. Default off. |
 
 **Layout** is the page frame. `createLayoutTemplate()` builds a navbar (+ sidebar) frame from config;
 `asRapidLayout((body, data) => SomeLayout({ …, content: body }))` turns any of the eight [layouts](./UI-Layouts.md) into
@@ -228,6 +229,16 @@ import { emailFrom, telFrom, urlFrom } from "@tundralibs/ui/shared/compose";
 const body = ((await ctx.payload) ?? {}) as Record<string, unknown>;
 const email = emailFrom(body, "email"); // "ada@acme.io", or undefined when the local part is empty
 ```
+
+Token fields post lists, and the same module reads them:
+
+```ts
+import { picksFrom, tagsFrom } from "@tundralibs/ui/shared/compose";
+const tags = tagsFrom(body, "tags"); // ["design", "ops"] — from one field per token, or one "design, ops" field (no script)
+const { picked, created } = picksFrom(body, "stops"); // option values, and text typed into a creatable Combobox
+```
+
+`created` is a request, not a fact: match each text against your labels (ignoring case) and create only what is new.
 
 `Input({ validateAction: "/fragments/check-handle" })` is the async check: the validator POSTs `handle=<value>`
 (urlencoded, with the CSRF header the runtime uses) on blur once the native rules pass; answer with the message as plain

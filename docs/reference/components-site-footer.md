@@ -32,7 +32,8 @@ quietly.
 
 | Prop | Type | Required | Description |
 | --- | --- | --- | --- |
-| `label` | `string` | yes | The accessible name — "Acme on GitHub". |
+| `ariaLabel` | `string` |  | The link's accessible name — "Acme on GitHub". The link shows only its icon, so give one. |
+| `label` | `string` |  | Older name of `ariaLabel`: still honoured, and `ariaLabel` wins when both are set. **Deprecated.** Use `ariaLabel`. |
 | `href` | `string` | yes |  |
 | `icon` | `Html` | yes |  |
 

@@ -45,14 +45,14 @@
   justify-content: center;
   width: 24px;
   height: 24px;
-  border-radius: var(--radius-full, 999px);
+  border-radius: var(--radius-full);
   background: var(--color-surface-alt);
   color: var(--color-text-muted);
   transition: transform var(--transition-fast), background var(--transition-fast);
 }
 
 .collapsible__trigger:hover .collapsible__icon {
-  background: var(--color-surface-sunken, var(--color-border));
+  background: var(--color-surface-sunken);
   color: var(--color-text);
 }
 

@@ -23,6 +23,8 @@ Input({ id: "email", name: "email", type: "email", placeholder: "you@acme.com", 
 Input({ value: "Locked", disabled: true });
 Input({ value: "bad", invalid: true }); // aria-invalid + danger border
 Input({ type: "date", name: "due" }); // renders the DatePicker
+Input({ type: "month", name: "billing" }); // renders the MonthPicker
+Input({ type: "week", name: "timesheet" }); // renders the DatePicker in week mode
 Input({ size: "sm" | "md" | "lg" });
 ```
 
@@ -59,8 +61,9 @@ Select({ name: "market", options: [{ value: "de", label: "Germany", lead: flag("
 
 The composite fields (email domains, tel countries, url scheme) submit two parts each; a handler joins them with
 `emailFrom` / `telFrom` / `urlFrom` from `@tundralibs/ui/shared/compose`, which also pass a whole value through
-untouched. `validateAction` posts `<name>=<value>` once the native rules pass and shows a non-empty text reply as the
-field's error, pinned until the value changes.
+untouched (the same module reads a `TagInput` with `tagsFrom` and a creatable `Combobox` with `picksFrom`).
+`validateAction` posts `<name>=<value>` once the native rules pass and shows a non-empty text reply as the field's
+error, pinned until the value changes.
 
 `FloatingInput({ id, name, label })` is the floating-label variant. `InputIcon({ icon, control, end? })` puts an icon in
 the field; `InputGroup({ start, end, control })` adds prefix/suffix addons — text, or a `Select` (give the inner control
@@ -154,6 +157,83 @@ raw id.
 A combobox with no visible `label` — a filter in a toolbar — takes `ariaLabel` ("Organisation"), or `labelledBy` with
 the id of a caption already on the page; either names the input and its list. With a `label`, the label names both.
 
+`disabled` locks the field (nothing typed, picked, removed or submitted); `error` renders a message in the slot
+`Form({ validate })` reports into (`invalid` alone only marks the field), and `attrs` reach the root. With `multi`, the
+arrow keys walk from the start of the text box onto the tokens, Backspace or Delete on a token removes it, the input is
+described by what is picked and every change is announced politely (`labels` rewords it) and fires `combobox:change`
+(`detail.values`). A form reset puts back the picks the page was rendered with.
+
+**Creating a value** — `creatable: true`:
+
+```ts
+Combobox({ id: "client", name: "client", label: "Client", creatable: true, options: clients });
+Combobox({
+  id: "stops",
+  name: "stops",
+  multi: true,
+  creatable: true,
+  options: cities,
+  selected: ["accra", "Zanzibar"],
+});
+```
+
+Text that is no option's label and not already picked (compared trimmed, ignoring case) ends the list with a **Create
+"…"** row (`createLabel`, with `{value}`). It is an option like the others — the arrows reach it, Enter or a click takes
+it, and it is highlighted by itself when nothing else matches. Single: the text becomes the value. `multi`: it becomes a
+token. `combobox:create` fires on the root (`detail.value` is the text) so the page can persist it. It keeps to
+`required` (typed text is still not a value until the row is taken), `disabled`, `hideSelected` and `openOn: "type"`.
+
+What the server receives: **`<name>` carries every pick, and `<name>-new` repeats the ones that were typed in** — so a
+handler whose options are plain words can read `<name>` alone, and one whose options are ids reads `<name>-new` first.
+`picksFrom(body, "stops")` from `@tundralibs/ui/shared/compose` returns `{ picked, created }` either way. Without the
+script nothing can be picked from a list, so the text box itself posts as `<name>-new` and the hidden value stays out:
+look the text up among your labels before creating anything — a handler must do that anyway, because two people can
+create the same thing at once. A value passed in `selected` that no option holds is rendered as a created one.
+
+With `action` the route knows whether the text exists, the page does not: return
+`ComboboxList({ id, options, query, create: exists ? undefined : query })` and the row comes with the fragment (tokens
+on the page survive the swap, and a row for text that is a token already is not shown).
+
+#### TagInput
+
+```ts
+import { TagInput } from "@tundralibs/ui/combobox";
+
+TagInput({ id: "tags", name: "tags", label: "Tags", value: ["design", "ops"] });
+TagInput({
+  id: "labels",
+  name: "labels",
+  label: "Labels",
+  required: true,
+  max: 5,
+  maxLength: 24,
+  pattern: "[a-z0-9-]+",
+  suggestions: ["bug", "feature", "docs"],
+});
+```
+
+A free-text token field. A token is made by Enter, by a separator as it is typed (`separators`, default `[","]`), by a
+pasted list (split on the separators, line breaks and tabs, trimmed, de-duplicated), when focus leaves the field
+(`addOnBlur: false` turns that off) and when the form is submitted — never while an IME is composing. Backspace in the
+empty box selects the last token (focus moves to its button) and a second one removes it; the arrow keys walk the
+tokens; every token has a remove button. A duplicate, however it is cased, is dropped and its token outlined.
+
+`max` tokens, `maxLength` per token and `pattern` per token (written like the `pattern` attribute) are enforced as you
+go: a token that breaks one is **refused, not dropped** — it stays in the box and its message becomes the field's
+validity, shown inline by `Form({ validate: true })` and by the browser in a plain form, and the form will not submit
+until it is fixed. `required` asks for at least one token. `labels` replaces any built-in text, the messages included
+(`{value}`, `{max}`). The server must apply the same rules.
+
+Progressive: the markup is **one text box named `name` holding the separated list** (`value` joined), which is exactly
+what a page without the script posts; the script turns the list into tokens, each a hidden input of the same name.
+`tagsFrom(body, "tags")` from `@tundralibs/ui/shared/compose` returns the tags from either shape (pass the same
+`separators` if you changed them).
+
+`suggestions` makes it a creatable multi Combobox: a list that opens as you type (`openOn`, `minChars`), leaves out what
+is already added and ends with a row that adds the text as typed (`labels.create`). `action` has the server search
+instead, answering with `ComboboxList({ id, options, query, create })` where an option's value and label are both the
+tag. Events are the Combobox's: `combobox:create` for a tag typed in, `combobox:change` for any change.
+
 ### [DatePicker](./reference/components-datepicker.md)
 
 ```ts
@@ -176,6 +256,48 @@ Month **and year** navigation, single or range, min/max, presets, `align:
 in flow (an inline picker is page content and ignores outside clicks). Server mode makes month/day/preset links rAPId
 swaps that re-render the whole control; the route returns `DatePicker(...)` again. Hidden inputs `name` / `name_end`
 carry ISO dates.
+
+```ts
+DatePicker({ id: "timesheet", name: "timesheet", week: true, start: "2026-W49", min: "2026-W40" });
+Input({ type: "week", name: "timesheet" }); // the same picker
+
+// in the handler
+const days = weekDates(body.timesheet); // { start: "2026-11-30", end: "2026-12-06" } | undefined
+```
+
+`week: true` (client mode) picks a whole **ISO 8601 week**: the calendar gains a week-number column, a day under the
+pointer or holding focus lights up its row, and a pick takes the week (the arrow keys walk days and weeks). The value
+posts as `YYYY-Www` and the trigger reads "Week 49, 2026" (`labels` rewords it). The year is the week-numbering year,
+which is not always the calendar year: 28 December 2026 to 3 January 2027 is `2026-W53`, and 30 December 2024 is already
+`2025-W01` — `isoWeek(date)` and `weekDates(week)` do that arithmetic for a handler. `start` takes a week or any date in
+it, `min` / `max` are weeks. Without JS the control is a native `<input type="week">`; Firefox and desktop Safari have
+none and show a text box, so the field carries a `pattern` and a `YYYY-Www` placeholder.
+
+### [MonthPicker · YearPicker](./reference/components-monthpicker.md)
+
+```ts
+MonthPicker({ id: "billing", name: "billing", value: "2026-09", min: "2026-01", required: true });
+MonthPicker({ id: "period", name: "period", range: true, value: "2026-04", end: "2026-06" }); // period + period_end
+YearPicker({ id: "tax-year", name: "tax_year", value: 2025, min: 2015, max: 2026 });
+Input({ type: "month", name: "billing" }); // renders the MonthPicker
+```
+
+The DatePicker's trigger and panel around a grid of twelve: a year of months with previous- and next-year buttons
+(`MonthPicker`, posts ISO `YYYY-MM`), or a page of twelve years (`YearPicker`, posts `YYYY`). Same vocabulary as the
+DatePicker — `align`, `inline`, `open`, `disabled`, `min` / `max`, `required` + `requiredMessage`, `invalid`,
+`describedBy` — plus `ariaLabel` for a picker with no visible label, and `labels` for every piece of text. The grid is
+one tab stop: the arrow keys move through it and carry on into the page before or after, Home / End go to the ends of
+the row (with Ctrl, of the page), PageUp / PageDown turn the page, Enter or Space picks, Escape closes and returns focus
+to the trigger. A floating panel closes on a pick; an `inline` one is page content and stays open.
+
+Month names follow the page's language (`<html lang>`, through `Intl` in the script); the English names in the markup
+are what a page without a declared language shows, and `labels.months` / `labels.monthsShort` fix them yourself. Without
+JS the control is the native field in the markup — `<input type="month">` (a text box with a `pattern` and a `YYYY-MM`
+placeholder where the browser has no month input) or `<input type="number">` with `min` / `max` / `step="1"`. A required
+picker reports through its trigger, like the DatePicker. Both fire `monthpicker:change` (`detail: { value, end }`) on
+the root and `change` on the field. Pass `today` wherever the markup must not change with the clock (a cached page, a
+snapshot test). The CSS builds on the DatePicker's: a custom build that takes `monthpicker.css` takes `datepicker.css`
+too.
 
 ### [TimePicker](./reference/components-timepicker.md)
 
@@ -256,6 +378,19 @@ Slider({
 });
 Slider({ id: "tier", name: "tier", label: "Size", min: 0, max: 3, value: 1, scale: ["S", "M", "L", "XL"] });
 FormField({ label: "Position size", id: "size", control: Slider({ id: "size", name: "size", showValue: true }) });
+Slider({
+  id: "price",
+  name: "price", // posts price and price_end
+  label: "Price",
+  range: true,
+  max: 500,
+  step: 10,
+  value: 120,
+  valueEnd: 380,
+  minGap: 20,
+  unit: "USD",
+  labels: { from: "Lowest price", to: "Highest price" },
+});
 ```
 
 `Segmented` is a real radiogroup (it submits; a thumb glides to the checked option). It is as wide as its options and
@@ -266,9 +401,62 @@ data-action data-target method="get">`.
 the output on, and inside a `FormField` (whose label already names it) `showValue: true` shows the value without a
 second label.
 
+`Slider({ range: true })` is two native range inputs over one track, so the keyboard, touch and the form post are the
+browser's own: `name` and `<name>_end` (the `DatePicker` range convention), ids `<id>` and `<id>-end`, values `value`
+and `valueEnd`. The script paints the span between them, shows both in the output (`labels.range`, default
+`"{from} – {to}"`) and keeps them `minGap` apart (0 lets them meet; they never cross, and a listener of yours never sees
+them crossed). `labels.from` / `labels.to` name the thumbs; `ariaLabel` names the pair when the slider has no `label`. A
+press on the track moves the nearer thumb, and when the two sit on one spot the direction of the drag picks which one
+leaves. `format` writes the first paint and each thumb's `aria-valuetext`; once a thumb moves the script writes the
+number with its `unit`, or the `scale` label, because a function cannot reach the page. Without the script the page
+shows two labelled native ranges and no painted track. Every change a person makes fires `slider:change` on the root
+(`detail: { value, valueEnd }`; a single slider sends `{ value }`).
+
 `Switch({ labels: { on, off } })` renders both words and CSS shows the one matching the checkbox, so the word is right
 at every moment without a script or a re-render. Alone, the word is the switch's label; beside a `label` it is a quiet
 echo after it, hidden from assistive tech (which announces checked / unchecked itself).
+
+```ts
+Checkbox({ id: "terms", name: "terms", label: "I accept the terms", hint: "Read them first.", error: fields.terms });
+Checkbox({ id: "all", label: "All channels", selectAll: "notify" }); // checks and reflects every name="notify" box
+Checkbox({ name: "some", label: "Some of them", indeterminate: true });
+```
+
+A `Choice` takes `hint` and `error` (with an `id`): the text sits under the label and describes the input
+(`aria-describedby`), the label alone stays its name, and `error` marks it `aria-invalid`. In a `Form({ validate })` a
+required box's message lands in the same place. `indeterminate` has no HTML attribute, so the box carries
+`data-indeterminate` and choice.js sets the property on load and after a swap; without the script the box shows as the
+server rendered it, unchecked or checked. `selectAll: "<name>"` makes a box the parent of the checkboxes of that name in
+its form: it checks or clears them and shows checked, unchecked or indeterminate as they change (`choice:change`). The
+server still reads the children, never the parent.
+
+### [ChoiceCard, ChoiceCardGroup](./reference/components-choice-card.md)
+
+```ts
+ChoiceCardGroup({
+  id: "plan",
+  type: "radio", // or "checkbox"
+  name: "plan",
+  label: "Plan",
+  columns: 3,
+  required: true,
+  value: values.plan,
+  error: fields.plan,
+  hint: "You can change plans at any time.",
+  items: [
+    { value: "starter", label: "Starter", description: "Three seats.", aside: "Free" },
+    { value: "team", label: "Team", description: "Unlimited workspaces.", aside: "$12 / seat", media: Icon("users") },
+  ],
+});
+ChoiceCard({ type: "checkbox", id: "audit", name: "addons", value: "audit", label: "Audit log", aside: "+$4" });
+```
+
+Radios and checkboxes drawn as cards. The whole card is the `<label>` of a real input that stays in the tab order, so
+the arrow keys move through a radio set and Space toggles a checkbox with no script; checked, focused, disabled and
+invalid are sibling rules off the input, and the corner mark changes shape as well as colour. The group is a
+`<fieldset>` with a `<legend>`, `columns` 1 to 4 (stacked on a phone, two per row from 576px) and a `hint` or `error`
+wired with `aria-describedby`; an `error` frames every card for as long as the message is there. A required radio set in
+a `Form({ validate })` gets one message for the whole set. "At least one" of a checkbox group is the server's rule.
 
 ### [Dropzone](./reference/components-dropzone.md)
 
@@ -292,6 +480,39 @@ A native `<input type=file>` covers the area. Upload rows are server state (`pro
 `data-target="#<dropzone id>"` / `data-swap="outer"` and the upload is a swap: dropzone.js renders a pending row per
 picked file on submit, fills its bar from rAPId's `rapid:progress`, and the reply (the `Dropzone` again, with your rows)
 replaces them. See the [upload recipe](./UI-Recipes.md#5-attachments-with-upload-progress).
+
+### [FileInput](./reference/components-file-input.md)
+
+```ts
+FormField({
+  id: "contract",
+  label: "Signed contract",
+  help: "A PDF, 5 MB at most.",
+  control: (a) =>
+    FileInput({
+      id: a.id,
+      name: "contract",
+      accept: ".pdf",
+      maxSize: 5 * 1024 * 1024,
+      required: true,
+      describedBy: a.describedBy,
+    }),
+});
+FileInput({ id: "avatar", name: "avatar", accept: "image/*", preview: "avatar", value: { name: "amara.png", url } });
+```
+
+The one-line file field (the `Dropzone` is the large drop area). The native `<input type="file">` is the control: it
+lies, invisible, over a button-like face that shows the chosen name ("3 files" for several), so a click, a key press and
+a drop all reach the real input. `multiple`, `accept`, `capture`, `disabled` and `required` are the native attributes
+and `size` the control height. A file over `maxSize` (bytes) or outside `accept` becomes a custom validity
+(`labels.tooLarge`, `labels.wrongType`) that `Form({ validate })` reports and a plain form refuses.
+`preview: "image" | "avatar"` shows the picked picture from an object URL, revoked when it is replaced, so a
+Content-Security-Policy needs `img-src blob:`.
+
+`value: { name, url? }` describes a file the server already holds. It is display only, because a file input can never be
+pre-filled, and it comes from your own store, never from the submitted values. Remove then posts `<name>-remove=1` (a
+checkbox the script drives, and a visible "Remove …" checkbox without it); a new pick posts the file under `<name>` and
+clears the flag. Without the script the field is the plain native control.
 
 ### [NumberInput](./reference/components-number-input.md)
 
@@ -426,6 +647,71 @@ the browser validates natively, and the server validates regardless — the clie
 `aria-describedby` and `aria-invalid` through the `control` callback, `FormGrid` is a 12-column field grid,
 `FormActions` the button row.
 
+### [Repeater](./reference/components-repeater.md)
+
+```ts
+Repeater({
+  id: "lines",
+  name: "lines",
+  label: "Invoice lines",
+  min: 1,
+  max: 20,
+  reorder: true,
+  labels: { add: "Add line", row: "Line {n}", remove: "Remove line {n}", removed: "Line {n} removed" },
+  rows, // one value per row
+  row: (index, line) =>
+    FormGrid({
+      fields: [
+        FormField({
+          id: `lines-${index}-desc`,
+          label: "Description",
+          span: 6,
+          error: fields[`lines-${index}-desc`],
+          control: Input({ id: `lines-${index}-desc`, name: `lines-${index}-desc`, value: line?.desc }),
+        }),
+        FormField({
+          id: `lines-${index}-qty`,
+          label: "Qty",
+          span: 6,
+          control: Input({ id: `lines-${index}-qty`, name: `lines-${index}-qty`, type: "number", value: line?.qty }),
+        }),
+      ],
+    }),
+});
+```
+
+A list of field rows a person can add to, remove from and (with `reorder`) rearrange. It renders no `<form>`; put it in
+yours. `row` is called with a number for every real row and once with a placeholder for the `<template>` row the script
+clones, so every id, name, `for` and `aria-*` reference carries the index.
+
+**Names.** rAPId's body parser keeps a form's keys flat and as written (a repeated name becomes an array, brackets are
+not parsed), and `formState()` hands back only top-level strings in `values`. So a row's fields are named
+`<name>-<index>-<field>`: each is a top-level string, survives a failed validation, and can carry its own message in
+`fields`. `@tundralibs/ui/shared/compose` reads them:
+
+```ts
+import { applyRowOp, rowOpFrom, rowsFrom } from "@tundralibs/ui/shared/compose";
+
+const body = await ctx.payload;
+const op = rowOpFrom(body, "lines"); // a Repeater button submitted (no script): add, remove:2, up:1, down:0
+if (op) {
+  return {
+    content: { state: "editing", rows: applyRowOp(rowsFrom(body, "lines"), op, { blank: {}, min: 1, max: 20 }) },
+  };
+}
+const form = await formState(InvoiceBody, body);
+if (!form.ok) return { content: { ...form.error, rows: rowsFrom(form.error.values, "lines") } };
+```
+
+**Without script** Add, Remove and the move buttons are real submit buttons (`<name>-op`, with `formnovalidate`): the
+handler applies the op and renders the form again. **With repeater.js** nothing is posted: Add clones the template row,
+Remove fades the row out and renumbers the rest so the indices stay dense, focus moves to the new row's first control
+(after a removal to the next row's, else to Add), removals and moves are announced, and `repeater:change` fires. At
+`min` and `max` the buttons are `aria-disabled` and described by the reason. A hidden submit button ahead of the rows
+keeps Enter in a field from pressing the first Remove (`defaultSubmit`). A cloned row is not initialised by other
+components' scripts: fields that work by delegation (a plain Input, Textarea, Select, Checkbox, Switch) are fine in a
+row; one that sets itself up on load (DatePicker and so `Input({ type: "date" })`, TimePicker, Slider) is not.
+
 ---
 
 ### [Transfer](./reference/components-transfer.md), [ColorPicker](./reference/components-color-picker.md), [Rating](./reference/components-rating.md)
@@ -523,6 +809,129 @@ re-rendered table (or a redirect without JavaScript, PRG). A selection survives 
 the script remembers it per table id and re-applies it after a GET swap; a POST reply renders whatever `selected` the
 server passes (usually nothing).
 
+Three more features are opt-in. A table that uses none of them renders the markup it always did.
+
+**Detail rows.** `rowDetail` gives a row a detail, drawn in a row of its own under it and opened by a chevron button in
+a leading cell.
+
+```ts
+DataTable<Invoice>({
+  id: "invoices",
+  columns,
+  rows,
+  rowKey: (r) => r.id,
+  rowLabel: (r) => `${r.id}, ${r.client}`, // "Details for INV-2048, Northwind"
+  rowDetail: (r) => InvoiceLines(r), // rendered with the table
+  expanded: (r) => r.id === openId, // the rows the server renders open
+});
+
+// Or let the server render a detail the first time its row opens:
+DataTable<Invoice>({
+  id: "invoices",
+  columns,
+  rows,
+  rowKey: (r) => r.id,
+  rowDetailAction: (r) => `/invoices/${r.id}/lines`,
+});
+```
+
+The toggle carries `aria-expanded`, `aria-controls` and a name per row. The detail row is
+`<tr class="data-table__detail" id="<id>-detail-<key>">` with one cell spanning the table. It is not a `data-table__row`
+and has no `data-row-key`, so code that walks the rows never meets it. It opens and shuts with the grid-rows animation
+(off under reduced motion), takes the selected ground when its row is selected, stays in view while a wide table scrolls
+sideways, and hangs under its card with `responsive: "cards"`. What is open is remembered per table id and put back
+after a sort or page swap, like the selection. A row for which `rowDetail` returns `undefined` keeps an empty cell; when
+no row has a detail there is no toggle column.
+
+With `rowDetailAction` the detail holds a placeholder (`data-action`, a `Skeleton` inside) that the runtime replaces
+with the fragment the URL answers. The script asks for it the first time the row opens (`window.rapid.swap`); a row
+rendered `expanded` carries `data-load` as well, so the runtime fetches it on mount. Where nothing can fetch it (no
+script, no runtime, a failed request) the placeholder shows a link to the URL, so answer a plain GET there with a page.
+Pass `rowDetail` as well and that content is the placeholder.
+
+**Without the script every detail is shown**, and the toggle (a script's control) is not rendered at all. A native
+`<details>` was the other candidate; it needs its `<summary>` inside the detail row, so each row would grow a second row
+that only says "Details", and the script would then have two toggles to keep in step. Showing everything costs a longer
+table and keeps every detail readable.
+
+**The Columns menu.** `columnToggle: true` adds a "Columns" menu at the toolbar's end, a checkbox per column that may be
+hidden: every column but the first, unless `hideable: false`. A column with `hidden: true` starts hidden.
+
+```ts
+DataTable<Invoice>({
+  id: "invoices",
+  columnToggle: true,
+  columns: [
+    { key: "id", label: "Invoice" }, // the first column is never offered
+    { key: "client", label: "Client" },
+    { key: "status", label: "Status", hideable: false },
+    { key: "notes", label: "Notes", hidden: true },
+  ],
+  rows,
+  rowKey: (r) => r.id,
+});
+```
+
+Every header and body cell of a column carries `data-col="<key>"`, and the script hides a column by setting `hidden` on
+those cells: no stylesheet is generated, so a strict CSP holds. Cells that span the table (group headings, details) are
+re-spanned. The choice is kept in `localStorage` per table id, applied again on load and after every swap, and announced
+with `data-table:columns` (`detail: { hidden, visible }`) on the table, for an app that wants to save it.
+
+The menu is also a small GET form (`<id>-columns-form`), which is what a page without the script uses: its panel sits
+open in the toolbar with an Apply button. Hand the request's entries back and the server renders the choice:
+
+```ts
+columnToggle: {
+  action: "/invoices",
+  name: "cols", // the default
+  visible: url.searchParams.getAll("cols"), // none = no choice was made
+  fields: { sort, dir, q }, // what else the URL must keep
+},
+```
+
+**Column filters.** `filter` on a column draws a control under its heading, in a second header row that is sticky with
+the first: `type: "text"` (matches anywhere in the column) or `type: "select"` (one of `options`; an empty "all" choice
+is added for you).
+
+```ts
+columns: [
+  { key: "client", label: "Client", filter: { type: "text", placeholder: "Any client" } },
+  { key: "status", label: "Status", filter: { type: "select", options: [{ value: "Open" }, { value: "Paid" }] } },
+],
+```
+
+Without `filterAction` the filters work on the rendered rows, in the browser. The table is its own `data-filter-scope`
+and each control is a `filter.js` control scoped to its column with `data-filter-col`: a text filter is a substring
+match in that column's cell, a select value matches whole words there (`Paid` never keeps `Unpaid`; a cell's
+`data-filter-value`, from `cellAttrs`, is compared instead of its text when set). They combine with each other, with a
+`[data-table-search]` box in the toolbar and with any other `[data-table-filter]` by AND. A row that is filtered out
+takes its detail with it, and a detail is never matched or counted. On a page without the script this filter row is not
+shown, since nothing there could run it.
+
+With `filterAction` the server filters:
+
+```ts
+DataTable<Invoice>({
+  id: "invoices",
+  filterAction: "/invoices", // the page route: the swap is pushed
+  filterFields: { sort: sort.key, dir: sort.dir }, // hidden fields: what else the URL must keep
+  columns: [
+    { key: "client", label: "Client", filter: { type: "text", name: "q", value: query.q } },
+    { key: "status", label: "Status", filter: { type: "select", value: query.status, options: statuses } },
+  ],
+  rows, // already filtered
+  rowKey: (r) => r.id,
+});
+```
+
+The controls join one GET form (`<id>-filters`) through their `form` attribute, so the form wraps nothing and never
+nests in the bulk form. It is a rAPId swap that replaces the table and pushes the URL
+([make it the page route](./UI-Rapid.md#a-pushable-regions-url-is-the-page-route)). Enter in a text filter and a pick in
+a select submit it. A GET form's fields replace the action's query string, which is why the sort travels as
+`filterFields` and the filters travel in the sort links you build. Without the script the form's Apply button shows.
+
+`labels` translates every piece of text these three write (`DataTableLabels`).
+
 ### [Pagination](./reference/components-pagination.md)
 
 ```ts
@@ -536,6 +945,99 @@ Pagination({
 ```
 
 Disabled prev/next are spans, not dead links. With `target` the links are swaps (outer, pushed).
+
+### [Sortable](./reference/components-sortable.md)
+
+```ts
+// A list: every item carries a hidden `order` input, so the form posts the ids in DOM order.
+SortableList({
+  id: "checklist",
+  ariaLabel: "Launch checklist",
+  form: "checklist-form", // or put the list inside the form
+  fallback: true, // Move up / Move down submit buttons for a page without the script
+  items: [{ id: "brief", label: "Write the brief" }, { id: "review", label: "Design review" }],
+});
+
+// Table rows: three helpers, no change to the table.
+DataTable<Step>({
+  id: "steps",
+  attrs: sortableAttrs({ autosubmit: true }),
+  rowAttrs: (row) => sortableItemAttrs({ id: row.id, label: row.name }),
+  columns: [
+    {
+      key: "order",
+      label: "Order",
+      render: (row) => SortableHandle({ label: row.name, value: row.id, form: "steps-form" }),
+    },
+    { key: "name", label: "Step" },
+  ],
+  rows,
+  rowKey: (row) => row.id,
+});
+
+// In the handler: the posted order, a no-script Move up / Move down press applied.
+const ids = sortableOrder(ctx.payload); // ["review", "brief"]
+```
+
+Drag to reorder, by pointer events rather than HTML5 drag and drop, so it works by touch. The handle is a real
+`<button>` and the only element with `touch-action: none`: a finger anywhere else still scrolls the page (with
+`handle: false` the whole item drags — by mouse at once, by touch after a short press-and-hold). A press becomes a drag
+after a few pixels, so a click still clicks; the dragged item follows the pointer, the others slide out of its way (not
+under reduced motion), the nearest scroll box and the page scroll when the pointer nears an edge, items may differ in
+height, and the drop is real DOM order. `orientation` is `vertical` (default), `horizontal` (a row that scrolls inside
+itself, mirrored under `dir="rtl"`) or `grid` (wrapping tiles of similar size).
+
+From the keyboard: focus a handle, Space or Enter lifts, the arrow keys move (Home / End jump), Space or Enter drops,
+Escape or leaving the handle puts the item back. A click on a handle lifts and drops the same way (voice control and a
+screen reader's virtual cursor press a button with a click). Every step is announced through a polite live region; the
+wording, the handle names and the instructions are `labels` (`{item}`, `{position}`, `{total}`).
+
+The script builds no request. The hidden inputs travel with their items, so the order is whatever the form posts;
+`sortable:change` (`detail: { ids, id, from, to }`) fires on the container after a drop that changed the order, and
+`autosubmit` then calls `requestSubmit()` on the form — with `data-action` on it, a rAPId swap. A list that a swap
+replaced is wired again on `rapid:swapped`; a drag that is abandoned (Escape, `pointercancel`, the window losing focus,
+the list swapped away) restores the order and never leaves the page unselectable. For rows, `sortableAttrs()` goes on
+the container (a `<tbody>`, a `<table>`, a `DataTable`'s `attrs`), `sortableItemAttrs()` on each row and a
+`SortableHandle` in a cell; the items must be siblings under one parent.
+
+### [InlineEdit](./reference/components-inline-edit.md)
+
+```ts
+InlineEdit({
+  id: "project-title",
+  name: "title",
+  value: project.title,
+  ariaLabel: "Project title",
+  size: "lg",
+  required: true,
+  maxLength: 60,
+  action: `/projects/${project.id}/title`,
+  csrfToken: view.csrfToken,
+  // Save in place: rAPId swaps the reply (this component, re-rendered) over it.
+  attrs: { "data-action": `/projects/${project.id}/title`, "data-target": "#project-title", "data-swap": "outer" },
+});
+InlineEdit({ id: "notes", name: "notes", label: "Notes", multiline: true, placeholder: "Add a note", blur: "save" });
+// The server said no: render it open, with the message, and what Cancel goes back to.
+InlineEdit({ id: "slug", name: "slug", ariaLabel: "Slug", value: sent, savedValue: stored, error: "No spaces." });
+// Inside another form: no form of its own.
+InlineEdit({ id: "display-name", name: "display-name", label: "Display name", value: user.name, form: false });
+```
+
+Click-to-edit text for a title, a description or a table cell (`size: "sm"`, `icons: true`). The markup is a small
+`<form method="post">` with the value's field and a Save button — what a page without the script shows and posts. With
+the script it reads as text: the text is a button with a pencil that swaps to the field with Save and Cancel. Enter
+saves (Ctrl/Cmd+Enter in a `multiline` field), Escape restores the value, `blur` is `"keep"` (default), `"save"` or
+`"cancel"`, and focus returns to the text afterwards.
+
+Saving is the form submitting; the component fetches nothing. With the rAPId attributes in `attrs` the reply swaps in
+place, a pending state shows from `rapid:request` until `rapid:swapped` or `rapid:error`, and a failed request leaves
+the editor open with `labels.failed`. `required`, `maxLength` and anything in `inputAttrs` (`type`, `pattern`,
+`data-msg-*`) are native constraints reported in the field's error slot by form.js, as in `Form({ validate })`; the
+server's own verdict is `error`. Validate on the server regardless.
+
+**It renders a `<form>`, so it cannot sit inside another form** — the parser drops a nested one. Inside a form pass
+`form: false`: the field and its buttons alone, posted by the form around them (a constraint that fails while the editor
+is shut is reported on the text).
 
 ### [Badge](./reference/components-badge.md), [Avatar](./reference/components-avatar.md), [Stat](./reference/components-stat.md)
 
@@ -579,12 +1081,37 @@ Empty({ variant: "inline", tone: "error", icon: "warning", title: "Couldn't load
 Skeleton({ variant: "title", width: "half" });
 SkeletonTable({ rows: 3 });
 SkeletonCard();
-Progress({ value: 60 });
+Progress({ value: 60, ariaLabel: "Import" });
+Progress({ value: 640, max: 1000, label: "Importing rows", showValue: true, tone: "accent", size: "lg" });
+Progress({ value: 7.2, max: 10, label: "Storage", showValue: true, format: (v, max) => `${v} of ${max} GB` });
+Progress({ indeterminate: true, label: "Connecting" }); // no value: the fill travels
+ProgressRing({ value: 62, size: "lg", tone: "success", showValue: true, label: "Storage" });
+ProgressRing({ indeterminate: true, size: "sm", ariaLabel: "Syncing" });
+Meter({ value: 91, low: 60, high: 85, optimum: 0, label: "Disk", showValue: true });
 Spinner({ label: "Loading rows" });
 ```
 
 Skeletons pair with `data-load` regions: render them as the placeholder, the lazy GET swaps the real content in. Widths
 are a step scale, never inline.
+
+`Progress` is a native `<progress>`. On its own it is the bare element (`ariaLabel` names it); a `label` or `showValue`
+wraps it in a `.progress-field` with the text above, or beside it with `inline: true`. `tone` is the status colour of
+the fill (`neutral`, `success`, `warning`, `danger`, `info`, `accent`; none is the primary colour), `size` its
+thickness, `striped` adds stripes, and `format` writes both the visible value and `aria-valuetext`. Without a `value`
+(or with `indeterminate`) a piece of the fill travels the track, and keeps travelling, slowly, under reduced motion.
+`ProgressRing` is the same reading as a circle: an SVG arc whose length is an attribute (`stroke-dasharray` against
+`pathLength="100"`, so no inline style), `role="progressbar"`, `showValue` in the centre, `label` beside it, `thickness`
+in hundredths of the diameter.
+
+`Meter` is a native `<meter>`: a measurement within a range (disk used, a score), not the progress of a task. `low`,
+`high` and `optimum` split the range and the browser colours the fill from the part the value is in: success in the good
+part, warning next to it, danger beyond (`optimum: 0` makes low readings the good ones).
+
+None of the three has a script. The value text is rendered on the server: re-render the component (a swap) as the work
+moves on, or have the script that moves the bar write the text as well. Chromium, WebKit and Firefox each draw
+`<progress>` and `<meter>` from pseudo-elements of their own; every one of them is styled, from the same tokens
+(`--progress-color`, `--progress-track`, `--progress-height`). Under forced colours every fill is the system highlight
+colour, so a tone or a meter's good/bad colour never carries meaning alone: say it in the label or in `format`.
 
 ### [DescriptionList](./reference/components-description-list.md), [Calendar](./reference/components-calendar.md)
 
@@ -634,6 +1161,92 @@ blocks that carry no token markup. To mark a run inside a line, write it into `h
 emphasises it, `tok-quiet` quietens it, and `--code-mark` / `--code-quiet` retune both. The diff view takes `DiffLine`
 rows (`add`, `remove`, `context`, `meta`) — `diffLines(before, after)` computes them for short texts — as a unified or
 split table with number gutters, markers drawn by CSS and `+N −M` stats.
+
+### [Chat](./reference/components-chat.md)
+
+```ts
+Chat({
+  id: "support",
+  list: ChatList({
+    id: "support-log",
+    ariaLabel: "Conversation with Ana Lima",
+    entries: [
+      { day: "Today", datetime: "2026-12-01" },
+      {
+        author: "Ana Lima",
+        avatar: Avatar({ initials: "AL", size: "sm" }),
+        content: "What can I help with?",
+        time: "09:41",
+      },
+      { direction: "out", content: "Invoice INV-2041 shows as unpaid.", time: "09:43", status: "read" },
+      { note: "Ana assigned this conversation to Billing" },
+    ],
+  }),
+  typing: ChatTyping({ label: "Ana is typing…" }),
+  composer: ChatComposer({ id: "support-composer", action: "/support/42/messages", target: "#support-log" }),
+});
+// What the route answers a send with: the new message, alone.
+ChatMessage({ direction: "out", content: text, time: "09:44", datetime: sentAt, status: "sent", continued: true });
+```
+
+A message list and a composer for support chat or an assistant. `ChatList` is a `role="log"` region, announced politely,
+that scrolls inside the `Chat` frame (`--chat-height`, or `fill` to take its parent's). Its `entries` are messages —
+incoming or `direction: "out"`, with an author, an `Avatar`, a `<time datetime>`, an `attachments` slot and a delivery
+`status` (`sending`, `sent`, `delivered`, `read`, `failed` with a `retry` slot; an icon and its word, never colour
+alone) — day separators (`day`) and system notes (`note`); consecutive messages from one author are grouped. Text
+content keeps its line breaks, and long words and URLs wrap inside the bubble; sides, tails and the avatar's edge mirror
+under `dir="rtl"`. `ChatTyping` is three pulsing dots with the words for a screen reader, and the words alone, still,
+under reduced motion.
+
+`ChatComposer` is a form with a field that grows with its text. With `chat.js`, Enter sends and Shift+Enter breaks a
+line (never during an IME composition), an empty message is not sent, and the list starts at its newest message and
+stays pinned to it only while the reader is at the bottom — scrolled up, they are left where they are and a "New
+messages" button jumps down. The script never builds a message: new ones are fragments the server rendered, appended by
+rAPId or by the page's own code, and one `MutationObserver` on the list sees them arrive. `action` + `target` wire the
+form for rAPId (`data-action`, `data-target`, `data-swap="append"`): the field empties once the request is on its way, a
+second send waits for the first, and a failed one puts the text back under an error line. For a page that delivers the
+text itself (an assistant streaming its answer), `mode: "event"` never submits the form: the composer dispatches
+`chat:send` (`detail: { text, list }`) and clones its `echo` — the sender's message as the server rendered it, kept in a
+`<template>` — into the log with the text. Without script the composer is a form that posts.
+
+### [LiveFeed](./reference/components-live-feed.md), [Presence](./reference/components-presence.md)
+
+```ts
+LiveFeed({
+  id: "activity",
+  channel: "activity", // app.channel("activity"), then app.publish("activity", { id })
+  ariaLabel: "Activity",
+  action: "/activity/{id}", // rAPId fetches the item; the server renders it
+  max: 50,
+  items: recent.map(activityItem),
+  empty: Empty({ variant: "inline", title: "No activity yet" }),
+});
+LiveFeed({ id: "deploys", channel: "deploys", mode: "manual", template: LiveFeedItem({ fields: true }) });
+Presence({ id: "editors", channel: "doc-42-presence", users: editors, max: 4 });
+```
+
+Both follow rAPId's live bridge (`ui.live: true`, `createCoreTemplate({ live: true })`): they listen for `rapid:push` on
+document, ask for their `channel` through `window.rapid.live.connect()`, and never open a socket of their own. Without
+the bridge they are what the server rendered.
+
+A live feed turns each push into an item in one of two ways, and neither puts push data into the page as markup. With
+`action` the script asks rAPId to fetch a fragment (`window.rapid.swap`, one request at a time, `{key}` in the URL
+filled from the push) — the server renders the item, so auth and escaping stay where they already are. With `template`
+it clones a `<template>` the server rendered and fills `[data-field="key"]` elements with `textContent`;
+`LiveFeedItem({ fields: true })` is the ready-made one (`title`, `text`, `time`, `datetime`, `href`). Four attributes
+can be filled too, each only on its own element and never with a `javascript:` URL: `data-field-datetime` on `<time>`,
+`data-field-alt` and `data-field-src` on `<img>`, `data-field-href` on `<a>`. `mode: "manual"` keeps arrivals behind a
+"Show N new" button; `auto` (the default) does the same only while the reader has scrolled away from the edge items
+arrive at, so the page never moves under them. `insert: "append"` with `scroll` is a log that follows its end. `max`
+drops the oldest. The list is a `role="log"` — a polite live region for entries that arrive in order — rather than a
+`feed`, which is for article streams a reader pages through and says nothing about arrivals.
+
+Presence is a stack of avatars with a "+N" for the rest. Its payload contract, on the channel's `data`:
+`{ presence: [{ id, name, avatar?, initials? }] }` replaces the list, `{ join: { id, name, avatar?, initials? } }` adds
+or updates one person, `{ leave: id }` removes one; anything else is ignored. New avatars are clones of a
+server-rendered template filled as text, and an `avatar` is used only when it is an http(s) URL. Every name is readable
+text for a screen reader, joins and leaves are announced politely (`announce: false` turns that off), and
+`presence:change` fires after each change.
 
 ---
 
@@ -710,6 +1323,27 @@ a heading), so set the size on the container if a row should be larger. A row's 
 lands on it (and Chromium opens a closed row for a fragment inside it, even without the script); with the script, a hash
 naming a row (or anything inside one) opens it on arrival — before first paint, with no transition — and on hashchange,
 closing the rest of its accordion.
+
+```ts
+Tabs({
+  id: "account",
+  orientation: "vertical", // the list beside the panels from 768px
+  variant: "pills", // a filled thumb instead of the underline
+  ariaLabel: "Account",
+  items: [{ id: "profile", label: "Profile", content }, { id: "sso", label: "SSO", content, disabled: true }],
+});
+TabLinks({ label: "Account", orientation: "vertical", items: [{ label: "Profile", href: "/account", current: true }] });
+```
+
+`orientation: "vertical"` puts the tab list beside the panels from 768px — below that it is the horizontal strip again —
+and the arrow keys follow the layout (Up / Down when vertical, Left / Right otherwise; `aria-orientation` is kept in
+step). The indicator then runs along the list's inline-end edge, which is the left in a right-to-left page.
+`variant: "pills"` replaces the underline with a filled thumb that glides behind the selected tab, in either orientation
+(`--tabs-pill-bg`, `--tabs-pill-color` and `--tabs-pill-radius` retune it). A `disabled` tab is shown (`aria-disabled`)
+but skipped by the arrow keys and ignored by clicks and `#tab-<id>` links; if `active` names one, the first tab that can
+be chosen is selected instead. A strip longer than its box scrolls sideways with no scrollbar drawn, and the script
+scrolls the strip — never the page — to keep the selected tab in view. Choosing a tab dispatches `tabs:change`
+(`detail: { tab, panel }`). `TabLinks`, the tabs that are links to pages, takes the same `orientation` and `variant`.
 
 ### [Prose](./reference/components-prose.md)
 
@@ -800,6 +1434,39 @@ A `MenuItem.badge` (a count, a short status, or any `Html`) sits after the label
 collapsed sidebar's tooltips and flyout titles read the label alone. The rail hides badges; a `danger` one (or
 `alert: true`) leaves a dot on the item's icon.
 
+```ts
+Navbar({
+  id: "site",
+  brand: "Acme",
+  hover: true, // panels also open under a resting mouse
+  links: [
+    // `mega`: a panel as wide as the bar — titled columns of links and a featured slot.
+    { label: "Product", mega: [{ title: "Build", items: [{ href: "/links", label: "Short links" }] }], featured },
+    // `items`: a dropdown. With an `href` the parent stays a link and gets a disclosure button.
+    { href: "/docs", label: "Docs", items: [{ href: "/docs/api", label: "API", description: "Every endpoint." }] },
+    { href: "/pricing", label: "Pricing" },
+  ],
+});
+```
+
+A navbar link with `items` opens a dropdown of links (each takes a `description` and an `icon`); one with `mega` opens a
+panel as wide as the bar, from `NavbarMegaColumn[]` (titled columns of links) or markup of your own, with an optional
+`featured` slot. This is the disclosure-navigation pattern, not a menu: the parent is a
+`<button aria-expanded aria-controls>` — or, when it has an `href`, a link followed by a small disclosure button — and
+the panel is a plain list of links that Tab walks in order. A click opens and closes, Escape closes and returns focus to
+the button, opening one panel closes the others, and a press or focus landing outside closes it; `hover: true` adds a
+resting mouse (a short intent delay, a grace period on leaving, and a click pins the panel), never as the only way in.
+Panels are shifted to stay inside the viewport and capped to the room below the bar. In the phone menu they are
+collapsible sections in flow, independent of each other. A link `active` inside a panel marks its parent as the current
+section. `labels` rewords the toggle and the disclosure button (`{label}` is the parent's label), and `navbar:open` /
+`navbar:close` fire on the button.
+
+**Without the script** nothing can open a panel, so under `@media (scripting: none)` every panel sits in flow beneath
+its parent and all its links stay reachable. That is keyed off the media feature rather than `html:not(.js)`: the `.js`
+class arrives with the deferred bundle, so a rule waiting for it would flash every panel open on each page load.
+Browsers that predate the feature (before Chrome 120, Firefox 113, Safari 17) keep the panels shut with scripting off,
+so give a parent an `href` to its section's index page wherever one exists.
+
 The navbar collapses to a toggle on phones, and links stay on one line (`white-space: nowrap`) while the bar is
 horizontal. `actions` never wrap or shrink, so a long set overflows a phone: move the extras into `menuActions` (shown
 inside the phone menu, hidden from 768px) and mark their twins in `actions` `hide-md` (hidden below 768px; `hide-sm`
@@ -886,6 +1553,32 @@ the page scrolls past the sections — any element with `data-scrollspy` gets th
 carries it. Back-to-top appears past `threshold` pixels, scrolls up and moves focus to the main content. A menubar is
 desktop-app chrome: `role="menubar"` buttons whose panels are `Menu`s, with hover switching while one is open,
 Left/Right between menus, Down to open, Escape to close.
+
+### [LoadMore](./reference/components-load-more.md)
+
+```ts
+// One route, two answers: a page for a visit, the next items and the next LoadMore for a swap.
+const Comments = template<{ comments: Comment[]; page: number; more: boolean; swap: boolean }>((d, view) => {
+  const rows = html`${d.comments.map(CommentRow)}${
+    d.more
+      ? LoadMore({ id: "comments-more", as: "li", href: withQuery(view.path, view.query, { page: d.page + 1 }) })
+      : ""
+  }`;
+  return d.swap ? rows : html`<ul>${rows}</ul>`;
+});
+LoadMore({ id: "orders-more", as: "tr", colspan: 4, href: next, auto: true, autoLimit: 3 }); // infinite scroll
+```
+
+"Load more" and infinite scroll on rAPId's swap contract. It is a real link to the next page — a full navigation with no
+script — that also carries `data-action`, `data-target="#<id>"` and `data-swap="outer"`: the route answers a swap
+(`ctx.isSwap`) with the next items followed by the next `LoadMore`, and that reply takes the place of the one that asked
+for it. rAPId's outer swap sets the target's `outerHTML`, so a reply of several elements is fine; at the end of the list
+the route leaves the `LoadMore` out. `as` makes it a `div`, the last `li` of a list or the last `tr` of a table body
+(`colspan`). `auto` loads as it nears the viewport and stops after `autoLimit` loads in a row, so a footer stays
+reachable; a click starts the count again. While a load is in flight the element is `aria-busy` and shows a spinner;
+afterwards focus moves from the link (which is gone) to the first new item, and "N more loaded" is announced politely. A
+failed load shows `labels.failed` beside the link, which stays. `load-more:loaded` (`detail: { count, end }`) bubbles
+from the list.
 
 ## Actions
 
@@ -1069,6 +1762,29 @@ choice fires `consent:change` (`detail: { state, key }`). Without a script nothi
 script anywhere: under a strict CSP add the trackers' origins to `script-src` (a nonce on the bundle's own `<script>` is
 copied onto the loaders). In a rAPId app pass the props to `createCoreTemplate({ consent })` and every page carries it.
 
+### [LiveStatus](./reference/components-live-status.md), [LoadingBar](./reference/components-loading-bar.md)
+
+```ts
+LiveStatus(); // first in <body>, or in a layout's header slot
+Navbar({ id: "nav", brand, links, actions: html`${LiveStatus({ id: "nav-live", variant: "inline" })}${userMenu}` });
+createCoreTemplate({ live: true, loadingBar: true }); // or LoadingBar() once per page
+```
+
+Live status says when the page has lost its realtime connection and when it is back. It follows rAPId's `rapid:live`
+event (`detail.connected`, from the live bridge) and the browser's own `offline` / `online`, so it works on a plain page
+too, and it never opens a socket. Nothing shows until the connection has been down for `delay` ms (1500 by default: a
+page load or a blip never flashes it); then "Connection lost. Reconnecting…", and on reconnect "Back online" for
+`linger` ms before it leaves. `variant: "bar"` is a full-width strip that sticks to the top; `"inline"` is a dot and a
+few words for a navbar, taking no room while idle. It is a polite `role="status"` from the start, and `labels` replaces
+every message.
+
+The loading bar is the thin line across the top of the page while a swap is in flight. It starts on the runtime's
+`rapid:request` once 120 ms have passed (a quick swap shows nothing), creeps towards 90%, and completes and fades when
+every request that started has settled (`rapid:swapped` / `rapid:error`). Only `transform` and `opacity` animate; under
+reduced motion it is a full bar that appears and disappears. It is `hidden` — out of the accessibility tree — while
+idle, and a named indeterminate `progressbar` while it shows. A swap whose target sits inside
+`[data-loading-bar-ignore]` does not count: a `LiveFeed` fetching a pushed item is not the page loading.
+
 ---
 
 ## Marketing & media
@@ -1116,6 +1832,97 @@ The hero's `tone` paints it on the surface, inverse (ink) or an accent wash; `pa
 strip (facts, logos) inside it. A plan's name is the card's title (`--pricing-name-size`, default `--font-size-2xl`).
 The pricing toggle is a real radio group that `pricing.js` mirrors onto `data-billing`; without the script both prices
 show.
+
+### [Section](./reference/components-section.md)
+
+```ts
+Section({
+  id: "features",
+  eyebrow: "Why teams switch",
+  title: "Everything between the invoice and the money",
+  lead: "Three things every finance team does by hand, done for you.",
+  actions: Button({ label: "See every feature", variant: "outline", href: "/features" }),
+  content: FeatureGrid({ items }),
+});
+Section({
+  id: "start",
+  title: "Send your first invoice today",
+  actions: html`${Button({ label: "Start free", size: "lg" })}${
+    Button({ label: "See a demo", variant: "outline", size: "lg" })
+  }`,
+  ground: "inverse",
+  align: "center",
+  spacing: "lg",
+});
+Section({
+  title: "How reminders are timed",
+  titleId: "reminders",
+  level: 3,
+  width: "narrow",
+  ground: "sunken",
+  content,
+});
+```
+
+One band of a page: an optional header (eyebrow, title, lead, actions) over its content. `spacing` is the block padding
+(`sm`, `md`, `lg`; fluid between a phone and a desktop), `width` the container (`default`, a `narrow` reading measure,
+`wide`, or `bleed` — the content runs edge to edge and the header keeps the page column), `ground` what it paints
+(`default` none, `sunken`, an `accent` wash, or `inverse`) and `divider` a hairline along its top. The `id` is the
+anchor and names the title (`<id>-title`), which labels the `<section>`; `level` (1–4, default 2) picks the heading and
+its size, a scale that keeps each level above the next and a level-2 title above any card or plan title set inside it
+(`--section-title-size-1…4`). Inside an `inverse` section the text, surface, border, primary, accent and focus-ring
+tokens are re-mapped (and the `-inverse` ones turned back), so a `Button`, a `Card`, an `Input`, a link or a tooltip
+placed there needs no variant of its own; status colours are left alone. Anchors land under the sticky header through
+the page's own `scroll-padding-top` — `--section-scroll-margin` adds to it where the scroller is not the page.
+
+### [CompareTable](./reference/components-compare-table.md), [LogoCloud](./reference/components-logo-cloud.md)
+
+```ts
+CompareTable({
+  id: "plans",
+  caption: "What each plan includes",
+  plans: [
+    { name: "Free", price: "$0", action: Button({ label: "Start free", variant: "outline", href: "/signup" }) },
+    { name: "Team", price: "$24", period: "per seat / month", action: Button({ label: "Start trial" }), recommended: true },
+    { name: "Business", price: "$59", period: "per seat / month", action: Button({ label: "Talk to sales", variant: "outline" }) },
+  ],
+  groups: [{
+    title: "Links",
+    features: [
+      { label: "Short links", values: ["50 a month", "Unlimited", "Unlimited"] },
+      { label: "Custom domains", hint: "Your own domain in front of every link.", values: [false, "5", "Unlimited"] },
+      { label: "Single sign-on", href: "/features/sso", values: [false, false, true] },
+    ],
+  }],
+});
+LogoCloud({
+  id: "customers",
+  title: "Trusted by finance teams at",
+  logos: [{ alt: "Northwind", src: "/img/logos/northwind.svg", width: 168, height: 40, href: "/customers/northwind" }, …],
+  columns: "5",
+});
+LogoCloud({ ariaLabel: "Our customers", logos, marquee: true, tone: "muted" });
+```
+
+A compare table is a real `<table>`: plan columns (`scope="col"`) with a name, a price and a call to action, feature
+rows (`scope="row"`) under group headings (`scope="rowgroup"`, a `<tbody>` each), and cells that are a tick (`true`), a
+cross (`false`) — different shapes, each with its words for a screen reader — text or markup. A feature's `hint` is a
+`Tooltip` on a help button; the `recommended` plan gets a tinted column under a ribbon that says so. The plan header
+pins under the sticky page header (`--compare-table-sticky-top`). More than two plans cannot fit a phone, and `narrow`
+decides what happens below 768px (below 992px from five plans). The default, `"switch"`, shows one plan at a time behind
+a row of plan tabs — radios and sibling selectors, so it works with no script — because a table scrolled sideways shows
+a phone one and a bit plans, loses its pinned plan header (an overflow box captures `position: sticky`) and makes every
+row a scrub; the tabs stay pinned instead, so a tap flips the rows in view to another plan. `"scroll"` keeps every
+column and scrolls sideways with the feature column pinned, for a spec sheet whose plans must stay side by side. Sitting
+on a ground of its own (a card), give the pinned cells that ground: `--compare-table-ground`.
+
+A logo cloud draws every logo at one height (`--logo-cloud-height`), from an image (`src`, `alt`, and the artwork's own
+`width` / `height`, so its box is reserved; `loading="lazy" decoding="async"`) or an inline `svg`, optionally linked. It
+is a grid (`columns`: two on a phone, three from 576px, `columns` from 992px) or, with `marquee`, one endlessly
+scrolling row in CSS alone: the list between two `aria-hidden` copies whose links leave the tab order, edges faded, held
+still under the pointer and while focus is inside (the browser scrolls a focused logo into view), and a static wrapped
+row under reduced motion. `tone: "muted"` paints every logo one mid grey that reads on the light and the dark ground
+(`--logo-cloud-muted-filter`) until it is hovered or focused; use artwork with a transparent ground.
 
 ### [Testimonial](./reference/components-testimonial.md), [SiteFooter](./reference/components-site-footer.md)
 

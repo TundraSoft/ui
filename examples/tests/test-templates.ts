@@ -10,17 +10,25 @@ import { type Html, html, render } from "@tundralibs/rapid/ui";
 import { pathExists, readTextFile } from "@tundralibs/compat/file";
 import { exit } from "@tundralibs/compat/runtime";
 import { Button } from "../../components/button/button.ts";
+import { Combobox, ComboboxList, TagInput } from "../../components/combobox/combobox.ts";
 import { DataTable, RowActions } from "../../components/data-table/data-table.ts";
-import { DatePicker } from "../../components/datepicker/datepicker.ts";
+import { DatePicker, formatWeek, isoWeek, weekDates } from "../../components/datepicker/datepicker.ts";
+import { formatMonth, MonthPicker, YearPicker } from "../../components/monthpicker/monthpicker.ts";
 import { Dropzone } from "../../components/dropzone/dropzone.ts";
 import { FormField } from "../../components/form-field/form-field.ts";
 import { Form } from "../../components/form/form.ts";
 import { Input } from "../../components/input/input.ts";
 import { Lightbox } from "../../components/lightbox/lightbox.ts";
+import { Navbar } from "../../components/navbar/navbar.ts";
 import { Sidebar } from "../../components/sidebar/sidebar.ts";
 import { SiteFooter } from "../../components/site-footer/site-footer.ts";
 import { Switch } from "../../components/switch/switch.ts";
+import { TabLinks, Tabs } from "../../components/tabs/tabs.ts";
 import { TimePicker } from "../../components/timepicker/timepicker.ts";
+import { picksFrom, tagsFrom } from "../../shared/compose.ts";
+import { usage as monthpickerUsage } from "../docs/usage/monthpicker.ts";
+import { entry as monthpickerEntry } from "../shared/catalogue/monthpicker.ts";
+import { staticRoutes } from "../shared/data.ts";
 
 const issues: string[] = [];
 const check = (cond: unknown, message: string) => {
@@ -29,6 +37,12 @@ const check = (cond: unknown, message: string) => {
 const out = (markup: Html) => render(markup);
 const count = (text: string, needle: string | RegExp) =>
   typeof needle === "string" ? text.split(needle).length - 1 : (text.match(needle) ?? []).length;
+/**
+ * Markup without its `<template>`s: what is on the page before a script
+ * runs. (A template holds the one empty token, day cell or row a script
+ * clones; it is not a token, a day or a row of the page.)
+ */
+const live = (markup: string) => markup.replace(/<template\b[^>]*>[\s\S]*?<\/template>/g, "");
 
 /** `<form>` start tags that open while another form is still open (the parser drops them). */
 export function nestedForms(markup: string): number {
@@ -116,6 +130,305 @@ function doubledAttributes(markup: string, name: string): string[] {
     out(TimePicker({ id: "t", name: "t", step: 1 })).includes('data-step="1"'),
     "TimePicker: the key step must stay as given",
   );
+}
+
+/* ---------------------------------------------- month, year and week pickers */
+{
+  /** The start tag of the first element that carries `marker`. */
+  const tag = (text: string, marker: string) =>
+    (text.match(/<[a-zA-Z][^<>]*>/g) ?? []).find((t) => t.includes(marker)) ?? "";
+  const cells = (text: string) => (text.match(/<button[^<>]*role="gridcell"[^<>]*>[^<]*/g) ?? []);
+
+  // MonthPicker: a native month field (with a pattern and a placeholder
+  // for the browsers that show a text box), twelve cells, one tab stop.
+  const month = out(MonthPicker({ id: "m", name: "billing", value: "2026-09", min: "2026-03", today: "2026-09" }));
+  const monthField = tag(month, "data-monthpicker-value");
+  check(
+    /type="month"/.test(monthField) && monthField.includes('name="billing"') &&
+      monthField.includes('value="2026-09"') &&
+      monthField.includes('min="2026-03"') && monthField.includes('pattern="\\d{4}-(0[1-9]|1[0-2])"') &&
+      monthField.includes('placeholder="YYYY-MM"'),
+    `MonthPicker: the no-script field is not a typeable month field (${monthField})`,
+  );
+  // The pattern as a browser compiles it: anchored, with the `v` flag.
+  const patternOf = (fieldTag: string) => new RegExp(`^(?:${/pattern="([^"]*)"/.exec(fieldTag)?.[1] ?? "(?!)"})$`, "v");
+  const monthPattern = patternOf(monthField);
+  check(
+    monthPattern.test("2026-09") && monthPattern.test("0001-12") &&
+      !["2026-13", "2026-00", "2026-9", "26-09", "2026-09-01", "Sept 2026"].some((v) => monthPattern.test(v)),
+    `MonthPicker: the pattern must take YYYY-MM and nothing else (${monthPattern})`,
+  );
+  const monthCells = cells(month);
+  check(
+    monthCells.length === 12 && count(month, 'role="row"') === 4 && count(month, 'tabindex="0"') === 1 &&
+      /data-value="2026-09"[^>]*aria-selected="true"[^>]*aria-current="date"[^>]*tabindex="0"/.test(monthCells[8]) &&
+      monthCells[8].endsWith(">Sep") && monthCells[8].includes('aria-label="September 2026"') &&
+      /data-value="2026-02"[^>]*disabled/.test(monthCells[1]) && !/disabled/.test(monthCells[2]),
+    `MonthPicker: the grid is not twelve labelled cells with one tab stop (${monthCells[8]} · ${monthCells[1]})`,
+  );
+  check(
+    month.includes(">September 2026</span>") && month.includes('data-monthpicker-view="2026"') &&
+      /data-monthpicker-nav="prev"[^>]*aria-disabled="true"/.test(month) &&
+      !/data-monthpicker-nav="next"[^>]*aria-disabled/.test(month),
+    "MonthPicker: trigger text, view or year buttons are wrong for 2026 with min 2026-03",
+  );
+  check(
+    month === out(MonthPicker({ id: "m", name: "billing", value: "2026-09", min: "2026-03", today: "2026-09" })) &&
+      !month.includes("data-validate-proxy") && !/<input[^>]*required/.test(month),
+    "MonthPicker: the same props must render the same bytes, and nothing unasked",
+  );
+  check(formatMonth("2026-09") === "September 2026" && formatMonth("2026-13") === "", "formatMonth is wrong");
+  check(
+    out(MonthPicker({ id: "m", name: "m", value: "2026-9", today: "2026-09" })).includes(">Pick a month</span>"),
+    "MonthPicker: a value that is not YYYY-MM must render empty",
+  );
+  // With nothing picked the year shown is one that can be picked in.
+  check(
+    out(MonthPicker({ id: "m", name: "m", min: "2028-04", today: "2026-09" })).includes('data-monthpicker-view="2028"'),
+    "MonthPicker: an empty picker must open on a year inside min–max",
+  );
+
+  // A range posts `name` and `<name>_end`; a required one reports once,
+  // through the trigger, and words a missing end.
+  const span = out(MonthPicker({
+    id: "r",
+    name: "period",
+    range: true,
+    value: "2026-03",
+    end: "2026-06",
+    required: true,
+    requiredMessage: "Pick the months.",
+    today: "2026-09",
+  }));
+  check(
+    span.includes('name="period"') && span.includes('name="period_end"') && span.includes(">Mar 2026 – Jun 2026<") &&
+      count(span, "data-validate-proxy") === 1 && span.includes('data-validate-proxy="#r-trigger"') &&
+      span.includes('data-msg-required="Pick the months."') &&
+      span.includes('data-msg-incomplete="Pick an end month."') &&
+      span.includes('aria-multiselectable="true"') && count(span, "monthpicker__cell--in-range") === 2 &&
+      count(span, 'aria-selected="true"') === 2 && tag(span, 'id="r"').includes("data-validate-group"),
+    `MonthPicker range: fields, reporting or the marked months are wrong (${tag(span, "data-monthpicker-value")})`,
+  );
+
+  // The root: a caller's attributes merge, the id prop wins, one class each.
+  const custom = out(MonthPicker({
+    id: "own",
+    name: "m",
+    today: "2026-09",
+    ariaLabel: "Statement month",
+    inline: true,
+    align: "end",
+    attrs: { class: "wide", id: "from-attrs", "data-test": "1" },
+    labels: { placeholder: "Any month", months: ["Januar"], previous: "Zurück" },
+  }));
+  const customRoot = tag(custom, "data-monthpicker=");
+  check(
+    /class="monthpicker monthpicker--month datepicker datepicker--client datepicker--end datepicker--inline wide"/
+      .test(customRoot) &&
+      customRoot.includes('id="own"') && !custom.includes("from-attrs") &&
+      customRoot.includes('data-test="1"') && customRoot.includes('role="group"') &&
+      customRoot.includes('aria-label="Statement month"') && customRoot.includes("data-monthpicker-inline") &&
+      customRoot.includes("data-monthpicker-fixed-names") && customRoot.includes('data-label-placeholder="Any month"'),
+    `MonthPicker: root attributes (${customRoot})`,
+  );
+  check(
+    custom.includes(">Any month</span>") && custom.includes('aria-label="Januar 2026"') &&
+      custom.includes('aria-label="Zurück"') && tag(custom, "data-monthpicker-value").includes("Statement month"),
+    "MonthPicker: labels or ariaLabel are not rendered",
+  );
+  for (const text of [month, span, custom]) {
+    check(doubledAttributes(text, "class").length === 0, "MonthPicker writes a second class attribute");
+    check(nestedForms(`<form>${text}</form>`) === 0, "MonthPicker renders a form (it is put inside one)");
+  }
+
+  // YearPicker: a number field with min / max / step, a page of twelve.
+  const year = out(YearPicker({ id: "y", name: "tax", value: 2026, min: 2020, max: "2030", today: 2026 }));
+  const yearField = tag(year, "data-monthpicker-value");
+  const yearCells = cells(year);
+  check(
+    /type="number"/.test(yearField) && yearField.includes('min="2020"') && yearField.includes('max="2030"') &&
+      yearField.includes('step="1"') && yearField.includes('value="2026"') && yearField.includes('name="tax"'),
+    `YearPicker: the no-script field is not a bounded number field (${yearField})`,
+  );
+  check(
+    yearCells.length === 12 && yearCells[0].endsWith(">2016") && yearCells[11].endsWith(">2027") &&
+      /disabled/.test(yearCells[3]) && !/disabled/.test(yearCells[4]) && year.includes(">2016 – 2027<") &&
+      year.includes('data-monthpicker="year"') && year.includes('data-monthpicker-view="2016"') &&
+      count(year, 'tabindex="0"') === 1 && /data-value="2026"[^>]*aria-selected="true"/.test(yearCells[10]),
+    `YearPicker: the page of twelve is wrong (${yearCells[0]} … ${yearCells[11]})`,
+  );
+  const open = tag(out(YearPicker({ id: "y", name: "y", today: 2026 })), "data-monthpicker-value");
+  check(open.includes('min="1"') && open.includes('max="9999"'), `YearPicker: no bounds on the open field (${open})`);
+
+  // ISO weeks: the year is the week's own. The two New Years the brief names.
+  const weeks: [string, string][] = [
+    ["2026-12-27", "2026-W52"],
+    ["2026-12-28", "2026-W53"],
+    ["2026-12-31", "2026-W53"],
+    ["2027-01-01", "2026-W53"],
+    ["2027-01-03", "2026-W53"],
+    ["2027-01-04", "2027-W01"],
+    ["2024-12-29", "2024-W52"],
+    ["2024-12-30", "2025-W01"],
+    ["2025-01-05", "2025-W01"],
+    ["2026-01-01", "2026-W01"],
+    ["2026-12-02", "2026-W49"],
+  ];
+  for (const [day, week] of weeks) check(isoWeek(day) === week, `isoWeek(${day}) is ${isoWeek(day)}, not ${week}`);
+  check(
+    JSON.stringify(weekDates("2026-W53")) === '{"start":"2026-12-28","end":"2027-01-03"}' &&
+      JSON.stringify(weekDates("2025-W01")) === '{"start":"2024-12-30","end":"2025-01-05"}' &&
+      weekDates("2025-W53") === undefined && weekDates("2026-12-28") === undefined && isoWeek("2026-W53") === "",
+    "weekDates is wrong at New Year, or takes a week that year does not have",
+  );
+  check(
+    formatWeek("2026-W49") === "Week 49, 2026" && formatWeek("2025-W01", "S{week}/{year}") === "S1/2025" &&
+      formatWeek("x") === "",
+    "formatWeek is wrong",
+  );
+
+  // Week mode: a native week field, a week-number column, the whole row picked.
+  const week = out(DatePicker({ id: "w", name: "sheet", week: true, start: "2026-W53", today: "2026-12-02" }));
+  const weekField = tag(week, "data-datepicker-start");
+  check(
+    /type="week"/.test(weekField) && weekField.includes('value="2026-W53"') &&
+      weekField.includes('placeholder="YYYY-Www"') &&
+      weekField.includes('pattern="\\d{4}-W(0[1-9]|[1-4]\\d|5[0-3])"') && week.includes(">Week 53, 2026</span>") &&
+      week.includes("datepicker--week") && week.includes("data-datepicker-week"),
+    `DatePicker week: the no-script field or the trigger is wrong (${weekField})`,
+  );
+  const weekPattern = patternOf(weekField);
+  check(
+    weekPattern.test("2026-W53") && weekPattern.test("2025-W01") &&
+      !["2026-W54", "2026-W00", "2026-W5", "2026-53", "2026-w10"].some((v) => weekPattern.test(v)),
+    `DatePicker week: the pattern must take YYYY-Www and nothing else (${weekPattern})`,
+  );
+  check(
+    count(live(week), "data-week=") === 5 && count(week, 'aria-pressed="true"') === 7 &&
+      week.includes(">December 2026<") && /data-week="2026-W53"/.test(week) &&
+      /data-day="2027-01-03"[^>]*aria-label="3 January 2027, Week 53, 2026"[^>]*aria-pressed="true"/.test(week) &&
+      week.includes('<span class="datepicker__weekday">Wk</span>'),
+    "DatePicker week: rows, week numbers or the picked week are wrong",
+  );
+  check(
+    out(DatePicker({ id: "w", name: "w", week: true, start: "2025-W01", today: "2026-12-02" }))
+      .includes(">January 2025<") &&
+      out(DatePicker({ id: "w", name: "w", week: true, start: "2024-12-30", today: "2026-12-02" }))
+        .includes('value="2025-W01"'),
+    "DatePicker week: a week is shown in its Thursday's month, and a date stands for its week",
+  );
+  const bounded = out(DatePicker({
+    id: "w",
+    name: "w",
+    week: true,
+    range: true,
+    min: "2026-W49",
+    max: "2026-W50",
+    today: "2026-12-02",
+  }));
+  check(
+    count(bounded, "datepicker__week--disabled") === 3 && !bounded.includes("data-datepicker-range") &&
+      !bounded.includes("data-datepicker-end") && tag(bounded, "data-datepicker-start").includes('min="2026-W49"') &&
+      /data-day="2026-12-14"[^>]*disabled/.test(bounded) && !/data-day="2026-12-13"[^>]*disabled/.test(bounded),
+    "DatePicker week: min/max are weeks, and `range` is ignored",
+  );
+  const served = out(
+    DatePicker({ id: "w", name: "w", week: true, today: "2026-12-02", buildDayHref: (d) => `?d=${d}` }),
+  );
+  check(
+    !served.includes("datepicker--week") && !served.includes("data-week"),
+    "DatePicker: week mode is client mode's",
+  );
+  const translated = out(DatePicker({
+    id: "w",
+    name: "w",
+    week: true,
+    today: "2026-12-02",
+    labels: { week: "Semaine {week}, {year}", weekPlaceholder: "Choisir", weekColumn: "Sem.", weekField: "Semaine" },
+  }));
+  check(
+    translated.includes('data-label-week="Semaine {week}, {year}"') && translated.includes(">Choisir</span>") &&
+      translated.includes(">Sem.</span>") && translated.includes('aria-label="Semaine"') &&
+      translated.includes("2 December 2026, Semaine 49, 2026"),
+    "DatePicker week: labels are not all rendered",
+  );
+
+  // Input delegates: type "month" → MonthPicker, type "week" → week mode.
+  const field = {
+    name: "starts",
+    required: true,
+    invalid: true,
+    messages: { required: "Pick one." },
+    attrs: { "aria-describedby": "f-help" },
+  };
+  const monthInput = out(
+    Input({ ...field, type: "month", id: "mi", value: "2026-09", min: "2026-01", max: "2027-12" }),
+  );
+  const monthNative = tag(monthInput, "data-monthpicker-value");
+  check(
+    /type="month"/.test(monthNative) && / required/.test(monthNative) && monthNative.includes('name="starts"') &&
+      monthNative.includes('value="2026-09"') && monthNative.includes('min="2026-01"') &&
+      monthNative.includes('max="2027-12"') && monthNative.includes('data-validate-proxy="#mi-trigger"') &&
+      monthNative.includes('data-msg-required="Pick one."'),
+    `Input type=month: the field's state does not reach the native field (${monthNative})`,
+  );
+  check(
+    /<button[^>]*id="mi-trigger"[^>]*aria-invalid="true"[^>]*aria-describedby="f-help"/.test(monthInput) &&
+      monthInput.includes('data-monthpicker-min="2026-01"'),
+    "Input type=month: `invalid`, aria-describedby or the bounds are not on the picker",
+  );
+  check(
+    out(Input({ type: "month", name: "m", attrs: { min: "2026-02" } })).includes('min="2026-02"') &&
+      out(Input({ type: "month", name: "m" })).includes('id="m-month"'),
+    "Input type=month: attrs.min is ignored, or the id is not derived from the name",
+  );
+  const weekInput = out(
+    Input({ ...field, type: "week", id: "wi", value: "2026-W49", min: "2026-W40", max: "2026-W52" }),
+  );
+  const weekNative = tag(weekInput, "data-datepicker-start");
+  check(
+    /type="week"/.test(weekNative) && / required/.test(weekNative) && weekNative.includes('value="2026-W49"') &&
+      weekNative.includes('min="2026-W40"') && weekNative.includes('max="2026-W52"') &&
+      weekNative.includes('data-validate-proxy="#wi-trigger"') && weekNative.includes('data-msg-required="Pick one."'),
+    `Input type=week: the field's state does not reach the native field (${weekNative})`,
+  );
+  check(
+    /<button[^>]*id="wi-trigger"[^>]*aria-invalid="true"/.test(weekInput) &&
+      /<button[^>]*aria-describedby="f-help"/.test(weekInput) && weekInput.includes(">Week 49, 2026</span>") &&
+      out(Input({ type: "week", name: "w" })).includes('id="w-week"'),
+    "Input type=week: `invalid`, aria-describedby or the value are not on the picker",
+  );
+
+  // The usage examples and catalogue cases name the current month, year
+  // and day themselves: rendered at another moment they are the same
+  // bytes, so the generated reference does not drift from day to day.
+  const pages = () =>
+    [
+      ...monthpickerUsage["components/monthpicker"].map((example) => out(example.render())),
+      ...monthpickerEntry(staticRoutes, {}).cases.map((c) => out(c.html)),
+      out(DatePicker({ id: "w", name: "w", week: true, start: "2026-W49", today: "2026-12-02" })),
+    ].join("\n");
+  const now = pages();
+  const RealDate = Date;
+  const later = new RealDate(2031, 4, 20, 12).getTime();
+  // deno-lint-ignore no-explicit-any
+  const shifted: any = function (...args: unknown[]) {
+    // deno-lint-ignore no-explicit-any
+    return args.length ? new (RealDate as any)(...args) : new RealDate(later);
+  };
+  Object.assign(shifted, { UTC: RealDate.UTC, parse: RealDate.parse, now: () => later });
+  globalThis.Date = shifted;
+  try {
+    check(pages() === now, "MonthPicker / YearPicker examples or catalogue cases read the clock");
+    check(
+      out(MonthPicker({ id: "c", name: "c" })).includes('data-value="2031-05"') &&
+        /data-value="2031-05"[^>]*aria-current="date"/.test(out(MonthPicker({ id: "c", name: "c" }))) &&
+        /data-value="2031"[^>]*aria-current="date"/.test(out(YearPicker({ id: "c", name: "c" }))),
+      "MonthPicker / YearPicker without `today` must mark the clock's month and year",
+    );
+  } finally {
+    globalThis.Date = RealDate;
+  }
 }
 
 /* ----------------------------------------------------- one class per tag */
@@ -218,6 +531,731 @@ function doubledAttributes(markup: string, name: string): string[] {
   );
 }
 
+/* ------------------------------------- creatable Combobox and TagInput */
+{
+  const cities = [{ value: "accra", label: "Accra" }, { value: "athens", label: "Athens", disabled: true }];
+  // The formatter reflows templates: read the markup with its whitespace
+  // collapsed (one space inside a tag, none between tags).
+  const out = (markup: Html) => render(markup).replace(/\s+/g, " ").replace(/ >/g, ">").replace(/> </g, "><").trim();
+  const tag = (markup: string, pattern: RegExp) => markup.match(pattern)?.[0] ?? "";
+  const entry = (markup: string) => tag(markup, /<input class="combobox__input"[^>]*>/);
+
+  // Untouched unless asked: the text box of a plain Combobox is never
+  // submitted, its value input is live, and nothing of the new parts shows.
+  const plain = out(Combobox({ id: "c", name: "city", options: cities, selected: "accra" }));
+  check(
+    !/\sname=/.test(entry(plain)) &&
+      plain.includes('<input type="hidden" name="city" value="accra" data-combobox-value>') &&
+      !plain.includes("data-combobox-creatable") && !plain.includes("<template") && !plain.includes("city-new"),
+    `Combobox: a plain single field changed (${plain.slice(0, 400)})`,
+  );
+  check(!plain.includes("data-combobox-status"), "Combobox: a single field carries the token status region");
+
+  // Creatable, as markup: the text box posts for itself (<name>-new) and
+  // the value inputs wait, disabled, for the script — so a page without it
+  // sends the text and nothing stale.
+  const single = out(Combobox({ id: "c", name: "city", options: cities, creatable: true, required: true }));
+  check(
+    entry(single).includes('name="city-new"') && /\srequired(=""|[\s>])/.test(entry(single)),
+    `Combobox creatable: the text box must post as <name>-new and carry required (${entry(single)})`,
+  );
+  check(
+    /<input type="hidden" name="city" value="" data-combobox-value disabled="">/.test(single) &&
+      /<input type="hidden" name="city-new" value="" data-combobox-new disabled>/.test(single),
+    "Combobox creatable: the value inputs must start disabled",
+  );
+  check(
+    single.includes("data-combobox-creatable") &&
+      /<template data-combobox-create-template><div[^>]*role="option"[^>]*data-combobox-create/.test(single),
+    "Combobox creatable: no create-row template for the script to clone",
+  );
+  // A value no option holds was created: shown as typed, posted as new.
+  const made = out(Combobox({ id: "c", name: "city", options: cities, creatable: true, selected: "Zanzibar" }));
+  check(
+    entry(made).includes('value="Zanzibar"') && made.includes('name="city" value="Zanzibar" data-combobox-value') &&
+      made.includes('name="city-new" value="Zanzibar" data-combobox-new'),
+    `Combobox creatable: a created value is not rendered as one (${made.slice(0, 500)})`,
+  );
+  const tokens = out(
+    Combobox({
+      id: "c",
+      name: "stops",
+      options: cities,
+      multi: true,
+      creatable: true,
+      selected: ["accra", "Zanzibar"],
+    }),
+  );
+  check(
+    count(live(tokens), 'name="stops-new"') === 2 &&
+      tokens.includes('<input type="hidden" name="stops-new" value="Zanzibar" data-combobox-new>') &&
+      !tokens.includes('name="stops-new" value="accra"') && !/\srequired/.test(entry(tokens)),
+    `Combobox creatable multi: only a created token has a <name>-new twin (${tokens.slice(0, 700)})`,
+  );
+  check(
+    tokens.includes('id="c-selected" data-combobox-selected>2 selected: Accra, Zanzibar.</span>') &&
+      tokens.includes('role="status" data-combobox-status') && entry(tokens).includes('aria-describedby="c-selected"'),
+    "Combobox multi: the input is not described by its tokens, or has no status region",
+  );
+
+  // The row a server-rendered search offers: for text that is no option's
+  // label and no pick, compared trimmed and without case; never when disabled.
+  // (What comes before the <template> is the list as rendered; the template holds the row to clone.)
+  const listOf = (props: Partial<Parameters<typeof Combobox>[0]>) =>
+    out(Combobox({ id: "c", name: "city", options: cities, creatable: true, open: true, ...props })).split(
+      "<template",
+    )[0];
+  const offered = (props: Partial<Parameters<typeof Combobox>[0]>) => listOf(props).includes("data-combobox-create");
+  check(
+    offered({ query: "Lagos" }) && listOf({ query: " Lagos " }).includes('data-combobox-create data-value="Lagos"'),
+    "Combobox creatable: a new text is not offered (trimmed)",
+  );
+  check(!offered({ query: "  ACCRA " }), "Combobox creatable: an option's own label is offered as new");
+  check(!offered({ query: "athens" }), "Combobox creatable: a disabled option's label is offered as new");
+  check(
+    !offered({ query: "zanzibar", multi: true, selected: ["Zanzibar"] }),
+    "Combobox creatable: text that is a token already is offered again",
+  );
+  check(!offered({ query: "Lagos", disabled: true }), "Combobox creatable: a disabled field offers to create");
+  check(!offered({ query: "   " }), "Combobox creatable: blank text is offered");
+  check(
+    !out(Combobox({ id: "c", name: "city", options: cities, open: true, query: "Lagos" })).includes(
+      "data-combobox-create",
+    ),
+    "Combobox: a field that is not creatable offers to create",
+  );
+
+  // The fragment a route returns: the row is an option, after the options,
+  // instead of "No matches."; the text is data and stays escaped.
+  const list = out(
+    ComboboxList({ id: "c", query: "Zan", options: [], create: " Zan ", createLabel: 'New city "{value}"' }),
+  );
+  check(
+    /<div class="combobox__option combobox__option--create" role="option" id="c-opt-create" aria-selected="false" data-combobox-create data-value="Zan" data-label-create="New city &quot;{value}&quot;">/
+      .test(list) && list.includes("New city &quot;Zan&quot;</span>") && !list.includes("combobox__empty"),
+    `ComboboxList({ create }): the row is not a labelled option (${list})`,
+  );
+  const afterOptions = out(ComboboxList({ id: "c", options: cities, create: "Lagos" }));
+  check(
+    afterOptions.indexOf("data-combobox-create") > afterOptions.lastIndexOf('data-value="athens"') &&
+      afterOptions.includes("Create &quot;Lagos&quot;") && afterOptions.includes("2 matches"),
+    "ComboboxList({ create }): the row must come after the options and stay out of the count",
+  );
+  check(
+    !out(ComboboxList({ id: "c", options: [], create: "  " })).includes("data-combobox-create") &&
+      out(ComboboxList({ id: "c", options: [] })).includes("combobox__empty"),
+    "ComboboxList: blank `create` renders a row, or the empty note is gone without one",
+  );
+  const hostile = out(ComboboxList({ id: "c", options: [], create: '"><img src=x onerror=alert(1)>' }));
+  check(!hostile.includes("<img"), `ComboboxList({ create }): the text is not escaped (${hostile})`);
+
+  // The root: a caller's attributes survive, one class attribute, own values win.
+  const own = out(Combobox({
+    id: "c",
+    name: "stops",
+    options: cities,
+    multi: true,
+    attrs: { class: "wide", "data-screen": "trip", "data-combobox-name": "theirs" },
+  }));
+  const root = tag(own, /<div class="combobox[^>]*>/);
+  check(
+    root.startsWith('<div class="combobox combobox--multi wide"') && root.includes('data-screen="trip"') &&
+      root.includes('data-combobox-name="stops"') && !root.includes("theirs") && root.endsWith(" data-combobox>") &&
+      doubledAttributes(own, "class").length === 0,
+    `Combobox: attrs are not merged into the root (${root})`,
+  );
+
+  // Disabled: nothing typed, removed or posted. An error: the slot form.js
+  // reports into, named by the input, with the help text standing aside.
+  const off = out(
+    Combobox({
+      id: "c",
+      name: "stops",
+      options: cities,
+      multi: true,
+      creatable: true,
+      disabled: true,
+      selected: ["accra", "Zanzibar"],
+    }),
+  );
+  check(
+    /\sdisabled=""/.test(entry(off)) && count(live(off), /<input type="hidden"[^>]*disabled=""/g) === 3 &&
+      count(live(off), /<button type="button" class="combobox__token-remove"[^>]*disabled=""/g) === 2 &&
+      tag(off, /<div class="combobox[^>]*>/).includes("combobox--disabled"),
+    `Combobox disabled: something can still be posted or removed (${off.slice(0, 600)})`,
+  );
+  const failed = out(Combobox({ id: "c", name: "city", options: cities, error: "Pick another.", hint: "Any city." }));
+  check(
+    failed.includes('<p class="form-field__error" id="c-error" role="alert">Pick another.</p>') &&
+      entry(failed).includes('aria-invalid="true"') && entry(failed).includes('aria-describedby="c-error"') &&
+      /<span class="form-field__help" hidden="">Any city\.<\/span>/.test(failed) &&
+      tag(failed, /<div class="combobox[^>]*>/).includes("combobox--invalid"),
+    `Combobox error: not rendered as the field's error (${failed.slice(-300)})`,
+  );
+
+  // TagInput, as markup: one text box, named for the field, holding the
+  // list — trimmed, de-duplicated — and nothing a no-script page cannot use.
+  const tags = out(
+    TagInput({ id: "t", name: "tags", label: "Tags", value: [" design ", "ops", "Design", ""], required: true }),
+  );
+  check(
+    count(live(tags), "<input") === 1 && entry(tags).includes('name="tags"') &&
+      entry(tags).includes('value="design, ops"') &&
+      /\srequired=""/.test(entry(tags)) && entry(tags).includes('data-combobox-required="Add at least one tag."') &&
+      !live(tags).includes("combobox__token") && !entry(tags).includes("role=") && !tags.includes("combobox__list") &&
+      !tags.includes("data-combobox-create-template"),
+    `TagInput: the markup is not one named text box holding the list (${tags})`,
+  );
+  check(
+    tags.includes("data-tag-input") && tags.includes('data-tag-separators="[&quot;,&quot;]"') &&
+      !/data-tag-(max|max-length|pattern)=/.test(tags) && !/data-msg-/.test(tags) &&
+      !/data-label-(remove|added)=/.test(tags) &&
+      tags.includes('data-label-selected="{count} added: {list}."'),
+    `TagInput: rules or labels nobody set are rendered (${tag(tags, /<div class="combobox[^>]*>/)})`,
+  );
+  const ruled = out(TagInput({
+    id: "t",
+    name: "tags",
+    ariaLabel: "Tags",
+    separators: [" ", ""],
+    value: ["a", "b"],
+    max: 3,
+    maxLength: 8,
+    pattern: "[a-z]+",
+    addOnBlur: false,
+    labels: { remove: "Drop {label}", max: "Three is plenty." },
+  }));
+  check(
+    entry(ruled).includes('value="a b"') && ruled.includes('data-tag-separators="[&quot; &quot;]"') &&
+      ruled.includes('data-tag-max="3"') && ruled.includes('data-tag-max-length="8"') &&
+      ruled.includes('data-tag-pattern="[a-z]+"') && ruled.includes('data-tag-blur="false"') &&
+      entry(ruled).includes('data-msg-max="Three is plenty."') && entry(ruled).includes("data-msg-max-length=") &&
+      entry(ruled).includes("data-msg-pattern=") && ruled.includes('data-label-remove="Drop {label}"') &&
+      entry(ruled).includes('aria-label="Tags"') && !/maxlength=|\spattern=/.test(entry(ruled)),
+    `TagInput: separators, rules or labels do not reach the markup (${ruled})`,
+  );
+  check(
+    out(TagInput({ id: "t", name: "tags", separators: [] })).includes('data-tag-separators="[&quot;,&quot;]"'),
+    "TagInput: no separator at all must fall back to the comma",
+  );
+  // With suggestions it is a combobox: a listbox, the picked ones ticked,
+  // and the row to clone.
+  const suggest = out(
+    TagInput({ id: "t", name: "tags", label: "Tags", value: ["deno"], suggestions: ["deno", "node"] }),
+  );
+  check(
+    entry(suggest).includes('role="combobox"') && entry(suggest).includes('aria-controls="t-list"') &&
+      entry(suggest).includes('data-combobox-open-on="type"') &&
+      /<div class="combobox__list" id="t-list" role="listbox" aria-multiselectable="true" aria-labelledby="t-label" hidden>/
+        .test(suggest) &&
+      /aria-selected="true"[^>]*data-value="deno"/.test(suggest) && suggest.includes("data-combobox-hide-selected") &&
+      suggest.includes("<template data-combobox-create-template>") &&
+      suggest.includes('data-label-create="Add &quot;{value}&quot;"'),
+    `TagInput suggestions: not a creatable multi combobox (${suggest.slice(0, 900)})`,
+  );
+  check(
+    nestedForms(out(Form({ id: "f", content: html`${suggest}` }))) === 0 && !suggest.includes("<form"),
+    "TagInput renders a form",
+  );
+
+  // What the server reads. Tags: one field per token, or one field with the list.
+  const same = (got: unknown, want: unknown, what: string) =>
+    check(
+      JSON.stringify(got) === JSON.stringify(want),
+      `${what}: ${JSON.stringify(got)} (expected ${JSON.stringify(want)})`,
+    );
+  same(tagsFrom({ tags: ["design", " ops ", "Design", ""] }), ["design", "ops"], "tagsFrom, one field per token");
+  same(
+    tagsFrom({ tags: "design, ops,,  Q4 launch ,OPS" }),
+    ["design", "ops", "Q4 launch"],
+    "tagsFrom, the separated list",
+  );
+  same(tagsFrom({ tags: "solo" }), ["solo"], "tagsFrom, a single token");
+  same(tagsFrom({}), [], "tagsFrom, nothing posted");
+  same(tagsFrom({ tags: 3 }), [], "tagsFrom, not text");
+  same(
+    tagsFrom({ to: "a@b.c; d@e.f g@h.i" }, "to", [";", " "]),
+    ["a@b.c", "d@e.f", "g@h.i"],
+    "tagsFrom, other separators",
+  );
+  same(
+    tagsFrom({ to: ["a,b", "c"] }, "to", [";"]),
+    ["a,b", "c"],
+    "tagsFrom must not split on a separator the field does not use",
+  );
+  same(tagsFrom({ tags: "one\r\ntwo\nthree" }), ["one", "two", "three"], "tagsFrom, line breaks");
+  // A creatable Combobox: every pick under <name>, the created ones again under <name>-new.
+  same(
+    picksFrom({ stops: ["accra", "Zanzibar", "Lagos"], "stops-new": ["Zanzibar", "Lagos"] }, "stops"),
+    { picked: ["accra"], created: ["Zanzibar", "Lagos"] },
+    "picksFrom, multi",
+  );
+  same(
+    picksFrom({ city: "Zanzibar", "city-new": "Zanzibar" }, "city"),
+    { picked: [], created: ["Zanzibar"] },
+    "picksFrom, single created",
+  );
+  same(
+    picksFrom({ city: "accra", "city-new": "" }, "city"),
+    { picked: ["accra"], created: [] },
+    "picksFrom, single picked",
+  );
+  same(picksFrom({ "city-new": "Accra" }, "city"), { picked: [], created: ["Accra"] }, "picksFrom, no script");
+  same(
+    picksFrom({ ids: ["12", "12"], "ids-new": "12" }, "ids"),
+    { picked: ["12"], created: ["12"] },
+    "picksFrom, a created text that is also an option's value",
+  );
+  same(picksFrom({}, "city"), { picked: [], created: [] }, "picksFrom, nothing posted");
+}
+
+/* --------------- DataTable: detail rows, the Columns menu, column filters */
+{
+  type Row = { id: string; name: string; status: string; total: string };
+  const rows: Row[] = [
+    { id: "1", name: "One $& two", status: "Active", total: "$10" },
+    { id: "2", name: "Two", status: "Paused", total: "$20" },
+    { id: "3 b", name: "Three", status: "Active", total: "$30" },
+  ];
+  const rowKey = (r: Row) => r.id;
+
+  // A table that uses none of the opt-in props renders what it always
+  // did, to the byte: downstream code reads this markup. (FNV-1a of the
+  // render; change the constant only with a deliberate change to it.)
+  const fnv = (text: string) => {
+    let h = 0x811c9dc5;
+    for (let i = 0; i < text.length; i++) h = Math.imul(h ^ text.charCodeAt(i), 0x01000193) >>> 0;
+    return h.toString(16);
+  };
+  const legacy = out(DataTable<Row>({
+    id: "t",
+    title: "Legacy",
+    responsive: "cards",
+    pinEnd: true,
+    selectable: true,
+    selected: ["2"],
+    bulkAction: "/bulk",
+    bulkActions: html`<button type="submit" name="op" value="x">X</button>`,
+    buildSortHref: (key, dir) => `/t?sort=${key}&dir=${dir}`,
+    columns: [
+      { key: "name", label: "Name", pinned: true, sortable: true, headAttrs: { "data-col": "theirs" } },
+      { key: "status", label: "Status", mono: true, cellAttrs: { class: "own" } },
+      { key: "total", label: "Total", numeric: true },
+    ],
+    rows,
+    rowKey,
+    rowGroup: (r) => r.status,
+    rowAttrs: (r) => ({ class: "mine", "data-status": r.status }),
+    rowActions: (r) => html`<a href="/t/${r.id}">Open</a>`,
+    footer: html`<span>3 rows</span>`,
+  }));
+  check(
+    fnv(legacy) === "62463f98",
+    `DataTable: the markup of a table without the opt-in props changed (hash ${fnv(legacy)})`,
+  );
+  for (const added of ["data-table__expand", "data-table__filters", "data-table__columns", "data-filter-", "hidden="]) {
+    check(!legacy.includes(added), `DataTable: "${added}" appears in a table that asked for none of it`);
+  }
+  check(count(legacy, "data-col=") === 1, "DataTable: cells are keyed (data-col) without columnToggle or a filter");
+
+  // Everything at once, server-driven: five kinds of form, none inside another.
+  // Whitespace collapsed: the checks below read attributes, and the formatter owns the line breaks between them.
+  const all = out(DataTable<Row>({
+    id: "t",
+    title: "All on",
+    responsive: "cards",
+    pinEnd: true,
+    selectable: true,
+    selected: ["2"],
+    bulkAction: "/bulk",
+    csrfToken: "tok",
+    bulkActions: Button({ label: "Delete", type: "submit", attrs: { name: "op", value: "delete" } }),
+    sort: { key: "name", dir: "asc" },
+    buildSortHref: (key, dir) => `/t?sort=${key}&dir=${dir}`,
+    columnToggle: { action: "/t", name: "c", visible: ["", "status"], fields: { sort: "name" } },
+    filterAction: "/t",
+    filterFields: { sort: "name", c: ["", "status"] },
+    rowGroup: (r) => r.status,
+    rowLabel: (r) => r.name,
+    rowDetail: (r) => (r.id === "2" ? html`<p>Detail of ${r.name}</p>` : undefined),
+    rowDetailAction: (r) => (r.id === "2" ? undefined : `/t/detail?id=${r.id}`),
+    expanded: (r) => r.id === "1",
+    labels: { expand: "Show {row}", filterAny: "Any", detailLink: "Read on" },
+    columns: [
+      { key: "name", label: "Name", pinned: true, sortable: true, filter: { type: "text", name: "q", value: "o" } },
+      {
+        key: "status",
+        label: "Status",
+        filter: { type: "select", options: [{ value: "Active" }, { value: "Paused", label: "On hold" }] },
+      },
+      { key: "total", label: "Total", numeric: true },
+    ],
+    rows,
+    rowKey,
+    rowActions: (r) =>
+      RowActions({
+        id: `row-${r.id.replace(" ", "-")}`,
+        label: `Actions for ${r.name}`,
+        csrfToken: "tok",
+        items: [{ label: "Lock", post: `/rows/lock`, fields: { id: r.id } }],
+      }),
+  })).replace(/\s+/g, " ");
+  check(nestedForms(all) === 0, `DataTable with every feature on nests ${nestedForms(all)} form(s)`);
+  check(doubledAttributes(all, "class").length === 0, "DataTable with every feature on doubles a class attribute");
+  check(!/ style="/.test(all), "DataTable with every feature on writes an inline style");
+  const forms = [...all.matchAll(/<form\b[^>]*>/g)].map((m) => m[0]);
+  const formIds = forms.map((tag) => tag.match(/\sid="([^"]+)"/)?.[1] ?? tag.match(/class="([^"]+)"/)?.[1]);
+  check(
+    formIds.join() ===
+      "t-columns-form,t-filters,t-bulk,data-table__row-action-form,data-table__row-action-form,data-table__row-action-form",
+    `DataTable: the forms of a table with every feature on (${formIds})`,
+  );
+  // The Columns form is in the toolbar; the filter and bulk forms open the
+  // scroll box, before the table, and close before it starts.
+  const at = (needle: string) => all.indexOf(needle);
+  check(
+    at('id="t-columns-form"') < at('class="data-table__scroll"') && at('id="t-filters"') < at('id="t-bulk"') &&
+      all.indexOf("</form>", at('id="t-bulk"')) < at("<table"),
+    "DataTable: the Columns, filter and bulk forms are not where they belong",
+  );
+  check(
+    /<form class="data-table__filter-form" id="t-filters" method="get" action="\/t" data-action="\/t" data-method="get" data-target="#t" data-swap="outer" data-push>/
+      .test(all),
+    "DataTable: the filter form is not a GET swap of the table that pushes",
+  );
+  check(
+    all.includes(
+      '<input type="hidden" name="sort" value="name"><input type="hidden" name="c" value=""><input type="hidden" name="c" value="status"><button type="submit"',
+    ),
+    "DataTable: filterFields (a list is one field per entry) are not in the filter form",
+  );
+  // Controls join their form by attribute: two filters, three checkboxes.
+  check(count(all, 'form="t-filters"') === 2, "DataTable: a filter control does not join the filter form");
+  check(count(all, 'form="t-bulk"') === 3, "DataTable: a row checkbox does not join the bulk form");
+  check(
+    /<input type="search" class="input input--sm"[^>]*form="t-filters"[^>]*name="q"[^>]*value="o"/.test(all) &&
+      /<select class="select__native"[^>]*aria-label="Filter Status"[^>]*form="t-filters"[^>]*name="status"/.test(all),
+    "DataTable: the filter controls lost their name, value or label",
+  );
+  check(
+    all.includes('<option value="" >Any</option>') || /<option value=""[^>]*>Any<\/option>/.test(all),
+    "DataTable: a select filter has no empty first choice (labels.filterAny)",
+  );
+  check(
+    !all.includes("data-table-search") && !all.includes("data-table-filter") && !all.includes("data-filter-scope") &&
+      all.includes('<tr class="data-table__filters">'),
+    "DataTable: server-driven filters must not also be wired to filter.js",
+  );
+  // The Columns form: the empty entry that marks a choice, the kept
+  // fields, a box per hideable column (not the first), ticked per `visible`.
+  check(
+    /<form class="data-table__columns-form" id="t-columns-form" method="get" action="\/t" data-table-columns="#t" data-columns-chosen="">\s*<input type="hidden" name="c" value="">\s*<input type="hidden" name="sort" value="name">/
+      .test(all),
+    "DataTable: the Columns form",
+  );
+  const boxes = [...all.matchAll(/<input type="checkbox" class="choice__input"[^>]*>/g)].map((m) => m[0]);
+  check(
+    boxes.length === 2 && /data-col-toggle="status"[^>]*checked/.test(boxes[0]) &&
+      /data-col-toggle="total"/.test(boxes[1]) && !/checked/.test(boxes[1]),
+    `DataTable: the Columns menu's boxes (${boxes})`,
+  );
+  // Every cell of a column is keyed; a hidden column is hidden in the
+  // header, the filter row and every row; what spans the table spans what shows.
+  check(
+    count(all, 'data-col="total" hidden=""') === 2 + rows.length &&
+      count(all, 'data-col="status"') === 2 + rows.length &&
+      !/data-col="(name|status)" hidden/.test(all),
+    "DataTable: data-col / hidden on the cells of a column",
+  );
+  const spans = [...all.matchAll(/colspan="(\d+)"/g)].map((m) => m[1]);
+  check(
+    spans.length === 3 + rows.length && spans.every((s) => s === "5"),
+    `DataTable: group headings and details must span the visible columns (${spans})`,
+  );
+  // A detail row is not a row of data.
+  const detailRows = [...all.matchAll(/<tr class="data-table__detail"[^>]*>/g)].map((m) => m[0]);
+  check(
+    detailRows.length === 3 &&
+      detailRows.every((tag) => !tag.includes("data-row-key") && tag.includes("data-filter-follow")) &&
+      detailRows.filter((tag) => tag.includes("data-open")).length === 1 &&
+      detailRows[2].includes('id="t-detail-3_b"') && count(all, /<tr class="data-table__row[ "]/g) === 3,
+    `DataTable: the detail rows (${detailRows})`,
+  );
+  check(
+    all.includes('aria-expanded="true" aria-controls="t-detail-1" aria-label="Show One $&amp; two"') &&
+      all.includes('aria-expanded="false" aria-controls="t-detail-3_b" aria-label="Show Three"') &&
+      count(all, "data-table__expand-toggle js-only") === 3 && all.includes("data-table__row--expanded"),
+    "DataTable: the detail toggles (state, target, a name per row)",
+  );
+  // A lazy detail: data-load only on the row rendered open; a skeleton and a link inside.
+  const slots = [...all.matchAll(/<div class="data-table__detail-load"[^>]*>/g)].map((m) => m[0]);
+  check(
+    slots.length === 2 && slots[0].includes('data-action="/t/detail?id=1" data-swap="outer" data-load=""') &&
+      slots[1].includes('data-action="/t/detail?id=3 b" data-swap="outer"') && !slots[1].includes("data-load") &&
+      count(all, "data-table__detail-skeleton") === 2 &&
+      /<a class="data-table__detail-link"\s+href="\/t\/detail\?id=3 b">Read on<\/a>/.test(all),
+    `DataTable: the lazy detail placeholders (${slots})`,
+  );
+  check(all.includes("<p>Detail of Two</p>") && !all.includes("[object Object]"), "DataTable: a rendered detail");
+
+  // Client mode: the same filters are filter.js controls scoped to their
+  // column, the table is its own scope, and no filter form is rendered.
+  const client = out(DataTable<Row>({
+    id: "t",
+    columnToggle: true,
+    columns: [
+      { key: "name", label: "Name", filter: { type: "text" } },
+      { key: "status", label: "Status", filter: { type: "select", options: [{ value: "Active" }] }, hidden: true },
+    ],
+    rows,
+    rowKey,
+  })).replace(/\s+/g, " ");
+  check(
+    /^<div\s+class="data-table data-table--filters" id="t" data-filter-scope="">/.test(client) &&
+      /<input type="search"[^>]*data-table-search=""[^>]*data-filter-col="name"/.test(client) &&
+      /<select[^>]*data-table-filter=""[^>]*data-filter-col="status"/.test(client) &&
+      !client.includes("data-table__filter-form") && !client.includes('form="t-filters"') &&
+      client.includes("data-filter-empty hidden>No matching rows.") &&
+      client.includes('<tr class="data-table__filters data-table__filters--client">'),
+    "DataTable: client-side column filters are not wired to filter.js",
+  );
+  check(
+    count(client, 'data-col="status" hidden=""') === 2 + rows.length && !client.includes("data-columns-chosen") &&
+      /data-col-toggle="status"[^>]*>/.test(client) && !/data-col-toggle="status"[^>]*checked/.test(client),
+    "DataTable: a column's own `hidden` is the Columns menu's starting state",
+  );
+  // No row has a detail: no toggle column at all.
+  const none = out(
+    DataTable<Row>({ id: "t", columns: [{ key: "name", label: "Name" }], rows, rowKey, rowDetail: () => undefined }),
+  );
+  check(
+    !none.includes("data-table__expand") && !none.includes("data-table--expandable"),
+    "DataTable: a toggle column with no detail to open",
+  );
+}
+
+/* ------------------------------------- Navbar: the markup that must not move */
+{
+  // Brevily's website and console style .navbar* themselves: a Navbar that
+  // uses none of the panel props renders, byte for byte, what it always has.
+  const plain = out(Navbar({
+    id: "n",
+    brand: "Acme",
+    links: [{ href: "/", label: "Home", active: true }, { href: "/docs", label: "Docs" }],
+    actions: "Sign in",
+  }));
+  const expected = '\n    <nav  class="navbar" id="n"><div class="navbar__brand">Acme</div>\n' +
+    '        <button type="button" class="navbar__toggle js-only" data-toggle="#n-nav" aria-expanded="false"\n' +
+    '          aria-controls="n-nav" aria-label="Toggle navigation">&#9776;</button><div class="navbar__nav"\n' +
+    '          id="n-nav"><a class="navbar__link navbar__link--active" href="/">Home</a>' +
+    '<a class="navbar__link" href="/docs">Docs</a></div>\n' +
+    '      <div class="navbar__spacer"></div><div class="navbar__actions">Sign in</div></nav>\n  ';
+  check(plain === expected, `Navbar without panels no longer renders its original markup (${JSON.stringify(plain)})`);
+  check(
+    !plain.includes("data-navbar") && out(Navbar({ id: "n", hover: true, links: [{ href: "/", label: "Home" }] }))
+          .includes("data-navbar") === false,
+    "Navbar: data-navbar / data-navbar-hover appear on a bar with no panels",
+  );
+}
+
+/* --------------------------------------------- Navbar: disclosure navigation */
+{
+  const bar = out(Navbar({
+    id: "site",
+    hover: true,
+    attrs: { class: "own", "data-x": "1" },
+    labels: { submenu: "More in {label}" },
+    links: [
+      {
+        label: "Products",
+        attrs: { "data-kind": "parent" },
+        items: [
+          { href: "/a", label: "Analytics", description: "Clicks & <referrers>", icon: html`<svg></svg>` },
+          { href: "/b", label: "Link pages", active: true, attrs: { "data-action": "/b", class: "mine" } },
+        ],
+      },
+      { href: "/docs", label: "Docs $& all", items: [{ href: "/docs/start", label: "Start" }] },
+      {
+        label: "Platform",
+        mega: [{ title: "Build", items: [{ href: "/links", label: "Short links" }] }, {
+          items: [{ href: "/qr", label: "QR" }],
+        }],
+        featured: html`<p>Featured</p>`,
+      },
+      { href: "/about", label: "About", mega: html`<p>Own markup</p>` },
+      { href: "/pricing", label: "Pricing", items: [] },
+    ],
+  }));
+  const tags = bar.match(/<[a-zA-Z][^<>]*>/g) ?? [];
+  const tag = (pattern: RegExp) => tags.find((t) => pattern.test(t)) ?? "";
+
+  check(
+    /^\s*<nav\s+class="navbar own"/.test(bar) && doubledAttributes(bar, "class").length === 0,
+    `Navbar: attrs.class does not merge into the root, or a tag has two class attributes (${bar.slice(0, 120)})`,
+  );
+  check(
+    tag(/^<nav/).includes('data-navbar=""') && tag(/^<nav/).includes('data-navbar-hover=""') &&
+      tag(/^<nav/).includes('data-x="1"'),
+    `Navbar: the root lacks data-navbar / data-navbar-hover / the caller's attrs (${tag(/^<nav/)})`,
+  );
+  // Disclosure navigation, not a menu.
+  check(!/role="(menu|menuitem|menubar)"/.test(bar), "Navbar: a panel must not carry menu roles");
+
+  // A parent with no href is the button itself.
+  const products = tag(/aria-controls="site-nav-panel-0"/);
+  check(
+    products.startsWith("<button") && products.includes('type="button"') &&
+      products.includes('aria-expanded="false"') && products.includes("data-navbar-trigger") &&
+      products.includes('data-kind="parent"') && /class="navbar__link navbar__link--parent navbar__link--active"/
+      .test(products),
+    `Navbar: a parent without href is not an expandable button marked current by its active child (${products})`,
+  );
+  // A parent with an href stays a link, followed by a disclosure button.
+  const docs = bar.match(
+    /<a class="navbar__link" href="\/docs">[^<]*<\/a><button type="button" class="navbar__disclosure js-only"[^>]*>/,
+  )?.[0] ?? "";
+  check(
+    docs.includes('aria-controls="site-nav-panel-1"') && docs.includes('aria-expanded="false"') &&
+      docs.includes('aria-label="More in Docs $&amp; all"'),
+    `Navbar: a parent with href is not a link plus a labelled disclosure button (${docs || bar.slice(0, 900)})`,
+  );
+  // Every panel: deterministic id, hidden, reachable with scripting off.
+  for (const index of [0, 1, 2, 3]) {
+    const panel = tag(new RegExp(`^<div[^>]*id="site-nav-panel-${index}"`));
+    check(
+      panel.includes("data-navbar-panel") && panel.includes("data-noscript-open") && /\shidden>$/.test(panel),
+      `Navbar: panel ${index} is not a hidden [data-navbar-panel][data-noscript-open] (${panel})`,
+    );
+  }
+  check(
+    tag(/id="site-nav-panel-2"/).includes("navbar__panel--mega") && tag(/id="site-nav-panel-3"/).includes("--mega") &&
+      !tag(/id="site-nav-panel-0"/).includes("--mega"),
+    "Navbar: `mega` does not make the panel a mega panel (or `items` does)",
+  );
+  // The formatter owns the whitespace between a tag's attributes: compare without it.
+  const flat = bar.replace(/\s+/g, " ");
+  check(
+    flat.includes('<p class="navbar__mega-title" id="site-nav-panel-2-col-0">Build</p>') &&
+      flat.includes('<ul class="navbar__sublist" aria-labelledby="site-nav-panel-2-col-0">') &&
+      !flat.includes("site-nav-panel-2-col-1") &&
+      flat.includes('<div class="navbar__mega-featured"><p>Featured</p></div>'),
+    "Navbar: mega columns, their titles or the featured slot are not rendered as documented",
+  );
+  check(flat.includes('<div class="navbar__mega-body"><p>Own markup</p></div>'), "Navbar: `mega` as Html is lost");
+  // An empty `items` opens nothing: the link stays the plain link it was.
+  check(
+    bar.includes('<a class="navbar__link" href="/pricing">Pricing</a>') && !bar.includes("site-nav-panel-4"),
+    "Navbar: a link with an empty `items` grew a panel",
+  );
+  // A link inside a panel.
+  const active = tag(/href="\/b"/);
+  check(
+    active.includes('aria-current="page"') && /class="navbar__sublink navbar__sublink--active mine"/.test(active) &&
+      active.includes('data-action="/b"'),
+    `Navbar: an active link in a panel lacks aria-current, its class or the caller's attrs (${active})`,
+  );
+  check(
+    bar.includes("Clicks &amp; &lt;referrers&gt;") && bar.includes('<span class="navbar__sublink-icon"><svg></svg>'),
+    "Navbar: a description is not escaped, or an Html icon is",
+  );
+  // Ids are unique and every reference resolves.
+  const ids = [...bar.matchAll(/\sid="([^"]+)"/g)].map((m) => m[1]);
+  check(new Set(ids).size === ids.length, `Navbar repeats ids (${ids.join(", ")})`);
+  for (const ref of bar.matchAll(/\saria-(?:controls|labelledby)="([^"]+)"/g)) {
+    check(ids.includes(ref[1]), `Navbar: aria reference to "${ref[1]}" names no element`);
+  }
+  const defaults = out(Navbar({ links: [{ href: "/docs", label: "Docs", items: [{ href: "/x", label: "X" }] }] }));
+  check(
+    defaults.includes('aria-label="Docs submenu"') && defaults.includes('id="navbar-nav-panel-0"'),
+    `Navbar: default labels / ids (${defaults.slice(0, 500)})`,
+  );
+}
+
+/* ----------------------------------------------- Tabs: variants and disabled */
+{
+  const items = (disabled: string[] = []) =>
+    ["a", "b", "c"].map((id) => ({
+      id,
+      label: id.toUpperCase(),
+      content: html`<p>${id}</p>`,
+      disabled: disabled.includes(id),
+    }));
+  const plain = out(Tabs({ id: "t", items: [{ id: "a", label: "A", content: html`<p>a</p>` }] }));
+  const expected = '<div class="tabs" id="t"><div class="tabs__list" role="tablist">\n' +
+    '      <button type="button" class="tabs__tab" role="tab" id="tab-a" aria-selected="true"\n' +
+    '        tabindex="0" aria-controls="panel-a">A</button>\n    </div>\n' +
+    '      <div class="tabs__panel" role="tabpanel" id="panel-a" aria-labelledby="tab-a" tabindex="0"\n' +
+    "        ><p>a</p></div>\n    </div>";
+  check(
+    plain === expected,
+    `Tabs without the new props no longer renders its original markup (${JSON.stringify(plain)})`,
+  );
+  check(
+    out(Tabs({ id: "t", orientation: "horizontal", variant: "underline", items: items() })) ===
+      out(Tabs({ id: "t", items: items() })),
+    "Tabs: the default orientation and variant, spelled out, change the markup",
+  );
+
+  const vertical = out(
+    Tabs({ id: "t", orientation: "vertical", variant: "pills", ariaLabel: "Sections", items: items() }),
+  );
+  check(
+    vertical.startsWith('<div class="tabs tabs--vertical tabs--pills" id="t">') &&
+      vertical.includes('<div class="tabs__list" role="tablist" aria-orientation="vertical" aria-label="Sections">'),
+    `Tabs: vertical pills (${vertical.slice(0, 200)})`,
+  );
+  check(
+    !out(Tabs({ id: "t", variant: "pills", items: items() })).includes("aria-orientation"),
+    "Tabs: aria-orientation on a horizontal list",
+  );
+
+  // A disabled tab: aria-disabled, out of the tab order, never the selected one.
+  const selected = (text: string) => [...text.matchAll(/id="tab-(\w+)" aria-selected="true"/g)].map((m) => m[1]).join();
+  const shown = (text: string) =>
+    [...text.matchAll(/<div class="tabs__panel"[^>]*id="panel-(\w+)"[^>]*>/g)].filter((m) => !/\shidden\s/.test(m[0]))
+      .map((m) => m[1]).join();
+  const first = out(Tabs({ id: "t", items: items(["a"]) }));
+  const disabledTab = (first.match(/<button[^>]*id="tab-a"[^>]*>/)?.[0] ?? "").replace(/\s+/g, " ");
+  check(
+    disabledTab.includes('aria-disabled="true"') && disabledTab.includes('tabindex="-1"') &&
+      disabledTab.includes('aria-selected="false"'),
+    `Tabs: a disabled tab (${disabledTab})`,
+  );
+  check(
+    selected(first) === "b" && shown(first) === "b",
+    `Tabs: with the first tab disabled the next one is not selected (${selected(first)} / ${shown(first)})`,
+  );
+  const named = out(Tabs({ id: "t", active: "c", items: items(["c"]) }));
+  check(
+    selected(named) === "a" && shown(named) === "a",
+    `Tabs: \`active\` naming a disabled tab selects it (${selected(named)} / ${shown(named)})`,
+  );
+  const kept = out(Tabs({ id: "t", active: "c", items: items(["a"]) }));
+  check(
+    selected(kept) === "c" && shown(kept) === "c",
+    `Tabs: \`active\` is ignored beside a disabled tab (${selected(kept)})`,
+  );
+  check(!out(Tabs({ id: "t", items: items() })).includes("aria-disabled"), "Tabs: aria-disabled on a tab that is not");
+
+  const links = out(TabLinks({
+    variant: "pills",
+    orientation: "vertical",
+    attrs: { class: "own" },
+    items: [{ label: "One", href: "/one", current: true }],
+  }));
+  check(
+    links.includes('<nav class="tabs tabs--links tabs--vertical tabs--pills own"') &&
+      doubledAttributes(links, "class").length === 0 && !links.includes("aria-orientation"),
+    `TabLinks: variant / orientation classes (${links.slice(0, 160)})`,
+  );
+  check(
+    out(TabLinks({ items: [{ label: "One", href: "/one" }] })).includes(
+      '<nav class="tabs tabs--links" aria-label="Sections">',
+    ),
+    "TabLinks without the new props changed its root",
+  );
+}
+
 /* -------------------------------------------------- the generated demo pages */
 if (await pathExists("demo/pages.json")) {
   const pages = JSON.parse(await readTextFile("demo/pages.json")) as Record<string, string[]>;
@@ -254,6 +1292,1754 @@ if (await pathExists("dist/ui.js") && await pathExists("dist/ui.css")) {
   check(outside === 0, `dist/ui.css: ${outside} color-mix()/svh use(s) outside an @supports block`);
 } else {
   console.log("dist/ is not built: the bundle checks were skipped (run `deno task build`).");
+}
+
+/* ------------------------------------- built-in text: components a to l
+ * Every word a component prints of its own is a key of its exported
+ * `XLabels` (Chart: `ChartText`) with the English in `X_LABELS`. For each
+ * component: with every key overridden, (a) every override shows up, so
+ * no key is declared and forgotten; (b) no default is left, and — where
+ * the markup is all the component's own — no word at all is left, so no
+ * string is printed and undeclared; (c) every `data-label-*` attribute the
+ * template emits is read by the component's script. Self-contained: its
+ * imports are dynamic so the block can move as one piece. */
+{
+  const { withLabels } = await import("../../shared/labels.ts");
+  const { ALERT_LABELS, Alert } = await import("../../components/alert/alert.ts");
+  const { AVATAR_LABELS, Avatar } = await import("../../components/avatar/avatar.ts");
+  const { BACK_TO_TOP_LABELS, BackToTop } = await import("../../components/back-to-top/back-to-top.ts");
+  const { CHIP_LABELS, Chip } = await import("../../components/badge/badge.ts");
+  const { BANNER_LABELS, Banner } = await import("../../components/banner/banner.ts");
+  const { BREADCRUMB_LABELS, Breadcrumb } = await import("../../components/breadcrumb/breadcrumb.ts");
+  const { COPY_BUTTON_LABELS, CopyButton } = await import("../../components/button/button.ts");
+  const { CALENDAR_LABELS, Calendar } = await import("../../components/calendar/calendar.ts");
+  const { CARD_LABELS, Card } = await import("../../components/card/card.ts");
+  const { CARD_FIELDS_LABELS, CardFields } = await import("../../components/card-fields/card-fields.ts");
+  const { CAROUSEL_LABELS, Carousel } = await import("../../components/carousel/carousel.ts");
+  const { CHART_TEXT, Chart } = await import("../../components/chart/chart.ts");
+  const { CODE_BLOCK_LABELS, CodeBlock } = await import("../../components/code/code.ts");
+  const { COLOR_PICKER_LABELS, ColorPicker } = await import("../../components/color-picker/color-picker.ts");
+  const { COMMAND_LABELS, Command, CommandList } = await import("../../components/command/command.ts");
+  const { CONSENT_BANNER_LABELS, ConsentBanner } = await import("../../components/consent/consent.ts");
+  const { ContextMenu } = await import("../../components/context-menu/context-menu.ts");
+  const { DATE_TIME_PICKER_LABELS, DATE_TIME_PRESET_LABELS, DateTimePicker, dateTimePresets } = await import(
+    "../../components/datetimepicker/datetimepicker.ts"
+  );
+  const { DROPDOWN_LABELS, Dropdown } = await import("../../components/dropdown/dropdown.ts");
+  const { DROPZONE_LABELS, Dropzone: Zone } = await import("../../components/dropzone/dropzone.ts");
+  const { EDITOR_LABELS, Editor } = await import("../../components/editor/editor.ts");
+  const { FORM_LABELS, Form: PlainForm } = await import("../../components/form/form.ts");
+  const { LIGHTBOX_LABELS, Lightbox: Viewer } = await import("../../components/lightbox/lightbox.ts");
+
+  type Dict = Record<string, unknown>;
+  const names = (defaults: Dict) => Object.keys(defaults);
+  /** `«#3»{n}`: a marker no default contains, keeping the default's placeholders so they still get filled. */
+  const mark = (text: string, tag: string) => `«#${tag}»${(text.match(/\{\w+\}/g) ?? []).join(" ")}`;
+  /** Every key of a component's defaults overridden by its marker (one per entry of a list). */
+  const marked = <L extends Dict>(defaults: L): L =>
+    Object.fromEntries(
+      Object.entries(defaults).map(([key, value], i) => [
+        key,
+        Array.isArray(value) ? value.map((v, j) => mark(String(v), `${i}.${j}`)) : mark(String(value), String(i)),
+      ]),
+    ) as L;
+  /** What a person reads or hears in markup: its text, and the attributes that hold words. */
+  const spoken = (markup: string) => {
+    const held = [
+      ...markup.matchAll(
+        /\s(?:aria-label|title|placeholder|alt|aria-roledescription|aria-valuetext|data-copy-announce|data-label-[a-z-]+)="([^"]*)"/g,
+      ),
+    ].map((m) => m[1]);
+    return [markup.replace(/<[^>]*>/g, "\n"), ...held].join("\n").replace(/&[a-z]+;|&#\d+;/g, " ");
+  };
+  /** The parts of a default that are words (what is between its placeholders). */
+  const fixed = (value: unknown): string[] =>
+    (Array.isArray(value) ? value.map(String) : [String(value)])
+      .flatMap((text) => text.split(/\{\w+\}/))
+      .map((part) => part.trim())
+      .filter((part) => /[A-Za-z]{2}/.test(part));
+  /** `text` as a whole phrase: not the middle of a longer word. */
+  const phrase = (text: string) => {
+    const literal = text.replace(/[.*+?^$(){}|[\]\\]/g, "\\$&");
+    return new RegExp(`(^|[^A-Za-z])${literal}([^A-Za-z]|$)`);
+  };
+
+  /**
+   * One component: `markup` is its render(s) with every label marked.
+   * `own: false` is for a component that holds another's (a date picker):
+   * only its declared defaults are checked there, not every word.
+   */
+  const translated = async (
+    name: string,
+    defaults: Dict,
+    markup: string,
+    options: { script?: string | string[]; own?: boolean; allow?: string[] } = {},
+  ) => {
+    // The `{placeholders}` a script fills in later are not words.
+    const said = spoken(markup).replace(/\{\w+\}/g, " ");
+    names(defaults).forEach((key, i) => {
+      const value = defaults[key];
+      const tags = Array.isArray(value) ? value.map((_, j) => `«#${i}.${j}»`) : [`«#${i}»`];
+      const missing = tags.filter((tag) => !markup.includes(tag));
+      check(missing.length === 0, `${name}: labels.${key} is declared and never rendered (${missing.join(" ")})`);
+      const left = fixed(value).filter((part) => phrase(part).test(said));
+      check(left.length === 0, `${name}: the default of labels.${key} is still printed (${left.join(" | ")})`);
+    });
+    if (options.own !== false) {
+      const rest = said.replace(/«#[\d.]+»/g, " ").match(/[A-Za-z]{2,}/g) ?? [];
+      const stray = [...new Set(rest)].filter((w) => !(options.allow ?? []).includes(w));
+      check(stray.length === 0, `${name}: words no label covers (${stray.join(", ")})`);
+    }
+    const emitted = [...new Set([...markup.matchAll(/\s(data-label-[a-z-]+)=/g)].map((m) => m[1]))];
+    if (!emitted.length) return;
+    check(options.script, `${name}: emits ${emitted.join(", ")} and names no script that reads them`);
+    if (!options.script) return;
+    // A component that holds another one emits that one's attributes too: any of the named scripts may read one.
+    const scripts = [options.script].flat();
+    const sources = await Promise.all(scripts.map((path) => readTextFile(path)));
+    for (const attr of emitted) {
+      check(
+        sources.some((source) => source.includes(`"${attr}"`)),
+        `${name}: ${attr} is emitted and ${scripts.join(" / ")} never reads it`,
+      );
+    }
+  };
+
+  {
+    const l = marked(ALERT_LABELS);
+    await translated("Alert", ALERT_LABELS, out(Alert({ body: "1", dismissible: true, labels: l })));
+  }
+  {
+    const l = marked(AVATAR_LABELS);
+    const all = (["online", "away", "busy", "offline"] as const).map((status) =>
+      Avatar({ initials: "1", status, labels: l })
+    );
+    await translated("Avatar", AVATAR_LABELS, out(html`${all}`));
+  }
+  await translated(
+    "BackToTop",
+    BACK_TO_TOP_LABELS,
+    out(BackToTop({ labels: marked(BACK_TO_TOP_LABELS) })),
+  );
+  await translated("Chip", CHIP_LABELS, out(Chip({ label: "1", removable: true, labels: marked(CHIP_LABELS) })));
+  await translated(
+    "Banner",
+    BANNER_LABELS,
+    out(Banner({ body: "1", dismissible: true, labels: marked(BANNER_LABELS) })),
+  );
+  await translated(
+    "Breadcrumb",
+    BREADCRUMB_LABELS,
+    out(Breadcrumb({
+      items: [{ label: "1", href: "#" }, { label: "2", href: "#" }, { label: "3" }],
+      collapse: true,
+      labels: marked(BREADCRUMB_LABELS),
+    })),
+  );
+  {
+    const l = marked(COPY_BUTTON_LABELS);
+    await translated(
+      "CopyButton",
+      COPY_BUTTON_LABELS,
+      out(html`${CopyButton({ value: "1", labels: l })}${CopyButton({ value: "1", label: false, labels: l })}`),
+    );
+  }
+  {
+    const l = marked(CALENDAR_LABELS);
+    const busy = ["a", "b", "c", "d", "e"].map((id) => ({ id, date: "2026-03-10", title: "1" }));
+    const year = Array.from({ length: 12 }, (_, month) =>
+      Calendar({
+        id: `m${month}`,
+        year: 2026,
+        month,
+        events: busy,
+        today: "2026-03-10",
+        buildHref: (y: number, m: number) => `?y=${y}&m=${m}`,
+        labels: l,
+      }));
+    await translated("Calendar", CALENDAR_LABELS, out(html`${year}`));
+  }
+  await translated("Card", CARD_LABELS, out(Card({ href: "#", body: "1", labels: marked(CARD_LABELS) })));
+  await translated(
+    "CardFields",
+    CARD_FIELDS_LABELS,
+    out(CardFields({ luhn: true, labels: marked(CARD_FIELDS_LABELS) })),
+    { script: "components/card-fields/card-fields.js" },
+  );
+  await translated(
+    "Carousel",
+    CAROUSEL_LABELS,
+    out(Carousel({ ariaLabel: "1", items: [html`2`, html`3`], labels: marked(CAROUSEL_LABELS) })),
+  );
+  await translated(
+    "Chart",
+    CHART_TEXT,
+    out(Chart({ type: "line", series: [{ name: "1", data: [1, 2] }], text: marked(CHART_TEXT) })),
+    { script: "components/chart/chart.js" },
+  );
+  await translated(
+    "CodeBlock",
+    CODE_BLOCK_LABELS,
+    out(CodeBlock({ code: "1", labels: marked(CODE_BLOCK_LABELS) })),
+  );
+  await translated(
+    "ColorPicker",
+    COLOR_PICKER_LABELS,
+    out(ColorPicker({
+      id: "c",
+      value: "#000000",
+      alpha: true,
+      presets: ["#000000"],
+      labels: marked(COLOR_PICKER_LABELS),
+    })),
+    { script: "components/color-picker/color-picker.js" },
+  );
+  {
+    const l = marked(COMMAND_LABELS);
+    await translated(
+      "Command",
+      COMMAND_LABELS,
+      out(html`${Command({ id: "c", items: [], labels: l })}${CommandList({ id: "c", items: [], labels: l })}`),
+      { script: "components/command/command.js" },
+    );
+  }
+  await translated(
+    "ConsentBanner",
+    CONSENT_BANNER_LABELS,
+    out(ConsentBanner({ title: "1", body: "2", labels: marked(CONSENT_BANNER_LABELS) })),
+  );
+  await translated(
+    "DateTimePicker",
+    DATE_TIME_PICKER_LABELS,
+    out(DateTimePicker({
+      id: "d",
+      name: "d",
+      clearable: true,
+      value: "2026-10-01T09:00:00Z",
+      today: "2026-09-14",
+      presets: [{ label: "1", value: "2026-10-02T09:00:00Z" }],
+      labels: marked(DATE_TIME_PICKER_LABELS),
+    })),
+    // It holds a DatePicker and a TimePicker, whose words are their own.
+    {
+      script: [
+        "components/datetimepicker/datetimepicker.js",
+        "components/datepicker/datepicker.js",
+        "components/timepicker/timepicker.js",
+      ],
+      own: false,
+    },
+  );
+  await translated(
+    "dateTimePresets",
+    DATE_TIME_PRESET_LABELS,
+    dateTimePresets(new Date("2026-10-01T00:00:00Z"), { labels: marked(DATE_TIME_PRESET_LABELS) })
+      .map((p: { label: string }) => p.label).join("\n"),
+  );
+  await translated(
+    "Dropdown",
+    DROPDOWN_LABELS,
+    out(Dropdown({ id: "d", trigger: "1", content: html`2`, labels: marked(DROPDOWN_LABELS) })),
+  );
+  await translated(
+    "Dropzone",
+    DROPZONE_LABELS,
+    out(Zone({
+      id: "z",
+      name: "f",
+      files: [{ name: "1", progress: 40 }, { name: "2", removeHref: "/r" }],
+      labels: marked(DROPZONE_LABELS),
+    })),
+    { script: "components/dropzone/dropzone.js" },
+  );
+  {
+    const l = marked(EDITOR_LABELS);
+    await translated(
+      "Editor",
+      EDITOR_LABELS,
+      out(html`${Editor({ id: "m", name: "m", labels: l })}${Editor({ id: "h", name: "h", mode: "html", labels: l })}`),
+      // The code-block form's language options are identifiers, not words.
+      {
+        script: "components/editor/editor.js",
+        allow: ["js", "ts", "html", "css", "json", "bash", "sql", "python"],
+      },
+    );
+  }
+  await translated(
+    "Form",
+    FORM_LABELS,
+    out(PlainForm({ validate: true, content: html``, labels: marked(FORM_LABELS) })),
+    { script: "components/form/form.js" },
+  );
+  await translated(
+    "Lightbox",
+    LIGHTBOX_LABELS,
+    out(Viewer({ id: "l", items: [{ src: "1.jpg", alt: "" }], labels: marked(LIGHTBOX_LABELS) })),
+    { script: "components/lightbox/lightbox.js" },
+  );
+
+  // The Dropzone's pending row is drawn once, by the template: the script
+  // clones it (and builds a bare one only for markup without it).
+  {
+    const zone = out(Zone({ id: "z", name: "f" }));
+    const row = /<template data-dropzone-row>([\s\S]*?)<\/template>/.exec(zone)?.[1] ?? "";
+    check(
+      /^\s*<div\s+class="dropzone__file dropzone__file--pending">/.test(row) &&
+        row.includes("dropzone__file-icon") && row.includes("dropzone__file-name") &&
+        row.includes("dropzone__file-size") && /<progress class="dropzone__bar" max="100"><\/progress>/.test(row) &&
+        !row.includes("dropzone__remove"),
+      `Dropzone: no pending row in a <template data-dropzone-row> (${row || zone})`,
+    );
+    const script = await readTextFile("components/dropzone/dropzone.js");
+    check(
+      script.includes("template[data-dropzone-row]") && script.includes("cloneNode(true)"),
+      "dropzone.js does not clone the template's row",
+    );
+  }
+
+  // DatePicker, MonthPicker and YearPicker, Combobox and TagInput, Input
+  // (its own words, a password's, and what it passes to a picker or a
+  // select), Textarea's counter — and the markup that is drawn once: a
+  // token and a day cell are rendered into a <template> the script clones.
+  {
+    const dates = await import("../../components/datepicker/datepicker.ts");
+    const months = await import("../../components/monthpicker/monthpicker.ts");
+    const combo = await import("../../components/combobox/combobox.ts");
+    const input = await import("../../components/input/input.ts");
+    const { Textarea } = await import("../../components/textarea/textarea.ts");
+    const { TIME_PICKER_LABELS } = await import("../../components/timepicker/timepicker.ts");
+    const { SELECT_LABELS: LIST_LABELS } = await import("../../components/select/select.ts");
+    const { DATE_PICKER_LABELS, DatePicker, DatePickerPanel } = dates;
+    const { COMBOBOX_LABELS, Combobox, ComboboxList, TAG_INPUT_LABELS, TagInput } = combo;
+    const { Input, INPUT_LABELS, PASSWORD_LABELS } = input;
+
+    const datepickerJs = "components/datepicker/datepicker.js";
+    const comboboxJs = "components/combobox/combobox.js";
+    const today = "2026-12-02";
+    /** The text of the one tag that carries `needle`. */
+    const tagWith = (markup: string, needle: string) => markup.match(new RegExp(`<[^<>]*${needle}[^<>]*>`))?.[0] ?? "";
+    /** The content of the `<template>` marked `name`. */
+    const templateOf = (markup: string, name: string) =>
+      markup.match(new RegExp(`<template ${name}>([\\s\\S]*?)</template>`))?.[1] ?? "";
+
+    /* ----------------------------------------------------- DatePicker */
+    {
+      const l = marked(DATE_PICKER_LABELS);
+      const all = out(
+        html`${DatePicker({ id: "a", name: "a", today, labels: l })}${
+          DatePicker({ id: "b", name: "b", today, start: "2026-09-14", labels: l })
+        }${
+          DatePicker({
+            id: "c",
+            name: "c",
+            today,
+            range: true,
+            required: true,
+            presets: [{ label: "1", href: "?p=1" }],
+            labels: l,
+          })
+        }${DatePicker({ id: "d", name: "d", today, week: true, labels: l })}${
+          DatePicker({ id: "e", name: "e", today, week: true, start: "2026-W49", labels: l })
+        }${DatePicker({ id: "f", name: "f", today, buildDayHref: (d) => `?d=${d}`, labels: l })}`,
+      );
+      await translated("DatePicker", DATE_PICKER_LABELS, all, { script: datepickerJs });
+
+      // The names travel once, on a client-mode root; set, they are marked as the caller's.
+      const plain = out(DatePicker({ id: "p", name: "p", today, start: "2026-09-14" }));
+      const root = tagWith(plain, 'id="p"');
+      check(
+        root.includes(`data-label-months="${DATE_PICKER_LABELS.months.join("|")}"`) &&
+          root.includes(`data-label-months-short="${DATE_PICKER_LABELS.monthsShort.join("|")}"`) &&
+          root.includes('data-label-placeholder="Pick a date"') && !root.includes("data-datepicker-fixed-names") &&
+          !/data-label-(date|day|heading|start|end|incomplete)=/.test(root) && plain.includes(">14 Sep 2026</span>"),
+        `DatePicker: the root does not carry the names and placeholder its script writes with (${root})`,
+      );
+      const french = out(DatePicker({
+        id: "p",
+        name: "p",
+        today,
+        start: "2026-12-02",
+        labels: {
+          months: DATE_PICKER_LABELS.months.map((m) => `${m}-fr`),
+          date: "{month} {day}, {year}",
+          day: "{year}/{month}/{day}",
+          heading: "{year} {month}",
+        },
+      }));
+      const frenchRoot = tagWith(french, 'id="p"');
+      check(
+        frenchRoot.includes("data-datepicker-fixed-names") &&
+          frenchRoot.includes('data-label-date="{month} {day}, {year}"') &&
+          frenchRoot.includes('data-label-day="{year}/{month}/{day}"') &&
+          frenchRoot.includes('data-label-heading="{year} {month}"') && french.includes(">Dec 2, 2026</span>") &&
+          french.includes(">2026 December-fr</span>") && french.includes('aria-label="2026/December-fr/2"'),
+        `DatePicker: set names and word order are not rendered and passed to the script (${frenchRoot})`,
+      );
+      const served = out(DatePicker({ id: "s", name: "s", today, buildDayHref: (d) => `?d=${d}` }));
+      check(
+        !/data-label-|<template/.test(served),
+        "DatePicker: a server-mode picker's links re-render it — it needs no script wording and no cell template",
+      );
+      check(
+        dates.formatDate("2026-09-14") === "14 Sep 2026" &&
+          dates.formatDate("2026-09-14", {
+              date: "{month} {day}",
+              monthsShort: ["", "", "", "", "", "", "", "", "sept."],
+            }) ===
+            "sept. 14" &&
+          dates.formatDate("nope") === "",
+        "formatDate: the default wording changed, or labels do not word it",
+      );
+
+      // One day cell, drawn once: the panel ends with an empty one in a
+      // <template>, and datepicker.js clones it for every month it draws.
+      const cell = templateOf(plain, "data-datepicker-day");
+      const first = live(plain).match(/<button type="button" class="datepicker__day[^>]*>/)?.[0] ?? "";
+      check(
+        /^\s*<button type="button" class="datepicker__day" data-day=""\s*><\/button>\s*$/.test(cell) &&
+          first.startsWith('<button type="button" class="datepicker__day') && count(plain, "<template") === 1 &&
+          count(live(plain), "data-day=") % 7 === 0,
+        `DatePicker: no empty day cell in a <template data-datepicker-day> (${cell})`,
+      );
+      const weekly = out(DatePicker({ id: "w", name: "w", today, week: true }));
+      const row = templateOf(weekly, "data-datepicker-week");
+      check(
+        /^\s*<div class="datepicker__week"\s+data-week=""><span class="datepicker__weeknumber" aria-hidden="true"><\/span><\/div>\s*$/
+          .test(row) &&
+          templateOf(weekly, "data-datepicker-day").includes('data-day=""') &&
+          count(live(weekly), "data-week=") === 5,
+        `DatePicker week: no empty week row in a <template data-datepicker-week> (${row})`,
+      );
+      check(
+        out(DatePickerPanel({ id: "s", name: "s", today, buildMonthHref: (y, m) => `?m=${y}-${m}` })).includes(
+          "<template",
+        ) ===
+          false,
+        "DatePickerPanel: a server-mode panel (a swap fragment) carries no template",
+      );
+      const script = await readTextFile(datepickerJs);
+      check(
+        script.includes("template[data-datepicker-day]") && script.includes("template[data-datepicker-week]") &&
+          count(script, "cloneNode(true)") >= 4 && !/"January"|"Jan"|"Sep"/.test(script),
+        "datepicker.js does not clone the template's cells, or still holds a list of month names",
+      );
+
+      const DatePickerFr = withLabels(DatePicker, { placeholder: "Choisir", panel: "Calendrier" });
+      const fr = out(DatePickerFr({ id: "x", name: "x", today }));
+      const site = out(DatePickerFr({ id: "x", name: "x", today, labels: { placeholder: "Date ?" } }));
+      check(
+        fr.includes(">Choisir</span>") && fr.includes('aria-label="Calendrier"') && !fr.includes("Pick a date") &&
+          fr.includes('aria-label="Next month"') && site.includes(">Date ?</span>") && !site.includes("Choisir") &&
+          site.includes('aria-label="Calendrier"'),
+        "withLabels(DatePicker): the new defaults, and a call-site label on top of them",
+      );
+    }
+
+    /* ------------------------------------------- MonthPicker, YearPicker */
+    {
+      const l = marked(months.MONTH_PICKER_LABELS);
+      const all = out(
+        html`${months.MonthPicker({ id: "a", name: "a", today: "2026-09", labels: l })}${
+          months.MonthPicker({ id: "b", name: "b", today: "2026-09", value: "2026-03", labels: l })
+        }${months.MonthPicker({ id: "c", name: "c", today: "2026-09", range: true, required: true, labels: l })}`,
+      );
+      await translated("MonthPicker", months.MONTH_PICKER_LABELS, all, {
+        script: "components/monthpicker/monthpicker.js",
+      });
+      const y = marked(months.YEAR_PICKER_LABELS);
+      await translated(
+        "YearPicker",
+        months.YEAR_PICKER_LABELS,
+        out(html`${months.YearPicker({ id: "y", name: "y", today: 2026, labels: y })}`),
+        { script: "components/monthpicker/monthpicker.js" },
+      );
+      // One list of month names for the whole library (shared/labels.ts), and none in a script.
+      const { MONTH_NAMES, MONTH_NAMES_SHORT } = await import("../../shared/labels.ts");
+      check(
+        DATE_PICKER_LABELS.months === MONTH_NAMES && DATE_PICKER_LABELS.monthsShort === MONTH_NAMES_SHORT &&
+          months.MONTH_PICKER_LABELS.months === MONTH_NAMES &&
+          months.MONTH_PICKER_LABELS.monthsShort === MONTH_NAMES_SHORT &&
+          CALENDAR_LABELS.months === MONTH_NAMES &&
+          !/"January"|"Jan"/.test(await readTextFile("components/monthpicker/monthpicker.js")),
+        "DatePicker, MonthPicker and Calendar must share the one list of month names",
+      );
+      const ordered = out(months.MonthPicker({
+        id: "o",
+        name: "o",
+        today: "2026-09",
+        value: "2026-03",
+        labels: { month: "{year}-{month}" },
+      }));
+      check(
+        tagWith(ordered, 'id="o"').includes('data-label-month="{year}-{month}"') &&
+          tagWith(ordered, 'id="o"').includes("data-monthpicker-fixed-names") &&
+          ordered.includes(">2026-March</span>") &&
+          ordered.includes('aria-label="2026-March"') &&
+          !tagWith(out(months.MonthPicker({ id: "o", name: "o", today: "2026-09" })), 'id="o"').includes(
+            "data-label-month=",
+          ),
+        "MonthPicker: labels.month does not word a month with its year, here and for the script",
+      );
+      check(
+        months.formatMonth("2026-09") === "September 2026" &&
+          months.formatMonth("2026-09", ["a"], "{year}/{month}") === "2026/?",
+        "formatMonth: the default wording changed, or the pattern is not used",
+      );
+    }
+
+    /* --------------------------------------------- Combobox, TagInput */
+    const cities = [{ value: "1", label: "1" }, { value: "2", label: "2" }];
+    {
+      const l = marked(COMBOBOX_LABELS);
+      const all = out(html`${
+        Combobox({
+          id: "a",
+          name: "a",
+          options: cities,
+          multi: true,
+          creatable: true,
+          required: true,
+          selected: ["1"],
+          query: "3",
+          total: 40,
+          labels: l,
+        })
+      }${Combobox({ id: "b", name: "b", options: [cities[0]], required: true, labels: l })}${
+        Combobox({ id: "c", name: "c", options: [], labels: l })
+      }`);
+      await translated("Combobox", COMBOBOX_LABELS, all, { script: comboboxJs });
+
+      // The list alone — a route's swap fragment — takes the same labels.
+      const part = out(
+        ComboboxList({ id: "l", options: [], labels: { empty: "«e»", navigate: "«n»", matchOther: "«{n}»" } }),
+      );
+      check(
+        part.includes(">«e»</div>") && part.includes("«n»</span>") && part.includes(">«0»</span>") &&
+          part.includes('data-label-match-other="«{n}»"') && !/data-label-match-one|No matches|navigate/.test(part),
+        `ComboboxList: labels are not rendered, or not passed on to the script (${part})`,
+      );
+      const plainList = out(ComboboxList({ id: "l", options: cities }));
+      check(
+        !plainList.includes("data-label-") && plainList.includes("navigate</span>") &&
+          plainList.includes(">2 matches</span>") &&
+          out(ComboboxList({ id: "l", options: [cities[0]] })).includes(">1 match</span>"),
+        "ComboboxList: the default wording must not travel (combobox.js holds it), and must read as before",
+      );
+
+      // One token, drawn once: a multi field carries an empty one in a
+      // <template>, and combobox.js clones it for every token it adds.
+      const multi = out(
+        Combobox({ id: "m", name: "m", options: cities, multi: true, creatable: true, selected: ["1"] }),
+      );
+      const blank = templateOf(multi, "data-combobox-token");
+      const drawn = live(multi).match(/<span\s+class="combobox__token">[\s\S]*?<\/span>/)?.[0] ?? "";
+      const shape = (token: string) =>
+        token.replace(/\s+/g, " ").replace(/>1</, "><").replace(/="[^"]*"/g, '=""').replace(/<svg[\s\S]*?<\/svg>/, "")
+          .trim();
+      check(
+        blank.includes('aria-label="Remove {label}"') && blank.includes('data-combobox-remove=""') &&
+          blank.includes('<input type="hidden" name="m" value="">') &&
+          blank.includes('<input type="hidden" name="m-new" value="" data-combobox-new>') &&
+          shape(blank).replace(/<input type="" name="" value="" data-combobox-new>/, "") === shape(drawn),
+        `Combobox: the <template data-combobox-token> does not hold a token like the ones rendered (${blank} / ${drawn})`,
+      );
+      const tagged = out(TagInput({ id: "t", name: "t" }));
+      check(
+        templateOf(tagged, "data-combobox-token").includes('<input type="hidden" name="t" value="">') &&
+          !templateOf(tagged, "data-combobox-token").includes("data-combobox-new") &&
+          !live(tagged).includes("combobox__token") &&
+          !out(Combobox({ id: "s", name: "s", options: cities })).includes("data-combobox-token"),
+        "TagInput: no empty token for the script to clone (or a single Combobox carries one it never needs)",
+      );
+      const script = await readTextFile(comboboxJs);
+      check(
+        script.includes("template[data-combobox-token]") && script.includes("cloneNode(true)"),
+        "combobox.js does not clone the template's token",
+      );
+
+      // The older one-off props are the last word.
+      const old = out(Combobox({
+        id: "o",
+        name: "o",
+        options: [],
+        multi: true,
+        emptyText: "old empty",
+        selectedText: "old picked",
+        createLabel: "old {value}",
+        creatable: true,
+        labels: { empty: "new empty", alreadySelected: "new picked", create: "new {value}" },
+      }));
+      check(
+        old.includes(">old empty</div>") && old.includes('data-combobox-empty="old empty"') &&
+          old.includes('data-combobox-selected-text="old picked"') && old.includes('data-label-create="old {value}"') &&
+          !old.includes("new "),
+        "Combobox: emptyText, selectedText and createLabel must still work, and win over labels",
+      );
+      const capped = out(ComboboxList({ id: "l", options: cities, total: 9, moreText: "old {shown}/{total}" }));
+      check(capped.includes(">old 2/9</div>"), "ComboboxList: moreText must still word the note under a capped list");
+      const needed = out(
+        html`${Combobox({ id: "r", name: "r", options: cities, required: true })}${
+          Combobox({ id: "q", name: "q", options: cities, required: true, multi: true, requiredMessage: "old" })
+        }`,
+      );
+      check(
+        needed.includes('data-combobox-required="Please select an item in the list."') &&
+          needed.includes('data-combobox-required="old"'),
+        "Combobox: the required wording changed, or requiredMessage no longer words one field",
+      );
+    }
+    {
+      const l = marked(TAG_INPUT_LABELS);
+      const all = out(html`${
+        TagInput({
+          id: "a",
+          name: "a",
+          required: true,
+          pattern: "[a-z]+",
+          max: 3,
+          maxLength: 9,
+          suggestions: ["1", "2"],
+          labels: l,
+        })
+      }${TagInput({ id: "b", name: "b", suggestions: ["1"], labels: l })}${
+        TagInput({ id: "c", name: "c", action: "/tags", labels: l })
+      }`);
+      await translated("TagInput", TAG_INPUT_LABELS, all, { script: comboboxJs });
+    }
+
+    /* ------------------------------------------------ Input, Textarea */
+    {
+      const l = marked(INPUT_LABELS);
+      const all = out(
+        html`${Input({ type: "search", name: "q", labels: l })}${
+          Input({ name: "n", maxLength: 9, counter: true, labels: l })
+        }${
+          Input({
+            type: "email",
+            name: "e",
+            domains: ["1.example", "2.example"],
+            labels: l,
+            selectLabels: marked(LIST_LABELS),
+          })
+        }${
+          Input({ type: "tel", name: "p", countries: [{ code: "+1" }], labels: l, selectLabels: marked(LIST_LABELS) })
+        }${Input({ name: "d", mask: "date", labels: l })}${Input({ name: "t", mask: "time", labels: l })}`,
+      );
+      await translated("Input", INPUT_LABELS, all, {
+        // The two selects are Selects: their list is combobox.js's.
+        script: ["components/input/input.js", comboboxJs],
+        // The domains are the caller's.
+        allow: ["example"],
+      });
+      const p = marked(PASSWORD_LABELS);
+      await translated(
+        "Input (password)",
+        PASSWORD_LABELS,
+        out(Input({ type: "password", name: "p", strength: true, strengthMin: 3, passwordLabels: p })),
+        { script: "components/input/input.js" },
+      );
+      const plain = out(
+        html`${Input({ name: "n", maxLength: 9, counter: true, value: "abc" })}${
+          Textarea({ name: "m", maxLength: 9, counter: true })
+        }`,
+      );
+      check(
+        plain.includes('aria-live="polite">3 / 9</span>') && plain.includes('aria-live="polite">0 / 9</span>') &&
+          !plain.includes("data-label-counter"),
+        `Input / Textarea: the counter's default wording changed, or travels when it need not (${plain})`,
+      );
+      const counted = out(
+        Textarea({ name: "m", maxLength: 9, counter: true, value: "ab", labels: { counter: "{n} de {max}" } }),
+      );
+      check(
+        counted.includes('data-label-counter="{n} de {max}">2 de 9</span>'),
+        "Textarea: labels.counter does not word the counter, here and for the script",
+      );
+
+      // A picker's own labels go through `pickerLabels`, whichever picker the type renders.
+      const dateMarks = marked(DATE_PICKER_LABELS);
+      const picked = {
+        date: out(Input({ type: "date", name: "d", pickerLabels: dateMarks })),
+        week: out(Input({ type: "week", name: "w", pickerLabels: dateMarks })),
+        month: out(Input({ type: "month", name: "m", pickerLabels: marked(months.MONTH_PICKER_LABELS) })),
+        time: out(Input({ type: "time", name: "t", pickerLabels: marked(TIME_PICKER_LABELS) })),
+      };
+      const reaches = (markup: string, defaults: Dict, key: string) =>
+        markup.includes(`«#${names(defaults).indexOf(key)}»`);
+      check(
+        reaches(picked.date, DATE_PICKER_LABELS, "placeholder") && reaches(picked.date, DATE_PICKER_LABELS, "panel") &&
+          !picked.date.includes("Pick a date") && reaches(picked.week, DATE_PICKER_LABELS, "weekPlaceholder") &&
+          reaches(picked.week, DATE_PICKER_LABELS, "weekColumn") &&
+          reaches(picked.month, months.MONTH_PICKER_LABELS, "placeholder") &&
+          reaches(picked.month, months.MONTH_PICKER_LABELS, "previous") &&
+          reaches(picked.time, TIME_PICKER_LABELS, "hours") && reaches(picked.time, TIME_PICKER_LABELS, "toggle"),
+        "Input: pickerLabels does not reach the DatePicker (date, week), MonthPicker (month) or TimePicker (time)",
+      );
+    }
+
+    // Select passes its labels on to the list it renders; DateTimePicker its dateLabels to the date part.
+    {
+      const { Select } = await import("../../components/select/select.ts");
+      const { DateTimePicker: Both } = await import("../../components/datetimepicker/datetimepicker.ts");
+      const list = out(Select({
+        id: "s",
+        name: "s",
+        options: cities,
+        labels: { navigate: "«n»", select: "«s»", matchOther: "«{n}»", empty: "«e»" },
+      }));
+      check(
+        list.includes("«n»</span>") && list.includes("«s»</span>") && list.includes(">«2»</span>") &&
+          list.includes('data-label-match-other="«{n}»"') && list.includes('data-combobox-empty="«e»"') &&
+          !/navigate|matches/.test(list),
+        `Select: labels do not reach the hint bar and the notes of its list (${list.slice(-600)})`,
+      );
+      const both = out(Both({
+        id: "d",
+        name: "d",
+        today,
+        dateLabels: { placeholder: "«date»", panel: "«cal»" },
+        timeLabels: { hours: "«h»" },
+      }));
+      check(
+        both.includes(">«date»</span>") && both.includes('aria-label="«cal»"') && both.includes('aria-label="«h»"') &&
+          !both.includes(">Pick a date<"),
+        "DateTimePicker: dateLabels must reach its DatePicker, beside timeLabels",
+      );
+    }
+  }
+  // DataTable and RowActions, Slider, Progress and Spinner, and the document
+  // shell (createCoreTemplate). Choice prints no text of its own.
+  {
+    const table = await import("../../components/data-table/data-table.ts");
+    const { DATA_TABLE_LABELS, ROW_ACTIONS_LABELS } = table;
+    const { DROPDOWN_LABELS: MENU_LABELS } = await import("../../components/dropdown/dropdown.ts");
+    const { SLIDER_LABELS, Slider } = await import("../../components/slider/slider.ts");
+    const { PROGRESS_LABELS, Progress, ProgressRing, Spinner, SPINNER_LABELS } = await import(
+      "../../components/progress/progress.ts"
+    );
+    const { CORE_LABELS, createCoreTemplate } = await import("../../templates/core.ts");
+    const { CONFIRM_MODAL_LABELS: ASK_LABELS } = await import("../../components/modal/modal.ts");
+
+    type Row = { id: string; a: string };
+    const rows: Row[] = [{ id: "1", a: "2" }, { id: "3", a: "4" }];
+    const rowKey = (row: Row) => row.id;
+    const column = { key: "a", label: "5" };
+    const many = Array.from({ length: 10 }, (_, i) => String(i));
+    const bulk = html`<button type="submit">6</button>`;
+
+    {
+      const l = marked(DATA_TABLE_LABELS);
+      // A select filter is a Select and a text filter an Input: the hint bar
+      // under the list and the search box's clear button are worded through
+      // `selectLabels` and `inputLabels`.
+      const hints = { navigate: "«n»", select: "«s»", matchOne: "«m» {n}", matchOther: "«m» {n}" };
+      // Every opt-in at once: selection with the "select all" offer, row
+      // actions, detail rows (one of them lazy), a Columns menu long enough
+      // to get its search box, and server-driven column filters.
+      const full = table.DataTable<Row>({
+        id: "t",
+        columns: [
+          column,
+          { key: "b", label: "7", filter: { type: "text" } },
+          { key: "c", label: "8", filter: { type: "select", options: many.map((value) => ({ value })) } },
+          ...many.map((key) => ({ key: `k${key}`, label: key })),
+        ],
+        rows,
+        rowKey,
+        selectable: true,
+        selected: ["1"],
+        bulkAction: "/bulk",
+        bulkActions: bulk,
+        selectAll: { total: 40 },
+        rowActions: () => html`9`,
+        pinEnd: true,
+        rowDetail: (row) => (row.id === "1" ? html`0` : undefined),
+        rowDetailAction: (row) => (row.id === "3" ? "/detail" : undefined),
+        columnToggle: true,
+        filterAction: "/filter",
+        labels: l,
+        selectLabels: hints,
+      });
+      // The other branches: filters that run on the page, and no rows at all.
+      const client = table.DataTable<Row>({
+        id: "c",
+        columns: [{ ...column, filter: { type: "text" } }],
+        rows,
+        rowKey,
+        labels: l,
+        inputLabels: { clear: "«c»" },
+      });
+      const none = table.DataTable<Row>({ id: "e", columns: [column], rows: [], rowKey, labels: l });
+      await translated("DataTable", DATA_TABLE_LABELS, out(html`${full}${client}${none}`), {
+        // Whatever `data-label-*` its filter controls and menu carry is read by their own scripts.
+        script: [
+          "components/data-table/data-table.js",
+          "components/combobox/combobox.js",
+          "components/select/select.js",
+          "components/dropdown/dropdown.js",
+          "components/input/input.js",
+        ],
+      });
+    }
+    {
+      const l = marked(ROW_ACTIONS_LABELS);
+      const items = [{ label: "1", href: "#" }, { label: "2", post: "/x", danger: true }];
+      await translated(
+        "RowActions",
+        ROW_ACTIONS_LABELS,
+        out(
+          html`${table.RowActions({ id: "r", items, labels: l })}${
+            table.RowActions({ id: "m", display: "menu", items, labels: l, dropdownLabels: marked(MENU_LABELS) })
+          }`,
+        ),
+      );
+    }
+    await translated(
+      "Slider",
+      SLIDER_LABELS,
+      out(Slider({ id: "s", name: "s", label: "1", range: true, labels: marked(SLIDER_LABELS) })),
+      { script: "components/slider/slider.js" },
+    );
+    {
+      const l = marked(PROGRESS_LABELS);
+      await translated(
+        "Progress",
+        PROGRESS_LABELS,
+        out(
+          html`${Progress({ value: 40, showValue: true, labels: l })}${
+            ProgressRing({ value: 40, showValue: true, labels: l })
+          }`,
+        ),
+      );
+      const bare = out(
+        html`${Progress({ value: 40, labels: l })}${ProgressRing({ value: 40, showValue: true, labels: l })}`,
+      );
+      check(
+        count(bare, "«#0»40") === 2 && !bare.includes("40%"),
+        `Progress / ProgressRing: labels.percent must word the value everywhere it is printed (${bare})`,
+      );
+    }
+    await translated("Spinner", SPINNER_LABELS, out(Spinner({ labels: marked(SPINNER_LABELS) })));
+
+    const view = { requestId: "1", runtimePath: "/__rapid/ui.js", path: "/", asset: (p: string) => p, query: {} };
+    const page = (options: Parameters<typeof createCoreTemplate>[0]) =>
+      out(createCoreTemplate(options).render({ body: html`1`, title: "2" }, view) as Html);
+    // The shell's own text; the parts it renders are checked just below.
+    await translated(
+      "createCoreTemplate",
+      CORE_LABELS,
+      page({ labels: marked(CORE_LABELS), confirmDialog: false, toastRegion: false }),
+    );
+    {
+      // The page's ConfirmModal and LoadingBar take their props through the shell.
+      const asked = page({ confirmDialog: { labels: marked(ASK_LABELS) }, loadingBar: { ariaLabel: "«bar»" } });
+      const left = Object.values(ASK_LABELS).filter((text) => asked.includes(String(text)));
+      check(
+        Object.keys(ASK_LABELS).every((_, i) => asked.includes(`«#${i}»`)) && left.length === 0,
+        `createCoreTemplate({ confirmDialog: { labels } }) does not reach the ConfirmModal (${left.join(" | ")})`,
+      );
+      check(
+        asked.includes('aria-label="«bar»"') && asked.includes("data-loading-bar"),
+        "createCoreTemplate({ loadingBar: { ariaLabel } }) does not reach the LoadingBar",
+      );
+      const plain = page({ confirmDialog: true, loadingBar: true });
+      check(
+        plain === page({ loadingBar: true }) && plain.includes(">Are you sure?<") &&
+          plain.includes("data-loading-bar") &&
+          plain.includes(">Skip to content</a>") && !page({ confirmDialog: false }).includes("data-confirm-dialog"),
+        "createCoreTemplate: `true` / `false` for confirmDialog and loadingBar stopped meaning what they did",
+      );
+    }
+
+    // A language is translated once; a label at the call site still wins.
+    {
+      const TableDe = withLabels(table.DataTable, { empty: "Nichts", selectAllRows: "Alle Zeilen" });
+      const props = { id: "w", columns: [column], rowKey, selectable: true };
+      const de = out(html`${TableDe({ ...props, rows })}${TableDe({ ...props, rows: [] })}`);
+      check(
+        de.includes('aria-label="Alle Zeilen"') && de.includes(">Nichts</div>") && !de.includes("Nothing to show.") &&
+          de.includes('aria-label="Select row 1"'),
+        `withLabels(DataTable) does not replace the defaults it was given, and only those (${de})`,
+      );
+      const site = out(TableDe({ ...props, rows: [], labels: { empty: "Leer" } }));
+      check(
+        site.includes(">Leer</div>") && !site.includes("Nichts") && site.includes('aria-label="Alle Zeilen"'),
+        "withLabels(DataTable): a label passed at the call site must win, and the others stay",
+      );
+    }
+
+    // The older props still work and are the last word; `ariaLabel` wins over the spelling it replaces.
+    {
+      const shows = (name: string, markup: Html, ...needles: string[]) => {
+        const text = out(markup);
+        for (const needle of needles) check(text.includes(needle), `${name} is ignored (${needle} not in the markup)`);
+        return text;
+      };
+      const base = { id: "a", columns: [column], rows, rowKey };
+      const picked = { ...base, selectable: true, selected: ["1"], bulkActions: bulk };
+
+      const counted = shows(
+        "DataTable countLabels",
+        table.DataTable<Row>({
+          ...picked,
+          countLabels: { one: "old one", other: "old {n}" },
+          labels: { countOne: "new one", countOther: "new {n}" },
+        }),
+        ">old one</span>",
+        'data-one="old one"',
+        'data-other="old {n}"',
+      );
+      check(!counted.includes("new "), "DataTable: countLabels must win over labels.countOne / countOther");
+      shows(
+        "DataTable labels.countOne / countOther",
+        table.DataTable<Row>({
+          ...picked,
+          selected: ["1", "3"],
+          labels: { countOne: "new one", countOther: "new {n}" },
+        }),
+        ">new 2</span>",
+        'data-one="new one"',
+        'data-other="new {n}"',
+      );
+      check(
+        !/data-(one|other)=/.test(out(table.DataTable<Row>(picked))),
+        "DataTable: the default count wording must not travel (data-table.js holds it)",
+      );
+
+      const offered = shows(
+        "DataTable selectAll.label / selectedLabel / clearLabel",
+        table.DataTable<Row>({
+          ...picked,
+          selectAll: { total: 1234, label: "old all", selectedLabel: "old taken", clearLabel: "old clear" },
+          labels: { selectAll: "new {n}", allSelected: "new taken {n}", clearSelection: "new clear" },
+        }),
+        'data-label="old all"',
+        ">old all</button>",
+        'data-selected="old taken"',
+        'data-clear="old clear"',
+      );
+      check(!offered.includes("new "), "DataTable: selectAll's own labels must win over labels.selectAll and the rest");
+      shows(
+        "DataTable labels.selectAll / allSelected / clearSelection",
+        table.DataTable<Row>({
+          ...picked,
+          selectAll: { total: 1234 },
+          labels: { selectAll: "every {n}", allSelected: "all {n} in", clearSelection: "undo" },
+        }),
+        'data-label="every 1,234"',
+        ">every 1,234</button>",
+        'data-selected="all 1,234 in"',
+        'data-clear="undo"',
+      );
+
+      const empty = shows(
+        "DataTable emptyMessage",
+        table.DataTable<Row>({ ...base, rows: [], emptyMessage: "old", labels: { empty: "new" } }),
+        ">old</div>",
+      );
+      check(!empty.includes("new"), "DataTable: emptyMessage must win over labels.empty");
+
+      const pinned = { ...base, pinEnd: true };
+      shows(
+        "DataTable scrollLabel",
+        table.DataTable<Row>({ ...pinned, title: "5", scrollLabel: "old" }),
+        'aria-label="old"',
+      );
+      shows(
+        "DataTable ariaLabel",
+        table.DataTable<Row>({ ...pinned, title: "5", scrollLabel: "old", ariaLabel: "new" }),
+        'aria-label="new"',
+      );
+      // The title names a titled table: the label is only what an untitled one falls back to.
+      shows(
+        "DataTable title as the scroll box's name",
+        table.DataTable<Row>({ ...pinned, title: "5", labels: { scroll: "label" } }),
+        'role="group" aria-label="5"',
+      );
+      shows(
+        "DataTable labels.scroll",
+        table.DataTable<Row>({ ...pinned, labels: { scroll: "label" } }),
+        'role="group" aria-label="label"',
+      );
+
+      const item = [{ label: "1", href: "#" }];
+      for (const display of ["strip", "menu"] as const) {
+        shows(
+          `RowActions label (${display})`,
+          table.RowActions({ id: "r", display, label: "old", items: item }),
+          '<span class="sr-only">old</span>',
+          'role="group" aria-label="old"',
+        );
+        const named = shows(
+          `RowActions ariaLabel (${display})`,
+          table.RowActions({ id: "r", display, label: "old", ariaLabel: "new", items: item }),
+          '<span class="sr-only">new</span>',
+          'role="group" aria-label="new"',
+        );
+        check(!named.includes("old"), `RowActions (${display}): ariaLabel must win over label`);
+      }
+
+      shows("Spinner label", Spinner({ label: "old" }), 'aria-label="old"');
+      shows(
+        "Spinner ariaLabel",
+        Spinner({ label: "old", ariaLabel: "new", labels: { loading: "least" } }),
+        'aria-label="new"',
+      );
+    }
+  }
+  // The components added last (ChoiceCard, Section and LogoCloud print no word of their own).
+  {
+    const { FILE_INPUT_LABELS, FileInput } = await import("../../components/file-input/file-input.ts");
+    const { Repeater, REPEATER_LABELS } = await import("../../components/repeater/repeater.ts");
+    const { SORTABLE_LABELS, SortableList } = await import("../../components/sortable/sortable.ts");
+    const { INLINE_EDIT_LABELS, InlineEdit } = await import("../../components/inline-edit/inline-edit.ts");
+    const { COMPARE_TABLE_LABELS, CompareTable } = await import("../../components/compare-table/compare-table.ts");
+    const { CHAT_LABELS, ChatComposer, ChatList, ChatTyping } = await import("../../components/chat/chat.ts");
+    const { LIVE_STATUS_LABELS, LiveStatus } = await import("../../components/live-status/live-status.ts");
+    const { LIVE_FEED_LABELS, LiveFeed } = await import("../../components/live-feed/live-feed.ts");
+    const { Presence, PRESENCE_LABELS } = await import("../../components/presence/presence.ts");
+    const { LOADING_BAR_LABELS, LoadingBar } = await import("../../components/loading-bar/loading-bar.ts");
+    const { LOAD_MORE_LABELS, LoadMore } = await import("../../components/load-more/load-more.ts");
+
+    await translated(
+      "FileInput",
+      FILE_INPUT_LABELS,
+      // A stored file brings the no-script "Remove {name}" flag, a size limit the words a size is said in.
+      out(FileInput({ id: "f", name: "f", maxSize: 1, value: { name: "1" }, labels: marked(FILE_INPUT_LABELS) })),
+      { script: "components/file-input/file-input.js" },
+    );
+    await translated(
+      "Repeater",
+      REPEATER_LABELS,
+      out(Repeater({
+        id: "r",
+        name: "r",
+        row: () => html``,
+        rows: [{}],
+        min: 1,
+        max: 2,
+        reorder: true,
+        labels: marked(REPEATER_LABELS),
+      })),
+      { script: "components/repeater/repeater.js" },
+    );
+    await translated(
+      "SortableList",
+      SORTABLE_LABELS,
+      out(SortableList({
+        id: "s",
+        items: [{ id: "a", label: "1" }, { id: "b", label: "2" }],
+        fallback: true,
+        labels: marked(SORTABLE_LABELS),
+      })),
+      { script: "components/sortable/sortable.js" },
+    );
+    await translated(
+      "InlineEdit",
+      INLINE_EDIT_LABELS,
+      out(InlineEdit({ id: "e", name: "e", ariaLabel: "1", labels: marked(INLINE_EDIT_LABELS) })),
+      { script: "components/inline-edit/inline-edit.js" },
+    );
+    await translated(
+      "CompareTable",
+      COMPARE_TABLE_LABELS,
+      out(CompareTable({
+        id: "c",
+        caption: "1",
+        plans: [{ name: "2", recommended: true }, { name: "3" }, { name: "4" }],
+        groups: [{ features: [{ label: "5", hint: "6", values: [true, false, "7"] }] }],
+        labels: marked(COMPARE_TABLE_LABELS),
+      })),
+    );
+    {
+      const l = marked(CHAT_LABELS);
+      const statuses = ["sending", "sent", "delivered", "read", "failed"] as const;
+      await translated(
+        "Chat",
+        CHAT_LABELS,
+        out(html`${
+          ChatList({
+            id: "l",
+            ariaLabel: "1",
+            entries: statuses.map((status) => ({ direction: "out" as const, content: "2", status })),
+            labels: l,
+          })
+        }${ChatTyping({ labels: l })}${ChatComposer({ id: "c", labels: l })}`),
+      );
+    }
+    await translated(
+      "LiveStatus",
+      LIVE_STATUS_LABELS,
+      out(LiveStatus({ labels: marked(LIVE_STATUS_LABELS) })),
+      { script: "components/live-status/live-status.js" },
+    );
+    await translated(
+      "LiveFeed",
+      LIVE_FEED_LABELS,
+      out(LiveFeed({ id: "f", channel: "c", labels: marked(LIVE_FEED_LABELS) })),
+      { script: "components/live-feed/live-feed.js" },
+    );
+    await translated(
+      "Presence",
+      PRESENCE_LABELS,
+      out(Presence({
+        id: "p",
+        channel: "c",
+        users: [{ id: "a", name: "1" }, { id: "b", name: "2" }, { id: "c", name: "3" }],
+        max: 1,
+        labels: marked(PRESENCE_LABELS),
+      })),
+      { script: "components/presence/presence.js" },
+    );
+    await translated("LoadingBar", LOADING_BAR_LABELS, out(LoadingBar({ labels: marked(LOADING_BAR_LABELS) })));
+    await translated(
+      "LoadMore",
+      LOAD_MORE_LABELS,
+      out(LoadMore({ id: "m", href: "#", labels: marked(LOAD_MORE_LABELS) })),
+      { script: "components/load-more/load-more.js" },
+    );
+
+    // Each script keeps the English only as a fallback for hand-written markup: beside the attribute it reads.
+    for (
+      const [file, attr, english] of [
+        ["file-input", "data-label-empty", "No file chosen"],
+        ["repeater", "data-label-removed", "Row {n} removed"],
+        ["sortable", "data-label-lifted", "{item} lifted. Position {position} of {total}."],
+        ["inline-edit", "data-label-failed", "Could not save. Try again."],
+        ["live-status", "data-label-offline", "You are offline."],
+        ["live-feed", "data-label-show", "Show {n} new"],
+        ["presence", "data-label-joined", "{name} joined"],
+        ["load-more", "data-label-end", "No more to load"],
+      ]
+    ) {
+      const script = await readTextFile(`components/${file}/${file}.js`);
+      check(
+        script.includes(`"${attr}"`) && script.includes(`"${english}"`),
+        `${file}.js: ${attr} needs its English fallback for hand-written markup`,
+      );
+    }
+
+    // The name a caller gives (`ariaLabel`) wins over the default name in `labels`; the default is translatable.
+    {
+      const feed = (props: Record<string, unknown>) => out(LiveFeed({ id: "f", channel: "c", ...props }));
+      check(
+        feed({}).includes('aria-label="Live updates"') &&
+          feed({ labels: { name: "«name»" } }).includes('aria-label="«name»"') &&
+          feed({ ariaLabel: "«own»", labels: { name: "«name»" } }).includes('aria-label="«own»"') &&
+          !feed({ labelledBy: "h", labels: { name: "«name»" } }).includes("«name»"),
+        "LiveFeed: ariaLabel must win over labels.name, and labelledBy over both",
+      );
+      check(
+        out(LoadingBar()).includes('aria-label="Loading"') &&
+          out(LoadingBar({ labels: { name: "«name»" } })).includes('aria-label="«name»"') &&
+          out(LoadingBar({ ariaLabel: "«own»", labels: { name: "«name»" } })).includes('aria-label="«own»"'),
+        "LoadingBar: ariaLabel must win over labels.name",
+      );
+      // The size words travel only with a size limit: a field without one renders as it did.
+      check(
+        !out(FileInput({ id: "f", name: "f" })).includes("data-label-size") &&
+          out(FileInput({ id: "f", name: "f", maxSize: 1 })).includes('data-label-size-kb="{n} KB"'),
+        "FileInput: the size labels belong to a field with maxSize, and only to it",
+      );
+    }
+
+    // withLabels: a language's defaults once; a call-site label still wins, the rest stay.
+    {
+      const PresenceDe = withLabels(Presence, { none: "Niemand sonst ist hier", joined: "{name} ist da" });
+      const de = out(PresenceDe({ id: "p", channel: "c" }));
+      check(
+        de.includes(">Niemand sonst ist hier</span>") && de.includes('data-label-joined="{name} ist da"') &&
+          !de.includes("Nobody else is here") && de.includes('data-label-left="{name} left"'),
+        `withLabels(Presence) does not replace the defaults it was given, and only those (${de})`,
+      );
+      const site = out(PresenceDe({ id: "p", channel: "c", labels: { none: "Keiner da" } }));
+      check(
+        site.includes(">Keiner da</span>") && !site.includes("Niemand sonst") &&
+          site.includes('data-label-joined="{name} ist da"'),
+        "withLabels(Presence): a label passed at the call site must win, the rest staying translated",
+      );
+    }
+  }
+
+  // A language is translated once, not at every call site; a call site still wins.
+  {
+    const ViewerFr = withLabels(Viewer, { close: "Fermer", prev: "Image précédente" });
+    const items = [{ src: "1.jpg", alt: "" }];
+    const fr = out(ViewerFr({ id: "l", items }));
+    check(
+      fr.includes('aria-label="Fermer"') && fr.includes('aria-label="Image précédente"') &&
+        !fr.includes('aria-label="Close"') && fr.includes('aria-label="Next image"'),
+      `withLabels does not change a component's defaults (${fr})`,
+    );
+    const site = out(ViewerFr({ id: "l", items, labels: { close: "Schließen" } }));
+    check(
+      site.includes('aria-label="Schließen"') && !site.includes("Fermer") &&
+        site.includes('aria-label="Image précédente"'),
+      "withLabels: a label passed at the call site must win, and the others stay",
+    );
+  }
+
+  // The older one-off props still work, and `ariaLabel` wins over the spelling it replaces.
+  {
+    const has = (name: string, markup: Html, ...needles: string[]) => {
+      const text = out(markup);
+      for (const needle of needles) check(text.includes(needle), `${name} is ignored (${needle} not in the markup)`);
+      return text;
+    };
+    has("BackToTop label", BackToTop({ label: "old" }), 'aria-label="old"', 'title="old"');
+    has("BackToTop ariaLabel", BackToTop({ label: "old", ariaLabel: "new" }), 'aria-label="new"');
+    has("Carousel label", Carousel({ label: "old", items: [] }), 'aria-label="old"');
+    has("Carousel ariaLabel", Carousel({ label: "old", ariaLabel: "new", items: [] }), 'aria-label="new"');
+    has("ColorPicker label", ColorPicker({ id: "c", label: "old" }), 'aria-label="old"');
+    has("ColorPicker ariaLabel", ColorPicker({ id: "c", label: "old", ariaLabel: "new" }), 'aria-label="new"');
+    has(
+      "Command label / placeholder / emptyText",
+      Command({ id: "c", items: [], label: "old", placeholder: "find", emptyText: "none" }),
+      'aria-label="old"',
+      'placeholder="find"',
+      ">none<",
+      'data-label-empty="none"',
+    );
+    has("Command ariaLabel", Command({ id: "c", items: [], label: "old", ariaLabel: "new" }), 'aria-label="new"');
+    has("ContextMenu label", ContextMenu({ id: "c", content: html``, label: "old" }), 'aria-label="old"');
+    has(
+      "ContextMenu ariaLabel",
+      ContextMenu({ id: "c", content: html``, label: "old", ariaLabel: "new" }),
+      'aria-label="new"',
+    );
+    has("Lightbox label", Viewer({ id: "l", items: [], label: "old" }), 'aria-label="old"');
+    has("Lightbox ariaLabel", Viewer({ id: "l", items: [], label: "old", ariaLabel: "new" }), 'aria-label="new"');
+    has("Editor label", Editor({ id: "e", name: "e", mode: "html", label: "old" }), 'aria-label="old"');
+    const named = has(
+      "Editor ariaLabel",
+      Editor({ id: "e", name: "e", mode: "html", label: "old", ariaLabel: "new" }),
+      'aria-label="new"',
+    );
+    check(!named.includes('aria-label="old"'), "Editor: ariaLabel must win over label");
+    has("Avatar statusLabel", Avatar({ initials: "1", status: "busy", statusLabel: "old" }), ">old<");
+    has("CopyButton doneLabel", CopyButton({ value: "1", doneLabel: "old" }), "old</span>", 'data-copy-announce="old"');
+    has("CodeBlock copyLabel", CodeBlock({ code: "1", copyLabel: "old" }), 'aria-label="old"');
+    has(
+      "ConsentBanner accept / reject",
+      ConsentBanner({ title: "1", body: "2", accept: "yes", reject: "no" }),
+      ">yes<",
+      ">no<",
+    );
+    has(
+      "DateTimePicker clearLabel / messages.date",
+      DateTimePicker({ id: "d", name: "d", clearable: true, clearLabel: "old", messages: { date: "when" } }),
+      ">old</button>",
+      'data-msg-date="when"',
+      'data-label-date-required="when"',
+    );
+    has(
+      "Dropdown searchLabel / searchPlaceholder / emptyText",
+      Dropdown({
+        id: "d",
+        trigger: "1",
+        content: html``,
+        searchLabel: "find",
+        searchPlaceholder: "type",
+        emptyText: "none",
+      }),
+      'aria-label="find"',
+      'placeholder="type"',
+      ">none<",
+    );
+    has(
+      "CardFields messages.luhn / expired",
+      CardFields({ luhn: true, messages: { luhn: "sum", expired: "late" } }),
+      'data-msg-luhn="sum"',
+      'data-label-luhn="sum"',
+      'data-msg-expired="late"',
+      'data-label-expired="late"',
+    );
+    // A prop set at the call site wins over the same entry of `labels`.
+    has(
+      "Dropdown emptyText over labels.empty",
+      Dropdown({ id: "d", trigger: "1", content: html``, emptyText: "prop", labels: { empty: "label" } }),
+      ">prop<",
+    );
+  }
+}
+
+/* ---------------- built-in text: components m–z, the layouts, the templates */
+// Every string a component prints of its own is a key of its `XLabels`:
+// rendered with each key replaced by a marker, every marker shows and no
+// English is left; a `data-label-*` attribute has a script (or stylesheet)
+// that reads it; older props for the same text and name still work.
+{
+  const { withLabels } = await import("../../shared/labels.ts");
+  const { Menubar, MENUBAR_LABELS } = await import("../../components/menubar/menubar.ts");
+  const { ConfirmModal, CONFIRM_MODAL_LABELS, Modal, MODAL_LABELS } = await import("../../components/modal/modal.ts");
+  const { NUMBER_INPUT_LABELS, NumberInput } = await import("../../components/number-input/number-input.ts");
+  const { Otp, OTP_LABELS } = await import("../../components/otp/otp.ts");
+  const { Pagination, PAGINATION_LABELS } = await import("../../components/pagination/pagination.ts");
+  const { Popover } = await import("../../components/popover/popover.ts");
+  const { PRICING_LABELS, PricingTable } = await import("../../components/pricing/pricing.ts");
+  const { Rating, RATING_LABELS } = await import("../../components/rating/rating.ts");
+  const { SCROLL_STEPS_LABELS, ScrollSteps } = await import("../../components/reveal/reveal.ts");
+  const { ScrollArea } = await import("../../components/scroll-area/scroll-area.ts");
+  const { SCROLL_SPY_LABELS, ScrollSpy } = await import("../../components/scrollspy/scrollspy.ts");
+  const { Segmented } = await import("../../components/segmented/segmented.ts");
+  const { Select, SELECT_LABELS } = await import("../../components/select/select.ts");
+  const { Sheet, SHEET_LABELS } = await import("../../components/sheet/sheet.ts");
+  const side = await import("../../components/sidebar/sidebar.ts");
+  const { SPLIT_PANE_LABELS, SplitPane } = await import("../../components/split-pane/split-pane.ts");
+  const { Stat, STAT_LABELS } = await import("../../components/stat/stat.ts");
+  const toggles = await import("../../components/switch/switch.ts");
+  const { Testimonial, TESTIMONIAL_LABELS, TestimonialGrid } = await import(
+    "../../components/testimonial/testimonial.ts"
+  );
+  const time = await import("../../components/timepicker/timepicker.ts");
+  const { Toast, TOAST_LABELS } = await import("../../components/toast/toast.ts");
+  const { ToggleGroup } = await import("../../components/toggle/toggle.ts");
+  const { Tour, TOUR_LABELS } = await import("../../components/tour/tour.ts");
+  const { Transfer, TRANSFER_LABELS } = await import("../../components/transfer/transfer.ts");
+  const { Wizard, WIZARD_LABELS } = await import("../../components/wizard/wizard.ts");
+  const { DOCS_LAYOUT_LABELS, DocsLayout } = await import("../../layouts/docs/docs.ts");
+  const { RAIL_LAYOUT_LABELS, RailLayout } = await import("../../layouts/rail/rail.ts");
+  const { SIDEBAR_LAYOUT_LABELS, SidebarLayout } = await import("../../layouts/sidebar/sidebar.ts");
+  const { createErrorTemplate, createErrorTemplates, ERROR_LABELS, ErrorTemplate } = await import(
+    "../../templates/errors.ts"
+  );
+  const { createLayoutTemplate } = await import("../../templates/layout.ts");
+  const { SiteFooter: Footer } = await import("../../components/site-footer/site-footer.ts");
+
+  type Labels = Record<string, string>;
+  type LabelCase = {
+    name: string;
+    defaults: Record<string, unknown>;
+    render: (labels?: Labels) => Html;
+    /** The files that read the `data-label-*` attributes this template emits. */
+    readers: string[];
+    /** Markup a component outside this set prints inside this one, cut before looking for English. */
+    foreign?: RegExp;
+    /** Only this component's own defaults are looked for, not every English word. */
+    loose?: boolean;
+  };
+  const cases: LabelCase[] = [];
+  const labelled = <L extends Record<string, unknown>>(
+    name: string,
+    defaults: L,
+    render: (labels?: Partial<L>) => Html,
+    more: Partial<Pick<LabelCase, "readers" | "foreign" | "loose">> = {},
+  ) => cases.push({ name, defaults, render: render as LabelCase["render"], readers: [], ...more });
+
+  /** `«key»` for every key, keeping the default's `{placeholders}` so what they fill still shows. */
+  const marked = (defaults: Record<string, unknown>): Labels =>
+    Object.fromEntries(
+      Object.entries(defaults).map(([key, value]) => [
+        key,
+        [`«${key}»`, ...(typeof value === "string" ? value.match(/\{\w+\}/g) ?? [] : [])].join(" "),
+      ]),
+    );
+  /** What a person reads or hears in markup: its text nodes and its naming attributes. */
+  const NAMING =
+    /\s(?:aria-label|aria-description|aria-valuetext|title|placeholder|alt|data-msg-[a-z-]+|data-[a-z-]*(?:label|text|template|tip|empty|placeholder)[a-z-]*)="([^"]*)"/g;
+  const readable = (markup: string): string =>
+    [...Array.from(markup.matchAll(NAMING), (m) => m[1]), markup.replace(/<[^>]*>/g, "\n")].join("\n")
+      .replace(/&#39;/g, "'").replace(/&[#\w]+;/g, " ");
+  /** The fixed words of a default: `"Digit {n} of {total}"` → `["Digit"]` (short joiners say too little). */
+  const fixedWords = (value: string): string[] =>
+    value.split(/\{\w+\}/).map((part) => part.trim()).filter((part) => /[A-Za-z]{3}/.test(part));
+  const view = { requestId: "1", runtimePath: "/__rapid/ui.js", path: "/", asset: (p: string) => p, query: {} };
+  const links = [{ label: "1", href: "#1" }];
+  const one = html`<p>1</p>`;
+
+  labelled("Menubar", MENUBAR_LABELS, (labels) => Menubar({ id: "mb", items: [{ label: "1", items: links }], labels }));
+  labelled("Modal", MODAL_LABELS, (labels) => Modal({ id: "md", title: "1", body: "2", labels }));
+  labelled("ConfirmModal", CONFIRM_MODAL_LABELS, (labels) => ConfirmModal({ labels }), {
+    readers: ["components/modal/modal.js"],
+  });
+  labelled(
+    "NumberInput",
+    NUMBER_INPUT_LABELS,
+    (labels) => NumberInput({ id: "n", name: "n", labels }),
+  );
+  labelled("Otp", OTP_LABELS, (labels) => Otp({ id: "o", name: "o", length: 2, labels }));
+  labelled(
+    "Pagination",
+    PAGINATION_LABELS,
+    (labels) => Pagination({ page: 2, totalPages: 3, buildHref: (p) => `?p=${p}`, labels }),
+  );
+  labelled("PricingTable", PRICING_LABELS, (labels) =>
+    PricingTable({
+      toggle: { monthly: "1", yearly: "2" },
+      plans: [{ name: "1", price: "2", priceYearly: "3", features: [], action: html`<a href="#">4</a>` }],
+      labels,
+    }), { readers: ["components/pricing/pricing.css"] });
+  labelled(
+    "Rating",
+    RATING_LABELS,
+    (labels) =>
+      html`${Rating({ id: "r1", max: 2, labels })}${Rating({ id: "r2", max: 2, value: 1.5, readOnly: true, labels })}`,
+  );
+  labelled("ScrollSteps", SCROLL_STEPS_LABELS, (labels) =>
+    ScrollSteps({
+      id: "ss",
+      steps: [{
+        content: one,
+      }],
+      labels,
+    }));
+  labelled("ScrollSpy", SCROLL_SPY_LABELS, (labels) => ScrollSpy({ id: "sp", items: links, labels }));
+  // Two lists, for both counts of the hint bar ("0 matches", "1 match"); the list is combobox.js's.
+  labelled(
+    "Select",
+    SELECT_LABELS,
+    (labels) =>
+      html`${Select({ id: "se", name: "se", options: [], labels })}${
+        Select({ id: "s1", name: "s1", options: [{ value: "1", label: "1" }], labels })
+      }`,
+    { readers: ["components/combobox/combobox.js"] },
+  );
+  labelled("Sheet", SHEET_LABELS, (labels) => Sheet({ id: "sh", title: "1", body: "2", labels }));
+  labelled(
+    "Sidebar",
+    side.SIDEBAR_LABELS,
+    (labels) => side.Sidebar({ id: "sb", items: links, collapsible: true, labels }),
+  );
+  labelled(
+    "SidebarToggle",
+    side.SIDEBAR_TOGGLE_LABELS,
+    (labels) => side.SidebarToggle({ targetId: "sb", labels }),
+  );
+  labelled("SplitPane", SPLIT_PANE_LABELS, (labels) =>
+    SplitPane({
+      id: "pl",
+      start: one,
+      end: one,
+      labels,
+    }));
+  labelled("Stat", STAT_LABELS, (labels) => Stat({ label: "1", value: "2", sparkline: [1, 2], labels }));
+  labelled(
+    "Testimonial",
+    TESTIMONIAL_LABELS,
+    (labels) => html`${Testimonial({ quote: "1", name: "2", rating: 4, labels })}`,
+  );
+  labelled(
+    "TimePicker",
+    time.TIME_PICKER_LABELS,
+    (labels) =>
+      html`${time.TimePicker({ id: "t1", name: "t1", labels })}${
+        time.TimePicker({ id: "t2", name: "t2", ariaLabel: "№", labels })
+      }`,
+    { readers: ["components/timepicker/timepicker.js"] },
+  );
+  labelled("Toast", TOAST_LABELS, (labels) => Toast({ body: "1", labels }));
+  labelled("Tour", TOUR_LABELS, (labels) => Tour({ id: "tr", steps: [{ title: "1", body: "2" }], labels }));
+  labelled(
+    "Transfer",
+    TRANSFER_LABELS,
+    (labels) => Transfer({ id: "tf", name: "tf", options: [{ value: "1", label: "1" }], labels }),
+  );
+  labelled("Wizard", WIZARD_LABELS, (labels) => Wizard({ steps: [{ label: "1", status: "done" }], labels }));
+  labelled("DocsLayout", DOCS_LAYOUT_LABELS, (labels) =>
+    DocsLayout({
+      nav: side.Sidebar({ id: "nav", items: links, labels: marked(side.SIDEBAR_LABELS) }),
+      navId: "nav",
+      content: one,
+      toc: html`<a href="#1">1</a>`,
+      labels,
+    }));
+  labelled("RailLayout", RAIL_LAYOUT_LABELS, (labels) =>
+    RailLayout({
+      items: [],
+      content: one,
+      labels,
+    }));
+  labelled("SidebarLayout", SIDEBAR_LAYOUT_LABELS, (labels) =>
+    SidebarLayout({
+      sidebar: html`<aside id="sb"></aside>`,
+      sidebarId: "sb",
+      content: one,
+      labels,
+    }));
+  labelled("ErrorTemplate", ERROR_LABELS, (labels) => {
+    const page = createErrorTemplate({ labels });
+    return html`${[404, 500, 400].map((status) => page.render({ status, requestId: "7" }, view) as Html)}`;
+  });
+  labelled(
+    "createLayoutTemplate",
+    { ...side.SIDEBAR_LABELS, ...SIDEBAR_LAYOUT_LABELS },
+    (labels) =>
+      createLayoutTemplate({ sidebarItems: links, labels }).render({
+        body: one,
+      }, view) as Html,
+    // Its Navbar is outside this set and prints wording of its own.
+    { loose: true },
+  );
+
+  for (const c of cases) {
+    const markers = marked(c.defaults);
+    const plain = out(c.render());
+    const text = out(c.render(markers));
+    const said = readable(plain);
+    for (const [key, value] of Object.entries(c.defaults)) {
+      check(text.includes(`«${key}»`), `${c.name}: labels.${key} is declared but never printed`);
+      if (typeof value !== "string") continue;
+      check(
+        fixedWords(value).every((part) => said.includes(part)),
+        `${c.name}: the default of labels.${key} ("${value}") is not what the component prints`,
+      );
+    }
+    // Without the markers themselves (`«requestId»` holds "request") and the placeholders left to a script.
+    const read = readable(c.foreign ? text.replace(c.foreign, "") : text).replace(/«\w+»|\{\w+\}/g, " ");
+    for (const [key, value] of Object.entries(c.defaults)) {
+      const kept = typeof value === "string" ? fixedWords(value).filter((part) => read.includes(part)) : [];
+      check(
+        kept.length === 0,
+        `${c.name}: "${kept.join('", "')}" (labels.${key}) is printed with every label replaced`,
+      );
+    }
+    if (!c.loose) {
+      const english = read.match(/[A-Za-z][A-Za-z']+/g) ?? [];
+      check(
+        english.length === 0,
+        `${c.name}: English left with every label replaced: ${[...new Set(english)].join(", ")}`,
+      );
+    }
+    const emitted = new Set(Array.from(`${plain}${text}`.matchAll(/\s(data-label-[a-z-]+)=/g), (m) => m[1]));
+    if (emitted.size === 0) continue;
+    const sources: string[] = [];
+    for (const file of c.readers) sources.push(await readTextFile(file));
+    for (const attr of emitted) {
+      check(
+        sources.some((source) => source.includes(attr)),
+        `${c.name}: ${attr} is emitted, and ${c.readers.join(", ") || "no script"} never reads it`,
+      );
+    }
+  }
+
+  // The script-side fallbacks are the same English as the templates' defaults.
+  {
+    const script = await readTextFile("components/timepicker/timepicker.js");
+    for (const key of ["required", "incomplete", "min", "max"] as const) {
+      check(
+        script.includes(`"${time.TIME_PICKER_LABELS[key]}"`),
+        `timepicker.js: the fallback for ${key} is not labels.${key}'s default`,
+      );
+    }
+    check(
+      (await readTextFile("components/modal/modal.js")).includes(`"${CONFIRM_MODAL_LABELS.confirm}"`),
+      "modal.js: the OK button's fallback is not ConfirmModal's labels.confirm default",
+    );
+    check(
+      (await readTextFile("components/pricing/pricing.css")).includes(`content: "${PRICING_LABELS.yearlySuffix}"`),
+      "pricing.css: the yearly suffix's fallback is not PricingTable's labels.yearlySuffix default",
+    );
+    const tour = await readTextFile("components/tour/tour.js");
+    const transfer = await readTextFile("components/transfer/transfer.js");
+    for (const attr of ["data-next-label", "data-done-label", "data-template"]) {
+      check(tour.includes(attr), `tour.js no longer reads ${attr}, where Tour's labels travel`);
+    }
+    for (const attr of ["data-empty-text", "data-no-match-text"]) {
+      check(transfer.includes(attr), `transfer.js no longer reads ${attr}, where Transfer's labels travel`);
+    }
+  }
+
+  // withLabels: a new default, and a call-site label still wins.
+  {
+    const base = { page: 1, totalPages: 3, buildHref: (p: number) => `?p=${p}` };
+    const Paging = withLabels(Pagination, { next: "Weiter", previous: "Zurück" });
+    const translated = out(Paging(base));
+    check(
+      translated.includes('aria-label="Weiter"') && translated.includes('aria-label="Zurück"') &&
+        !translated.includes("Next page") && translated.includes('aria-label="Pagination"'),
+      `withLabels(Pagination) does not replace the defaults it was given, and only those (${translated})`,
+    );
+    const local = out(Paging({ ...base, labels: { next: "Suivant" } }));
+    check(
+      local.includes('aria-label="Suivant"') && !local.includes("Weiter") && local.includes('aria-label="Zurück"'),
+      "withLabels(Pagination): a label passed at the call site must win, the rest staying translated",
+    );
+    const Errors = createErrorTemplates({ labels: { notFound: "Nicht gefunden" } });
+    check(
+      out(Errors["4xx"].render({ status: 404 }, view) as Html).includes("<h1>Nicht gefunden</h1>") &&
+        out(ErrorTemplate.render({ status: 404 }, view) as Html).includes("<h1>Not found</h1>"),
+      "createErrorTemplates({ labels }) does not translate the page, or changed the English one",
+    );
+  }
+
+  // `ariaLabel` is the accessible name everywhere; the older spelling still names, and loses to it.
+  {
+    type Named = { ariaLabel?: string; old?: string };
+    const named: [string, (p: Named) => Html][] = [
+      ["Menubar.label", (p) => Menubar({ id: "m", items: [], ariaLabel: p.ariaLabel, label: p.old })],
+      ["Modal.label", (p) => Modal({ id: "m", body: "1", ariaLabel: p.ariaLabel, label: p.old })],
+      [
+        "Popover.label",
+        (p) => Popover({ id: "p", trigger: html`<button></button>`, ariaLabel: p.ariaLabel, label: p.old }),
+      ],
+      ["Rating.label", (p) => Rating({ id: "r", ariaLabel: p.ariaLabel, label: p.old })],
+      ["ScrollArea.label", (p) => ScrollArea({ content: html`<p></p>`, ariaLabel: p.ariaLabel, label: p.old })],
+      ["ScrollSpy.label", (p) => ScrollSpy({ id: "s", items: [], ariaLabel: p.ariaLabel, label: p.old })],
+      ["ScrollSteps.label", (p) => ScrollSteps({ id: "s", steps: [], ariaLabel: p.ariaLabel, label: p.old })],
+      [
+        "Segmented.legend",
+        (p) => Segmented({ id: "s", name: "s", options: [], ariaLabel: p.ariaLabel, legend: p.old }),
+      ],
+      ["Sheet.label", (p) => Sheet({ id: "s", body: "1", ariaLabel: p.ariaLabel, label: p.old })],
+      ["TimePicker.label", (p) => time.TimePicker({ id: "t", name: "t", ariaLabel: p.ariaLabel, label: p.old })],
+      ["ToggleGroup.label", (p) => ToggleGroup({ id: "t", items: [], ariaLabel: p.ariaLabel, label: p.old })],
+      ["Tour.label", (p) => Tour({ id: "t", steps: [], ariaLabel: p.ariaLabel, label: p.old })],
+      ["Wizard.label", (p) => Wizard({ steps: [], ariaLabel: p.ariaLabel, label: p.old })],
+      [
+        "SiteFooterSocial.label",
+        (p) =>
+          Footer({ columns: [], social: [{ href: "#", icon: html`<i></i>`, ariaLabel: p.ariaLabel, label: p.old }] }),
+      ],
+      [
+        "RailItem.label",
+        (p) =>
+          RailLayout({
+            content: one,
+            items: [{ href: "#", icon: html`<i></i>`, ariaLabel: p.ariaLabel, label: p.old }],
+          }),
+      ],
+    ];
+    for (const [name, render] of named) {
+      check(
+        out(render({ old: "«old»" })).includes('aria-label="«old»'),
+        `${name}: the deprecated prop no longer names the control`,
+      );
+      const both = out(render({ ariaLabel: "«new»", old: "«old»" }));
+      check(
+        both.includes('aria-label="«new»') && !both.includes("«old»"),
+        `${name}: ariaLabel must win over the deprecated prop (${both.slice(0, 200)})`,
+      );
+    }
+    const fresh: [string, Html][] = [
+      ["Otp", Otp({ id: "o", name: "o", label: html`<b>1</b>`, ariaLabel: "«new»" })],
+      ["Pagination", Pagination({ page: 1, totalPages: 1, buildHref: () => "#", ariaLabel: "«new»" })],
+      ["SidebarToggle", side.SidebarToggle({ targetId: "s", ariaLabel: "«new»" })],
+    ];
+    for (const [name, markup] of fresh) {
+      check(out(markup).includes('aria-label="«new»"'), `${name}: ariaLabel does not name the control`);
+    }
+    const select = out(Select({ id: "s", name: "s", options: [], ariaLabel: "«new»" }));
+    check(
+      /<select[^>]*aria-label="«new»"/.test(select) &&
+        /<button[^>]*role="combobox"[^>]*aria-label="«new»"/.test(select),
+      "Select: ariaLabel must name both the visible button and the native select",
+    );
+  }
+
+  // One-off text props from before `labels`: still honoured, and an explicit prop beats `labels`.
+  {
+    const step = [{ label: "1", status: "done" as const }];
+    const option = [{ value: "1", label: "1" }];
+    const older: [string, Html][] = [
+      ["Sidebar.navLabel", side.Sidebar({ id: "s", navLabel: "«prop»", labels: { nav: "«label»" } })],
+      ["Sidebar.closeLabel", side.Sidebar({ id: "s", closeLabel: "«prop»", labels: { close: "«label»" } })],
+      [
+        "Select.searchPlaceholder",
+        Select({ id: "s", options: [], searchPlaceholder: "«prop»", labels: { searchPlaceholder: "«label»" } }),
+      ],
+      ["Select.searchLabel", Select({ id: "s", options: [], searchLabel: "«prop»", labels: { search: "«label»" } })],
+      ["Select.emptyText", Select({ id: "s", options: [], emptyText: "«prop»", labels: { empty: "«label»" } })],
+      [
+        "SplitPane.label",
+        SplitPane({
+          id: "s",
+          start: html`<p></p>`,
+          end: html`<p></p>`,
+          label: "«prop»",
+          labels: { separator: "«label»" },
+        }),
+      ],
+      ["Tour.progress", Tour({ id: "t", steps: [], progress: "«prop»", labels: { progress: "«label»" } })],
+      [
+        "Transfer.searchPlaceholder",
+        Transfer({
+          id: "t",
+          name: "t",
+          options: option,
+          searchPlaceholder: "«prop»",
+          labels: { searchPlaceholder: "«label»" },
+        }),
+      ],
+      [
+        "Transfer.emptyText",
+        Transfer({ id: "t", name: "t", options: option, emptyText: "«prop»", labels: { empty: "«label»" } }),
+      ],
+      [
+        "Transfer.noMatchText",
+        Transfer({ id: "t", name: "t", options: option, noMatchText: "«prop»", labels: { noMatch: "«label»" } }),
+      ],
+      [
+        "Transfer.sourceTitle",
+        Transfer({ id: "t", name: "t", options: option, sourceTitle: "«prop»", labels: { sourceTitle: "«label»" } }),
+      ],
+      [
+        "Transfer.targetTitle",
+        Transfer({ id: "t", name: "t", options: option, targetTitle: "«prop»", labels: { targetTitle: "«label»" } }),
+      ],
+      ["Wizard.doneLabel", Wizard({ steps: step, doneLabel: "«prop»", labels: { done: "«label»" } })],
+      ["ConfirmModal.title", ConfirmModal({ title: "«prop»", labels: { title: "«label»" } })],
+      ["ConfirmModal.confirmLabel", ConfirmModal({ confirmLabel: "«prop»", labels: { confirm: "«label»" } })],
+      ["ConfirmModal.cancelLabel", ConfirmModal({ cancelLabel: "«prop»", labels: { cancel: "«label»" } })],
+    ];
+    for (const [name, markup] of older) {
+      const text = out(markup);
+      check(text.includes("«prop»") && !text.includes("«label»"), `${name}: the prop is dropped, or loses to labels`);
+    }
+    check(
+      out(Select({ id: "s", options: [], labels: { empty: "«label»" } })).includes('data-combobox-empty="«label»"'),
+      "Select: labels.empty does not reach combobox.js (data-combobox-empty)",
+    );
+    check(
+      !out(Select({ id: "s", options: [] })).includes("data-combobox-empty"),
+      "Select: data-combobox-empty is written without an override",
+    );
+    const confirm = out(ConfirmModal({ confirmLabel: "«prop»" }));
+    check(
+      confirm.includes('data-confirm-default="«prop»"') && confirm.includes('data-label-confirm="«prop»"'),
+      "ConfirmModal: confirmLabel must still reach modal.js",
+    );
+  }
+
+  // `labels` shapes that predate the contract.
+  {
+    const stars = out(Rating({ id: "r", label: "1", max: 2, labels: ["«one»", "«two»"] }));
+    check(
+      stars.includes('title="«one»"') && stars.includes('title="«two»"') && !stars.includes("of 2 stars"),
+      "Rating: labels as an array of star names stopped working",
+    );
+    const named = out(Rating({ id: "r", max: 2, labels: { stars: ["«one»"] } }));
+    check(
+      named.includes('title="«one»"') && named.includes('title="2 of 2 stars"') &&
+        named.includes('aria-label="Rating"'),
+      "Rating: labels.stars names a star and the rest keep the pattern",
+    );
+    const steps = out(NumberInput({ id: "n", name: "n", labels: { increment: "«up»" } }));
+    check(
+      steps.includes('aria-label="«up»"') && steps.includes('aria-label="Decrease"'),
+      "NumberInput: a partial labels object must keep the other default",
+    );
+    const tour = out(Tour({ id: "t", steps: [], labels: { done: "«done»" } }));
+    check(
+      tour.includes('data-done-label="«done»"') && tour.includes('data-next-label="Next"'),
+      "Tour: a partial labels object must keep the other defaults",
+    );
+    const Stated = withLabels(toggles.Switch, { on: "«on»", off: "«off»" });
+    const sw = out(Stated({ label: "1" }));
+    check(
+      sw.includes("«on»") && sw.includes("«off»"),
+      "Switch: labels { on, off } stopped rendering through withLabels",
+    );
+    const grid = out(TestimonialGrid({ items: [{ quote: "1", name: "2", rating: 3 }], labels: { rating: "«stars»" } }));
+    check(grid.includes('aria-label="«stars»"'), "TestimonialGrid: labels do not reach its items");
+    const timed = out(
+      time.TimePicker({ id: "t", name: "t", messages: { required: "«msg»" }, labels: { required: "«label»" } }),
+    );
+    check(
+      timed.includes('data-msg-required="«msg»"') && timed.includes('data-label-required="«label»"') &&
+        !/data-msg-(incomplete|min|max)=/.test(timed),
+      "TimePicker: messages must still travel as data-msg-*, beside the labels' data-label-*",
+    );
+  }
 }
 
 console.log(`\n${issues.length} issue(s) in the template and bundle rules.`);

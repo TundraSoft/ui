@@ -46,7 +46,8 @@ the form's submit, not clicks on the radios (which it would cancel).
 | `value` | `string` |  |  |
 | `size` | `"sm" | "md"` |  |  |
 | `block` | `boolean` |  |  |
-| `legend` | `string` |  |  |
+| `ariaLabel` | `string` |  | The group's accessible name when no visible label names it. |
+| `legend` | `string` |  | Older name of `ariaLabel`: still honoured, and `ariaLabel` wins when both are set. **Deprecated.** Use `ariaLabel`. |
 | `inputAttrs` | `Attrs` |  | Extra attributes on every radio, e.g. `data-table-filter` for filter.js or `data-view-target` for view-switch.js. |
 | `attrs` | `Attrs` |  |  |
 

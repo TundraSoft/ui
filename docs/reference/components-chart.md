@@ -34,8 +34,8 @@ Chart(props: ChartProps): Html
 An ApexCharts chart. Renders an empty `.chart` box carrying the
 options as JSON; chart.js draws it, follows the page's light/dark
 mode, and re-inits after a rAPId swap. Each legend toggle is named by
-its series ("Mobile — visible. Press Enter or Space to toggle."). See
-`APEXCHARTS` for loading the engine.
+its series ("Mobile — visible. Press Enter or Space to toggle.", worded
+by `text`). See `APEXCHARTS` for loading the engine.
 
 ## Types
 
@@ -125,6 +125,18 @@ The object form of a {@link ChartFormat}.
 | `prefix` | `string` |  | Text before the formatted number. |
 | `suffix` | `string` |  | Text after the formatted number (`" sh"`, `"¢"`). |
 
+### `ChartText`
+
+The words a `Chart` prints of its own. (The prop is `text`, because a
+chart's `labels` are its data labels.) ApexCharts' own wording — the
+toolbar, "No data" — is the engine's: set it through `options`
+(`chart.locales`, `noData`).
+
+| Prop | Type | Required | Description |
+| --- | --- | --- | --- |
+| `legendVisible` | `string` | yes | Accessible name of a legend toggle whose series is shown; `{name}` is the series. @default "{name} — visible. Press Enter or Space to toggle." |
+| `legendHidden` | `string` | yes | Accessible name of a legend toggle whose series is hidden. @default "{name} — hidden. Press Enter or Space to toggle." |
+
 ### `ChartProps`
 
 | Prop | Type | Required | Description |
@@ -143,12 +155,14 @@ The object form of a {@link ChartFormat}.
 | `format` | `ChartFormat` |  | How values read: the value axis (the y axis; the x axis of horizontal bars), the tooltip and the data labels; for a circular chart, the tooltip and a donut's centre value. Without it the value axis still uses `"number"`. See {@link ChartFormat}. |
 | `xFormat` | `ChartFormat` |  | How a numeric x axis reads (scatter, bubble, histogram) — its labels and the tooltip's x. |
 | `options` | `Readonly` |  | Anything else, verbatim ApexCharts options (apexcharts.com/docs/ options) — deep-merged over what the props above produce, so a key here always wins. Colours, fonts and light/dark mode come from the library's tokens (chart.css maps `--apx-*` to them) and should not normally be set. JSON only: a function (an ApexCharts `formatter`, an event handler) cannot reach the page and is dropped, with a warning — use `format` / `xFormat` for numbers. |
+| `text` | `Partial` |  | Built-in text, any subset replaced (see {@link ChartText}) — what other components call `labels`. |
 | `attrs` | `Attrs` |  |  |
 
 ## Constants
 
 - `APEXCHARTS`: `{ version: string; src: string; integrity: string }` — The one charting engine this library supports: ApexCharts, pinned. It is NOT bundled (§8: a small, stable set of file paths) — a page adds it with `ChartScript()` (static HTML) or `createCoreTemplate({ scripts: [APEXCHARTS] })` (a rAPId app), and chart.js (this component's behaviour script) renders every `[data-chart]` it finds once `window.ApexCharts` exists — a silent no-op on a page that never loaded the library. Bump the version here and nowhere else; the integrity hash is the sha384 of the file at that exact URL (`openssl dgst -sha384 -binary \| base64`).
 - `chartTypes`: `typeOperator`
+- `CHART_TEXT`: `ChartText` — English defaults of {@link ChartText}.
 
 ## Usage
 
@@ -171,7 +185,7 @@ html`
 
 ```html
 <script src="https://cdn.jsdelivr.net/npm/apexcharts@7.4.0/dist/apexcharts.min.js" integrity="sha384-fnhrfzODrKsQTTXTYoDIc5f/SIP1KuiO4hz6PmkcIBHYVaAj8QpSOtByqodkU2iO" crossorigin="anonymous" defer></script>
-<div class="chart" data-chart="{&quot;chart&quot;:{&quot;type&quot;:&quot;area&quot;,&quot;height&quot;:240,&quot;stacked&quot;:false,&quot;toolbar&quot;:{&quot;show&quot;:false},&quot;sparkline&quot;:{&quot;enabled&quot;:false}},&quot;series&quot;:[{&quot;name&quot;:&quot;Revenue&quot;,&quot;data&quot;:[12,19,14,22,28]}],&quot;xaxis&quot;:{&quot;categories&quot;:[&quot;May&quot;,&quot;Jun&quot;,&quot;Jul&quot;,&quot;Aug&quot;,&quot;Sep&quot;]}}" data-chart-type="area" id="revenue">
+<div class="chart" data-chart="{&quot;chart&quot;:{&quot;type&quot;:&quot;area&quot;,&quot;height&quot;:240,&quot;stacked&quot;:false,&quot;toolbar&quot;:{&quot;show&quot;:false},&quot;sparkline&quot;:{&quot;enabled&quot;:false}},&quot;series&quot;:[{&quot;name&quot;:&quot;Revenue&quot;,&quot;data&quot;:[12,19,14,22,28]}],&quot;xaxis&quot;:{&quot;categories&quot;:[&quot;May&quot;,&quot;Jun&quot;,&quot;Jul&quot;,&quot;Aug&quot;,&quot;Sep&quot;]}}" data-chart-type="area" id="revenue" data-label-legend-visible="{name} — visible. Press Enter or Space to toggle." data-label-legend-hidden="{name} — hidden. Press Enter or Space to toggle.">
   <svg width="0" height="255" …>…</svg>
 </div>
 ```
@@ -191,7 +205,7 @@ Chart({
 ```
 
 ```html
-<div class="chart" data-chart="{&quot;chart&quot;:{&quot;type&quot;:&quot;line&quot;,&quot;height&quot;:240,&quot;stacked&quot;:false,&quot;toolbar&quot;:{&quot;show&quot;:false},&quot;sparkline&quot;:{&quot;enabled&quot;:false}},&quot;series&quot;:[{&quot;name&quot;:&quot;Equity&quot;,&quot;data&quot;:[12000,12450.5,12210,12890]}],&quot;xaxis&quot;:{&quot;categories&quot;:[&quot;Q1&quot;,&quot;Q2&quot;,&quot;Q3&quot;,&quot;Q4&quot;]}}" data-chart-type="line" id="equity" data-chart-format="{&quot;value&quot;:&quot;currency:USD&quot;}">
+<div class="chart" data-chart="{&quot;chart&quot;:{&quot;type&quot;:&quot;line&quot;,&quot;height&quot;:240,&quot;stacked&quot;:false,&quot;toolbar&quot;:{&quot;show&quot;:false},&quot;sparkline&quot;:{&quot;enabled&quot;:false}},&quot;series&quot;:[{&quot;name&quot;:&quot;Equity&quot;,&quot;data&quot;:[12000,12450.5,12210,12890]}],&quot;xaxis&quot;:{&quot;categories&quot;:[&quot;Q1&quot;,&quot;Q2&quot;,&quot;Q3&quot;,&quot;Q4&quot;]}}" data-chart-type="line" id="equity" data-chart-format="{&quot;value&quot;:&quot;currency:USD&quot;}" data-label-legend-visible="{name} — visible. Press Enter or Space to toggle." data-label-legend-hidden="{name} — hidden. Press Enter or Space to toggle.">
   <svg width="0" height="255" …>…</svg>
 </div>
 ```
@@ -211,7 +225,7 @@ Chart({
 ```
 
 ```html
-<div class="chart" data-chart="{&quot;chart&quot;:{&quot;type&quot;:&quot;bar&quot;,&quot;height&quot;:240,&quot;stacked&quot;:false,&quot;toolbar&quot;:{&quot;show&quot;:false},&quot;sparkline&quot;:{&quot;enabled&quot;:false}},&quot;series&quot;:[{&quot;name&quot;:&quot;Flags&quot;,&quot;data&quot;:[0,1,0,1]}],&quot;xaxis&quot;:{&quot;categories&quot;:[&quot;20 Nov&quot;,&quot;21 Nov&quot;,&quot;22 Nov&quot;,&quot;23 Nov&quot;]}}" data-chart-type="bar" id="flags" data-chart-format="{&quot;value&quot;:&quot;integer&quot;}">
+<div class="chart" data-chart="{&quot;chart&quot;:{&quot;type&quot;:&quot;bar&quot;,&quot;height&quot;:240,&quot;stacked&quot;:false,&quot;toolbar&quot;:{&quot;show&quot;:false},&quot;sparkline&quot;:{&quot;enabled&quot;:false}},&quot;series&quot;:[{&quot;name&quot;:&quot;Flags&quot;,&quot;data&quot;:[0,1,0,1]}],&quot;xaxis&quot;:{&quot;categories&quot;:[&quot;20 Nov&quot;,&quot;21 Nov&quot;,&quot;22 Nov&quot;,&quot;23 Nov&quot;]}}" data-chart-type="bar" id="flags" data-chart-format="{&quot;value&quot;:&quot;integer&quot;}" data-label-legend-visible="{name} — visible. Press Enter or Space to toggle." data-label-legend-hidden="{name} — hidden. Press Enter or Space to toggle.">
   <svg width="0" height="255" …>…</svg>
 </div>
 ```
@@ -226,6 +240,6 @@ Classes defined by `components/chart/chart.css` — structural, token-driven; ov
 
 `components/chart/chart.js` ships in `ui.js` (delegated on `document`, re-initialised after a rAPId swap).
 
-Attributes it reads or writes: `data-chart`, `data-chart-format`, `data-chart-initialized`, `data-theme`, `data-theme-default`.
+Attributes it reads or writes: `data-chart`, `data-chart-format`, `data-chart-initialized`, `data-label-legend-hidden`, `data-label-legend-visible`, `data-theme`, `data-theme-default`.
 
 Events: `data:collapsed`, `rapid:swapped`.

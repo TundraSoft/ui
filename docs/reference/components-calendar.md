@@ -50,8 +50,23 @@ Which day begins the week.
 | `end` | `string` |  | ISO day of a multi-day event's last day; it fills every day in between. |
 | `title` | `string` | yes |  |
 | `href` | `string` |  | The chip links here. |
-| `tone` | `CalendarTone` |  |  |
+| `tone` | `CalendarTone` |  | Default: "neutral". |
 | `time` | `string` |  | Shown before the title (`"09:30"`). |
+
+### `CalendarLabels`
+
+The words a `Calendar` prints of its own.
+
+| Prop | Type | Required | Description |
+| --- | --- | --- | --- |
+| `today` | `string` | yes | The chip beside today's number. @default "Today" |
+| `more` | `string` | yes | The button that unfolds a day's hidden events; `{n}` is how many. @default "+{n} more" |
+| `prev` | `string` | yes | Accessible name of the previous-month link. @default "Previous month" |
+| `next` | `string` | yes | Accessible name of the next-month link. @default "Next month" |
+| `months` | `typeOperator` | yes | The twelve month names, January first. @default "January" … "December" |
+| `weekdays` | `typeOperator` | yes | The seven column headings, Monday first (`weekStart` reorders them). @default "Mon" … "Sun" |
+| `title` | `string` | yes | The heading: `{month}` is a name from `months`, `{year}` the year. @default "{month} {year}" |
+| `day` | `string` | yes | Accessible name of a day number: `{day}`, `{month}` (a name from `months`), `{year}`. @default "{day} {month} {year}" |
 
 ### `CalendarProps`
 
@@ -62,13 +77,17 @@ Which day begins the week.
 | `month` | `number` | yes | 0-based, like `Date`. |
 | `events` | `CalendarEvent[]` | yes |  |
 | `today` | `string` |  | ISO day that gets the today ring. Omit and no day is marked — the server knows the date, not this template. |
-| `weekStart` | `CalendarWeekStart` |  |  |
+| `weekStart` | `CalendarWeekStart` |  | Default: "monday". |
 | `buildHref` | `(year: number, month: number) => string` |  | Prev/next month links — `(year, month) => url`; implement with `withQuery()` so other params survive. |
 | `target` | `string` |  | Make the month links rAPId swaps of this selector (`#<id>`, outer, pushed to history) instead of full navigations. |
 | `buildDayHref` | `(iso: string) => string` |  | A day number becomes a link here (`(iso) => url`) — a day view, a "new event on" form. |
 | `maxEvents` | `number` |  | Chips shown per day before the rest fold into "+N more". @default 3 |
-| `labels` | `{ today?: string; more?: string; prev?: string; next?: string }` |  | Wording; `{n}` in `more` stands for the number. |
+| `labels` | `Partial` |  | Built-in text, any subset replaced (see {@link CalendarLabels}); `{n}` in `more` stands for the number. |
 | `attrs` | `Attrs` |  | Extra attributes on the root; a `class` merges. |
+
+## Constants
+
+- `CALENDAR_LABELS`: `CalendarLabels` — English defaults of {@link CalendarLabels}.
 
 ## Usage
 

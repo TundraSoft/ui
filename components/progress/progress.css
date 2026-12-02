@@ -1,26 +1,413 @@
-.progress {
+/*
+ * Progress and Meter are the native <progress> and <meter>, restyled.
+ * Each engine draws them from its own pseudo-elements, and a selector
+ * list holding a pseudo-element the browser does not know is dropped
+ * whole, so every engine's rule stands alone: never merge them.
+ *
+ * The track is the element's own background (Firefox has no track
+ * pseudo-element; WebKit's is made transparent over it) and the fill is
+ * the engine's value pseudo-element, coloured from --progress-color.
+ */
+.progress,
+.meter,
+.progress-ring {
+  /* The fill (a tone below changes it) and the track it runs on. The
+     track is a border colour, not a surface: on the page's own ground a
+     surface colour is no track at all, and an empty or indeterminate bar
+     would have nothing to show. */
+  --progress-color: var(--color-primary);
+  --progress-track: var(--color-border);
+}
+
+.progress,
+.meter {
+  --progress-height: var(--space-2);
   appearance: none;
   display: block;
   width: 100%;
-  height: 0.5rem;
+  height: var(--progress-height);
   border: none;
   border-radius: var(--radius-full);
+  background: var(--progress-track);
+}
+
+.progress {
+  /* One crossing of the track by an indeterminate bar, and the same under
+     reduced motion (styles/reset.css reads the second). */
+  --progress-travel: calc(var(--duration-slow) * 5);
+  --progress-reduced-pace: calc(var(--progress-travel) * 2.5);
   overflow: hidden;
-  background: var(--color-surface-alt);
+}
+
+.progress--sm,
+.meter--sm {
+  --progress-height: var(--space-1);
+}
+
+.progress--lg,
+.meter--lg {
+  --progress-height: var(--space-3);
+}
+
+.progress--neutral,
+.progress-ring--neutral {
+  --progress-color: var(--color-secondary);
+}
+
+.progress--success,
+.progress-ring--success {
+  --progress-color: var(--color-success);
+}
+
+.progress--warning,
+.progress-ring--warning {
+  --progress-color: var(--color-warning);
+}
+
+.progress--danger,
+.progress-ring--danger {
+  --progress-color: var(--color-danger);
+}
+
+.progress--info,
+.progress-ring--info {
+  --progress-color: var(--color-info);
+}
+
+.progress--accent,
+.progress-ring--accent {
+  --progress-color: var(--color-accent);
 }
 
 .progress::-webkit-progress-bar {
-  background: var(--color-surface-alt);
+  background: transparent;
 }
 
 .progress::-webkit-progress-value {
-  background: var(--color-primary);
   border-radius: var(--radius-full);
+  background-color: var(--progress-color);
+  transition: width var(--transition-slow);
 }
 
 .progress::-moz-progress-bar {
-  background: var(--color-primary);
   border-radius: var(--radius-full);
+  background-color: var(--progress-color);
+}
+
+/* Stripes: a lighter band of the fill's own colour where the browser can
+   mix one, the track's colour where it cannot. */
+.progress--striped {
+  --progress-stripe: var(--progress-track);
+  --progress-stripes: repeating-linear-gradient(
+    135deg,
+    var(--progress-color) 0 var(--space-2),
+    var(--progress-stripe) var(--space-2) var(--space-4)
+  );
+}
+
+@supports (color: color-mix(in srgb, red, blue)) {
+  .progress--striped {
+    --progress-stripe: color-mix(in srgb, var(--progress-color) 70%, var(--color-surface));
+  }
+}
+
+.progress--striped::-webkit-progress-value {
+  background-image: var(--progress-stripes);
+}
+
+.progress--striped::-moz-progress-bar {
+  background-image: var(--progress-stripes);
+}
+
+/*
+ * Indeterminate (no value attribute): a piece of the fill crosses the
+ * track for as long as the work runs. It is the element's own background
+ * that moves, not a pseudo-element, so every engine animates it; the
+ * value pseudo-elements stand aside (Firefox draws its one full width).
+ * styles/reset.css keeps it moving, slowly, under reduced motion.
+ */
+.progress:indeterminate {
+  background-image: linear-gradient(var(--progress-color), var(--progress-color));
+  background-repeat: no-repeat;
+  background-size: 40% 100%;
+  animation: progress-travel var(--progress-travel) var(--ease-in-out) infinite;
+}
+
+.progress:indeterminate::-webkit-progress-value {
+  background-color: transparent;
+}
+
+.progress:indeterminate::-moz-progress-bar {
+  background-color: transparent;
+}
+
+[dir="rtl"] .progress:indeterminate {
+  animation-direction: reverse;
+}
+
+/* A 40% piece from just off one end to just off the other. */
+@keyframes progress-travel {
+  from {
+    background-position: -66.67% 0;
+  }
+
+  to {
+    background-position: 166.67% 0;
+  }
+}
+
+/* reset.css stills every element, but not these pseudo-elements. */
+@media (prefers-reduced-motion: reduce) {
+  .progress::-webkit-progress-value {
+    transition: none;
+  }
+}
+
+/* -------------------------------------------------------------- meter */
+
+/*
+ * The fill's colour is the engine's reading of value against low, high
+ * and optimum: in the good part of the range, next to it, or beyond.
+ */
+/* Chromium lays the gauge out as a three-row grid and draws the bar in
+   the middle half, between two named lines. One row between the same two
+   lines gives it the whole height. (Changing `display` instead moves the
+   bar out of the element's box.) WebKit has no grid here and ignores this. */
+.meter::-webkit-meter-inner-element {
+  grid-template-rows: [line1] 1fr [line2];
+}
+
+.meter::-webkit-meter-bar {
+  border: none;
+  border-radius: var(--radius-full);
+  background: transparent;
+}
+
+.meter::-webkit-meter-optimum-value {
+  border-radius: var(--radius-full);
+  background: var(--color-success);
+}
+
+.meter::-webkit-meter-suboptimum-value {
+  border-radius: var(--radius-full);
+  background: var(--color-warning);
+}
+
+.meter::-webkit-meter-even-less-good-value {
+  border-radius: var(--radius-full);
+  background: var(--color-danger);
+}
+
+.meter::-moz-meter-bar {
+  border-radius: var(--radius-full);
+  background: var(--color-success);
+}
+
+.meter:-moz-meter-sub-optimum::-moz-meter-bar {
+  background: var(--color-warning);
+}
+
+.meter:-moz-meter-sub-sub-optimum::-moz-meter-bar {
+  background: var(--color-danger);
+}
+
+/* ------------------------------------------- label and value beside it */
+
+.progress-field {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  width: 100%;
+}
+
+.progress-field__head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: var(--space-3);
+}
+
+.progress-field__label {
+  font-size: var(--font-size-sm);
+  font-weight: var(--font-weight-medium);
+}
+
+.progress-field__value {
+  margin-inline-start: auto;
+  font-family: var(--font-family-mono);
+  font-size: var(--font-size-sm);
+  font-variant-numeric: tabular-nums;
+  color: var(--color-text-muted);
+}
+
+.progress-field--inline {
+  flex-direction: row;
+  align-items: center;
+  gap: var(--space-3);
+}
+
+.progress-field--inline > .progress,
+.progress-field--inline > .meter {
+  flex: 1 1 0;
+  width: auto;
+  min-width: 0;
+}
+
+.progress-field--inline > .progress-field__value {
+  margin-inline-start: 0;
+}
+
+/* --------------------------------------------------------------- ring */
+
+/*
+ * The arc is an SVG circle whose length is an attribute
+ * (`stroke-dasharray` against `pathLength="100"`); this file only sizes
+ * and colours it. The circle is turned a quarter back so the arc starts
+ * at twelve o'clock.
+ */
+.progress-ring {
+  --progress-ring-size: var(--space-10);
+  /* One turn of an indeterminate ring, and the same under reduced motion. */
+  --progress-ring-turn: calc(var(--duration-slow) * 3);
+  --progress-reduced-pace: calc(var(--progress-ring-turn) * 3);
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+  vertical-align: middle;
+}
+
+.progress-ring--sm {
+  --progress-ring-size: calc(var(--space-8) - var(--space-2));
+}
+
+.progress-ring--lg {
+  --progress-ring-size: var(--space-16);
+}
+
+.progress-ring__dial {
+  display: inline-grid;
+  flex: none;
+  place-items: center;
+  width: var(--progress-ring-size);
+  height: var(--progress-ring-size);
+}
+
+.progress-ring__svg {
+  grid-area: 1 / 1;
+  width: 100%;
+  height: 100%;
+  transform: rotate(-90deg);
+}
+
+.progress-ring__track {
+  stroke: var(--progress-track);
+}
+
+.progress-ring__arc {
+  stroke: var(--progress-color);
+  transition: stroke-dasharray var(--transition-slow);
+}
+
+.progress-ring__value {
+  grid-area: 1 / 1;
+  font-size: var(--font-size-sm);
+  font-weight: var(--font-weight-medium);
+  font-variant-numeric: tabular-nums;
+  line-height: var(--line-height-tight);
+}
+
+.progress-ring--sm .progress-ring__value {
+  font-size: var(--font-size-2xs);
+}
+
+.progress-ring--lg .progress-ring__value {
+  font-size: var(--font-size-xl);
+}
+
+.progress-ring__label {
+  font-size: var(--font-size-sm);
+  font-weight: var(--font-weight-medium);
+}
+
+.progress-ring--indeterminate .progress-ring__svg {
+  animation: progress-ring-turn var(--progress-ring-turn) linear infinite;
+}
+
+@keyframes progress-ring-turn {
+  from {
+    transform: rotate(-90deg);
+  }
+
+  to {
+    transform: rotate(270deg);
+  }
+}
+
+/*
+ * Forced colours drop author backgrounds and gradients: the fill would
+ * vanish into the track. Draw the track's edge, and the fill in the
+ * system's highlight colour. A tone, or a meter's good/bad colour, has no
+ * counterpart there: put what it means in the label or the value text.
+ */
+@media (forced-colors: active) {
+  .progress,
+  .meter {
+    border: var(--border-width) solid CanvasText;
+    background: Canvas;
+  }
+
+  .progress::-webkit-progress-value {
+    background-color: Highlight;
+  }
+
+  .progress::-moz-progress-bar {
+    background-color: Highlight;
+  }
+
+  .progress--striped::-webkit-progress-value {
+    background-image: none;
+  }
+
+  .progress--striped::-moz-progress-bar {
+    background-image: none;
+  }
+
+  .progress:indeterminate {
+    forced-color-adjust: none;
+    background-image: linear-gradient(Highlight, Highlight);
+  }
+
+  .meter::-webkit-meter-optimum-value {
+    background: Highlight;
+  }
+
+  .meter::-webkit-meter-suboptimum-value {
+    background: Highlight;
+  }
+
+  .meter::-webkit-meter-even-less-good-value {
+    background: Highlight;
+  }
+
+  .meter::-moz-meter-bar {
+    background: Highlight;
+  }
+
+  .meter:-moz-meter-sub-optimum::-moz-meter-bar {
+    background: Highlight;
+  }
+
+  .meter:-moz-meter-sub-sub-optimum::-moz-meter-bar {
+    background: Highlight;
+  }
+
+  .progress-ring__track {
+    stroke: GrayText;
+  }
+
+  .progress-ring__arc {
+    stroke: Highlight;
+  }
 }
 
 .spinner {

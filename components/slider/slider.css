@@ -10,6 +10,13 @@
  * control instead.
  */
 .slider {
+  --slider-control-height: calc(var(--space-4) + var(--space-1));
+  --slider-track-height: calc(var(--space-1) + var(--border-width));
+  --slider-thumb-size: calc(var(--space-4) + var(--border-width));
+  --slider-tick-size: calc(var(--border-width) * 3);
+  /* A range slider's native thumbs: invisible, and the part a finger or
+     pointer lands on, so larger than the painted thumb above each. */
+  --slider-hit-size: var(--space-5);
   display: flex;
   flex-direction: column;
   gap: var(--space-2);
@@ -24,9 +31,14 @@
 
 .js .slider__track,
 .js .slider__fill,
-.js .slider__ticks,
 .js .slider__thumb {
   display: block;
+}
+
+/* The ticks are a flex row: `block` here would leave the notches (inline
+   boxes, no size) drawing nothing. */
+.js .slider__ticks {
+  display: flex;
 }
 
 .js .slider__input {
@@ -73,7 +85,7 @@
 
 .slider__control {
   position: relative;
-  height: 20px;
+  height: var(--slider-control-height);
   display: flex;
   align-items: center;
 }
@@ -90,7 +102,7 @@
 .slider__track {
   position: absolute;
   inset-inline: 0;
-  height: 5px;
+  height: var(--slider-track-height);
   border-radius: var(--radius-full);
   background: var(--color-border-subtle);
   pointer-events: none;
@@ -100,7 +112,7 @@
   position: absolute;
   inset-inline-start: 0;
   width: var(--slider-pct, 0%);
-  height: 5px;
+  height: var(--slider-track-height);
   border-radius: var(--radius-full);
   background: var(--color-primary);
   pointer-events: none;
@@ -109,12 +121,12 @@
 .slider__thumb {
   position: absolute;
   inset-inline-start: var(--slider-pct, 0%);
-  margin-inline-start: -8.5px;
-  width: 17px;
-  height: 17px;
+  margin-inline-start: calc(var(--slider-thumb-size) / -2);
+  width: var(--slider-thumb-size);
+  height: var(--slider-thumb-size);
   border-radius: var(--radius-full);
   background: var(--color-surface);
-  border: 1.5px solid var(--color-primary);
+  border: calc(var(--border-width) * 1.5) solid var(--color-primary);
   box-shadow: var(--shadow-sm);
   pointer-events: none;
 }
@@ -132,11 +144,168 @@
   color: var(--color-text-subtle);
 }
 
-/* Two-handle range: two inputs, two thumbs, one span between them. */
+/* Stepped: ticks are decorative, the notches read against the fill. */
+.slider--stepped .slider__fill {
+  background: var(--color-accent);
+}
+
+.slider--stepped .slider__thumb {
+  background: var(--color-accent);
+  border-color: var(--color-accent);
+}
+
+/* Ticks are evenly spaced by flex, not positioned per-tick, so the
+   template never has to emit an inline offset. The row is wider than the
+   track by one notch, so the first and the last sit centred on its ends,
+   where a thumb's centre stops. */
+.slider__ticks {
+  position: absolute;
+  inset-inline: calc(var(--slider-tick-size) / -2);
+  justify-content: space-between;
+  align-items: center;
+  pointer-events: none;
+}
+
+.slider__tick {
+  width: var(--slider-tick-size);
+  height: var(--slider-tick-size);
+  border-radius: var(--radius-full);
+  background: var(--color-surface);
+}
+
+/* The track's own ends mark the first and the last step. */
+.slider__tick:first-child,
+.slider__tick:last-child {
+  visibility: hidden;
+}
+
+.slider__scale-item--active {
+  color: var(--color-accent);
+  font-weight: var(--font-weight-medium);
+}
+
+/* Disabled: the fill and the thumb go quiet, so the state does not rest
+   on the cursor alone. */
+.slider__input:disabled ~ .slider__fill {
+  background: var(--color-border-strong);
+}
+
+.slider__input:disabled ~ .slider__thumb {
+  background: var(--color-disabled);
+  border-color: var(--color-border-strong);
+  box-shadow: none;
+}
+
+/*
+ * Range: two real range inputs, one track. Without the script they are
+ * two labelled rows, and the readout (which only the script can keep
+ * current) is not shown.
+ */
+.slider--range .slider__control {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  gap: var(--space-2) var(--space-3);
+  height: auto;
+}
+
+.slider--range .slider__input {
+  position: static;
+  height: auto;
+}
+
+.slider__thumb-label {
+  font-size: var(--font-size-sm);
+  color: var(--color-text-muted);
+}
+
+html:not(.js) .slider--range .slider__value,
+html:not(.js) .slider--range.slider--value-only .slider__head {
+  display: none;
+}
+
+html:not(.js) .slider--range .slider__scale-item--active {
+  color: inherit;
+  font-weight: inherit;
+}
+
+/*
+ * With the script the two inputs lie over the track, invisible. They are
+ * wider than it by one native thumb, so a thumb's centre runs the track
+ * from end to end like the painted thumb above it, and only the native
+ * thumbs take the pointer: each input covers the other, and whichever
+ * thumb is pressed is the one that moves. slider.js paints --slider-from
+ * and --slider-to, holds the two apart, and answers a press on the track.
+ */
+.js .slider--range .slider__control {
+  display: flex;
+  height: var(--slider-control-height);
+}
+
+.js .slider__thumb-label {
+  display: none;
+}
+
+.js .slider--range .slider__input {
+  position: absolute;
+  inset-block: calc((100% - var(--slider-hit-size)) / 2) auto;
+  inset-inline: calc(var(--slider-hit-size) / -2) auto;
+  width: calc(100% + var(--slider-hit-size));
+  height: var(--slider-hit-size);
+  appearance: none;
+  background: none;
+  pointer-events: none;
+}
+
+/* One rule per engine: a selector list with a pseudo-element the browser
+   does not know is dropped whole. */
+.js .slider--range .slider__input::-webkit-slider-thumb {
+  appearance: none;
+  width: var(--slider-hit-size);
+  height: var(--slider-hit-size);
+  border-radius: var(--radius-full);
+  pointer-events: auto;
+  cursor: pointer;
+}
+
+.js .slider--range .slider__input::-moz-range-thumb {
+  width: var(--slider-hit-size);
+  height: var(--slider-hit-size);
+  border: none;
+  border-radius: var(--radius-full);
+  pointer-events: auto;
+  cursor: pointer;
+}
+
+.js .slider--range .slider__input:disabled::-webkit-slider-thumb {
+  cursor: not-allowed;
+}
+
+.js .slider--range .slider__input:disabled::-moz-range-thumb {
+  cursor: not-allowed;
+}
+
+/* A thumb with nowhere to go (both at the top: the upper one; both at the
+   bottom: the lower one) lets the press through to the thumb under it,
+   which is the one that can still move. */
+.js .slider--range[data-slider-pinned="to"] .slider__input--to::-webkit-slider-thumb {
+  pointer-events: none;
+}
+
+.js .slider--range[data-slider-pinned="to"] .slider__input--to::-moz-range-thumb {
+  pointer-events: none;
+}
+
+.js .slider--range[data-slider-pinned="from"] .slider__input--from::-webkit-slider-thumb {
+  pointer-events: none;
+}
+
+.js .slider--range[data-slider-pinned="from"] .slider__input--from::-moz-range-thumb {
+  pointer-events: none;
+}
+
 .slider--range .slider__fill {
   inset-inline-start: var(--slider-from, 0%);
   width: calc(var(--slider-to, 100%) - var(--slider-from, 0%));
-  border-radius: 0;
 }
 
 .slider__thumb--from {
@@ -147,35 +316,39 @@
   inset-inline-start: var(--slider-to, 100%);
 }
 
-/* Stepped: ticks are decorative, the notches read against the fill. */
-.slider--stepped .slider__fill {
-  background: var(--color-accent, var(--color-primary));
+/* The ring goes on the thumb whose input has focus, not on both. */
+.slider__input--from:focus-visible ~ .slider__thumb--to,
+.slider__input--to:focus-visible ~ .slider__thumb--from {
+  outline: none;
 }
 
-.slider--stepped .slider__thumb {
-  background: var(--color-accent, var(--color-primary));
-  border-color: var(--color-accent, var(--color-primary));
-}
+/* Forced colours drop author backgrounds: paint the track, the fill and
+   the thumb in system colours so the value is still there to see. */
+@media (forced-colors: active) {
+  .slider__track {
+    background: ButtonText;
+  }
 
-/* Ticks are evenly spaced by flex, not positioned per-tick, so the
-   template never has to emit an inline offset. */
-.slider__ticks {
-  position: absolute;
-  inset-inline: 0;
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-  pointer-events: none;
-}
+  .slider__fill,
+  .slider--stepped .slider__fill {
+    background: Highlight;
+  }
 
-.slider__tick {
-  width: 3px;
-  height: 3px;
-  border-radius: var(--radius-full);
-  background: var(--color-surface);
-}
+  .slider__thumb,
+  .slider--stepped .slider__thumb {
+    background: ButtonFace;
+    border-color: ButtonText;
+  }
 
-.slider__scale-item--active {
-  color: var(--color-accent, var(--color-primary));
-  font-weight: var(--font-weight-medium);
+  .slider__tick {
+    background: Canvas;
+  }
+
+  .slider__input:disabled ~ .slider__fill {
+    background: GrayText;
+  }
+
+  .slider__input:disabled ~ .slider__thumb {
+    border-color: GrayText;
+  }
 }

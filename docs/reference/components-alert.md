@@ -32,6 +32,14 @@ Builds an Alert straight from rAPId's `RapidFormError` shape (§6).
 - `"danger"`
 - `"info"`
 
+### `AlertLabels`
+
+The words an `Alert` prints of its own.
+
+| Prop | Type | Required | Description |
+| --- | --- | --- | --- |
+| `dismiss` | `string` | yes | Accessible name of the dismiss button. @default "Dismiss" |
+
 ### `AlertProps`
 
 | Prop | Type | Required | Description |
@@ -49,7 +57,12 @@ Builds an Alert straight from rAPId's `RapidFormError` shape (§6).
 | `bodyAttrs` | `Attrs` |  | Attributes on the `.alert__body` element (a class merges) — a layout hook for rich bodies. |
 | `textTag` | `"div" | "p"` |  | The element `body` renders in: `"p"` for prose. @default "div" |
 | `dismissible` | `boolean` |  |  |
+| `labels` | `Partial` |  | Built-in text, any subset replaced (see {@link AlertLabels}). |
 | `attrs` | `Attrs` |  |  |
+
+## Constants
+
+- `ALERT_LABELS`: `AlertLabels` — English defaults of {@link AlertLabels}.
 
 ## Usage
 

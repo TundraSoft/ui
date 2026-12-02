@@ -25,6 +25,14 @@ stay put while the body scrolls.
 
 ## Types
 
+### `SheetLabels`
+
+The text `Sheet` prints of its own.
+
+| Prop | Type | Required | Description |
+| --- | --- | --- | --- |
+| `close` | `string` | yes | Accessible name of the × button in the header. Default "Close". |
+
 ### `SheetSide`
 
 Which edge the panel comes from on a wide screen; below 768px every sheet is a bottom sheet.
@@ -46,15 +54,21 @@ Panel width (height for a bottom sheet): sm 20rem, md 28rem, lg 40rem.
 | Prop | Type | Required | Description |
 | --- | --- | --- | --- |
 | `id` | `string` | yes | Required: a trigger opens it by id (`data-sheet-open="#<id>"`). |
-| `title` | `string | Html` |  | Heading in the sticky header; omit for a bare panel and give `label`. |
+| `title` | `string | Html` |  | Heading in the sticky header; omit for a bare panel and give `ariaLabel`. |
 | `body` | `string | Html` | yes | The scrolling content. |
 | `footer` | `string | Html` |  | Sticky row at the foot — the actions of a form in the sheet. |
 | `side` | `SheetSide` |  | Edge it slides in from. @default "end" |
-| `size` | `SheetSize` |  |  |
-| `label` | `string` |  | Accessible name when there is no visible title. |
+| `size` | `SheetSize` |  | Default: "md". |
+| `ariaLabel` | `string` |  | Accessible name when there is no visible title. |
+| `label` | `string` |  | Older name of `ariaLabel`: still honoured, and `ariaLabel` wins when both are set. **Deprecated.** Use `ariaLabel`. |
+| `labels` | `Partial` |  | Built-in text; see `SheetLabels`. |
 | `open` | `boolean` |  | Open as soon as it is on the page — on load, and when a swap puts it there (sheet.js). Re-render a form's sheet with `open` after a failed submit so its errors are in front of the person. |
 | `closable` | `boolean` |  | Draw no close button in the header (a flow that must finish). |
 | `attrs` | `Attrs` |  |  |
+
+## Constants
+
+- `SHEET_LABELS`: `SheetLabels` — English defaults of `SheetLabels`.
 
 ## Usage
 

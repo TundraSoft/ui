@@ -10,7 +10,9 @@
  *
  * [data-confirm="<question>"] on a link, a button or a submit button asks
  * first, in the page's dialog[data-confirm-dialog] (ConfirmModal) — or
- * the browser's confirm() without one. The click is stopped in the
+ * the browser's confirm() without one. The OK button's text is the
+ * trigger's `data-confirm-label`, else the dialog's `data-label-confirm`
+ * (ConfirmModal's `labels.confirm`). The click is stopped in the
  * capture phase (before the rAPId runtime, busy.js or a form's own
  * script see it) and replayed on Confirm, so the same submitter and the
  * same swap go ahead. A submit in a form[data-validate] that is not
@@ -91,8 +93,8 @@
       const danger = trigger.classList.contains("btn--danger") ||
         trigger.getAttribute("data-confirm-tone") === "danger";
       ok.classList.toggle("btn--danger", danger);
-      ok.textContent = trigger.getAttribute("data-confirm-label") || dialog.getAttribute("data-confirm-default") ||
-        "Confirm";
+      ok.textContent = trigger.getAttribute("data-confirm-label") || dialog.getAttribute("data-label-confirm") ||
+        dialog.getAttribute("data-confirm-default") || "Confirm";
     }
     return new Promise((resolve) => {
       let answer = false;

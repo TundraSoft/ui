@@ -16,9 +16,9 @@ ScrollArea(props: ScrollAreaProps): Html
 
 A scroll container with a styled scrollbar (thin, token colours, on
 every engine) and edge shadows that appear only where there is more to
-scroll — pure CSS (`background-attachment: local`), no script. Give it a
-`label` when its content has no focusable children, so the keyboard can
-reach and scroll it.
+scroll — pure CSS (`background-attachment: local`), no script. Give it an
+`ariaLabel` when its content has no focusable children, so the keyboard
+can reach and scroll it.
 
 ## Types
 
@@ -43,11 +43,12 @@ Height steps: 240 / 400 / 600px (themes retune `--scroll-area-max-height`).
 | Prop | Type | Required | Description |
 | --- | --- | --- | --- |
 | `content` | `Html` | yes |  |
-| `axis` | `ScrollAreaAxis` |  |  |
+| `axis` | `ScrollAreaAxis` |  | Default: "y". |
 | `maxHeight` | `ScrollAreaSize` |  | Caps the height (a vertical or both-axis area); without it the area fills its box. |
 | `shadows` | `boolean` |  | Edge shadows that show there is more to scroll. @default true |
 | `thin` | `boolean` |  | A thinner scrollbar track. |
-| `label` | `string` |  | Names the region (`role="region"` + `aria-label`) and makes it keyboard-scrollable (`tabindex="0"`) — needed when the content holds nothing focusable, or a keyboard user could never scroll it. |
+| `ariaLabel` | `string` |  | Names the region (`role="region"` + `aria-label`) and makes it keyboard-scrollable (`tabindex="0"`) — needed when the content holds nothing focusable, or a keyboard user could never scroll it. |
+| `label` | `string` |  | Older name of `ariaLabel`: still honoured, and `ariaLabel` wins when both are set. **Deprecated.** Use `ariaLabel`. |
 | `attrs` | `Attrs` |  |  |
 
 ## Usage

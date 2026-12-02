@@ -2,6 +2,24 @@ import { type Html, html, raw } from "@tundralibs/rapid/ui";
 import { type Attrs, classAttrs, mergeAttrs, renderAttrs } from "../../shared/attrs.ts";
 import { cx } from "../../shared/classnames.ts";
 import { Icon } from "../../shared/icons.ts";
+import { resolveLabels } from "../../shared/labels.ts";
+
+/** The words a `Dropdown` prints of its own. */
+export type DropdownLabels = {
+  /** Accessible name of the search box. @default "Search items" */
+  search: string;
+  /** Placeholder of the search box. @default "Search…" */
+  searchPlaceholder: string;
+  /** Shown when nothing matches the search. @default "No matches." */
+  empty: string;
+};
+
+/** English defaults of {@link DropdownLabels}. */
+export const DROPDOWN_LABELS: DropdownLabels = {
+  search: "Search items",
+  searchPlaceholder: "Search…",
+  empty: "No matches.",
+};
 
 export type DropdownProps = {
   id: string;
@@ -19,12 +37,23 @@ export type DropdownProps = {
    * no form and is unnamed, so it never submits. @default true
    */
   searchable?: boolean;
-  /** Placeholder of the search box. @default "Search…" */
+  /**
+   * Placeholder of the search box. Deprecated: use `labels.searchPlaceholder`.
+   * @deprecated Use `labels.searchPlaceholder`.
+   */
   searchPlaceholder?: string;
-  /** Accessible name of the search box. @default "Search items" */
+  /**
+   * Accessible name of the search box. Deprecated: use `labels.search`.
+   * @deprecated Use `labels.search`.
+   */
   searchLabel?: string;
-  /** Shown when nothing matches the search. @default "No matches." */
+  /**
+   * Shown when nothing matches the search. Deprecated: use `labels.empty`.
+   * @deprecated Use `labels.empty`.
+   */
   emptyText?: string;
+  /** Built-in text, any subset replaced (see {@link DropdownLabels}). */
+  labels?: Partial<DropdownLabels>;
   /**
    * Extra attributes on the trigger button (an `aria-label` for an icon
    * trigger, a `data-*` hook). The trigger's own `data-toggle`,
@@ -47,6 +76,11 @@ export type DropdownProps = {
  * top); every Dropdown is searchable unless `searchable: false`.
  */
 export function Dropdown(props: DropdownProps): Html {
+  const l = resolveLabels(DROPDOWN_LABELS, props.labels, {
+    search: props.searchLabel,
+    searchPlaceholder: props.searchPlaceholder,
+    empty: props.emptyText,
+  });
   const panelId = `${props.id}-panel`;
   const panelClass = cx(
     "dropdown__panel",
@@ -82,23 +116,22 @@ export function Dropdown(props: DropdownProps): Html {
   const button = html`<button${buttonAttrs}>${trigger}</button>`;
   const empty = props.searchable === false
     ? ""
-    : html`<p class="dropdown__empty" data-dropdown-empty hidden>${props.emptyText ?? "No matches."}</p>`;
-  const body = html`${search(props)}<div class="dropdown__body">${props.content}</div>${empty}`;
+    : html`<p class="dropdown__empty" data-dropdown-empty hidden>${l.empty}</p>`;
+  const body = html`${search(props, l)}<div class="dropdown__body">${props.content}</div>${empty}`;
   const panel = html`<div${panelAttrs} data-toggle-panel${focusFirst} hidden>${body}</div>`;
   return html`<div${classAttrs("dropdown", mergeAttrs(props.attrs, { id: props.id }))}>${button}${panel}</div>`;
 }
 
 // `form` names no form, so the box has no form owner: a Dropdown inside a
 // form never gains a field that blocks implicit submission.
-function search(props: DropdownProps): Html | string {
+function search(props: DropdownProps, l: DropdownLabels): Html | string {
   if (props.searchable === false) return "";
   return html`
     <div
       class="dropdown__search">${Icon("search", {
         size: 14,
       })}<input type="search" class="dropdown__search-input" id="${props.id}-search" form="${props
-        .id}-search-scope" placeholder="${props.searchPlaceholder ?? "Search…"}" aria-label="${props.searchLabel ??
-        "Search items"}" aria-controls="${props
+        .id}-search-scope" placeholder="${l.searchPlaceholder}" aria-label="${l.search}" aria-controls="${props
         .id}-panel" autocomplete="off" spellcheck="false" data-dropdown-search data-validate-skip></div>
   `;
 }

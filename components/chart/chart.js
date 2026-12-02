@@ -139,18 +139,25 @@
    * Enter or Space to toggle." The engine writes its own label on render
    * and on every toggle, and has been seen without the name; the kit
    * rewrites it to this form, and an observer keeps it so after the engine
-   * writes it again. */
+   * writes it again. The wording is the chart's `data-label-legend-visible`
+   * / `data-label-legend-hidden` (Chart({ text })), `{name}` the series;
+   * the English here is for hand-written markup. */
   function nameLegend(el) {
+    const visible = el.getAttribute("data-label-legend-visible") ||
+      "{name} — visible. Press Enter or Space to toggle.";
+    const gone = el.getAttribute("data-label-legend-hidden") || "{name} — hidden. Press Enter or Space to toggle.";
     el.querySelectorAll(".apexcharts-legend-series").forEach((item) => {
       const label = item.getAttribute("aria-label");
       if (label === null) return;
       const rel = Number(item.getAttribute("rel")) - 1;
       const names = el.chart?.w?.seriesData?.seriesNames ?? [];
       const name = (item.querySelector(".apexcharts-legend-text")?.textContent || names[rel] || "").trim();
-      if (!name || label.startsWith(`${name} — `)) return;
+      if (!name) return;
       const hidden = item.getAttribute("aria-pressed") === "true" ||
         item.getAttribute("data:collapsed") === "true";
-      item.setAttribute("aria-label", `${name} — ${hidden ? "hidden" : "visible"}. Press Enter or Space to toggle.`);
+      const text = (hidden ? gone : visible).replace("{name}", () => name);
+      // Already ours (the observer hears its own write): nothing to do.
+      if (label !== text) item.setAttribute("aria-label", text);
     });
   }
 

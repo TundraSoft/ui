@@ -1,7 +1,15 @@
 import { type Html, html } from "@tundralibs/rapid/ui";
 import { type Attrs, classAttrs, mergeAttrs } from "../../shared/attrs.ts";
 import { cx } from "../../shared/classnames.ts";
-import { attr, Counter, messageAttrs, type ValidationMessages } from "../input/input.ts";
+import { resolveLabels } from "../../shared/labels.ts";
+import {
+  attr,
+  Counter,
+  INPUT_LABELS,
+  type InputLabels,
+  messageAttrs,
+  type ValidationMessages,
+} from "../input/input.ts";
 
 export type TextareaProps = {
   id?: string;
@@ -22,6 +30,8 @@ export type TextareaProps = {
   validateAction?: string;
   /** With `maxLength`: a live "12 / 280" counter under the control. Needs an `id` or `name`. */
   counter?: boolean;
+  /** The counter's wording — `{n}` typed, `{max}` allowed — as in `InputLabels`. */
+  labels?: Partial<Pick<InputLabels, "counter">>;
   /** Grow with the content instead of scrolling (`field-sizing: content`, with a script fallback). */
   autosize?: boolean;
   extraClass?: string;
@@ -56,7 +66,8 @@ export function Textarea(props: TextareaProps): Html {
 
   const control = html`<textarea ${classAttrs(className, attrs)}>${props.value ?? ""}</textarea>`;
   if (props.counter && props.maxLength) {
-    return html`${control}${Counter(props.id ?? props.name ?? "", props.maxLength, props.value?.length ?? 0)}`;
+    const pattern = resolveLabels(INPUT_LABELS, props.labels).counter;
+    return html`${control}${Counter(props.id ?? props.name ?? "", props.maxLength, props.value?.length ?? 0, pattern)}`;
   }
   return control;
 }

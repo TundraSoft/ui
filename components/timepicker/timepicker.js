@@ -17,7 +17,8 @@
  *  - every change rewrites the value input and fires `change` on it
  *    (what a wrapper such as the DateTimePicker listens to)
  *  - validity: required / incomplete / min / max, messages from
- *    data-msg-<rule> on the hours segment; the minutes segment carries
+ *    data-msg-<rule> on the hours segment (TimePicker `messages`), else
+ *    its data-label-<rule> (`labels`); the minutes segment carries
  *    data-validate-skip so the one error slot has one owner, and leaving
  *    the whole control (not moving between its parts) is the "blur" the
  *    validator sees
@@ -54,6 +55,14 @@
     hi: toMin(root.getAttribute("data-timepicker-max")),
   });
 
+  /** Each rule's label attribute (TimePicker `labels`) and its English fallback. */
+  const LABELS = {
+    required: ["data-label-required", "Enter a time."],
+    incomplete: ["data-label-incomplete", "Enter hours and minutes."],
+    min: ["data-label-min", "Pick {min} or later."],
+    max: ["data-label-max", "Pick {max} or earlier."],
+  };
+
   /** The complete value in minutes, or undefined. */
   function current(root) {
     const { hour, minute } = parts(root);
@@ -67,14 +76,18 @@
     if (!hour) return;
     const t = current(root);
     const { lo, hi } = bounds(root);
-    const say = (rule, fallback, token, value) =>
-      (hour.getAttribute(`data-msg-${rule}`) || fallback).replace(token, value ?? "");
+    // This field's own wording, else the picker's label, else English
+    // (hand-written markup that carries neither).
+    const say = (rule, token, value) => {
+      const text = hour.getAttribute(`data-msg-${rule}`) || hour.getAttribute(LABELS[rule][0]) || LABELS[rule][1];
+      return token ? text.replace(token, () => value) : text;
+    };
     let text = "";
     if (!hour.value && !minute.value) {
-      if (root.hasAttribute("data-timepicker-required")) text = say("required", "Enter a time.");
-    } else if (t === undefined) text = say("incomplete", "Enter hours and minutes.");
-    else if (lo !== undefined && t < lo) text = say("min", "Pick {min} or later.", "{min}", toTime(lo));
-    else if (hi !== undefined && t > hi) text = say("max", "Pick {max} or earlier.", "{max}", toTime(hi));
+      if (root.hasAttribute("data-timepicker-required")) text = say("required");
+    } else if (t === undefined) text = say("incomplete");
+    else if (lo !== undefined && t < lo) text = say("min", "{min}", toTime(lo));
+    else if (hi !== undefined && t > hi) text = say("max", "{max}", toTime(hi));
     // A wrapper's complaint (the DateTimePicker's "Pick a date.") comes
     // first: it names the half that is missing.
     hour.setCustomValidity(root.getAttribute("data-timepicker-error") || text);

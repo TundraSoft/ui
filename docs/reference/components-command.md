@@ -36,6 +36,22 @@ Command(props: CommandProps): Html
 | `meta` | `string` |  |  |
 | `shortcut` | `string` |  |  |
 
+### `CommandLabels`
+
+The words a `Command` palette prints of its own.
+
+| Prop | Type | Required | Description |
+| --- | --- | --- | --- |
+| `label` | `string` | yes | Accessible name of the floating palette's dialog, when `ariaLabel` gives none. @default "Command palette" |
+| `input` | `string` | yes | Accessible name of the search input. @default "Run a command" |
+| `placeholder` | `string` | yes | Placeholder of the search input. @default "Search commands" |
+| `dismiss` | `string` | yes | The key cap on the dismiss button. @default "esc" |
+| `move` | `string` | yes | Footer hint after the arrows. @default "move" |
+| `run` | `string` | yes | Footer hint after the return sign. @default "run" |
+| `empty` | `string` | yes | Shown when nothing matches. @default "Nothing matches that." |
+| `resultsOne` | `string` | yes | The footer's count for exactly one result; `{n}` is the number. @default "{n} result" |
+| `resultsOther` | `string` | yes | The footer's count otherwise. @default "{n} results" |
+
 ### `CommandProps`
 
 | Prop | Type | Required | Description |
@@ -46,15 +62,21 @@ Command(props: CommandProps): Html
 | `action` | `string` |  | URL that returns a fresh `CommandList(...)` fragment for `?q=<text>`; command.js debounces `input` and swaps it in via `window.rapid.swap()`. Without it the rendered items are filtered client-side. |
 | `open` | `boolean` |  |  |
 | `inline` | `boolean` |  | Renders in normal flow instead of over an overlay. |
-| `placeholder` | `string` |  |  |
-| `emptyText` | `string` |  |  |
-| `label` | `string` |  | Accessible name of the floating palette dialog. |
+| `placeholder` | `string` |  | Placeholder of the search input. Deprecated: use `labels.placeholder`. **Deprecated.** Use `labels.placeholder`. |
+| `emptyText` | `string` |  | Shown when nothing matches. Deprecated: use `labels.empty`. **Deprecated.** Use `labels.empty`. |
+| `ariaLabel` | `string` |  | Accessible name of the floating palette dialog. @default `labels.label`, "Command palette" |
+| `label` | `string` |  | The old name of `ariaLabel`, which wins when both are set. **Deprecated.** Use `ariaLabel`. |
+| `labels` | `Partial` |  | Built-in text, any subset replaced (see {@link CommandLabels}). |
 
 ### `CommandListProps`
 
 ```ts
 type CommandListProps = Pick
 ```
+
+## Constants
+
+- `COMMAND_LABELS`: `CommandLabels` — English defaults of {@link CommandLabels}.
 
 ## Usage
 
@@ -85,7 +107,7 @@ html`
 
 ```html
 <button type="button" class="btn btn--outline btn--sm" data-command-open="#palette">Search</button>
-<div class="command" id="palette" data-command hidden>
+<div class="command" id="palette" data-command data-label-empty="Nothing matches that." data-label-results-one="{n} result" data-label-results-other="{n} results" hidden>
   <div class="command__sheet" role="dialog" aria-modal="true" aria-label="Command palette">
     <div class="command__search">
       <span class="command__search-icon">
@@ -148,4 +170,4 @@ Classes defined by `components/command/command.css` — structural, token-driven
 
 `components/command/command.js` ships in `ui.js` (delegated on `document`, re-initialised after a rAPId swap).
 
-Attributes it reads or writes: `data-active`, `data-command`, `data-command-action`, `data-command-dismiss`, `data-command-open`, `data-command-target`.
+Attributes it reads or writes: `data-active`, `data-command`, `data-command-action`, `data-command-dismiss`, `data-command-open`, `data-command-target`, `data-label-empty`, `data-label-results-one`, `data-label-results-other`.

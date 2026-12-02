@@ -23,6 +23,15 @@ field, `name`, whichever way it was entered.
 
 ## Types
 
+### `OtpLabels`
+
+The text `Otp` prints of its own.
+
+| Prop | Type | Required | Description |
+| --- | --- | --- | --- |
+| `cell` | `string` | yes | Accessible name of each cell; `{n}` and `{total}` are filled. Default "Digit {n} of {total}". |
+| `name` | `string` | yes | The cell group's accessible name when neither `ariaLabel` nor a text `label` gives one. Default "One-time code". |
+
 ### `OtpProps`
 
 | Prop | Type | Required | Description |
@@ -32,6 +41,7 @@ field, `name`, whichever way it was entered.
 | `length` | `number` |  | Number of cells. Default 6. |
 | `value` | `string` |  | Prefilled code (e.g. re-rendered after a failed attempt). |
 | `label` | `string | Html` |  |  |
+| `ariaLabel` | `string` |  | Accessible name of the cell group when there is no visible `label` (or the label is markup). @default the text `label`, else `labels.name` |
 | `hint` | `string | Html` |  |  |
 | `error` | `string` |  | Set from `RapidFormError.fields[name]` (§6). |
 | `mode` | `"numeric" | "alphanumeric"` |  | `numeric` (default) uses the numeric keyboard and accepts digits only. |
@@ -39,7 +49,12 @@ field, `name`, whichever way it was entered.
 | `autofocus` | `boolean` |  |  |
 | `disabled` | `boolean` |  |  |
 | `autoSubmit` | `boolean` |  | Submit the surrounding form as soon as every cell is filled. |
+| `labels` | `Partial` |  | Built-in text; see `OtpLabels`. |
 | `attrs` | `Attrs` |  |  |
+
+## Constants
+
+- `OTP_LABELS`: `OtpLabels` — English defaults of `OtpLabels`.
 
 ## Usage
 

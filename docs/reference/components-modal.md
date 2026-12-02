@@ -32,9 +32,18 @@ same submitter, same swap — Cancel or Escape drops it. The OK button
 turns danger when the trigger is a `btn--danger` (or carries
 `data-confirm-tone="danger"`). Render it once per page (the core
 template does, unless `confirmDialog: false`); without it modal.js
-falls back to the browser's `confirm()`.
+falls back to the browser's `confirm()`, whose only words are the
+trigger's own question and the browser's buttons.
 
 ## Types
+
+### `ModalLabels`
+
+The text `Modal` prints of its own.
+
+| Prop | Type | Required | Description |
+| --- | --- | --- | --- |
+| `close` | `string` | yes | Accessible name of the × button in the header. Default "Close". |
 
 ### `ModalProps`
 
@@ -44,18 +53,38 @@ falls back to the browser's `confirm()`.
 | `title` | `string | Html` |  |  |
 | `body` | `string | Html` | yes |  |
 | `footer` | `string | Html` |  |  |
-| `label` | `string` |  | Accessible name when there is no visible title. |
+| `ariaLabel` | `string` |  | Accessible name when there is no visible title. |
+| `label` | `string` |  | Older name of `ariaLabel`: still honoured, and `ariaLabel` wins when both are set. **Deprecated.** Use `ariaLabel`. |
+| `labels` | `Partial` |  | Built-in text; see `ModalLabels`. |
 | `open` | `boolean` |  | Open as soon as it is on the page — on load, and when a swap puts it there (modal.js). Re-render a form's modal with `open` after a failed submit so its errors are in front of the person, not behind a click. |
 | `attrs` | `Attrs` |  |  |
+
+### `ConfirmModalLabels`
+
+The text `ConfirmModal` prints of its own.
+
+Extends `ModalLabels`.
+
+| Prop | Type | Required | Description |
+| --- | --- | --- | --- |
+| `title` | `string` | yes | The dialog's heading, when `title` is not given. Default "Are you sure?". |
+| `confirm` | `string` | yes | The OK button; a trigger's `data-confirm-label` overrides it for that one question. Also sent to modal.js (`data-label-confirm`), which rewrites the button for every question. Default "Confirm". |
+| `cancel` | `string` | yes | The button that drops the action. Default "Cancel". |
 
 ### `ConfirmModalProps`
 
 | Prop | Type | Required | Description |
 | --- | --- | --- | --- |
-| `id` | `string` |  |  |
-| `title` | `string` |  |  |
-| `confirmLabel` | `string` |  | The OK button; a trigger's `data-confirm-label` overrides it. @default "Confirm" |
-| `cancelLabel` | `string` |  |  |
+| `id` | `string` |  | Default: "confirm-dialog". |
+| `title` | `string` |  | The dialog's heading. @default `labels.title` ("Are you sure?") |
+| `confirmLabel` | `string` |  | Older form of `labels.confirm`: still honoured, and wins over it when both are set. **Deprecated.** Use `labels.confirm`. |
+| `cancelLabel` | `string` |  | Older form of `labels.cancel`: still honoured, and wins over it when both are set. **Deprecated.** Use `labels.cancel`. |
+| `labels` | `Partial` |  | Built-in text; see `ConfirmModalLabels`. |
+
+## Constants
+
+- `MODAL_LABELS`: `ModalLabels` — English defaults of `ModalLabels`.
+- `CONFIRM_MODAL_LABELS`: `ConfirmModalLabels` — English defaults of `ConfirmModalLabels`.
 
 ## Usage
 
@@ -78,7 +107,7 @@ html`
 
 ```html
 <button type="submit" class="btn btn--danger" data-confirm="Delete the project and its 42 links?" data-confirm-label="Delete">Delete project</button>
-<dialog class="modal modal--confirm" data-confirm-dialog="" id="confirm-dialog" aria-labelledby="confirm-dialog-title">
+<dialog class="modal modal--confirm" data-confirm-dialog="" data-label-confirm="Confirm" id="confirm-dialog" aria-labelledby="confirm-dialog-title">
   <div class="modal__header">
     <h2 class="modal__title" id="confirm-dialog-title">Are you sure?</h2>
     <button type="button" class="modal__close" data-modal-close aria-label="Close">
@@ -185,6 +214,6 @@ Classes defined by `components/modal/modal.css` — structural, token-driven; ov
 
 `components/modal/modal.js` ships in `ui.js` (delegated on `document`, re-initialised after a rAPId swap).
 
-Attributes it reads or writes: `data-confirm`, `data-confirm-default`, `data-confirm-dialog`, `data-confirm-label`, `data-confirm-ok`, `data-confirm-text`, `data-confirm-tone`, `data-modal-autoopen`, `data-modal-autoopened`, `data-modal-close`, `data-modal-open`, `data-validate`.
+Attributes it reads or writes: `data-confirm`, `data-confirm-default`, `data-confirm-dialog`, `data-confirm-label`, `data-confirm-ok`, `data-confirm-text`, `data-confirm-tone`, `data-label-confirm`, `data-modal-autoopen`, `data-modal-autoopened`, `data-modal-close`, `data-modal-open`, `data-validate`.
 
 Events: `rapid:swapped`.

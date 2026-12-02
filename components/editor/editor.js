@@ -19,9 +19,19 @@
  *
  * Events: `editor:upload` (`detail: { file, url }`) on the root after a
  * stored image was inserted.
+ *
+ * Wording: everything this script says or inserts is read from the label
+ * attributes on the root (Editor({ labels }) renders them); the English
+ * beside each read is only for hand-written markup that left one out.
+ * `{…}` in a label is a value filled in here.
  */
 (() => {
   const SEL = "[data-editor]";
+  /** A label the template rendered on the root, else the English fallback. */
+  const say = (root, name, fallback) => root?.getAttribute?.(name) || fallback;
+  /** `{key}` placeholders of a label replaced by their values. */
+  const fill = (text, values) =>
+    text.replace(/\{(\w+)\}/g, (all, key) => Object.hasOwn(values, key) ? String(values[key]) : all);
   const isHtml = (root) => root.getAttribute("data-editor-mode") === "html";
   const sourceOf = (root) => root.querySelector("textarea.editor__source");
   const surfaceOf = (root) => root.querySelector("[data-editor-surface]");
@@ -108,10 +118,10 @@
   }
 
   function markdown(root, ta, cmd) {
-    step(root, ta, () => command(ta, cmd));
+    step(root, ta, () => command(root, ta, cmd));
   }
 
-  function command(ta, cmd) {
+  function command(root, ta, cmd) {
     if (WRAP[cmd]) {
       wrapWith(ta, WRAP[cmd]);
     } else if (PREFIX[cmd]) {
@@ -119,8 +129,11 @@
     } else if (cmd === "hr") {
       insertBlock(ta, "---", 3, 3);
     } else if (cmd === "table") {
-      const t = "| Column | Column |\n| --- | --- |\n| Cell | Cell |";
-      insertBlock(ta, t, 2, 8);
+      const column = say(root, "data-label-table-column", "Column");
+      const cell = say(root, "data-label-table-cell", "Cell");
+      const t = `| ${column} | ${column} |\n| --- | --- |\n| ${cell} | ${cell} |`;
+      // The first heading is selected, ready to be typed over.
+      insertBlock(ta, t, 2, 2 + column.length);
     } else if (cmd === "clear") {
       const [ls, le] = lineRange(ta);
       const out = ta.value.slice(ls, le).split("\n")
@@ -238,7 +251,11 @@
       panel.replaceChildren();
       const note = document.createElement("p");
       note.className = "editor__preview-note";
-      note.textContent = "No preview route on this page — showing the Markdown source.";
+      note.textContent = say(
+        root,
+        "data-label-preview-missing",
+        "No preview route on this page — showing the Markdown source.",
+      );
       const pre = document.createElement("pre");
       pre.className = "editor__preview-raw";
       pre.textContent = ta?.value ?? "";
@@ -340,7 +357,7 @@
   const safeUrl = (u) => /^(https?:|mailto:|tel:|\/|\.\/|\.\.\/|#)/i.test(u.trim()) && !/^\s*javascript:/i.test(u);
 
   /** Keep only the markup the toolbar itself could have produced. */
-  function sanitise(html) {
+  function sanitise(html, root) {
     const doc = new DOMParser().parseFromString(html, "text/html");
     const walk = (node) => {
       for (const child of [...node.childNodes]) {
@@ -367,7 +384,7 @@
             (a.name !== "class" || /^(task-list|language-[\w-]+)$/.test(a.value));
           if (!keep) child.removeAttribute(a.name);
         }
-        if (tag === "input") markBox(child);
+        if (tag === "input") markBox(child, root);
         walk(child);
         // A link whose target was refused, or an image without a source, is not worth keeping.
         if ((tag === "a" && !child.hasAttribute("href")) || (tag === "img" && !child.hasAttribute("src"))) {
@@ -423,9 +440,9 @@
 
   /* --- task lists */
   /** A task-list checkbox: clickable inside the editable surface, and named for assistive tech. */
-  function markBox(box) {
+  function markBox(box, root) {
     box.setAttribute("contenteditable", "false");
-    if (!box.hasAttribute("aria-label")) box.setAttribute("aria-label", "Done");
+    if (!box.hasAttribute("aria-label")) box.setAttribute("aria-label", say(root, "data-label-task-done", "Done"));
   }
 
   function taskList(root) {
@@ -445,7 +462,7 @@
       if (li.querySelector(':scope > input[type="checkbox"]')) continue;
       const box = document.createElement("input");
       box.type = "checkbox";
-      markBox(box);
+      markBox(box, root);
       li.prepend(box);
     }
   }
@@ -541,10 +558,20 @@
   }
 
   /* --------------------------------------------------- popover form */
+  /* The form's wording per command: the root attribute that carries it and
+   * the English without one. `lang` has a fixed label in the markup. */
   const LABELS = {
-    link: { url: "URL", text: "Text", ok: "Insert link" },
-    image: { url: "Image URL", text: "Alt text", ok: "Insert image" },
-    codeblock: { lang: "Language", ok: "Insert code block" },
+    link: {
+      url: ["data-label-url", "URL"],
+      text: ["data-label-text", "Text"],
+      ok: ["data-label-insert-link", "Insert link"],
+    },
+    image: {
+      url: ["data-label-image-url", "Image URL"],
+      text: ["data-label-image-alt", "Alt text"],
+      ok: ["data-label-insert-image", "Insert image"],
+    },
+    codeblock: { lang: null, ok: ["data-label-insert-codeblock", "Insert code block"] },
   };
 
   function openDialog(root, cmd, trigger) {
@@ -560,10 +587,10 @@
       const k = w.getAttribute("data-editor-field-wrap");
       w.hidden = !(k in labels);
       const l = w.querySelector("[data-editor-dialog-label]");
-      if (l && labels[k]) l.textContent = labels[k];
+      if (l && labels[k]) l.textContent = say(root, labels[k][0], labels[k][1]);
     });
     const ok = pop.querySelector("[data-editor-dialog-ok]");
-    if (ok) ok.textContent = labels.ok;
+    if (ok) ok.textContent = say(root, labels.ok[0], labels.ok[1]);
 
     const state = { cmd, trigger, range: null, anchor: null };
     if (html) {
@@ -691,20 +718,21 @@
     if (!action || !file || !file.type.startsWith("image/")) return false;
     const html = isHtml(root);
     const ta = sourceOf(root);
-    const name = file.name || "image";
+    const name = file.name || say(root, "data-label-upload-name", "image");
+    const uploading = fill(say(root, "data-label-uploading", "Uploading {name}…"), { name });
     message(root, "");
     let marker;
     if (html) {
       const surface = surfaceOf(root);
       surface?.focus();
       marker = document.createElement("img");
-      marker.alt = `Uploading ${name}…`;
+      marker.alt = uploading;
       marker.setAttribute("data-editor-uploading", "");
       insertHtml(marker.outerHTML);
       marker = surface?.querySelector("img[data-editor-uploading]");
       sync(root);
     } else if (ta) {
-      marker = `![Uploading ${name}…]()`;
+      marker = `![${uploading}]()`;
       step(root, ta, () => replace(ta, ta.selectionStart, ta.selectionEnd, marker, marker.length, marker.length));
     }
     const cfg = document.body?.dataset ?? {};
@@ -737,15 +765,21 @@
       if (url) root.dispatchEvent(new CustomEvent("editor:upload", { bubbles: true, detail: { file, url } }));
     };
     fetch(action, { method: "POST", body, headers, credentials: "same-origin" })
-      .then((r) => r.ok ? r.text() : Promise.reject(new Error(`Upload failed (${r.status})`)))
+      .then((r) => {
+        if (r.ok) return r.text();
+        const refused = say(root, "data-label-upload-failed-status", "Upload failed ({status})");
+        throw new Error(fill(refused, { status: r.status }));
+      })
       .then((text) => {
         const url = text.trim().split("\n")[0];
-        if (!url || !safeUrl(url)) throw new Error("Upload failed: no URL returned");
+        if (!url || !safeUrl(url)) {
+          throw new Error(say(root, "data-label-upload-no-url", "Upload failed: no URL returned"));
+        }
         settle(url);
       })
       .catch((err) => {
         settle("");
-        message(root, err?.message || "Upload failed");
+        message(root, err?.message || say(root, "data-label-upload-failed", "Upload failed"));
       });
     return true;
   }
@@ -766,9 +800,18 @@
     const words = text.trim() ? text.trim().split(/\s+/).length : 0;
     const chars = text.length;
     const max = Number(root.getAttribute("data-editor-max") || 0);
-    slot.textContent = max
-      ? `${words} ${words === 1 ? "word" : "words"} · ${chars} / ${max} characters`
-      : `${words} ${words === 1 ? "word" : "words"} · ${chars} ${chars === 1 ? "character" : "characters"}`;
+    const wordsText = words === 1
+      ? say(root, "data-label-words-one", "{n} word")
+      : say(root, "data-label-words-other", "{n} words");
+    const charsText = max
+      ? say(root, "data-label-characters-max", "{n} / {max} characters")
+      : chars === 1
+      ? say(root, "data-label-characters-one", "{n} character")
+      : say(root, "data-label-characters-other", "{n} characters");
+    slot.textContent = fill(say(root, "data-label-count", "{words} · {characters}"), {
+      words: fill(wordsText, { n: words }),
+      characters: fill(charsText, { n: chars, max }),
+    });
     slot.classList.toggle("editor__count--over", !!max && chars > max);
   }
 
@@ -778,7 +821,12 @@
     const next = on ?? !root.classList.contains("editor--fullscreen");
     root.classList.toggle("editor--fullscreen", next);
     btn?.setAttribute("aria-pressed", String(next));
-    btn?.setAttribute("aria-label", next ? "Leave full screen" : "Full screen");
+    btn?.setAttribute(
+      "aria-label",
+      next
+        ? say(root, "data-label-fullscreen-leave", "Leave full screen")
+        : say(root, "data-label-fullscreen", "Full screen"),
+    );
     if (!next) btn?.focus();
     else (isHtml(root) ? surfaceOf(root) : sourceOf(root))?.focus();
   }
@@ -791,7 +839,7 @@
     const surface = surfaceOf(root);
     if (isHtml(root) && surface && ta) {
       surface.innerHTML = ta.value;
-      surface.querySelectorAll('input[type="checkbox"]').forEach(markBox);
+      surface.querySelectorAll('input[type="checkbox"]').forEach((box) => markBox(box, root));
       surface.setAttribute("contenteditable", ta.disabled ? "false" : "true");
       if (ta.disabled) surface.setAttribute("aria-disabled", "true");
       try {
@@ -1010,7 +1058,7 @@
     ev.preventDefault();
     const html = data.getData("text/html");
     if (rich && html) {
-      insertHtml(sanitise(html));
+      insertHtml(sanitise(html, root));
     } else {
       document.execCommand("insertText", false, data.getData("text/plain"));
     }

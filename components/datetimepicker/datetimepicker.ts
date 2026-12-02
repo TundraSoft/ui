@@ -1,15 +1,42 @@
 import { type Html, html } from "@tundralibs/rapid/ui";
 import { type Attrs, classAttrs, mergeAttrs, renderAttrs } from "../../shared/attrs.ts";
 import { cx } from "../../shared/classnames.ts";
-import { DatePicker } from "../datepicker/datepicker.ts";
-import { TimePicker, type TimePickerMessages } from "../timepicker/timepicker.ts";
+import { labelAttrs, resolveLabels } from "../../shared/labels.ts";
+import { DatePicker, type DatePickerLabels } from "../datepicker/datepicker.ts";
+import { TimePicker, type TimePickerLabels, type TimePickerMessages } from "../timepicker/timepicker.ts";
 
 /** A one-click value: `value` is an ISO instant (`2026-10-01T09:00:00Z`). See `dateTimePresets()`. */
 export type DateTimePreset = { label: string; value: string };
 
 export type DateTimePickerMessages = TimePickerMessages & {
-  /** A time without a date (or `required` and no date). Default "Pick a date." */
+  /**
+   * A time without a date (or `required` and no date). Deprecated: use `labels.dateRequired`.
+   * @deprecated Use `labels.dateRequired`.
+   */
   date?: string;
+};
+
+/** The words a `DateTimePicker` prints of its own (its date and time halves have theirs). */
+export type DateTimePickerLabels = {
+  /** The Clear button's text (`clearable`). @default "Clear" */
+  clear: string;
+  /** Accessible name of the group of preset buttons. @default "Presets" */
+  presets: string;
+  /** The zone chip while the parts are UTC and `zone` names nothing else. @default "UTC" */
+  utc: string;
+  /** Reported for a time without a date, or `required` and no date. @default "Pick a date." */
+  dateRequired: string;
+  /** Reported for a date without a time, when the time picker has no `messages.required` of its own. @default "Enter a time." */
+  timeRequired: string;
+};
+
+/** English defaults of {@link DateTimePickerLabels}. */
+export const DATE_TIME_PICKER_LABELS: DateTimePickerLabels = {
+  clear: "Clear",
+  presets: "Presets",
+  utc: "UTC",
+  dateRequired: "Pick a date.",
+  timeRequired: "Enter a time.",
 };
 
 export type DateTimePickerProps = {
@@ -36,7 +63,7 @@ export type DateTimePickerProps = {
    * and posts the UTC instant. Default: the parts are UTC.
    */
   local?: boolean;
-  /** The zone chip's text. Default `"UTC"` (in `local` mode the script replaces it with the browser's zone). */
+  /** The zone chip's text. Default `labels.utc`, "UTC" (in `local` mode the script replaces it with the browser's zone). */
   zone?: string;
   /** One-click values under the fields (`dateTimePresets(now)` builds the usual three). Shown only with JS. */
   presets?: DateTimePreset[];
@@ -54,8 +81,17 @@ export type DateTimePickerProps = {
    * while there is something to clear.
    */
   clearable?: boolean;
-  /** The Clear button's text. @default "Clear" */
+  /**
+   * The Clear button's text. Deprecated: use `labels.clear`.
+   * @deprecated Use `labels.clear`.
+   */
   clearLabel?: string;
+  /** Built-in text, any subset replaced (see {@link DateTimePickerLabels}). */
+  labels?: Partial<DateTimePickerLabels>;
+  /** The date part's own text (its trigger, the calendar's buttons, month and weekday names): see `DatePickerLabels`. */
+  dateLabels?: Partial<DatePickerLabels>;
+  /** The time part's own text (segment names, the slot list, its validation wording): see `TimePickerLabels`. */
+  timeLabels?: Partial<TimePickerLabels>;
   messages?: DateTimePickerMessages;
   /** Extra attributes for the root (a caller's `class` is merged). */
   attrs?: Attrs;
@@ -92,10 +128,28 @@ export function utcParts(value?: string): { date: string; time: string } | undef
   };
 }
 
+/** The names `dateTimePresets()` gives its three presets. */
+export type DateTimePresetLabels = {
+  /** Tomorrow at `time`; `{time}` is that time. @default "Tomorrow {time}" */
+  tomorrow: string;
+  /** One week from now. @default "In 1 week" */
+  week: string;
+  /** The last minute of this month. @default "End of month" */
+  monthEnd: string;
+};
+
+/** English defaults of {@link DateTimePresetLabels}. */
+export const DATE_TIME_PRESET_LABELS: DateTimePresetLabels = {
+  tomorrow: "Tomorrow {time}",
+  week: "In 1 week",
+  monthEnd: "End of month",
+};
+
 export type DateTimePresetOptions = {
   /** The time "Tomorrow" lands on, UTC `HH:MM` (default `"09:00"`). */
   time?: string;
-  labels?: { tomorrow?: string; week?: string; monthEnd?: string };
+  /** The presets' names, any subset replaced (see {@link DateTimePresetLabels}). */
+  labels?: Partial<DateTimePresetLabels>;
 };
 
 /**
@@ -110,10 +164,11 @@ export function dateTimePresets(now: Date, options: DateTimePresetOptions = {}):
   const tomorrow = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate() + 1, h, m));
   const week = new Date(Math.floor(now.getTime() / 60000) * 60000 + 7 * 86400000);
   const monthEnd = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth() + 1, 0, 23, 59));
+  const l = resolveLabels(DATE_TIME_PRESET_LABELS, options.labels);
   return [
-    { label: options.labels?.tomorrow ?? `Tomorrow ${time}`, value: toUtcIso(tomorrow) },
-    { label: options.labels?.week ?? "In 1 week", value: toUtcIso(week) },
-    { label: options.labels?.monthEnd ?? "End of month", value: toUtcIso(monthEnd) },
+    { label: l.tomorrow.replace("{time}", () => time), value: toUtcIso(tomorrow) },
+    { label: l.week, value: toUtcIso(week) },
+    { label: l.monthEnd, value: toUtcIso(monthEnd) },
   ];
 }
 
@@ -132,6 +187,7 @@ export function DateTimePicker(props: DateTimePickerProps): Html {
   const hi = utcParts(props.max);
   const date = parts?.date;
   const msg = props.messages ?? {};
+  const l = resolveLabels(DATE_TIME_PICKER_LABELS, props.labels, { clear: props.clearLabel, dateRequired: msg.date });
   const presets = (props.presets ?? []).flatMap((p) => {
     const value = normal(p.value);
     return value ? [{ label: p.label, value }] : [];
@@ -147,6 +203,7 @@ export function DateTimePicker(props: DateTimePickerProps): Html {
     "data-datetimepicker-max": normal(props.max),
     "data-datetimepicker-required": props.required ? "" : undefined,
     "data-msg-date": msg.date,
+    ...labelAttrs({ dateRequired: l.dateRequired, timeRequired: l.timeRequired }),
   });
 
   return html`
@@ -163,6 +220,7 @@ export function DateTimePicker(props: DateTimePickerProps): Html {
         today: props.today,
         align: props.align,
         disabled: props.disabled,
+        labels: props.dateLabels,
       })}${TimePicker({
         id: `${props.id}-time`,
         name: `${props.name}-time`,
@@ -173,21 +231,23 @@ export function DateTimePicker(props: DateTimePickerProps): Html {
         required: props.required,
         disabled: props.disabled,
         invalid: props.invalid,
-        zone: props.zone ?? "UTC",
+        zone: props.zone ?? l.utc,
         align: props.align,
         messages: msg,
+        // One wording for "no time": this picker's, unless the time part is given its own.
+        labels: { required: l.timeRequired, ...props.timeLabels },
       })}${props.clearable
         ? html`
           <button type="button" class="btn btn--ghost btn--sm datetimepicker__clear js-only" data-datetime-clear
             ${renderAttrs({
               hidden: parts || props.disabled ? undefined : "",
               disabled: props.disabled ? "" : undefined,
-            })}>${props.clearLabel ?? "Clear"}</button>
+            })}>${l.clear}</button>
         `
         : ""}</div><input type="hidden" name="${props.name}" value="${normal(
           props.value,
         ) ?? ""}" data-datetime-value disabled>${presets.length
-        ? html`<div class="datetimepicker__presets js-only" role="group" aria-label="Presets">${
+        ? html`<div class="datetimepicker__presets js-only" role="group" aria-label="${l.presets}">${
           presets.map((p) =>
             html`
               <button type="button" class="datetimepicker__preset" ${renderAttrs({

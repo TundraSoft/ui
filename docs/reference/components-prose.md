@@ -45,7 +45,7 @@ normally with `html` instead.
 | Prop | Type | Required | Description |
 | --- | --- | --- | --- |
 | `content` | `Html` | yes | Rendered content — a document body, a Markdown preview, help text. |
-| `size` | `ProseSize` |  |  |
+| `size` | `ProseSize` |  | Default: "md". |
 | `measure` | `boolean` |  | Cap the line length at `--layout-measure` (70ch). |
 | `attrs` | `Attrs` |  | Extra attributes on the wrapper; a `class` merges. |
 

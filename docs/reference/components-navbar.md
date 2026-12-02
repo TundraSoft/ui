@@ -14,26 +14,71 @@ Shown on its demo page (`deno task build:demos`, then `demo/components/navbar.ht
 Navbar(props: NavbarProps): Html
 ```
 
+The top bar: brand, links, actions, and a menu the links collapse into
+below 768px. A link with `items` opens a dropdown of links, one with
+`mega` a panel as wide as the bar (navbar.js: click, Escape, focus and
+outside-press handling, optional `hover`); in the phone menu both are
+collapsible sections in flow. A link `active` inside a panel marks its
+parent as the current section.
+
+Without the script the panels cannot be opened, so they are shown in
+flow under their parents (`@media (scripting: none)`), every link
+reachable; give a parent an `href` to its section's index page as well
+for browsers that predate that media feature.
+
 ## Types
 
-### `NavbarLink`
+### `NavbarMegaColumn`
+
+One column of a mega panel: an optional heading over a list of links.
 
 | Prop | Type | Required | Description |
 | --- | --- | --- | --- |
-| `href` | `string` | yes |  |
-| `label` | `string` | yes |  |
-| `active` | `boolean` |  |  |
+| `title` | `string` |  | The heading above the column's links. |
+| `items` | `NavbarLink[]` | yes | The column's links. `description` and `icon` apply; a link's own `items` / `mega` do not (one level). |
+
+### `NavbarLink`
+
+A link of the bar. Plain (`href` + `label`), or a parent that opens a
+panel: `items` for a dropdown of links, `mega` for a wide panel.
+
+| Prop | Type | Required | Description |
+| --- | --- | --- | --- |
+| `href` | `string` |  | Where the link goes. Optional only on a parent (`items` / `mega`): without it the parent is a button that opens the panel; with it the parent stays a link (to the section's index page) and a small disclosure button beside it opens the panel. |
+| `label` | `string` | yes | The link's text. |
+| `active` | `boolean` |  | The page being shown. On a link inside a panel it also marks the panel's parent as the current section. |
+| `description` | `string` |  | Inside a panel: a line of text under the label. |
+| `icon` | `Html` |  | Inside a panel: an icon before the label. |
+| `items` | `NavbarLink[]` |  | A dropdown of links under this one (each takes `description` and `icon`). |
+| `mega` | `Html | NavbarMegaColumn[]` |  | A wide panel spanning the navbar instead of a dropdown: titled columns of links, or markup of your own. Wins over `items`. |
+| `featured` | `Html` |  | Mega panel only: a slot beside the columns (below them under 992px) — a promo card, the latest post. |
+| `attrs` | `Attrs` |  | Extra attributes on the link — or, for a parent without `href`, on its button (`data-action` + `data-target` + `data-push` for a swap). |
+
+### `NavbarLabels`
+
+The built-in text of a `Navbar`.
+
+| Prop | Type | Required | Description |
+| --- | --- | --- | --- |
+| `toggle` | `string` | yes | Accessible name of the phone-menu toggle. |
+| `submenu` | `string` | yes | Accessible name of the disclosure button beside a parent that is also a link; `{label}` is the link's label. |
 
 ### `NavbarProps`
 
 | Prop | Type | Required | Description |
 | --- | --- | --- | --- |
-| `id` | `string` |  |  |
-| `brand` | `string | Html` |  |  |
-| `links` | `NavbarLink[]` |  |  |
+| `id` | `string` |  | The bar's id; the phone menu is `<id>-nav` and a link's panel `<id>-nav-panel-<index>`. Give each navbar on a page its own. Default: "navbar" (for the derived ids only). |
+| `brand` | `string | Html` |  | The site's name or logo, at the start of the bar. |
+| `links` | `NavbarLink[]` |  | The bar's links; below 768px they fold into the menu behind the toggle. |
 | `actions` | `string | Html` |  | Extra content pinned to the end, e.g. a user menu or theme switch. |
 | `menuActions` | `Html` |  | Controls that move into the collapsed phone menu (below 768px), after the links — where `actions` has run out of room. Hidden on wider screens. The usual pairing: the same control in `actions` carries `hide-md`, so each width shows it exactly once. Renders the menu toggle even when there are no `links`. |
-| `attrs` | `Attrs` |  |  |
+| `hover` | `boolean` |  | Panels (`items` / `mega`) also open when a mouse rests on their link and close shortly after it leaves. Never the only way: a click, a tap and the keyboard work the same with or without it. |
+| `labels` | `Partial` |  | Replaces any of the built-in text. |
+| `attrs` | `Attrs` |  | Extra attributes on the `<nav>`; a `class` merges. |
+
+## Constants
+
+- `NAVBAR_LABELS`: `NavbarLabels` — English defaults of {@link NavbarLabels}.
 
 ## Usage
 
@@ -68,8 +113,200 @@ Navbar({
 </nav>
 ```
 
+### Dropdowns and a mega panel
+
+A link with `items` opens a dropdown, one with `mega` a panel as wide as the bar. A parent with an `href` stays a link and gets a small button beside it for the panel. An `active` link inside a panel marks its parent as the current section.
+
+```ts
+Navbar({
+  id: "site",
+  brand: "Acme",
+  links: [
+    {
+      label: "Product",
+      mega: [
+        {
+          title: "Build",
+          items: [
+            { href: "/links", label: "Short links", description: "Branded, editable, expiring." },
+            { href: "/qr", label: "QR codes", description: "A code for every link." },
+          ],
+        },
+        {
+          title: "Measure",
+          items: [{ href: "/analytics", label: "Analytics", icon: Icon("trendUp", { size: 16 }) }],
+        },
+      ],
+      featured: html`
+        <p class="text-semibold">New: link pages</p>
+      `,
+    },
+    {
+      href: "/docs",
+      label: "Docs",
+      items: [{ href: "/docs/start", label: "Getting started" }, {
+        href: "/docs/api",
+        label: "API reference",
+        active: true,
+      }],
+    },
+    { href: "/pricing", label: "Pricing" },
+  ],
+})
+```
+
+```html
+<nav class="navbar" id="site" data-navbar="">
+  <div class="navbar__brand">Acme</div>
+  <button type="button" class="navbar__toggle js-only" data-toggle="#site-nav" aria-expanded="false" aria-controls="site-nav" aria-label="Toggle navigation">&#9776;</button>
+  <div class="navbar__nav" id="site-nav">
+    <div class="navbar__item navbar__item--mega" data-navbar-item>
+      <button type="button" class="navbar__link navbar__link--parent" aria-expanded="false" aria-controls="site-nav-panel-0" data-navbar-trigger="">
+        <span class="navbar__link-label">Product</span>
+        <span class="navbar__chevron">
+          <svg width="14" height="14" width="2" …>…</svg>
+        </span>
+      </button>
+      <div class="navbar__panel navbar__panel--mega" id="site-nav-panel-0" data-navbar-panel data-noscript-open hidden>
+        <div class="navbar__mega">
+          <div class="navbar__mega-columns">
+            <div class="navbar__mega-column">
+              <p class="navbar__mega-title" id="site-nav-panel-0-col-0">Build</p>
+              <ul class="navbar__sublist" aria-labelledby="site-nav-panel-0-col-0">
+                <li class="navbar__subitem">
+                  <a class="navbar__sublink" href="/links">
+                    <span class="navbar__sublink-text">
+                      <span class="navbar__sublink-label">Short links</span>
+                      <span class="navbar__sublink-description">Branded, editable, expiring.</span>
+                    </span>
+                  </a>
+                </li>
+                <li class="navbar__subitem">
+                  <a class="navbar__sublink" href="/qr">
+                    <span class="navbar__sublink-text">
+                      <span class="navbar__sublink-label">QR codes</span>
+                      <span class="navbar__sublink-description">A code for every link.</span>
+                    </span>
+                  </a>
+                </li>
+              </ul>
+            </div>
+            <div class="navbar__mega-column">
+              <p class="navbar__mega-title" id="site-nav-panel-0-col-1">Measure</p>
+              <ul class="navbar__sublist" aria-labelledby="site-nav-panel-0-col-1">
+                <li class="navbar__subitem">
+                  <a class="navbar__sublink" href="/analytics">
+                    <span class="navbar__sublink-icon">
+                      <svg width="16" height="16" width="2" …>…</svg>
+                    </span>
+                    <span class="navbar__sublink-text">
+                      <span class="navbar__sublink-label">Analytics</span>
+                    </span>
+                  </a>
+                </li>
+              </ul>
+            </div>
+          </div>
+          <div class="navbar__mega-featured">
+            <p class="text-semibold">New: link pages</p>
+          </div>
+        </div>
+      </div>
+    </div>
+    <div class="navbar__item" data-navbar-item>
+      <a class="navbar__link navbar__link--active" href="/docs">Docs</a>
+      <button type="button" class="navbar__disclosure js-only" aria-expanded="false" aria-controls="site-nav-panel-1" data-navbar-trigger="" aria-label="Docs submenu">
+        <span class="navbar__chevron">
+          <svg width="14" height="14" width="2" …>…</svg>
+        </span>
+      </button>
+      <div class="navbar__panel" id="site-nav-panel-1" data-navbar-panel data-noscript-open hidden>
+        <ul class="navbar__sublist">
+          <li class="navbar__subitem">
+            <a class="navbar__sublink" href="/docs/start">
+              <span class="navbar__sublink-text">
+                <span class="navbar__sublink-label">Getting started</span>
+              </span>
+            </a>
+          </li>
+          <li class="navbar__subitem">
+            <a class="navbar__sublink navbar__sublink--active" href="/docs/api" aria-current="page">
+              <span class="navbar__sublink-text">
+                <span class="navbar__sublink-label">API reference</span>
+              </span>
+            </a>
+          </li>
+        </ul>
+      </div>
+    </div>
+    <a class="navbar__link" href="/pricing">Pricing</a>
+  </div>
+  <div class="navbar__spacer"></div>
+</nav>
+```
+
+### Panels that also open on hover
+
+`hover` adds a resting mouse to the ways in; a click, a tap and the keyboard work the same with or without it.
+
+```ts
+Navbar({
+  id: "top",
+  brand: "Acme",
+  hover: true,
+  links: [{
+    label: "Company",
+    items: [{ href: "/about", label: "About" }, { href: "/careers", label: "Careers" }],
+  }],
+})
+```
+
+```html
+<nav class="navbar" id="top" data-navbar="" data-navbar-hover="">
+  <div class="navbar__brand">Acme</div>
+  <button type="button" class="navbar__toggle js-only" data-toggle="#top-nav" aria-expanded="false" aria-controls="top-nav" aria-label="Toggle navigation">&#9776;</button>
+  <div class="navbar__nav" id="top-nav">
+    <div class="navbar__item" data-navbar-item>
+      <button type="button" class="navbar__link navbar__link--parent" aria-expanded="false" aria-controls="top-nav-panel-0" data-navbar-trigger="">
+        <span class="navbar__link-label">Company</span>
+        <span class="navbar__chevron">
+          <svg width="14" height="14" width="2" …>…</svg>
+        </span>
+      </button>
+      <div class="navbar__panel" id="top-nav-panel-0" data-navbar-panel data-noscript-open hidden>
+        <ul class="navbar__sublist">
+          <li class="navbar__subitem">
+            <a class="navbar__sublink" href="/about">
+              <span class="navbar__sublink-text">
+                <span class="navbar__sublink-label">About</span>
+              </span>
+            </a>
+          </li>
+          <li class="navbar__subitem">
+            <a class="navbar__sublink" href="/careers">
+              <span class="navbar__sublink-text">
+                <span class="navbar__sublink-label">Careers</span>
+              </span>
+            </a>
+          </li>
+        </ul>
+      </div>
+    </div>
+  </div>
+  <div class="navbar__spacer"></div>
+</nav>
+```
+
 ## CSS hooks
 
 Classes defined by `components/navbar/navbar.css` — structural, token-driven; override from an unlayered stylesheet (see [Theming](../UI-Theming.md)):
 
-`.js`, `.navbar`, `.navbar__actions`, `.navbar__brand`, `.navbar__link`, `.navbar__link--active`, `.navbar__menu-actions`, `.navbar__nav`, `.navbar__spacer`, `.navbar__toggle`, `.navbar__toggle--sidebar`
+`.is-closing`, `.js`, `.js-only`, `.navbar`, `.navbar__actions`, `.navbar__brand`, `.navbar__chevron`, `.navbar__disclosure`, `.navbar__item`, `.navbar__item--mega`, `.navbar__link`, `.navbar__link--active`, `.navbar__link--parent`, `.navbar__mega`, `.navbar__mega-body`, `.navbar__mega-column`, `.navbar__mega-columns`, `.navbar__mega-featured`, `.navbar__mega-title`, `.navbar__menu-actions`, `.navbar__nav`, `.navbar__panel`, `.navbar__panel--mega`, `.navbar__spacer`, `.navbar__sublink`, `.navbar__sublink--active`, `.navbar__sublink-description`, `.navbar__sublink-icon`, `.navbar__sublink-label`, `.navbar__sublink-text`, `.navbar__sublist`, `.navbar__toggle`, `.navbar__toggle--sidebar`
+
+## Behaviour
+
+`components/navbar/navbar.js` ships in `ui.js` (delegated on `document`, re-initialised after a rAPId swap).
+
+Attributes it reads or writes: `data-navbar-hover`, `data-navbar-item`, `data-navbar-panel`, `data-navbar-trigger`.
+
+Events: `navbar:close`, `navbar:open`.

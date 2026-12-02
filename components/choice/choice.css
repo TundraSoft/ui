@@ -1,4 +1,6 @@
 .choice {
+  --choice-size: 1.125rem;
+
   display: inline-flex;
   align-items: center;
   gap: var(--space-2);
@@ -6,8 +8,8 @@
 }
 
 .choice__input {
-  width: 1.125rem;
-  height: 1.125rem;
+  width: var(--choice-size);
+  height: var(--choice-size);
   accent-color: var(--color-primary);
   cursor: pointer;
 }
@@ -29,6 +31,79 @@
 .choice__label {
   font-size: var(--font-size-base);
   color: var(--color-text);
+}
+
+/* With a hint or an error: the text sits under the label, in the label's
+   column. form.js puts a client-side message in the same place (it looks
+   for `.form-field__error` beside the input), so both read alike. */
+.choice--described {
+  display: inline-grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  align-items: start;
+  column-gap: var(--space-2);
+  row-gap: var(--space-1);
+}
+
+.choice--described > .choice__input {
+  /* Centred on the label's first line. */
+  margin-block-start: calc((var(--font-size-base) * var(--line-height-base) - var(--choice-size)) / 2);
+}
+
+.choice--described > :not(.choice__input) {
+  grid-column: 2;
+}
+
+.choice__hint {
+  font-size: var(--font-size-xs);
+  color: var(--color-text-muted);
+}
+
+.choice__error {
+  font-size: var(--font-size-xs);
+  color: var(--color-danger);
+}
+
+.choice__input--invalid,
+.choice__input[aria-invalid="true"] {
+  outline: var(--border-width) solid var(--color-danger);
+  outline-offset: var(--border-width);
+}
+
+.choice__input--invalid:focus-visible,
+.choice__input[aria-invalid="true"]:focus-visible {
+  outline: var(--ring-width) solid var(--ring-color);
+  outline-offset: var(--ring-offset);
+}
+
+/* Indeterminate ("some, not all"): a dash on the checked ground. The state
+   is a DOM property with no attribute; choice.js sets it from
+   [data-indeterminate], so a page without the script shows the box as the
+   server rendered it. */
+.choice__input[type="checkbox"]:indeterminate {
+  appearance: none;
+  border: none;
+  border-radius: var(--radius-sm);
+  background:
+    linear-gradient(var(--color-primary-contrast), var(--color-primary-contrast)) center /
+    calc(100% - 2 * var(--space-1)) var(--border-width-thick) no-repeat,
+    var(--color-primary);
+}
+
+.choice__input[type="checkbox"]:indeterminate:disabled {
+  opacity: 0.5;
+}
+
+@media (forced-colors: active) {
+  /* The system draws its own mixed state; a background would be dropped. */
+  .choice__input[type="checkbox"]:indeterminate {
+    appearance: auto;
+    background: none;
+  }
+
+  .choice__input--invalid,
+  .choice__input[aria-invalid="true"] {
+    outline-color: Mark;
+  }
 }
 
 .choice-group {

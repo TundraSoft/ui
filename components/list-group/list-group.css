@@ -76,7 +76,7 @@ button.list-group__item:focus-visible {
 /* Active: a sunken ground and an inset accent bar on the start edge. */
 .list-group__item--active {
   background: var(--color-surface-sunken);
-  box-shadow: inset var(--border-width-thick) 0 0 var(--color-accent, var(--color-primary));
+  box-shadow: inset var(--border-width-thick) 0 0 var(--color-accent);
   font-weight: var(--font-weight-medium);
 }
 
@@ -102,7 +102,7 @@ button.list-group__item--disabled:hover {
 }
 
 .list-group__item--active .list-group__icon {
-  color: var(--color-accent, var(--color-primary));
+  color: var(--color-accent);
 }
 
 .list-group__body {

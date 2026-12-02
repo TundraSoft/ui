@@ -21,7 +21,7 @@ import { CardFields } from "../../components/card-fields/card-fields.ts";
 import { Chart, ChartScript } from "../../components/chart/chart.ts";
 import { Checkbox, ChoiceGroup, Radio } from "../../components/choice/choice.ts";
 import { Accordion, Collapsible } from "../../components/collapsible/collapsible.ts";
-import { Combobox, ComboboxList } from "../../components/combobox/combobox.ts";
+import { Combobox, ComboboxList, TagInput } from "../../components/combobox/combobox.ts";
 import { ConsentBanner } from "../../components/consent/consent.ts";
 import { Command, CommandList } from "../../components/command/command.ts";
 import { DataTable, RowActions } from "../../components/data-table/data-table.ts";
@@ -42,7 +42,7 @@ import { Otp } from "../../components/otp/otp.ts";
 import { PageHeader } from "../../components/page-header/page-header.ts";
 import { Pagination } from "../../components/pagination/pagination.ts";
 import { Popover, PopoverTrigger } from "../../components/popover/popover.ts";
-import { Progress, Spinner } from "../../components/progress/progress.ts";
+import { Meter, Progress, ProgressRing, Spinner } from "../../components/progress/progress.ts";
 import { Segmented } from "../../components/segmented/segmented.ts";
 import { Select } from "../../components/select/select.ts";
 import { Sidebar, SidebarToggle } from "../../components/sidebar/sidebar.ts";
@@ -72,6 +72,7 @@ import { usage as bannerUsage } from "./usage/banner.ts";
 import { usage as descriptionListUsage } from "./usage/description-list.ts";
 import { usage as calendarUsage } from "./usage/calendar.ts";
 import { usage as numberInputUsage } from "./usage/number-input.ts";
+import { usage as monthpickerUsage } from "./usage/monthpicker.ts";
 import { usage as proseUsage } from "./usage/prose.ts";
 import { usage as treeUsage } from "./usage/tree.ts";
 import { usage as carouselUsage } from "./usage/carousel.ts";
@@ -101,6 +102,20 @@ import { usage as tourUsage } from "./usage/tour.ts";
 import { usage as fabUsage } from "./usage/fab.ts";
 import { usage as codeUsage } from "./usage/code.ts";
 import { usage as diffUsage } from "./usage/diff.ts";
+import { usage as repeaterUsage } from "./usage/repeater.ts";
+import { usage as fileInputUsage } from "./usage/file-input.ts";
+import { usage as choiceCardUsage } from "./usage/choice-card.ts";
+import { usage as sortableUsage } from "./usage/sortable.ts";
+import { usage as inlineEditUsage } from "./usage/inline-edit.ts";
+import { usage as sectionUsage } from "./usage/section.ts";
+import { usage as compareTableUsage } from "./usage/compare-table.ts";
+import { usage as logoCloudUsage } from "./usage/logo-cloud.ts";
+import { usage as chatUsage } from "./usage/chat.ts";
+import { usage as liveStatusUsage } from "./usage/live-status.ts";
+import { usage as liveFeedUsage } from "./usage/live-feed.ts";
+import { usage as presenceUsage } from "./usage/presence.ts";
+import { usage as loadingBarUsage } from "./usage/loading-bar.ts";
+import { usage as loadMoreUsage } from "./usage/load-more.ts";
 
 export type UsageExample = {
   title: string;
@@ -120,6 +135,7 @@ const splitUsage: Record<string, UsageExample[]>[] = [
   descriptionListUsage,
   calendarUsage,
   numberInputUsage,
+  monthpickerUsage,
   proseUsage,
   treeUsage,
   carouselUsage,
@@ -149,12 +165,26 @@ const splitUsage: Record<string, UsageExample[]>[] = [
   fabUsage,
   codeUsage,
   diffUsage,
+  repeaterUsage,
+  fileInputUsage,
+  choiceCardUsage,
+  sortableUsage,
+  inlineEditUsage,
+  sectionUsage,
+  compareTableUsage,
+  logoCloudUsage,
+  chatUsage,
+  liveStatusUsage,
+  liveFeedUsage,
+  presenceUsage,
+  loadingBarUsage,
+  loadMoreUsage,
 ];
 
-type Invoice = { id: string; client: string; total: string };
+type Invoice = { id: string; client: string; status: string; total: string };
 const invoices: Invoice[] = [
-  { id: "INV-2048", client: "Northwind Traders", total: "$12,400.00" },
-  { id: "INV-2047", client: "Contoso Ltd", total: "$3,120.00" },
+  { id: "INV-2048", client: "Northwind Traders", status: "Paid", total: "$12,400.00" },
+  { id: "INV-2047", client: "Contoso Ltd", status: "Open", total: "$3,120.00" },
 ];
 
 const ownUsage: Record<string, UsageExample[]> = {
@@ -316,6 +346,34 @@ const ownUsage: Record<string, UsageExample[]> = {
           ],
         }),
     },
+    {
+      title: "A hint, and the error a failed submit brings back",
+      note:
+        "`hint` and `error` sit under the label and describe the input (`aria-describedby`); they need the `id`. `error` also marks it `aria-invalid`.",
+      render: () =>
+        Checkbox({
+          id: "terms",
+          name: "terms",
+          value: "yes",
+          label: "I accept the terms",
+          hint: "You can read them first.",
+          error: "Accept the terms to continue.",
+          required: true,
+        }),
+    },
+    {
+      title: "Select all",
+      note:
+        "`selectAll` names the boxes this one stands for. choice.js checks or clears them with it and shows it checked, unchecked or indeterminate as they change; without the script it is a plain checkbox, so do not rely on it server-side.",
+      render: () =>
+        ChoiceGroup({
+          items: [
+            Checkbox({ id: "notify-all", label: "All channels", selectAll: "notify" }),
+            Checkbox({ name: "notify", value: "email", label: "Email", checked: true }),
+            Checkbox({ name: "notify", value: "sms", label: "SMS" }),
+          ],
+        }),
+    },
   ],
   "components/collapsible": [
     {
@@ -411,6 +469,64 @@ const ownUsage: Record<string, UsageExample[]> = {
           options: [],
           selected: ["u_8812"],
           selectedOptions: [{ value: "u_8812", label: "Grace Hopper" }],
+        }),
+    },
+    {
+      title: "Pick a client, or type a new one",
+      note:
+        'Text that is no option ends the list with a "Create …" row; taking it makes the text the value and fires `combobox:create`. The form posts `client=<value>`, and `client-new=<text>` as well when it was typed in — `picksFrom(body, "client")` tells the two apart.',
+      render: () =>
+        Combobox({
+          id: "client",
+          name: "client",
+          label: "Client",
+          creatable: true,
+          createLabel: 'Add "{value}" as a new client',
+          required: true,
+          options: [{ value: "c_101", label: "Northwind Traders" }, { value: "c_102", label: "Contoso Ltd" }],
+        }),
+    },
+    {
+      title: "The fragment for text nothing matches",
+      note:
+        "With `action` the route decides whether the text exists: it passes the query as `create` when it does not, and the list ends with the row.",
+      render: () =>
+        ComboboxList({
+          id: "client",
+          query: "Fabrikam",
+          options: [],
+          create: "Fabrikam",
+          createLabel: 'Add "{value}" as a new client',
+        }),
+    },
+    {
+      title: "Free-text tags",
+      note:
+        "Enter, a comma or a pasted list makes tokens. The markup is one text box holding `design, ops` (what a page without the script posts); with the script every token is a hidden `tags` input. `tagsFrom(body)` reads either.",
+      render: () =>
+        TagInput({
+          id: "tags",
+          name: "tags",
+          label: "Tags",
+          value: ["design", "ops"],
+          max: 5,
+          maxLength: 24,
+          pattern: "[a-z0-9-]+",
+          hint: "Lowercase letters, digits and dashes; five at most.",
+        }),
+    },
+    {
+      title: "Tags with suggestions",
+      note:
+        "With `suggestions` the field is a creatable multi Combobox: the list opens as you type, leaves out what is already added and ends with a row that adds the text as typed.",
+      render: () =>
+        TagInput({
+          id: "skills",
+          name: "skills",
+          label: "Skills",
+          value: ["TypeScript"],
+          suggestions: ["TypeScript", "Deno", "PostCSS"],
+          required: true,
         }),
     },
   ],
@@ -592,6 +708,91 @@ const ownUsage: Record<string, UsageExample[]> = {
         }),
     },
     {
+      title: "A detail under each row, fetched when it opens",
+      note:
+        "`rowDetailAction` is the URL of the row's detail fragment: the runtime swaps it in the first time the chevron opens the row. `rowDetail` instead renders the detail with the table. `rowLabel` names the row in the toggle's accessible name.",
+      render: () =>
+        DataTable<Invoice>({
+          id: "invoices",
+          columns: [{ key: "id", label: "Invoice", mono: true }, { key: "client", label: "Client" }, {
+            key: "total",
+            label: "Total",
+            numeric: true,
+          }],
+          rows: invoices,
+          rowKey: (r) => r.id,
+          rowLabel: (r) => `${r.id}, ${r.client}`,
+          rowDetailAction: (r) => `/invoices/${r.id}/lines`,
+        }),
+    },
+    {
+      title: "Filters under the headings and a Columns menu, both the server's",
+      note:
+        "With `filterAction` the filters are fields of one GET form (`<id>-filters`) that swaps the table and pushes the URL; Enter in a text filter and a pick in a select submit it. `filterFields` and `columnToggle.fields` carry the rest of the state. `columnToggle.visible` is what the request sent for the Columns form (a page without the script); with the script a tick hides the column at once and is remembered.",
+      render: () => {
+        // What the route read from the URL: ?q=north&status=Open&sort=id&dir=desc&cols=&cols=client&cols=status
+        const query = { q: "north", status: "Open", sort: "id", dir: "desc", cols: ["", "client", "status"] };
+        return DataTable<Invoice>({
+          id: "invoices",
+          title: "Invoices",
+          sort: { key: "id", dir: "desc" },
+          buildSortHref: (key, dir) => `/invoices?sort=${key}&dir=${dir}&q=${query.q}&status=${query.status}`,
+          filterAction: "/invoices",
+          filterFields: { sort: query.sort, dir: query.dir, cols: query.cols },
+          columnToggle: {
+            action: "/invoices",
+            visible: query.cols,
+            fields: { sort: query.sort, dir: query.dir, q: query.q, status: query.status },
+          },
+          columns: [
+            { key: "id", label: "Invoice", mono: true, sortable: true },
+            {
+              key: "client",
+              label: "Client",
+              sortable: true,
+              filter: { type: "text", name: "q", value: query.q, placeholder: "Any client" },
+            },
+            {
+              key: "status",
+              label: "Status",
+              filter: {
+                type: "select",
+                value: query.status,
+                options: [{ value: "Open" }, { value: "Paid" }, { value: "Overdue" }],
+              },
+            },
+            { key: "total", label: "Total", numeric: true },
+          ],
+          rows: invoices,
+          rowKey: (r) => r.id,
+        });
+      },
+    },
+    {
+      title: "The same filters with no server",
+      note:
+        "Without `filterAction` the table filters its rendered rows in the browser: a text filter matches anywhere in its column, a select value as whole words (`Paid` never keeps `Unpaid`). They combine with each other and with a `[data-table-search]` box in the toolbar.",
+      render: () =>
+        DataTable<Invoice>({
+          id: "invoices",
+          columnToggle: true,
+          columns: [
+            { key: "id", label: "Invoice", mono: true },
+            { key: "client", label: "Client", filter: { type: "text", placeholder: "Any client" } },
+            {
+              key: "status",
+              label: "Status",
+              filter: { type: "select", options: [{ value: "Open" }, { value: "Paid" }] },
+            },
+            { key: "total", label: "Total", numeric: true, hidden: true },
+          ],
+          rows: invoices,
+          rowKey: (r) => r.id,
+          rowDetail: (r) => html`<p>${r.client} owes ${r.total}.</p>`,
+          toolbar: Input({ type: "search", size: "sm", placeholder: "Search", attrs: { "data-table-search": "" } }),
+        }),
+    },
+    {
       title: "Nothing to show",
       render: () =>
         DataTable<Invoice>({
@@ -626,6 +827,13 @@ const ownUsage: Record<string, UsageExample[]> = {
             href: "/reports?preset=q",
           }],
         }),
+    },
+    {
+      title: "A timesheet week",
+      note:
+        '`week` picks a whole ISO week and posts `YYYY-Www` — the week-numbering year, so 1 January 2027 is in `2026-W53`. `weekDates("2026-W49")` gives its Monday and Sunday in the handler; `Input({ type: "week" })` renders this.',
+      render: () =>
+        DatePicker({ id: "timesheet", name: "timesheet", week: true, start: "2026-W49", today: "2026-12-02" }),
     },
   ],
   "components/datetimepicker": [
@@ -1262,6 +1470,62 @@ const ownUsage: Record<string, UsageExample[]> = {
           actions: Button({ label: "Sign in", size: "sm", href: "/signin" }),
         }),
     },
+    {
+      title: "Dropdowns and a mega panel",
+      note:
+        "A link with `items` opens a dropdown, one with `mega` a panel as wide as the bar. A parent with an `href` stays a link and gets a small button beside it for the panel. An `active` link inside a panel marks its parent as the current section.",
+      render: () =>
+        Navbar({
+          id: "site",
+          brand: "Acme",
+          links: [
+            {
+              label: "Product",
+              mega: [
+                {
+                  title: "Build",
+                  items: [
+                    { href: "/links", label: "Short links", description: "Branded, editable, expiring." },
+                    { href: "/qr", label: "QR codes", description: "A code for every link." },
+                  ],
+                },
+                {
+                  title: "Measure",
+                  items: [{ href: "/analytics", label: "Analytics", icon: Icon("trendUp", { size: 16 }) }],
+                },
+              ],
+              featured: html`
+                <p class="text-semibold">New: link pages</p>
+              `,
+            },
+            {
+              href: "/docs",
+              label: "Docs",
+              items: [{ href: "/docs/start", label: "Getting started" }, {
+                href: "/docs/api",
+                label: "API reference",
+                active: true,
+              }],
+            },
+            { href: "/pricing", label: "Pricing" },
+          ],
+        }),
+    },
+    {
+      title: "Panels that also open on hover",
+      note:
+        "`hover` adds a resting mouse to the ways in; a click, a tap and the keyboard work the same with or without it.",
+      render: () =>
+        Navbar({
+          id: "top",
+          brand: "Acme",
+          hover: true,
+          links: [{
+            label: "Company",
+            items: [{ href: "/about", label: "About" }, { href: "/careers", label: "Careers" }],
+          }],
+        }),
+    },
   ],
   "components/otp": [
     {
@@ -1321,7 +1585,49 @@ const ownUsage: Record<string, UsageExample[]> = {
   "components/progress": [
     {
       title: "Storage used",
-      render: () => Progress({ value: 7.2, max: 10, attrs: { "aria-label": "Storage used, 7.2 of 10 GB" } }),
+      render: () => Progress({ value: 7.2, max: 10, ariaLabel: "Storage used, 7.2 of 10 GB" }),
+    },
+    {
+      title: "An import with its label and percentage",
+      note:
+        "A `label` or `showValue` wraps the bar in a `.progress-field`; `tone` colours the fill. The text is rendered here: re-render it (a swap) as the work moves on.",
+      render: () =>
+        Progress({ id: "import", value: 640, max: 1000, label: "Importing rows", showValue: true, tone: "accent" }),
+    },
+    {
+      title: "Work of unknown length",
+      note: "No `value`: the fill travels the track, and keeps moving slowly under reduced motion.",
+      render: () => Progress({ indeterminate: true, label: "Connecting to the registry" }),
+    },
+    {
+      title: "A ring with the value in its centre",
+      note: "`format` writes the centre text and the ring's `aria-valuetext`.",
+      render: () =>
+        ProgressRing({
+          value: 3,
+          max: 5,
+          size: "lg",
+          tone: "success",
+          showValue: true,
+          format: (value, max) => `${value}/${max}`,
+          label: "Setup steps",
+        }),
+    },
+    {
+      title: "Disk used, as a measurement",
+      note:
+        "A `Meter` is a reading within a range, not the progress of a task. With `optimum: 0` low is good: past `high` the fill turns to the danger colour. Colour is for the eye only, so `format` says it in words.",
+      render: () =>
+        Meter({
+          value: 91,
+          max: 100,
+          low: 60,
+          high: 85,
+          optimum: 0,
+          label: "Disk",
+          showValue: true,
+          format: (value, _min, max) => `${value} of ${max} GB, nearly full`,
+        }),
     },
     { title: "Something is loading", render: () => Spinner({ label: "Loading invoices" }) },
   ],
@@ -1501,6 +1807,26 @@ const ownUsage: Record<string, UsageExample[]> = {
           control: Slider({ id: "size", name: "size", showValue: true, min: 0, max: 500, step: 50, value: 150 }),
         }),
     },
+    {
+      title: "A price range",
+      note:
+        "`range: true` renders two native range inputs over one track. They post as `price` and `price_end`, stop `minGap` apart, and `labels` names each thumb.",
+      render: () =>
+        Slider({
+          id: "price",
+          name: "price",
+          label: "Price",
+          range: true,
+          min: 0,
+          max: 500,
+          step: 10,
+          value: 120,
+          valueEnd: 380,
+          minGap: 20,
+          unit: "USD",
+          labels: { from: "Lowest price", to: "Highest price" },
+        }),
+    },
   ],
   "components/stat": [
     {
@@ -1601,6 +1927,55 @@ const ownUsage: Record<string, UsageExample[]> = {
               `,
             },
           ],
+        }),
+    },
+    {
+      title: "A vertical list of pills, one of them unavailable",
+      note:
+        '`orientation: "vertical"` puts the list beside the panels from 768px (Up / Down move between tabs); `variant: "pills"` fills the selected tab instead of underlining it. A `disabled` tab is shown but cannot be chosen.',
+      render: () =>
+        Tabs({
+          id: "account",
+          orientation: "vertical",
+          variant: "pills",
+          ariaLabel: "Account",
+          items: [
+            {
+              id: "profile",
+              label: "Profile",
+              content: html`
+                <p>Name and photo.</p>
+              `,
+            },
+            {
+              id: "security",
+              label: "Security",
+              content: html`
+                <p>Password and two-step sign-in.</p>
+              `,
+            },
+            {
+              id: "sso",
+              label: "Single sign-on",
+              disabled: true,
+              content: html`
+                <p>On the Business plan.</p>
+              `,
+            },
+          ],
+        }),
+    },
+    {
+      title: "A section nav beside the page",
+      note: "`TabLinks` takes the same `orientation` and `variant`.",
+      render: () =>
+        TabLinks({
+          label: "Account",
+          orientation: "vertical",
+          items: [{ label: "Profile", href: "/account", current: true }, {
+            label: "Security",
+            href: "/account/security",
+          }],
         }),
     },
   ],

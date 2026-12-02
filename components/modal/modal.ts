@@ -1,6 +1,16 @@
 import { type Html, html } from "@tundralibs/rapid/ui";
 import { type Attrs, classAttrs, mergeAttrs, renderAttrs } from "../../shared/attrs.ts";
 import { Icon } from "../../shared/icons.ts";
+import { labelAttrs, resolveLabels } from "../../shared/labels.ts";
+
+/** The text `Modal` prints of its own. */
+export type ModalLabels = {
+  /** Accessible name of the × button in the header. Default "Close". */
+  close: string;
+};
+
+/** English defaults of `ModalLabels`. */
+export const MODAL_LABELS: ModalLabels = { close: "Close" };
 
 export type ModalProps = {
   id: string;
@@ -8,7 +18,14 @@ export type ModalProps = {
   body: string | Html;
   footer?: string | Html;
   /** Accessible name when there is no visible title. */
+  ariaLabel?: string;
+  /**
+   * Older name of `ariaLabel`: still honoured, and `ariaLabel` wins when both are set.
+   * @deprecated Use `ariaLabel`.
+   */
   label?: string;
+  /** Built-in text; see `ModalLabels`. */
+  labels?: Partial<ModalLabels>;
   /**
    * Open as soon as it is on the page — on load, and when a swap puts it
    * there (modal.js). Re-render a form's modal with `open` after a failed
@@ -25,11 +42,12 @@ export type ModalProps = {
  * built-in focus-trapping and `::backdrop` for free.
  */
 export function Modal(props: ModalProps): Html {
+  const l = resolveLabels(MODAL_LABELS, props.labels);
   const titleId = `${props.id}-title`;
   return html`<dialog${classAttrs("modal", mergeAttrs(props.attrs, { id: props.id }))}${
     renderAttrs({
       "aria-labelledby": props.title ? titleId : undefined,
-      "aria-label": props.title ? undefined : props.label,
+      "aria-label": props.title ? undefined : props.ariaLabel ?? props.label,
       "data-modal-autoopen": props.open ? "" : undefined,
     })
   }>${
@@ -37,7 +55,7 @@ export function Modal(props: ModalProps): Html {
     html`
       <div
         class="modal__header"><h2 class="modal__title" id="${titleId}">${props
-          .title}</h2><button type="button" class="modal__close" data-modal-close aria-label="Close">${Icon("x", {
+          .title}</h2><button type="button" class="modal__close" data-modal-close aria-label="${l.close}">${Icon("x", {
             size: 16,
           })}</button></div>
     `
@@ -46,15 +64,45 @@ export function Modal(props: ModalProps): Html {
   }</dialog>`;
 }
 
+/** The text `ConfirmModal` prints of its own. */
+export type ConfirmModalLabels = ModalLabels & {
+  /** The dialog's heading, when `title` is not given. Default "Are you sure?". */
+  title: string;
+  /**
+   * The OK button; a trigger's `data-confirm-label` overrides it for that
+   * one question. Also sent to modal.js (`data-label-confirm`), which
+   * rewrites the button for every question. Default "Confirm".
+   */
+  confirm: string;
+  /** The button that drops the action. Default "Cancel". */
+  cancel: string;
+};
+
+/** English defaults of `ConfirmModalLabels`. */
+export const CONFIRM_MODAL_LABELS: ConfirmModalLabels = {
+  ...MODAL_LABELS,
+  title: "Are you sure?",
+  confirm: "Confirm",
+  cancel: "Cancel",
+};
+
 export type ConfirmModalProps = {
   /** @default "confirm-dialog" */
   id?: string;
-  /** @default "Are you sure?" */
+  /** The dialog's heading. @default `labels.title` ("Are you sure?") */
   title?: string;
-  /** The OK button; a trigger's `data-confirm-label` overrides it. @default "Confirm" */
+  /**
+   * Older form of `labels.confirm`: still honoured, and wins over it when both are set.
+   * @deprecated Use `labels.confirm`.
+   */
   confirmLabel?: string;
-  /** @default "Cancel" */
+  /**
+   * Older form of `labels.cancel`: still honoured, and wins over it when both are set.
+   * @deprecated Use `labels.cancel`.
+   */
   cancelLabel?: string;
+  /** Built-in text; see `ConfirmModalLabels`. */
+  labels?: Partial<ConfirmModalLabels>;
 };
 
 /**
@@ -65,18 +113,30 @@ export type ConfirmModalProps = {
  * turns danger when the trigger is a `btn--danger` (or carries
  * `data-confirm-tone="danger"`). Render it once per page (the core
  * template does, unless `confirmDialog: false`); without it modal.js
- * falls back to the browser's `confirm()`.
+ * falls back to the browser's `confirm()`, whose only words are the
+ * trigger's own question and the browser's buttons.
  */
 export function ConfirmModal(props: ConfirmModalProps = {}): Html {
+  const l = resolveLabels(CONFIRM_MODAL_LABELS, props.labels, {
+    title: props.title,
+    confirm: props.confirmLabel,
+    cancel: props.cancelLabel,
+  });
   return Modal({
     id: props.id ?? "confirm-dialog",
-    title: props.title ?? "Are you sure?",
-    attrs: { class: "modal--confirm", "data-confirm-dialog": "", "data-confirm-default": props.confirmLabel },
+    title: l.title,
+    labels: { close: l.close },
+    attrs: {
+      class: "modal--confirm",
+      "data-confirm-dialog": "",
+      "data-confirm-default": props.confirmLabel,
+      ...labelAttrs({ confirm: l.confirm }),
+    },
     body: html`<p class="modal__text" data-confirm-text></p>`,
     footer: html`
-      <button type="button" class="btn btn--ghost" data-modal-close>${props.cancelLabel ??
-        "Cancel"}</button><button type="button" class="btn"
-        data-confirm-ok>${props.confirmLabel ?? "Confirm"}</button>
+      <button type="button" class="btn btn--ghost" data-modal-close>${l
+        .cancel}</button><button type="button" class="btn"
+        data-confirm-ok>${l.confirm}</button>
     `,
   });
 }

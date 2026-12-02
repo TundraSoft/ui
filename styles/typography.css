@@ -104,12 +104,12 @@ small,
 }
 
 a:not([class]) {
-  color: var(--color-accent, var(--color-primary));
+  color: var(--color-accent);
   text-decoration: underline;
   text-underline-offset: 0.2em;
 
   &:hover {
-    color: var(--color-accent-strong, var(--color-primary-strong));
+    color: var(--color-accent-strong);
   }
 
   &:focus-visible {
@@ -119,7 +119,7 @@ a:not([class]) {
 }
 
 .link {
-  color: var(--color-accent, var(--color-primary));
+  color: var(--color-accent);
   text-decoration: none;
   cursor: pointer;
 

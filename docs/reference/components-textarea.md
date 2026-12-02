@@ -34,6 +34,7 @@ Textarea(props: TextareaProps): Html
 | `messages` | `ValidationMessages` |  | Per-rule messages for the validator. |
 | `validateAction` | `string` |  | A route that checks the value on the server on blur — see `Input.validateAction`. |
 | `counter` | `boolean` |  | With `maxLength`: a live "12 / 280" counter under the control. Needs an `id` or `name`. |
+| `labels` | `Partial` |  | The counter's wording — `{n}` typed, `{max}` allowed — as in `InputLabels`. |
 | `autosize` | `boolean` |  | Grow with the content instead of scrolling (`field-sizing: content`, with a script fallback). |
 | `extraClass` | `string` |  |  |
 | `attrs` | `Attrs` |  |  |

@@ -1,0 +1,59 @@
+/*
+ * Presence: a stack of avatars (components/avatar) kept current by
+ * presence.js. Someone a push brings carries `data-presence-new` and
+ * scales in; someone leaving goes through `.is-closing`. The overlap is
+ * set with logical margins here so the stack reads the right way in RTL.
+ */
+.presence {
+  --presence-overlap: var(--space-2);
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+  min-width: 0;
+  max-width: 100%;
+}
+
+.presence__stack {
+  min-width: 0;
+}
+
+.presence__stack .avatar {
+  margin-left: 0;
+  margin-inline-start: calc(var(--presence-overlap) * -1);
+}
+
+.presence__stack .avatar:first-child {
+  margin-inline-start: 0;
+}
+
+.presence__user[data-presence-new] {
+  animation: ui-scale-in var(--duration-enter) var(--ease-out);
+}
+
+.presence__user.is-closing {
+  animation: ui-scale-out var(--duration-exit) var(--ease-in) forwards;
+}
+
+.presence__more {
+  background: var(--color-surface-sunken);
+  color: var(--color-text);
+  font-size: var(--font-size-xs);
+}
+
+/* "+3" stays "+3" in a right-to-left line. */
+.presence__more-count {
+  direction: ltr;
+  unicode-bidi: isolate;
+}
+
+.presence__none {
+  color: var(--color-text-muted);
+  font-size: var(--font-size-sm);
+}
+
+/* An avatar is a filled circle: keep its edge when fills are dropped. */
+@media (forced-colors: active) {
+  .presence__stack .avatar {
+    border-color: CanvasText;
+  }
+}

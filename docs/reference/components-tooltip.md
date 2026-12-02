@@ -38,7 +38,7 @@ Where the bubble sits relative to the trigger; it flips when there is no room.
 | `id` | `string` | yes | Build the trigger's own `attrs.aria-describedby` from this same id. |
 | `trigger` | `string | Html` | yes |  |
 | `content` | `string | Html` | yes |  |
-| `side` | `TooltipSide` |  |  |
+| `side` | `TooltipSide` |  | Default: "top". |
 | `delay` | `number` |  | Hover delay before it shows, in ms (focus shows at once). @default 150 |
 | `attrs` | `Attrs` |  |  |
 

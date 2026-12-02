@@ -26,6 +26,14 @@ Form(props: FormProps): Html
 
 ## Types
 
+### `FormLabels`
+
+The words a validated `Form` prints of its own (form.js; every other message is the browser's or the field's `messages`).
+
+| Prop | Type | Required | Description |
+| --- | --- | --- | --- |
+| `mismatch` | `string` | yes | Reported on a confirm field (`match`) that differs, when the field has no `messages.match`. @default "Does not match" |
+
 ### `FormProps`
 
 | Prop | Type | Required | Description |
@@ -39,8 +47,13 @@ Form(props: FormProps): Html
 | `autosubmit` | `boolean` |  | Submit on every change of a choice — a select, a radio, a checkbox, a combobox pick — but not on typing: Enter still submits a search box (shared/js/autosubmit.js). For a filter bar: give it `method: "get"` and, for an in-place swap, `attrs` with `data-action` / `data-target` / `data-swap` / `data-push`. |
 | `csrfToken` | `string` |  | `view.csrfToken`: rendered as the hidden field rAPId's `csrf()` middleware checks when a POST arrives without the header (a no-JS submit). Pass it on every POST form. |
 | `csrfField` | `string` |  | The field's name. @default "_csrf" |
+| `labels` | `Partial` |  | Built-in text, any subset replaced (see {@link FormLabels}); read by form.js, so it matters with `validate`. |
 | `content` | `Html` | yes |  |
 | `attrs` | `Attrs` |  |  |
+
+## Constants
+
+- `FORM_LABELS`: `FormLabels` — English defaults of {@link FormLabels}.
 
 ## Usage
 
@@ -184,7 +197,7 @@ Form({
 ```
 
 ```html
-<form class="form" data-action="/team/invite" data-target="#invite" data-swap="outer" id="invite" action="/team/invite" method="post" data-validate="" data-guard="">
+<form class="form" data-action="/team/invite" data-target="#invite" data-swap="outer" id="invite" action="/team/invite" method="post" data-validate="" data-guard="" data-label-mismatch="Does not match">
   <div class="form-grid">
     <div class="form-field">
       <label class="form-field__label" for="invite-email">
@@ -256,6 +269,6 @@ Classes defined by `components/form/form.css` — structural, token-driven; over
 
 `components/form/form.js` ships in `ui.js` (delegated on `document`, re-initialised after a rAPId swap).
 
-Attributes it reads or writes: `data-combobox`, `data-datepicker`, `data-dirty`, `data-guard`, `data-match`, `data-msg`, `data-msg-`, `data-msg-match`, `data-validate`, `data-validate-action`, `data-validate-group`, `data-validate-proxy`, `data-validate-skip`.
+Attributes it reads or writes: `data-combobox`, `data-datepicker`, `data-dirty`, `data-guard`, `data-label-mismatch`, `data-match`, `data-msg`, `data-msg-`, `data-msg-match`, `data-validate`, `data-validate-action`, `data-validate-group`, `data-validate-proxy`, `data-validate-skip`.
 
 Events: `rapid:swapped`.

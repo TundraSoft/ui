@@ -56,8 +56,8 @@
 }
 
 .banner--accent {
-  --banner-bg: var(--color-accent, var(--color-primary));
-  --banner-fg: var(--color-accent-contrast, var(--color-primary-contrast));
+  --banner-bg: var(--color-accent);
+  --banner-fg: var(--color-accent-contrast);
   --banner-rule: transparent;
 }
 

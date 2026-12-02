@@ -37,6 +37,19 @@ export type DemoRoutes = {
   invoiceSort: (key: string, dir: Dir) => string;
   /** Where the invoices bulk form posts (`op` + the checked `selected` ids); carries the current sort. */
   invoiceBulk: (sort: { key: string; dir: Dir }) => string;
+  /**
+   * The orders table (`#orders`): where its filter form and its Columns
+   * form GET. Empty on a static page — there the filters run in the
+   * browser and the Columns menu needs no server.
+   */
+  ordersFilter: string;
+  /** Sort link of the orders table (outer-swap `#orders`); the app's carries the filters and columns along. */
+  ordersSort: (key: string, dir: Dir, state: OrdersState) => string;
+  /**
+   * One order's detail fragment (`rowDetailAction`). Not set on a static
+   * page, where every detail is rendered with the table.
+   */
+  orderDetail?: (id: string) => string;
   /** The editor's Markdown preview route — receives `text`, answers with an HTML fragment. */
   preview: string;
   /** The dropzone's upload form posts here (multipart); the server answers with the re-rendered `Dropzone`. */
@@ -53,6 +66,12 @@ export type DemoRoutes = {
   preset: (name: string) => string;
   /** A stand-in analytics loader the consent banner runs after Accept (`consentSampleScript`). */
   consentLoader: string;
+  /** LoadMore: the next page of a sample list (`list` names it) — a swap gets its items, then the next LoadMore. */
+  more: (list: string, page: number) => string;
+  /** LiveFeed `action`: one feed item, for the `{n}` a push carries. */
+  feedItem: string;
+  /** A fragment that takes about a second — what the loading bar is for. */
+  slow: string;
 };
 
 /**
@@ -72,6 +91,8 @@ export const staticRoutes: DemoRoutes = {
   projectsPage: (p) => `?page=${p}`,
   invoiceSort: (key, dir) => `?sort=${key}&dir=${dir}`,
   invoiceBulk: () => "?bulk",
+  ordersFilter: "",
+  ordersSort: (key, dir) => `?osort=${key}&odir=${dir}`,
   preview: "/preview",
   upload: "?upload",
   removeUpload: (name) => `?remove=${name}`,
@@ -81,6 +102,9 @@ export const staticRoutes: DemoRoutes = {
   day: (iso) => `?day=${iso}`,
   preset: (name) => `?preset=${name}`,
   consentLoader: "consent-sample.js",
+  more: (list, page) => `?more=${list}&page=${page}`,
+  feedItem: "?feed-item={n}",
+  slow: "?slow",
 };
 
 /** Case-insensitive contains — what a server would do with `?q=`. */
@@ -305,6 +329,153 @@ export function invoicesTable(
       }),
     emptyMessage: "Every invoice is gone. Reload the app to get them back.",
     footer: html`<span>Showing ${rows.length} of 1,204 · scroll the body, the header stays</span>`,
+  });
+}
+
+/* -------------------------------------------------------------- orders */
+
+export type Order = {
+  id: string;
+  customer: string;
+  status: string;
+  region: string;
+  total: string;
+  lines: { item: string; qty: number }[];
+};
+export const orders: Order[] = [
+  { id: "SO-1041", customer: "Northwind Traders", status: "Shipped", region: "EMEA", total: "$1,240.00" },
+  { id: "SO-1042", customer: "Contoso Ltd", status: "Open", region: "AMER", total: "$318.50" },
+  { id: "SO-1043", customer: "Fabrikam Inc", status: "Unshipped", region: "APAC", total: "$2,905.00" },
+  { id: "SO-1044", customer: "Tailspin Toys", status: "Open", region: "AMER", total: "$74.25" },
+  { id: "SO-1045", customer: "Northwind Foods", status: "Shipped", region: "EMEA", total: "$930.00" },
+  { id: "SO-1046", customer: "Alpine Ski House", status: "Open", region: "EMEA", total: "$105.00" },
+  { id: "SO-1047", customer: "Adventure Works", status: "Shipped", region: "APAC", total: "$2,780.00" },
+  { id: "SO-1048", customer: "Wide World Imports", status: "Unshipped", region: "AMER", total: "$640.00" },
+].map((order, i) => ({
+  ...order,
+  lines: [{ item: "Field kit", qty: 1 + (i % 3) }, { item: "Spare filter", qty: 2 + (i % 4) }],
+}));
+export const orderStatuses = ["Open", "Shipped", "Unshipped"] as const;
+
+/**
+ * What the orders table's URL carries in the app: the sort, the two
+ * column filters, the Columns form's entries (`ocols`, none = no choice
+ * made), the orders whose detail a no-script visitor asked for (`oopen`:
+ * rendered open, detail and all) and those a link wants shown (`oload`:
+ * rendered open, their detail fetched by the runtime as the page mounts).
+ */
+export type OrdersState = {
+  sort?: { key: string; dir: Dir };
+  customer?: string;
+  status?: string;
+  cols?: string[];
+  open?: string[];
+  load?: string[];
+};
+
+/** One order's detail — what the detail route answers, and what a static page renders with the table. */
+export function orderDetail(order: Order): Html {
+  return html`
+    <div class="stack" data-order-detail="${order.id}">
+      <p><strong>${order.id}</strong> for ${order.customer}, ${order.region}.</p>
+      <ul>${order.lines.map((line) => html`<li>${String(line.qty)} × ${line.item}</li>`)}</ul>
+    </div>
+  `;
+}
+
+/** The orders the state's filters keep, in its sort order — what a server does with the query. */
+export function filterOrders(state: OrdersState): Order[] {
+  const num = (v: string) => Number(v.replace(/[^0-9.]/g, ""));
+  const customer = (state.customer ?? "").trim().toLowerCase();
+  const kept = orders.filter((order) =>
+    (!customer || order.customer.toLowerCase().includes(customer)) && (!state.status || order.status === state.status)
+  );
+  const sort = state.sort;
+  if (!sort) return kept;
+  const key = sort.key as "id" | "customer" | "total";
+  return [...kept].sort((a, b) => {
+    const cmp = key === "total"
+      ? num(a.total) - num(b.total)
+      : String(a[key] ?? "").localeCompare(String(b[key] ?? ""));
+    return sort.dir === "asc" ? cmp : -cmp;
+  });
+}
+
+/**
+ * The orders table: detail rows, a Columns menu and a filter row. With
+ * `routes.ordersFilter` (the app) all three are the server's: the filters
+ * are a GET form the runtime swaps into the table, a detail is fetched
+ * from `routes.orderDetail` the first time its row opens, and the Columns
+ * form's query is honoured for a visitor without the script. On a static
+ * page the same table filters its rendered rows in the browser and carries
+ * every detail with it.
+ */
+export function ordersTable(routes: DemoRoutes, state: OrdersState = {}): Html {
+  const server = routes.ordersFilter !== "";
+  const rows = server ? filterOrders(state) : filterOrders({ sort: state.sort });
+  const open = new Set(state.open ?? []);
+  const load = new Set(state.load ?? []);
+  const detailUrl = routes.orderDetail;
+  // What every form and link of the region must keep.
+  const kept = {
+    ...(state.sort ? { osort: state.sort.key, odir: state.sort.dir } : {}),
+    ...(open.size ? { oopen: [...open] } : {}),
+  };
+  return DataTable<Order>({
+    id: "orders",
+    title: "Orders",
+    sort: state.sort,
+    buildSortHref: (key, dir) => routes.ordersSort(key, dir, state),
+    columnToggle: server
+      ? {
+        action: routes.ordersFilter,
+        name: "ocols",
+        visible: state.cols,
+        fields: { ...kept, ocustomer: state.customer ?? "", ostatus: state.status ?? "" },
+      }
+      : true,
+    filterAction: server ? routes.ordersFilter : undefined,
+    filterFields: { ...kept, ...(state.cols?.length ? { ocols: state.cols } : {}) },
+    // A detail the server already has to hand (a static page; a row a
+    // no-script visitor opened) is rendered with the table; the rest are
+    // fetched when their row first opens.
+    rowDetail: (order) => (!detailUrl || open.has(order.id) ? orderDetail(order) : undefined),
+    rowDetailAction: (order) => (detailUrl && !open.has(order.id) ? detailUrl(order.id) : undefined),
+    expanded: (order) => open.has(order.id) || load.has(order.id),
+    rowLabel: (order) => `${order.id}, ${order.customer}`,
+    columns: [
+      { key: "id", label: "Order", mono: true, sortable: true },
+      {
+        key: "customer",
+        label: "Customer",
+        sortable: true,
+        filter: { type: "text", name: "ocustomer", value: state.customer, placeholder: "Any customer" },
+      },
+      {
+        key: "status",
+        label: "Status",
+        filter: {
+          type: "select",
+          name: "ostatus",
+          value: state.status,
+          options: orderStatuses.map((value) => ({ value })),
+        },
+        render: (order) =>
+          Badge({
+            label: order.status,
+            variant: order.status === "Shipped" ? "success" : order.status === "Open" ? "info" : "neutral",
+          }),
+      },
+      { key: "region", label: "Region" },
+      { key: "total", label: "Total", numeric: true, sortable: true },
+    ],
+    rows,
+    rowKey: (order) => order.id,
+    emptyMessage: "No order matches these filters.",
+    // The server knows how many it kept; a static page's rows are filtered in the browser.
+    footer: server
+      ? html`<span data-orders-count>${String(rows.length)} of ${String(orders.length)} orders</span>`
+      : undefined,
   });
 }
 

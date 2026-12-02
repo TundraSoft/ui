@@ -46,8 +46,24 @@ Presence, shown as a dot on the avatar's corner.
 | `initials` | `string | Html` |  | Shown without `src`: initials, or markup (an icon for a pending invite, a removed person). |
 | `size` | `AvatarSize` |  |  |
 | `status` | `AvatarStatus` |  | A presence dot — green, amber, red or grey — with its name for screen readers. |
-| `statusLabel` | `string` |  | What a screen reader hears for the dot. @default the status, capitalised |
+| `statusLabel` | `string` |  | What a screen reader hears for the dot. Deprecated: use `labels.<status>`. **Deprecated.** Use `labels.<status>` (`labels: { busy: "In a meeting" }`). |
+| `labels` | `Partial` |  | Built-in text, any subset replaced (see {@link AvatarLabels}). |
 | `attrs` | `Attrs` |  |  |
+
+### `AvatarLabels`
+
+The words an `Avatar` prints of its own: what a screen reader hears for each presence dot.
+
+| Prop | Type | Required | Description |
+| --- | --- | --- | --- |
+| `online` | `string` | yes | Default: "Online". |
+| `away` | `string` | yes | Default: "Away". |
+| `busy` | `string` | yes | Default: "Busy". |
+| `offline` | `string` | yes | Default: "Offline". |
+
+## Constants
+
+- `AVATAR_LABELS`: `AvatarLabels` — English defaults of {@link AvatarLabels}.
 
 ## Usage
 

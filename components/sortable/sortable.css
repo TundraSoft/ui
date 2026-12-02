@@ -1,0 +1,203 @@
+/*
+ * Sortable: drag to reorder. Two halves. The behaviour rules hang off the
+ * data attributes sortable.js reads and writes, so they dress any markup —
+ * a list, the rows of a table — the same way: a handle that owns the touch
+ * (touch-action: none on the handle ONLY, the rest of the item still
+ * scrolls the page), the dragged item following the pointer through
+ * --sortable-x / --sortable-y (set from the script through the CSSOM), a
+ * ring on the item the keyboard has lifted. The .sortable* classes are the
+ * look of SortableList.
+ */
+[data-sortable] {
+  --sortable-duration: var(--duration-base);
+  --sortable-ease: var(--ease-out);
+  --sortable-lift-z: var(--z-dropdown);
+  --sortable-lift-shadow: var(--shadow-lg);
+  --sortable-lift-ground: var(--color-surface);
+}
+
+[data-sortable-handle] {
+  touch-action: none;
+  cursor: grab;
+}
+
+[data-sortable-handle]:disabled {
+  cursor: not-allowed;
+}
+
+/* No handle: the whole item drags (marked by the script), so its text is
+   not selectable and a long press does not open the callout. */
+[data-sortable-grab] {
+  cursor: grab;
+  -webkit-user-select: none;
+  user-select: none;
+  -webkit-touch-callout: none;
+}
+
+[data-sortable-grab]:focus-visible {
+  outline: var(--ring-width) solid var(--ring-color);
+  outline-offset: var(--ring-offset);
+}
+
+[data-sortable-item][data-sortable-dragging],
+[data-sortable-item][data-sortable-settling],
+[data-sortable-item][data-sortable-lifted] {
+  position: relative;
+  z-index: var(--sortable-lift-z);
+}
+
+[data-sortable-item][data-sortable-dragging] {
+  translate: var(--sortable-x, 0) var(--sortable-y, 0);
+  background-color: var(--sortable-lift-ground);
+  box-shadow: var(--sortable-lift-shadow);
+  cursor: grabbing;
+}
+
+[data-sortable-item][data-sortable-dragging] [data-sortable-handle] {
+  cursor: grabbing;
+}
+
+/* Lifted by the keyboard: a ring as well as the shadow, so the state does
+   not rest on the shadow alone. */
+[data-sortable-item][data-sortable-lifted] {
+  background-color: var(--sortable-lift-ground);
+  box-shadow: var(--sortable-lift-shadow);
+  outline: var(--ring-width) solid var(--ring-color);
+  outline-offset: calc(-1 * var(--ring-width));
+}
+
+/* While a drag runs nothing on the page selects (sortable.js takes the
+   class off again however the drag ends). */
+html.is-sorting {
+  -webkit-user-select: none;
+  user-select: none;
+}
+
+@media (forced-colors: active) {
+  [data-sortable-item][data-sortable-dragging] {
+    outline: var(--border-width-thick) solid Highlight;
+  }
+
+  [data-sortable-item][data-sortable-lifted] {
+    outline-color: Highlight;
+  }
+}
+
+/* ---------------------------------------------------- SortableList */
+.sortable {
+  --sortable-gap: var(--space-2);
+  --sortable-tile-min: 9rem;
+  display: flex;
+  flex-direction: column;
+  gap: var(--sortable-gap);
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+/* A row that scrolls inside itself; the padding keeps a focus ring and the
+   lifted shadow from being cut by the scroll box. */
+.sortable--horizontal {
+  flex-direction: row;
+  padding: var(--space-1);
+  overflow-x: auto;
+}
+
+.sortable--grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(var(--sortable-tile-min), 100%), 1fr));
+}
+
+.sortable__item {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  min-width: 0;
+  min-height: var(--control-height-lg);
+  padding-block: var(--space-1);
+  padding-inline: var(--space-1) var(--space-3);
+  border: var(--border-width) solid var(--color-border);
+  border-radius: var(--radius-md);
+  background: var(--color-surface);
+  color: var(--color-text);
+}
+
+.sortable--horizontal > .sortable__item {
+  flex: 0 0 auto;
+}
+
+/* Without a handle (or without the script) the text starts at the edge. */
+.sortable--whole > .sortable__item,
+html:not(.js) .sortable__item {
+  padding-inline-start: var(--space-3);
+}
+
+.sortable__content {
+  flex: 1 1 auto;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+/* The handle is script-only: the display rules sit under .js so a page
+   without the script draws none. */
+html:not(.js) .sortable__handle {
+  display: none;
+}
+
+.js .sortable__handle {
+  flex: 0 0 auto;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: var(--control-height-sm);
+  height: var(--control-height-sm);
+  padding: 0;
+  border: 0;
+  border-radius: var(--radius-sm);
+  background: transparent;
+  color: var(--color-text-subtle);
+  transition: background var(--transition-fast), color var(--transition-fast);
+}
+
+.sortable__handle:hover:not(:disabled) {
+  background: var(--color-surface-sunken);
+  color: var(--color-text);
+}
+
+.sortable__handle:focus-visible {
+  outline: var(--ring-width) solid var(--ring-color);
+  outline-offset: var(--ring-offset);
+}
+
+.sortable__handle[aria-pressed="true"] {
+  background: var(--color-surface-sunken);
+  color: var(--color-accent);
+}
+
+.sortable__handle:disabled {
+  color: var(--color-disabled-text);
+}
+
+@media (forced-colors: active) {
+  .sortable__handle[aria-pressed="true"] {
+    color: Highlight;
+    outline: var(--border-width) solid Highlight;
+  }
+}
+
+/* Move up / Move down: what a page without the script reorders with. */
+.sortable__fallback {
+  flex: 0 0 auto;
+  display: inline-flex;
+  gap: var(--space-1);
+}
+
+.js .sortable__fallback {
+  display: none;
+}
+
+[dir="rtl"] .sortable--horizontal .sortable__fallback svg,
+[dir="rtl"] .sortable--grid .sortable__fallback svg {
+  scale: -1 1;
+}

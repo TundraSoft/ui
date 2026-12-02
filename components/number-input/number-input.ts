@@ -2,6 +2,18 @@ import { type Html, html } from "@tundralibs/rapid/ui";
 import { type Attrs, classAttrs, renderAttrs } from "../../shared/attrs.ts";
 import { cx } from "../../shared/classnames.ts";
 import { Icon } from "../../shared/icons.ts";
+import { resolveLabels } from "../../shared/labels.ts";
+
+/** The text `NumberInput` prints of its own. */
+export type NumberInputLabels = {
+  /** Accessible name of the − stepper. Default "Decrease". */
+  decrement: string;
+  /** Accessible name of the + stepper. Default "Increase". */
+  increment: string;
+};
+
+/** English defaults of `NumberInputLabels`. */
+export const NUMBER_INPUT_LABELS: NumberInputLabels = { decrement: "Decrease", increment: "Increase" };
 
 export type NumberInputSize = "sm" | "md" | "lg";
 
@@ -32,8 +44,8 @@ export type NumberInputProps = {
   unit?: string;
   /** @default "plain" */
   format?: NumberInputFormat;
-  /** Accessible names of the two steppers. @default { decrement: "Decrease", increment: "Increase" } */
-  labels?: { decrement?: string; increment?: string };
+  /** Built-in text — the accessible names of the two steppers; see `NumberInputLabels`. */
+  labels?: Partial<NumberInputLabels>;
   /** Extra attributes on the root; a `class` merges. */
   attrs?: Attrs;
 };
@@ -46,7 +58,7 @@ export type NumberInputProps = {
  */
 export function NumberInput(props: NumberInputProps): Html {
   const size = props.size ?? "md";
-  const labels = { decrement: "Decrease", increment: "Increase", ...props.labels };
+  const labels = resolveLabels(NUMBER_INPUT_LABELS, props.labels);
   const stepper = (dir: "down" | "up", label: string, icon: "minus" | "plus") =>
     html`
       <button

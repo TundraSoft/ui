@@ -835,7 +835,7 @@
 
 /* The reading measure and the page column, for a block on its own. */
 .measure {
-  max-width: var(--layout-measure, 70ch);
+  max-width: var(--layout-measure);
 }
 
 /* ----------------------------------------------------------- position */
@@ -849,7 +849,7 @@
 
 .sticky-top {
   position: sticky;
-  top: var(--scroll-padding-top, 0);
+  top: var(--scroll-padding-top);
   z-index: var(--z-sticky);
 }
 
@@ -920,7 +920,7 @@
 }
 
 .text-accent {
-  color: var(--color-accent, var(--color-primary));
+  color: var(--color-accent);
 }
 
 .text-success {

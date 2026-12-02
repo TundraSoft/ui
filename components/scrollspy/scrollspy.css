@@ -42,8 +42,8 @@
 
 /* The current section, and the parent of a current sub-section. */
 .scrollspy__link.is-active {
-  color: var(--color-accent, var(--color-primary));
-  border-inline-start-color: var(--color-accent, var(--color-primary));
+  color: var(--color-accent);
+  border-inline-start-color: var(--color-accent);
   font-weight: var(--font-weight-medium);
 }
 

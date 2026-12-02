@@ -46,6 +46,16 @@ export const COMPONENTS: Record<string, ComponentInfo> = {
     icon: "upload",
     blurb: "File upload over a native input, with per-file progress, done and error rows.",
   },
+  "file-input": {
+    label: "File input",
+    icon: "file",
+    blurb: "A one-line file field over a native input: file names, a clear button, an image or avatar preview.",
+  },
+  repeater: {
+    label: "Repeater",
+    icon: "list",
+    blurb: "Rows of fields a person can add, remove and reorder, by the server without script and in the page with it.",
+  },
   editor: {
     label: "Editor",
     icon: "heading",
@@ -59,12 +69,18 @@ export const COMPONENTS: Record<string, ComponentInfo> = {
   combobox: {
     label: "Combobox",
     icon: "search",
-    blurb: "Type-ahead single or multiple choice, filtered in the page or by the server.",
+    blurb:
+      "Type-ahead single or multiple choice, filtered in the page or by the server — creatable, and as a free-text tag field (TagInput).",
   },
   choice: {
     label: "Checkbox & radio",
     icon: "check",
-    blurb: "Checkboxes, radios and groups of them, inline or stacked.",
+    blurb: "Checkboxes, radios and groups of them, with hints, errors, an indeterminate state and select-all.",
+  },
+  "choice-card": {
+    label: "Choice card",
+    icon: "listChecks",
+    blurb: "Radios and checkboxes drawn as cards, alone or as a fieldset with columns, a hint and an error.",
   },
   switch: {
     label: "Switch",
@@ -76,7 +92,11 @@ export const COMPONENTS: Record<string, ComponentInfo> = {
     icon: "columns",
     blurb: "A radio group drawn as one control, with a thumb that slides to the checked option.",
   },
-  slider: { label: "Slider", icon: "minus", blurb: "A native range with a painted track, ticks and a live value." },
+  slider: {
+    label: "Slider",
+    icon: "minus",
+    blurb: "A native range with a painted track, ticks and a live value — one thumb, or two for a range.",
+  },
   rating: {
     label: "Rating",
     icon: "star",
@@ -90,7 +110,13 @@ export const COMPONENTS: Record<string, ComponentInfo> = {
   datepicker: {
     label: "Date picker",
     icon: "calendar",
-    blurb: "Single dates or ranges, month and year navigation, presets — in the page or driven by the server.",
+    blurb:
+      "Single dates, ranges or whole ISO weeks, month and year navigation, presets — in the page or driven by the server.",
+  },
+  monthpicker: {
+    label: "Month & year pickers",
+    icon: "calendar",
+    blurb: "A month, a range of months or a year from a grid of twelve, with full keyboard navigation.",
   },
   timepicker: {
     label: "Time picker",
@@ -128,6 +154,17 @@ export const COMPONENTS: Record<string, ComponentInfo> = {
     icon: "chevronsRight",
     blurb: "Page links that fold on a phone; works as plain links or as swaps.",
   },
+  sortable: {
+    label: "Sortable",
+    icon: "grip",
+    blurb:
+      "Drag to reorder a list or the rows of a table, by pointer, touch or keyboard; the order posts as form fields.",
+  },
+  "inline-edit": {
+    label: "Inline edit",
+    icon: "edit",
+    blurb: "Click-to-edit text that is a small form underneath: saves in place, cancels with Escape.",
+  },
   badge: { label: "Badge & chip", icon: "tag", blurb: "Status labels, dots, counts and removable chips." },
   avatar: { label: "Avatar", icon: "user", blurb: "Pictures or initials, in sizes, stacks and with a presence dot." },
   stat: {
@@ -142,6 +179,11 @@ export const COMPONENTS: Record<string, ComponentInfo> = {
   },
   timeline: { label: "Timeline", icon: "listChecks", blurb: "Events in order, with status, tone and icons." },
   calendar: { label: "Calendar", icon: "calendar", blurb: "A month grid with events, for schedules and bookings." },
+  chat: {
+    label: "Chat",
+    icon: "send",
+    blurb: "A message list and composer for support chat or an assistant: bubbles, statuses, typing, new-message jump.",
+  },
   empty: {
     label: "Empty state",
     icon: "folder",
@@ -151,7 +193,17 @@ export const COMPONENTS: Record<string, ComponentInfo> = {
   progress: {
     label: "Progress & spinner",
     icon: "refresh",
-    blurb: "Determinate bars and spinners for work in flight.",
+    blurb: "Bars and rings for work in flight, known or unknown in length, a meter for measurements, and a spinner.",
+  },
+  "live-feed": {
+    label: "Live feed",
+    icon: "bell",
+    blurb: 'A list that takes new items as the server pushes them, at once or behind a "Show N new" button.',
+  },
+  presence: {
+    label: "Presence",
+    icon: "users",
+    blurb: "Who is here: a stack of avatars kept current by pushes, with a +N for the rest.",
   },
   // Charts
   chart: {
@@ -181,7 +233,11 @@ export const COMPONENTS: Record<string, ComponentInfo> = {
   },
   "page-header": { label: "Page header", icon: "heading", blurb: "A page's title, subtitle, badge and actions." },
   toolbar: { label: "Toolbar", icon: "filter", blurb: "A row of search, filters and actions above a table or a grid." },
-  tabs: { label: "Tabs", icon: "columns", blurb: "Panels behind tabs with a sliding indicator, or tabs as links." },
+  tabs: {
+    label: "Tabs",
+    icon: "columns",
+    blurb: "Panels behind tabs — underline or pills, horizontal or vertical — or tabs as links.",
+  },
   collapsible: {
     label: "Collapsible & accordion",
     icon: "chevronDown",
@@ -196,7 +252,11 @@ export const COMPONENTS: Record<string, ComponentInfo> = {
   },
   diff: { label: "Diff", icon: "columns", blurb: "Unified or side-by-side differences between two texts." },
   // Navigation
-  navbar: { label: "Navbar", icon: "menu", blurb: "The top bar: brand, links, actions and a phone menu." },
+  navbar: {
+    label: "Navbar",
+    icon: "menu",
+    blurb: "The top bar: brand, links with dropdowns and mega panels, actions and a phone menu.",
+  },
   sidebar: {
     label: "Sidebar",
     icon: "columns",
@@ -221,6 +281,11 @@ export const COMPONENTS: Record<string, ComponentInfo> = {
     label: "Back to top",
     icon: "arrowUp",
     blurb: "A button that appears after a scroll and returns to the top.",
+  },
+  "load-more": {
+    label: "Load more",
+    icon: "arrowDown",
+    blurb: "A link to the next page that loads it in place, on a click or as the reader scrolls.",
   },
   // Actions
   button: {
@@ -259,8 +324,33 @@ export const COMPONENTS: Record<string, ComponentInfo> = {
   modal: { label: "Modal", icon: "maximize", blurb: "Native dialogs, plus a confirmation step for any button." },
   sheet: { label: "Sheet", icon: "columns", blurb: "A dialog that slides in from an edge." },
   tour: { label: "Tour", icon: "play", blurb: "A guided walk through the page, one spotlighted element at a time." },
+  "live-status": {
+    label: "Live status",
+    icon: "plug",
+    blurb: "Says when the realtime connection is lost and when it is back, from rAPId's live events.",
+  },
+  "loading-bar": {
+    label: "Loading bar",
+    icon: "minus",
+    blurb: "A thin bar across the top of the page while rAPId swaps are in flight.",
+  },
   // Marketing & media
   hero: { label: "Hero", icon: "star", blurb: "The opening section of a landing page." },
+  section: {
+    label: "Section",
+    icon: "columns",
+    blurb: "One band of a page: a titled header over its content, with the spacing, container and ground.",
+  },
+  "compare-table": {
+    label: "Compare table",
+    icon: "table",
+    blurb: "Plans against features, with a recommended column and a plan switcher on phones.",
+  },
+  "logo-cloud": {
+    label: "Logo cloud",
+    icon: "shield",
+    blurb: "Trusted-by logos as a grid or a CSS marquee, muted until hovered.",
+  },
   "feature-grid": { label: "Feature grid", icon: "dashboard", blurb: "Features in a grid, with icons and links." },
   pricing: { label: "Pricing", icon: "coin", blurb: "Plans side by side, with a highlighted one." },
   testimonial: { label: "Testimonial", icon: "quote", blurb: "A quote with its author." },
@@ -292,13 +382,16 @@ export const COMPONENT_TREE: readonly {
     icon: "edit",
     blurb: "Fields, choices, pickers and the form around them.",
     sections: [
-      { label: "Fields", items: ["input", "textarea", "number-input", "otp", "card-fields", "dropzone", "editor"] },
+      {
+        label: "Fields",
+        items: ["input", "textarea", "number-input", "otp", "card-fields", "file-input", "dropzone", "editor"],
+      },
       {
         label: "Choices",
-        items: ["select", "combobox", "choice", "switch", "segmented", "slider", "rating", "transfer"],
+        items: ["select", "combobox", "choice", "choice-card", "switch", "segmented", "slider", "rating", "transfer"],
       },
-      { label: "Pickers", items: ["datepicker", "timepicker", "datetimepicker", "color-picker"] },
-      { label: "Form layout", items: ["form", "form-field"] },
+      { label: "Pickers", items: ["datepicker", "monthpicker", "timepicker", "datetimepicker", "color-picker"] },
+      { label: "Form layout", items: ["form", "form-field", "repeater"] },
     ],
   },
   {
@@ -308,8 +401,10 @@ export const COMPONENT_TREE: readonly {
     blurb: "Tables, figures and the states between them.",
     sections: [
       { label: "Tables", items: ["data-table", "pagination"] },
-      { label: "Display", items: ["badge", "avatar", "stat", "description-list", "timeline", "calendar"] },
+      { label: "Editing", items: ["sortable", "inline-edit"] },
+      { label: "Display", items: ["badge", "avatar", "stat", "description-list", "timeline", "calendar", "chat"] },
       { label: "Loading & empty", items: ["empty", "skeleton", "progress"] },
+      { label: "Realtime", items: ["live-feed", "presence"] },
     ],
   },
   {
@@ -337,7 +432,7 @@ export const COMPONENT_TREE: readonly {
     blurb: "Bars, menus and ways to find your place.",
     sections: [
       { label: "Bars & menus", items: ["navbar", "sidebar", "menubar", "menu", "breadcrumb", "list-group", "tree"] },
-      { label: "Wayfinding", items: ["command", "scrollspy", "back-to-top"] },
+      { label: "Wayfinding", items: ["command", "scrollspy", "back-to-top", "load-more"] },
     ],
   },
   {
@@ -358,6 +453,7 @@ export const COMPONENT_TREE: readonly {
     sections: [
       { label: "Messages", items: ["alert", "toast", "banner", "consent"] },
       { label: "Dialogs & guides", items: ["modal", "sheet", "tour"] },
+      { label: "Connection & loading", items: ["live-status", "loading-bar"] },
     ],
   },
   {
@@ -366,7 +462,19 @@ export const COMPONENT_TREE: readonly {
     icon: "star",
     blurb: "Landing-page sections, media and scroll effects.",
     sections: [
-      { label: "Sections", items: ["hero", "feature-grid", "pricing", "testimonial", "site-footer"] },
+      {
+        label: "Sections",
+        items: [
+          "hero",
+          "section",
+          "feature-grid",
+          "pricing",
+          "compare-table",
+          "logo-cloud",
+          "testimonial",
+          "site-footer",
+        ],
+      },
       { label: "Media & motion", items: ["carousel", "lightbox", "reveal"] },
     ],
   },

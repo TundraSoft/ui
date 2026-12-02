@@ -361,6 +361,214 @@ for (const name of layoutNames) {
   await page.close();
 }
 
+/* ---- components: the orders table (filters, lazy details, columns), server-driven */
+{
+  const page = await open("/components/data");
+  const orders = () =>
+    page.$eval("#orders", (table) => {
+      const shown = (el: Element | null) => !!el && el.getClientRects().length > 0;
+      return {
+        rows: [...table.querySelectorAll("tr[data-row-key]")].filter(shown).map((r) => r.getAttribute("data-row-key"))
+          .join(),
+        open: [...table.querySelectorAll("tr[data-detail-for]")].filter(shown).map((r) =>
+          r.getAttribute("data-detail-for")
+        ).join(),
+        loaded: [...table.querySelectorAll("[data-order-detail]")].filter(shown).map((el) =>
+          el.getAttribute("data-order-detail")
+        ).join(),
+        columns: [...table.querySelectorAll("thead th[data-col]")].filter(shown).map((th) =>
+          th.getAttribute("data-col")
+        ).join(),
+        count: table.querySelector("[data-orders-count]")?.textContent ?? "",
+        customer: (table.querySelector("#orders-filter-customer") as HTMLInputElement | null)?.value,
+        status: (table.querySelector("#orders-filter-status-native") as HTMLSelectElement | null)?.value,
+        sort: table.querySelector("th[aria-sort]")?.getAttribute("aria-sort") ?? null,
+        empty: table.querySelector(".data-table__empty")?.textContent?.trim() ?? null,
+        url: location.pathname + location.search,
+        focus: document.activeElement?.id ?? "",
+        others: !!document.querySelector("#projects") && !!document.querySelector("#invoices"),
+        nested: document.querySelectorAll("form form").length,
+      };
+    });
+  /** The detail fragments the page asked the server for. */
+  const fetched: string[] = [];
+  page.on("request", (r) => {
+    if (r.url().includes("/fragments/order")) fetched.push(new URL(r.url()).searchParams.get("id") ?? "");
+  });
+  let n = await swaps(page);
+  let state = await orders();
+  ok(
+    state.rows.split(",").length === 8 && state.open === "" && state.count === "8 of 8 orders" && state.nested === 0 &&
+      fetched.length === 0,
+    `orders: as first rendered (${JSON.stringify(state)}, fetched ${fetched})`,
+  );
+
+  // A text filter: Enter submits the filter form as a swap of the table,
+  // the URL is pushed, the field keeps its text and the focus.
+  await click(page, "#orders-filter-customer");
+  await page.keyboard.type("north");
+  await page.keyboard.press("Enter");
+  await waitForSwaps(page, ++n, "orders text filter");
+  state = await orders();
+  ok(
+    state.rows === "SO-1041,SO-1045" && state.count === "2 of 8 orders" && state.customer === "north" &&
+      state.url.includes("ocustomer=north") && state.focus === "orders-filter-customer" && state.others,
+    `orders: the text filter did not filter on the server (${JSON.stringify(state)})`,
+  );
+  ok(await stillSamePage(page), "orders: a filter caused a full navigation");
+
+  // A select filter: a pick submits. "Shipped" is not "Unshipped".
+  await page.$eval("#orders-filter-customer", (el) => {
+    (el as HTMLInputElement).value = "";
+  });
+  await click(page, "#orders-filter-status");
+  await pause(300);
+  await click(page, '#orders-filter-status-listbox [role="option"][data-value="Shipped"]');
+  await waitForSwaps(page, ++n, "orders select filter");
+  state = await orders();
+  ok(
+    state.rows === "SO-1041,SO-1045,SO-1047" && state.status === "Shipped" && state.url.includes("ostatus=Shipped") &&
+      state.count === "3 of 8 orders",
+    `orders: the select filter (${JSON.stringify(state)})`,
+  );
+
+  // A sort link carries the filter along.
+  await click(page, '#orders a.data-table__sort[data-action*="osort=total"]');
+  await waitForSwaps(page, ++n, "orders sort");
+  state = await orders();
+  ok(
+    state.rows === "SO-1045,SO-1041,SO-1047" && state.sort === "ascending" && state.status === "Shipped" &&
+      state.url.includes("osort=total") && state.url.includes("ostatus=Shipped"),
+    `orders: a sort lost the filter (${JSON.stringify(state)})`,
+  );
+
+  // A detail is fetched from the server the first time its row opens, once.
+  await click(page, '#orders [data-row-key="SO-1041"] [data-row-expand]');
+  // The fragment is a swap like any other: wait out its View Transition
+  // before the next click (a click during one lands on its overlay).
+  await waitForSwaps(page, ++n, "orders lazy detail");
+  ok(
+    await page.$('#orders-detail-SO-1041 [data-order-detail="SO-1041"]'),
+    "orders: a lazy detail never arrived",
+  );
+  await click(page, '#orders [data-row-key="SO-1041"] [data-row-expand]');
+  await pause(400);
+  await click(page, '#orders [data-row-key="SO-1041"] [data-row-expand]');
+  await pause(400);
+  state = await orders();
+  ok(
+    state.open === "SO-1041" && state.loaded === "SO-1041" && fetched.join() === "SO-1041" &&
+      !(await page.$("#orders-detail-SO-1041 .skeleton")),
+    `orders: a lazy detail (${JSON.stringify(state)}, fetched ${fetched})`,
+  );
+
+  // Hide a column, then sort: the new table arrives with every column,
+  // and the choice is applied to it; the open detail is opened (and
+  // fetched) again.
+  await click(page, "#orders-columns [data-toggle]");
+  await pause(300);
+  await click(page, '#orders [data-col-toggle="region"]');
+  await page.keyboard.press("Escape");
+  await pause(300);
+  await page.$eval('#orders a.data-table__sort[data-action*="osort=id"]', (a) => (a as HTMLElement).click());
+  // Two swaps: the table, then the detail it opened again.
+  n += 2;
+  await waitForSwaps(page, n, "orders sort with a detail open");
+  ok(
+    await page.$('#orders-detail-SO-1041 [data-order-detail="SO-1041"]'),
+    "orders: an open detail was not opened again after a sort",
+  );
+  state = await orders();
+  ok(
+    state.columns === "id,customer,status,total" && state.rows === "SO-1041,SO-1045,SO-1047" &&
+      state.open === "SO-1041" && fetched.join() === "SO-1041,SO-1041" && state.nested === 0,
+    `orders: the column choice or the open detail did not survive a sort (${
+      JSON.stringify(state)
+    }, fetched ${fetched})`,
+  );
+  ok(await stillSamePage(page), "orders: something caused a full navigation");
+
+  // No match: the server's empty message.
+  await click(page, "#orders-filter-customer");
+  await page.keyboard.type("zzz");
+  await page.keyboard.press("Enter");
+  await page.waitForFunction(() => !!document.querySelector("#orders .data-table__empty"), { timeout: 5000 }).catch(
+    () => fail("orders: the empty state never arrived"),
+  );
+  state = await orders();
+  ok(
+    state.rows === "" && state.empty === "No order matches these filters." && state.count === "0 of 8 orders",
+    `orders: no match (${JSON.stringify(state)})`,
+  );
+
+  // A pushed URL is a page: a reload renders the whole page, filtered.
+  await page.goto(`${base}/components/data?ocustomer=north&ostatus=&osort=total&odir=desc`, {
+    waitUntil: "networkidle0",
+  });
+  const reloaded = await page.evaluate(() => ({
+    sections: document.querySelectorAll("[data-catalogue]").length,
+    rows: [...document.querySelectorAll("#orders tr[data-row-key]")].map((r) => r.getAttribute("data-row-key")).join(),
+    customer: (document.querySelector("#orders-filter-customer") as HTMLInputElement).value,
+    sort: document.querySelector("#orders th[aria-sort]")?.getAttribute("aria-sort"),
+  }));
+  ok(
+    reloaded.sections > 5 && reloaded.rows === "SO-1041,SO-1045" && reloaded.customer === "north" &&
+      reloaded.sort === "descending",
+    `orders: reload of a pushed filter URL (${JSON.stringify(reloaded)})`,
+  );
+  await page.screenshot({ path: `${outDir}/components-data-orders.png`, fullPage: true });
+
+  // A row the server renders open with a lazy detail carries `data-load`:
+  // the runtime fetches it as the page mounts, once, with no click.
+  fetched.length = 0;
+  await page.goto(`${base}/components/data?oload=SO-1046`, { waitUntil: "networkidle0" });
+  await page.waitForSelector('#orders-detail-SO-1046 [data-order-detail="SO-1046"]', { timeout: 5000 }).catch(() =>
+    fail("orders: a detail rendered open (data-load) never loaded")
+  );
+  const mounted = await page.$eval("#orders", (table) => ({
+    expanded: table.querySelector('[data-row-key="SO-1046"] [data-row-expand]')?.getAttribute("aria-expanded"),
+    shown: (table.querySelector("#orders-detail-SO-1046")?.getClientRects().length ?? 0) > 0,
+    skeletons: table.querySelectorAll("#orders-detail-SO-1046 .skeleton").length,
+  }));
+  ok(
+    mounted.expanded === "true" && mounted.shown && mounted.skeletons === 0 && fetched.join() === "SO-1046",
+    `orders: a detail rendered open (${JSON.stringify(mounted)}, fetched ${fetched})`,
+  );
+  await page.close();
+
+  // Without the script: the Columns form's query hides columns on the
+  // server, and a lazy detail's link comes back as the page with that
+  // detail rendered open.
+  const columns = await (await fetch(`${base}/components/data?ocols=&ocols=status&ocols=total`)).text();
+  const hiddenOnServer = (key: string) =>
+    new RegExp(`<th[^>]*data-col="${key}"[^>]*hidden`).test(columns.replace(/\s+/g, " "));
+  ok(
+    hiddenOnServer("customer") && hiddenOnServer("region") && !hiddenOnServer("status") && !hiddenOnServer("total") &&
+      !hiddenOnServer("id") && columns.includes("data-columns-chosen"),
+    "orders: the Columns form's query did not hide columns on the server",
+  );
+  const link = await fetch(`${base}/fragments/order?id=SO-1042`, { redirect: "manual" });
+  ok(
+    link.status >= 300 && link.status < 400 && (link.headers.get("location") ?? "").includes("oopen=SO-1042"),
+    `orders: a lazy detail's link without the script should redirect to the page (${link.status} ${
+      link.headers.get("location")
+    })`,
+  );
+  await link.body?.cancel();
+  const opened = (await (await fetch(`${base}/components/data?oopen=SO-1042`)).text()).replace(/\s+/g, " ");
+  ok(
+    /<tr class="data-table__detail" id="orders-detail-SO-1042"[^>]*data-open/.test(opened) &&
+      opened.includes('data-order-detail="SO-1042"') && !opened.includes('data-order-detail="SO-1041"'),
+    "orders: the page a no-script detail link lands on does not show that detail",
+  );
+  // The swap of one detail is that detail alone.
+  const fragment = await (await fetch(`${base}/fragments/order?id=SO-1043`, { headers: { "rapid-swap": "1" } })).text();
+  ok(
+    fragment.includes('data-order-detail="SO-1043"') && !fragment.includes("<html") && !fragment.includes("data-table"),
+    `orders: the detail fragment is not a bare fragment (${fragment.slice(0, 120)})`,
+  );
+}
+
 /* -------------------------------------------- components: forms page */
 {
   const page = await open("/components/forms");
@@ -834,6 +1042,400 @@ for (
   await page.close();
 }
 
+/* ------------------------- realtime and loading, on the real runtime */
+{
+  type Probe = {
+    __barShown: number;
+    __swapTargets: (string | null)[];
+    __live: boolean[];
+    __flying?: { busy: string | null; spinner: boolean };
+    rapid?: { live?: { connect: (channel: string) => void; disconnect: () => void } };
+  };
+  /** Like open(), with probes in place before any script runs; `allow` lets one expected console error through. */
+  const openProbed = async (path: string, allow?: RegExp): Promise<Page> => {
+    const page = await browser.newPage();
+    await page.setViewport({ width: 1280, height: 900 });
+    page.on("pageerror", (e) => fail(`${path}: pageerror ${e}`));
+    page.on("console", (m) => {
+      if (m.type() !== "error" || isNetworkNoise(m) || allow?.test(m.text())) return;
+      fail(`${path}: console.error ${m.text()}`);
+    });
+    await page.evaluateOnNewDocument(() => {
+      const g = globalThis as unknown as Probe & { __alive: number };
+      g.__alive = 1;
+      g.__barShown = 0;
+      g.__swapTargets = [];
+      g.__live = [];
+      document.addEventListener("rapid:live", (e) => g.__live.push((e as CustomEvent).detail.connected));
+      document.addEventListener("rapid:swapped", (e) => {
+        const target = e.target as Element;
+        g.__swapTargets.push(target.getAttribute("data-more-item") ?? target.id ?? null);
+      });
+      // A LoadMore as its request starts: the runtime has marked it busy.
+      document.addEventListener("rapid:request", (e) => {
+        const more = e.target as Element;
+        const spinner = more.matches("[data-load-more]") ? more.querySelector(".load-more__spinner") : null;
+        if (!spinner || g.__flying) return;
+        g.__flying = { busy: more.getAttribute("aria-busy"), spinner: getComputedStyle(spinner).display !== "none" };
+      });
+      // Every time the core's loading bar is shown.
+      document.addEventListener("loading-bar:start", (e) => {
+        if ((e.target as Element).id === "loading-bar") g.__barShown++;
+      });
+    });
+    const res = await page.goto(`${base}${path}`, { waitUntil: "networkidle0" });
+    ok(res?.ok(), `${path}: status ${res?.status()}`);
+    return page;
+  };
+  const probe = (page: Page) =>
+    page.evaluate(() => {
+      const g = globalThis as unknown as Probe;
+      return { barShown: g.__barShown, swapTargets: g.__swapTargets, live: g.__live };
+    });
+  const settled = async (page: Page) => {
+    await page.evaluate(async () => {
+      const t = (document as unknown as { activeViewTransition?: { finished: Promise<void> } }).activeViewTransition;
+      if (t) await t.finished.catch(() => {});
+    });
+    await pause(150);
+  };
+  const items = (page: Page, list: string) =>
+    page.$$eval(`#cat-more-${list}-list [data-more-item]`, (els) => els.length);
+  const untilItems = async (page: Page, list: string, n: number, label: string) => {
+    await page.waitForFunction(
+      (list, n) => document.querySelectorAll(`#cat-more-${list}-list [data-more-item]`).length >= n,
+      { timeout: 5000 },
+      list,
+      n,
+    ).catch(() => fail(`${label}: expected ${n} items`));
+    await settled(page);
+  };
+  const said = (page: Page) => page.evaluate(() => document.querySelector("[data-ui-announcer]")?.textContent ?? null);
+  /** A click that reports a missing control instead of throwing: the checks after it say what did not happen. */
+  const press = async (page: Page, selector: string) => {
+    const el = await page.$(selector);
+    if (!el) {
+      fail(`realtime: nothing to click at ${selector}`);
+      return;
+    }
+    await click(page, el).catch((e) => {
+      fail(`realtime: could not click ${selector} (${e.message})`);
+    });
+  };
+
+  /* LoadMore: the link swaps itself (outer) for a reply of several elements. */
+  {
+    const page = await openProbed("/components/navigation", /status of 500/);
+    const shell = await page.evaluate(() => ({
+      bar: !!document.querySelector("#loading-bar[role=progressbar][hidden]"),
+      scripts: [...document.querySelectorAll("script[src]")].map((s) => s.getAttribute("src") ?? ""),
+      live: typeof (globalThis as unknown as Probe).rapid?.live?.connect,
+    }));
+    ok(shell.bar, "core: loadingBar: true did not render a hidden LoadingBar");
+    ok(
+      shell.scripts.includes("/__rapid/live.js") && shell.live === "function",
+      "core: live: true did not load rAPId's live bridge",
+    );
+
+    // From the keyboard, so the question of where focus goes is a real one.
+    await page.$eval("#cat-more-click [data-load-more-link]", (el) => {
+      el.scrollIntoView({ block: "center", behavior: "instant" });
+      (el as HTMLElement).focus({ preventScroll: true });
+    });
+    await page.keyboard.press("Enter");
+    // Read in the page as the request started (see openProbed).
+    const flying = await page.evaluate(() => (globalThis as unknown as Probe).__flying);
+    ok(
+      flying?.busy === "true" && flying.spinner,
+      `load-more: no aria-busy / spinner while the route answers (${JSON.stringify(flying)})`,
+    );
+    await untilItems(page, "click", 6, "load-more click");
+    const first = await page.evaluate(() => {
+      const box = document.getElementById("cat-more-click-list")!;
+      const more = document.getElementById("cat-more-click");
+      return {
+        order: [...box.children].map((el) => el.getAttribute("data-more-item") ?? el.id).join(),
+        href: more?.querySelector("a")?.getAttribute("href") ?? null,
+        focus: document.activeElement?.getAttribute("data-more-item") ?? document.activeElement?.tagName,
+        path: location.pathname,
+      };
+    });
+    ok(await stillSamePage(page), "load-more: the click navigated instead of swapping");
+    ok(
+      first.order === "click-1,click-2,click-3,click-4,click-5,click-6,cat-more-click" &&
+        first.href === "/fragments/more?list=click&page=3" && first.path === "/components/navigation",
+      `load-more: an outer swap did not put the items, then the next LoadMore, in its place (${JSON.stringify(first)})`,
+    );
+    ok(first.focus === "click-4", `load-more: focus fell to ${first.focus}, expected the first new item`);
+    ok((await said(page)) === "3 more loaded", `load-more: the load was not announced (${await said(page)})`);
+    const afterFirst = await probe(page);
+    // The runtime's own contract: rapid:swapped fires on the FIRST new element.
+    ok(
+      afterFirst.swapTargets.includes("click-4"),
+      `load-more: rapid:swapped did not fire on the first new item (${afterFirst.swapTargets})`,
+    );
+    // The route takes 350 ms: longer than the bar's 120 ms delay.
+    ok(afterFirst.barShown === 1, `loading-bar: shown ${afterFirst.barShown} times during a 350 ms swap, expected 1`);
+    await pause(900);
+    ok(
+      await page.$eval("#loading-bar", (el) => (el as HTMLElement).hidden),
+      "loading-bar: still showing after the swap landed",
+    );
+
+    // To the end of the list: the last reply carries no LoadMore.
+    await press(page, "#cat-more-click [data-load-more-link]");
+    await untilItems(page, "click", 9, "load-more page 3");
+    await press(page, "#cat-more-click [data-load-more-link]");
+    await untilItems(page, "click", 12, "load-more page 4");
+    ok(
+      !(await page.$("#cat-more-click")) && (await items(page, "click")) === 12,
+      "load-more: the last page did not end the list",
+    );
+
+    // A table body: rows in, a row out.
+    await press(page, "#cat-more-rows [data-load-more-link]");
+    await untilItems(page, "rows", 6, "load-more rows");
+    const rows = await page.$$eval(
+      "#cat-more-rows-list tbody > tr",
+      (els) => els.map((el) => el.children.length).join(),
+    );
+    ok(rows === "2,2,2,2,2,2,1", `load-more: as tr broke the table body (${rows})`);
+
+    // auto: two loads as the box scrolls to it, then it waits for a click.
+    await page.$eval(".cat-more-scroll", (el) => el.scrollIntoView({ block: "center", behavior: "instant" }));
+    await pause(500);
+    ok((await items(page, "auto")) === 4, "load-more auto: loaded before it was near the viewport");
+    const toEnd = () =>
+      page.$eval(".cat-more-scroll", (el) => el.scrollTo({ top: el.scrollHeight, behavior: "instant" }));
+    await toEnd();
+    await untilItems(page, "auto", 8, "load-more auto, first");
+    await toEnd();
+    await untilItems(page, "auto", 12, "load-more auto, second");
+    await toEnd();
+    await pause(1200);
+    ok(
+      (await items(page, "auto")) === 12 && !!(await page.$("#cat-more-auto")),
+      `load-more auto: autoLimit 2 did not stop it (${await items(page, "auto")} items)`,
+    );
+    await press(page, "#cat-more-auto [data-load-more-link]");
+    await untilItems(page, "auto", 16, "load-more auto, clicked");
+    await toEnd();
+    await untilItems(page, "auto", 20, "load-more auto, resumed");
+    ok(!(await page.$("#cat-more-auto")), "load-more auto: a click did not start automatic loading again");
+
+    // A route that fails: the error line, the link still there.
+    await press(page, "#cat-more-broken [data-load-more-link]");
+    await page.waitForFunction(
+      () => document.querySelector<HTMLElement>("#cat-more-broken [data-load-more-error]")?.hidden === false,
+      { timeout: 5000 },
+    ).catch(() => fail("load-more: a failed load shows no error line"));
+    ok(
+      (await page.$eval("#cat-more-broken", (el) => el.getAttribute("aria-busy"))) === null &&
+        !!(await page.$("#cat-more-broken [data-load-more-link]")),
+      "load-more: a failed load leaves it busy or without its link",
+    );
+    await page.screenshot({ path: `${outDir}/load-more.png` });
+    await page.close();
+  }
+
+  /* LoadMore without script: the same URL is a page; a swap gets the fragment. */
+  {
+    const full = await (await fetch(`${base}/fragments/more?list=click&page=2`)).text();
+    ok(
+      /<html/.test(full) && full.includes('id="cat-more-click-list"') && full.includes('data-more-item="click-4"') &&
+        full.includes('href="/fragments/more?list=click&amp;page=3"'),
+      "load-more: a plain visit to the next page's URL is not a page with that page's items",
+    );
+    const fragment = await (await fetch(`${base}/fragments/more?list=click&page=2`, {
+      headers: { "rapid-swap": "1" },
+    })).text();
+    ok(
+      !/<html/.test(fragment) && fragment.trim().startsWith('<div class="cat-more__item"') &&
+        fragment.includes("data-load-more"),
+      `load-more: a swap does not get the items followed by the next LoadMore (${fragment.slice(0, 80)})`,
+    );
+    const last = await (await fetch(`${base}/fragments/more?list=click&page=4`, {
+      headers: { "rapid-swap": "1" },
+    })).text();
+    ok(
+      last.includes('data-more-item="click-12"') && !last.includes("data-load-more"),
+      "load-more: the last page's fragment still carries a LoadMore",
+    );
+  }
+
+  /* LoadingBar: a quick swap shows nothing, a slow one shows the bar until it lands. */
+  {
+    const page = await openProbed("/components/feedback");
+    // (Timed in the page: on a busy machine even this route can take longer
+    // than the bar's delay, and then showing it is right.)
+    const quick = await page.evaluate(() =>
+      new Promise<number>((resolve) => {
+        const began = performance.now();
+        document.addEventListener("rapid:swapped", () => resolve(performance.now() - began), { once: true });
+        document.querySelector<HTMLElement>("[data-action='/fragments/toast']")!.click();
+      })
+    );
+    await settled(page);
+    ok(
+      quick >= 100 || (await probe(page)).barShown === 0,
+      `loading-bar: flashed for a swap that took ${Math.round(quick)} ms, under its 120 ms delay`,
+    );
+
+    await press(page, "#cat-lb-slow");
+    await pause(450);
+    const mid = await page.evaluate(() => {
+      const bar = document.getElementById("loading-bar") as HTMLElement;
+      const box = bar.getBoundingClientRect();
+      return {
+        hidden: bar.hidden,
+        top: box.top,
+        width: box.width,
+        progress: Number(bar.style.getPropertyValue("--loading-bar-progress") || "0"),
+        second: (document.getElementById("cat-lb") as HTMLElement).hidden,
+      };
+    });
+    ok(
+      !mid.hidden && mid.top === 0 && mid.width === 1280 && mid.progress > 0 && mid.progress < 0.9 && !mid.second,
+      `loading-bar: not showing across the top during a 900 ms swap (${JSON.stringify(mid)})`,
+    );
+    await page.waitForSelector("#cat-lb-out .cat-lb-done", { timeout: 5000 }).catch(() =>
+      fail("loading-bar: the slow fragment never landed")
+    );
+    await pause(1000);
+    ok(
+      await page.$eval("#loading-bar", (el) => (el as HTMLElement).hidden),
+      "loading-bar: still showing after the slow swap landed",
+    );
+
+    const statusOf = () =>
+      page.$eval("#cat-live-bar", (el) => ({
+        state: el.getAttribute("data-state"),
+        text: el.textContent,
+        shown: !el.querySelector<HTMLElement>("[data-live-status-body]")!.hidden,
+      }));
+    // The catalogue's own event buttons work here too: the app serves the demo harness.
+    await press(page, "#cat-live-bar-drop");
+    await pause(200);
+    ok((await statusOf()).state === "lost", "app: the catalogue's data-demo-event buttons do nothing here");
+    await press(page, "#cat-live-bar-back");
+    await pause(1900);
+    ok(!(await statusOf()).shown, "live-status: did not leave after the catalogue's Reconnect button");
+
+    /* LiveStatus, from the live bridge's own events: connect, disconnect, connect. */
+    const live = () => (probe(page)).then((p) => p.live);
+    await page.evaluate(() => (globalThis as unknown as Probe).rapid!.live!.connect("cat-feed-auto"));
+    await page.waitForFunction(() => (globalThis as unknown as Probe).__live.includes(true), { timeout: 5000 })
+      .catch(() => fail("live: the bridge never connected (rapid:live { connected: true })"));
+    ok(!(await statusOf()).shown, "live-status: shows on a first connection (nothing was lost)");
+    await page.evaluate(() => (globalThis as unknown as Probe).rapid!.live!.disconnect());
+    await pause(200);
+    const lost = await statusOf();
+    ok(
+      lost.shown && lost.state === "lost" && lost.text === "Connection lost. Reconnecting…",
+      `live-status: rapid:live { connected: false } from the bridge shows nothing (${
+        JSON.stringify(lost)
+      }, ${await live()})`,
+    );
+    await page.evaluate(() => (globalThis as unknown as Probe).rapid!.live!.connect("cat-feed-auto"));
+    await page.waitForFunction(
+      () => document.querySelector("#cat-live-bar")?.getAttribute("data-state") === "restored",
+      {
+        timeout: 5000,
+      },
+    ).catch(() => fail('live-status: no "Back online" when the bridge reconnected'));
+    await pause(1900);
+    ok(!(await statusOf()).shown, "live-status: did not leave after the connection came back");
+    await page.$eval("#cat-live-bar", (el) => el.scrollIntoView({ block: "center", behavior: "instant" }));
+    await page.screenshot({ path: `${outDir}/feedback-live.png` });
+    await page.close();
+  }
+
+  /* LiveFeed and Presence: the server publishes, the page follows — over the real socket. */
+  {
+    const page = await openProbed("/components/data");
+    await page.waitForFunction(() => (globalThis as unknown as Probe).__live.includes(true), { timeout: 5000 })
+      .catch(() =>
+        fail("live: /components/data never connected, so LiveFeed / Presence did not ask for their channels")
+      );
+    await pause(200);
+    const titles = (id: string) =>
+      page.$$eval(
+        `#${id}-list > *`,
+        (els) => els.map((el) => el.querySelector(".live-feed__title")?.textContent ?? ""),
+      );
+    const until = (fn: string, label: string) => page.waitForFunction(fn, { timeout: 5000 }).catch(() => fail(label));
+
+    // template: the push's data fills a clone, as text.
+    await app.publish("cat-feed-auto", {
+      title: "Published by <b>the server</b>",
+      text: "over the websocket",
+      time: "now",
+      href: "/components/data",
+    });
+    await until(
+      `document.querySelectorAll("#cat-feed-auto-list > *").length === 4`,
+      "live-feed: a server publish never became an item",
+    );
+    const pushed = await page.$eval("#cat-feed-auto-list", (list) => ({
+      title: list.firstElementChild?.querySelector(".live-feed__title")?.textContent ?? null,
+      markup: list.firstElementChild?.querySelectorAll("b").length ?? -1,
+      href: list.firstElementChild?.querySelector("a")?.getAttribute("href") ?? null,
+    }));
+    ok(
+      pushed.title === "Published by <b>the server</b>" && pushed.markup === 0 &&
+        pushed.href?.endsWith("/components/data"),
+      `live-feed: the pushed item is not the push's data as text (${JSON.stringify(pushed)})`,
+    );
+
+    // action: the runtime fetches each item; three at once all land, in order.
+    for (const n of ["7", "8", "9"]) await app.publish("cat-feed-action", { n });
+    await until(
+      `document.querySelectorAll("#cat-feed-action-list > *").length === 4`,
+      "live-feed: pushes that arrive together were not all fetched",
+    );
+    await settled(page);
+    const fetched = (await titles("cat-feed-action")).join("|");
+    ok(
+      fetched === "Build 9 passed|Build 8 passed|Build 7 passed|Build #1 finished",
+      `live-feed: fetched items are lost or out of order (${fetched})`,
+    );
+    ok(
+      (await probe(page)).barShown === 0,
+      "loading-bar: showed for a LiveFeed's background fetch ([data-loading-bar-ignore])",
+    );
+
+    // presence: join, leave, the whole list.
+    const here = () =>
+      page.$eval("#cat-presence-main", (el) => ({
+        ids: [...el.querySelectorAll("[data-presence-user]:not([data-presence-leaving])")].map((n) =>
+          n.getAttribute("data-presence-user")
+        ).join(),
+        summary: el.querySelector("[data-presence-count]")!.textContent,
+      }));
+    await app.publish("cat-presence-main", { join: { id: "srv", name: "Server Sent" } });
+    await until(
+      `!!document.querySelector('#cat-presence-main [data-presence-user="srv"]')`,
+      "presence: a published join never arrived",
+    );
+    ok((await here()).summary === "5 people here", `presence: summary after a join is "${(await here()).summary}"`);
+    await app.publish("cat-presence-main", { leave: "ada" });
+    await until(
+      `!document.querySelector('#cat-presence-main [data-presence-user="ada"]:not([data-presence-leaving])')`,
+      "presence: a published leave never arrived",
+    );
+    await app.publish("cat-presence-main", { presence: [{ id: "kat", name: "Katherine Johnson" }] });
+    await until(
+      `document.querySelector("#cat-presence-main [data-presence-count]").textContent === "1 person here"`,
+      "presence: a published list never arrived",
+    );
+    await pause(300);
+    ok((await here()).ids === "kat", `presence: after a whole list the stack holds ${(await here()).ids}`);
+    await page.$eval("#cat-presence-main", (el) => el.scrollIntoView({ block: "end", behavior: "instant" }));
+    await page.screenshot({ path: `${outDir}/data-live.png` });
+    await page.close();
+  }
+}
+
 /* ---------------------------------------------------------- inline CSP */
 {
   // Every page: no inline style/script anywhere (the app must run under a strict CSP).
@@ -847,6 +1449,8 @@ for (
       "/components/charts",
       "/forms",
       "/composed",
+      "/components/navigation",
+      "/fragments/more?list=rows&page=2",
     ]
   ) {
     const res = await fetch(`${base}${path}`);
@@ -860,11 +1464,20 @@ for (
   }
 }
 
+// With `ui.live` on, the catalogue's LiveFeed / Presence cases hold a websocket
+// on every page that shows them. Close the pages first, so each socket ends
+// with a close frame; one that is cut off under the server can keep the
+// process alive (and `stop()` waiting) until it times out — seconds to
+// minutes, seen once on a loaded machine. Hence the bounded stop here and the
+// explicit exit at the end.
+for (const tab of await browser.pages()) await tab.close().catch(() => {});
 await browser.close();
-await app.stop();
+await Promise.race([app.stop(), pause(5000)]);
 
 console.log(`\n${issues.length} issue(s) in the example app (${assets} assets). Screenshots in ${outDir}/`);
 if (issues.length) {
   console.log(issues.map((i) => `  - ${i}`).join("\n"));
   exit(1);
 }
+// The suite is done: do not wait on a socket that has not timed out yet (see above).
+exit(0);

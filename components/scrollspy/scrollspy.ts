@@ -1,5 +1,15 @@
 import { type Html, html } from "@tundralibs/rapid/ui";
 import { type Attrs, classAttrs, mergeAttrs, renderAttrs } from "../../shared/attrs.ts";
+import { resolveLabels } from "../../shared/labels.ts";
+
+/** The text `ScrollSpy` prints of its own. */
+export type ScrollSpyLabels = {
+  /** The nav's accessible name when `ariaLabel` is not given. Default "On this page". */
+  name: string;
+};
+
+/** English defaults of `ScrollSpyLabels`. */
+export const SCROLL_SPY_LABELS: ScrollSpyLabels = { name: "On this page" };
 
 /** One link of the spy; `href` is a hash to a section on the page. */
 export type ScrollSpyItem = {
@@ -13,8 +23,15 @@ export type ScrollSpyItem = {
 export type ScrollSpyProps = {
   id: string;
   items: ScrollSpyItem[];
-  /** The nav's accessible name. @default "On this page" */
+  /** The nav's accessible name. @default `labels.name` ("On this page") */
+  ariaLabel?: string;
+  /**
+   * Older name of `ariaLabel`: still honoured, and `ariaLabel` wins when both are set.
+   * @deprecated Use `ariaLabel`.
+   */
   label?: string;
+  /** Built-in text; see `ScrollSpyLabels`. */
+  labels?: Partial<ScrollSpyLabels>;
   /**
    * Pixels under a sticky header where a section counts as "current".
    * @default the `--scroll-padding-top` token (the sticky navbar's height)
@@ -43,10 +60,11 @@ function renderItems(items: ScrollSpyItem[]): Html {
  * table of contents does. Without the script it is a plain list of links.
  */
 export function ScrollSpy(props: ScrollSpyProps): Html {
+  const l = resolveLabels(SCROLL_SPY_LABELS, props.labels, { name: props.ariaLabel ?? props.label });
   return html`<nav${
     classAttrs(
       "scrollspy",
-      mergeAttrs(props.attrs, { id: props.id, "aria-label": props.label ?? "On this page" }),
+      mergeAttrs(props.attrs, { id: props.id, "aria-label": l.name }),
       props.sticky && "scrollspy--sticky",
     )
   }${

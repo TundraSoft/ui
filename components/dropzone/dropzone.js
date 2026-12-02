@@ -5,9 +5,11 @@
  * the picker with no script at all.
  *
  * Upload progress: when a form[data-action] holding a dropzone with
- * picked files submits, one pending row per file is rendered client-side
- * (the same markup the server renders for `DropzoneFile`, with an
- * indeterminate <progress>), and rAPId's `rapid:progress` events
+ * picked files submits, one pending row per file is added — a clone of
+ * the row the server rendered into the dropzone's
+ * <template data-dropzone-row> (so the row is drawn in one place, the
+ * template), filled with the file's name, size and type tag — and rAPId's
+ * `rapid:progress` events
  * (`{ url, loaded, total }`, emitted on the swap target while a
  * multipart body streams out) fill the bars. `total` is 0 when the
  * browser cannot compute it — the bar stays indeterminate. Bytes reach
@@ -15,6 +17,12 @@
  * `rapid:swapped` replaces them with the server's own rows, or
  * `rapid:error` marks them failed. Without the runtime the submit is a
  * plain navigation and none of this runs.
+ *
+ * Wording comes from attributes on the dropzone (Dropzone({ labels })):
+ * data-label-uploading (`{name}` is the file), data-label-failed, and the
+ * sizes data-label-size-bytes, data-label-size-kb and data-label-size-mb
+ * (`{n}` is the number). The English below is only for hand-written
+ * markup that left them out.
  */
 (() => {
   for (const type of ["dragenter", "dragover"]) {
@@ -39,36 +47,56 @@
 
   /* ------------------------------------------------ upload progress */
 
-  const formatSize = (bytes) => {
-    if (bytes < 1024) return `${bytes} B`;
-    if (bytes < 1024 * 1024) return `${Math.round(bytes / 1024)} KB`;
-    return `${(bytes / (1024 * 1024)).toFixed(1)} MB`;
+  /** A label the template rendered on the dropzone, with its `{key}` placeholders filled. */
+  const label = (zone, name, fallback, values) =>
+    (zone.getAttribute(name) || fallback).replace(
+      /\{(\w+)\}/g,
+      (all, key) => Object.hasOwn(values, key) ? String(values[key]) : all,
+    );
+
+  const formatSize = (zone, bytes) => {
+    if (bytes < 1024) return label(zone, "data-label-size-bytes", "{n} B", { n: bytes });
+    if (bytes < 1024 * 1024) return label(zone, "data-label-size-kb", "{n} KB", { n: Math.round(bytes / 1024) });
+    return label(zone, "data-label-size-mb", "{n} MB", { n: (bytes / (1024 * 1024)).toFixed(1) });
   };
 
-  /** A pending row: same classes as the server-rendered DropzoneFile. */
-  function pendingRow(file) {
-    const row = document.createElement("div");
-    row.className = "dropzone__file dropzone__file--pending";
-    const icon = document.createElement("span");
-    icon.className = "dropzone__file-icon";
-    icon.textContent = (file.name.split(".").pop() || "").slice(0, 4).toLowerCase();
-    const body = document.createElement("span");
-    body.className = "dropzone__file-body";
-    const line = document.createElement("span");
-    line.className = "dropzone__file-row";
-    const name = document.createElement("span");
-    name.className = "dropzone__file-name";
-    name.textContent = file.name;
-    const size = document.createElement("span");
-    size.className = "dropzone__file-size";
-    size.textContent = formatSize(file.size);
-    line.append(name, size);
-    const bar = document.createElement("progress");
-    bar.className = "dropzone__bar";
+  /** The pending row's structure, for a dropzone written by hand without the template. */
+  function bareRow() {
+    const el = (tag, className, ...children) => {
+      const node = document.createElement(tag);
+      node.className = className;
+      node.append(...children);
+      return node;
+    };
+    const bar = el("progress", "dropzone__bar");
     bar.max = 100;
-    bar.setAttribute("aria-label", `Uploading ${file.name}`);
-    body.append(line, bar);
-    row.append(icon, body);
+    const line = el("span", "dropzone__file-row", el("span", "dropzone__file-name"), el("span", "dropzone__file-size"));
+    return el(
+      "div",
+      "dropzone__file dropzone__file--pending",
+      el("span", "dropzone__file-icon"),
+      el("span", "dropzone__file-body", line, bar),
+    );
+  }
+
+  /**
+   * A pending row for a picked file: the row the server rendered into the
+   * dropzone's <template data-dropzone-row>, cloned and filled in.
+   */
+  function pendingRow(zone, file) {
+    const template = zone.querySelector("template[data-dropzone-row]");
+    const row = template?.content?.firstElementChild?.cloneNode(true) ?? bareRow();
+    const set = (selector, text) => {
+      const el = row.querySelector(selector);
+      if (el) el.textContent = text;
+    };
+    set(".dropzone__file-icon", (file.name.split(".").pop() || "").slice(0, 4).toLowerCase());
+    set(".dropzone__file-name", file.name);
+    set(".dropzone__file-size", formatSize(zone, file.size));
+    row.querySelector("progress")?.setAttribute(
+      "aria-label",
+      label(zone, "data-label-uploading", "Uploading {name}", { name: file.name }),
+    );
     return row;
   }
 
@@ -88,7 +116,7 @@
       zone.append(list);
     }
     const rows = [...input.files].map((file) => {
-      const row = pendingRow(file);
+      const row = pendingRow(zone, file);
       list.append(row);
       return row;
     });
@@ -147,7 +175,7 @@
       row.querySelector("progress")?.remove();
       const message = document.createElement("span");
       message.className = "dropzone__file-error";
-      message.textContent = entry.zone.getAttribute("data-label-failed") || "Upload failed";
+      message.textContent = label(entry.zone, "data-label-failed", "Upload failed", {});
       row.querySelector(".dropzone__file-body")?.append(message);
     }
   };

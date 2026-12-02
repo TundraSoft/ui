@@ -133,10 +133,10 @@ The element the reveal renders as.
 | Prop | Type | Required | Description |
 | --- | --- | --- | --- |
 | `content` | `Html` | yes |  |
-| `effect` | `RevealEffect` |  |  |
-| `delay` | `RevealDelay` |  |  |
+| `effect` | `RevealEffect` |  | Default: "rise". |
+| `delay` | `RevealDelay` |  | Default: "0". |
 | `once` | `boolean` |  | Reveal once and stay (default). `false` hides it again when it scrolls out, so it replays on the way back. |
-| `tag` | `RevealTag` |  |  |
+| `tag` | `RevealTag` |  | Default: "div". |
 | `hide` | `boolean` |  | Start the block transparent until it is in view. Off by default, so text wrapped in a reveal is always readable — a fast scroll can pass a heading before it arrives; `rise` and `scale` only move it. Turn it on for media and decoration. (`fade` and `blur` always hide: that is all they do.) @default false |
 | `attrs` | `Attrs` |  |  |
 
@@ -145,8 +145,8 @@ The element the reveal renders as.
 | Prop | Type | Required | Description |
 | --- | --- | --- | --- |
 | `items` | `Html[]` | yes | Each item becomes its own `Reveal`. |
-| `effect` | `RevealEffect` |  |  |
-| `stagger` | `boolean` |  | Stagger the items: reveal.js numbers each child (`--reveal-index`, through the CSSOM) and the stylesheet delays it by that many steps. |
+| `effect` | `RevealEffect` |  | Default: "rise". |
+| `stagger` | `boolean` |  | Stagger the items: reveal.js numbers each child (`--reveal-index`, through the CSSOM) and the stylesheet delays it by that many steps. Default: true. |
 | `once` | `boolean` |  |  |
 | `hide` | `boolean` |  | Each item starts transparent (see `RevealProps.hide`). @default false |
 | `tag` | `"div" | "ul"` |  | The group element. @default "div" |
@@ -165,7 +165,7 @@ How far a parallax block drifts against the scroll: a tenth, a fifth or a third 
 | Prop | Type | Required | Description |
 | --- | --- | --- | --- |
 | `content` | `Html` | yes |  |
-| `speed` | `ParallaxSpeed` |  |  |
+| `speed` | `ParallaxSpeed` |  | Default: "medium". |
 | `attrs` | `Attrs` |  |  |
 
 ### `LazySectionProps`
@@ -190,7 +190,7 @@ Which edge of the viewport the reading-progress bar sits on.
 | Prop | Type | Required | Description |
 | --- | --- | --- | --- |
 | `id` | `string` |  |  |
-| `position` | `ScrollProgressPosition` |  |  |
+| `position` | `ScrollProgressPosition` |  | Default: "top". |
 | `target` | `string` |  | A selector for the element whose reading the bar tracks — an article. Without it the bar tracks the whole page, and a browser with scroll-driven animations draws it with no script at all. |
 | `attrs` | `Attrs` |  |  |
 
@@ -225,11 +225,11 @@ The element a counted number renders as.
 | --- | --- | --- | --- |
 | `value` | `number` | yes | The figure the number arrives at — rendered in full in the markup. |
 | `from` | `number` |  | Where the count starts. @default 0 |
-| `duration` | `CountUpDuration` |  |  |
-| `format` | `CountUpFormat` |  |  |
+| `duration` | `CountUpDuration` |  | Default: "base". |
+| `format` | `CountUpFormat` |  | Default: "number". |
 | `locale` | `string` |  | `Intl` locale for grouping and currency; the page's `lang` when unset. |
 | `decimals` | `number` |  | Decimal places; inferred from the value when unset. |
-| `tag` | `CountUpTag` |  |  |
+| `tag` | `CountUpTag` |  | Default: "span". |
 | `attrs` | `Attrs` |  |  |
 
 ### `ScrollStepsHeight`
@@ -257,18 +257,32 @@ which would otherwise show through each other mid-fade.
 | `content` | `Html` | yes | The step's text — a heading and a paragraph. |
 | `media` | `Html` |  | What the sticky stage shows while this step is current. It renders twice, in the step and on the stage, with only one displayed at any width: ids (and what refers to them) get a prefix on the stage copy. Fields would post twice, so a form does not belong here. |
 
+### `ScrollStepsLabels`
+
+The text `ScrollSteps` prints of its own.
+
+| Prop | Type | Required | Description |
+| --- | --- | --- | --- |
+| `name` | `string` | yes | The step list's accessible name when `ariaLabel` is not given. Default "Steps". |
+
 ### `ScrollStepsProps`
 
 | Prop | Type | Required | Description |
 | --- | --- | --- | --- |
 | `id` | `string` | yes | Required: the step ids derive from it. |
 | `steps` | `ScrollStep[]` | yes |  |
-| `height` | `ScrollStepsHeight` |  |  |
+| `height` | `ScrollStepsHeight` |  | Default: "md". |
 | `stage` | `"start" | "end"` |  | Which side the stage sits on at ≥ 768. @default "end" |
-| `label` | `string` |  | Accessible name of the step list. @default "Steps" |
+| `ariaLabel` | `string` |  | Accessible name of the step list. @default `labels.name` ("Steps") |
+| `label` | `string` |  | Older name of `ariaLabel`: still honoured, and `ariaLabel` wins when both are set. **Deprecated.** Use `ariaLabel`. |
+| `labels` | `Partial` |  | Built-in text; see `ScrollStepsLabels`. |
 | `dim` | `boolean` |  | Mute the text of the steps that are not current. `false` keeps every step at full text colour — only the stage's picture changes. @default true |
 | `transition` | `ScrollStepsTransition` |  | How the stage changes picture. See {@link ScrollStepsTransition}. @default "crossfade" |
 | `attrs` | `Attrs` |  |  |
+
+## Constants
+
+- `SCROLL_STEPS_LABELS`: `ScrollStepsLabels` — English defaults of `ScrollStepsLabels`.
 
 ## Usage
 

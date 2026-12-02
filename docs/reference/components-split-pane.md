@@ -24,6 +24,14 @@ the divider hides unless `keep`. Without the script the panes split at
 
 ## Types
 
+### `SplitPaneLabels`
+
+The text `SplitPane` prints of its own.
+
+| Prop | Type | Required | Description |
+| --- | --- | --- | --- |
+| `separator` | `string` | yes | Accessible name of the divider between the panes. Default "Resize panes". |
+
 ### `SplitPaneOrientation`
 
 Side by side (`horizontal`, the divider is vertical) or stacked (`vertical`).
@@ -38,15 +46,20 @@ Side by side (`horizontal`, the divider is vertical) or stacked (`vertical`).
 | `id` | `string` | yes | Required: the separator's `aria-controls` and the storage key default derive from it. |
 | `start` | `Html` | yes | The first pane (left / top). |
 | `end` | `Html` | yes | The second pane (right / bottom). |
-| `orientation` | `SplitPaneOrientation` |  |  |
+| `orientation` | `SplitPaneOrientation` |  | Default: "horizontal". |
 | `initial` | `number` |  | Start pane's share, in percent. @default 50 |
 | `min` | `number` |  | Smallest start share, in percent. @default 20 |
 | `max` | `number` |  | Largest start share, in percent. @default 80 |
 | `storageKey` | `string` |  | Persist the position in localStorage under this key. |
-| `label` | `string` |  | The separator's accessible name. @default "Resize panes" |
+| `label` | `string` |  | Older form of `labels.separator`: still honoured, and wins over it when both are set. **Deprecated.** Use `labels.separator`. |
+| `labels` | `Partial` |  | Built-in text; see `SplitPaneLabels`. |
 | `keep` | `boolean` |  | Keep the panes side by side on a phone (by default they stack below 768px). |
 | `padded` | `boolean` |  | Pad both panes (content that is not already a card or a list). |
 | `attrs` | `Attrs` |  | The box is `--split-height` tall (24rem) when vertical, at least that when horizontal — retune it in `attrs.class`'s own rule. |
+
+## Constants
+
+- `SPLIT_PANE_LABELS`: `SplitPaneLabels` — English defaults of `SplitPaneLabels`.
 
 ## Usage
 

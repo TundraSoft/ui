@@ -2,8 +2,18 @@ import { type Html, html } from "@tundralibs/rapid/ui";
 import { type Attrs, classAttrs, mergeAttrs } from "../../shared/attrs.ts";
 import { cx } from "../../shared/classnames.ts";
 import { Icon } from "../../shared/icons.ts";
+import { resolveLabels } from "../../shared/labels.ts";
 
 export type AlertVariant = "neutral" | "success" | "warning" | "danger" | "info";
+
+/** The words an `Alert` prints of its own. */
+export type AlertLabels = {
+  /** Accessible name of the dismiss button. @default "Dismiss" */
+  dismiss: string;
+};
+
+/** English defaults of {@link AlertLabels}. */
+export const ALERT_LABELS: AlertLabels = { dismiss: "Dismiss" };
 
 export type AlertProps = {
   id?: string;
@@ -37,6 +47,8 @@ export type AlertProps = {
   /** The element `body` renders in: `"p"` for prose. @default "div" */
   textTag?: "div" | "p";
   dismissible?: boolean;
+  /** Built-in text, any subset replaced (see {@link AlertLabels}). */
+  labels?: Partial<AlertLabels>;
   attrs?: Attrs;
 };
 
@@ -63,6 +75,7 @@ function defaultIcon(variant: AlertVariant): Html | undefined {
 }
 
 export function Alert(props: AlertProps): Html {
+  const l = resolveLabels(ALERT_LABELS, props.labels);
   const variant = props.variant ?? "neutral";
   const className = cx("alert", VARIANT_CLASS[variant]);
   const icon = props.icon === false ? undefined : props.icon ?? defaultIcon(variant);
@@ -91,7 +104,7 @@ export function Alert(props: AlertProps): Html {
     props.aside && html`<div class="alert__aside">${props.aside}</div>`
   }${
     props.dismissible &&
-    html`<button type="button" class="alert__close" data-dismiss aria-label="Dismiss">${
+    html`<button type="button" class="alert__close" data-dismiss aria-label="${l.dismiss}">${
       Icon("x", { size: 16 })
     }</button>`
   }</div>`;

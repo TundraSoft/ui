@@ -14,31 +14,55 @@ Shown on its demo page (`deno task build:demos`, then `demo/components/slider.ht
 Slider(props: SliderProps): Html
 ```
 
-CSP-clean: the painted track's position is `--slider-pct`, which
-slider.js sets from the input on load and on every `input` event. No
-inline style is emitted. Without JS the painted track is hidden by CSS
-(`html:not(.js)`) and the native range control shows instead, so the
-value is never misrepresented.
+A native range input under a painted track. CSP-clean: the painted
+track's position is `--slider-pct`, which slider.js sets from the input
+on load and on every `input` event. No inline style is emitted. Without
+JS the painted track is hidden by CSS (`html:not(.js)`) and the native
+range control shows instead, so the value is never misrepresented.
+
+`range: true` renders two inputs over one track (`--slider-from` /
+`--slider-to`): `name` and `<name>_end`, `value` and `valueEnd`.
 
 ## Types
+
+### `SliderLabels`
+
+The text a range slider carries besides its own label. (A single slider
+prints none: its readout is the number, `format`'s words or `unit`.)
+
+| Prop | Type | Required | Description |
+| --- | --- | --- | --- |
+| `from` | `string` | yes | Name of the lower thumb, and its visible label on a page without the script. @default "From" |
+| `to` | `string` | yes | Name of the upper thumb, and its visible label on a page without the script. @default "To" |
+| `range` | `string` | yes | The live value of a range, here and as slider.js rewrites it: `{from}` and `{to}` are replaced with the two values. @default "{from} – {to}" |
 
 ### `SliderProps`
 
 | Prop | Type | Required | Description |
 | --- | --- | --- | --- |
-| `id` | `string` | yes |  |
-| `name` | `string` | yes |  |
+| `id` | `string` | yes | Id of the range input; a range slider's second input is `<id>-end`. |
+| `name` | `string` | yes | Field name; a range slider's second input posts as `<name>_end`. |
 | `label` | `string` |  | The slider's own label; it also turns on the live value readout. |
+| `ariaLabel` | `string` |  | Accessible name when nothing visible names the slider: of the input, or of the pair of thumbs when `range` is set. |
 | `showValue` | `boolean` |  | Show the live value without a label of the slider's own — for a Slider inside a `FormField`, whose label already names it. The value sits at the end of the row above the track. @default true when `label` is set |
-| `min` | `number` |  |  |
-| `max` | `number` |  |  |
-| `step` | `number` |  |  |
-| `value` | `number` |  |  |
-| `format` | `(value: number) => string` |  | `(v) => "12 workers"`. Pluralise here, not in the template. |
+| `min` | `number` |  | Default: 0. |
+| `max` | `number` |  | Default: 100. |
+| `step` | `number` |  | Default: 1. |
+| `value` | `number` |  | The value; the lower one of a range. @default min |
+| `range` | `boolean` |  | Two thumbs on one track: a second native range input (`<id>-end`, posted as `<name>_end`) holds the upper value, and the fill is painted between the two. Each thumb is a real input, so keyboard, touch and form submission are the browser's own. Without the script the page shows the two inputs as labelled rows. |
+| `valueEnd` | `number` |  | The upper value of a range. @default max |
+| `minGap` | `number` |  | The least distance the two thumbs of a range keep, in value units. At 0 they can meet; they never cross. @default 0 |
+| `labels` | `Partial` |  | Built-in text of a range, any subset replaced — see {@link SliderLabels}. |
+| `format` | `(value: number) => string` |  | `(v) => "12 workers"`. Pluralise here, not in the template. On a range it formats each value, and is each thumb's `aria-valuetext`. |
 | `unit` | `string` |  | Unit word appended to the live value by slider.js as the thumb moves (`"workers"`), with an optional singular form (`"worker"`). Without it the script shows the bare number — `format` only runs server-side. |
-| `unitOne` | `string` |  |  |
+| `unitOne` | `string` |  | The unit's singular form, used at exactly 1. |
 | `scale` | `string[]` |  | Tick labels under the track; implies the stepped treatment. The live output shows the matching label as the thumb moves. |
-| `disabled` | `boolean` |  |  |
+| `disabled` | `boolean` |  | Disables the input (both inputs of a range): it does not move and is not posted. |
+| `attrs` | `Attrs` |  | Attributes for the root element; `class` merges. |
+
+## Constants
+
+- `SLIDER_LABELS`: `SliderLabels` — English defaults of {@link SliderLabels}.
 
 ## Usage
 
@@ -109,16 +133,60 @@ FormField({
 </div>
 ```
 
+### A price range
+
+`range: true` renders two native range inputs over one track. They post as `price` and `price_end`, stop `minGap` apart, and `labels` names each thumb.
+
+```ts
+Slider({
+  id: "price",
+  name: "price",
+  label: "Price",
+  range: true,
+  min: 0,
+  max: 500,
+  step: 10,
+  value: 120,
+  valueEnd: 380,
+  minGap: 20,
+  unit: "USD",
+  labels: { from: "Lowest price", to: "Highest price" },
+})
+```
+
+```html
+<div class="slider slider--range" data-slider="" data-slider-range="" data-slider-min-gap="20" data-slider-unit="USD" data-label-range="{from} – {to}">
+  <div class="slider__head">
+    <label class="slider__label" id="price-label" for="price">Price</label>
+    <output class="slider__value" for="price price-end" data-slider-output>120 USD – 380 USD</output>
+  </div>
+  <div class="slider__control" role="group" aria-labelledby="price-label">
+    <label class="slider__thumb-label" id="price-thumb-label" for="price">Lowest price</label>
+    <input class="slider__input slider__input--from" id="price" name="price" type="range" min="0" max="500" step="10" value="120" aria-labelledby="price-label price-thumb-label" aria-valuetext="120 USD" data-slider-from="">
+    <label class="slider__thumb-label" id="price-end-thumb-label" for="price-end">Highest price</label>
+    <input class="slider__input slider__input--to" id="price-end" name="price_end" type="range" min="0" max="500" step="10" value="380" aria-labelledby="price-label price-end-thumb-label" aria-valuetext="380 USD" data-slider-to="">
+    <span class="slider__track"></span>
+    <span class="slider__fill"></span>
+    <span class="slider__thumb slider__thumb--from"></span>
+    <span class="slider__thumb slider__thumb--to"></span>
+  </div>
+  <div class="slider__scale">
+    <span>0</span>
+    <span>500</span>
+  </div>
+</div>
+```
+
 ## CSS hooks
 
 Classes defined by `components/slider/slider.css` — structural, token-driven; override from an unlayered stylesheet (see [Theming](../UI-Theming.md)):
 
-`.form-field`, `.form-field__label`, `.js`, `.slider`, `.slider--range`, `.slider--stepped`, `.slider--value-only`, `.slider__control`, `.slider__fill`, `.slider__head`, `.slider__input`, `.slider__label`, `.slider__scale`, `.slider__scale-item--active`, `.slider__thumb`, `.slider__thumb--from`, `.slider__thumb--to`, `.slider__tick`, `.slider__ticks`, `.slider__track`, `.slider__value`
+`.form-field`, `.form-field__label`, `.js`, `.slider`, `.slider--range`, `.slider--stepped`, `.slider--value-only`, `.slider__control`, `.slider__fill`, `.slider__head`, `.slider__input`, `.slider__input--from`, `.slider__input--to`, `.slider__label`, `.slider__scale`, `.slider__scale-item--active`, `.slider__thumb`, `.slider__thumb--from`, `.slider__thumb--to`, `.slider__thumb-label`, `.slider__tick`, `.slider__ticks`, `.slider__track`, `.slider__value`
 
 ## Behaviour
 
 `components/slider/slider.js` ships in `ui.js` (delegated on `document`, re-initialised after a rAPId swap).
 
-Attributes it reads or writes: `data-slider`, `data-slider-labels`, `data-slider-output`, `data-slider-unit`, `data-slider-unit-one`.
+Attributes it reads or writes: `data-label-range`, `data-slider`, `data-slider-from`, `data-slider-labels`, `data-slider-min-gap`, `data-slider-output`, `data-slider-pinned`, `data-slider-range`, `data-slider-to`, `data-slider-unit`, `data-slider-unit-one`.
 
-Events: `rapid:swapped`.
+Events: `rapid:swapped`, `slider:change`.

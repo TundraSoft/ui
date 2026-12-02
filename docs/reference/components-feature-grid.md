@@ -52,8 +52,8 @@ Plain items on the page ground, or each in its own bordered card.
 | `title` | `string | Html` |  | A heading over the grid. |
 | `text` | `string | Html` |  | A line under the heading. |
 | `items` | `FeatureItem[]` | yes |  |
-| `columns` | `FeatureGridColumns` |  |  |
-| `variant` | `FeatureGridVariant` |  |  |
+| `columns` | `FeatureGridColumns` |  | Default: "3". |
+| `variant` | `FeatureGridVariant` |  | Default: "plain". |
 | `align` | `"start" | "center"` |  | Text alignment inside each item (and of the heading). @default "start" |
 | `attrs` | `Attrs` |  |  |
 

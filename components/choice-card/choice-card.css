@@ -1,0 +1,297 @@
+/*
+ * ChoiceCard: a radio or checkbox drawn as a card. The <label> is the
+ * card; the real <input> lies over it, invisible but focusable, and every
+ * state is a sibling rule off it (`input:checked + .choice-card__box`), so
+ * nothing here needs :has() or a script.
+ */
+.choice-card {
+  --choice-card-padding: var(--space-4);
+  --choice-card-gap: var(--space-3);
+  --choice-card-radius: var(--radius-md);
+  --choice-card-mark-size: calc(var(--space-4) + 2 * var(--border-width));
+  --choice-card-accent: var(--color-accent);
+  --choice-card-accent-contrast: var(--color-accent-contrast);
+
+  position: relative;
+  display: block;
+  min-width: 0;
+  cursor: pointer;
+}
+
+.choice-card--sm {
+  --choice-card-padding: var(--space-3);
+  --choice-card-gap: var(--space-2);
+  --choice-card-radius: var(--radius-sm);
+}
+
+.choice-card--lg {
+  --choice-card-padding: var(--space-5);
+  --choice-card-gap: var(--space-4);
+  --choice-card-radius: var(--radius-lg);
+}
+
+/* Over the whole card: a click anywhere is a click on the input, and the
+   browser scrolls to and focuses the real control. */
+.choice-card__input {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  margin: 0;
+  opacity: 0;
+  cursor: inherit;
+}
+
+.choice-card__box {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--choice-card-gap);
+  min-height: var(--control-height-lg);
+  height: 100%;
+  padding: var(--choice-card-padding);
+  border: var(--border-width) solid var(--color-border-control);
+  border-radius: var(--choice-card-radius);
+  background: var(--color-surface);
+  color: var(--color-text);
+  box-shadow: var(--shadow-sm);
+  transition:
+    border-color var(--transition-fast),
+    box-shadow var(--transition-fast),
+    background var(--transition-fast);
+}
+
+/* :where() keeps this below the checked and invalid frames that follow. */
+.choice-card:hover :where(.choice-card__input:not(:disabled, :checked)) + .choice-card__box {
+  border-color: var(--color-text-muted);
+}
+
+.choice-card__media {
+  display: inline-flex;
+  flex: 0 0 auto;
+  align-items: center;
+  justify-content: center;
+  color: var(--color-text-muted);
+}
+
+.choice-card__body {
+  display: flex;
+  flex: 1 1 auto;
+  flex-direction: column;
+  gap: var(--space-1);
+  min-width: 0;
+}
+
+.choice-card__label {
+  font-size: var(--font-size-base);
+  font-weight: var(--font-weight-medium);
+  line-height: var(--line-height-tight);
+  overflow-wrap: anywhere;
+}
+
+.choice-card__description {
+  font-size: var(--font-size-sm);
+  color: var(--color-text-muted);
+}
+
+.choice-card__aside {
+  flex: 0 0 auto;
+  font-size: var(--font-size-sm);
+  font-weight: var(--font-weight-medium);
+  line-height: var(--line-height-tight);
+  text-align: end;
+}
+
+.choice-card--sm .choice-card__label,
+.choice-card--sm .choice-card__aside {
+  font-size: var(--font-size-sm);
+}
+
+.choice-card--sm .choice-card__description {
+  font-size: var(--font-size-xs);
+}
+
+.choice-card--lg .choice-card__label {
+  font-size: var(--font-size-lg);
+}
+
+/* The mark: an empty ring or square, then a dot or a tick. Shape, not
+   only colour, says which card is chosen. */
+.choice-card__mark {
+  display: inline-flex;
+  flex: 0 0 auto;
+  align-items: center;
+  justify-content: center;
+  width: var(--choice-card-mark-size);
+  height: var(--choice-card-mark-size);
+  border: var(--border-width) solid var(--color-border-control);
+  border-radius: var(--radius-sm);
+  background: var(--color-surface);
+  color: var(--choice-card-accent-contrast);
+  transition:
+    background var(--transition-fast),
+    border-color var(--transition-fast);
+}
+
+.choice-card--radio .choice-card__mark {
+  border-radius: var(--radius-full);
+}
+
+.choice-card__mark > * {
+  opacity: 0;
+  transform: scale(0.5);
+  transition:
+    opacity var(--transition-fast),
+    transform var(--duration-base) var(--ease-spring);
+}
+
+.choice-card__dot {
+  width: calc(var(--choice-card-mark-size) / 3);
+  height: calc(var(--choice-card-mark-size) / 3);
+  border-radius: var(--radius-full);
+  background: currentColor;
+}
+
+.choice-card__input:checked + .choice-card__box {
+  border-color: var(--choice-card-accent);
+  box-shadow:
+    0 0 0 var(--border-width) var(--choice-card-accent),
+    var(--shadow-sm);
+}
+
+.choice-card__input:checked + .choice-card__box .choice-card__mark {
+  border-color: var(--choice-card-accent);
+  background: var(--choice-card-accent);
+}
+
+.choice-card__input:checked + .choice-card__box .choice-card__mark > * {
+  opacity: 1;
+  transform: none;
+}
+
+.choice-card__input:checked + .choice-card__box .choice-card__media {
+  color: var(--choice-card-accent);
+}
+
+.choice-card__input:focus-visible + .choice-card__box {
+  outline: var(--ring-width) solid var(--ring-color);
+  outline-offset: var(--ring-offset);
+}
+
+.choice-card__input:disabled {
+  cursor: not-allowed;
+}
+
+.choice-card__input:disabled + .choice-card__box {
+  border-color: var(--color-border);
+  background: var(--color-surface-sunken);
+  color: var(--color-disabled-text);
+  box-shadow: none;
+}
+
+.choice-card__input:disabled + .choice-card__box .choice-card__description,
+.choice-card__input:disabled + .choice-card__box .choice-card__media {
+  color: var(--color-disabled-text);
+}
+
+.choice-card__input:disabled:checked + .choice-card__box .choice-card__mark {
+  border-color: var(--color-disabled-text);
+  background: var(--color-disabled-text);
+}
+
+/* Invalid: a card whose input says so, and every card of a group for as
+   long as the group shows its error (the message comes first in the
+   markup). form.js re-checks only the radio that was picked, so the rest
+   of a now answered set keep their mark until the next submit; a radio it
+   flagged that the browser has since found valid draws no frame. */
+.choice-card__input[aria-invalid="true"]:not([data-validated="invalid"]:valid) + .choice-card__box,
+.choice-card-group__error ~ .choice-card-group__cards .choice-card__box {
+  border-color: var(--color-danger);
+}
+
+.choice-card__input[aria-invalid="true"]:not([data-validated="invalid"]:valid):checked + .choice-card__box,
+.choice-card-group__error ~ .choice-card-group__cards .choice-card__input:checked + .choice-card__box {
+  box-shadow:
+    0 0 0 var(--border-width) var(--color-danger),
+    var(--shadow-sm);
+}
+
+/* A message form.js puts under a card that stands alone. */
+.choice-card > .form-field__error {
+  position: relative;
+  margin-block-start: var(--space-1);
+}
+
+/* ------------------------------------------------------------ group */
+.choice-card-group {
+  display: block;
+  min-width: 0;
+}
+
+.choice-card-group__legend {
+  margin-block-end: var(--space-2);
+  font-size: var(--font-size-sm);
+  font-weight: var(--font-weight-medium);
+  color: var(--color-text);
+}
+
+.choice-card-group__field {
+  gap: var(--space-2);
+}
+
+.choice-card-group__cards {
+  order: 1;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--space-3);
+}
+
+/* Under the cards whatever its place in the markup: the server's message
+   comes before them, form.js appends its own after. */
+.choice-card-group__field > .form-field__error {
+  order: 2;
+}
+
+.choice-card-group__field > .form-field__help {
+  order: 3;
+}
+
+@media screen and (min-width: 576px) {
+  .choice-card-group--cols-2 .choice-card-group__cards,
+  .choice-card-group--cols-3 .choice-card-group__cards,
+  .choice-card-group--cols-4 .choice-card-group__cards {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+@media screen and (min-width: 768px) {
+  .choice-card-group--cols-3 .choice-card-group__cards {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+
+  .choice-card-group--cols-4 .choice-card-group__cards {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+  }
+}
+
+@media (forced-colors: active) {
+  .choice-card__input:checked + .choice-card__box {
+    border-color: Highlight;
+    box-shadow: 0 0 0 var(--border-width) Highlight;
+  }
+
+  .choice-card__input:checked + .choice-card__box .choice-card__mark {
+    border-color: Highlight;
+    background: Highlight;
+    color: HighlightText;
+  }
+
+  .choice-card__input:disabled + .choice-card__box {
+    border-color: GrayText;
+    color: GrayText;
+  }
+
+  .choice-card__input[aria-invalid="true"] + .choice-card__box,
+  .choice-card-group__error ~ .choice-card-group__cards .choice-card__box {
+    border-style: dashed;
+  }
+}

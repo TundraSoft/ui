@@ -43,6 +43,15 @@ How tall the block may grow before it scrolls inside itself: 12 / 20 / 32 rem.
 - `"md"`
 - `"lg"`
 
+### `CodeBlockLabels`
+
+The words a `CodeBlock` prints of its own.
+
+| Prop | Type | Required | Description |
+| --- | --- | --- | --- |
+| `copy` | `string` | yes | Accessible name of the copy button. @default "Copy code" |
+| `copied` | `string` | yes | Announced (and held by the button for two seconds) after a copy. @default "Copied" |
+
 ### `CodeBlockProps`
 
 | Prop | Type | Required | Description |
@@ -58,8 +67,13 @@ How tall the block may grow before it scrolls inside itself: 12 / 20 / 32 rem.
 | `wrap` | `boolean` |  | Wrap long lines instead of scrolling sideways. |
 | `maxHeight` | `CodeBlockSize` |  | Cap the height; the block scrolls inside itself past it. |
 | `copy` | `boolean` |  | A copy button in the header, copying the raw source. @default true |
-| `copyLabel` | `string` |  | Accessible name of the copy button. @default "Copy code" |
+| `copyLabel` | `string` |  | Accessible name of the copy button. Deprecated: use `labels.copy`. **Deprecated.** Use `labels.copy`. |
+| `labels` | `Partial` |  | Built-in text, any subset replaced (see {@link CodeBlockLabels}). |
 | `attrs` | `Attrs` |  |  |
+
+## Constants
+
+- `CODE_BLOCK_LABELS`: `CodeBlockLabels` — English defaults of {@link CodeBlockLabels}.
 
 ## Usage
 

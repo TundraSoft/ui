@@ -8,10 +8,26 @@ import {
   template,
 } from "@tundralibs/rapid/ui";
 import { ConsentBanner, type ConsentBannerProps } from "../components/consent/consent.ts";
-import { ConfirmModal } from "../components/modal/modal.ts";
+import { LoadingBar, type LoadingBarProps } from "../components/loading-bar/loading-bar.ts";
+import { ConfirmModal, type ConfirmModalProps } from "../components/modal/modal.ts";
 import { type ToastPosition, ToastRegion } from "../components/toast/toast.ts";
 import { type Attrs, renderAttrs } from "../shared/attrs.ts";
+import { resolveLabels } from "../shared/labels.ts";
 import { UI_CSS, UI_JS } from "../version.ts";
+
+/**
+ * The text the document shell prints of its own. The parts it renders
+ * bring theirs: pass a `ConfirmModal`'s through `confirmDialog`, a
+ * `LoadingBar`'s through `loadingBar`, a `ConsentBanner`'s through
+ * `consent`.
+ */
+export type CoreLabels = {
+  /** The skip link, the first thing on every page (it jumps to `#main-content`). @default "Skip to content" */
+  skipLink: string;
+};
+
+/** English defaults of {@link CoreLabels}. */
+export const CORE_LABELS: CoreLabels = { skipLink: "Skip to content" };
 
 /**
  * Where the document shell loads `ui.css` / `ui.js` from.
@@ -74,15 +90,24 @@ export type CoreOptions = {
   bodyAttrs?: DocumentAttrs;
   /**
    * Render the page's `ConfirmModal`, which every `data-confirm` trigger
-   * asks in (without it modal.js uses the browser's `confirm()`).
-   * @default true
+   * asks in (without it modal.js uses the browser's `confirm()`). Its
+   * props instead of `true` word it: `{ labels: { title, confirm, cancel,
+   * close } }`. @default true
    */
-  confirmDialog?: boolean;
+  confirmDialog?: boolean | ConfirmModalProps;
   /**
    * Render a `ConsentBanner` on every page (hidden until consent.js finds
    * no stored choice) — the analytics loaders run only after Accept.
    */
   consent?: ConsentBannerProps;
+  /**
+   * Render a `LoadingBar`: a thin bar across the top of the page while a
+   * rAPId swap has been in flight for more than a moment. Its props
+   * instead of `true` set its name and delay. @default false
+   */
+  loadingBar?: boolean | LoadingBarProps;
+  /** Built-in text of the shell itself, any subset replaced — see {@link CoreLabels}. */
+  labels?: Partial<CoreLabels>;
 };
 
 const HISTORY_PATH = "/__rapid/history.js";
@@ -137,8 +162,9 @@ function htmlPage(p: {
 /**
  * Builds the document shell — `Application.initialize({ ui: { core:
  * createCoreTemplate({...}) } })`. Head/meta/viewport, this library's
- * assets (CDN or self-hosted), a skip-link, the toast region and the
- * confirmation dialog; `htmlAttrs` / `bodyAttrs` / `viewport` reach the
+ * assets (CDN or self-hosted), a skip-link, the toast region, the
+ * confirmation dialog and, with `loadingBar`, the bar that shows while a
+ * swap is in flight; `htmlAttrs` / `bodyAttrs` / `viewport` reach the
  * parts rAPId's `htmlDocument` keeps fixed.
  */
 export function createCoreTemplate(options: CoreOptions = {}): RapidTemplate<RapidCoreData> {
@@ -146,6 +172,12 @@ export function createCoreTemplate(options: CoreOptions = {}): RapidTemplate<Rap
   const prefix = assets === "cdn" ? "" : assets.replace(/\/$/, "");
   const extraCss = options.stylesheets ?? [];
   const extraJs = options.scripts ?? [];
+  const l = resolveLabels(CORE_LABELS, options.labels);
+  const skipLink = html`<a class="skip-link" href="#main-content">${l.skipLink}</a>`;
+  const loadingBar = options.loadingBar ? LoadingBar(options.loadingBar === true ? {} : options.loadingBar) : "";
+  const confirmDialog = options.confirmDialog === false
+    ? ""
+    : ConfirmModal(typeof options.confirmDialog === "object" ? options.confirmDialog : {});
 
   return template<RapidCoreData>((data, view) => {
     const css = assets === "cdn"
@@ -170,12 +202,10 @@ export function createCoreTemplate(options: CoreOptions = {}): RapidTemplate<Rap
       // the app's own — all deferred, so `<body data-*>` overrides are
       // in place before any of them evaluate.
       body: html`
-        ${raw('<a class="skip-link" href="#main-content">Skip to content</a>')}${data
-          .body}${options.toastRegion === false
-          ? ""
-          : ToastRegion({ position: options.toastPosition })}${options.confirmDialog === false
-          ? ""
-          : ConfirmModal()}${options.consent ? ConsentBanner(options.consent) : ""}<script src="${view.runtimePath}"
+        ${skipLink}${loadingBar}${data
+          .body}${options.toastRegion === false ? "" : ToastRegion({
+            position: options.toastPosition,
+          })}${confirmDialog}${options.consent ? ConsentBanner(options.consent) : ""}<script src="${view.runtimePath}"
           defer></script>${options.history ? html`<script src="${HISTORY_PATH}" defer></script>` : ""}${options.live
             ? html`<script src="${LIVE_PATH}" defer></script>`
             : ""}${js}${extraJs.map((s) =>

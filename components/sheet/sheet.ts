@@ -1,6 +1,16 @@
 import { type Html, html } from "@tundralibs/rapid/ui";
 import { type Attrs, classAttrs, mergeAttrs } from "../../shared/attrs.ts";
 import { Icon } from "../../shared/icons.ts";
+import { resolveLabels } from "../../shared/labels.ts";
+
+/** The text `Sheet` prints of its own. */
+export type SheetLabels = {
+  /** Accessible name of the × button in the header. Default "Close". */
+  close: string;
+};
+
+/** English defaults of `SheetLabels`. */
+export const SHEET_LABELS: SheetLabels = { close: "Close" };
 
 /** Which edge the panel comes from on a wide screen; below 768px every sheet is a bottom sheet. */
 export type SheetSide = "end" | "start" | "bottom";
@@ -11,7 +21,7 @@ export type SheetSize = "sm" | "md" | "lg";
 export type SheetProps = {
   /** Required: a trigger opens it by id (`data-sheet-open="#<id>"`). */
   id: string;
-  /** Heading in the sticky header; omit for a bare panel and give `label`. */
+  /** Heading in the sticky header; omit for a bare panel and give `ariaLabel`. */
   title?: string | Html;
   /** The scrolling content. */
   body: string | Html;
@@ -22,7 +32,14 @@ export type SheetProps = {
   /** @default "md" */
   size?: SheetSize;
   /** Accessible name when there is no visible title. */
+  ariaLabel?: string;
+  /**
+   * Older name of `ariaLabel`: still honoured, and `ariaLabel` wins when both are set.
+   * @deprecated Use `ariaLabel`.
+   */
   label?: string;
+  /** Built-in text; see `SheetLabels`. */
+  labels?: Partial<SheetLabels>;
   /**
    * Open as soon as it is on the page — on load, and when a swap puts it
    * there (sheet.js). Re-render a form's sheet with `open` after a failed
@@ -45,6 +62,7 @@ export type SheetProps = {
  * stay put while the body scrolls.
  */
 export function Sheet(props: SheetProps): Html {
+  const l = resolveLabels(SHEET_LABELS, props.labels);
   const titleId = `${props.id}-title`;
   const side = props.side ?? "end";
   const size = props.size ?? "md";
@@ -54,7 +72,7 @@ export function Sheet(props: SheetProps): Html {
     mergeAttrs(props.attrs, {
       id: props.id,
       "aria-labelledby": props.title ? titleId : undefined,
-      "aria-label": props.title ? undefined : props.label,
+      "aria-label": props.title ? undefined : props.ariaLabel ?? props.label,
       "data-sheet": "",
       "data-sheet-autoopen": props.open ? "" : undefined,
     }),
@@ -63,7 +81,7 @@ export function Sheet(props: SheetProps): Html {
   );
   const title = props.title ? html`<h2 class="sheet__title" id="${titleId}">${props.title}</h2>` : html`<span></span>`;
   const close = closable
-    ? html`<button type="button" class="sheet__close" data-sheet-close aria-label="Close">${
+    ? html`<button type="button" class="sheet__close" data-sheet-close aria-label="${l.close}">${
       Icon("x", { size: 16 })
     }</button>`
     : "";

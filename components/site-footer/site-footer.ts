@@ -7,8 +7,13 @@ export type SiteFooterColumn = {
 };
 
 export type SiteFooterSocial = {
-  /** The accessible name — "Acme on GitHub". */
-  label: string;
+  /** The link's accessible name — "Acme on GitHub". The link shows only its icon, so give one. */
+  ariaLabel?: string;
+  /**
+   * Older name of `ariaLabel`: still honoured, and `ariaLabel` wins when both are set.
+   * @deprecated Use `ariaLabel`.
+   */
+  label?: string;
   href: string;
   icon: Html;
 };
@@ -78,7 +83,9 @@ export function SiteFooter(props: SiteFooterProps): Html {
                 hasSocial &&
                 html`<ul class="site-footer__social">${
                   props.social!.map((s) =>
-                    html`<li><a class="site-footer__social-link" href="${s.href}" aria-label="${s.label}">${s.icon}</a></li>`
+                    html`<li><a class="site-footer__social-link" href="${s.href}" aria-label="${
+                      s.ariaLabel ?? s.label ?? ""
+                    }">${s.icon}</a></li>`
                   )
                 }</ul>`
               }</div>`}

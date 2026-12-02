@@ -21,6 +21,15 @@ Without JS the input is still a number field with keyboard stepping.
 
 ## Types
 
+### `NumberInputLabels`
+
+The text `NumberInput` prints of its own.
+
+| Prop | Type | Required | Description |
+| --- | --- | --- | --- |
+| `decrement` | `string` | yes | Accessible name of the − stepper. Default "Decrease". |
+| `increment` | `string` | yes | Accessible name of the + stepper. Default "Increase". |
+
 ### `NumberInputSize`
 
 - `"sm"`
@@ -46,16 +55,20 @@ number, and without JS the field is plain).
 | `value` | `number` |  |  |
 | `min` | `number` |  |  |
 | `max` | `number` |  |  |
-| `step` | `number | "any"` |  |  |
+| `step` | `number | "any"` |  | Default: 1. |
 | `placeholder` | `string` |  |  |
 | `disabled` | `boolean` |  |  |
 | `required` | `boolean` |  |  |
 | `invalid` | `boolean` |  | Reported invalid by the server — draws the danger frame. |
-| `size` | `NumberInputSize` |  |  |
+| `size` | `NumberInputSize` |  | Default: "md". |
 | `unit` | `string` |  | A suffix addon after the field: `"kg"`, `"%"`, `"seats"`. |
-| `format` | `NumberInputFormat` |  |  |
-| `labels` | `{ decrement?: string; increment?: string }` |  | Accessible names of the two steppers. @default { decrement: "Decrease", increment: "Increase" } |
+| `format` | `NumberInputFormat` |  | Default: "plain". |
+| `labels` | `Partial` |  | Built-in text — the accessible names of the two steppers; see `NumberInputLabels`. |
 | `attrs` | `Attrs` |  | Extra attributes on the root; a `class` merges. |
+
+## Constants
+
+- `NUMBER_INPUT_LABELS`: `NumberInputLabels` — English defaults of `NumberInputLabels`.
 
 ## Usage
 

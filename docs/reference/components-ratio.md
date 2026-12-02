@@ -33,7 +33,7 @@ while the content loads.
 
 | Prop | Type | Required | Description |
 | --- | --- | --- | --- |
-| `ratio` | `RatioValue` |  |  |
+| `ratio` | `RatioValue` |  | Default: "16x9". |
 | `content` | `Html` | yes | What fills the box: an iframe, a video, an image. |
 | `attrs` | `Attrs` |  |  |
 

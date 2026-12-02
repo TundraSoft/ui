@@ -16,6 +16,18 @@ Pagination(props: PaginationProps): Html
 
 ## Types
 
+### `PaginationLabels`
+
+The text `Pagination` prints of its own.
+
+| Prop | Type | Required | Description |
+| --- | --- | --- | --- |
+| `name` | `string` | yes | The nav's accessible name when `ariaLabel` is not given. Default "Pagination". |
+| `page` | `string` | yes | Accessible name of a page link; `{n}` is the page. Default "Page {n}". |
+| `status` | `string` | yes | The line a phone shows in place of the page numbers; `{page}` and `{total}` are filled. Default "Page {page} of {total}". |
+| `previous` | `string` | yes | Accessible name of the ‹ link. Default "Previous page". |
+| `next` | `string` | yes | Accessible name of the › link. Default "Next page". |
+
 ### `PaginationProps`
 
 | Prop | Type | Required | Description |
@@ -26,9 +38,15 @@ Pagination(props: PaginationProps): Html
 | `buildHref` | `(page: number) => string` | yes | Build a page's URL — implement with rAPId's `withQuery()` (§7) so existing query params survive: `(p) => withQuery(path, view.query, { page: p })`. |
 | `siblingCount` | `number` |  |  |
 | `target` | `string` |  | Make every link a rAPId swap of `target` (a selector — the paginated region, e.g. `#orders`), pushed to history. Without `target` the runtime would swap the response into the link itself. |
-| `swappable` | `boolean` |  |  |
+| `swappable` | `boolean` |  | **Deprecated.** use `target` — kept so older callers still type-check. |
+| `ariaLabel` | `string` |  | The nav's accessible name — distinct per nav when a page has several. @default `labels.name` ("Pagination") |
+| `labels` | `Partial` |  | Built-in text; see `PaginationLabels`. |
 | `linkAttrs` | `Attrs` |  |  |
 | `attrs` | `Attrs` |  |  |
+
+## Constants
+
+- `PAGINATION_LABELS`: `PaginationLabels` — English defaults of `PaginationLabels`.
 
 ## Usage
 

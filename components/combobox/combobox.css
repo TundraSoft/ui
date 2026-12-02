@@ -4,6 +4,8 @@
  * there is no client-side index. combobox.js owns filtering, roving focus and picks.
  */
 .combobox {
+  /* The air above and below a token's text. */
+  --combobox-token-inset: calc(var(--space-1) / 2);
   position: relative;
 }
 
@@ -23,7 +25,7 @@
   align-items: center;
   height: var(--control-height-md);
   padding-inline: var(--space-2) var(--space-3);
-  border: var(--border-width) solid var(--color-border-control, var(--color-border-strong));
+  border: var(--border-width) solid var(--color-border-control);
   border-radius: var(--radius-md);
   background: var(--color-surface);
 }
@@ -212,7 +214,7 @@
   font-weight: var(--font-weight-semibold);
   background: var(--color-warning-soft);
   @supports (color: color-mix(in oklab, red, blue)) {
-    background: color-mix(in oklab, var(--color-accent, var(--color-primary)) 22%, var(--color-surface));
+    background: color-mix(in oklab, var(--color-accent) 22%, var(--color-surface));
   }
   border-radius: 2px;
 }
@@ -288,10 +290,33 @@
   display: inline-flex;
   align-items: center;
   gap: var(--space-1);
-  padding: 2px var(--space-1) 2px var(--space-2);
+  /* Never wider than the field: a long token breaks inside itself. */
+  min-width: 0;
+  max-width: 100%;
+  overflow-wrap: anywhere;
+  padding-block: var(--combobox-token-inset);
+  padding-inline: var(--space-2) var(--space-1);
   border-radius: var(--radius-sm);
   background: var(--color-surface-sunken);
   font-size: var(--font-size-sm);
+}
+
+/* The token whose button has focus is the selected one (Backspace or
+   Delete removes it): the ring goes around the whole token. Where :has()
+   is missing, the button's own ring below is what shows. */
+.combobox__token:has(.combobox__token-remove:focus-visible) {
+  outline: var(--ring-width) solid var(--ring-color);
+  outline-offset: var(--border-width);
+}
+
+.combobox__token:has(.combobox__token-remove:focus-visible) .combobox__token-remove {
+  outline: none;
+}
+
+/* "This one, already": the token a duplicate was typed for (combobox.js). */
+.combobox__token[data-flash] {
+  outline: var(--ring-width) solid var(--color-warning);
+  outline-offset: var(--border-width);
 }
 
 .combobox__token-remove {
@@ -307,13 +332,17 @@
   color: var(--color-text-muted);
   cursor: pointer;
 
-  &:hover {
+  &:hover:where(:not(:disabled)) {
     color: var(--color-danger);
   }
 
   &:focus-visible {
     outline: var(--ring-width) solid var(--ring-color);
     outline-offset: 1px;
+  }
+
+  &:disabled {
+    cursor: not-allowed;
   }
 }
 
@@ -326,4 +355,61 @@
    still rendered (a swapped ComboboxList brings its own), just not shown. */
 .combobox--no-hints .combobox__hints {
   display: none;
+}
+
+/* Combobox({ creatable }) / TagInput: the "Create …" row. An option like
+   the others (hover, the active highlight), set apart by its plus and a
+   rule above it whenever a row precedes it. */
+.combobox__option--create {
+  font-weight: var(--font-weight-medium);
+}
+
+.combobox__option--create .combobox__option-lead {
+  color: var(--color-accent-strong);
+}
+
+.combobox__option:not([hidden], [data-combobox-tucked]) ~ .combobox__option--create,
+.combobox__empty:not([hidden]) ~ .combobox__option--create {
+  border-block-start: var(--border-width) solid var(--color-border-subtle);
+}
+
+/* TagInput: the text box keeps room to type in beside the tokens, and
+   takes a line of its own when there is none. */
+.combobox--tags {
+  --combobox-entry-min-width: var(--space-16);
+}
+
+.combobox--tags .combobox__input {
+  flex-basis: var(--combobox-entry-min-width);
+}
+
+/* Combobox({ disabled }) / TagInput({ disabled }). */
+.combobox--disabled .combobox__field {
+  background: var(--color-surface-sunken);
+  border-color: var(--color-border);
+  color: var(--color-disabled-text);
+  cursor: not-allowed;
+}
+
+.combobox--disabled .combobox__input,
+.combobox--disabled .combobox__caret {
+  color: var(--color-disabled-text);
+  cursor: not-allowed;
+}
+
+/* The highlighted option and a token are told apart by their ground
+   alone; where colours are forced, an outline says the same. */
+@media (forced-colors: active) {
+  .combobox__option[data-active] {
+    outline: var(--ring-width) solid Highlight;
+    outline-offset: calc(-1 * var(--ring-width));
+  }
+
+  .combobox__token {
+    outline: var(--border-width) solid CanvasText;
+  }
+
+  .combobox__token[data-flash] {
+    outline: var(--ring-width) solid Highlight;
+  }
 }

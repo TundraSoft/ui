@@ -2,8 +2,65 @@ import { type Html, html } from "@tundralibs/rapid/ui";
 import { type Attrs, mergeAttrs, renderAttrs } from "../../shared/attrs.ts";
 import { FormField, FormGrid } from "../form-field/form-field.ts";
 import { Input, type ValidationMessages } from "../input/input.ts";
+import { labelAttrs, resolveLabels } from "../../shared/labels.ts";
 
 export type CardFieldPart = "number" | "expiry" | "name" | "cvc";
+
+/** The words `CardFields` prints of its own. */
+export type CardFieldsLabels = {
+  /** Label of the number field. @default "Card number" */
+  number: string;
+  /** Label of the expiry field. @default "Expiry" */
+  expiry: string;
+  /** Label of the name field. @default "Name on card" */
+  name: string;
+  /** Label of the security-code field. @default "CVC" */
+  cvc: string;
+  /** Placeholder of the number field. @default "1234 5678 9012 3456" */
+  numberPlaceholder: string;
+  /** Placeholder of the expiry field. @default "MM/YY" */
+  expiryPlaceholder: string;
+  /** Placeholder of the security-code field. @default "123" */
+  cvcPlaceholder: string;
+  /** The message for a complete number that fails the checksum (`luhn`). @default "Check the card number" */
+  luhn: string;
+  /** The message for an expiry date in the past. @default "This card has expired" */
+  expired: string;
+  /** The message for an expiry month outside 01–12, when `messages.expiry` gives none. @default "Enter MM/YY" */
+  expiryFormat: string;
+  /** Brand shown beside the number for an Amex prefix. @default "Amex" */
+  amex: string;
+  /** @default "Visa" */
+  visa: string;
+  /** @default "Mastercard" */
+  mastercard: string;
+  /** @default "Discover" */
+  discover: string;
+  /** @default "Diners" */
+  diners: string;
+  /** @default "JCB" */
+  jcb: string;
+};
+
+/** English defaults of {@link CardFieldsLabels}. */
+export const CARD_FIELDS_LABELS: CardFieldsLabels = {
+  number: "Card number",
+  expiry: "Expiry",
+  name: "Name on card",
+  cvc: "CVC",
+  numberPlaceholder: "1234 5678 9012 3456",
+  expiryPlaceholder: "MM/YY",
+  cvcPlaceholder: "123",
+  luhn: "Check the card number",
+  expired: "This card has expired",
+  expiryFormat: "Enter MM/YY",
+  amex: "Amex",
+  visa: "Visa",
+  mastercard: "Mastercard",
+  discover: "Discover",
+  diners: "Diners",
+  jcb: "JCB",
+};
 
 export type CardFieldsProps = {
   /** Base of the field names: `<name>-number`, `<name>-expiry`, `<name>-name`, `<name>-cvc`. @default "card" */
@@ -18,10 +75,19 @@ export type CardFieldsProps = {
    * the format rules are length, digits, expiry range and CVC length.
    */
   luhn?: boolean;
-  /** Field labels, for translation. */
-  labels?: Partial<Record<CardFieldPart, string>>;
-  /** Validator messages per part, plus the two rules the script adds. */
-  messages?: Partial<Record<CardFieldPart, string>> & { expired?: string; luhn?: string };
+  /** Built-in text, any subset replaced: field labels, placeholders, the script's messages, brand names (see {@link CardFieldsLabels}). */
+  labels?: Partial<CardFieldsLabels>;
+  /**
+   * Validator messages per part (shown for a missing or malformed value).
+   * `expired` and `luhn` are deprecated here: use `labels.expired` and
+   * `labels.luhn`.
+   */
+  messages?: Partial<Record<CardFieldPart, string>> & {
+    /** @deprecated Use `labels.expired`. */
+    expired?: string;
+    /** @deprecated Use `labels.luhn`. */
+    luhn?: string;
+  };
   /**
    * Server-side errors per part (`RapidFormError.fields[<name>-number]`
    * etc.), rendered like any FormField error.
@@ -34,13 +100,6 @@ export type CardFieldsProps = {
   values?: Partial<Record<"name" | "expiry", string>>;
   disabled?: boolean;
   attrs?: Attrs;
-};
-
-const LABELS: Record<CardFieldPart, string> = {
-  number: "Card number",
-  expiry: "Expiry",
-  name: "Name on card",
-  cvc: "CVC",
 };
 
 const SPAN: Record<CardFieldPart, 12 | 6> = { number: 12, name: 12, expiry: 6, cvc: 6 };
@@ -63,7 +122,10 @@ export function CardFields(props: CardFieldsProps): Html {
   const parts: CardFieldPart[] = props.fields?.length
     ? [...new Set<CardFieldPart>(["number", ...props.fields])]
     : ["number", "expiry", "name", "cvc"];
-  const labels = { ...LABELS, ...props.labels };
+  const labels = resolveLabels(CARD_FIELDS_LABELS, props.labels, {
+    expired: props.messages?.expired,
+    luhn: props.messages?.luhn,
+  });
   const isRequired = (part: CardFieldPart) =>
     typeof props.required === "object" ? props.required[part] ?? true : props.required ?? true;
   const fieldId = (part: CardFieldPart) => `${name}-${part}`;
@@ -92,7 +154,7 @@ export function CardFields(props: CardFieldsProps): Html {
                 autocomplete: "cc-number",
                 pattern: "[0-9 ]{13,23}",
                 maxLength: 23,
-                placeholder: "1234 5678 9012 3456",
+                placeholder: labels.numberPlaceholder,
                 extraClass: "input-group__control card-fields__number",
                 attrs: {
                   ...common.attrs,
@@ -109,7 +171,7 @@ export function CardFields(props: CardFieldsProps): Html {
             autocomplete: "cc-exp",
             pattern: "(0[1-9]|1[0-2])/[0-9]{2}",
             maxLength: 5,
-            placeholder: "MM/YY",
+            placeholder: labels.expiryPlaceholder,
             attrs: {
               ...common.attrs,
               inputmode: "numeric",
@@ -133,7 +195,7 @@ export function CardFields(props: CardFieldsProps): Html {
             autocomplete: "cc-csc",
             pattern: "[0-9]{3}",
             maxLength: 3,
-            placeholder: "123",
+            placeholder: labels.cvcPlaceholder,
             attrs: { ...common.attrs, inputmode: "numeric", "data-card-cvc": "" },
           });
       }
@@ -142,6 +204,19 @@ export function CardFields(props: CardFieldsProps): Html {
   };
 
   return html`<div class="card-fields" data-card-fields ${
-    renderAttrs(mergeAttrs(props.attrs, { "data-luhn": props.luhn ? "" : undefined }))
+    renderAttrs(mergeAttrs(props.attrs, {
+      "data-luhn": props.luhn ? "" : undefined,
+      ...labelAttrs({
+        luhn: labels.luhn,
+        expired: labels.expired,
+        expiryFormat: labels.expiryFormat,
+        amex: labels.amex,
+        visa: labels.visa,
+        mastercard: labels.mastercard,
+        discover: labels.discover,
+        diners: labels.diners,
+        jcb: labels.jcb,
+      }),
+    }))
   }>${FormGrid({ fields: parts.map(field) })}</div>`;
 }

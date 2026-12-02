@@ -1,7 +1,23 @@
 import { type Html, html } from "@tundralibs/rapid/ui";
 import { type Attrs, classAttrs, renderAttrs } from "../../shared/attrs.ts";
 import { Icon } from "../../shared/icons.ts";
+import { resolveLabels } from "../../shared/labels.ts";
 import { Badge } from "../badge/badge.ts";
+
+/** The text `Stat` prints of its own. */
+export type StatLabels = {
+  /** What a sparkline point is called when `sparklineLabels` has no name for it; `{n}` and `{total}` are filled. Default "{n} of {total}". */
+  point: string;
+  /** The tooltip of a sparkline point; `{label}` and `{value}` are filled. Default "{label}: {value}". */
+  tip: string;
+};
+
+/** English defaults of `StatLabels`. */
+export const STAT_LABELS: StatLabels = { point: "{n} of {total}", tip: "{label}: {value}" };
+
+/** Fill the `{name}` placeholders of a label. */
+const fill = (text: string, values: Record<string, string | number>): string =>
+  text.replace(/\{(\w+)\}/g, (match, key: string) => (Object.hasOwn(values, key) ? String(values[key]) : match));
 
 export type StatTone = "neutral" | "primary" | "success" | "warning" | "danger" | "info";
 
@@ -24,7 +40,7 @@ export type StatProps = {
   /**
    * One label per point ("Mar", "Week 12"), shown with the value in the
    * tooltip of that point's column (a native `<title>`, so no script).
-   * Without labels the tooltip reads "3 of 12: 48".
+   * Without labels the tooltip reads "3 of 12: 48" (`labels.point`).
    */
   sparklineLabels?: string[];
   /**
@@ -40,6 +56,8 @@ export type StatProps = {
    * the label, value, trend and note read as one.
    */
   href?: string;
+  /** Built-in text; see `StatLabels`. */
+  labels?: Partial<StatLabels>;
   attrs?: Attrs;
 };
 
@@ -64,7 +82,7 @@ function sparkPoints(data: number[]): string {
  * `<title>`: stat.js shows the label in a tip above the point the moment
  * the pointer is over it; the title is the no-script fallback.
  */
-function sparkline(data: number[], label?: string, labels?: string[]): Html {
+function sparkline(data: number[], l: StatLabels, label?: string, labels?: string[]): Html {
   const points = sparkPoints(data);
   const first = points.split(" ")[0]!.split(",")[0];
   const last = points.split(" ").pop()!.split(",")[0];
@@ -74,7 +92,7 @@ function sparkline(data: number[], label?: string, labels?: string[]): Html {
   const hits = data.map((v, i) => {
     const x = n > 1 ? Math.max(0, i * step - step / 2) : 0;
     const w = n > 1 ? (i === 0 || i === n - 1 ? step / 2 : step) : SPARK_W;
-    const tip = `${labels?.[i] ?? `${i + 1} of ${n}`}: ${String(v)}`;
+    const tip = fill(l.tip, { label: labels?.[i] ?? fill(l.point, { n: i + 1, total: n }), value: String(v) });
     return html`
       <rect class="stat__spark-hit" x="${x.toFixed(1)}" y="0" width="${w.toFixed(1)}" height="${String(SPARK_H)}"
         data-tip="${tip}">
@@ -113,6 +131,7 @@ function sparkline(data: number[], label?: string, labels?: string[]): Html {
  * behind the figure.
  */
 export function Stat(props: StatProps): Html {
+  const l = resolveLabels(STAT_LABELS, props.labels);
   const tone = props.tone ?? "neutral";
   const cls = classAttrs(
     "stat",
@@ -142,7 +161,7 @@ export function Stat(props: StatProps): Html {
           `}</span>${props.note !== undefined
           ? html`<span class="stat__note">${props.note}</span>`
           : ""}${props.sparkline && props.sparkline.length > 1
-          ? sparkline(props.sparkline, props.sparklineLabel, props.sparklineLabels)
+          ? sparkline(props.sparkline, l, props.sparklineLabel, props.sparklineLabels)
           : ""}
       </div>
   `;

@@ -1,5 +1,32 @@
 import { type Html, html } from "@tundralibs/rapid/ui";
 import { type Attrs, classAttrs, mergeAttrs } from "../../shared/attrs.ts";
+import { resolveLabels } from "../../shared/labels.ts";
+
+/** The text `Tour` prints of its own. */
+export type TourLabels = {
+  /** The button that ends the tour early. Default "Skip". */
+  skip: string;
+  /** The button to the previous step. Default "Back". */
+  back: string;
+  /** The button to the next step (tour.js writes it from `data-next-label`). Default "Next". */
+  next: string;
+  /** The same button on the last step (`data-done-label`). Default "Done". */
+  done: string;
+  /** The progress line; `{n}` and `{total}` are filled by tour.js (`data-template`). Default "{n} of {total}". */
+  progress: string;
+  /** The dialog's accessible name when `ariaLabel` is not given. Default "Tour". */
+  name: string;
+};
+
+/** English defaults of `TourLabels`. */
+export const TOUR_LABELS: TourLabels = {
+  skip: "Skip",
+  back: "Back",
+  next: "Next",
+  done: "Done",
+  progress: "{n} of {total}",
+  name: "Tour",
+};
 
 /** Where the card sits relative to the step's target; flipped by the script when there is no room. */
 export type TourPlacement = "top" | "bottom" | "start" | "end";
@@ -20,7 +47,12 @@ export type TourProps = {
   /** Required: `data-tour-start="#<id>"` on any element starts it. */
   id: string;
   steps: TourStep[];
-  /** Accessible name of the dialog. @default "Tour" */
+  /** Accessible name of the dialog. @default `labels.name` ("Tour") */
+  ariaLabel?: string;
+  /**
+   * Older name of `ariaLabel`: still honoured, and `ariaLabel` wins when both are set.
+   * @deprecated Use `ariaLabel`.
+   */
   label?: string;
   /** @default "manual" */
   startOn?: TourStart;
@@ -30,10 +62,13 @@ export type TourProps = {
    * on every visit.
    */
   storageKey?: string;
-  /** Text of the progress line; `{n}` and `{total}` are filled. @default "{n} of {total}" */
+  /**
+   * Older form of `labels.progress`: still honoured, and wins over it when both are set.
+   * @deprecated Use `labels.progress`.
+   */
   progress?: string;
-  /** Button labels. */
-  labels?: { skip?: string; back?: string; next?: string; done?: string };
+  /** Built-in text — the buttons, the progress line, the dialog's name; see `TourLabels`. */
+  labels?: Partial<TourLabels>;
   attrs?: Attrs;
 };
 
@@ -50,7 +85,10 @@ export type TourProps = {
  */
 export function Tour(props: TourProps): Html {
   const id = props.id;
-  const labels = { skip: "Skip", back: "Back", next: "Next", done: "Done", ...props.labels };
+  const labels = resolveLabels(TOUR_LABELS, props.labels, {
+    progress: props.progress,
+    name: props.ariaLabel ?? props.label,
+  });
   const root = classAttrs(
     "tour",
     mergeAttrs(props.attrs, {
@@ -75,12 +113,12 @@ export function Tour(props: TourProps): Html {
       </li>
     `
   );
-  const progress = props.progress ?? "{n} of {total}";
+  const progress = labels.progress;
   return html`
     <div ${root}>
       <div class="tour__scrim" data-tour-scrim></div>
       <div class="tour__spot" aria-hidden="true"></div>
-      <div class="tour__card" role="dialog" aria-modal="true" aria-label="${props.label ?? "Tour"}" tabindex="-1">
+      <div class="tour__card" role="dialog" aria-modal="true" aria-label="${labels.name}" tabindex="-1">
         <ol class="tour__steps">${steps}</ol>
         <div class="tour__footer">
           <span class="tour__progress" data-tour-progress data-template="${progress}"></span>

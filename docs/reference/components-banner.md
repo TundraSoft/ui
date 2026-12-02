@@ -30,6 +30,14 @@ a close button; `storageKey` keeps it dismissed across visits.
 - `"danger"`
 - `"accent"`
 
+### `BannerLabels`
+
+The words a `Banner` prints of its own.
+
+| Prop | Type | Required | Description |
+| --- | --- | --- | --- |
+| `dismiss` | `string` | yes | Accessible name of the close button. @default "Dismiss" |
+
 ### `BannerProps`
 
 | Prop | Type | Required | Description |
@@ -42,8 +50,13 @@ a close button; `storageKey` keeps it dismissed across visits.
 | `storageKey` | `string` |  | Remember a dismissal in this browser under this key (localStorage; banner.js hides the strip on later visits). Change the key to show a new notice to people who dismissed the last one. |
 | `icon` | `Html | "false"` |  | Leading icon; status variants get one by default. Pass `false` to suppress. |
 | `sticky` | `boolean` |  | Stays at the top of the viewport while the page scrolls. |
-| `role` | `"status" | "alert" | "none"` |  | How a screen reader announces it: `status` (polite) by default; `alert` interrupts (an outage notice swapped in); `none` renders no live role (a static strip that was on the page from the start). |
+| `role` | `"status" | "alert" | "none"` |  | How a screen reader announces it: `status` (polite) by default; `alert` interrupts (an outage notice swapped in); `none` renders no live role (a static strip that was on the page from the start). Default: "status". |
+| `labels` | `Partial` |  | Built-in text, any subset replaced (see {@link BannerLabels}). |
 | `attrs` | `Attrs` |  |  |
+
+## Constants
+
+- `BANNER_LABELS`: `BannerLabels` — English defaults of {@link BannerLabels}.
 
 ## Usage
 

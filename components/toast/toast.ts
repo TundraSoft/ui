@@ -2,6 +2,16 @@ import { type Html, html } from "@tundralibs/rapid/ui";
 import { type Attrs, classAttrs, mergeAttrs, renderAttrs } from "../../shared/attrs.ts";
 import { cx } from "../../shared/classnames.ts";
 import { Icon } from "../../shared/icons.ts";
+import { resolveLabels } from "../../shared/labels.ts";
+
+/** The text `Toast` prints of its own. */
+export type ToastLabels = {
+  /** Accessible name of the × button. Default "Dismiss". */
+  dismiss: string;
+};
+
+/** English defaults of `ToastLabels`. */
+export const TOAST_LABELS: ToastLabels = { dismiss: "Dismiss" };
 
 export type ToastVariant =
   | "neutral"
@@ -25,6 +35,8 @@ export type ToastProps = {
   dismissible?: boolean;
   /** Auto-remove after this many ms (see toast.js). */
   autoDismissMs?: number;
+  /** Built-in text; see `ToastLabels`. */
+  labels?: Partial<ToastLabels>;
   attrs?: Attrs;
 };
 
@@ -58,6 +70,7 @@ function defaultIcon(variant: ToastVariant): Html | undefined {
  * rather than any bespoke JS; toast.js only adds the auto-dismiss timer.
  */
 export function Toast(props: ToastProps): Html {
+  const l = resolveLabels(TOAST_LABELS, props.labels);
   const variant = props.variant ?? "neutral";
   const className = cx("toast", VARIANT_CLASS[variant]);
   const icon = props.icon === false ? undefined : props.icon ?? defaultIcon(variant);
@@ -80,7 +93,7 @@ export function Toast(props: ToastProps): Html {
     `
   }${
     props.dismissible !== false &&
-    html`<button type="button" class="toast__close" data-dismiss aria-label="Dismiss">${
+    html`<button type="button" class="toast__close" data-dismiss aria-label="${l.dismiss}">${
       Icon("x", { size: 15 })
     }</button>`
   }</div>`;

@@ -2,6 +2,17 @@ import { type Html, html } from "@tundralibs/rapid/ui";
 import { inline } from "../../shared/inline.ts";
 import { type Attrs, classAttrs, mergeAttrs } from "../../shared/attrs.ts";
 
+/**
+ * The words that follow a switch's state. The library has no default for
+ * them — a switch without `labels` shows none — so both are given.
+ */
+export type SwitchLabels = {
+  /** Shown while the switch is checked ("On", "Shown"). */
+  on: string | Html;
+  /** Shown while it is not ("Off", "Hidden"). */
+  off: string | Html;
+};
+
 export type SwitchProps = {
   id?: string;
   name?: string;
@@ -17,7 +28,7 @@ export type SwitchProps = {
    * the label stays the switch's name and the word is a visual echo of the
    * state (hidden from assistive tech, which announces checked/unchecked).
    */
-  labels?: { on: string | Html; off: string | Html };
+  labels?: SwitchLabels;
   /** Secondary line under the label explaining the consequence. */
   hint?: string | Html;
   attrs?: Attrs;

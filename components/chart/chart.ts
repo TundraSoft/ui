@@ -1,5 +1,6 @@
 import { type Html, html } from "@tundralibs/rapid/ui";
 import { type Attrs, mergeAttrs, renderAttrs } from "../../shared/attrs.ts";
+import { labelAttrs, resolveLabels } from "../../shared/labels.ts";
 
 /**
  * The one charting engine this library supports: ApexCharts, pinned.
@@ -134,6 +135,25 @@ export type ChartFormatOptions = {
   suffix?: string;
 };
 
+/**
+ * The words a `Chart` prints of its own. (The prop is `text`, because a
+ * chart's `labels` are its data labels.) ApexCharts' own wording — the
+ * toolbar, "No data" — is the engine's: set it through `options`
+ * (`chart.locales`, `noData`).
+ */
+export type ChartText = {
+  /** Accessible name of a legend toggle whose series is shown; `{name}` is the series. @default "{name} — visible. Press Enter or Space to toggle." */
+  legendVisible: string;
+  /** Accessible name of a legend toggle whose series is hidden. @default "{name} — hidden. Press Enter or Space to toggle." */
+  legendHidden: string;
+};
+
+/** English defaults of {@link ChartText}. */
+export const CHART_TEXT: ChartText = {
+  legendVisible: "{name} — visible. Press Enter or Space to toggle.",
+  legendHidden: "{name} — hidden. Press Enter or Space to toggle.",
+};
+
 export type ChartProps = {
   id?: string;
   type: ChartType;
@@ -171,6 +191,8 @@ export type ChartProps = {
    * with a warning — use `format` / `xFormat` for numbers.
    */
   options?: Readonly<Record<string, unknown>>;
+  /** Built-in text, any subset replaced (see {@link ChartText}) — what other components call `labels`. */
+  text?: Partial<ChartText>;
   attrs?: Attrs;
 };
 
@@ -223,13 +245,18 @@ export function chartOptions(props: ChartProps): Obj {
  * An ApexCharts chart. Renders an empty `.chart` box carrying the
  * options as JSON; chart.js draws it, follows the page's light/dark
  * mode, and re-inits after a rAPId swap. Each legend toggle is named by
- * its series ("Mobile — visible. Press Enter or Space to toggle."). See
- * `APEXCHARTS` for loading the engine.
+ * its series ("Mobile — visible. Press Enter or Space to toggle.", worded
+ * by `text`). See `APEXCHARTS` for loading the engine.
  */
 export function Chart(props: ChartProps): Html {
   if (props.options) warnFunctions(props.options, props.id);
   const formats = props.format || props.xFormat ? JSON.stringify({ value: props.format, x: props.xFormat }) : undefined;
-  const attrs: Attrs = mergeAttrs(props.attrs, { id: props.id, "data-chart-format": formats });
+  const t = resolveLabels(CHART_TEXT, props.text);
+  const attrs: Attrs = mergeAttrs(props.attrs, {
+    id: props.id,
+    "data-chart-format": formats,
+    ...labelAttrs({ legendVisible: t.legendVisible, legendHidden: t.legendHidden }),
+  });
   const options = chartOptions(props);
   const chart = options.chart as Obj | undefined;
   const height = reserveHeight(chart?.height);

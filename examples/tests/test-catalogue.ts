@@ -17,10 +17,11 @@
  *    (actions); and the theme switcher — each theme's computed body
  *    background, light and dark, through the site header's theme switch.
  */
-import { ensureDir, readDir, readTextFile, realPath, writeTextFile } from "@tundralibs/compat/file";
+import { ensureDir, readDir, readTextFile, realPath, writeFile, writeTextFile } from "@tundralibs/compat/file";
 import { exit, getEnv } from "@tundralibs/compat/runtime";
-import type { Page } from "puppeteer-core";
+import type { KeyInput, Page } from "puppeteer-core";
 import { catalogue, catalogueGroups } from "../shared/catalogue.ts";
+import { applyRowOp, rowOpFrom, rowsFrom } from "../../shared/compose.ts";
 import { iconNames } from "../../shared/icons.ts";
 import { closeIsolated, isBlockedRequest, isNetworkNoise, isolatedPage, launch, pool } from "./browser.ts";
 
@@ -80,8 +81,9 @@ for await (const dir of readDir("components", { includeFiles: false })) {
   const { Badge, Chip } = await import("../../components/badge/badge.ts");
   const { Button, ButtonGroup, CopyButton } = await import("../../components/button/button.ts");
   const { Tooltip } = await import("../../components/tooltip/tooltip.ts");
-  const { Progress, Spinner } = await import("../../components/progress/progress.ts");
+  const { Meter, Progress, ProgressRing, Spinner } = await import("../../components/progress/progress.ts");
   const { Switch } = await import("../../components/switch/switch.ts");
+  const { LiveStatus } = await import("../../components/live-status/live-status.ts");
   const { Icon } = await import("../../shared/icons.ts");
   const inlines = {
     Avatar: Avatar({ initials: "AB" }),
@@ -94,8 +96,15 @@ for await (const dir of readDir("components", { includeFiles: false })) {
     CopyButton: CopyButton({ value: "x" }),
     Tooltip: Tooltip({ id: "t", trigger: "x", content: "y" }),
     Progress: Progress({ value: 1 }),
+    ProgressField: Progress({ value: 1, label: "x", showValue: true }),
+    ProgressInline: Progress({ value: 1, showValue: true, inline: true }),
+    ProgressRing: ProgressRing({ value: 1, label: "x", showValue: true }),
+    Meter: Meter({ value: 1 }),
+    MeterField: Meter({ value: 1, label: "x", showValue: true }),
     Spinner: Spinner(),
     Switch: Switch({ label: "x" }),
+    LiveStatus: LiveStatus({ variant: "inline" }),
+    LiveStatusBar: LiveStatus(),
     Icon: Icon("x"),
   };
   for (const [name, markup] of Object.entries(inlines)) {
@@ -2434,6 +2443,883 @@ async function auditAsks(group: string): Promise<void> {
 }
 
 /**
+ * Navbar dropdowns and the mega panel (disclosure navigation: pointer,
+ * keyboard, hover, the phone menu, scripting off) and Tabs vertical /
+ * pills / disabled (arrow keys in both orientations, the indicator against
+ * the selected tab's box, a strip that scrolls itself and never the page).
+ * 2026-12-02. Every block opens a page of its own.
+ */
+async function navTabs(group: string): Promise<void> {
+  type Options = { width?: number; height?: number; js?: boolean; hash?: string };
+  const open = async (name: string, o: Options = {}) => {
+    const p = await browser.newPage();
+    await p.emulateMediaFeatures([{ name: "prefers-color-scheme", value: "light" }]);
+    await p.setViewport({ width: o.width ?? 1280, height: o.height ?? 900 });
+    if (o.js === false) await p.setJavaScriptEnabled(false);
+    else p.on("pageerror", (e) => fail(`${fileOf(name)} (nav/tabs): pageerror: ${e}`));
+    await p.goto(`file://${root}/${fileOf(name)}${o.hash ?? ""}`, { waitUntil: "networkidle0", timeout: 30000 });
+    return p;
+  };
+  /** Where a real pointer would land: the element's centre, first brought to the middle of the viewport. */
+  const centre = async (p: Page, selector: string) => {
+    const at = await p.$eval(selector, (el) => {
+      el.scrollIntoView({ block: "center", inline: "nearest", behavior: "instant" });
+      const r = el.getBoundingClientRect();
+      const x = r.left + r.width / 2;
+      const y = r.top + r.height / 2;
+      const hit = document.elementFromPoint(x, y);
+      return { x, y, clear: !!hit && (el === hit || el.contains(hit)) };
+    });
+    if (!at.clear) fail(`${p.url().split("/").pop()}: ${selector} is covered where a pointer would press it`);
+    return at;
+  };
+  /** A press where a person would press, not a synthetic click on the node. */
+  const click = async (p: Page, selector: string) => {
+    const at = await centre(p, selector);
+    await p.mouse.click(at.x, at.y);
+  };
+  const near = (a: number, b: number, by = 1.5) => Math.abs(a - b) <= by;
+
+  if (group === "navigation") {
+    /** A trigger (by the id of the panel it controls) and that panel. */
+    const state = (p: Page, panelId: string) =>
+      p.evaluate((panelId) => {
+        const panel = document.getElementById(panelId)!;
+        const trigger = document.querySelector<HTMLElement>(`[aria-controls="${panelId}"]`)!;
+        const style = getComputedStyle(panel);
+        const r = panel.getBoundingClientRect();
+        const t = trigger.getBoundingClientRect();
+        return {
+          expanded: trigger.getAttribute("aria-expanded"),
+          shown: style.display !== "none" && r.height > 0,
+          position: style.position,
+          left: r.left,
+          right: r.right,
+          top: r.top,
+          bottom: r.bottom,
+          triggerBottom: t.bottom,
+          focus: document.activeElement === trigger,
+          chevron: getComputedStyle(trigger.querySelector(".navbar__chevron")!).transform,
+          overflow: document.documentElement.scrollWidth - innerWidth,
+          vw: innerWidth,
+          vh: innerHeight,
+        };
+      }, panelId);
+    /** The label of whatever has focus (a panel link's label, without its description). */
+    const focusText = (p: Page) =>
+      p.evaluate(() => {
+        const el = document.activeElement;
+        return (el?.querySelector(".navbar__sublink-label") ?? el)?.textContent?.trim() ?? "";
+      });
+
+    /* ---- pointer: click opens and closes, one at a time, outside closes */
+    const nav = await open("navbar");
+    const products = "cat-nav-dd-nav-panel-0";
+    const docs = "cat-nav-dd-nav-panel-1";
+    const company = "cat-nav-dd-nav-panel-2";
+    const resting = await state(nav, products);
+    check(
+      !resting.shown && resting.expanded === "false" && resting.chevron === "none",
+      `navigation: a navbar panel is open before anyone asked (${JSON.stringify(resting)})`,
+    );
+    await click(nav, `[aria-controls="${products}"]`);
+    await pause(400);
+    let opened = await state(nav, products);
+    check(
+      opened.shown && opened.expanded === "true" && opened.position === "absolute" &&
+        opened.top >= opened.triggerBottom - 1 && opened.left >= 0 && opened.right <= opened.vw &&
+        opened.bottom <= opened.vh && opened.chevron !== "none",
+      `navigation: a click does not open the dropdown under its button, inside the viewport (${
+        JSON.stringify(opened)
+      })`,
+    );
+    await click(nav, `[aria-controls="${company}"]`);
+    await pause(400);
+    check(
+      !(await state(nav, products)).shown && (await state(nav, company)).shown,
+      "navigation: opening one navbar panel leaves another open",
+    );
+    await click(nav, `[aria-controls="${company}"]`);
+    await pause(400);
+    check(!(await state(nav, company)).shown, "navigation: a second click on the button does not close its panel");
+    await click(nav, `[aria-controls="${products}"]`);
+    await pause(400);
+    await click(nav, "h1");
+    await pause(400);
+    check(!(await state(nav, products)).shown, "navigation: a press outside the navbar leaves the panel open");
+
+    // The parent that is also a link: a real link, and a named button beside it.
+    const split = await nav.$eval(`[aria-controls="${docs}"]`, (button) => {
+      const link = button.previousElementSibling as HTMLAnchorElement;
+      return {
+        link: link.tagName === "A" && link.hasAttribute("href") && link.textContent?.trim(),
+        button: button.tagName,
+        name: button.getAttribute("aria-label"),
+        shown: getComputedStyle(button).display !== "none",
+        size: Math.min(button.getBoundingClientRect().width, button.getBoundingClientRect().height),
+      };
+    });
+    check(
+      split.link === "Docs" && split.button === "BUTTON" && split.name === "Docs submenu" && split.shown &&
+        split.size >= 24,
+      `navigation: a parent with href is not a link plus a 24px disclosure button (${JSON.stringify(split)})`,
+    );
+    await click(nav, `[aria-controls="${docs}"]`);
+    await pause(400);
+    check((await state(nav, docs)).shown, "navigation: the disclosure button beside a parent link opens nothing");
+    // Picking a link in a panel closes it (the page may stay: a fragment, a swap).
+    await click(nav, `#${docs} a[href]`);
+    await pause(400);
+    check(!(await state(nav, docs)).shown, "navigation: picking a link leaves its panel open");
+
+    // The active child marks its parent as the current section.
+    const colours = await nav.evaluate((ids) => {
+      const colour = (el: Element | null) => (el ? getComputedStyle(el).color : "");
+      return {
+        current: colour(document.querySelector(`[aria-controls="${ids[0]}"]`)),
+        other: colour(document.querySelector(`[aria-controls="${ids[1]}"]`)),
+        active: colour(document.querySelector("#cat-nav-1 .navbar__link--active")),
+        child: document.querySelector(`#${ids[0]} [aria-current="page"] .navbar__sublink-label`)?.textContent?.trim(),
+      };
+    }, [products, company]);
+    check(
+      colours.current === colours.active && colours.current !== colours.other && colours.child === "Link pages",
+      `navigation: an active child does not mark its parent current (${JSON.stringify(colours)})`,
+    );
+
+    /* ---- keyboard: Enter / Space, Tab through the links, Escape */
+    await nav.focus(`[aria-controls="${products}"]`);
+    await nav.keyboard.press("Enter");
+    await pause(400);
+    opened = await state(nav, products);
+    check(opened.shown && opened.focus, `navigation: Enter on the button does not open (${JSON.stringify(opened)})`);
+    const walked: string[] = [];
+    for (let i = 0; i < 3; i++) {
+      await nav.keyboard.press("Tab");
+      walked.push(await focusText(nav));
+    }
+    check(
+      walked.join() === "Analytics,Link pages,API" && (await state(nav, products)).shown,
+      `navigation: Tab does not walk the panel's links in order (${walked})`,
+    );
+    await nav.keyboard.press("Tab");
+    await pause(400);
+    const left = { focus: await focusText(nav), panel: await state(nav, products) };
+    check(
+      left.focus === "Docs" && !left.panel.shown && left.panel.expanded === "false",
+      `navigation: focus leaving the item does not close its panel (${JSON.stringify(left)})`,
+    );
+    // Space opens too; ↓ moves into the panel, ↓ ↑ Home End walk it.
+    await nav.focus(`[aria-controls="${products}"]`);
+    await nav.keyboard.press("Space");
+    await pause(400);
+    const arrows: string[] = [];
+    for (const key of ["ArrowDown", "ArrowDown", "End", "ArrowUp", "Home"] as KeyInput[]) {
+      await nav.keyboard.press(key);
+      arrows.push(await focusText(nav));
+    }
+    check(
+      arrows.join() === "Analytics,Link pages,API,Link pages,Analytics",
+      `navigation: arrow keys in an open panel (${arrows})`,
+    );
+    // Escape closes, returns focus to the button, and claims the key only then.
+    await nav.evaluate(() => {
+      const w = window as unknown as { escapes: boolean[] };
+      w.escapes = [];
+      document.addEventListener("keydown", (e) => {
+        if (e.key === "Escape") setTimeout(() => w.escapes.push(e.defaultPrevented));
+      }, true);
+    });
+    await nav.keyboard.press("Escape");
+    await pause(400);
+    const escaped = await state(nav, products);
+    await nav.keyboard.press("Escape");
+    await pause(100);
+    const claims = await nav.evaluate(() => (window as unknown as { escapes: boolean[] }).escapes);
+    check(
+      !escaped.shown && escaped.focus && claims.join() === "true,false",
+      `navigation: Escape must close, return focus and claim the key only when it closed something (${
+        JSON.stringify({ shown: escaped.shown, focus: escaped.focus, claims })
+      })`,
+    );
+
+    /* ---- a panel wider than the room beside it is shifted into the viewport */
+    await nav.$eval(
+      "#cat-nav-dd",
+      (bar) => (bar as HTMLElement).style.setProperty("--navbar-panel-min-width", "70rem"),
+    );
+    await click(nav, `[aria-controls="${company}"]`);
+    await pause(400);
+    const wide = await state(nav, company);
+    check(
+      wide.shown && wide.right - wide.left > 1000 && wide.left >= 0 && wide.right <= wide.vw && wide.overflow <= 0,
+      `navigation: a wide navbar panel leaves the viewport (${JSON.stringify(wide)})`,
+    );
+    await nav.keyboard.press("Escape");
+    await nav.$eval("#cat-nav-dd", (bar) => (bar as HTMLElement).style.removeProperty("--navbar-panel-min-width"));
+    await pause(400);
+
+    /* ---- hover: an option, with intent and grace, and a click pins */
+    const hoverPanel = "cat-nav-hover-nav-panel-0";
+    const overPlain = await centre(nav, `[aria-controls="${products}"]`);
+    await nav.mouse.move(overPlain.x, overPlain.y);
+    await pause(500);
+    check(!(await state(nav, products)).shown, "navigation: a navbar without `hover` opens under a resting mouse");
+    // Off the bar altogether: the bottom corner of the viewport, over the site's sidebar.
+    const away = () => nav.mouse.move(8, 880);
+    let over = await centre(nav, `[aria-controls="${hoverPanel}"]`);
+    await nav.mouse.move(over.x - 3, over.y);
+    await nav.mouse.move(over.x, over.y);
+    await pause(40);
+    const tooSoon = (await state(nav, hoverPanel)).shown;
+    await pause(500);
+    const hovered = await state(nav, hoverPanel);
+    await away();
+    await pause(120);
+    const grace = (await state(nav, hoverPanel)).shown;
+    await pause(600);
+    const gone = await state(nav, hoverPanel);
+    check(
+      !tooSoon && hovered.shown && hovered.expanded === "true" && grace && !gone.shown,
+      `navigation: hover must open after a short rest and close shortly after leaving (${
+        JSON.stringify({ tooSoon, hovered: hovered.shown, grace, gone: gone.shown })
+      })`,
+    );
+    // A click right after the hover-open keeps the panel (and pins it).
+    over = await centre(nav, `[aria-controls="${hoverPanel}"]`);
+    await nav.mouse.move(over.x - 3, over.y);
+    await nav.mouse.move(over.x, over.y);
+    await pause(250);
+    await nav.mouse.click(over.x, over.y);
+    await pause(150);
+    const pinned = (await state(nav, hoverPanel)).shown;
+    await away();
+    await pause(600);
+    const stillPinned = (await state(nav, hoverPanel)).shown;
+    await nav.keyboard.press("Escape");
+    await pause(400);
+    check(
+      pinned && stillPinned && !(await state(nav, hoverPanel)).shown,
+      `navigation: a click after a hover-open must keep and pin the panel (${JSON.stringify({ pinned, stillPinned })})`,
+    );
+    // The reworded labels reach the markup.
+    const worded = await nav.$eval("#cat-nav-hover", (bar) => ({
+      toggle: bar.querySelector(".navbar__toggle")?.getAttribute("aria-label"),
+      submenu: bar.querySelector(".navbar__disclosure")?.getAttribute("aria-label"),
+    }));
+    check(
+      worded.toggle === "Menu" && worded.submenu === "More in Docs",
+      `navigation: Navbar labels (${JSON.stringify(worded)})`,
+    );
+
+    /* ---- right to left: the panel hangs from the button's right edge */
+    await click(nav, '[aria-controls="cat-nav-rtl-nav-panel-0"]');
+    await pause(400);
+    const rtl = await nav.evaluate(() => {
+      const panel = document.getElementById("cat-nav-rtl-nav-panel-0")!.getBoundingClientRect();
+      const item = document.querySelector('[aria-controls="cat-nav-rtl-nav-panel-0"]')!.getBoundingClientRect();
+      return { panelRight: panel.right, itemRight: item.right, left: panel.left, width: panel.width };
+    });
+    check(
+      near(rtl.panelRight, rtl.itemRight) && rtl.left >= 0 && rtl.width > 0,
+      `navigation: a right-to-left navbar panel does not hang from the inline start (${JSON.stringify(rtl)})`,
+    );
+    await nav.close();
+
+    /* ---- the mega panel: as wide as the bar, inside the viewport */
+    for (const width of [1280, 768]) {
+      const mega = await open("navbar", { width, height: 620 });
+      await click(mega, '[aria-controls="cat-nav-mega-nav-panel-0"]');
+      await pause(400);
+      const box = await mega.evaluate(() => {
+        const panel = document.getElementById("cat-nav-mega-nav-panel-0")!;
+        const bar = document.getElementById("cat-nav-mega")!;
+        const r = panel.getBoundingClientRect();
+        const b = bar.getBoundingClientRect();
+        const pad = parseFloat(getComputedStyle(bar).paddingLeft);
+        const columns = [...panel.querySelectorAll(".navbar__mega-column")].map((c) => c.getBoundingClientRect());
+        const featured = panel.querySelector(".navbar__mega-featured")!.getBoundingClientRect();
+        return {
+          shown: getComputedStyle(panel).display !== "none",
+          left: r.left,
+          right: r.right,
+          top: r.top,
+          bottom: r.bottom,
+          barLeft: b.left + pad,
+          barRight: b.right - pad,
+          barBottom: b.bottom,
+          vw: innerWidth,
+          vh: innerHeight,
+          scrolls: panel.scrollHeight > panel.clientHeight,
+          columns: columns.length,
+          sameRow: columns.every((c) => Math.abs(c.top - columns[0].top) < 1),
+          spread: columns.every((c, i) => i === 0 || c.left > columns[i - 1].right - 1),
+          featuredBeside: featured.left >= columns[columns.length - 1].right - 1 &&
+            Math.abs(featured.top - columns[0].top) < 40,
+          featuredBelow: featured.top >= Math.max(...columns.map((c) => c.bottom)) - 1,
+          overflow: document.documentElement.scrollWidth - innerWidth,
+        };
+      });
+      check(
+        box.shown && near(box.left, box.barLeft) && near(box.right, box.barRight) && near(box.top, box.barBottom, 2) &&
+          box.left >= 0 && box.right <= box.vw && box.bottom <= box.vh && box.overflow <= 0,
+        `navigation@${width}: the mega panel does not span the bar inside the viewport (${JSON.stringify(box)})`,
+      );
+      check(
+        box.columns === 3 && box.sameRow && box.spread && (width >= 992 ? box.featuredBeside : box.featuredBelow),
+        `navigation@${width}: mega columns / featured slot layout (${JSON.stringify(box)})`,
+      );
+      // 620px of viewport is less than the panel needs under a bar in the
+      // middle of the screen: it is capped to the room and scrolls inside.
+      check(box.scrolls, `navigation@${width}: a mega panel taller than the room below is not capped (${box.bottom})`);
+      // The custom-markup mega panel spans the bar too.
+      await mega.keyboard.press("Escape");
+      await pause(400);
+      await click(mega, '[aria-controls="cat-nav-mega-html-nav-panel-0"]');
+      await pause(400);
+      const own = await mega.evaluate(() => {
+        const r = document.getElementById("cat-nav-mega-html-nav-panel-0")!.getBoundingClientRect();
+        const bar = document.getElementById("cat-nav-mega-html")!;
+        const b = bar.getBoundingClientRect();
+        const pad = parseFloat(getComputedStyle(bar).paddingLeft);
+        return { left: r.left, right: r.right, barLeft: b.left + pad, barRight: b.right - pad, height: r.height };
+      });
+      check(
+        near(own.left, own.barLeft) && near(own.right, own.barRight) && own.height > 0,
+        `navigation@${width}: a mega panel of custom markup (${JSON.stringify(own)})`,
+      );
+      await mega.close();
+    }
+
+    /* ---- the phone menu: panels are collapsible sections in flow */
+    const phone = await open("navbar", { width: 375, height: 800 });
+    await click(phone, "#cat-nav-dd .navbar__toggle");
+    await pause(400);
+    await click(phone, `[aria-controls="${products}"]`);
+    await pause(400);
+    const section = await phone.evaluate((ids) => {
+      const panel = document.getElementById(ids[0])!;
+      const menu = document.getElementById("cat-nav-dd-nav")!;
+      const r = panel.getBoundingClientRect();
+      const m = menu.getBoundingClientRect();
+      const next = document.querySelector(`[aria-controls="${ids[1]}"]`)!.getBoundingClientRect();
+      const trigger = document.querySelector(`[aria-controls="${ids[0]}"]`)!.getBoundingClientRect();
+      return {
+        position: getComputedStyle(panel).position,
+        shown: r.height > 0,
+        inMenu: menu.contains(panel) && r.left >= m.left - 1 && r.right <= m.right + 1,
+        under: r.top >= trigger.bottom - 1,
+        pushes: next.top >= r.bottom - 1,
+        row: trigger.width,
+        menu: m.width,
+        overflow: document.documentElement.scrollWidth - innerWidth,
+      };
+    }, [products, docs]);
+    check(
+      section.position === "static" && section.shown && section.inMenu && section.under && section.pushes &&
+        section.row > section.menu * 0.8 && section.overflow <= 0,
+      `navigation@375: a dropdown is not an in-flow section of the phone menu (${JSON.stringify(section)})`,
+    );
+    // Sections are independent: a second one opens beside the first, and a
+    // press elsewhere closes neither.
+    await click(phone, `[aria-controls="${company}"]`);
+    await pause(400);
+    await click(phone, "#cat-nav-dd .navbar__brand");
+    await pause(400);
+    const both = [(await state(phone, products)).shown, (await state(phone, company)).shown];
+    await phone.focus(`#${company} a[href]`);
+    await phone.keyboard.press("Escape");
+    await pause(400);
+    const afterEscape = await state(phone, company);
+    check(
+      both.join() === "true,true" && !afterEscape.shown && afterEscape.focus && (await state(phone, products)).shown,
+      `navigation@375: phone-menu sections (${
+        JSON.stringify({ both, company: afterEscape.shown, focus: afterEscape.focus })
+      })`,
+    );
+    await click(phone, `[aria-controls="${products}"]`);
+    await click(phone, "#cat-nav-dd .navbar__toggle");
+    await pause(400);
+    // The mega panel in the phone menu: its columns stack, nothing overflows.
+    await click(phone, "#cat-nav-mega .navbar__toggle");
+    await pause(400);
+    await click(phone, '[aria-controls="cat-nav-mega-nav-panel-0"]');
+    await pause(400);
+    const stacked = await phone.evaluate(() => {
+      const panel = document.getElementById("cat-nav-mega-nav-panel-0")!;
+      const columns = [...panel.querySelectorAll(".navbar__mega-column")].map((c) => c.getBoundingClientRect());
+      return {
+        position: getComputedStyle(panel).position,
+        stacked: columns.every((c, i) =>
+          i === 0 || (c.top >= columns[i - 1].bottom - 1 && Math.abs(c.left - columns[0].left) < 1.5)
+        ),
+        overflow: document.documentElement.scrollWidth - innerWidth,
+        menuScrolls: getComputedStyle(document.getElementById("cat-nav-mega-nav")!).overflowY,
+      };
+    });
+    check(
+      stacked.position === "static" && stacked.stacked && stacked.overflow <= 0 && stacked.menuScrolls === "auto",
+      `navigation@375: the mega panel in the phone menu (${JSON.stringify(stacked)})`,
+    );
+    await phone.close();
+
+    /* ---- scripting off: every panel sits in flow, every link reachable */
+    // At 1280 on the catalogue page. At 375 on a page holding only the bars:
+    // the demo site's own sidebar cannot fold into a drawer without script,
+    // and what it leaves of a phone's width is no test of a navbar.
+    const { render } = await import("@tundralibs/rapid/ui");
+    const bars = entries.find((e) => e.name === "navbar")!.cases.filter((k) => /cat-nav-(dd|mega)\)/.test(k.label));
+    check(bars.length === 2, `navigation: the dropdown and mega cases were not found (${bars.length})`);
+    for (const width of [1280, 375]) {
+      const plain = await open("navbar", { width, js: false });
+      if (width === 375) {
+        // document.write keeps the page's URL, so the relative stylesheet link resolves as it does in the page.
+        await plain.setContent(
+          `<!doctype html><html lang="en"><head><meta charset="utf-8">
+          <meta name="viewport" content="width=device-width, initial-scale=1">
+          <link rel="stylesheet" href="../../dist/ui.css"></head>
+          <body>${bars.map((k) => render(k.html)).join("")}</body></html>`,
+          { waitUntil: "load" },
+        );
+      }
+      const flow = await plain.evaluate(() => {
+        const panels = [...document.querySelectorAll<HTMLElement>("[data-navbar-panel]")];
+        const links = [...document.querySelectorAll<HTMLElement>("[data-navbar-panel] a[href]")];
+        const first = links[0];
+        first.scrollIntoView({ block: "center" });
+        const r = first.getBoundingClientRect();
+        const hit = document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2);
+        return {
+          panels: panels.length,
+          open: panels.filter((p) => {
+            const s = getComputedStyle(p);
+            return s.display === "block" && s.position === "static" && p.getBoundingClientRect().height > 0;
+          }).length,
+          links: links.length,
+          visible: links.filter((a) => a.getBoundingClientRect().height > 0).length,
+          reachable: !!hit && (hit === first || first.contains(hit)),
+          disclosures: [...document.querySelectorAll(".navbar__disclosure")].filter((b) =>
+            getComputedStyle(b).display !== "none"
+          ).length,
+          // The links are part of the page, not a layer over what follows the bar.
+          menus: [...document.querySelectorAll("[data-navbar] .navbar__nav")].map((n) => getComputedStyle(n).position)
+            .join(),
+          styled: getComputedStyle(document.querySelector(".navbar")!).display,
+          overflow: document.documentElement.scrollWidth - innerWidth,
+        };
+      });
+      check(
+        flow.panels > 0 && flow.open === flow.panels && flow.visible === flow.links && flow.reachable &&
+          flow.disclosures === 0 && flow.overflow <= 0 && flow.styled === "flex" && !/absolute|fixed/.test(flow.menus),
+        `navigation@${width}: with scripting off the navbar's panels are not all in flow and reachable (${
+          JSON.stringify(flow)
+        })`,
+      );
+      await plain.close();
+    }
+
+    // Scripting on, the bundle not there yet (every page load, until the
+    // deferred script runs): the panels stay shut and the bar stays a bar. A
+    // fallback hung off `html:not(.js)` would flash them all open here.
+    const early = await browser.newPage();
+    await early.setViewport({ width: 1280, height: 900 });
+    await early.setRequestInterception(true);
+    early.on("request", (request) => (/\/dist\/ui\.js/.test(request.url()) ? request.abort() : request.continue()));
+    await early.goto(`file://${root}/${fileOf("navbar")}`, { waitUntil: "load", timeout: 30000 });
+    const unscripted = await early.evaluate(() => ({
+      js: document.documentElement.classList.contains("js"),
+      panels: document.querySelectorAll("[data-navbar-panel]").length,
+      open: [...document.querySelectorAll("[data-navbar-panel]")].filter((p) => getComputedStyle(p).display !== "none")
+        .length,
+      bar: getComputedStyle(document.getElementById("cat-nav-dd")!).position,
+    }));
+    check(
+      !unscripted.js && unscripted.panels > 0 && unscripted.open === 0 && unscripted.bar === "sticky",
+      `navigation: navbar panels show before the script has loaded (${JSON.stringify(unscripted)})`,
+    );
+    await early.close();
+  }
+
+  if (group === "cards") {
+    type Box = { left: number; top: number; width: number; height: number };
+    type Mark = {
+      drawn: boolean;
+      mark: Box;
+      tab: Box;
+      list: { left: number; right: number; top: number; bottom: number };
+      id: string;
+    };
+    /**
+     * The indicator (the list's ::after) or the pill thumb (::before) as it
+     * is painted, in viewport coordinates, beside the selected tab's box.
+     */
+    const marker = (p: Page, rootId: string, pseudo: "::after" | "::before"): Promise<Mark> =>
+      p.$eval(`#${rootId} > .tabs__list`, (el, pseudo) => {
+        const list = el as HTMLElement;
+        const tab = list.querySelector<HTMLElement>(':scope > [aria-selected="true"], :scope > [aria-current="page"]')!;
+        const style = getComputedStyle(list, pseudo);
+        const matrix = new DOMMatrixReadOnly(style.transform === "none" ? undefined : style.transform);
+        const l = list.getBoundingClientRect();
+        const t = tab.getBoundingClientRect();
+        return {
+          drawn: style.content !== "none" && style.display !== "none",
+          mark: {
+            left: l.left + list.clientLeft + parseFloat(style.left) + matrix.e - list.scrollLeft,
+            top: l.top + list.clientTop + parseFloat(style.top) + matrix.f - list.scrollTop,
+            width: parseFloat(style.width),
+            height: parseFloat(style.height),
+          },
+          tab: { left: t.left, top: t.top, width: t.width, height: t.height },
+          list: { left: l.left, right: l.right, top: l.top, bottom: l.bottom },
+          id: tab.id,
+        };
+      }, pseudo);
+    const selected = (p: Page, rootId: string) =>
+      p.$eval(`#${rootId}`, (rootEl) => {
+        const tab = rootEl.querySelector(':scope > .tabs__list > [aria-selected="true"]');
+        const panels = [...rootEl.querySelectorAll<HTMLElement>(":scope > .tabs__panel")].filter((x) => !x.hidden);
+        return {
+          tab: tab?.id ?? "",
+          panel: panels.map((x) => x.id).join(),
+          focus: document.activeElement?.id ?? "",
+          tabindex: [...rootEl.querySelectorAll(':scope > .tabs__list > [tabindex="0"]')].map((x) => x.id).join(),
+        };
+      });
+    const press = async (p: Page, keys: KeyInput[], rootId: string) => {
+      const seen: string[] = [];
+      for (const key of keys) {
+        await p.keyboard.press(key);
+        seen.push((await selected(p, rootId)).tab.replace(/^tab-\w+?-/, ""));
+      }
+      return seen.join();
+    };
+    const focusTab = (p: Page, id: string) =>
+      p.$eval(`#${id}`, (el) => (el as HTMLElement).focus({ preventScroll: true }));
+
+    const tabs = await open("tabs");
+    await pause(400);
+
+    /* ---- vertical: the list beside the panels, ↑ ↓, the bar on the end edge */
+    const beside = await tabs.$eval("#cat-tabs-v", (rootEl) => {
+      const list = rootEl.querySelector(".tabs__list")!;
+      const panel = rootEl.querySelector<HTMLElement>(".tabs__panel:not([hidden])")!;
+      return {
+        orientation: list.getAttribute("aria-orientation"),
+        name: list.getAttribute("aria-label"),
+        listRight: list.getBoundingClientRect().right,
+        panelLeft: panel.getBoundingClientRect().left,
+        sameTop: Math.abs(list.getBoundingClientRect().top - panel.getBoundingClientRect().top) < 2,
+      };
+    });
+    check(
+      beside.orientation === "vertical" && beside.name === "Workspace settings" &&
+        beside.listRight <= beside.panelLeft && beside.sameTop,
+      `cards: a vertical tab list is not beside its panel (${JSON.stringify(beside)})`,
+    );
+    const railAligned = (m: Mark, edge: "right" | "left") =>
+      m.drawn && near(m.mark.top, m.tab.top) && near(m.mark.height, m.tab.height) && m.mark.width <= 3 &&
+      (edge === "right" ? near(m.mark.left + m.mark.width, m.list.right) : near(m.mark.left, m.list.left));
+    let mark = await marker(tabs, "cat-tabs-v", "::after");
+    check(
+      mark.id === "tab-v-billing" && railAligned(mark, "right"),
+      `cards: the vertical indicator is not on the list's end edge beside the selected tab (${JSON.stringify(mark)})`,
+    );
+    await focusTab(tabs, "tab-v-billing");
+    const vertical = await press(tabs, [
+      "ArrowDown",
+      "ArrowDown",
+      "ArrowDown",
+      "ArrowUp",
+      "ArrowRight",
+      "ArrowLeft",
+      "Home",
+      "ArrowUp",
+      "End",
+      "Home",
+    ], "cat-tabs-v");
+    check(
+      vertical === "team,audit,general,audit,audit,audit,general,audit,audit,general",
+      `cards: arrow keys in a vertical tab list (${vertical})`,
+    );
+    await tabs.keyboard.press("ArrowDown");
+    await pause(450);
+    const moved = await selected(tabs, "cat-tabs-v");
+    mark = await marker(tabs, "cat-tabs-v", "::after");
+    check(
+      moved.tab === "tab-v-billing" && moved.panel === "panel-v-billing" && moved.focus === "tab-v-billing" &&
+        moved.tabindex === "tab-v-billing" && railAligned(mark, "right"),
+      `cards: ↓ in a vertical list must select, show, focus and move the indicator (${
+        JSON.stringify({ moved, mark })
+      })`,
+    );
+
+    /* ---- horizontal (the default): ← →, and the bar under the tab */
+    await focusTab(tabs, "tab-a");
+    const horizontal = {
+      seen: await press(
+        tabs,
+        ["ArrowRight", "ArrowDown", "ArrowUp", "ArrowRight", "ArrowRight", "ArrowLeft"],
+        "cat-tabs-1",
+      ),
+      orientation: await tabs.$eval("#cat-tabs-1 > .tabs__list", (list) => list.hasAttribute("aria-orientation")),
+    };
+    await pause(450);
+    check(
+      horizontal.seen === "tab-b,tab-b,tab-b,tab-c,tab-a,tab-c" && !horizontal.orientation,
+      `cards: arrow keys in a horizontal tab list (${JSON.stringify(horizontal)})`,
+    );
+    mark = await marker(tabs, "cat-tabs-1", "::after");
+    check(
+      mark.drawn && near(mark.mark.left, mark.tab.left) && near(mark.mark.width, mark.tab.width) &&
+        near(mark.mark.top + mark.mark.height, mark.list.bottom) && mark.mark.height <= 3,
+      `cards: the horizontal indicator is not under the selected tab (${JSON.stringify(mark)})`,
+    );
+
+    /* ---- pills: the thumb is the selected tab's box, in both orientations */
+    const thumbAligned = (m: Mark) =>
+      m.drawn && near(m.mark.left, m.tab.left) && near(m.mark.top, m.tab.top) && near(m.mark.width, m.tab.width) &&
+      near(m.mark.height, m.tab.height);
+    for (const [id, next] of [["cat-tabs-pills", "tab-p-team"], ["cat-tabs-vp", "tab-vp-team"]]) {
+      const before = await marker(tabs, id, "::before");
+      await click(tabs, `#${next}`);
+      await pause(450);
+      const after = await marker(tabs, id, "::before");
+      const paint = await tabs.$eval(`#${id} > .tabs__list`, (list) => {
+        const tab = list.querySelector('[aria-selected="true"]')!;
+        const other = list.querySelector('[aria-selected="false"]')!;
+        return {
+          thumb: getComputedStyle(list, "::before").backgroundColor,
+          bar: getComputedStyle(list, "::after").display,
+          tab: getComputedStyle(tab).backgroundColor,
+          colour: getComputedStyle(tab).color,
+          other: getComputedStyle(other).color,
+        };
+      });
+      check(
+        thumbAligned(before) && after.id === next && thumbAligned(after) && before.id !== after.id,
+        `cards: the pill thumb of #${id} is not the selected tab's box (${JSON.stringify({ before, after })})`,
+      );
+      check(
+        paint.thumb !== "rgba(0, 0, 0, 0)" && paint.tab === "rgba(0, 0, 0, 0)" && paint.colour !== paint.other &&
+          paint.bar === "none",
+        `cards: the pill thumb of #${id} is not what paints the selected tab (${JSON.stringify(paint)})`,
+      );
+    }
+    await focusTab(tabs, "tab-vp-team");
+    const pillKeys = await press(tabs, ["ArrowDown", "ArrowRight", "ArrowUp"], "cat-tabs-vp");
+    check(pillKeys === "audit,audit,team", `cards: arrow keys in a vertical pill list (${pillKeys})`);
+
+    /* ---- disabled tabs: not by click, not by the keys */
+    const disabledLook = await tabs.$eval("#tab-d-billing", (el) => ({
+      aria: el.getAttribute("aria-disabled"),
+      tabindex: el.getAttribute("tabindex"),
+      cursor: getComputedStyle(el).cursor,
+      opacity: Number(getComputedStyle(el).opacity),
+    }));
+    check(
+      disabledLook.aria === "true" && disabledLook.tabindex === "-1" && disabledLook.cursor === "not-allowed" &&
+        disabledLook.opacity < 1,
+      `cards: a disabled tab (${JSON.stringify(disabledLook)})`,
+    );
+    await click(tabs, "#tab-d-billing");
+    await pause();
+    const refused = await selected(tabs, "cat-tabs-dis");
+    check(
+      refused.tab === "tab-d-general" && refused.panel === "panel-d-general",
+      `cards: a click activates a disabled tab (${JSON.stringify(refused)})`,
+    );
+    await focusTab(tabs, "tab-d-general");
+    const skipped = await press(tabs, ["ArrowRight", "ArrowRight", "ArrowLeft", "End", "Home"], "cat-tabs-dis");
+    check(skipped === "team,general,team,team,general", `cards: arrow keys must skip disabled tabs (${skipped})`);
+
+    /* ---- a strip longer than its box: no scrollbar, the selected tab in view, the page left alone */
+    const strip = () =>
+      tabs.$eval("#cat-tabs-long > .tabs__list", (el) => {
+        const list = el as HTMLElement;
+        const tab = list.querySelector<HTMLElement>('[aria-selected="true"]')!;
+        const l = list.getBoundingClientRect();
+        const t = tab.getBoundingClientRect();
+        return {
+          id: tab.id,
+          longer: list.scrollWidth > list.clientWidth + 40,
+          scrollbar: getComputedStyle(list).scrollbarWidth,
+          bar: list.offsetHeight - list.clientHeight,
+          scrollLeft: Math.round(list.scrollLeft),
+          inView: t.left >= l.left - 0.5 && t.right <= l.right + 0.5,
+          pageY: scrollY,
+          pageOverflow: document.documentElement.scrollWidth - innerWidth,
+        };
+      });
+    await tabs.evaluate(() => {
+      const w = window as unknown as { changes: string[] };
+      w.changes = [];
+      document.addEventListener("tabs:change", (e) => w.changes.push((e as CustomEvent).detail.tab.id));
+    });
+    const loaded = await strip();
+    check(
+      loaded.id === "tab-m-august" && loaded.longer && loaded.scrollbar === "none" && loaded.bar === 0 &&
+        loaded.scrollLeft > 0 && loaded.inView && loaded.pageOverflow <= 0,
+      `cards: a long tab strip must scroll, without a scrollbar, to its selected tab (${JSON.stringify(loaded)})`,
+    );
+    mark = await marker(tabs, "cat-tabs-long", "::after");
+    check(
+      near(mark.mark.left, mark.tab.left) && near(mark.mark.width, mark.tab.width),
+      `cards: the indicator of a scrolled strip is off its tab (${JSON.stringify(mark)})`,
+    );
+    // Keys walk the strip from a page scrolled somewhere else entirely: the
+    // strip scrolls, the page does not move.
+    await tabs.evaluate(() => scrollTo({ top: 120, behavior: "instant" }));
+    await focusTab(tabs, "tab-m-august");
+    await tabs.keyboard.press("Home");
+    await pause(450);
+    const home = await strip();
+    await tabs.keyboard.press("End");
+    await pause(450);
+    const end = await strip();
+    mark = await marker(tabs, "cat-tabs-long", "::after");
+    const changes = await tabs.evaluate(() => (window as unknown as { changes: string[] }).changes);
+    check(
+      home.id === "tab-m-january" && home.scrollLeft === 0 && home.inView && home.pageY === 120 &&
+        end.id === "tab-m-october" && end.scrollLeft > loaded.scrollLeft && end.inView && end.pageY === 120 &&
+        near(mark.mark.left, mark.tab.left),
+      `cards: keys along a long strip must scroll the strip and never the page (${
+        JSON.stringify({ home, end, mark })
+      })`,
+    );
+    check(
+      changes.join() === "tab-m-january,tab-m-october",
+      `cards: tabs:change must fire once per change (${changes})`,
+    );
+    // A swap elsewhere leaves a strip the person scrolled where it is; a
+    // swap that brings the tabs shows their selected tab again.
+    const swaps = await tabs.evaluate(() => {
+      const list = document.querySelector<HTMLElement>("#cat-tabs-long > .tabs__list")!;
+      list.scrollLeft = 0;
+      document.getElementById("cat-tabs-1")!.dispatchEvent(
+        new CustomEvent("rapid:swapped", { bubbles: true, detail: {} }),
+      );
+      const elsewhere = list.scrollLeft;
+      list.closest(".tabs")!.dispatchEvent(new CustomEvent("rapid:swapped", { bubbles: true, detail: {} }));
+      return { elsewhere, own: list.scrollLeft };
+    });
+    check(
+      swaps.elsewhere === 0 && swaps.own > 0,
+      `cards: a swap elsewhere re-scrolls a tab strip, or its own swap does not (${JSON.stringify(swaps)})`,
+    );
+
+    /* ---- right to left: the rail on the left, the thumb from the right */
+    const rtlBeside = await tabs.$eval("#cat-tabs-rtl", (rootEl) => ({
+      listLeft: rootEl.querySelector(".tabs__list")!.getBoundingClientRect().left,
+      panelRight: rootEl.querySelector<HTMLElement>(".tabs__panel:not([hidden])")!.getBoundingClientRect().right,
+    }));
+    mark = await marker(tabs, "cat-tabs-rtl", "::after");
+    check(
+      rtlBeside.listLeft >= rtlBeside.panelRight && mark.id === "tab-r-team" && railAligned(mark, "left"),
+      `cards: a right-to-left vertical list (${JSON.stringify({ rtlBeside, mark })})`,
+    );
+    await click(tabs, "#tab-rp-audit");
+    await pause(450);
+    mark = await marker(tabs, "cat-tabs-rtl-pills", "::before");
+    check(
+      mark.id === "tab-rp-audit" && thumbAligned(mark),
+      `cards: the pill thumb in a right-to-left list is off its tab (${JSON.stringify(mark)})`,
+    );
+
+    /* ---- TabLinks take the same variant and orientation */
+    mark = await marker(tabs, "cat-tablinks-pills", "::before");
+    const linkPill = await tabs.$eval("#cat-tablinks-pills [aria-current=page]", (el) => ({
+      text: el.textContent?.replace(/\s+/g, " ").trim(),
+      tag: el.tagName,
+    }));
+    check(
+      thumbAligned(mark) && linkPill.tag === "A" && linkPill.text === "Clicks 12",
+      `cards: TabLinks pills (${JSON.stringify({ mark, linkPill })})`,
+    );
+    mark = await marker(tabs, "cat-tablinks-v", "::after");
+    const linkColumn = await tabs.$$eval(
+      "#cat-tablinks-v .tabs__tab",
+      (links) =>
+        links.map((a) => a.getBoundingClientRect()).map((r) => ({ left: r.left, top: r.top, bottom: r.bottom })),
+    );
+    check(
+      railAligned(mark, "right") &&
+        linkColumn.every((r, i) =>
+          i === 0 || (r.top >= linkColumn[i - 1].bottom - 1 && near(r.left, linkColumn[0].left))
+        ),
+      `cards: TabLinks vertical (${JSON.stringify({ mark, linkColumn })})`,
+    );
+    await tabs.close();
+
+    /* ---- a #tab- deep link: not to a disabled tab */
+    const toDisabled = await open("tabs", { hash: "#tab-d-billing" });
+    await pause(400);
+    const stayed = await selected(toDisabled, "cat-tabs-dis");
+    await toDisabled.close();
+    const toEnabled = await open("tabs", { hash: "#tab-d-team" });
+    await pause(400);
+    const went = await selected(toEnabled, "cat-tabs-dis");
+    await toEnabled.close();
+    check(
+      stayed.tab === "tab-d-general" && stayed.panel === "panel-d-general" && went.tab === "tab-d-team" &&
+        went.panel === "panel-d-team",
+      `cards: a deep link must not activate a disabled tab (${JSON.stringify({ stayed, went })})`,
+    );
+
+    /* ---- below 768px a vertical list is the horizontal strip, keys and all */
+    const phone = await open("tabs", { width: 375, height: 800 });
+    await pause(400);
+    const strip375 = await phone.$eval("#cat-tabs-v", (rootEl) => {
+      const list = rootEl.querySelector(".tabs__list")!;
+      const panel = rootEl.querySelector<HTMLElement>(".tabs__panel:not([hidden])")!;
+      return {
+        orientation: list.getAttribute("aria-orientation"),
+        direction: getComputedStyle(list).flexDirection,
+        above: list.getBoundingClientRect().bottom <= panel.getBoundingClientRect().top + 1,
+        overflow: document.documentElement.scrollWidth - innerWidth,
+      };
+    });
+    await focusTab(phone, "tab-v-billing");
+    const keys375 = await press(phone, ["ArrowDown", "ArrowRight", "ArrowLeft", "ArrowUp"], "cat-tabs-v");
+    await pause(450);
+    mark = await marker(phone, "cat-tabs-v", "::after");
+    check(
+      strip375.orientation === "horizontal" && strip375.direction === "row" && strip375.above &&
+        strip375.overflow <= 0 && keys375 === "billing,team,billing,billing" &&
+        near(mark.mark.left, mark.tab.left) && near(mark.mark.width, mark.tab.width) && mark.mark.height <= 3,
+      `cards@375: a vertical tab list must be a horizontal strip (${JSON.stringify({ strip375, keys375, mark })})`,
+    );
+    const pills375 = await marker(phone, "cat-tabs-vp", "::before");
+    check(thumbAligned(pills375), `cards@375: the pill thumb of a vertical list (${JSON.stringify(pills375)})`);
+    await phone.close();
+
+    /* ---- scripting off: the selected tab carries its own marker */
+    const plain = await open("tabs", { js: false });
+    const own = await plain.evaluate(() => {
+      const clear = "rgba(0, 0, 0, 0)";
+      const pick = (id: string) =>
+        document.querySelector<HTMLElement>(`#${id} > .tabs__list > [aria-selected="true"]`)!;
+      const v = getComputedStyle(pick("cat-tabs-v"));
+      const rootEl = document.getElementById("cat-tabs-v")!;
+      return {
+        rail: v.borderRightColor !== clear && parseFloat(v.borderRightWidth) >= 2 &&
+          parseFloat(v.borderBottomWidth) === 0,
+        pill: getComputedStyle(pick("cat-tabs-pills")).backgroundColor !== clear,
+        pillV: getComputedStyle(pick("cat-tabs-vp")).backgroundColor !== clear,
+        underline: getComputedStyle(pick("cat-tabs-1")).borderBottomColor !== clear,
+        beside: rootEl.querySelector(".tabs__list")!.getBoundingClientRect().right <=
+          rootEl.querySelector<HTMLElement>(".tabs__panel:not([hidden])")!.getBoundingClientRect().left,
+        panels: rootEl.querySelectorAll(".tabs__panel:not([hidden])").length,
+      };
+    });
+    check(
+      own.rail && own.pill && own.pillV && own.underline && own.beside && own.panels === 1,
+      `cards: with scripting off the selected tab has no marker of its own (${JSON.stringify(own)})`,
+    );
+    await plain.close();
+  }
+}
+
+/**
  * The bugs the 2026-12 review of the library found, each reproduced in
  * Chrome before it was fixed: a code already in an OTP submitting itself,
  * `Input({ type: "date" })` dropping `required`, forms inside forms
@@ -2722,8 +3608,8 @@ async function reviewFixes(group: string): Promise<void> {
     await probe.close();
     const tabs = await open("tabs", { hash: `#${ids[1]}` });
     await pause(400);
-    // The page holds more than one Tabs with these item ids; the deep link
-    // (and so this check) is about the first.
+    // Within the one Tabs the ids came from: other cases on the page reuse
+    // "tab-a" / "tab-b", and the deep link (so this check) is about the first.
     const selected = () =>
       tabs.evaluate((id) => {
         const tabsRoot = document.querySelector(`.tabs__tab#${id}`)!.closest(".tabs")!;
@@ -2731,10 +3617,9 @@ async function reviewFixes(group: string): Promise<void> {
       }, ids[1]);
     const linked = await selected();
     await tabs.evaluate((id) => (document.querySelector(`.tabs__tab#${id}`) as HTMLElement).click(), ids[0]);
-    // A swap somewhere else on the page (rAPId dispatches on the swapped node).
-    await tabs.evaluate(() =>
-      document.querySelector("h1")!.dispatchEvent(new CustomEvent("rapid:swapped", { bubbles: true, detail: {} }))
-    );
+    // "Elsewhere" is a node that does not hold the tabs (rAPId dispatches on
+    // the swap target; <body> would mean the tabs themselves had arrived).
+    await tabs.$eval("h1", (el) => el.dispatchEvent(new CustomEvent("rapid:swapped", { bubbles: true, detail: {} })));
     await pause();
     const afterSwap = await selected();
     await tabs.evaluate(
@@ -2866,6 +3751,4920 @@ async function reviewFixes(group: string): Promise<void> {
       `marketing: Lightbox captions (${JSON.stringify({ first, second })})`,
     );
     await lb.close();
+  }
+}
+
+/**
+ * The range Slider and the Progress family (2026-12-02). Slider `range`:
+ * two native inputs on one track — both values and the span painted
+ * between them, thumbs that meet and never cross (not even for a listener
+ * of the page), thumbs stacked mid-track and at either end, the keyboard,
+ * a press on the track, a unit, a scale, RTL, disabled, a form reset,
+ * 375px, and a page without the script. Progress: the fill each tone
+ * paints (read off the screen: the engines' pseudo-elements have no
+ * computed style to ask), sizes, label and value, indeterminate with and
+ * without reduced motion, stripes, RTL, forced colours; ProgressRing's
+ * arc; Meter's three readings.
+ */
+async function rangeAndProgress(group: string): Promise<void> {
+  const open = async (name: string, width = 1280, js = true) => {
+    const p = await browser.newPage();
+    await p.setJavaScriptEnabled(js);
+    await p.emulateMediaFeatures([{ name: "prefers-color-scheme", value: "light" }]);
+    await p.setViewport({ width, height: 900 });
+    p.on("pageerror", (e) => fail(`${fileOf(name)} (range and progress): pageerror: ${e}`));
+    await p.goto(`file://${root}/${fileOf(name)}`, { waitUntil: "networkidle0", timeout: 30000 });
+    return p;
+  };
+
+  if (group === "forms") {
+    const p = await open("slider");
+    const state = (id: string, on: Page = p) =>
+      on.$eval(`#${id}`, (from) => {
+        const root = from.closest<HTMLElement>("[data-slider]")!;
+        const to = root.querySelector<HTMLInputElement>("[data-slider-to]")!;
+        return {
+          from: Number((from as HTMLInputElement).value),
+          to: Number(to.value),
+          span: `${root.style.getPropertyValue("--slider-from")} ${root.style.getPropertyValue("--slider-to")}`,
+          out: root.querySelector("[data-slider-output]")?.textContent ?? "",
+          pinned: root.getAttribute("data-slider-pinned") ?? "",
+          spoken: [from, to].map((input) => input.getAttribute("aria-valuetext") ?? ""),
+        };
+      });
+    /** The viewport point of a value on a slider's track. */
+    const pointAt = (id: string, value: number, on: Page = p) =>
+      on.$eval(`#${id}`, (from, value) => {
+        const input = from as HTMLInputElement;
+        const track = input.parentElement!;
+        track.scrollIntoView({ block: "center", behavior: "instant" });
+        const box = track.getBoundingClientRect();
+        let part = (value - Number(input.min)) / (Number(input.max) - Number(input.min));
+        if (getComputedStyle(input).direction === "rtl") part = 1 - part;
+        return { x: box.left + part * box.width, y: box.top + box.height / 2 };
+      }, value);
+    const under = (id: string, value: number, on: Page = p) =>
+      pointAt(id, value, on).then(({ x, y }) => on.evaluate((x, y) => document.elementFromPoint(x, y)?.id ?? "", x, y));
+    /** A real drag: press at one value, move in steps, let go at another. */
+    const drag = async (id: string, start: number, end: number, on: Page = p) => {
+      const a = await pointAt(id, start, on);
+      const b = await pointAt(id, end, on);
+      await on.mouse.move(a.x, a.y);
+      await on.mouse.down();
+      for (let i = 1; i <= 10; i++) await on.mouse.move(a.x + ((b.x - a.x) * i) / 10, a.y);
+      await on.mouse.up();
+    };
+
+    // On load: both values, the span painted between them, two named fields.
+    const load = await state("cat-sl-range");
+    const painted = await p.$eval("#cat-sl-range", (from) => {
+      const root = from.closest<HTMLElement>("[data-slider]")!;
+      const track = from.parentElement!.getBoundingClientRect();
+      const centre = (selector: string) => {
+        const box = root.querySelector(selector)!.getBoundingClientRect();
+        return ((box.left + box.width / 2 - track.left) / track.width) * 100;
+      };
+      const fill = root.querySelector(".slider__fill")!.getBoundingClientRect();
+      const to = root.querySelector<HTMLInputElement>("[data-slider-to]")!;
+      return {
+        thumbs: [centre(".slider__thumb--from"), centre(".slider__thumb--to")].map(Math.round),
+        fill: [fill.left - track.left, fill.right - track.left].map((x) => Math.round((x / track.width) * 100)),
+        names: [(from as HTMLInputElement).name, to.name].join(),
+        ids: [from.id, to.id].join(),
+        types: [(from as HTMLInputElement).type, to.type].join(),
+        opacity: [from, to].map((input) => getComputedStyle(input).opacity).join(),
+        single: root.style.getPropertyValue("--slider-pct"),
+        group: `${from.parentElement!.getAttribute("role")}:${from.parentElement!.getAttribute("aria-labelledby")}`,
+        labelled: [from, to].map((input) =>
+          (input.getAttribute("aria-labelledby") ?? "").split(" ").map((id) => document.getElementById(id)?.textContent)
+            .join(" ")
+        ).join("|"),
+      };
+    });
+    check(
+      load.from === 20 && load.to === 80 && load.span === "20.00% 80.00%" && load.out === "20 – 80" &&
+        painted.thumbs.join() === "20,80" && painted.fill.join() === "20,80" && painted.names === "price,price_end" &&
+        painted.ids === "cat-sl-range,cat-sl-range-end" && painted.types === "range,range" &&
+        painted.opacity === "0,0" && painted.single === "" && painted.group === "group:cat-sl-range-label" &&
+        painted.labelled === "Price From|Price To",
+      `forms: range Slider on load (${JSON.stringify({ load, painted })})`,
+    );
+    // Each painted thumb has its own native thumb under it, and nothing but the thumbs takes a press.
+    const hit = [await under("cat-sl-range", 20), await under("cat-sl-range", 80), await under("cat-sl-range", 50)];
+    check(
+      hit.join() === "cat-sl-range,cat-sl-range-end,",
+      `forms: range Slider thumbs do not take the pointer where they are painted (${hit})`,
+    );
+
+    // What a listener of the page sees: never crossed values, and slider:change with both.
+    await p.evaluate(() => {
+      const seen = { crossed: 0, detail: "" };
+      Object.assign(window, { rangeSeen: seen });
+      document.querySelectorAll("[data-slider-range]").forEach((root) => {
+        root.addEventListener("input", () => {
+          const [a, b] = ["[data-slider-from]", "[data-slider-to]"].map((s) =>
+            Number(root.querySelector<HTMLInputElement>(s)!.value)
+          );
+          if (a > b) seen.crossed++;
+        });
+      });
+      document.addEventListener("slider:change", (event) => {
+        seen.detail = JSON.stringify((event as CustomEvent).detail);
+      });
+    });
+    const seen = () =>
+      p.evaluate(() => (window as unknown as { rangeSeen: { crossed: number; detail: string } }).rangeSeen);
+
+    // A drag moves one thumb and the span with it.
+    await drag("cat-sl-range", 20, 50);
+    const moved = await state("cat-sl-range");
+    check(
+      moved.from === 50 && moved.to === 80 && moved.span === "50.00% 80.00%" && moved.out === "50 – 80" &&
+        (await seen()).detail === '{"value":50,"valueEnd":80}',
+      `forms: range Slider drag (${JSON.stringify({ moved, seen: await seen() })})`,
+    );
+    // Dragged past the other thumb it stops on it; letting go over the track beyond moves nothing else.
+    await drag("cat-sl-range", 50, 95);
+    const met = await state("cat-sl-range");
+    check(
+      met.from === 80 && met.to === 80 && met.span === "80.00% 80.00%" && (await seen()).crossed === 0,
+      `forms: range Slider thumbs cross, or one jumps (${JSON.stringify({ met, seen: await seen() })})`,
+    );
+    // Stacked mid-track, the press cannot choose a thumb: the direction does.
+    await drag("cat-sl-range", 80, 40);
+    const pulledDown = await state("cat-sl-range");
+    await drag("cat-sl-range", 80, 20); // the upper thumb, down onto the lower one
+    const metAgain = await state("cat-sl-range");
+    await drag("cat-sl-range", 40, 70);
+    const pulledUp = await state("cat-sl-range");
+    check(
+      pulledDown.from === 40 && pulledDown.to === 80 && metAgain.from === 40 && metAgain.to === 40 &&
+        pulledUp.from === 40 && pulledUp.to === 70 && (await seen()).crossed === 0,
+      `forms: range Slider stacked thumbs (${JSON.stringify({ pulledDown, metAgain, pulledUp, seen: await seen() })})`,
+    );
+
+    // Met at an end of the track: the thumb that can still move is the one under the pointer.
+    const top = { state: await state("cat-sl-top"), under: await under("cat-sl-top", 100) };
+    await drag("cat-sl-top", 100, 60);
+    const topAfter = await state("cat-sl-top");
+    const bottom = { state: await state("cat-sl-bottom"), under: await under("cat-sl-bottom", 0) };
+    await drag("cat-sl-bottom", 0, 35);
+    const bottomAfter = await state("cat-sl-bottom");
+    check(
+      top.state.pinned === "to" && top.under === "cat-sl-top" && topAfter.from === 60 && topAfter.to === 100 &&
+        topAfter.pinned === "" && bottom.state.pinned === "from" && bottom.under === "cat-sl-bottom-end" &&
+        bottomAfter.from === 0 && bottomAfter.to === 35,
+      `forms: range Slider thumbs met at an end (${JSON.stringify({ top, topAfter, bottom, bottomAfter })})`,
+    );
+
+    // The keyboard is the browser's; the stop is ours. The ring is on the focused thumb only.
+    await p.focus("#cat-sl-range");
+    await p.keyboard.press("ArrowRight");
+    await p.keyboard.press("ArrowRight");
+    const stepped = await state("cat-sl-range");
+    await p.keyboard.press("End");
+    const ended = await state("cat-sl-range");
+    const rings = await p.$eval("#cat-sl-range", (from) => {
+      const root = from.closest("[data-slider]")!;
+      return [".slider__thumb--from", ".slider__thumb--to"].map((s) =>
+        getComputedStyle(root.querySelector(s)!).outlineStyle
+      ).join();
+    });
+    await p.keyboard.press("Tab");
+    const tabbed = await p.evaluate(() => document.activeElement?.id);
+    await p.keyboard.press("Home");
+    const homed = await state("cat-sl-range");
+    await p.keyboard.press("ArrowRight");
+    const nudged = await state("cat-sl-range");
+    check(
+      stepped.from === 42 && stepped.to === 70 && ended.from === 70 && ended.to === 70 && rings === "solid,none" &&
+        tabbed === "cat-sl-range-end" && homed.from === 70 && homed.to === 70 && nudged.to === 71 &&
+        nudged.span === "70.00% 71.00%",
+      `forms: range Slider keyboard (${JSON.stringify({ stepped, ended, rings, tabbed, homed, nudged })})`,
+    );
+
+    // minGap, a unit, and the thumbs' own names.
+    const gapLoad = await state("cat-sl-gap");
+    await drag("cat-sl-gap", 6, 40);
+    const gapHeld = await state("cat-sl-gap");
+    await p.focus("#cat-sl-gap-end");
+    await p.keyboard.press("Home");
+    const gapKey = await state("cat-sl-gap");
+    check(
+      gapLoad.out === "6 people to 21 people" && gapLoad.spoken.join() === "6 people,21 people" &&
+        gapHeld.from === 16 &&
+        gapHeld.to === 21 && gapHeld.out === "16 people to 21 people" && gapHeld.spoken[0] === "16 people" &&
+        gapKey.from === 16 && gapKey.to === 21,
+      `forms: range Slider minGap and unit (${JSON.stringify({ gapLoad, gapHeld, gapKey })})`,
+    );
+
+    // format() ran on the server: its words are there until a thumb moves, then the number is.
+    const formatted = await state("cat-sl-format");
+    const far = await pointAt("cat-sl-format", 900);
+    await p.mouse.click(far.x, far.y);
+    const clickedHigh = await state("cat-sl-format");
+    const near = await pointAt("cat-sl-format", 50);
+    await p.mouse.click(near.x, near.y);
+    const clickedLow = await state("cat-sl-format");
+    const focused = await p.evaluate(() => document.activeElement?.id);
+    check(
+      formatted.out === "$200 – $650" && formatted.spoken.join() === "$200,$650" && clickedHigh.from === 200 &&
+        clickedHigh.to === 900 && clickedHigh.out === "200 – 900" && clickedHigh.spoken.join() === "," &&
+        clickedLow.from === 50 && clickedLow.to === 900 && focused === "cat-sl-format",
+      `forms: range Slider format and a press on the track (${
+        JSON.stringify({ formatted, clickedHigh, clickedLow, focused })
+      })`,
+    );
+
+    // A scale: a notch on every step (the track's ends stand for the first and the last), both labels in the
+    // output, both marked under the track.
+    const scale = () =>
+      p.$eval("#cat-sl-steps", (from) => {
+        const root = from.closest("[data-slider]")!;
+        const track = from.parentElement!.getBoundingClientRect();
+        const ticks = [...root.querySelectorAll(".slider__tick")];
+        return {
+          ticks: ticks.map((tick) => {
+            const box = tick.getBoundingClientRect();
+            return Math.round(((box.left + box.width / 2 - track.left) / track.width) * 100);
+          }).join(),
+          drawn: ticks.filter((tick) => {
+            const box = tick.getBoundingClientRect();
+            return box.width > 0 && box.height > 0 && getComputedStyle(tick).visibility === "visible";
+          }).length,
+          active: [...root.querySelectorAll(".slider__scale-item--active")].map((item) => item.textContent).join(),
+        };
+      });
+    const scaleLoad = { ...(await state("cat-sl-steps")), ...(await scale()) };
+    await drag("cat-sl-steps", 3, 4);
+    const scaleMoved = { ...(await state("cat-sl-steps")), ...(await scale()) };
+    check(
+      scaleLoad.ticks === "0,25,50,75,100" && scaleLoad.drawn === 3 && scaleLoad.out === "S – L" &&
+        scaleLoad.active === "S,L" &&
+        scaleLoad.spoken.join() === "S,L" && scaleMoved.to === 4 && scaleMoved.out === "S – XL" &&
+        scaleMoved.active === "S,XL" && scaleMoved.spoken.join() === "S,XL" && scaleMoved.span === "25.00% 100.00%",
+      `forms: range Slider with a scale (${JSON.stringify({ scaleLoad, scaleMoved })})`,
+    );
+
+    // RTL: the lower thumb is on the right, a drag to the left raises it, the span stays between the two.
+    const rtlBox = await p.$eval("#cat-sl-rtl", (from) => {
+      const root = from.closest("[data-slider]")!;
+      const left = (s: string) => Math.round(root.querySelector(s)!.getBoundingClientRect().left);
+      const fill = root.querySelector(".slider__fill")!.getBoundingClientRect();
+      const mid = (s: string) => {
+        const box = root.querySelector(s)!.getBoundingClientRect();
+        return box.left + box.width / 2;
+      };
+      return {
+        fromRight: left(".slider__thumb--from") > left(".slider__thumb--to"),
+        between: Math.abs(fill.left - mid(".slider__thumb--to")) < 1 &&
+          Math.abs(fill.right - mid(".slider__thumb--from")) < 1,
+      };
+    });
+    const rtlUnder = await under("cat-sl-rtl", 20);
+    const before = await pointAt("cat-sl-rtl", 20);
+    const after = await pointAt("cat-sl-rtl", 40);
+    await drag("cat-sl-rtl", 20, 40);
+    const rtlDragged = await state("cat-sl-rtl");
+    const high = await pointAt("cat-sl-rtl", 90);
+    await p.mouse.click(high.x, high.y);
+    const rtlClicked = await state("cat-sl-rtl");
+    check(
+      rtlBox.fromRight && rtlBox.between && rtlUnder === "cat-sl-rtl" && after.x < before.x && rtlDragged.from === 40 &&
+        rtlDragged.to === 60 && rtlClicked.to === 90 && rtlClicked.span === "40.00% 90.00%",
+      `forms: range Slider in RTL (${JSON.stringify({ rtlBox, rtlUnder, rtlDragged, rtlClicked })})`,
+    );
+
+    // Disabled: nothing moves it, and it does not look live.
+    await drag("cat-sl-off", 30, 50);
+    const off = await pointAt("cat-sl-off", 90);
+    await p.mouse.click(off.x, off.y);
+    const locked = {
+      ...(await state("cat-sl-off")),
+      fill: await p.$eval(
+        "#cat-sl-off",
+        (from) => getComputedStyle(from.closest("[data-slider]")!.querySelector(".slider__fill")!).backgroundColor,
+      ),
+      live: await p.$eval(
+        "#cat-sl-range",
+        (from) => getComputedStyle(from.closest("[data-slider]")!.querySelector(".slider__fill")!).backgroundColor,
+      ),
+    };
+    check(
+      locked.from === 30 && locked.to === 70 && locked.fill !== locked.live,
+      `forms: a disabled range Slider (${JSON.stringify(locked)})`,
+    );
+
+    // In a FormField: the pair is named, the value sits on the label's line, and a reset puts everything back.
+    const field = await p.$eval("#cat-sl-window", (from) => {
+      const root = from.closest("[data-slider]")!;
+      const label = root.parentElement!.querySelector(".form-field__label")!.getBoundingClientRect();
+      const out = root.querySelector("[data-slider-output]")!.getBoundingClientRect();
+      return {
+        group: `${from.parentElement!.getAttribute("role")}:${from.parentElement!.getAttribute("aria-label")}`,
+        sameLine: Math.abs((out.top + out.bottom) / 2 - (label.top + label.bottom) / 2) < 4,
+        posted: [...new FormData(from.closest("form")!).entries()].map((pair) => pair.join("=")).join("&"),
+      };
+    });
+    await drag("cat-sl-window", 10, 12);
+    const changedField = await state("cat-sl-window");
+    await p.click("#cat-sl-form button[type=reset]");
+    await pause(100);
+    const resetField = await state("cat-sl-window");
+    check(
+      field.group === "group:Delivery window" && field.sameLine && field.posted === "window=10&window_end=14" &&
+        changedField.from === 12 && changedField.out === "12 h – 14 h" && resetField.from === 10 &&
+        resetField.to === 14 && resetField.span === "16.67% 50.00%" && resetField.out === "10 h – 14 h",
+      `forms: range Slider in a form (${JSON.stringify({ field, changedField, resetField })})`,
+    );
+    await p.close();
+
+    // 375px: nothing overflows, and a thumb still drags.
+    const phone = await open("slider", 375);
+    const phoneOverflow = await phone.evaluate(() => document.documentElement.scrollWidth - innerWidth);
+    await drag("cat-sl-range", 20, 50, phone);
+    const phoneMoved = await state("cat-sl-range", phone);
+    check(
+      phoneOverflow <= 0 && phoneMoved.from === 50 && phoneMoved.to === 80,
+      `forms: range Slider at 375px (${JSON.stringify({ phoneOverflow, phoneMoved })})`,
+    );
+    await phone.close();
+
+    // No script: two plain native ranges, stacked and labelled; nothing painted claims a value.
+    const plain = await open("slider", 1280, false);
+    const bare = await plain.$eval("#cat-sl-gap", (from) => {
+      const root = from.closest("[data-slider]")!;
+      const to = root.querySelector<HTMLInputElement>("[data-slider-to]")!;
+      const labels = [...root.querySelectorAll<HTMLLabelElement>(".slider__thumb-label")];
+      const shown = (el: Element) => {
+        const box = el.getBoundingClientRect();
+        const style = getComputedStyle(el);
+        return box.width > 0 && box.height > 0 && style.visibility === "visible" && style.opacity === "1";
+      };
+      const row = (a: Element, b: Element) => {
+        const [x, y] = [a.getBoundingClientRect(), b.getBoundingClientRect()];
+        return x.right <= y.left && x.top < y.bottom && y.top < x.bottom;
+      };
+      return {
+        inputs: [from, to].map(shown).join(),
+        position: getComputedStyle(from).position,
+        appearance: getComputedStyle(from).appearance,
+        stacked: to.getBoundingClientRect().top >= from.getBoundingClientRect().bottom - 1,
+        labels: labels.map((label) => (shown(label) ? `${label.textContent}>${label.htmlFor}` : "hidden")).join(),
+        beside: row(labels[0], from) && row(labels[1], to),
+        painted: [".slider__track", ".slider__fill", ".slider__thumb--from", ".slider__thumb--to"].map((s) =>
+          getComputedStyle(root.querySelector(s)!).display
+        ).join(),
+        output: getComputedStyle(root.querySelector("[data-slider-output]")!).display,
+        overflow: document.documentElement.scrollWidth - innerWidth,
+      };
+    });
+    // Still a control: the browser's own keys move it.
+    await plain.focus("#cat-sl-gap");
+    await plain.keyboard.press("ArrowRight");
+    const bareValue = await plain.$eval("#cat-sl-gap", (from) => (from as HTMLInputElement).value);
+    const bareField = await plain.$eval("#cat-sl-window", (from) => {
+      const root = from.closest("[data-slider]")!;
+      const label = root.parentElement!.querySelector(".form-field__label")!.getBoundingClientRect();
+      return from.parentElement!.getBoundingClientRect().top >= label.bottom - 1;
+    });
+    check(
+      bare.inputs === "true,true" && bare.position === "static" && bare.appearance === "auto" && bare.stacked &&
+        bare.labels === "Smallest team>cat-sl-gap,Largest team>cat-sl-gap-end" && bare.beside &&
+        bare.painted === "none,none,none,none" && bare.output === "none" && bare.overflow <= 0 && bareValue === "7" &&
+        bareField,
+      `forms: range Slider without the script (${JSON.stringify({ bare, bareValue, bareField })})`,
+    );
+    await plain.close();
+  }
+
+  if (group === "data") {
+    const p = await open("progress");
+    /** Colours painted inside an element, at fractions of its box, read from a screenshot of it. */
+    const paintedAt = async (selector: string, points: [number, number][], on: Page = p): Promise<number[][]> => {
+      const el = (await on.$(selector))!;
+      await el.evaluate((node) => node.scrollIntoView({ block: "center", behavior: "instant" }));
+      const png = await el.screenshot({ encoding: "base64" });
+      return on.evaluate(
+        async (png, points) => {
+          const img = new Image();
+          img.src = `data:image/png;base64,${png}`;
+          await img.decode();
+          const canvas = document.createElement("canvas");
+          canvas.width = img.naturalWidth;
+          canvas.height = img.naturalHeight;
+          const ctx = canvas.getContext("2d")!;
+          ctx.drawImage(img, 0, 0);
+          return points.map(([x, y]) =>
+            [
+              ...ctx.getImageData(
+                Math.min(canvas.width - 1, Math.floor(canvas.width * x)),
+                Math.min(canvas.height - 1, Math.floor(canvas.height * y)),
+                1,
+                1,
+              ).data,
+            ].slice(0, 3)
+          );
+        },
+        png,
+        points,
+      );
+    };
+    /** A colour (a token, or a system colour) as the browser resolves it. */
+    const colour = (value: string, on: Page = p) =>
+      on.evaluate((value) => {
+        const probe = document.createElement("span");
+        probe.style.setProperty("color", value);
+        document.body.append(probe);
+        const rgb = (getComputedStyle(probe).color.match(/[\d.]+/g) ?? []).slice(0, 3).map(Number);
+        probe.remove();
+        return rgb;
+      }, value);
+    const same = (a: number[], b: number[]) => a.length === 3 && a.every((v, i) => Math.abs(v - b[i]) <= 6);
+    const track = await colour("var(--color-border)");
+
+    // Tones: the fill is the tone's colour, the rest of the track is not.
+    const tones: Record<string, string> = {
+      neutral: "--color-secondary",
+      success: "--color-success",
+      warning: "--color-warning",
+      danger: "--color-danger",
+      info: "--color-info",
+      accent: "--color-accent",
+    };
+    for (const [tone, token] of Object.entries(tones)) {
+      const want = await colour(`var(${token})`);
+      const [fill, rest] = await paintedAt(`#cat-pg-${tone}`, [[0.3, 0.5], [0.8, 0.5]]);
+      check(
+        same(fill, want) && same(rest, track) && !same(fill, track),
+        `data: Progress tone ${tone} paints ${fill} on ${rest}, expected ${want} on ${track}`,
+      );
+    }
+    const [plainFill] = await paintedAt("#cat-pg-label", [[0.1, 0.5]]);
+    check(
+      same(plainFill, await colour("var(--color-primary)")),
+      `data: Progress without a tone paints ${plainFill}, expected the primary colour`,
+    );
+
+    // Sizes, label and value, the bare element.
+    const bars = await p.evaluate(() => {
+      const bar = (id: string) => document.getElementById(id) as HTMLProgressElement;
+      const box = (el: Element) => el.getBoundingClientRect();
+      const wrap = (id: string) => bar(id).closest(".progress-field")!;
+      const value = (id: string) => wrap(id).querySelector(".progress-field__value")!;
+      const label = (id: string) => wrap(id).querySelector(".progress-field__label")!;
+      const oneLine = (...els: Element[]) =>
+        els.every((el, i) =>
+          i === 0 || (box(els[i - 1]).right <= box(el).left + 1 && box(el).top < box(els[0]).bottom)
+        );
+      return {
+        heights: ["sm", "md", "lg"].map((size) => box(bar(`cat-pg-${size}`)).height).join(),
+        named: [bar("cat-pg-label").labels.length, wrap("cat-pg-label").tagName, label("cat-pg-label").textContent]
+          .join(),
+        above: box(label("cat-pg-label")).bottom <= box(bar("cat-pg-label")).top,
+        value: `${value("cat-pg-label").textContent}|${value("cat-pg-label").getAttribute("aria-hidden")}`,
+        format: `${value("cat-pg-format").textContent}|${bar("cat-pg-format").getAttribute("aria-valuetext")}`,
+        inline: oneLine(label("cat-pg-inline"), bar("cat-pg-inline"), value("cat-pg-inline")),
+        valueOnly: `${wrap("cat-pg-value").tagName}|${oneLine(bar("cat-pg-value"), value("cat-pg-value"))}|${
+          bar("cat-pg-value").getAttribute("aria-label")
+        }`,
+        bare: `${bar("cat-pg-bare").parentElement!.classList.contains("progress-field")}|${
+          bar("cat-pg-bare").getAttribute("aria-label")
+        }|${bar("cat-pg-bare").value}/${bar("cat-pg-bare").max}`,
+        overflow: document.documentElement.scrollWidth - innerWidth,
+      };
+    });
+    check(
+      bars.heights === "4,8,12" && bars.named === "1,LABEL,Uploading" && bars.above && bars.value === "32%|true" &&
+        bars.format === "7.2 of 10 GB|7.2 of 10 GB" && bars.inline && bars.valueOnly === "SPAN|true|Battery" &&
+        bars.bare === "false|Import progress|55/100" && bars.overflow <= 0,
+      `data: Progress sizes, label and value (${JSON.stringify(bars)})`,
+    );
+
+    // Stripes: two colours along the fill. RTL: the fill grows from the right.
+    const stripes = await paintedAt(
+      "#cat-pg-striped",
+      Array.from({ length: 24 }, (_, i): [number, number] => [0.05 + i * 0.025, 0.5]),
+    );
+    const bands = new Set(stripes.map((rgb) => rgb.map((v) => Math.round(v / 24)).join()));
+    const [rtlStart, rtlEnd] = await paintedAt("#cat-pg-rtl", [[0.1, 0.5], [0.9, 0.5]]);
+    const primary = await colour("var(--color-primary)");
+    check(bands.size >= 2, `data: a striped Progress paints one colour (${[...bands]})`);
+    check(
+      same(rtlEnd, primary) && same(rtlStart, track),
+      `data: Progress in RTL fills from the left (${rtlStart} … ${rtlEnd})`,
+    );
+
+    // Indeterminate: no value, and it is moving. Under reduced motion it still is, more slowly.
+    const busy = () =>
+      p.evaluate(async () => {
+        const read = () =>
+          ["cat-pg-busy", "cat-ring-busy"].map((id) => {
+            const el = document.getElementById(id)!;
+            const mover = el.matches("progress") ? el : el.querySelector(".progress-ring__svg")!;
+            const animation = mover.getAnimations()[0] as CSSAnimation | undefined;
+            const timing = animation?.effect?.getComputedTiming();
+            return {
+              name: animation?.animationName ?? "",
+              running: animation?.playState === "running",
+              ms: Number(timing?.duration ?? 0),
+              endless: timing?.iterations === Infinity,
+              at: getComputedStyle(mover).backgroundPositionX + getComputedStyle(mover).transform,
+              valueless: !el.hasAttribute("value") && !el.hasAttribute("aria-valuenow"),
+              indeterminate: el.matches("progress") ? el.matches(":indeterminate") : true,
+            };
+          });
+        const first = read();
+        await new Promise((done) => setTimeout(done, 250));
+        return read().map((now, i) => ({ ...now, moved: now.at !== first[i].at, at: undefined }));
+      });
+    const moving = await busy();
+    await p.emulateMediaFeatures([
+      { name: "prefers-color-scheme", value: "light" },
+      { name: "prefers-reduced-motion", value: "reduce" },
+    ]);
+    const reduced = await busy();
+    await p.emulateMediaFeatures([{ name: "prefers-color-scheme", value: "light" }]);
+    check(
+      moving.map((m) => m.name).join() === "progress-travel,progress-ring-turn" &&
+        moving.every((m) => m.running && m.endless && m.moved && m.valueless && m.indeterminate && m.ms > 0) &&
+        reduced.every((r, i) => r.running && r.endless && r.moved && r.ms > moving[i].ms),
+      `data: indeterminate Progress and ProgressRing (${JSON.stringify({ moving, reduced })})`,
+    );
+
+    // ProgressRing: the arc is an attribute against pathLength, the ring says so in ARIA, and it is painted that long.
+    const ring = await p.evaluate(() => {
+      const el = (id: string) => document.getElementById(id)!;
+      const arc = (id: string) => el(id).querySelector<SVGCircleElement>(".progress-ring__arc");
+      const md = el("cat-ring-md");
+      return {
+        aria: ["role", "aria-valuemin", "aria-valuemax", "aria-valuenow", "aria-label"].map((name) =>
+          md.getAttribute(name)
+        ).join(),
+        arc: ["pathLength", "stroke-dasharray", "r", "stroke-width"].map((name) =>
+          arc("cat-ring-md")!.getAttribute(name)
+        )
+          .join("|"),
+        drawn: getComputedStyle(arc("cat-ring-md")!).strokeDasharray,
+        centre: md.querySelector(".progress-ring__value")!.textContent,
+        sizes: ["sm", "md", "lg"].map((size) =>
+          el(`cat-ring-${size}`).querySelector(".progress-ring__dial")!.getBoundingClientRect().width
+        ).join(),
+        empty: arc("cat-ring-empty") === null,
+        full: arc("cat-ring-full")!.getAttribute("stroke-dasharray"),
+        words: `${el("cat-ring-format").getAttribute("aria-valuetext")}|${
+          el("cat-ring-format").querySelector(".progress-ring__value")!.textContent
+        }|${el("cat-ring-format").getAttribute("aria-label")}`,
+        thin: arc("cat-ring-thin")!.getAttribute("stroke-width"),
+        inlineStyle: document.querySelectorAll(".progress-ring [style], .progress-ring[style]").length,
+      };
+    });
+    // 62% from twelve o'clock, clockwise: three and six o'clock are on the arc, nine is bare track.
+    const [three, six, nine] = await paintedAt("#cat-ring-lg .progress-ring__dial", [[0.96, 0.5], [0.5, 0.96], [
+      0.04,
+      0.5,
+    ]]);
+    const success = await colour("var(--color-success)");
+    const [toneArc] = await paintedAt("#cat-ring-success .progress-ring__dial", [[0.96, 0.5]]);
+    check(
+      ring.aria === "progressbar,0,100,62,Storage, md" && ring.arc === "100|62 100|46|8" &&
+        ring.drawn.replace(/px/g, "") === "62, 100" && ring.centre === "62%" && ring.sizes === "40,64,96" &&
+        ring.empty && ring.full === "100 100" && ring.words === "3/5|3/5|Steps done" && ring.thin === "4" &&
+        ring.inlineStyle === 0 && same(three, primary) && same(six, primary) && same(nine, track) &&
+        same(toneArc, success),
+      `data: ProgressRing (${JSON.stringify({ ring, three, six, nine, toneArc })})`,
+    );
+
+    // Meter: a native meter, and the fill is the colour of the part of the range the value is in.
+    const meters = await p.evaluate(() => {
+      const meter = document.getElementById("cat-meter-good") as HTMLMeterElement;
+      return {
+        tag: meter.tagName,
+        range: [meter.min, meter.low, meter.high, meter.optimum, meter.max, meter.value].join(),
+        named: `${meter.labels.length}|${
+          meter.closest(".progress-field")!.querySelector(".progress-field__value")!.textContent
+        }`,
+        heights: ["sm", "md", "lg"].map((size) =>
+          document.getElementById(`cat-meter-${size}`)!.getBoundingClientRect().height
+        ).join(),
+        words: document.getElementById("cat-meter-disk")!.getAttribute("aria-valuetext"),
+      };
+    });
+    check(
+      meters.tag === "METER" && meters.range === "0,30,70,90,100,85" && meters.named === "1|85" &&
+        meters.heights === "4,8,12" && meters.words === "91 of 100 GB, nearly full",
+      `data: Meter (${JSON.stringify(meters)})`,
+    );
+    for (
+      const [id, token] of [
+        ["cat-meter-good", "--color-success"],
+        ["cat-meter-mid", "--color-warning"],
+        ["cat-meter-poor", "--color-danger"],
+        ["cat-meter-disk", "--color-danger"],
+      ]
+    ) {
+      const want = await colour(`var(${token})`);
+      // The second point is a pixel under the top edge: Chromium draws the fill in the middle half
+      // of the box unless its inner grid is given one row.
+      const [fill, edge, rest] = await paintedAt(`#${id}`, [[0.05, 0.5], [0.05, 0.2], [0.97, 0.5]]);
+      check(
+        same(fill, want) && same(edge, want) && same(rest, track),
+        `data: Meter #${id} paints ${fill} (${edge} at its top edge) on ${rest}, expected ${want} on ${track}`,
+      );
+    }
+
+    // Forced colours: an edge round the track, and one system colour for every fill (a tone is not a
+    // system colour), still told apart from the track it runs on.
+    await p.emulateMediaFeatures([
+      { name: "prefers-color-scheme", value: "light" },
+      { name: "forced-colors", value: "active" },
+    ]);
+    const forced = {
+      edge: await p.$eval("#cat-pg-success", (el) => getComputedStyle(el).borderTopWidth),
+      success: await paintedAt("#cat-pg-success", [[0.3, 0.5], [0.8, 0.5]]),
+      danger: await paintedAt("#cat-pg-danger", [[0.3, 0.5]]),
+      meter: await paintedAt("#cat-meter-poor", [[0.05, 0.5], [0.9, 0.5]]),
+      good: await paintedAt("#cat-meter-good", [[0.05, 0.5]]),
+      ring: await paintedAt("#cat-ring-lg .progress-ring__dial", [[0.96, 0.5], [0.04, 0.5]]),
+    };
+    check(
+      forced.edge === "1px" && same(forced.success[0], forced.danger[0]) &&
+        !same(forced.success[0], forced.success[1]) && same(forced.meter[0], forced.success[0]) &&
+        same(forced.good[0], forced.meter[0]) && !same(forced.meter[0], forced.meter[1]) &&
+        !same(forced.ring[0], forced.ring[1]),
+      `data: Progress under forced colours (${JSON.stringify(forced)})`,
+    );
+    await p.close();
+
+    const phone = await open("progress", 375);
+    const phoneOverflow = await phone.evaluate(() => document.documentElement.scrollWidth - innerWidth);
+    check(phoneOverflow <= 0, `data: the progress page overflows by ${phoneOverflow}px at 375px`);
+    await phone.close();
+  }
+}
+
+/**
+ * Creatable Combobox and TagInput (2026-12-02): a "Create …" row for text
+ * that names nothing yet — on the page and from the route —, what is
+ * posted for a created value, tokens from Enter, a separator, a paste, an
+ * IME, a blur and a submit, the rules a tag is refused by and where the
+ * reason shows, the keyboard between tokens, reset, right-to-left, a
+ * phone's width, the page without its script and what a screen reader is
+ * told.
+ */
+async function tokenFields(group: string): Promise<void> {
+  if (group !== "forms") return;
+  const { render } = await import("@tundralibs/rapid/ui");
+  const { ComboboxList, TagInput } = await import("../../components/combobox/combobox.ts");
+  const file = fileOf("combobox");
+
+  /** What the page records: the component's events and every submit that got through. */
+  const record = () => {
+    const w = window as unknown as { __ev: string[]; __subs: string[] };
+    w.__ev = [];
+    w.__subs = [];
+    for (const type of ["combobox:create", "combobox:change", "combobox:pick"]) {
+      document.addEventListener(type, (e) => {
+        const d = (e as CustomEvent).detail;
+        const id = (e.target as HTMLElement).querySelector("input[id]")?.id;
+        w.__ev.push(
+          `${type.slice(9)}@${id}:${type === "combobox:change" ? d.values.join("|") : d.value}${d.created ? "*" : ""}`,
+        );
+      });
+    }
+    // Bubbling, on the document: reached only by a submit nothing stopped.
+    document.addEventListener("submit", (e) => {
+      const form = e.target as HTMLFormElement;
+      e.preventDefault();
+      const data = new FormData(form) as unknown as Iterable<[string, string]>;
+      w.__subs.push(`${form.id}?${[...data].map(([k, v]) => `${k}=${v}`).join("&")}`);
+    });
+  };
+  type Options = { width?: number; js?: boolean; fragments?: Record<string, string> };
+  const open = async (o: Options = {}) => {
+    const p = await browser.newPage();
+    await p.emulateMediaFeatures([{ name: "prefers-color-scheme", value: "light" }]);
+    await p.setViewport({ width: o.width ?? 1280, height: 900 });
+    if (o.js === false) await p.setJavaScriptEnabled(false);
+    else {
+      p.on("pageerror", (e) => fail(`${file} (tokens): pageerror: ${e}`));
+      await p.evaluateOnNewDocument(record);
+    }
+    // A stand-in for the runtime: the fragment the route would send for ?q=.
+    if (o.fragments) {
+      await p.evaluateOnNewDocument((fragments: Record<string, string>) => {
+        const w = window as unknown as { rapid: unknown; __swaps: string[] };
+        w.__swaps = [];
+        w.rapid = {
+          swap: (url: string, target: string) =>
+            new Promise((done) => {
+              const q = new URL(url, location.href).searchParams.get("q") ?? "";
+              w.__swaps.push(q);
+              setTimeout(() => {
+                const el = document.querySelector(target);
+                if (!el || !(q in fragments)) return done(false);
+                el.innerHTML = fragments[q];
+                done(true);
+              }, 20);
+            }),
+        };
+      }, o.fragments);
+    }
+    await p.goto(`file://${root}/${file}`, { waitUntil: "networkidle0", timeout: 30000 });
+    return p;
+  };
+  const events = (p: Page) =>
+    p.evaluate(() => {
+      const w = window as unknown as { __ev: string[] };
+      return w.__ev.splice(0);
+    });
+  const submits = (p: Page) =>
+    p.evaluate(() => {
+      const w = window as unknown as { __subs: string[] };
+      return w.__subs.splice(0);
+    });
+  /** Everything a step can change, read off the field whose text box is `#id`. */
+  const state = (p: Page, id: string) =>
+    p.evaluate((id) => {
+      const input = document.getElementById(id) as HTMLInputElement;
+      const box = input.closest("[data-combobox]")!;
+      const list = document.getElementById(`${id}-list`);
+      const seen = (el: Element | null) => !!el && (el as HTMLElement).offsetParent !== null;
+      const at = document.activeElement;
+      return {
+        tokens: [...box.querySelectorAll(".combobox__token")].map((t) => t.textContent!.trim()),
+        posted: [...box.querySelectorAll<HTMLInputElement>("input[name]")].filter((i) => !i.disabled).map((i) =>
+          `${i.name}=${i.value}`
+        ),
+        text: input.value,
+        open: !!list && !list.hidden,
+        rows: list
+          ? [...list.querySelectorAll('[role="option"]:not(.combobox__empty)')].filter(seen).map((r) =>
+            r.hasAttribute("data-combobox-create")
+              ? `+${r.querySelector(".combobox__option-label")!.textContent}`
+              : r.getAttribute("data-value")
+          )
+          : [],
+        active: list?.querySelector("[data-active]")?.getAttribute("data-value") ?? null,
+        notes: list ? [...list.querySelectorAll(".combobox__empty")].filter(seen).map((n) => n.textContent) : [],
+        focus: at === input
+          ? "box"
+          : at?.hasAttribute("data-combobox-remove")
+          ? `x:${at.getAttribute("data-combobox-remove")}`
+          : at?.tagName,
+        error: box.querySelector(".form-field__error")?.textContent ?? null,
+        invalid: input.getAttribute("aria-invalid"),
+        message: input.validationMessage,
+        status: box.querySelector("[data-combobox-status]")?.textContent ?? null,
+        summary: box.querySelector("[data-combobox-selected]")?.textContent ?? null,
+      };
+    }, id);
+  /** Focus the text box (centred, so nothing sticky covers it) and optionally type. */
+  const into = async (p: Page, id: string, text = "") => {
+    await p.$eval(`#${id}`, (el) => {
+      el.scrollIntoView({ block: "center", behavior: "instant" });
+      (el as HTMLElement).focus();
+    });
+    if (text) await p.keyboard.type(text);
+  };
+  const clear = (p: Page, id: string) =>
+    p.$eval(`#${id}`, (el) => {
+      (el as HTMLInputElement).value = "";
+      el.dispatchEvent(new InputEvent("input", { bubbles: true, inputType: "deleteContentBackward" }));
+    });
+  const clickIn = (p: Page, selector: string) => p.$eval(selector, (el) => (el as HTMLElement).click());
+  const paste = (p: Page, id: string, text: string) =>
+    p.$eval(`#${id}`, (el, text) => {
+      const data = new DataTransfer();
+      data.setData("text/plain", text);
+      const event = new ClipboardEvent("paste", { clipboardData: data, bubbles: true, cancelable: true });
+      el.dispatchEvent(event);
+      return event.defaultPrevented;
+    }, text);
+  const j = JSON.stringify;
+
+  /* ------------------------------------------------------- TagInput */
+  const p = await open();
+  // The text box held the list; the script made tokens of it and posts them.
+  const start = await state(p, "cat-tags");
+  check(
+    start.tokens.join() === "design,ops" && start.posted.join() === "tags=design,tags=ops" && start.text === "" &&
+      start.summary === "2 added: design, ops." && !start.open,
+    `forms: TagInput does not turn its list into tokens (${j(start)})`,
+  );
+  // Enter and a typed comma each end a token; the page hears of both.
+  await into(p, "cat-tags", "urgent");
+  await p.keyboard.press("Enter");
+  await p.keyboard.type("Q4 launch, ");
+  await pause(120);
+  const typed = await state(p, "cat-tags");
+  const typedEvents = await events(p);
+  check(
+    typed.tokens.join() === "design,ops,urgent,Q4 launch" && typed.text === "" && typed.focus === "box" &&
+      typed.status === "Q4 launch added." && typed.summary === "4 added: design, ops, urgent, Q4 launch." &&
+      typedEvents.join() ===
+        "create@cat-tags:urgent,change@cat-tags:design|ops|urgent,create@cat-tags:Q4 launch,change@cat-tags:design|ops|urgent|Q4 launch",
+    `forms: TagInput Enter / separator (${j({ typed, typedEvents })})`,
+  );
+  // A duplicate, however it is cased, adds nothing: its token is outlined and named.
+  await p.keyboard.type("  DESIGN");
+  await p.keyboard.press("Enter");
+  await pause(120);
+  const dup = await state(p, "cat-tags");
+  const dupOutline = await p.$eval(
+    "#cat-tags",
+    (el) => getComputedStyle(el.closest("[data-combobox]")!.querySelector(".combobox__token")!).outlineStyle,
+  );
+  check(
+    dup.tokens.length === 4 && dup.text === "" && dup.status === "design is already added." &&
+      dupOutline === "solid" && (await events(p)).length === 0,
+    `forms: TagInput takes a duplicate (${j({ dup, dupOutline })})`,
+  );
+  // A pasted list: split on the separator and on line breaks, trimmed,
+  // de-duplicated against itself and against the tokens. One word is the browser's paste.
+  const single = await paste(p, "cat-tags", "plain");
+  const listed = await paste(p, "cat-tags", "alpha,  beta\nALPHA, ops,\tgamma ,");
+  await pause(120);
+  const pasted = await state(p, "cat-tags");
+  check(
+    !single && listed && pasted.tokens.slice(4).join() === "alpha,beta,gamma" && pasted.text === "" &&
+      pasted.status === "3 added.",
+    `forms: TagInput paste (${j({ single, listed, pasted })})`,
+  );
+  await events(p);
+  // Backspace in the empty box selects the last token (its button has
+  // focus, the token wears the ring); a second one removes it, politely.
+  await p.keyboard.press("Backspace");
+  const selected = await state(p, "cat-tags");
+  const ring = await p.$eval("#cat-tags", (el) => {
+    const tokens = el.closest("[data-combobox]")!.querySelectorAll(".combobox__token");
+    return getComputedStyle(tokens[tokens.length - 1]).outlineStyle;
+  });
+  await p.keyboard.press("Backspace");
+  await pause(120);
+  const removed = await state(p, "cat-tags");
+  check(
+    selected.tokens.length === 7 && selected.focus === "x:gamma" && ring === "solid" &&
+      removed.tokens.length === 6 && !removed.tokens.includes("gamma") && removed.focus === "box" &&
+      removed.status === "gamma removed." && (await events(p)).join() ===
+        "change@cat-tags:design|ops|urgent|Q4 launch|alpha|beta",
+    `forms: TagInput Backspace selects, then removes (${j({ selected, ring, removed })})`,
+  );
+  // The arrows walk from the start of the box onto the tokens and back;
+  // Delete on a token removes it. A click on a token's × leaves focus in the box.
+  await p.keyboard.press("ArrowLeft");
+  const onLast = (await state(p, "cat-tags")).focus;
+  await p.keyboard.press("ArrowLeft");
+  const onPrev = (await state(p, "cat-tags")).focus;
+  await p.keyboard.press("ArrowRight");
+  await p.keyboard.press("ArrowRight");
+  const backInBox = (await state(p, "cat-tags")).focus;
+  await p.keyboard.press("ArrowLeft");
+  await p.keyboard.press("Delete");
+  const deleted = await state(p, "cat-tags");
+  await p.click('#cat-tags-label ~ .combobox__anchor [data-combobox-remove="urgent"]');
+  await pause(120);
+  const clicked = await state(p, "cat-tags");
+  check(
+    onLast === "x:beta" && onPrev === "x:alpha" && backInBox === "box" && deleted.focus === "box" &&
+      !deleted.tokens.includes("beta") && clicked.tokens.join() === "design,ops,Q4 launch,alpha" &&
+      clicked.focus === "box" && clicked.status === "urgent removed.",
+    `forms: TagInput keyboard between tokens (${j({ onLast, onPrev, backInBox, deleted, clicked })})`,
+  );
+  // A finger tap on × (as Safari sends it: the click carries no
+  // pointerType): focus goes to a neighbouring token, not into the box —
+  // that would raise the keyboard over the field.
+  await p.$eval('#cat-tags-label ~ .combobox__anchor [data-combobox-remove="alpha"]', (el) => {
+    (el as HTMLElement).focus();
+    const at = { bubbles: true, cancelable: true, pointerType: "touch", isPrimary: true };
+    el.dispatchEvent(new PointerEvent("pointerdown", at));
+    el.dispatchEvent(new PointerEvent("pointerup", at));
+    el.dispatchEvent(new MouseEvent("click", { bubbles: true, cancelable: true, detail: 1 }));
+  });
+  const tapped = await state(p, "cat-tags");
+  check(
+    tapped.tokens.join() === "design,ops,Q4 launch" && tapped.focus === "x:Q4 launch",
+    `forms: TagInput, a tap on a token's × moves focus into the box (${j(tapped)})`,
+  );
+  await pause(1100); // the pointer type is remembered for a second
+  // An IME: nothing becomes a token while it composes — not on its comma,
+  // not on the Enter that confirms a candidate — and the text it commits does.
+  await into(p, "cat-tags");
+  const cdp = await p.createCDPSession();
+  await cdp.send("Input.imeSetComposition", { text: "にほん,", selectionStart: 4, selectionEnd: 4 });
+  await p.$eval("#cat-tags", (el) =>
+    el.dispatchEvent(
+      new KeyboardEvent("keydown", { key: "Enter", keyCode: 229, isComposing: true, bubbles: true, cancelable: true }),
+    ));
+  await pause(120);
+  const composing = await state(p, "cat-tags");
+  await cdp.send("Input.insertText", { text: "日本," });
+  await pause(200);
+  const composed = await state(p, "cat-tags");
+  await cdp.detach();
+  check(
+    composing.tokens.length === 3 && composing.text === "にほん," &&
+      composed.tokens.join() === "design,ops,Q4 launch,日本" &&
+      composed.text === "",
+    `forms: TagInput during an IME composition (${j({ composing, composed })})`,
+  );
+  // Text left in the box is a tag when focus moves on.
+  await into(p, "cat-tags", "left behind");
+  await p.keyboard.press("Tab");
+  await pause(120);
+  const blurred = await state(p, "cat-tags");
+  check(
+    blurred.tokens[blurred.tokens.length - 1] === "left behind" && blurred.text === "",
+    `forms: TagInput does not keep text on blur (${j(blurred)})`,
+  );
+
+  // The rules, in a validated form: a refused tag stays in the box and the
+  // reason is the field's error (form.js), in the danger colour.
+  const resting = await p.$eval(
+    "#cat-tags-rules",
+    (el) => getComputedStyle(el.closest(".combobox__field")!).borderTopColor,
+  );
+  await into(p, "cat-tags-rules", "Not Valid");
+  await p.keyboard.press("Enter");
+  await pause(120);
+  const badPattern = await state(p, "cat-tags-rules");
+  const refusedBorder = await p.$eval(
+    "#cat-tags-rules",
+    (el) => getComputedStyle(el.closest(".combobox__field")!).borderTopColor,
+  );
+  await clear(p, "cat-tags-rules");
+  await p.keyboard.type("a-very-long-label,");
+  await pause(120);
+  const tooLong = await state(p, "cat-tags-rules");
+  await clear(p, "cat-tags-rules");
+  const edited = await state(p, "cat-tags-rules");
+  await paste(p, "cat-tags-rules", "one, two, Three!, four, five");
+  await pause(120);
+  const overMax = await state(p, "cat-tags-rules");
+  check(
+    badPattern.tokens.join() === "bug" && badPattern.text === "Not Valid" &&
+      badPattern.error === "“Not Valid” is not a valid tag." && badPattern.invalid === "true" &&
+      badPattern.focus === "box" && refusedBorder !== resting &&
+      tooLong.tokens.join() === "bug" && tooLong.text === "a-very-long-label" &&
+      tooLong.error === "A tag can be at most 12 characters long." &&
+      edited.error === null && edited.invalid === null &&
+      overMax.tokens.join() === "bug,one,two,four" && overMax.text === "Three!, five" &&
+      overMax.error === "“Three!” is not a valid tag.",
+    `forms: TagInput refusals in Form({ validate }) (${
+      j({ badPattern, refusedBorder, resting, tooLong, edited, overMax })
+    })`,
+  );
+  await clear(p, "cat-tags-rules");
+  await p.keyboard.type("five");
+  await p.keyboard.press("Enter");
+  await pause(120);
+  const full = await state(p, "cat-tags-rules");
+  // Submitting with a refused tag in the box is stopped; with a good one
+  // it is added on the way out and every token is posted.
+  await clickIn(p, "#cat-tags-form-go");
+  await pause(120);
+  const stopped = await submits(p);
+  await clickIn(p, '#cat-tags-form [data-combobox-remove="four"]');
+  await clickIn(p, "#cat-tags-form-go");
+  await pause(120);
+  const sent = await submits(p);
+  check(
+    full.error === "No more than 4 tags." && full.text === "five" && stopped.length === 0 &&
+      sent.join() === "cat-tags-form?labels=bug&labels=one&labels=two&labels=five",
+    `forms: TagInput max, and text committed at submit (${j({ full, stopped, sent })})`,
+  );
+  // Required: no token, no submit — and the reason. Reset: what the page came with.
+  for (const tag of ["bug", "one", "two", "five"]) await clickIn(p, `#cat-tags-form [data-combobox-remove="${tag}"]`);
+  await clickIn(p, "#cat-tags-form-go");
+  await pause(120);
+  const needed = { ...(await state(p, "cat-tags-rules")), subs: await submits(p) };
+  await clickIn(p, "#cat-tags-form-reset");
+  await pause(120);
+  const reset = await state(p, "cat-tags-rules");
+  check(
+    needed.subs.length === 0 && needed.error === "Add at least one tag." && needed.focus === "box" &&
+      reset.tokens.join() === "bug" && reset.posted.join() === "labels=bug" && reset.text === "" &&
+      reset.error === null && reset.message === "",
+    `forms: TagInput required and reset (${j({ needed, reset })})`,
+  );
+
+  // A plain form: the reason is the box's validity (the browser reports
+  // it), nothing invalid gets out, and a fixed tag does.
+  await clickIn(p, "#cat-tags-plain-go");
+  await pause(120);
+  const plainEmpty = { ...(await state(p, "cat-tags-plain-rules")), subs: await submits(p) };
+  await into(p, "cat-tags-plain-rules", "Nope!");
+  await p.keyboard.press("Enter");
+  await pause(120);
+  const plainRefused = await state(p, "cat-tags-plain-rules");
+  const plainInvalid = await p.$eval("#cat-tags-plain-rules", (el) => el.matches(":invalid"));
+  await clear(p, "cat-tags-plain-rules");
+  await p.keyboard.type("Still no!");
+  await clickIn(p, "#cat-tags-plain-go");
+  await pause(120);
+  const plainStopped = { ...(await state(p, "cat-tags-plain-rules")), subs: await submits(p) };
+  await clear(p, "cat-tags-plain-rules");
+  await p.keyboard.type("fixed");
+  await clickIn(p, "#cat-tags-plain-go");
+  await pause(120);
+  const plainSent = await submits(p);
+  check(
+    plainEmpty.subs.length === 0 && plainEmpty.message === "Add at least one tag." &&
+      plainRefused.tokens.length === 0 && plainRefused.text === "Nope!" &&
+      plainRefused.message === "“Nope!” is not a valid tag." && plainInvalid && plainRefused.error === null &&
+      plainStopped.subs.length === 0 && plainStopped.text === "Still no!" &&
+      plainStopped.message === "“Still no!” is not a valid tag." &&
+      plainSent.join() === "cat-tags-plain?labels=fixed",
+    `forms: TagInput in a plain form (${j({ plainEmpty, plainRefused, plainInvalid, plainStopped, plainSent })})`,
+  );
+
+  // Suggestions: shut until something is typed; picked ones are left out;
+  // the list ends with a row that adds the text, highlighted when alone.
+  await events(p);
+  await into(p, "cat-tags-suggest");
+  const sugShut = await state(p, "cat-tags-suggest");
+  await p.keyboard.type("de");
+  await pause();
+  const sugOpen = await state(p, "cat-tags-suggest");
+  await p.keyboard.press("ArrowDown");
+  await p.keyboard.press("Enter");
+  await pause();
+  const sugPicked = await state(p, "cat-tags-suggest");
+  await p.keyboard.type("typescript");
+  await pause();
+  const sugTaken = await state(p, "cat-tags-suggest");
+  await clear(p, "cat-tags-suggest");
+  await p.keyboard.type("Rust");
+  await pause();
+  const sugNew = await state(p, "cat-tags-suggest");
+  await p.keyboard.press("Enter");
+  await pause();
+  const sugAdded = await state(p, "cat-tags-suggest");
+  const sugEvents = await events(p);
+  check(
+    !sugShut.open && sugOpen.open && sugOpen.rows.join() === 'Deno,Design systems,+Add "de"' &&
+      sugOpen.active === null && sugPicked.tokens.join() === "TypeScript,Deno" && !sugPicked.open &&
+      sugPicked.text === "" && sugTaken.rows.length === 0 && sugTaken.notes.join() === "Already selected." &&
+      sugNew.rows.join() === '+Add "Rust"' && sugNew.active === "Rust" && sugNew.notes.length === 0 &&
+      sugAdded.tokens.join() === "TypeScript,Deno,Rust" &&
+      sugAdded.posted.join() === "skills=TypeScript,skills=Deno,skills=Rust" &&
+      sugEvents.filter((e) => e.startsWith("create")).join() === "create@cat-tags-suggest:Rust",
+    `forms: TagInput suggestions (${j({ sugShut, sugOpen, sugPicked, sugTaken, sugNew, sugAdded, sugEvents })})`,
+  );
+
+  // Other separators, other words, no token on blur.
+  await into(p, "cat-tags-sep");
+  const sepFocus = await state(p, "cat-tags-sep");
+  await p.keyboard.type("grace@acme.io;a,b ");
+  await pause(120);
+  const sep = await state(p, "cat-tags-sep");
+  const sepName = await p.$eval(
+    "#cat-tags-sep-list",
+    (el) => el.closest("[data-combobox]")!.querySelector('[data-combobox-remove="a,b"]')!.getAttribute("aria-label"),
+  );
+  await p.keyboard.type("later");
+  await p.keyboard.press("Tab");
+  await pause();
+  const sepBlur = await state(p, "cat-tags-sep");
+  check(
+    sepFocus.open && sepFocus.rows.join() === "grace@acme.io,alan@acme.io" &&
+      sep.tokens.join() === "ada@acme.io,grace@acme.io,a,b" && sep.status === "a,b is in." &&
+      sep.summary === "3 recipients: ada@acme.io, grace@acme.io, a,b." && sepName === "Drop a,b" &&
+      sepBlur.tokens.length === 3 && sepBlur.text === "later" && !sepBlur.open,
+    `forms: TagInput separators / labels / addOnBlur: false (${j({ sepFocus, sep, sepName, sepBlur })})`,
+  );
+
+  // Disabled: tokens to read, nothing to post, nothing to remove. A
+  // server-rendered error shows on the tokens it was sent.
+  const off = await p.evaluate(() => {
+    const input = document.getElementById("cat-tags-off") as HTMLInputElement;
+    const box = input.closest("[data-combobox]")!;
+    (box.querySelector("[data-combobox-remove]") as HTMLElement).click();
+    return {
+      disabled: input.disabled,
+      tokens: box.querySelectorAll(".combobox__token").length,
+      live: [...box.querySelectorAll<HTMLInputElement | HTMLButtonElement>("input, button")].filter((e) => !e.disabled)
+        .length,
+      cursor: getComputedStyle(input).cursor,
+    };
+  });
+  const err = await state(p, "cat-tags-err");
+  check(
+    off.disabled && off.tokens === 2 && off.live === 0 && off.cursor === "not-allowed" &&
+      err.tokens.join() === "ok,Not Valid!" && err.error === "“Not Valid!” is not a valid tag." &&
+      err.invalid === "true",
+    `forms: TagInput disabled / server error (${j({ off, err })})`,
+  );
+
+  // Right to left: tokens run from the right, the text sits at the inline
+  // start of a token, and the arrow towards the tokens is the right one.
+  const rtl = await p.evaluate(() => {
+    const input = document.getElementById("cat-tags-rtl") as HTMLInputElement;
+    const field = input.closest(".combobox__field")!;
+    const tokens = [...field.querySelectorAll<HTMLElement>(".combobox__token")];
+    const xs = tokens.map((t) => t.getBoundingClientRect().left);
+    const style = getComputedStyle(tokens[0]);
+    return {
+      descending: xs.every((x, i) => i === 0 || x < xs[i - 1]),
+      startsRight: field.getBoundingClientRect().right - tokens[0].getBoundingClientRect().right < 16,
+      boxLeftOfTokens: input.getBoundingClientRect().right <= xs[xs.length - 1],
+      pad: parseFloat(style.paddingRight) > parseFloat(style.paddingLeft),
+      buttonLeftOfText: tokens[0].querySelector("button")!.getBoundingClientRect().left - xs[0] < 8,
+    };
+  });
+  await into(p, "cat-tags-rtl");
+  await p.keyboard.press("ArrowLeft");
+  const rtlStay = (await state(p, "cat-tags-rtl")).focus;
+  await p.keyboard.press("ArrowRight");
+  const rtlLast = (await state(p, "cat-tags-rtl")).focus;
+  await p.keyboard.press("ArrowRight");
+  const rtlPrev = (await state(p, "cat-tags-rtl")).focus;
+  await p.keyboard.press("ArrowLeft");
+  await p.keyboard.press("ArrowLeft");
+  const rtlBack = (await state(p, "cat-tags-rtl")).focus;
+  check(
+    rtl.descending && rtl.startsRight && rtl.boxLeftOfTokens && rtl.pad && rtl.buttonLeftOfText &&
+      rtlStay === "box" && rtlLast === "x:urgent" && rtlPrev === "x:ops" && rtlBack === "box",
+    `forms: TagInput right to left (${j({ rtl, rtlStay, rtlLast, rtlPrev, rtlBack })})`,
+  );
+
+  // What a screen reader is given: the box named and described by what it
+  // holds, every token's button named for its token, a polite status.
+  const ax = async (selector: string) => {
+    const handle = await p.$(selector);
+    const node = await p.accessibility.snapshot({ root: handle!, interestingOnly: false });
+    return { role: node?.role, name: node?.name, description: node?.description };
+  };
+  const axBox = await ax("#cat-tags");
+  const axCombo = await ax("#cat-tags-suggest");
+  const axChip = await ax('#cat-tags-label ~ .combobox__anchor [data-combobox-remove="design"]');
+  const axStatus = await p.$eval("#cat-tags", (el) => {
+    const status = el.closest("[data-combobox]")!.querySelector("[data-combobox-status]")!;
+    return {
+      role: status.getAttribute("role"),
+      tag: status.tagName,
+      hiddenFromAT: status.closest("[aria-hidden], [hidden]") !== null,
+    };
+  });
+  check(
+    axBox.role === "textbox" && axBox.name === "Tags" && /^\d+ added: design, ops, /.test(axBox.description ?? "") &&
+      axCombo.role === "combobox" && axCombo.name === "Skills" &&
+      axCombo.description === "3 added: TypeScript, Deno, Rust." &&
+      axChip.role === "button" && axChip.name === "Remove design" &&
+      axStatus.role === "status" && !axStatus.hiddenFromAT,
+    `forms: TagInput in the accessibility tree (${j({ axBox, axCombo, axChip, axStatus })})`,
+  );
+
+  // A field that arrives after load without a swap (cloned, inserted by
+  // a script) is set up the first time it is used.
+  await p.evaluate((markup) => {
+    document.getElementById("cat-tags")!.closest(".cat-case__body")!.insertAdjacentHTML("beforeend", markup);
+  }, render(TagInput({ id: "cat-tags-late", name: "late", label: "Arrived late", value: ["one", "two"] })));
+  const lateBefore = await p.$eval(
+    "#cat-tags-late",
+    (el) => `${(el as HTMLInputElement).name}=${(el as HTMLInputElement).value}`,
+  );
+  await into(p, "cat-tags-late", "three,");
+  await pause(120);
+  const late = await state(p, "cat-tags-late");
+  check(
+    lateBefore === "late=one, two" && late.tokens.join() === "one,two,three" &&
+      late.posted.join() === "late=one,late=two,late=three" && late.text === "",
+    `forms: a TagInput inserted after load is not set up on first use (${j({ lateBefore, late })})`,
+  );
+
+  /* ------------------------------------------------ creatable Combobox */
+  // Single. Text no option has is offered as the last row — highlighted
+  // when it is the only one —, an option's own label is not, and taking
+  // the row makes the text the value, marked as new.
+  await events(p);
+  await into(p, "cat-cb-new");
+  await pause();
+  const newFocus = await state(p, "cat-cb-new");
+  await p.keyboard.type("Acc");
+  await pause();
+  const newPartial = await state(p, "cat-cb-new");
+  await p.keyboard.type("ra");
+  await pause();
+  const newExact = await state(p, "cat-cb-new");
+  await clear(p, "cat-cb-new");
+  await p.keyboard.type(" Zanzibar ");
+  await pause();
+  const newOffer = await state(p, "cat-cb-new");
+  const createRow = await p.$eval("#cat-cb-new-list [data-combobox-create]", (el) => ({
+    role: el.getAttribute("role"),
+    id: el.id,
+    owner: document.getElementById("cat-cb-new")!.getAttribute("aria-activedescendant"),
+    ground: getComputedStyle(el).backgroundColor,
+    plain: getComputedStyle(el.parentElement!).backgroundColor,
+  }));
+  await p.keyboard.press("Enter");
+  await pause();
+  const newMade = await state(p, "cat-cb-new");
+  const newEvents = await events(p);
+  check(
+    newFocus.open && newFocus.rows.length === 6 && newPartial.rows.join() === 'accra,+Create "Acc"' &&
+      newPartial.active === null && newExact.rows.join() === "accra" &&
+      newOffer.rows.join() === '+Create "Zanzibar"' && newOffer.active === "Zanzibar" && newOffer.notes.length === 0 &&
+      createRow.role === "option" && createRow.owner === createRow.id && createRow.ground !== createRow.plain &&
+      !newMade.open && newMade.text === "Zanzibar" && newMade.posted.join() === "city=Zanzibar,city-new=Zanzibar" &&
+      newEvents.join() === "create@cat-cb-new:Zanzibar,pick@cat-cb-new:Zanzibar*",
+    `forms: creatable Combobox, single (${
+      j({ newFocus, newPartial, newExact, newOffer, createRow, newMade, newEvents })
+    })`,
+  );
+  // The arrows reach the row past the options; a click takes it; an
+  // option picked afterwards is no longer "new".
+  await clear(p, "cat-cb-new");
+  await p.keyboard.type("Ath");
+  await pause();
+  await p.keyboard.press("ArrowDown");
+  await p.keyboard.press("ArrowDown");
+  const newArrow = await state(p, "cat-cb-new");
+  await clickIn(p, "#cat-cb-new-list [data-combobox-create]");
+  await pause();
+  const newClicked = await state(p, "cat-cb-new");
+  await clear(p, "cat-cb-new");
+  await p.keyboard.type("Athens");
+  await pause();
+  await p.keyboard.press("ArrowDown");
+  await p.keyboard.press("Enter");
+  await pause();
+  const newOption = await state(p, "cat-cb-new");
+  check(
+    newArrow.active === "Ath" && newClicked.posted.join() === "city=Ath,city-new=Ath" &&
+      newOption.posted.join() === "city=athens,city-new=" && newOption.text === "Athens",
+    `forms: creatable Combobox, the row by arrow and click (${j({ newArrow, newClicked, newOption })})`,
+  );
+  await events(p);
+
+  // Multi. A created value is a token posted twice (the value, and again
+  // as new); text that is a token already is not offered again.
+  const manyStart = await state(p, "cat-cb-new-many");
+  await into(p, "cat-cb-new-many", "zanzibar");
+  await pause();
+  const manyTaken = await state(p, "cat-cb-new-many");
+  await clear(p, "cat-cb-new-many");
+  await p.keyboard.type("Lagos");
+  await pause();
+  await p.keyboard.press("Enter");
+  await pause();
+  const manyMade = await state(p, "cat-cb-new-many");
+  const manyEvents = await events(p);
+  check(
+    manyStart.tokens.join() === "Accra,Zanzibar" &&
+      manyStart.posted.join() === "stops=accra,stops=Zanzibar,stops-new=Zanzibar" &&
+      manyStart.summary === "2 selected: Accra, Zanzibar." && manyTaken.rows.length === 0 &&
+      manyMade.tokens.join() === "Accra,Zanzibar,Lagos" &&
+      manyMade.posted.slice(3).join() === "stops=Lagos,stops-new=Lagos" && manyMade.text === "" &&
+      manyMade.status === "Lagos added." &&
+      manyEvents.join() === "create@cat-cb-new-many:Lagos,change@cat-cb-new-many:accra|Zanzibar|Lagos",
+    `forms: creatable Combobox, multi (${j({ manyStart, manyTaken, manyMade, manyEvents })})`,
+  );
+  await p.keyboard.press("Escape");
+
+  // Required, in a validated form: typed text is not a value until the row
+  // is taken. openOn "type": shut until typed. Reset: the rendered picks.
+  await into(p, "cat-cb-new-owner");
+  await clear(p, "cat-cb-new-owner");
+  await p.keyboard.type("Someone new");
+  await pause();
+  await p.keyboard.press("Escape");
+  await clickIn(p, "#cat-cb-new-form-go");
+  await pause();
+  const reqBlocked = { ...(await state(p, "cat-cb-new-owner")), subs: await submits(p) };
+  await into(p, "cat-cb-new-owner");
+  await p.keyboard.press("ArrowDown");
+  await p.keyboard.press("Enter");
+  await pause();
+  const reqMade = await state(p, "cat-cb-new-owner");
+  await into(p, "cat-cb-new-teams");
+  const teamsShut = await state(p, "cat-cb-new-teams");
+  await p.keyboard.type("Platform");
+  await pause();
+  const teamsOpen = await state(p, "cat-cb-new-teams");
+  await p.keyboard.press("Enter");
+  await pause();
+  const teamsMade = await state(p, "cat-cb-new-teams");
+  await clickIn(p, "#cat-cb-new-form-go");
+  await pause();
+  const reqSent = await submits(p);
+  await clickIn(p, "#cat-cb-new-form-reset");
+  await pause();
+  const resetOwner = await state(p, "cat-cb-new-owner");
+  const resetTeams = await state(p, "cat-cb-new-teams");
+  check(
+    reqBlocked.subs.length === 0 && reqBlocked.error === "Please select an item in the list." &&
+      reqBlocked.posted.join() === "owner=,owner-new=" && reqMade.error === null &&
+      reqMade.posted.join() === "owner=Someone new,owner-new=Someone new" &&
+      !teamsShut.open && teamsOpen.open && teamsOpen.rows.join() === '+Create "Platform"' &&
+      teamsMade.tokens.join() === "Platform" && !teamsMade.open &&
+      reqSent.join() ===
+        "cat-cb-new-form?owner=Someone new&owner-new=Someone new&teams=Platform&teams-new=Platform" &&
+      resetOwner.text === "Accra" && resetOwner.posted.join() === "owner=accra,owner-new=" &&
+      resetTeams.tokens.length === 0 && resetTeams.message === "Add at least one team.",
+    `forms: creatable Combobox required / openOn type / reset (${
+      j({ reqBlocked, reqMade, teamsShut, teamsOpen, teamsMade, reqSent, resetOwner, resetTeams })
+    })`,
+  );
+
+  // Disabled: nothing posted, nothing to click. A server-rendered error
+  // and the help text it stands in for.
+  const cbOff = await p.evaluate(() => {
+    const input = document.getElementById("cat-cb-new-off") as HTMLInputElement;
+    const box = input.closest("[data-combobox]")!;
+    (box.querySelector("[data-combobox-remove]") as HTMLElement).click();
+    box.querySelector<HTMLElement>(".combobox__field")!.click();
+    const err = document.getElementById("cat-cb-new-err") as HTMLInputElement;
+    const errBox = err.closest("[data-combobox]")!;
+    return {
+      disabled: input.disabled,
+      tokens: box.querySelectorAll(".combobox__token").length,
+      posted: [...box.querySelectorAll<HTMLInputElement>("input[name]")].filter((i) => !i.disabled).length,
+      open: !document.getElementById("cat-cb-new-off-list")!.hidden,
+      error: errBox.querySelector(".form-field__error")?.textContent,
+      describedBy: err.getAttribute("aria-describedby"),
+      helpShown: (errBox.querySelector(".form-field__help") as HTMLElement).offsetParent !== null,
+      value: err.value,
+    };
+  });
+  check(
+    cbOff.disabled && cbOff.tokens === 2 && cbOff.posted === 0 && !cbOff.open &&
+      cbOff.error === "We do not deliver to Atlantis." && cbOff.describedBy === "cat-cb-new-err-error" &&
+      !cbOff.helpShown && cbOff.value === "Atlantis",
+    `forms: Combobox disabled / error (${j(cbOff)})`,
+  );
+  // Where colours are forced the highlighted row and a token lose their
+  // ground: an outline marks them instead.
+  await into(p, "cat-cb-new", " or somewhere new");
+  await pause();
+  const media = await p.createCDPSession();
+  await media.send("Emulation.setEmulatedMedia", { features: [{ name: "forced-colors", value: "active" }] });
+  const forced = await p.evaluate(() => {
+    const outline = (el: Element) => getComputedStyle(el).outlineStyle;
+    const tokens = document.getElementById("cat-cb-new-many")!.closest("[data-combobox]")!;
+    return {
+      on: matchMedia("(forced-colors: active)").matches,
+      row: outline(document.querySelector("#cat-cb-new-list [data-active]")!),
+      token: outline(tokens.querySelector(".combobox__token")!),
+    };
+  });
+  await media.detach();
+  check(
+    forced.on && forced.row === "solid" && forced.token === "solid",
+    `forms: Combobox under forced colours (${j(forced)})`,
+  );
+  await p.close();
+
+  /* ---------------------------------------------- a server-swapped list */
+  // The route renders the row (it knows what exists). The tokens are the
+  // page's: they survive every swap, tick the rows that came back, and a
+  // row for text that is a token already is not shown.
+  const city = (label: string) => ({ value: label.toLowerCase(), label });
+  const frag = (query: string, labels: string[], create?: string) =>
+    render(ComboboxList({ id: "cat-cb-new-many", query, options: labels.map(city), create }));
+  const s = await open({
+    fragments: {
+      "": frag("", ["Accra", "Amsterdam", "Athens"]),
+      a: frag("a", ["Accra", "Amsterdam", "Athens"]),
+      Zanzibar: frag("Zanzibar", [], "Zanzibar"),
+      Lag: frag("Lag", [], "Lag"),
+      Lagos: frag("Lagos", [], "Lagos"),
+    },
+  });
+  await s.$eval("#cat-cb-new-many", (el) => {
+    el.setAttribute("data-combobox-action", "/stops");
+    el.setAttribute("data-combobox-target", "#cat-cb-new-many-list");
+  });
+  await into(s, "cat-cb-new-many", "a");
+  await pause(400);
+  const swapped = await state(s, "cat-cb-new-many");
+  const ticked = await s.$eval(
+    "#cat-cb-new-many-list [data-value=accra]",
+    (el) => `${el.getAttribute("aria-selected")}/${el.hasAttribute("data-combobox-tucked")}`,
+  );
+  await clear(s, "cat-cb-new-many");
+  await s.keyboard.type("Zanzibar");
+  await pause(400);
+  const swappedTaken = await state(s, "cat-cb-new-many");
+  await clear(s, "cat-cb-new-many");
+  await s.keyboard.type("Lag");
+  await pause(400);
+  const swappedOffer = await state(s, "cat-cb-new-many");
+  // The next keystroke: the row on show answers the old text, and goes at once.
+  await s.keyboard.type("o");
+  const stale = await state(s, "cat-cb-new-many");
+  await s.keyboard.type("s");
+  await pause(400);
+  await s.keyboard.press("Enter");
+  await pause(400);
+  const swappedMade = await state(s, "cat-cb-new-many");
+  const swaps = await s.evaluate(() => (window as unknown as { __swaps: string[] }).__swaps);
+  check(
+    swapped.tokens.join() === "Accra,Zanzibar" && swapped.rows.join() === "amsterdam,athens" &&
+      ticked === "true/true" &&
+      swappedTaken.tokens.length === 2 && swappedTaken.rows.length === 0 &&
+      swappedTaken.notes.join() === "No matches." &&
+      swappedOffer.rows.join() === '+Create "Lag"' && swappedOffer.active === "Lag" &&
+      stale.rows.length === 0 && stale.active === null &&
+      swappedMade.tokens.join() === "Accra,Zanzibar,Lagos" &&
+      swappedMade.posted.join() === "stops=accra,stops=Zanzibar,stops-new=Zanzibar,stops=Lagos,stops-new=Lagos" &&
+      swaps.includes("Lagos") && !swaps.includes("La"),
+    `forms: creatable Combobox with a server-swapped list (${
+      j({ swapped, ticked, swappedTaken, swappedOffer, stale, swappedMade, swaps })
+    })`,
+  );
+  await s.close();
+
+  /* --------------------------------------------------------- 375px */
+  // Tokens wrap inside the field; a token longer than the field breaks
+  // inside itself; adding more never widens the page.
+  const m = await open({ width: 375 });
+  await into(m, "cat-tags-narrow", "one more, and another one, third");
+  await m.keyboard.press("Enter");
+  await pause(120);
+  const narrow = await m.evaluate(() => {
+    const input = document.getElementById("cat-tags-narrow") as HTMLInputElement;
+    const field = input.closest<HTMLElement>(".combobox__field")!;
+    const box = field.getBoundingClientRect();
+    const tokens = [...field.querySelectorAll<HTMLElement>(".combobox__token")].map((t) => t.getBoundingClientRect());
+    return {
+      page: document.documentElement.scrollWidth - innerWidth,
+      field: field.scrollWidth - field.clientWidth,
+      tokens: tokens.length,
+      inside: tokens.every((t) => t.left >= box.left - 0.5 && t.right <= box.right + 0.5),
+      lines: new Set(tokens.map((t) => Math.round(t.top))).size,
+      wrappedToken: tokens[0].height > tokens[1].height * 1.5,
+      boxWidth: Math.round(input.getBoundingClientRect().width),
+      target: Math.round(field.querySelector("button")!.getBoundingClientRect().width),
+    };
+  });
+  check(
+    narrow.page <= 0 && narrow.field <= 0 && narrow.tokens === 7 && narrow.inside && narrow.lines >= 3 &&
+      narrow.wrappedToken && narrow.boxWidth >= 96 && narrow.target >= 24,
+    `forms: TagInput at 375px (${j(narrow)})`,
+  );
+  await m.close();
+
+  /* ----------------------------------------------------- without JS */
+  // One text box holding the separated list, named for the field: that is
+  // what posts. A creatable Combobox posts its text box as <name>-new and
+  // keeps its value inputs out of it.
+  const n = await open({ js: false });
+  const bare = await n.evaluate(() => {
+    const posts = (form: string) =>
+      [...(new FormData(document.getElementById(form) as HTMLFormElement) as unknown as Iterable<[string, string]>)]
+        .map(([k, v]) => `${k}=${v}`).join("&");
+    const tags = document.getElementById("cat-tags") as HTMLInputElement;
+    const rules = document.getElementById("cat-tags-rules") as HTMLInputElement;
+    const single = document.getElementById("cat-cb-new") as HTMLInputElement;
+    return {
+      tags: `${tags.name}=${tags.value}`,
+      tokens: document.querySelectorAll("#cat-tags-label ~ .combobox__anchor .combobox__token").length,
+      shown: tags.offsetParent !== null && tags.getBoundingClientRect().width > 120,
+      required: rules.required,
+      sep: (document.getElementById("cat-tags-sep") as HTMLInputElement).value,
+      listShut: document.getElementById("cat-tags-suggest-list")!.hidden,
+      form: posts("cat-tags-form"),
+      single: single.name,
+      creatableForm: posts("cat-cb-new-form"),
+    };
+  });
+  check(
+    bare.tags === "tags=design, ops" && bare.tokens === 0 && bare.shown && bare.required &&
+      bare.sep === "ada@acme.io" &&
+      bare.listShut && bare.form === "labels=bug" && bare.single === "city-new" &&
+      bare.creatableForm === "owner-new=Accra&teams-new=",
+    `forms: TagInput / creatable Combobox without JS (${j(bare)})`,
+  );
+  await n.close();
+}
+
+/**
+ * Section, CompareTable, LogoCloud and Chat (2026-12-02): the inverse
+ * section's re-mapped tokens (contrast of what sits inside it, light and
+ * dark), the title scale and where an anchor lands; the compare table's
+ * phone switcher with and without script, its pinned tabs and its
+ * sideways-scroll mode; the marquee moving, held under the pointer, a
+ * plain row on focus and a static one under reduced motion; chat's keys,
+ * its pinned list, the "New messages" button and a send through a
+ * stand-in runtime. One block per page.
+ */
+async function sectionCompareLogoChat(group: string): Promise<void> {
+  type Opts = {
+    width?: number;
+    height?: number;
+    js?: boolean;
+    reduced?: boolean;
+    dark?: boolean;
+    before?: (p: Page) => Promise<unknown>;
+  };
+  const open = async (name: string, opts: Opts = {}) => {
+    const p = await browser.newPage();
+    await p.setJavaScriptEnabled(opts.js !== false);
+    await p.emulateMediaFeatures([
+      { name: "prefers-color-scheme", value: opts.dark ? "dark" : "light" },
+      { name: "prefers-reduced-motion", value: opts.reduced ? "reduce" : "no-preference" },
+    ]);
+    await p.setViewport({ width: opts.width ?? 1280, height: opts.height ?? 900 });
+    p.on("pageerror", (e) => fail(`${fileOf(name)} (new components): pageerror: ${e}`));
+    await p.evaluateOnNewDocument(() => {
+      try {
+        localStorage.clear();
+      } catch { /* about:blank */ }
+    });
+    if (opts.before) await opts.before(p);
+    await p.goto(`file://${root}/${fileOf(name)}`, { waitUntil: "networkidle0", timeout: 30000 });
+    // The demo site's own drawer needs its script: without it the sidebar
+    // sits in the flow and leaves a phone 120px for the page. Take the
+    // site's chrome out, so the component is what gets the phone's width.
+    if (opts.js === false) {
+      await p.addStyleTag({ content: "#site-sidebar { display: none !important; }" });
+    }
+    return p;
+  };
+  const overflowAt = async (name: string, width: number) => {
+    const p = await open(name, { width });
+    const over = await p.evaluate(() => document.documentElement.scrollWidth - innerWidth);
+    check(over <= 0, `${name}: overflows a ${width}px viewport by ${over}px`);
+    await p.close();
+  };
+  /** Colours as the browser paints them (any syntax, color-mix() included), and WCAG contrast. */
+  const probes = (p: Page) =>
+    p.evaluate(() => {
+      const canvas = document.createElement("canvas");
+      canvas.width = canvas.height = 1;
+      const ctx = canvas.getContext("2d", { willReadFrequently: true })!;
+      const rgba = (color: string): number[] => {
+        ctx.clearRect(0, 0, 1, 1);
+        ctx.fillStyle = "#000";
+        ctx.fillStyle = color.trim();
+        ctx.fillRect(0, 0, 1, 1);
+        return [...ctx.getImageData(0, 0, 1, 1).data];
+      };
+      const channel = (v: number) => {
+        const c = v / 255;
+        return c <= 0.03928 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4;
+      };
+      const lum = (c: number[]) => 0.2126 * channel(c[0]) + 0.7152 * channel(c[1]) + 0.0722 * channel(c[2]);
+      const ratio = (a: number[], b: number[]) => {
+        const [hi, lo] = [lum(a), lum(b)].sort((x, y) => y - x);
+        return Math.round(((hi + 0.05) / (lo + 0.05)) * 100) / 100;
+      };
+      /** The first opaque ground at or above an element. */
+      const ground = (el: Element): number[] => {
+        for (let n: Element | null = el; n; n = n.parentElement) {
+          const c = rgba(getComputedStyle(n).backgroundColor);
+          if (c[3] > 250) return c;
+        }
+        return [255, 255, 255, 255];
+      };
+      // deno-lint-ignore no-explicit-any
+      (globalThis as any).uiProbe = {
+        rgba,
+        ratio,
+        ground,
+        /** An element's text against the ground it is painted on. */
+        text: (el: Element) => ratio(rgba(getComputedStyle(el).color), ground(el)),
+      };
+    });
+  type Probe = {
+    rgba: (color: string) => number[];
+    ratio: (a: number[], b: number[]) => number;
+    ground: (el: Element) => number[];
+    text: (el: Element) => number;
+  };
+
+  if (group === "marketing") {
+    /* ------------------------------------------------------- section */
+    for (const dark of [false, true]) {
+      const mode = dark ? "dark" : "light";
+      const p = await open("section", { dark });
+      await probes(p);
+      const inv = await p.$eval("#cat-section-inverse", (el) => {
+        // deno-lint-ignore no-explicit-any
+        const probe = (globalThis as any).uiProbe as Probe;
+        const q = (sel: string) => el.querySelector(sel)!;
+        const root = getComputedStyle(document.documentElement);
+        const button = (cls: string) =>
+          [...el.querySelectorAll(".section__actions .btn")].find((b) =>
+            cls ? b.classList.contains(cls) : b.classList.length === 1
+          )!;
+        const own = (node: Element) =>
+          probe.ratio(probe.rgba(getComputedStyle(node).color), probe.rgba(getComputedStyle(node).backgroundColor));
+        const input = q("#cat-section-email");
+        return {
+          ground: probe.rgba(getComputedStyle(el).backgroundColor).join(),
+          inverse: probe.rgba(root.getPropertyValue("--color-surface-inverse")).join(),
+          page: probe.rgba(getComputedStyle(document.body).backgroundColor).join(),
+          ring: probe.rgba(getComputedStyle(button("")).getPropertyValue("--ring-color")).join(),
+          accentInverse: probe.rgba(root.getPropertyValue("--color-accent-inverse")).join(),
+          text: {
+            title: probe.text(q(".section__title")),
+            eyebrow: probe.text(q(".section__eyebrow")),
+            lead: probe.text(q(".section__lead")),
+            link: probe.text(q(".section__lead a")),
+            primaryButton: own(button("")),
+            outlineButton: own(button("btn--outline")),
+            accentButton: own(button("btn--accent")),
+            ghostButton: probe.text(button("btn--ghost")),
+            cardTitle: probe.text(q(".card__title")),
+            cardSubtitle: probe.text(q(".card__subtitle")),
+            cardLink: probe.text(q(".card__body a")),
+            inputText: own(input),
+            placeholder: probe.ratio(
+              probe.rgba(getComputedStyle(input, "::placeholder").color),
+              probe.rgba(getComputedStyle(input).backgroundColor),
+            ),
+          },
+          // A control's outline is its only boundary: 3:1 against the band (WCAG 1.4.11).
+          inputBorder: probe.ratio(probe.rgba(getComputedStyle(input).borderTopColor), probe.ground(el)),
+        };
+      });
+      check(
+        inv.ground === inv.inverse && inv.ground !== inv.page,
+        `section (${mode}): the inverse ground is not the inverse surface (${JSON.stringify(inv)})`,
+      );
+      const low = Object.entries(inv.text).filter(([, ratio]) => ratio < 4.5);
+      check(
+        low.length === 0,
+        `section (${mode}): text inside an inverse section falls under 4.5:1 — ${JSON.stringify(low)}`,
+      );
+      check(
+        inv.inputBorder >= 3,
+        `section (${mode}): an input's outline in an inverse section is ${inv.inputBorder}:1`,
+      );
+      check(
+        inv.ring === inv.accentInverse,
+        `section (${mode}): the focus ring inside an inverse section is not the inverse accent (${inv.ring})`,
+      );
+      // The other grounds paint, and differ from the page's.
+      const grounds = await p.evaluate(() => {
+        // deno-lint-ignore no-explicit-any
+        const probe = (globalThis as any).uiProbe as Probe;
+        const bg = (sel: string) => probe.rgba(getComputedStyle(document.querySelector(sel)!).backgroundColor);
+        return {
+          page: probe.rgba(getComputedStyle(document.body).backgroundColor).join(),
+          plain: bg("#cat-section-default")[3],
+          sunken: bg("#cat-section-sunken").join(),
+          accent: bg("#cat-section-accent").join(),
+          accentTitle: probe.text(document.querySelector("#cat-section-accent .section__title")!),
+        };
+      });
+      check(
+        grounds.plain === 0 && grounds.sunken !== grounds.page && grounds.accent !== grounds.page &&
+          grounds.accent !== grounds.sunken && grounds.accentTitle >= 7,
+        `section (${mode}): grounds — ${JSON.stringify(grounds)}`,
+      );
+      await p.close();
+    }
+
+    // The title scale: each level above the next, a level-2 title above a
+    // component title set inside it, at a phone, a tablet and a desktop.
+    for (const width of [375, 800, 1440]) {
+      const p = await open("section", { width });
+      const t = await p.evaluate(() => {
+        const el = (sel: string) => document.querySelector(sel)!;
+        const px = (sel: string) => parseFloat(getComputedStyle(el(sel)).fontSize);
+        return {
+          sizes: [
+            px("#cat-section-page-title"),
+            px("#cat-section-default-title"),
+            px("#cat-section-accent-title"),
+            px("#cat-section-small-title"),
+          ],
+          tags: [
+            el("#cat-section-page-title").tagName,
+            el("#cat-section-default-title").tagName,
+            el("#cat-section-accent-title").tagName,
+            el("#cat-section-small-title").tagName,
+          ].join(),
+          nested: px("#cat-section-default .feature-grid__title"),
+          card: px("#cat-section-inverse .card__title"),
+          labelled: [...document.querySelectorAll("[data-catalogue] section.section")].map((s) => {
+            const title = s.querySelector(".section__title");
+            return Boolean(title?.id) && s.getAttribute("aria-labelledby") === title?.id;
+          }),
+          over: document.documentElement.scrollWidth - innerWidth,
+        };
+      });
+      const [l1, l2, l3, l4] = t.sizes;
+      check(
+        l1 > l2 && l2 > l3 && l3 > l4 && l2 > t.nested && l2 > t.card && l2 >= 24 && l1 <= 60 &&
+          t.tags === "H1,H2,H3,H4",
+        `section: the title scale is out of order at ${width}px (${JSON.stringify(t)})`,
+      );
+      check(
+        t.labelled.length === 7 && t.labelled.every(Boolean),
+        `section: a titled section is not labelled by its title (${JSON.stringify(t.labelled)})`,
+      );
+      check(t.over <= 0, `section: overflows a ${width}px viewport by ${t.over}px`);
+      await p.close();
+    }
+
+    {
+      // Container, spacing, divider — and an anchor that lands right under
+      // the sticky header (the page's scroll-padding), not a header lower.
+      const p = await open("section", { width: 1440 });
+      const box = await p.evaluate(() => {
+        const rect = (sel: string) => document.querySelector(sel)!.getBoundingClientRect();
+        const style = (sel: string) => getComputedStyle(document.querySelector(sel)!);
+        return {
+          plain: rect("#cat-section-default .section__inner").width,
+          narrowText: rect("#cat-section-accent .section__content").width,
+          bleed: rect("#cat-section-bleed").width,
+          bleedContent: rect("#cat-section-bleed .section__content").width,
+          bleedHeaderInset: rect("#cat-section-bleed .section__heading").left - rect("#cat-section-bleed").left,
+          sm: parseFloat(style("#cat-section-sunken").paddingTop),
+          md: parseFloat(style("#cat-section-default").paddingTop),
+          lg: parseFloat(style("#cat-section-inverse").paddingTop),
+          divider: parseFloat(style("#cat-section-sunken").borderTopWidth),
+          centred: style("#cat-section-sunken .section__header").textAlign,
+        };
+      });
+      check(
+        box.narrowText < box.plain && box.narrowText < 760 && Math.abs(box.bleedContent - box.bleed) < 1 &&
+          box.bleedHeaderInset >= 16 && box.sm < box.md && box.md < box.lg && box.divider >= 1 &&
+          box.centred === "center",
+        `section: width / spacing / divider — ${JSON.stringify(box)}`,
+      );
+      await p.evaluate(() => {
+        location.hash = "#cat-section-accent";
+      });
+      await pause(500);
+      const land = await p.evaluate(() => ({
+        top: document.querySelector("#cat-section-accent")!.getBoundingClientRect().top,
+        pad: parseFloat(getComputedStyle(document.documentElement).scrollPaddingTop),
+      }));
+      check(
+        land.pad > 0 && Math.abs(land.top - land.pad) <= 2,
+        `section: an anchor lands ${land.top}px down, the page's scroll-padding is ${land.pad}px`,
+      );
+      await p.close();
+
+      const phone = await open("section", { width: 375 });
+      const fluid = await phone.$eval("#cat-section-inverse", (el) => parseFloat(getComputedStyle(el).paddingTop));
+      check(fluid < box.lg, `section: lg spacing is not fluid (${fluid}px at 375, ${box.lg}px at 1440)`);
+      await phone.close();
+    }
+
+    /* ------------------------------------------------- compare table */
+    const table = (p: Page, id: string) =>
+      p.$eval(`#${id}`, (el) => {
+        const shown = (row: Element) => [...row.children].filter((c) => c.getClientRects().length > 0);
+        const rows = [...el.querySelectorAll("tr")];
+        const tabs = [...el.querySelectorAll<HTMLElement>(".compare-table__tab")].filter((t) =>
+          t.getClientRects().length > 0
+        );
+        const feature = el.querySelector(".compare-table__feature")!;
+        return {
+          columns: [...new Set(rows.map((r) => shown(r).length))].join(),
+          plans: [...new Set(rows.flatMap((r) => shown(r).map((c) => c.getAttribute("data-plan") ?? "f")))].join(),
+          tabs: tabs.map((t) => ({
+            width: Math.round(t.getBoundingClientRect().width),
+            height: Math.round(t.getBoundingClientRect().height),
+            top: Math.round(t.getBoundingClientRect().top),
+          })),
+          picks: [...el.querySelectorAll(".compare-table__pick")].filter((i) => getComputedStyle(i).display !== "none")
+            .length,
+          checked: [...el.querySelectorAll<HTMLInputElement>(".compare-table__pick")].findIndex((i) => i.checked) + 1,
+          // A feature and its value share a line.
+          oneLine: Math.abs(
+                feature.getBoundingClientRect().top -
+                  feature.parentElement!.lastElementChild!.getBoundingClientRect().top,
+              ) < 1 || feature.parentElement!.lastElementChild!.getClientRects().length === 0,
+          fits: el.querySelector("table")!.getBoundingClientRect().right <= el.getBoundingClientRect().right + 1,
+          over: document.documentElement.scrollWidth - innerWidth,
+        };
+      });
+    const tap = async (p: Page, selector: string) => {
+      const at = await p.$eval(selector, (el) => {
+        const r = el.getBoundingClientRect();
+        return { x: r.left + r.width / 2, y: r.top + r.height / 2 };
+      });
+      await p.mouse.click(at.x, at.y);
+      await pause(150);
+    };
+
+    for (const js of [true, false]) {
+      const how = js ? "with script" : "no script";
+      const p = await open("compare-table", { width: 375, height: 720, js });
+      let t = await table(p, "cat-compare");
+      check(
+        t.columns === "2" && t.plans === "f,3" && t.checked === 3 && t.tabs.length === 4 && t.picks === 4 &&
+          t.tabs.every((tab) => tab.height >= 44 && tab.width >= 60) && t.fits && t.oneLine && t.over <= 0,
+        `compare-table (375, ${how}): the switcher does not start on the recommended plan alone (${JSON.stringify(t)})`,
+      );
+      // Deep in the table the tabs are pinned under the page header; a tap
+      // on one flips the plan and leaves the page where it is.
+      await p.$eval("#cat-compare", (el) => {
+        const r = el.getBoundingClientRect();
+        scrollBy({ top: r.top + r.height - 460, behavior: "instant" });
+      });
+      await pause(100);
+      const where = () =>
+        p.evaluate(() => {
+          const root = document.querySelector("#cat-compare")!;
+          const rows = root.querySelectorAll(".compare-table__row");
+          return {
+            tab: Math.round(root.querySelector(".compare-table__tab")!.getBoundingClientRect().top),
+            pad: parseFloat(getComputedStyle(document.documentElement).scrollPaddingTop),
+            // How far the table's start is above the viewport, and where its last row is.
+            start: Math.round(root.getBoundingClientRect().top),
+            lastRow: Math.round(rows[rows.length - 1].getBoundingClientRect().top),
+            height: innerHeight,
+          };
+        });
+      const pinned = await where();
+      check(
+        Math.abs(pinned.tab - pinned.pad) <= 1 && pinned.start < -200,
+        `compare-table (375, ${how}): the plan tabs are not pinned under the header (${JSON.stringify(pinned)})`,
+      );
+      await tap(p, '#cat-compare label[for="cat-compare-plan-4"]');
+      t = await table(p, "cat-compare");
+      const after = await where();
+      check(
+        t.columns === "2" && t.plans === "f,4" && t.checked === 4 && t.over <= 0,
+        `compare-table (375, ${how}): a tap on a plan tab does not show that plan (${JSON.stringify(t)})`,
+      );
+      // Focusing an off-screen radio would take the page back to the table's
+      // start; the reader stays on the rows they were reading.
+      check(
+        Math.abs(after.tab - after.pad) <= 1 && after.start < -200 && after.lastRow > after.pad &&
+          after.lastRow < after.height && Math.abs(after.lastRow - pinned.lastRow) < 60,
+        `compare-table (375, ${how}): a tap on a pinned plan tab moves the page (${JSON.stringify({ pinned, after })})`,
+      );
+      // The radios are a keyboard's way in: arrows move between plans.
+      await p.focus("#cat-compare-plan-4");
+      await p.keyboard.press("ArrowLeft");
+      await pause(100);
+      t = await table(p, "cat-compare");
+      const ring = await p.$eval(
+        '#cat-compare label[for="cat-compare-plan-3"] .compare-table__tab-label',
+        (el) => getComputedStyle(el).outlineStyle,
+      );
+      check(
+        t.plans === "f,3" && ring !== "none",
+        `compare-table (375, ${how}): arrow keys do not move between plans, or the focused tab has no ring (${t.plans}, ${ring})`,
+      );
+
+      // Sideways scroll: every column, inside a box that scrolls, the feature column pinned.
+      const scroll = await p.$eval("#cat-compare-scroll", (el) => {
+        const box = el.querySelector<HTMLElement>(".compare-table__scroll")!;
+        box.scrollLeft = 240;
+        const cell = el.querySelector(".compare-table__feature")!.getBoundingClientRect();
+        return {
+          scrolls: box.scrollWidth - box.clientWidth,
+          moved: box.scrollLeft,
+          pinned: Math.round(cell.left - box.getBoundingClientRect().left),
+          plans: el.querySelectorAll("thead [data-plan]").length,
+          hidden: [...el.querySelectorAll("[data-plan]")].filter((c) => c.getClientRects().length === 0).length,
+          tabs: el.querySelectorAll(".compare-table__tab").length,
+          role: box.getAttribute("role"),
+          name: box.getAttribute("aria-label"),
+          tabIndex: box.tabIndex,
+          over: document.documentElement.scrollWidth - innerWidth,
+        };
+      });
+      check(
+        scroll.scrolls > 100 && scroll.moved > 0 && scroll.pinned === 0 && scroll.plans === 4 && scroll.hidden === 0 &&
+          scroll.tabs === 0 && scroll.role === "region" && Boolean(scroll.name) && scroll.tabIndex === 0 &&
+          scroll.over <= 0,
+        `compare-table (375, ${how}): narrow "scroll" — ${JSON.stringify(scroll)}`,
+      );
+
+      // Two plans fit as they are; five start on `selected`.
+      const two = await table(p, "cat-compare-two");
+      check(
+        two.columns === "3" && two.tabs.length === 0 && two.picks === 0 && two.fits && two.over <= 0,
+        `compare-table (375, ${how}): a two-plan table does not simply fit (${JSON.stringify(two)})`,
+      );
+      const many = await table(p, "cat-compare-many");
+      check(
+        many.columns === "2" && many.plans === "f,1" && many.tabs.length === 5,
+        `compare-table (375, ${how}): five plans do not start on the selected one (${JSON.stringify(many)})`,
+      );
+      await p.close();
+    }
+
+    {
+      // A tablet: four plans side by side, five still switched.
+      const p = await open("compare-table", { width: 820 });
+      const four = await table(p, "cat-compare");
+      const five = await table(p, "cat-compare-many");
+      const ribbons = await p.$$eval(
+        ".compare-table__badge",
+        (els) =>
+          els.filter((el) => el.getClientRects().length > 0).map((el) => ({
+            text: el.textContent,
+            cut: el.scrollWidth > el.clientWidth,
+            lines: Math.round(el.getBoundingClientRect().height / parseFloat(getComputedStyle(el).lineHeight)),
+          })),
+      );
+      check(
+        four.columns === "5" && four.tabs.length === 0 && four.fits && five.columns === "2" && five.tabs.length === 5 &&
+          four.over <= 0,
+        `compare-table (820): ${JSON.stringify({ four, five })}`,
+      );
+      check(
+        ribbons.length >= 3 && ribbons.every((r) => !r.cut && r.lines <= 2 && r.text),
+        `compare-table (820): a recommended ribbon is cut or wraps (${JSON.stringify(ribbons)})`,
+      );
+      await p.close();
+    }
+
+    {
+      const p = await open("compare-table", { width: 1280 });
+      const sem = await p.$eval("#cat-compare", (el) => {
+        const all = (sel: string) => [...el.querySelectorAll(sel)];
+        const marks = all(".compare-table__mark");
+        return {
+          caption: el.querySelector("caption")?.textContent,
+          cols: all("thead th").every((th) => th.getAttribute("scope") === "col"),
+          rows: all(".compare-table__feature").length > 0 &&
+            all(".compare-table__feature").every((th) => th.tagName === "TH" && th.getAttribute("scope") === "row"),
+          groups: all(".compare-table__group-title").map((th) =>
+            th.tagName === "TH" && th.getAttribute("scope") === "rowgroup" && th.closest("tbody")?.firstElementChild ===
+              th.parentElement
+          ),
+          bodies: all("tbody").length,
+          // Every row has every column: no colspan to add or lose one.
+          cells: [...new Set(all("tr").map((tr) => tr.children.length))].join(),
+          spans: all("[colspan]").length,
+          ticks: marks.filter((m) => m.classList.contains("compare-table__mark--yes")).map((m) =>
+            `${m.querySelector("svg") ? "icon" : ""}:${m.textContent}`
+          ),
+          crosses: marks.filter((m) => m.classList.contains("compare-table__mark--no")).map((m) =>
+            `${m.querySelector("svg") ? "icon" : ""}:${m.textContent}`
+          ),
+          ribbon: el.querySelector(".compare-table__plan--recommended .compare-table__badge")?.textContent,
+          tint: getComputedStyle(el.querySelector(".compare-table__cell--recommended")!).backgroundColor !==
+            getComputedStyle(el.querySelector(".compare-table__cell:not(.compare-table__cell--recommended)")!)
+              .backgroundColor,
+          action: el.querySelectorAll("thead .compare-table__action a").length,
+        };
+      });
+      check(
+        sem.caption === "What each plan includes" && sem.cols && sem.rows && sem.groups.length === 3 &&
+          sem.groups.every(Boolean) && sem.bodies === 3 && sem.cells === "5" && sem.spans === 0 &&
+          sem.ticks.length > 0 && new Set(sem.ticks).size === 1 && sem.ticks[0] === "icon:Included" &&
+          sem.crosses.length > 0 && new Set(sem.crosses).size === 1 && sem.crosses[0] === "icon:Not included" &&
+          sem.ribbon === "Recommended" && sem.tint && sem.action === 4,
+        `compare-table: semantics — ${JSON.stringify(sem)}`,
+      );
+      // The plan header pins under the page header while the rows scroll.
+      await p.$eval("#cat-compare", (el) => {
+        const r = el.getBoundingClientRect();
+        scrollBy({ top: r.top + r.height - 420, behavior: "instant" });
+      });
+      await pause(100);
+      const head = await p.evaluate(() => {
+        const th = [...document.querySelectorAll("#cat-compare thead th")].map((el) => el.getBoundingClientRect().top);
+        return {
+          tops: [...new Set(th.map(Math.round))],
+          pad: parseFloat(getComputedStyle(document.documentElement).scrollPaddingTop),
+          flat: document.querySelector("#cat-compare-two thead th")!.getBoundingClientRect().top,
+        };
+      });
+      check(
+        head.tops.length === 1 && Math.abs(head.tops[0] - head.pad) <= 1,
+        `compare-table: the plan header does not pin under the page header (${JSON.stringify(head)})`,
+      );
+      // A hint: the help button is named after its feature and describes itself with the tooltip.
+      const hint = await p.$eval("#cat-compare .compare-table__hint", (el) => ({
+        name: el.getAttribute("aria-label"),
+        tip: document.getElementById(el.getAttribute("aria-describedby") ?? "")?.textContent,
+        size: Math.round(el.getBoundingClientRect().width),
+      }));
+      check(
+        hint.name === "About Custom domains" && Boolean(hint.tip?.startsWith("Your own domain")) && hint.size >= 24,
+        `compare-table: a feature's hint — ${JSON.stringify(hint)}`,
+      );
+      await p.focus("#cat-compare .compare-table__hint");
+      await pause(300);
+      const tipShown = await p.$eval("#cat-compare-hint-1-2", (el) => el.getClientRects().length > 0);
+      check(tipShown, "compare-table: focusing a feature's help button does not show its hint");
+      await p.close();
+
+      // stickyHeader: false leaves it in the flow.
+      const s = await open("compare-table", { width: 1280 });
+      await s.$eval("#cat-compare-two", (el) => {
+        const r = el.getBoundingClientRect();
+        scrollBy({ top: r.top + r.height - 300, behavior: "instant" });
+      });
+      await pause(100);
+      const flat = await s.$eval("#cat-compare-two thead th", (el) => el.getBoundingClientRect().top);
+      check(flat < 0, `compare-table: stickyHeader false still pins the header (top ${flat})`);
+      await s.close();
+    }
+
+    /* ---------------------------------------------------- logo cloud */
+    await overflowAt("logo-cloud", 375);
+    for (const dark of [false, true]) {
+      const mode = dark ? "dark" : "light";
+      const p = await open("logo-cloud", { dark });
+      await probes(p);
+      if (!dark) {
+        const marquee = () =>
+          p.$eval("#cat-logos-marquee", (el) => {
+            const track = el.querySelector<HTMLElement>(".logo-cloud__track")!;
+            const view = el.querySelector<HTMLElement>(".logo-cloud__viewport")!;
+            const lists = [...el.querySelectorAll(".logo-cloud__list")];
+            const copies = lists.filter((l) => l.classList.contains("logo-cloud__list--copy"));
+            const real = lists.filter((l) => !l.classList.contains("logo-cloud__list--copy"));
+            const style = getComputedStyle(track);
+            const box = view.getBoundingClientRect();
+            const rail = track.getBoundingClientRect();
+            return {
+              animation: style.animationName,
+              state: style.animationPlayState,
+              x: rail.x,
+              // The row covers the viewport from edge to edge: no blank stretch.
+              covers: rail.left <= box.left + 1 && rail.right >= box.right - 1,
+              order: lists.map((l) => (l.classList.contains("logo-cloud__list--copy") ? "copy" : "list")).join(),
+              named: real[0]?.getAttribute("aria-labelledby") ?? "",
+              copies: {
+                hidden: copies.every((l) => l.getAttribute("aria-hidden") === "true"),
+                tabbable: copies.flatMap((l) => [...l.querySelectorAll("a")]).filter((a) => a.tabIndex >= 0).length,
+                alts: copies.flatMap((l) => [...l.querySelectorAll("img")]).filter((i) => i.alt !== "").length,
+                same: copies.every((l) => l.children.length === real[0]?.children.length),
+              },
+              links: real[0]?.querySelectorAll("a").length ?? 0,
+              scrolled: view.scrollLeft,
+              view: [box.left, box.right],
+              focus: (() => {
+                const r = document.activeElement?.getBoundingClientRect();
+                return r ? [r.left, r.right] : null;
+              })(),
+              images: [...(real[0]?.querySelectorAll("img") ?? [])].every((i) =>
+                i.loading === "lazy" && i.decoding === "async" && Number(i.getAttribute("width")) > 0 &&
+                Number(i.getAttribute("height")) > 0 && i.alt !== ""
+              ),
+              over: document.documentElement.scrollWidth - innerWidth,
+            };
+          });
+        await p.$eval("#cat-logos-marquee", (el) => el.scrollIntoView({ block: "center", behavior: "instant" }));
+        await p.mouse.move(2, 2);
+        const a = await marquee();
+        await pause(500);
+        const b = await marquee();
+        check(
+          a.animation === "logo-cloud-marquee" && a.state === "running" && b.x < a.x - 2 && a.covers && b.covers &&
+            a.order === "copy,list,copy" && a.named === "cat-logos-marquee-title" && a.copies.hidden &&
+            a.copies.tabbable === 0 && a.copies.alts === 0 && a.copies.same && a.links === 6 && a.images && a.over <= 0,
+          `logo-cloud: the marquee is not a moving row between two hidden copies (${JSON.stringify({ a, x: b.x })})`,
+        );
+        // Under the pointer it holds still.
+        await p.mouse.move(
+          (a.view[0] + a.view[1]) / 2,
+          await p.$eval(
+            "#cat-logos-marquee .logo-cloud__viewport",
+            (el) => el.getBoundingClientRect().top + el.getBoundingClientRect().height / 2,
+          ),
+        );
+        await pause(100);
+        const held = await marquee();
+        await pause(400);
+        const still = await marquee();
+        check(
+          held.state === "paused" && Math.abs(still.x - held.x) < 0.5,
+          `logo-cloud: the marquee does not pause under the pointer (${held.state}, ${held.x} → ${still.x})`,
+        );
+        await p.mouse.move(2, 2);
+        // Keyboard focus: it holds still and the browser brings the focused
+        // logo into view — the last one, then the first — whatever the loop's phase.
+        for (const which of ["last", "first"] as const) {
+          await p.$$eval(
+            "#cat-logos-marquee .logo-cloud__list:not(.logo-cloud__list--copy) a",
+            (links, which) => (links[which === "last" ? links.length - 1 : 0] as HTMLElement).focus(),
+            which,
+          );
+          await pause(150);
+          const focused = await marquee();
+          await pause(300);
+          const later = await marquee();
+          check(
+            focused.state === "paused" && Math.abs(later.x - focused.x) < 0.5 && Boolean(focused.focus) &&
+              focused.focus![0] >= focused.view[0] - 1 && focused.focus![1] <= focused.view[1] + 1 && focused.covers,
+            `logo-cloud: the ${which} logo, focused, is not held still in view (${JSON.stringify(focused)})`,
+          );
+        }
+        // Focus leaves: the loop carries on from wherever the viewport was
+        // left scrolled, with no gap at any point of a pass.
+        await p.evaluate(() => (document.activeElement as HTMLElement | null)?.blur());
+        await pause(100);
+        const back = await marquee();
+        const gaps = await p.$eval("#cat-logos-marquee", async (el) => {
+          const track = el.querySelector<HTMLElement>(".logo-cloud__track")!;
+          const view = el.querySelector<HTMLElement>(".logo-cloud__viewport")!.getBoundingClientRect();
+          const run = track.getAnimations()[0];
+          const total = Number(run.effect!.getComputedTiming().duration);
+          let gaps = 0;
+          run.pause();
+          for (let i = 0; i <= 20; i++) {
+            run.currentTime = (total * i) / 20;
+            await new Promise((done) => requestAnimationFrame(done));
+            const rail = track.getBoundingClientRect();
+            if (rail.left > view.left + 1 || rail.right < view.right - 1) gaps++;
+          }
+          run.play();
+          return gaps;
+        });
+        check(
+          back.state === "running" && gaps === 0,
+          `logo-cloud: after focus leaves, the marquee shows a gap at ${gaps} of 21 points of a pass (${
+            JSON.stringify(back)
+          })`,
+        );
+        const grid = await p.evaluate(() => {
+          const cols = (sel: string) =>
+            getComputedStyle(document.querySelector(sel)!).gridTemplateColumns.split(" ").length;
+          const svg = document.querySelector("#cat-logos-svg .logo-cloud__image--svg")!;
+          return {
+            five: cols("#cat-logos-grid .logo-cloud__list"),
+            six: cols("#cat-logos-muted .logo-cloud__list"),
+            three: cols("#cat-logos-svg .logo-cloud__list"),
+            labelled: document.querySelector("#cat-logos-grid .logo-cloud__list")!.getAttribute("aria-labelledby"),
+            title: document.querySelector("#cat-logos-grid .logo-cloud__title")!.id,
+            svgRole: svg.getAttribute("role"),
+            svgName: svg.getAttribute("aria-label"),
+            heights: [
+              ...new Set(
+                [...document.querySelectorAll("#cat-logos-grid .logo-cloud__image")].map((i) =>
+                  Math.round(i.getBoundingClientRect().height)
+                ),
+              ),
+            ],
+          };
+        });
+        check(
+          grid.five === 5 && grid.six === 6 && grid.three === 3 && grid.labelled === grid.title &&
+            Boolean(grid.title) && grid.svgRole === "img" && grid.svgName === "Northwind" && grid.heights.length === 1,
+          `logo-cloud: the grid — ${JSON.stringify(grid)}`,
+        );
+      }
+      // Muted: one grey that reads on this palette's ground, the artwork's own colours on hover.
+      const muted = await p.$eval("#cat-logos-muted img", async (img) => {
+        // deno-lint-ignore no-explicit-any
+        const probe = (globalThis as any).uiProbe as Probe;
+        const image = img as HTMLImageElement;
+        await image.decode();
+        const filter = getComputedStyle(image).filter;
+        const canvas = document.createElement("canvas");
+        canvas.width = image.naturalWidth;
+        canvas.height = image.naturalHeight;
+        const ctx = canvas.getContext("2d")!;
+        ctx.filter = filter;
+        ctx.drawImage(image, 0, 0);
+        const data = ctx.getImageData(0, 0, canvas.width, canvas.height).data;
+        let solid: number[] | null = null;
+        for (let i = 0; i < data.length && !solid; i += 4) {
+          if (data[i + 3] === 255) solid = [data[i], data[i + 1], data[i + 2], 255];
+        }
+        return { filter, solid, ratio: solid ? probe.ratio(solid, probe.ground(image)) : 0 };
+      });
+      check(
+        muted.filter !== "none" && muted.ratio >= 3 && muted.solid !== null &&
+          Math.abs(muted.solid[0] - muted.solid[1]) <= 2 && Math.abs(muted.solid[1] - muted.solid[2]) <= 2,
+        `logo-cloud (${mode}): a muted logo is not a grey that reads on the ground (${JSON.stringify(muted)})`,
+      );
+      await p.hover("#cat-logos-muted .logo-cloud__item");
+      await pause(350);
+      const lit = await p.$eval("#cat-logos-muted img", (img) => getComputedStyle(img).filter);
+      check(lit === "none", `logo-cloud (${mode}): a hovered muted logo keeps its filter (${lit})`);
+      await p.close();
+    }
+    for (const width of [1280, 375]) {
+      // Reduced motion: nothing moves, nothing is clipped — one wrapped row.
+      const p = await open("logo-cloud", { width, reduced: true });
+      const calm = await p.$eval("#cat-logos-marquee", (el) => {
+        const track = el.querySelector<HTMLElement>(".logo-cloud__track")!;
+        const view = el.querySelector<HTMLElement>(".logo-cloud__viewport")!.getBoundingClientRect();
+        const items = [...el.querySelectorAll(".logo-cloud__list:not(.logo-cloud__list--copy) .logo-cloud__item")].map(
+          (i) => i.getBoundingClientRect(),
+        );
+        return {
+          animation: getComputedStyle(track).animationName,
+          copy: [...el.querySelectorAll(".logo-cloud__list--copy")].filter((l) => l.getClientRects().length > 0).length,
+          inside: items.every((r) => r.left >= view.left - 1 && r.right <= view.right + 1),
+          rows: new Set(items.map((r) => Math.round(r.top))).size,
+          count: items.length,
+          over: document.documentElement.scrollWidth - innerWidth,
+        };
+      });
+      const x1 = await p.$eval("#cat-logos-marquee .logo-cloud__track", (el) => el.getBoundingClientRect().x);
+      await pause(300);
+      const x2 = await p.$eval("#cat-logos-marquee .logo-cloud__track", (el) => el.getBoundingClientRect().x);
+      check(
+        calm.animation === "none" && calm.copy === 0 && calm.inside && calm.count === 6 && calm.over <= 0 &&
+          x1 === x2 && (width > 400 || calm.rows > 1),
+        `logo-cloud (${width}, reduced motion): the marquee is not a static wrapped row (${JSON.stringify(calm)})`,
+      );
+      await p.close();
+    }
+  }
+
+  if (group === "data") {
+    /* ---------------------------------------------------------- chat */
+    const log = (p: Page, id = "cat-chat-support") =>
+      p.evaluate((id) => {
+        const list = document.getElementById(`${id}-log`)!;
+        const jump = document.getElementById(`${id}-log-jump`)!;
+        const input = document.getElementById(`${id}-composer-input`) as HTMLTextAreaElement;
+        const messages = [...list.children].filter((c) => c.matches("[data-chat-message]"));
+        const last = messages[messages.length - 1];
+        return {
+          count: messages.length,
+          fromBottom: Math.round(list.scrollHeight - list.clientHeight - list.scrollTop),
+          top: Math.round(list.scrollTop),
+          scrolls: list.scrollHeight > list.clientHeight,
+          jump: !jump.hidden && jump.getClientRects().length > 0,
+          value: input.value,
+          focus: document.activeElement?.id ?? "",
+          last: last?.querySelector("[data-chat-text]")?.textContent ?? "",
+          lastIs: last?.getAttribute("data-chat-message") ?? "",
+          error: !document.getElementById(`${id}-composer-error`)!.hidden,
+        };
+      }, id);
+    const INPUT = "#cat-chat-support-composer-input";
+    const LIST = "#cat-chat-support-log";
+
+    const p = await open("chat");
+    await p.evaluate(() => {
+      // deno-lint-ignore no-explicit-any
+      const w = globalThis as any;
+      w.sent = [];
+      document.addEventListener("chat:send", (e) => w.sent.push((e as CustomEvent).detail.text));
+    });
+    const sem = await p.$eval(LIST, (list) => ({
+      role: list.getAttribute("role"),
+      live: list.getAttribute("aria-live"),
+      name: list.getAttribute("aria-label"),
+      tab: (list as HTMLElement).tabIndex,
+      times: [...list.querySelectorAll("time")].every((t) => /^\d{4}-\d\d-\d\d/.test(t.dateTime)),
+      days: list.querySelectorAll(".chat__day time").length,
+      note: list.querySelector(".chat__note")?.textContent,
+      // Ana's second message in a row: no name, the avatar's place kept, a tighter gap.
+      grouped: [...list.querySelectorAll(".chat__message--continued")].map((m) => ({
+        author: m.querySelector(".chat__author") === null,
+        slot: m.querySelector(".chat__avatar")?.children.length ?? -1,
+        gap: Math.round(
+          m.getBoundingClientRect().top - m.previousElementSibling!.getBoundingClientRect().bottom,
+        ),
+      })),
+      firstGap: Math.round(
+        list.querySelector(".chat__note + .chat__day + .chat__message")!.getBoundingClientRect().top -
+          list.querySelector(".chat__note + .chat__day")!.getBoundingClientRect().bottom,
+      ),
+      you: [...list.querySelectorAll('[data-chat-message="out"]')].every((m) =>
+        m.classList.contains("chat__message--continued") || m.querySelector(".sr-only")?.textContent === "You"
+      ),
+      picture: list.querySelector<HTMLImageElement>(".chat__attachments img")?.alt,
+    }));
+    check(
+      sem.role === "log" && sem.live === "polite" && Boolean(sem.name) && sem.tab === 0 && sem.times &&
+        sem.days === 2 &&
+        Boolean(sem.note) && sem.grouped.length === 2 &&
+        sem.grouped.every((g) => g.author && g.gap <= 6) && sem.grouped.some((g) => g.slot === 0) && sem.you &&
+        Boolean(sem.picture),
+      `chat: the list's semantics and grouping — ${JSON.stringify(sem)}`,
+    );
+    let s = await log(p);
+    const start = s.count;
+    check(
+      s.scrolls && s.fromBottom <= 1 && s.top > 0 && !s.jump,
+      `chat: the list does not start at its newest message (${JSON.stringify(s)})`,
+    );
+
+    // Enter sends: the echo carries the text, the field empties and keeps focus.
+    await p.focus(INPUT);
+    await p.keyboard.type("Hello there");
+    await p.keyboard.press("Enter");
+    await pause(120);
+    s = await log(p);
+    let sent = await p.evaluate(() => (globalThis as unknown as { sent: string[] }).sent);
+    check(
+      s.count === start + 1 && s.last === "Hello there" && s.lastIs === "out" && s.value === "" &&
+        s.focus === "cat-chat-support-composer-input" && s.fromBottom <= 1 && sent.join("|") === "Hello there",
+      `chat: Enter does not send (${JSON.stringify({ s, sent })})`,
+    );
+    // Shift+Enter breaks a line.
+    await p.keyboard.type("Line one");
+    await p.keyboard.down("Shift");
+    await p.keyboard.press("Enter");
+    await p.keyboard.up("Shift");
+    await p.keyboard.type("Line two");
+    s = await log(p);
+    check(
+      s.count === start + 1 && s.value === "Line one\nLine two",
+      `chat: Shift+Enter does not break a line (${JSON.stringify(s)})`,
+    );
+    // An Enter that confirms an IME composition is the IME's.
+    const ime = await p.$eval(INPUT, (el) => {
+      const composing = new KeyboardEvent("keydown", {
+        key: "Enter",
+        bubbles: true,
+        cancelable: true,
+        isComposing: true,
+      });
+      el.dispatchEvent(composing);
+      const safari = new KeyboardEvent("keydown", { key: "Enter", keyCode: 229, bubbles: true, cancelable: true });
+      el.dispatchEvent(safari);
+      return [composing.defaultPrevented, safari.defaultPrevented, safari.keyCode];
+    });
+    s = await log(p);
+    check(
+      ime[0] === false && ime[1] === false && ime[2] === 229 && s.count === start + 1 &&
+        s.value === "Line one\nLine two",
+      `chat: Enter during an IME composition sends (${JSON.stringify({ ime, count: s.count })})`,
+    );
+    // …and the same synthetic key without a composition does send, both lines kept.
+    const plain = await p.$eval(INPUT, (el) => {
+      const key = new KeyboardEvent("keydown", { key: "Enter", bubbles: true, cancelable: true });
+      el.dispatchEvent(key);
+      return key.defaultPrevented;
+    });
+    await pause(120);
+    s = await log(p);
+    const tall = await p.$eval(LIST, (list) => {
+      const texts = [...list.querySelectorAll("[data-chat-text]")];
+      const two = texts[texts.length - 1].getBoundingClientRect().height;
+      const one = texts[texts.length - 2].getBoundingClientRect().height;
+      return two > one * 1.6;
+    });
+    check(
+      plain && s.count === start + 2 && s.last === "Line one\nLine two" && tall,
+      `chat: a two-line message is not sent with its line break (${JSON.stringify({ plain, s, tall })})`,
+    );
+    // Nothing but spaces is not a message; markup is text.
+    await p.keyboard.type("   ");
+    await p.keyboard.press("Enter");
+    await pause(80);
+    s = await log(p);
+    check(s.count === start + 2, `chat: an empty message was sent (${JSON.stringify(s)})`);
+    await p.$eval(INPUT, (el) => {
+      (el as HTMLTextAreaElement).value = "";
+    });
+    await p.keyboard.type("<img src=x onerror=alert(1)>");
+    await p.keyboard.press("Enter");
+    await pause(120);
+    s = await log(p);
+    const injected = await p.$eval(LIST, (list) => list.querySelectorAll("img[src='x']").length);
+    check(
+      s.count === start + 3 && s.last === "<img src=x onerror=alert(1)>" && injected === 0,
+      `chat: typed markup is not echoed as text (${JSON.stringify({ s, injected })})`,
+    );
+    sent = await p.evaluate(() => (globalThis as unknown as { sent: string[] }).sent);
+    check(sent.length === 3, `chat: chat:send fired ${sent.length} times for 3 sends`);
+
+    // At the bottom, a message that arrives keeps the list pinned to it.
+    await p.click("#cat-chat-receive");
+    await pause(150);
+    s = await log(p);
+    check(
+      s.count === start + 4 && s.lastIs === "in" && s.fromBottom <= 1 && !s.jump,
+      `chat: the list does not stay pinned to a new message (${JSON.stringify(s)})`,
+    );
+    // Scrolled up, it is left alone and "New messages" appears.
+    await p.$eval(LIST, (list) => {
+      list.scrollTop = 0;
+    });
+    await pause(120);
+    await p.click("#cat-chat-receive");
+    await pause(350);
+    s = await log(p);
+    check(
+      s.count === start + 5 && s.top === 0 && s.jump,
+      `chat: a reader scrolled up is moved, or not told about new messages (${JSON.stringify(s)})`,
+    );
+    // The button jumps down, goes, and hands focus to the list. (Focused and
+    // clicked in the page: a pointer click on a button that never appeared
+    // would throw instead of failing the checks below.)
+    await p.$eval("#cat-chat-support-log-jump", (el) => {
+      (el as HTMLElement).focus();
+      (el as HTMLElement).click();
+    });
+    await pause(400);
+    s = await log(p);
+    check(
+      s.fromBottom <= 1 && !s.jump && s.focus === "cat-chat-support-log",
+      `chat: "New messages" does not jump down and hand focus to the list (${JSON.stringify(s)})`,
+    );
+    // Scrolling down by hand hides it too.
+    await p.$eval(LIST, (list) => {
+      list.scrollTop = 0;
+    });
+    await pause(120);
+    await p.click("#cat-chat-receive");
+    await pause(350);
+    await p.$eval(LIST, (list) => {
+      list.scrollTop = list.scrollHeight;
+    });
+    await pause(400);
+    s = await log(p);
+    check(
+      !s.jump && s.fromBottom <= 1,
+      `chat: "New messages" stays after the reader scrolls down (${JSON.stringify(s)})`,
+    );
+    // Older messages put in above, and a typing indicator, are not new messages.
+    await p.$eval(LIST, (list) => {
+      list.scrollTop = 0;
+    });
+    await pause(120);
+    await p.$eval(LIST, (list) => {
+      list.prepend(list.querySelector("[data-chat-message]")!.cloneNode(true));
+      const typing = document.querySelector("#cat-chat-typing")!.cloneNode(true) as HTMLElement;
+      typing.removeAttribute("id");
+      list.append(typing);
+    });
+    await pause(350);
+    s = await log(p);
+    check(!s.jump, `chat: history put in above, or a typing indicator, raised "New messages" (${JSON.stringify(s)})`);
+    // The reader's own message always takes them to it — and goes in above the typing indicator.
+    await p.focus(INPUT);
+    await p.keyboard.type("Mine");
+    await p.keyboard.press("Enter");
+    await pause(200);
+    s = await log(p);
+    const order = await p.$eval(LIST, (list) => list.lastElementChild!.matches("[data-chat-typing]"));
+    check(
+      s.last === "Mine" && s.fromBottom <= 1 && !s.jump && order,
+      `chat: the reader's own message does not bring them to the bottom (${JSON.stringify({ s, order })})`,
+    );
+    // The field grows with its text, up to its cap.
+    const grow = await p.$eval(INPUT, (el) => {
+      const input = el as HTMLTextAreaElement;
+      const one = input.offsetHeight;
+      input.value = "a\nb\nc\nd";
+      input.dispatchEvent(new Event("input", { bubbles: true }));
+      const four = input.offsetHeight;
+      input.value = Array.from({ length: 40 }, () => "line").join("\n");
+      input.dispatchEvent(new Event("input", { bubbles: true }));
+      const capped = input.offsetHeight;
+      const send = document.querySelector<HTMLElement>("#cat-chat-support-composer [data-chat-send]")!;
+      input.value = "";
+      input.dispatchEvent(new Event("input", { bubbles: true }));
+      return { one, four, capped, max: parseFloat(getComputedStyle(input).maxHeight), button: send.offsetHeight };
+    });
+    check(
+      grow.one === grow.button && grow.four > grow.one * 2 && grow.capped <= grow.max + 1 && grow.capped > grow.four,
+      `chat: the field does not grow with its text (${JSON.stringify(grow)})`,
+    );
+    // Statuses: an icon and a word each; only the failed one offers a retry.
+    const statuses = await p.$$eval(
+      "#cat-chat-statuses .chat__status",
+      (els) => els.map((el) => `${el.querySelector("svg") ? "icon" : "none"}:${el.textContent?.trim()}`),
+    );
+    const retries = await p.$$eval(
+      "#cat-chat-statuses .chat__retry",
+      (els) => els.map((el) => el.closest(".chat__message--failed") !== null && el.querySelector("a") !== null),
+    );
+    check(
+      statuses.join("|") === "icon:Sending…|icon:Sent|icon:Delivered|icon:Read|icon:Not sent" &&
+        retries.length === 1 && retries[0],
+      `chat: delivery statuses — ${JSON.stringify({ statuses, retries })}`,
+    );
+    // Typing: moving dots, the words for a screen reader only.
+    const typing = await p.$eval("#cat-chat-typing", (el) => ({
+      dots: getComputedStyle(el.querySelector(".chat__typing-dots span")!).animationName,
+      label: el.querySelector(".chat__typing-label")!.textContent,
+      labelWidth: el.querySelector(".chat__typing-label")!.getBoundingClientRect().width,
+    }));
+    check(
+      typing.dots === "chat-typing" && typing.label === "Typing…" && typing.labelWidth <= 1,
+      `chat: the typing indicator — ${JSON.stringify(typing)}`,
+    );
+    // Sides: incoming from the start edge, outgoing from the end; mirrored under dir="rtl".
+    const sides = await p.evaluate(() => {
+      const edge = (root: string, kind: string) => {
+        const list = document.querySelector(root)!.getBoundingClientRect();
+        const bubble = document.querySelector(`${root} [data-chat-message="${kind}"] .chat__bubble`)!
+          .getBoundingClientRect();
+        return [Math.round(bubble.left - list.left), Math.round(list.right - bubble.right)];
+      };
+      return {
+        ltrIn: edge("#cat-chat-wrap", "in"),
+        ltrOut: edge("#cat-chat-wrap", "out"),
+        rtlIn: edge("#cat-chat-rtl", "in"),
+        rtlOut: edge("#cat-chat-rtl", "out"),
+      };
+    });
+    check(
+      sides.ltrIn[0] < sides.ltrIn[1] && sides.ltrOut[1] < sides.ltrOut[0] && sides.rtlIn[1] < sides.rtlIn[0] &&
+        sides.rtlOut[0] < sides.rtlOut[1] && sides.ltrOut[1] === sides.rtlOut[0],
+      `chat: bubbles are on the wrong side, or dir="rtl" does not mirror them (${JSON.stringify(sides)})`,
+    );
+    await p.close();
+
+    {
+      // A send through rAPId, with a stand-in for the runtime registered
+      // before the bundle, as the core template orders them: it takes the
+      // submit, reads the form and marks the target busy.
+      const r = await open("chat", {
+        before: (pg) =>
+          pg.evaluateOnNewDocument(() => {
+            // deno-lint-ignore no-explicit-any
+            const w = globalThis as any;
+            w.rapid = { swap: () => Promise.resolve(false) };
+            w.posted = [];
+            document.addEventListener("submit", (event) => {
+              const form = event.target as HTMLFormElement;
+              if (event.defaultPrevented || !form.dataset?.action) return;
+              event.preventDefault();
+              w.posted.push(String(new FormData(form).get("message")));
+              document.querySelector(form.dataset.target ?? "")?.setAttribute("aria-busy", "true");
+            });
+          }),
+      });
+      const posted = () => r.evaluate(() => (globalThis as unknown as { posted: string[] }).posted.join("|"));
+      const wired = await r.$eval("#cat-chat-form-composer", (form) => ({
+        action: form.getAttribute("data-action"),
+        target: form.getAttribute("data-target"),
+        swap: form.getAttribute("data-swap"),
+        method: form.getAttribute("method"),
+      }));
+      check(
+        wired.action === "?chat" && wired.target === "#cat-chat-form-log" && wired.swap === "append" &&
+          wired.method === "post",
+        `chat: the composer is not wired for rAPId (${JSON.stringify(wired)})`,
+      );
+      const FORM_INPUT = "#cat-chat-form-composer-input";
+      await r.focus(FORM_INPUT);
+      await r.keyboard.type("First");
+      await r.keyboard.press("Enter");
+      await pause(100);
+      let f = await log(r, "cat-chat-form");
+      check(
+        (await posted()) === "First" && f.value === "" && f.focus === "cat-chat-form-composer-input",
+        `chat: a send through the runtime does not post the text and empty the field (${await posted()}, ${
+          JSON.stringify(f)
+        })`,
+      );
+      // A second send while the first is in flight waits: the runtime would drop it.
+      await r.keyboard.type("Second");
+      await r.keyboard.press("Enter");
+      await pause(100);
+      f = await log(r, "cat-chat-form");
+      check(
+        (await posted()) === "First" && f.value === "Second",
+        `chat: a send while one is in flight is not held (${await posted()}, ${JSON.stringify(f)})`,
+      );
+      // The reply lands: the held one goes.
+      await r.$eval("#cat-chat-form-log", (list) => {
+        list.removeAttribute("aria-busy");
+        list.append(list.querySelector('[data-chat-message="out"]')!.cloneNode(true));
+        list.dispatchEvent(
+          new CustomEvent("rapid:swapped", { bubbles: true, detail: { status: 200, method: "POST", swap: "append" } }),
+        );
+      });
+      await pause(150);
+      f = await log(r, "cat-chat-form");
+      check(
+        (await posted()) === "First|Second" && f.value === "",
+        `chat: the held send does not go when the first lands (${await posted()}, ${JSON.stringify(f)})`,
+      );
+      // It fails: the text is back, with the error line; typing clears the line.
+      await r.$eval("#cat-chat-form-log", (list) => {
+        list.removeAttribute("aria-busy");
+        list.dispatchEvent(new CustomEvent("rapid:error", { bubbles: true, detail: { status: 500, body: "" } }));
+      });
+      await pause(100);
+      f = await log(r, "cat-chat-form");
+      check(
+        f.value === "Second" && f.error && f.focus === "cat-chat-form-composer-input",
+        `chat: a failed send does not give the text back with an error (${JSON.stringify(f)})`,
+      );
+      await r.keyboard.type("!");
+      f = await log(r, "cat-chat-form");
+      check(
+        f.value === "Second!" && !f.error,
+        `chat: the error line stays while the reader types (${JSON.stringify(f)})`,
+      );
+      // No veil over the conversation while a send is in flight.
+      const veil = await r.$eval("#cat-chat-form-log", (list) => {
+        (list as HTMLElement).dataset.busy = "";
+        const out = {
+          after: getComputedStyle(list, "::after").content,
+          before: getComputedStyle(list, "::before").content,
+          pointer: getComputedStyle(list).pointerEvents,
+        };
+        delete (list as HTMLElement).dataset.busy;
+        return out;
+      });
+      check(
+        veil.after === "none" && veil.before === "none" && veil.pointer === "auto",
+        `chat: a busy list wears the swap veil (${JSON.stringify(veil)})`,
+      );
+      // The frame fills its parent, and the list takes what the composer leaves.
+      const fill = await r.$eval("#cat-chat-form", (el) => ({
+        frame: Math.round(el.getBoundingClientRect().height),
+        parent: Math.round(el.parentElement!.getBoundingClientRect().height),
+        composer:
+          el.querySelector(".chat__composer")!.getBoundingClientRect().bottom <= el.getBoundingClientRect().bottom,
+      }));
+      check(
+        fill.frame === fill.parent && fill.composer,
+        `chat: a fill frame is not its parent's height (${JSON.stringify(fill)})`,
+      );
+      await r.close();
+    }
+
+    {
+      // Without `field-sizing: content` the script sizes the field, through a custom property.
+      const o = await open("chat", {
+        before: (pg) =>
+          pg.evaluateOnNewDocument(() => {
+            const real = CSS.supports.bind(CSS);
+            CSS.supports = ((...args: [string, string?]) =>
+              args[0] === "field-sizing" ? false : real(...(args as [string, string]))) as typeof CSS.supports;
+          }),
+      });
+      const sized = await o.$eval(INPUT, (el) => {
+        const input = el as HTMLTextAreaElement;
+        input.value = "a\nb\nc";
+        input.dispatchEvent(new Event("input", { bubbles: true }));
+        return {
+          height: input.style.getPropertyValue("--chat-input-height"),
+          inline: input.getAttribute("style") ?? "",
+          fits: input.scrollHeight <= input.clientHeight + 1,
+        };
+      });
+      check(
+        /^\d+(\.\d+)?px$/.test(sized.height) && parseFloat(sized.height) > 60 && sized.fits &&
+          /^\s*--chat-input-height:[^;]+;?\s*$/.test(sized.inline),
+        `chat: the field-sizing fallback does not size the field (${JSON.stringify(sized)})`,
+      );
+      await o.close();
+    }
+
+    {
+      // Without script: a form that posts, a list that scrolls, no script-only parts.
+      const n = await open("chat", { js: false });
+      const plain = await n.evaluate(() => {
+        const form = document.querySelector("#cat-chat-form-composer") as HTMLFormElement;
+        const field = form.querySelector("textarea")!;
+        const shown = (sel: string) => (document.querySelector(sel)?.getClientRects().length ?? 0) > 0;
+        return {
+          method: form.method,
+          field: `${field.name}:${field.required}`,
+          send: form.querySelector<HTMLButtonElement>("button[data-chat-send]")!.type,
+          keysHint: shown("#cat-chat-support-composer .chat__hint"),
+          ownHint: shown("#cat-chat-form-composer .chat__hint"),
+          jump: shown("#cat-chat-support-log-jump"),
+          error: shown("#cat-chat-support-composer-error"),
+          shownError: shown("#cat-chat-closed-error"),
+          scrolls: getComputedStyle(document.querySelector("#cat-chat-support-log")!).overflowY,
+          echo: document.querySelector("#cat-chat-support-composer template[data-chat-echo]") !== null,
+          disabled: document.querySelector<HTMLTextAreaElement>("#cat-chat-closed-input")!.disabled &&
+            document.querySelector<HTMLTextAreaElement>("#cat-chat-closed-input")!.value === "Is anyone there?",
+        };
+      });
+      check(
+        plain.method === "post" && plain.field === "message:true" && plain.send === "submit" && !plain.keysHint &&
+          plain.ownHint && !plain.jump && !plain.error && plain.shownError && plain.scrolls === "auto" && plain.echo &&
+          plain.disabled,
+        `chat (no script): ${JSON.stringify(plain)}`,
+      );
+      await n.close();
+    }
+
+    {
+      // Reduced motion: the dots give way to the words.
+      const m = await open("chat", { reduced: true });
+      const calm = await m.$eval("#cat-chat-typing", (el) => ({
+        dots: el.querySelector(".chat__typing-dots")!.getClientRects().length,
+        label: el.querySelector(".chat__typing-label")!.getBoundingClientRect().width,
+      }));
+      check(
+        calm.dots === 0 && calm.label > 30,
+        `chat (reduced motion): the typing indicator — ${JSON.stringify(calm)}`,
+      );
+      await m.close();
+    }
+
+    for (const js of [true, false]) {
+      // A phone: long words and URLs wrap inside their bubbles.
+      const ph = await open("chat", { width: 375, js });
+      const wrap = await ph.evaluate(() => {
+        const list = document.querySelector("#cat-chat-wrap")!;
+        const box = list.getBoundingClientRect();
+        const bubbles = [...list.querySelectorAll(".chat__bubble")];
+        return {
+          bubbles: bubbles.length,
+          inside: bubbles.every((b) => {
+            const r = b.getBoundingClientRect();
+            return r.left >= box.left - 1 && r.right <= box.right + 1 && b.scrollWidth <= b.clientWidth + 1;
+          }),
+          list: list.scrollWidth - list.clientWidth,
+          over: document.documentElement.scrollWidth - innerWidth,
+          send: Math.round(
+            document.querySelector("#cat-chat-support-composer [data-chat-send]")!.getBoundingClientRect().width,
+          ),
+          sendName: document.querySelector("#cat-chat-support-composer [data-chat-send]")!.textContent?.trim(),
+        };
+      });
+      check(
+        wrap.bubbles === 3 && wrap.inside && wrap.list <= 0 && wrap.over <= 0 && wrap.send >= 24 && wrap.send <= 44 &&
+          wrap.sendName === "Send",
+        `chat (375${js ? "" : ", no script"}): long words do not wrap inside the bubbles (${JSON.stringify(wrap)})`,
+      );
+      await ph.close();
+    }
+  }
+}
+
+/**
+ * Month, year and week pickers (2026-12-02): `MonthPicker` / `YearPicker`
+ * (components/monthpicker) and `DatePicker({ week: true })`. Pointer and
+ * keyboard picks, the grid keys with their wrap into the next page,
+ * min/max, a range of months, `required` in a validated and in a plain
+ * form, names in the page's language, right-to-left, 375px, forced
+ * colours, a pass without JavaScript, and the ISO week-numbering year at
+ * New Year (2026-12-28…2027-01-03 is 2026-W53, 2024-12-30 is 2025-W01).
+ * Throughout: focus stays inside the picker.
+ */
+async function pickerAsks(group: string): Promise<void> {
+  if (group !== "forms") return;
+  type Options = { width?: number; js?: boolean; before?: () => void };
+  const open = async (name: string, o: Options = {}) => {
+    const p = await browser.newPage();
+    await p.emulateMediaFeatures([{ name: "prefers-color-scheme", value: "light" }]);
+    await p.setViewport({ width: o.width ?? 1280, height: 900 });
+    if (o.js === false) await p.setJavaScriptEnabled(false);
+    else p.on("pageerror", (e) => fail(`${fileOf(name)} (pickers): pageerror: ${e}`));
+    if (o.before) await p.evaluateOnNewDocument(o.before);
+    await p.goto(`file://${root}/${fileOf(name)}`, { waitUntil: "networkidle0", timeout: 30000 });
+    return p;
+  };
+  // A real pointer press, on an element brought into view at once (the
+  // page's smooth scroll would otherwise still be moving it). A press
+  // that cannot land (the element is gone, or under a panel an earlier
+  // step should have closed) is an issue to report, not a crash.
+  const tap = async (p: Page, selector: string) => {
+    try {
+      await p.$eval(selector, (el) => el.scrollIntoView({ block: "center", behavior: "instant" }));
+      await p.click(selector);
+    } catch (error) {
+      fail(`forms: pickers — could not press ${selector} (${String(error).split("\n")[0]})`);
+    }
+  };
+  const keys = async (p: Page, ...names: string[]) => {
+    for (const name of names) await p.keyboard.press(name as Parameters<Page["keyboard"]["press"]>[0]);
+  };
+  const say = (value: unknown) => JSON.stringify(value);
+
+  /* ------------------------------------------- MonthPicker, YearPicker */
+  const read = (p: Page, id: string) =>
+    p.$eval(`#${id}`, (el) => {
+      const trigger = el.querySelector<HTMLButtonElement>("[data-monthpicker-trigger]")!;
+      const panel = el.querySelector<HTMLElement>("[data-monthpicker-panel]")!;
+      const input = el.querySelector<HTMLInputElement>("[data-monthpicker-value]")!;
+      const cells = [...el.querySelectorAll<HTMLButtonElement>("[role=gridcell]")];
+      const active = document.activeElement as HTMLElement | null;
+      const values = (list: HTMLButtonElement[]) => list.map((c) => c.getAttribute("data-value"));
+      return {
+        label: el.querySelector("[data-monthpicker-label]")!.textContent,
+        value: input.value,
+        end: el.querySelector<HTMLInputElement>("[data-monthpicker-end]")?.value ?? null,
+        type: input.type,
+        shown: getComputedStyle(input).display,
+        open: !panel.hidden,
+        expanded: trigger.getAttribute("aria-expanded"),
+        heading: el.querySelector("[data-monthpicker-heading]")!.textContent,
+        focus: !active || active === document.body
+          ? "body"
+          : active === trigger
+          ? "trigger"
+          : active.getAttribute("data-value") ?? active.getAttribute("data-monthpicker-nav") ?? active.tagName,
+        inside: el.contains(active),
+        selected: values(cells.filter((c) => c.getAttribute("aria-selected") === "true")),
+        current: values(cells.filter((c) => c.hasAttribute("aria-current"))),
+        disabled: values(cells.filter((c) => c.disabled)),
+        stops: cells.filter((c) => c.tabIndex === 0).length,
+        texts: cells.map((c) => c.textContent),
+        names: cells.map((c) => c.getAttribute("aria-label")),
+        navOff: [...el.querySelectorAll("[data-monthpicker-nav][aria-disabled=true]")].map((n) =>
+          n.getAttribute("data-monthpicker-nav")
+        ),
+      };
+    });
+  /** How a picker in a FormField reports: the trigger's state and the field's error text. */
+  const report = (p: Page, id: string) =>
+    p.$eval(`#${id}`, (el) => {
+      const trigger = el.querySelector<HTMLElement>("[aria-controls]")!;
+      const input = el.querySelector<HTMLInputElement>("input")!;
+      return {
+        invalid: trigger.getAttribute("aria-invalid"),
+        border: getComputedStyle(trigger).borderTopColor,
+        error: el.closest(".form-field")!.querySelector(".form-field__error")?.textContent ?? null,
+        describedBy: trigger.getAttribute("aria-describedby"),
+        focused: document.activeElement === trigger,
+        type: input.type,
+        shown: getComputedStyle(input).display,
+        message: input.validationMessage,
+        value: input.value,
+      };
+    });
+
+  const mp = await open("monthpicker", {
+    before: () => {
+      const w = window as unknown as { picks: string[] };
+      w.picks = [];
+      document.addEventListener("monthpicker:change", (e) => {
+        const d = (e as CustomEvent).detail;
+        w.picks.push(`picker ${(e.target as HTMLElement).id} ${d.value}${d.end ? `..${d.end}` : ""}`);
+      });
+      document.addEventListener("change", (e) => {
+        const t = e.target as HTMLInputElement;
+        if (t.matches?.("[data-monthpicker-value]")) w.picks.push(`field ${t.name} ${t.value}`);
+      });
+    },
+  });
+  const picks = () => mp.evaluate(() => (window as unknown as { picks: string[] }).picks.splice(0));
+
+  // Enhanced: the native field is a hidden input, the trigger words the value.
+  let m = await read(mp, "cat-mp-1");
+  check(
+    m.type === "hidden" && m.label === "September 2026" && !m.open && m.expanded === "false" && m.stops === 1,
+    `forms: MonthPicker at rest (${say({ type: m.type, label: m.label, open: m.open, stops: m.stops })})`,
+  );
+
+  // The trigger opens the pick's year with focus on the pick; a pointer
+  // pick writes the field, relabels, fires both events, closes, and
+  // leaves focus on the trigger.
+  await tap(mp, "#cat-mp-1 [data-monthpicker-trigger]");
+  await pause();
+  m = await read(mp, "cat-mp-1");
+  check(
+    m.open && m.expanded === "true" && m.heading === "2026" && m.focus === "2026-09" &&
+      m.selected.join() === "2026-09" && m.current.join() === "2026-09" && m.texts[0] === "Jan" &&
+      m.names[8] === "September 2026",
+    `forms: MonthPicker opens on the pick with focus in the grid (${say(m)})`,
+  );
+  // While focus is in the picker a press must not take it out (Safari
+  // gives a pressed button no focus): the press's default is cancelled.
+  const guarded = await mp.evaluate(() => {
+    const press = (el: Element) => !el.dispatchEvent(new MouseEvent("mousedown", { bubbles: true, cancelable: true }));
+    const inside = press(document.querySelector('#cat-mp-1 [data-value="2026-05"]')!);
+    const outside = press(document.querySelector("#cat-mp-bounds [data-monthpicker-trigger]")!);
+    return { inside, outside };
+  });
+  check(
+    guarded.inside && !guarded.outside,
+    `forms: a press on a cell while focus is in the picker must keep focus there (${say(guarded)})`,
+  );
+  await tap(mp, '#cat-mp-1 [data-value="2026-03"]');
+  await pause();
+  m = await read(mp, "cat-mp-1");
+  let fired = await picks();
+  check(
+    m.value === "2026-03" && m.label === "March 2026" && !m.open && m.focus === "trigger" &&
+      fired.join("|") === "field m1 2026-03|picker cat-mp-1 2026-03",
+    `forms: a MonthPicker pointer pick (${
+      say({ value: m.value, label: m.label, open: m.open, focus: m.focus, fired })
+    })`,
+  );
+
+  // Keyboard: Enter opens; the arrows move a cell and carry on into the
+  // next and the previous year; PageDown/PageUp turn the year; Home/End
+  // are the row's ends and Ctrl+Home the year's start; Space picks.
+  const walk: [string[], string, string][] = [
+    [["Enter"], "2026-03", "2026"],
+    [["ArrowRight"], "2026-04", "2026"],
+    [["ArrowDown"], "2026-07", "2026"],
+    [["ArrowDown", "ArrowDown"], "2027-01", "2027"],
+    [["ArrowLeft"], "2026-12", "2026"],
+    [["ArrowUp"], "2026-09", "2026"],
+    [["PageDown"], "2027-09", "2027"],
+    [["Home"], "2027-07", "2027"],
+    [["End"], "2027-09", "2027"],
+    [["Control+Home"], "2027-01", "2027"],
+    [["Control+End"], "2027-12", "2027"],
+    [["PageUp", "PageUp"], "2025-12", "2025"],
+    [["ArrowRight"], "2026-01", "2026"],
+  ];
+  for (const [press, at, heading] of walk) {
+    for (const key of press) {
+      if (key.startsWith("Control+")) {
+        await mp.keyboard.down("Control");
+        await keys(mp, key.slice(8));
+        await mp.keyboard.up("Control");
+      } else await keys(mp, key);
+    }
+    m = await read(mp, "cat-mp-1");
+    check(
+      m.focus === at && m.heading === heading && m.inside && m.stops === 1,
+      `forms: MonthPicker ${press.join("+")} → ${at} (${say({ focus: m.focus, heading: m.heading, stops: m.stops })})`,
+    );
+  }
+  await keys(mp, "Space");
+  await pause();
+  m = await read(mp, "cat-mp-1");
+  fired = await picks();
+  check(
+    m.value === "2026-01" && m.label === "January 2026" && !m.open && m.focus === "trigger" && fired.length === 2,
+    `forms: a MonthPicker keyboard pick (${
+      say({ value: m.value, label: m.label, open: m.open, focus: m.focus, fired })
+    })`,
+  );
+  // ArrowDown on the trigger opens too; Escape closes, keeps the value
+  // and returns focus to the trigger.
+  await keys(mp, "ArrowDown");
+  await pause();
+  const reopened = await read(mp, "cat-mp-1");
+  await keys(mp, "ArrowRight", "Escape");
+  await pause();
+  m = await read(mp, "cat-mp-1");
+  check(
+    reopened.open && reopened.focus === "2026-01" && !m.open && m.focus === "trigger" && m.value === "2026-01",
+    `forms: MonthPicker ArrowDown opens, Escape closes with focus on the trigger (${
+      say({ reopened: reopened.focus, open: m.open, focus: m.focus, value: m.value })
+    })`,
+  );
+  // Focus moving to another control closes a floating panel.
+  await keys(mp, "Enter");
+  await pause();
+  await mp.focus("#cat-mp-bounds [data-monthpicker-trigger]");
+  await pause();
+  check(!(await read(mp, "cat-mp-1")).open, "forms: MonthPicker must close when focus moves to another control");
+
+  // min/max (March 2026 to June 2027, nothing picked): focus opens on the
+  // current month, cells outside are disabled, the keys stop at the
+  // bounds, and a page with nothing to pick cannot be turned to — its
+  // button stays focusable.
+  await keys(mp, "Enter");
+  await pause();
+  m = await read(mp, "cat-mp-bounds");
+  check(
+    m.open && m.focus === "2026-09" && m.disabled.join() === "2026-01,2026-02" && m.navOff.join() === "prev",
+    `forms: MonthPicker min/max on opening (${say({ focus: m.focus, disabled: m.disabled, navOff: m.navOff })})`,
+  );
+  await keys(mp, "ArrowUp", "ArrowUp", "ArrowUp", "PageUp", "ArrowLeft");
+  m = await read(mp, "cat-mp-bounds");
+  check(m.focus === "2026-03" && m.heading === "2026", `forms: MonthPicker keys stop at min (${m.focus})`);
+  await keys(mp, "PageDown", "PageDown", "End");
+  m = await read(mp, "cat-mp-bounds");
+  check(
+    m.focus === "2027-06" && m.heading === "2027" && m.navOff.join() === "next" &&
+      m.disabled.join() === "2027-07,2027-08,2027-09,2027-10,2027-11,2027-12",
+    `forms: MonthPicker keys stop at max (${say({ focus: m.focus, navOff: m.navOff, disabled: m.disabled })})`,
+  );
+  await tap(mp, '#cat-mp-bounds [data-monthpicker-nav="next"]');
+  await tap(mp, '#cat-mp-bounds [data-monthpicker-nav="prev"]');
+  m = await read(mp, "cat-mp-bounds");
+  check(
+    m.heading === "2026" && m.focus === "prev" && m.inside && m.navOff.join() === "prev" && m.open,
+    `forms: MonthPicker year buttons — the off one does nothing, focus stays on the pressed one (${
+      say({ heading: m.heading, focus: m.focus, navOff: m.navOff })
+    })`,
+  );
+  await mp.$eval('#cat-mp-bounds [data-value="2026-02"]', (el) => (el as HTMLElement).click());
+  m = await read(mp, "cat-mp-bounds");
+  check(m.value === "" && m.label === "Pick a month", `forms: a month before min must not be picked (${m.value})`);
+  await keys(mp, "Escape");
+  await pause();
+
+  // A range, inline: the first pick is the start, the next one on or
+  // after it the end; the months between are marked; an inline panel
+  // stays open and focus stays on the picked cell.
+  const between = () =>
+    mp.$$eval("#cat-mp-range .monthpicker__cell--in-range", (els) => ({
+      values: els.map((e) => e.getAttribute("data-value")),
+      painted: els.every((e) =>
+        getComputedStyle(e).backgroundColor !==
+          getComputedStyle(document.querySelector('#cat-mp-range [data-value="2026-12"]')!).backgroundColor
+      ),
+    }));
+  m = await read(mp, "cat-mp-range");
+  let mid = await between();
+  check(
+    m.label === "Mar 2026 – Jun 2026" && m.value === "2026-03" && m.end === "2026-06" &&
+      m.selected.join() === "2026-03,2026-06" && mid.values.join() === "2026-04,2026-05" && mid.painted,
+    `forms: MonthPicker range as rendered (${say({ label: m.label, selected: m.selected, mid })})`,
+  );
+  await tap(mp, '#cat-mp-range [data-value="2026-08"]');
+  m = await read(mp, "cat-mp-range");
+  check(
+    m.value === "2026-08" && m.end === "" && m.label === "Aug 2026 – End month" && m.open && m.focus === "2026-08",
+    `forms: a range's first pick (${say({ value: m.value, end: m.end, label: m.label, focus: m.focus })})`,
+  );
+  await tap(mp, '#cat-mp-range [data-value="2026-02"]');
+  m = await read(mp, "cat-mp-range");
+  check(m.value === "2026-02" && m.end === "", `forms: a pick before the start restarts the range (${m.value})`);
+  await tap(mp, '#cat-mp-range [data-value="2026-05"]');
+  m = await read(mp, "cat-mp-range");
+  mid = await between();
+  fired = await picks();
+  check(
+    m.value === "2026-02" && m.end === "2026-05" && m.label === "Feb 2026 – May 2026" && m.open &&
+      m.focus === "2026-05" && mid.values.join() === "2026-03,2026-04" &&
+      fired[fired.length - 1] === "picker cat-mp-range 2026-02..2026-05",
+    `forms: a range's second pick (${say({ value: m.value, end: m.end, label: m.label, focus: m.focus, mid, fired })})`,
+  );
+  // An inline picker is page content: a click elsewhere leaves it open.
+  await mp.click("h1");
+  await pause();
+  check((await read(mp, "cat-mp-range")).open, "forms: an inline MonthPicker must stay open on an outside click");
+
+  // Required, in a validated form: Save with nothing picked keeps the
+  // page and reports on each trigger; a pick clears its own message.
+  let r = await report(mp, "cat-mp-req");
+  check(
+    r.type === "month" && r.shown === "none" && r.invalid === null,
+    `forms: a required MonthPicker's field must stay a (hidden) month input (${say(r)})`,
+  );
+  const restingBorder = r.border;
+  const urlBefore = mp.url();
+  await tap(mp, "#cat-mp-form button[type=submit]");
+  await pause();
+  r = await report(mp, "cat-mp-req");
+  const y = await report(mp, "cat-yp-req");
+  check(
+    mp.url() === urlBefore && r.invalid === "true" && r.error === "Pick a billing month." && r.focused &&
+      r.border !== restingBorder && (r.describedBy ?? "").includes("cat-mp-req-value-error") &&
+      y.invalid === "true" && y.error === "Pick a tax year." && y.type === "number",
+    `forms: required Month/YearPicker let an empty form through (${say({ r, y })})`,
+  );
+  await keys(mp, "Enter");
+  await pause();
+  await keys(mp, "ArrowLeft", "Enter");
+  await pause();
+  r = await report(mp, "cat-mp-req");
+  check(
+    r.invalid === null && r.error === null && r.value === "2026-08" && r.focused &&
+      r.describedBy === "cat-mp-req-help",
+    `forms: picking a month leaves the required error up (${say(r)})`,
+  );
+  await tap(mp, "#cat-yp-req [data-monthpicker-trigger]");
+  await pause();
+  let yp = await read(mp, "cat-yp-req");
+  check(
+    yp.open && yp.heading === "2016 – 2027" && yp.focus === "2026" && yp.disabled.join() === "2027",
+    `forms: YearPicker with max 2026 (${say({ heading: yp.heading, focus: yp.focus, disabled: yp.disabled })})`,
+  );
+  await tap(mp, '#cat-yp-req [data-value="2024"]');
+  await pause();
+  const yAfter = await report(mp, "cat-yp-req");
+  const formValid = await mp.$eval("#cat-mp-form", (f) => (f as HTMLFormElement).checkValidity());
+  check(
+    yAfter.invalid === null && yAfter.error === null && yAfter.value === "2024" && formValid,
+    `forms: picking a year leaves the required error up (${say({ yAfter, formValid })})`,
+  );
+
+  // Required range in a plain form: the browser's own check is reported
+  // on the picker, and a start without an end is not an answer.
+  await tap(mp, "#cat-mp-plain button[type=submit]");
+  await pause();
+  r = await report(mp, "cat-mp-req-range");
+  check(
+    mp.url() === urlBefore && r.invalid === "true" && r.error === "Pick the months the report covers.",
+    `forms: a required month range in a plain form is not reported on the picker (${say(r)})`,
+  );
+  await tap(mp, "#cat-mp-req-range [data-monthpicker-trigger]");
+  await pause();
+  await tap(mp, '#cat-mp-req-range [data-value="2026-04"]');
+  await pause();
+  r = await report(mp, "cat-mp-req-range");
+  const stillOpen = (await read(mp, "cat-mp-req-range")).open;
+  check(
+    r.message === "Pick the last month too." && r.error === "Pick the last month too." && stillOpen,
+    `forms: a required month range with no end counts as answered (${say({ r, stillOpen })})`,
+  );
+  await tap(mp, '#cat-mp-req-range [data-value="2026-06"]');
+  await pause();
+  r = await report(mp, "cat-mp-req-range");
+  check(
+    r.invalid === null && r.error === null && r.message === "" && r.focused,
+    `forms: a complete required month range still shows its error (${say(r)})`,
+  );
+
+  // Server-side error, disabled, and the toolbar filter's name.
+  const states = await mp.evaluate(() => {
+    const q = (s: string) => document.querySelector<HTMLElement>(s)!;
+    const bad = q("#cat-mp-invalid-trigger");
+    const off = q("#cat-mp-disabled-trigger") as HTMLButtonElement;
+    off.click();
+    return {
+      invalid: bad.getAttribute("aria-invalid"),
+      describedBy: bad.getAttribute("aria-describedby"),
+      differs: getComputedStyle(bad).borderTopColor !== getComputedStyle(q("#cat-mp-end-trigger")).borderTopColor,
+      disabled: off.disabled && q("#cat-mp-disabled-panel").hidden,
+      group: `${q("#cat-mp-end").getAttribute("role")}:${q("#cat-mp-end").getAttribute("aria-label")}`,
+    };
+  });
+  check(
+    states.invalid === "true" && states.describedBy === "cat-mp-invalid-error" && states.differs && states.disabled &&
+      states.group === "group:Statement month",
+    `forms: MonthPicker invalid / disabled / ariaLabel (${say(states)})`,
+  );
+
+  // Right to left: the grid runs from the right, and ← is "next".
+  await mp.focus('#cat-mp-rtl [data-value="2026-02"]');
+  const mirrored = await mp.evaluate(() => {
+    const x = (v: string) => document.querySelector(`#cat-mp-rtl [data-value="${v}"]`)!.getBoundingClientRect().left;
+    return x("2026-01") > x("2026-02") && x("2026-02") > x("2026-03");
+  });
+  await keys(mp, "ArrowLeft");
+  const rtlNext = (await read(mp, "cat-mp-rtl")).focus;
+  await keys(mp, "ArrowRight", "ArrowRight");
+  const rtlPrev = (await read(mp, "cat-mp-rtl")).focus;
+  check(
+    mirrored && rtlNext === "2026-03" && rtlPrev === "2026-01",
+    `forms: MonthPicker right-to-left (${say({ mirrored, rtlNext, rtlPrev })})`,
+  );
+
+  // YearPicker: twelve years to a page, the same keys, min/max.
+  await tap(mp, "#cat-yp-1 [data-monthpicker-trigger]");
+  await pause();
+  yp = await read(mp, "cat-yp-1");
+  check(
+    yp.open && yp.heading === "2016 – 2027" && yp.focus === "2026" && yp.texts.join() ===
+        "2016,2017,2018,2019,2020,2021,2022,2023,2024,2025,2026,2027" &&
+      yp.current.join() === "2026" &&
+      yp.type === "hidden",
+    `forms: YearPicker opens on the pick's page (${say(yp)})`,
+  );
+  await keys(mp, "ArrowRight", "ArrowRight");
+  const nextPage = await read(mp, "cat-yp-1");
+  await keys(mp, "PageUp", "ArrowUp");
+  const back = await read(mp, "cat-yp-1");
+  await keys(mp, "Enter");
+  await pause();
+  yp = await read(mp, "cat-yp-1");
+  check(
+    nextPage.focus === "2028" && nextPage.heading === "2028 – 2039" && back.focus === "2013" &&
+      back.heading === "2004 – 2015" && yp.value === "2013" && yp.label === "2013" && !yp.open &&
+      yp.focus === "trigger",
+    `forms: YearPicker keys and pick (${
+      say({
+        next: [nextPage.focus, nextPage.heading],
+        back: [back.focus, back.heading],
+        value: yp.value,
+        focus: yp.focus,
+      })
+    })`,
+  );
+  yp = await read(mp, "cat-yp-inline");
+  check(
+    yp.disabled.join() === "2016,2017,2018,2019" && yp.navOff.join() === "prev" && yp.open,
+    `forms: YearPicker min 2020 (${say({ disabled: yp.disabled, navOff: yp.navOff })})`,
+  );
+  await tap(mp, '#cat-yp-inline [data-monthpicker-nav="next"]');
+  const turned = await read(mp, "cat-yp-inline");
+  await tap(mp, '#cat-yp-inline [data-value="2029"]');
+  yp = await read(mp, "cat-yp-inline");
+  check(
+    turned.heading === "2028 – 2039" && turned.focus === "next" && turned.navOff.join() === "next" &&
+      turned.disabled.length === 9 && yp.value === "2029" && yp.open && yp.focus === "2029" &&
+      yp.selected.join() === "2029",
+    `forms: YearPicker page turn and inline pick (${
+      say({ heading: turned.heading, focus: turned.focus, navOff: turned.navOff, value: yp.value, after: yp.focus })
+    })`,
+  );
+  check(
+    (await mp.$eval("#cat-yp-labels", (el) =>
+      [
+        el.querySelector("[data-monthpicker-label]")!.textContent,
+        el.querySelector("[data-monthpicker-panel]")!.getAttribute("aria-label"),
+        el.querySelector('[data-monthpicker-nav="prev"]')!.getAttribute("aria-label"),
+      ].join("|"))) === "Any vintage|Vintages|Earlier",
+    "forms: YearPicker labels are not all rendered",
+  );
+
+  // A swap elsewhere re-runs init: nothing a person did is undone.
+  await mp.evaluate(() => document.body.dispatchEvent(new CustomEvent("rapid:swapped", { bubbles: true, detail: {} })));
+  yp = await read(mp, "cat-yp-inline");
+  m = await read(mp, "cat-mp-range");
+  check(
+    yp.heading === "2028 – 2039" && yp.value === "2029" && yp.focus === "2029" && m.value === "2026-02" &&
+      m.label === "Feb 2026 – May 2026",
+    `forms: a swap elsewhere must not reset a picker (${
+      say({ heading: yp.heading, focus: yp.focus, range: m.label })
+    })`,
+  );
+
+  // Names: the page's language through Intl; names set on the template
+  // stay whatever the language.
+  const frenchBefore = await read(mp, "cat-mp-fr");
+  const expected = await mp.evaluate(() => {
+    document.documentElement.lang = "fr";
+    for (const id of ["cat-mp-1", "cat-mp-fr"]) {
+      document.getElementById(id)!.dispatchEvent(new CustomEvent("monthpicker:refresh", { bubbles: true }));
+    }
+    const at = Date.UTC(2026, 0, 15);
+    const format = (options: Intl.DateTimeFormatOptions) =>
+      new Intl.DateTimeFormat("fr", { timeZone: "UTC", ...options }).format(at);
+    return { text: format({ month: "short" }), long: format({ month: "long", year: "numeric" }) };
+  });
+  m = await read(mp, "cat-mp-1");
+  const frenchAfter = await read(mp, "cat-mp-fr");
+  check(
+    expected.text !== "Jan" && m.texts[0] === expected.text && m.names[0] === expected.long &&
+      m.label === expected.long,
+    `forms: MonthPicker names must follow the page's language (${say({ expected, text: m.texts[0], label: m.label })})`,
+  );
+  check(
+    frenchBefore.texts[0] === "janv." && frenchBefore.label === "août 2026" && frenchBefore.names[7] === "août 2026" &&
+      frenchAfter.texts.join() === frenchBefore.texts.join() && frenchAfter.label === "août 2026",
+    `forms: names set on the template must be kept (${say({ before: frenchBefore.texts, after: frenchAfter.texts })})`,
+  );
+  await mp.close();
+
+  // Without Intl the names the server rendered are what a later page of
+  // the grid, and the trigger, are written with.
+  const plainNames = await open("monthpicker", {
+    before: () => {
+      (Intl as unknown as { DateTimeFormat: unknown }).DateTimeFormat = function () {
+        throw new Error("no Intl here");
+      };
+    },
+  });
+  await tap(plainNames, "#cat-mp-1 [data-monthpicker-trigger]");
+  await pause();
+  await keys(plainNames, "PageDown", "ArrowLeft", "Enter");
+  await pause();
+  m = await read(plainNames, "cat-mp-1");
+  check(
+    m.value === "2027-08" && m.label === "August 2027" && m.texts[11] === "Dec" && m.names[11] === "December 2027",
+    `forms: MonthPicker without Intl (${say({ value: m.value, label: m.label, last: m.names[11] })})`,
+  );
+  await plainNames.close();
+
+  // Forced colours replace every background (the pick's fill would be the
+  // page's own ground): the pick takes the system's highlight, a month
+  // inside a range its border, and the current month an underline.
+  const forced = await open("monthpicker");
+  await forced.emulateMediaFeatures([{ name: "forced-colors", value: "active" }]);
+  const contrast = await forced.evaluate(() => {
+    const of = (v: string) => getComputedStyle(document.querySelector(`#cat-mp-range [data-value="${v}"]`)!);
+    const probe = document.body.appendChild(document.createElement("span"));
+    probe.style.color = "Highlight";
+    const highlight = getComputedStyle(probe).color;
+    probe.remove();
+    return {
+      active: matchMedia("(forced-colors: active)").matches,
+      highlight,
+      picked: of("2026-03").backgroundColor,
+      plain: of("2026-12").backgroundColor,
+      between: of("2026-04").borderTopColor,
+      plainBorder: of("2026-12").borderTopColor,
+      current: of("2026-09").textDecorationLine,
+    };
+  });
+  check(
+    contrast.active && contrast.picked === contrast.highlight && contrast.plain !== contrast.highlight &&
+      contrast.between === contrast.highlight && contrast.plainBorder !== contrast.highlight &&
+      contrast.current === "underline",
+    `forms: MonthPicker's pick, range and current month must show in forced colours (${say(contrast)})`,
+  );
+  await forced.close();
+
+  // 375px: a floating panel stays inside the viewport, at either edge.
+  const phone = await open("monthpicker", { width: 375 });
+  for (const id of ["cat-mp-1", "cat-mp-bounds", "cat-mp-end", "cat-yp-1"]) {
+    await tap(phone, `#${id} [data-monthpicker-trigger]`);
+    await pause(400);
+    const fit = await phone.$eval(`#${id}-panel`, (el) => {
+      const box = el.getBoundingClientRect();
+      return {
+        left: Math.round(box.left),
+        right: Math.round(box.right),
+        width: innerWidth,
+        overflow: document.documentElement.scrollWidth - innerWidth,
+        hidden: (el as HTMLElement).hidden,
+      };
+    });
+    check(
+      !fit.hidden && fit.left >= 0 && fit.right <= fit.width && fit.overflow <= 0,
+      `forms: #${id} panel at 375px runs off the viewport (${say(fit)})`,
+    );
+    await keys(phone, "Escape");
+    await pause();
+  }
+  await phone.close();
+
+  // Without JavaScript the native fields are the controls: a month field
+  // (a text box where the browser has none — the pattern covers that),
+  // and a number field for the year; the trigger and the panel are gone.
+  const bare = await open("monthpicker", { js: false });
+  const native = await bare.evaluate(() => {
+    const field = (id: string) => {
+      const input = document.getElementById(`${id}-value`) as HTMLInputElement;
+      const root = document.getElementById(id)!;
+      const shown = (el: Element | null) => !!el && getComputedStyle(el).display !== "none";
+      return {
+        type: input.getAttribute("type"),
+        name: input.name,
+        value: input.value,
+        min: input.min,
+        max: input.max,
+        step: input.step,
+        pattern: input.pattern,
+        placeholder: input.placeholder,
+        required: input.required,
+        input: shown(input),
+        trigger: shown(root.querySelector("[data-monthpicker-trigger]")),
+        panel: shown(root.querySelector("[data-monthpicker-panel]")),
+      };
+    };
+    // What Firefox and desktop Safari make of type="month": a text box.
+    const typed = (value: string) => {
+      const input = document.getElementById("cat-mp-bounds-value") as HTMLInputElement;
+      input.type = "text";
+      input.value = value;
+      return input.validity.patternMismatch;
+    };
+    const end = document.getElementById("cat-mp-range-value-end") as HTMLInputElement;
+    return {
+      month: field("cat-mp-1"),
+      bounds: field("cat-mp-bounds"),
+      required: field("cat-mp-req"),
+      inline: field("cat-mp-range"),
+      end: `${end.type}:${end.name}:${end.value}`,
+      year: field("cat-yp-inline"),
+      typed: { good: typed("2026-09"), month13: typed("2026-13"), loose: typed("2026-9"), word: typed("Sept 2026") },
+    };
+  });
+  check(
+    native.month.type === "month" && native.month.name === "m1" && native.month.value === "2026-09" &&
+      native.month.input && !native.month.trigger && !native.month.panel && native.month.placeholder === "YYYY-MM" &&
+      native.bounds.min === "2026-03" && native.bounds.max === "2027-06" && native.required.required &&
+      native.inline.input && !native.inline.panel && native.end === "month:span_end:2026-06",
+    `forms: MonthPicker without JavaScript (${say(native)})`,
+  );
+  check(
+    !native.typed.good && native.typed.month13 && native.typed.loose && native.typed.word,
+    `forms: the month field's pattern must accept YYYY-MM and nothing else (${say(native.typed)})`,
+  );
+  check(
+    native.year.type === "number" && native.year.min === "2020" && native.year.max === "2030" &&
+      native.year.step === "1" && native.year.input && !native.year.trigger && !native.year.panel,
+    `forms: YearPicker without JavaScript (${say(native.year)})`,
+  );
+  await bare.close();
+
+  /* ------------------------------------------------ DatePicker, by week */
+  const week = (p: Page, id: string) =>
+    p.$eval(`#${id}`, (el) => {
+      const trigger = el.querySelector<HTMLElement>("[data-datepicker-trigger]")!;
+      const input = el.querySelector<HTMLInputElement>("[data-datepicker-start]")!;
+      const rows = [...el.querySelectorAll<HTMLElement>("[data-week]")];
+      const active = document.activeElement as HTMLElement | null;
+      return {
+        label: el.querySelector("[data-datepicker-label]")!.textContent,
+        value: input.value,
+        type: input.type,
+        open: !el.querySelector<HTMLElement>(".datepicker__panel")!.hidden,
+        month: el.querySelector(".datepicker__month")!.textContent,
+        head: el.querySelector(".datepicker__weekdays")!.firstElementChild!.textContent,
+        rows: rows.map((row) => row.getAttribute("data-week")),
+        numbers: rows.map((row) => row.querySelector(".datepicker__weeknumber")!.textContent).join(),
+        pressed: [...el.querySelectorAll("button[data-day][aria-pressed=true]")].map((b) => b.getAttribute("data-day")),
+        off: rows.filter((row) => [...row.querySelectorAll("button")].every((b) => b.disabled)).map((row) =>
+          row.getAttribute("data-week")
+        ),
+        focus: !active || active === document.body
+          ? "body"
+          : active === trigger
+          ? "trigger"
+          : active.getAttribute("data-day") ?? active.tagName,
+      };
+    });
+  const dp = await open("datepicker");
+  let w = await week(dp, "cat-dp-week");
+  check(
+    w.type === "hidden" && w.value === "2026-W49" && w.label === "Week 49, 2026",
+    `forms: week mode at rest (${say({ type: w.type, value: w.value, label: w.label })})`,
+  );
+  await tap(dp, "#cat-dp-week [data-datepicker-trigger]");
+  await pause(400);
+  w = await week(dp, "cat-dp-week");
+  check(
+    w.open && w.month === "December 2026" && w.head === "Wk" && w.numbers === "49,50,51,52,53" &&
+      w.rows.join() === "2026-W49,2026-W50,2026-W51,2026-W52,2026-W53" &&
+      w.pressed.join() === "2026-11-30,2026-12-01,2026-12-02,2026-12-03,2026-12-04,2026-12-05,2026-12-06",
+    `forms: week mode shows a week-number column and the picked week (${say(w)})`,
+  );
+  // A day under the pointer, or holding focus, lights up its whole row.
+  const rowGround = (day: string) =>
+    dp.$eval(
+      `#cat-dp-week button[data-day="${day}"]`,
+      (el) => getComputedStyle(el.closest("[data-week]")!).backgroundColor,
+    );
+  const restGround = await rowGround("2026-12-23");
+  await dp.hover('#cat-dp-week button[data-day="2026-12-17"]');
+  const hoverGround = await rowGround("2026-12-17");
+  await dp.focus('#cat-dp-week button[data-day="2026-12-23"]');
+  const focusGround = await rowGround("2026-12-23");
+  check(
+    hoverGround !== restGround && focusGround === hoverGround,
+    `forms: week mode must light up the row of a hovered or focused day (${
+      say({ restGround, hoverGround, focusGround })
+    })`,
+  );
+  // The arrows walk days and weeks, and turn the month when they run out.
+  await dp.focus('#cat-dp-week button[data-day="2026-12-02"]');
+  await keys(dp, "ArrowDown", "ArrowRight");
+  const walked = (await week(dp, "cat-dp-week")).focus;
+  await keys(dp, "ArrowUp", "ArrowUp", "ArrowUp");
+  w = await week(dp, "cat-dp-week");
+  check(
+    walked === "2026-12-10" && w.focus === "2026-11-19" && w.month === "November 2026" && w.open,
+    `forms: week mode arrow keys (${say({ walked, focus: w.focus, month: w.month })})`,
+  );
+  await keys(dp, "Enter");
+  await pause(400);
+  w = await week(dp, "cat-dp-week");
+  check(
+    w.value === "2026-W47" && w.label === "Week 47, 2026" && !w.open && w.focus === "trigger",
+    `forms: a week picked from the keyboard (${say({ value: w.value, label: w.label, open: w.open, focus: w.focus })})`,
+  );
+  // The week number takes its row's week too.
+  await tap(dp, "#cat-dp-week [data-datepicker-trigger]");
+  await pause(400);
+  await tap(dp, '#cat-dp-week [data-week="2026-W45"] .datepicker__weeknumber');
+  await pause(400);
+  w = await week(dp, "cat-dp-week");
+  check(w.value === "2026-W45" && w.label === "Week 45, 2026", `forms: a press on the week number (${w.value})`);
+
+  // min/max are weeks: whole rows are off, and neither the pointer nor
+  // the keys get into them.
+  await tap(dp, "#cat-dp-week-bounds [data-datepicker-trigger]");
+  await pause(400);
+  w = await week(dp, "cat-dp-week-bounds");
+  await dp.$eval('#cat-dp-week-bounds button[data-day="2026-12-16"]', (el) => (el as HTMLElement).click());
+  await dp.focus('#cat-dp-week-bounds button[data-day="2026-12-09"]');
+  await keys(dp, "ArrowDown");
+  const held = await week(dp, "cat-dp-week-bounds");
+  check(
+    w.off.join() === "2026-W51,2026-W52,2026-W53" && held.value === "" && held.label === "Pick a week" &&
+      held.focus === "2026-12-09" && held.open,
+    `forms: week mode min/max (${say({ off: w.off, value: held.value, focus: held.focus })})`,
+  );
+  // The same once the script has drawn the rows: November starts with
+  // week 44, which is before min, and December is as the server drew it.
+  await tap(dp, '#cat-dp-week-bounds [data-nav="prev"]');
+  const november = await week(dp, "cat-dp-week-bounds");
+  await tap(dp, '#cat-dp-week-bounds [data-nav="next"]');
+  const december = await week(dp, "cat-dp-week-bounds");
+  check(
+    november.month === "November 2026" && november.off.join() === "2026-W44" &&
+      november.numbers === "44,45,46,47,48,49" &&
+      december.off.join() === "2026-W51,2026-W52,2026-W53",
+    `forms: week mode min/max after a month change (${say({ november: november.off, december: december.off })})`,
+  );
+  await keys(dp, "Escape");
+  await pause(400);
+
+  // New Year. 28 December 2026 to 3 January 2027 is week 53 of 2026 — the
+  // year is the week's, not the calendar's — and 30 December 2024 is
+  // already week 1 of 2025.
+  const pickDay = async (day: string) => {
+    if (!(await week(dp, "cat-dp-week-ny")).open) {
+      await tap(dp, "#cat-dp-week-ny [data-datepicker-trigger]");
+      await pause(400);
+    }
+    await tap(dp, `#cat-dp-week-ny button[data-day="${day}"]`);
+    await pause(400);
+    return week(dp, "cat-dp-week-ny");
+  };
+  for (const day of ["2026-12-28", "2026-12-31", "2027-01-01", "2027-01-03"]) {
+    w = await pickDay(day);
+    check(
+      w.value === "2026-W53" && w.label === "Week 53, 2026",
+      `forms: ${day} must be picked as 2026-W53 (${w.value}, "${w.label}")`,
+    );
+  }
+  await tap(dp, "#cat-dp-week-ny [data-datepicker-trigger]");
+  await pause(400);
+  w = await week(dp, "cat-dp-week-ny");
+  check(
+    w.month === "December 2026" &&
+      w.pressed.join() === "2026-12-28,2026-12-29,2026-12-30,2026-12-31,2027-01-01,2027-01-02,2027-01-03",
+    `forms: week 53 of 2026 must be shown in December 2026, across New Year (${
+      say({ month: w.month, pressed: w.pressed })
+    })`,
+  );
+  await tap(dp, '#cat-dp-week-ny [data-nav="next"]');
+  w = await pickDay("2027-01-04");
+  check(w.value === "2027-W01", `forms: 2027-01-04 must be picked as 2027-W01 (${w.value})`);
+  await tap(dp, "#cat-dp-week-ny [data-datepicker-trigger]");
+  await pause(400);
+  await tap(dp, '#cat-dp-week-ny [data-nav="prev-year"]');
+  await tap(dp, '#cat-dp-week-ny [data-nav="prev-year"]');
+  await tap(dp, '#cat-dp-week-ny [data-nav="prev"]');
+  w = await week(dp, "cat-dp-week-ny");
+  check(
+    w.month === "December 2024" && w.rows[w.rows.length - 1] === "2025-W01" && w.numbers === "48,49,50,51,52,1",
+    `forms: December 2024 must end with week 1 of 2025 (${say({ month: w.month, rows: w.rows })})`,
+  );
+  w = await pickDay("2024-12-30");
+  check(
+    w.value === "2025-W01" && w.label === "Week 1, 2025",
+    `forms: 2024-12-30 must be picked as 2025-W01 (${w.value}, "${w.label}")`,
+  );
+  // A week set from outside is shown in the month its Thursday is in.
+  await dp.$eval(
+    "#cat-dp-week",
+    (el) => el.dispatchEvent(new CustomEvent("datepicker:refresh", { bubbles: true, detail: { value: "2025-W01" } })),
+  );
+  await tap(dp, "#cat-dp-week [data-datepicker-trigger]");
+  await pause(400);
+  w = await week(dp, "cat-dp-week");
+  check(
+    w.label === "Week 1, 2025" && w.month === "January 2025" && w.pressed[0] === "2024-12-30" &&
+      w.pressed.length === 7,
+    `forms: week 1 of 2025 must be shown in January 2025 (${
+      say({ label: w.label, month: w.month, pressed: w.pressed })
+    })`,
+  );
+  await keys(dp, "Escape");
+  await pause(400);
+
+  // Required, in a validated form; and the template's own wording.
+  r = await report(dp, "cat-dp-week-req");
+  check(
+    r.type === "week" && r.shown === "none" && r.invalid === null,
+    `forms: a required week picker's field must stay a (hidden) week input (${say(r)})`,
+  );
+  const dpUrl = dp.url();
+  await tap(dp, "#cat-dp-week-form button[type=submit]");
+  await pause();
+  r = await report(dp, "cat-dp-week-req");
+  check(
+    dp.url() === dpUrl && r.invalid === "true" && r.error === "Pick a week." && r.focused,
+    `forms: a required week picker lets an empty form through (${say(r)})`,
+  );
+  await keys(dp, "Enter");
+  await pause(400);
+  await tap(dp, '#cat-dp-week-req button[data-day="2026-12-02"]');
+  await pause(400);
+  r = await report(dp, "cat-dp-week-req");
+  w = await week(dp, "cat-dp-week-req");
+  check(
+    r.invalid === null && r.error === null && r.value === "2026-W49" && w.label === "Wk 49 · 2026",
+    `forms: picking a week leaves the required error up (${say({ r, label: w.label })})`,
+  );
+
+  // A repaint replaces the day buttons: a range's first pick must leave
+  // focus on the day that was picked, not on nothing.
+  await tap(dp, '#cat-dp-2 button[data-day="2026-09-10"]');
+  const kept = await dp.evaluate(() => (document.activeElement as HTMLElement | null)?.getAttribute("data-day"));
+  check(kept === "2026-09-10", `forms: a range's first pick drops focus (on ${kept ?? "nothing"})`);
+  await dp.close();
+
+  // Without JavaScript: a native week field, with a pattern for the
+  // browsers that show a text box there.
+  const bareWeek = await open("datepicker", { js: false });
+  const nativeWeek = await bareWeek.evaluate(() => {
+    const input = document.getElementById("cat-dp-week-value") as HTMLInputElement;
+    const bounds = document.getElementById("cat-dp-week-bounds-value") as HTMLInputElement;
+    const root = document.getElementById("cat-dp-week")!;
+    const shown = (el: Element | null) => !!el && getComputedStyle(el).display !== "none";
+    const before = {
+      type: input.getAttribute("type"),
+      name: input.name,
+      value: input.value,
+      placeholder: input.placeholder,
+      min: bounds.min,
+      max: bounds.max,
+      input: shown(input),
+      trigger: shown(root.querySelector("[data-datepicker-trigger]")),
+      panel: shown(root.querySelector(".datepicker__panel")),
+      date: (document.querySelector("#cat-dp-1 [data-datepicker-start]") as HTMLInputElement).getAttribute("type"),
+    };
+    const typed = (value: string) => {
+      input.type = "text";
+      input.value = value;
+      return input.validity.patternMismatch;
+    };
+    return {
+      ...before,
+      typed: { good: typed("2026-W53"), week54: typed("2026-W54"), week0: typed("2026-W00"), loose: typed("2026-W5") },
+    };
+  });
+  check(
+    nativeWeek.type === "week" && nativeWeek.name === "wk" && nativeWeek.value === "2026-W49" &&
+      nativeWeek.placeholder === "YYYY-Www" && nativeWeek.min === "2026-W45" && nativeWeek.max === "2026-W50" &&
+      nativeWeek.input && !nativeWeek.trigger && !nativeWeek.panel && nativeWeek.date === "date",
+    `forms: week mode without JavaScript (${say(nativeWeek)})`,
+  );
+  check(
+    !nativeWeek.typed.good && nativeWeek.typed.week54 && nativeWeek.typed.week0 && nativeWeek.typed.loose,
+    `forms: the week field's pattern must accept YYYY-Www and nothing else (${say(nativeWeek.typed)})`,
+  );
+  await bareWeek.close();
+}
+
+/**
+ * Built-in text as labels, and markup that is drawn once (2026-12-02).
+ * What a script writes it words from the markup: a date picker's month
+ * names, word order and placeholders, a combobox's token wording and
+ * match count, a counter. A day cell and a token are clones of the empty
+ * one the template rendered into a `<template>`. Month names follow the
+ * page's language only while they are the untouched English ones on a
+ * page that declares another language.
+ */
+async function labelsAndTemplates(group: string): Promise<void> {
+  if (group !== "forms") return;
+  const open = async (name: string, before?: () => void) => {
+    const p = await browser.newPage();
+    await p.emulateMediaFeatures([{ name: "prefers-color-scheme", value: "light" }]);
+    await p.setViewport({ width: 1280, height: 900 });
+    p.on("pageerror", (e) => fail(`${fileOf(name)} (labels): pageerror: ${e}`));
+    if (before) await p.evaluateOnNewDocument(before);
+    await p.goto(`file://${root}/${fileOf(name)}`, { waitUntil: "networkidle0", timeout: 30000 });
+    return p;
+  };
+  const say = (value: unknown) => JSON.stringify(value);
+
+  /* ------------------------------------------------------ DatePicker */
+  const dp = await open("datepicker");
+  // A month the script draws is made of clones of the template's cell.
+  const drawn = await dp.evaluate(() => {
+    const picker = document.getElementById("cat-dp-1")!;
+    const blank = picker.querySelector<HTMLTemplateElement>("template[data-datepicker-day]")?.content
+      .querySelector("[data-day]");
+    blank?.setAttribute("data-probe", "");
+    picker.querySelector<HTMLElement>('[data-nav="next"]')!.click();
+    const cells = [...picker.querySelectorAll<HTMLButtonElement>(".datepicker__days > [data-day]")];
+    return {
+      template: !!blank,
+      cells: cells.length,
+      cloned: cells.filter((c) => c.hasAttribute("data-probe") && c.type === "button" && c.matches(".datepicker__day"))
+        .length,
+      heading: picker.querySelector(".datepicker__month")!.textContent,
+      first: picker.querySelector('[data-day="2026-10-01"]')?.getAttribute("aria-label"),
+      outside: picker.querySelectorAll(".datepicker__day--outside").length,
+    };
+  });
+  check(
+    drawn.template && drawn.cells === 35 && drawn.cloned === 35 && drawn.heading === "October 2026" &&
+      drawn.first === "1 October 2026" && drawn.outside === 4,
+    `forms: DatePicker must draw a month from the template's day cell (${say(drawn)})`,
+  );
+  // The names, the word order and the placeholder are the root's labels.
+  const worded = await dp.evaluate(() => {
+    const picker = document.getElementById("cat-dp-1")!;
+    const list = (prefix: string) => Array.from({ length: 12 }, (_, i) => `${prefix}${i + 1}`).join("|");
+    picker.setAttribute("data-datepicker-fixed-names", "");
+    picker.setAttribute("data-label-months", list("M"));
+    picker.setAttribute("data-label-months-short", list("m"));
+    picker.setAttribute("data-label-day", "{month}/{day}/{year}");
+    picker.setAttribute("data-label-date", "{year} {month} {day}");
+    picker.setAttribute("data-label-heading", "{year}: {month}");
+    picker.setAttribute("data-label-placeholder", "Choisir");
+    picker.querySelector<HTMLElement>('[data-nav="next"]')!.click();
+    const heading = picker.querySelector(".datepicker__month")!.textContent;
+    const day = picker.querySelector<HTMLElement>('[data-day="2026-11-05"]')!;
+    const name = day.getAttribute("aria-label");
+    day.click();
+    const trigger = picker.querySelector<HTMLElement>("[data-datepicker-trigger]")!;
+    const text = () => picker.querySelector("[data-datepicker-label]")!.textContent;
+    const picked = { text: text(), name: trigger.getAttribute("aria-label") };
+    picker.dispatchEvent(new CustomEvent("datepicker:refresh", { bubbles: true, detail: { value: "" } }));
+    return { heading, name, picked, cleared: { text: text(), name: trigger.getAttribute("aria-label") } };
+  });
+  check(
+    worded.heading === "2026: M11" && worded.name === "M11/5/2026" && worded.picked.text === "2026 m11 5" &&
+      worded.picked.name === null && worded.cleared.text === "Choisir" && worded.cleared.name === "Choisir",
+    `forms: DatePicker must word what it writes from its data-label-* (${say(worded)})`,
+  );
+  const ranged = await dp.evaluate(() => {
+    const picker = document.getElementById("cat-dp-2")!;
+    picker.setAttribute("data-label-end", "Fin");
+    picker.querySelector<HTMLElement>('[data-day="2026-09-10"]')!.click();
+    return picker.querySelector("[data-datepicker-label]")!.textContent;
+  });
+  check(ranged === "10 Sep 2026 – Fin", `forms: a range's trigger must use data-label-end (${ranged})`);
+  // Week mode: the row is a clone too, its number cell first.
+  const weekly = await dp.evaluate(() => {
+    const picker = document.getElementById("cat-dp-week")!;
+    picker.querySelector<HTMLTemplateElement>("template[data-datepicker-week]")?.content.querySelector("[data-week]")
+      ?.setAttribute("data-probe", "");
+    picker.querySelector<HTMLElement>('[data-nav="next"]')!.click();
+    const rows = [...picker.querySelectorAll<HTMLElement>(".datepicker__days > [data-week]")];
+    return {
+      rows: rows.length,
+      cloned: rows.filter((r) => r.hasAttribute("data-probe")).length,
+      shape: rows.every((r) =>
+        r.firstElementChild?.matches(".datepicker__weeknumber[aria-hidden]") &&
+        r.querySelectorAll("button[data-day]").length === 7 && /^\d+$/.test(r.firstElementChild.textContent ?? "")
+      ),
+      name: picker.querySelector('[data-day="2027-01-01"]')?.getAttribute("aria-label"),
+    };
+  });
+  check(
+    weekly.rows === 5 && weekly.cloned === 5 && weekly.shape && weekly.name === "1 January 2027, Week 53, 2026",
+    `forms: week mode must draw its rows from the template's row (${say(weekly)})`,
+  );
+  await dp.close();
+
+  // A page in another language: the untouched names follow it (Intl), on
+  // load and from then on; names that were set stay. An English page keeps
+  // the template's names whatever Intl would say ("Sep", not en-GB's "Sept").
+  const asFrench = () => {
+    new MutationObserver((_, observer) => {
+      if (!document.documentElement) return;
+      document.documentElement.lang = "fr";
+      observer.disconnect();
+    }).observe(document, { childList: true });
+  };
+  const fr = await open("datepicker", asFrench);
+  const french = await fr.evaluate(() => {
+    const format = (options: Intl.DateTimeFormatOptions, at: number) =>
+      new Intl.DateTimeFormat("fr", { timeZone: "UTC", ...options }).format(at);
+    const picker = document.getElementById("cat-dp-1")!;
+    const read = () => ({
+      heading: picker.querySelector(".datepicker__month")!.textContent,
+      trigger: picker.querySelector("[data-datepicker-label]")!.textContent,
+      day: picker.querySelector('[data-day="2026-09-14"]')?.getAttribute("aria-label"),
+      weekdays: [...picker.querySelectorAll(".datepicker__weekday")].map((el) => el.textContent).join(""),
+    });
+    const loaded = read();
+    // Names set by the template are kept whatever the language.
+    picker.setAttribute("data-datepicker-fixed-names", "");
+    picker.querySelector<HTMLElement>('[data-nav="next"]')!.click();
+    const fixed = picker.querySelector(".datepicker__month")!.textContent;
+    return {
+      lang: document.documentElement.lang,
+      loaded,
+      fixed,
+      expected: {
+        heading: format({ month: "long", year: "numeric" }, Date.UTC(2026, 8, 15)),
+        trigger: format({ day: "numeric", month: "short", year: "numeric" }, Date.UTC(2026, 8, 14)),
+        day: format({ day: "numeric", month: "long", year: "numeric" }, Date.UTC(2026, 8, 14)),
+        weekdays: Array.from({ length: 7 }, (_, i) => format({ weekday: "narrow" }, Date.UTC(2001, 0, 1 + i))).join(""),
+      },
+    };
+  });
+  check(
+    french.lang === "fr" && french.expected.heading !== "September 2026" &&
+      say(french.loaded) === say(french.expected) && french.fixed === "October 2026",
+    `forms: DatePicker names must follow the page's language until they are set (${say(french)})`,
+  );
+  await fr.close();
+  const gb = await open("datepicker", () => {
+    new MutationObserver((_, observer) => {
+      if (!document.documentElement) return;
+      document.documentElement.lang = "en-GB";
+      observer.disconnect();
+    }).observe(document, { childList: true });
+  });
+  const british = await gb.evaluate(() => {
+    const picker = document.getElementById("cat-dp-1")!;
+    const before = picker.querySelector("[data-datepicker-label]")!.textContent;
+    picker.querySelector<HTMLElement>('[data-day="2026-09-20"]')!.click();
+    return {
+      lang: document.documentElement.lang,
+      before,
+      after: picker.querySelector("[data-datepicker-label]")!.textContent,
+      heading: picker.querySelector(".datepicker__month")!.textContent,
+    };
+  });
+  check(
+    british.lang === "en-GB" && british.before === "14 Sep 2026" && british.after === "20 Sep 2026" &&
+      british.heading === "September 2026",
+    `forms: an English page keeps the template's month names (${say(british)})`,
+  );
+  await gb.close();
+
+  /* ------------------------------------------------ Combobox, TagInput */
+  const cb = await open("combobox");
+  const token = await cb.evaluate(async () => {
+    const field = document.getElementById("cat-cb-3")!.closest<HTMLElement>("[data-combobox]")!;
+    const input = field.querySelector<HTMLInputElement>("[role=combobox]")!;
+    const blank = field.querySelector<HTMLTemplateElement>("template[data-combobox-token]")?.content
+      .querySelector(".combobox__token");
+    blank?.setAttribute("data-probe", "");
+    const before = field.querySelectorAll(".combobox__field .combobox__token").length;
+    const rendered = field.querySelector(".combobox__field .combobox__token");
+    field.setAttribute("data-label-remove", "Retirer {label}");
+    input.focus();
+    await new Promise((r) => setTimeout(r, 300));
+    const option = [...field.querySelectorAll<HTMLElement>('[role="option"]')].find((o) =>
+      o.getAttribute("aria-selected") === "false" && !o.hidden && o.getAttribute("aria-disabled") !== "true"
+    )!;
+    const label = option.querySelector(".combobox__option-label")!.textContent!.trim();
+    const value = option.getAttribute("data-value");
+    option.click();
+    const tokens = [...field.querySelectorAll<HTMLElement>(".combobox__field .combobox__token")];
+    const made = tokens[tokens.length - 1];
+    const shape = (el: Element | null | undefined) =>
+      el ? [...el.children].map((c) => `${c.tagName}.${c.className}:${c.getAttribute("type") ?? ""}`).join(" ") : "";
+    return {
+      template: !!blank,
+      added: tokens.length - before,
+      cloned: made.hasAttribute("data-probe"),
+      text: made.textContent!.trim() === label,
+      remove: made.querySelector("button")?.getAttribute("aria-label") === `Retirer ${label}`,
+      icon: !!made.querySelector("button > svg"),
+      posts: made.querySelector<HTMLInputElement>("input[type=hidden]")?.value === value &&
+        made.querySelector<HTMLInputElement>("input[type=hidden]")?.name === "three",
+      twin: made.querySelectorAll("input").length,
+      same: shape(made) === shape(rendered),
+    };
+  });
+  check(
+    token.template && token.added === 1 && token.cloned && token.text && token.remove && token.icon && token.posts &&
+      token.twin === 1 && token.same,
+    `forms: a picked token must be a clone of the template's, worded by data-label-remove (${say(token)})`,
+  );
+  // The hint bar's count is worded by the count's own labels.
+  const counted = await cb.evaluate(async () => {
+    const field = document.getElementById("cat-cb-1")!.closest<HTMLElement>("[data-combobox]")!;
+    const input = field.querySelector<HTMLInputElement>("[role=combobox]")!;
+    const count = field.querySelector<HTMLElement>(".combobox__count")!;
+    const first = field.querySelector('[role="option"] .combobox__option-label')!.textContent!.trim();
+    count.setAttribute("data-label-match-one", "{n} résultat");
+    count.setAttribute("data-label-match-other", "{n} résultats");
+    const type = async (text: string) => {
+      input.focus();
+      input.value = text;
+      input.dispatchEvent(new Event("input", { bubbles: true }));
+      await new Promise((r) => setTimeout(r, 400));
+      return count.textContent;
+    };
+    return { none: await type("zzzz"), one: await type(first) };
+  });
+  check(
+    counted.none === "0 résultats" && counted.one === "1 résultat",
+    `forms: the combobox count must use data-label-match-one / -other (${say(counted)})`,
+  );
+  const tag = await cb.evaluate(async () => {
+    const field = document.getElementById("cat-tags")!.closest<HTMLElement>("[data-combobox]")!;
+    const input = field.querySelector<HTMLInputElement>("[data-combobox-entry]")!;
+    const blank = field.querySelector<HTMLTemplateElement>("template[data-combobox-token]")?.content
+      .querySelector(".combobox__token");
+    blank?.setAttribute("data-probe", "");
+    const before = field.querySelectorAll(".combobox__field .combobox__token").length;
+    input.focus();
+    input.value = "labelled";
+    input.dispatchEvent(new Event("input", { bubbles: true }));
+    input.dispatchEvent(new KeyboardEvent("keydown", { key: "Enter", bubbles: true, cancelable: true }));
+    await new Promise((r) => setTimeout(r, 200));
+    const tokens = [...field.querySelectorAll<HTMLElement>(".combobox__field .combobox__token")];
+    const made = tokens[tokens.length - 1];
+    return {
+      template: !!blank,
+      added: tokens.length - before,
+      cloned: !!made?.hasAttribute("data-probe"),
+      text: made?.textContent?.trim(),
+      remove: made?.querySelector("button")?.getAttribute("aria-label"),
+      inputs: made?.querySelectorAll("input").length,
+      value: made?.querySelector<HTMLInputElement>("input[type=hidden]")?.value,
+    };
+  });
+  check(
+    tag.template && tag.added === 1 && tag.cloned && tag.text === "labelled" && tag.remove === "Remove labelled" &&
+      tag.inputs === 1 && tag.value === "labelled",
+    `forms: a typed tag must be a clone of the template's token (${say(tag)})`,
+  );
+  await cb.close();
+
+  /* ----------------------------------------------------------- Input */
+  const field = await open("input");
+  const counter = await field.evaluate(() => {
+    const control = document.getElementById("cat-cnt-1") as HTMLInputElement;
+    const live = document.querySelector<HTMLElement>('[data-counter-for="cat-cnt-1"]')!;
+    const type = (text: string) => {
+      control.value = text;
+      control.dispatchEvent(new Event("input", { bubbles: true }));
+      return live.textContent;
+    };
+    const plain = type("abc");
+    live.setAttribute("data-label-counter", "{n} sur {max}");
+    return { plain, worded: type("abcd") };
+  });
+  check(
+    counter.plain === "3 / 40" && counter.worded === "4 sur 40",
+    `forms: the counter must be worded by data-label-counter (${say(counter)})`,
+  );
+  await field.close();
+}
+
+/**
+ * DataTable's opt-in features (2026-12-02): expandable detail rows, the
+ * Columns menu and the filter row — each alone, together with selection,
+ * the bulk bar and row actions, at 375px, and with scripting off.
+ */
+async function tableFeatures(group: string): Promise<void> {
+  if (group !== "data") return;
+  type Options = { width?: number; js?: boolean; before?: () => void; reduced?: boolean };
+  type Probe = { submits: { form: string; fields: [string, string][] }[]; events: { type: string; detail: unknown }[] };
+  // Each tab gets a context of its own: the Columns menu keeps its choice
+  // in localStorage, and file:// pages otherwise share one.
+  const open = async (o: Options = {}) => {
+    const p = await isolatedPage(browser);
+    await p.emulateMediaFeatures([
+      { name: "prefers-color-scheme", value: "light" },
+      { name: "prefers-reduced-motion", value: o.reduced ? "reduce" : "no-preference" },
+    ]);
+    await p.setViewport({ width: o.width ?? 1280, height: 900 });
+    if (o.js === false) await p.setJavaScriptEnabled(false);
+    else {
+      p.on("pageerror", (e) => fail(`data-table (features): pageerror: ${e}`));
+      p.on("console", (m) => m.type() === "error" && !isNetworkNoise(m) && fail(`data-table (features): ${m.text()}`));
+    }
+    // What the page did: submits (never sent — the pages are static) and
+    // the component's own events.
+    await p.evaluateOnNewDocument(() => {
+      const probe: Probe = { submits: [], events: [] };
+      (window as unknown as { probe: Probe }).probe = probe;
+      // window, bubbling: after every script on document had its say.
+      addEventListener("submit", (event) => {
+        const form = event.target as HTMLFormElement;
+        if (event.defaultPrevented) return;
+        event.preventDefault();
+        const fields = [...new FormData(form, (event as SubmitEvent).submitter)].map(([k, v]) => [k, String(v)]);
+        probe.submits.push({ form: form.id, fields: fields as [string, string][] });
+        // busy.js veiled the region the swap would replace; no reply is coming.
+        document.querySelectorAll("[data-busy]").forEach((el) => {
+          el.removeAttribute("data-busy");
+          el.removeAttribute("aria-busy");
+        });
+      });
+      // The page as the server sent it, before any script's init ran.
+      document.addEventListener("readystatechange", () => {
+        if (document.readyState === "interactive") {
+          (window as unknown as { original: string }).original = document.documentElement.outerHTML;
+        }
+      });
+      for (const type of ["data-table:expand", "data-table:columns"]) {
+        addEventListener(type, (event) => probe.events.push({ type, detail: (event as CustomEvent).detail }));
+      }
+    });
+    if (o.before) await p.evaluateOnNewDocument(o.before);
+    await p.goto(`file://${root}/${fileOf("data-table")}`, { waitUntil: "networkidle0", timeout: 30000 });
+    return p;
+  };
+  const probeOf = (p: Page) => p.evaluate(() => (window as unknown as { probe: Probe }).probe);
+  const centre = (p: Page, selector: string) =>
+    p.$eval(selector, (el) => el.scrollIntoView({ block: "center", behavior: "instant" }));
+  const domClick = (p: Page, selector: string) => p.$eval(selector, (el) => (el as HTMLElement).click());
+  /** What a table shows: its visible rows, which details are open, and how its cells line up. */
+  const shape = (p: Page, id: string) =>
+    p.$eval(`#${id}`, (table) => {
+      const shown = (el: Element | null) => !!el && el.getClientRects().length > 0;
+      const grid = table.querySelector<HTMLTableElement>(".data-table__table")!;
+      const head = [...grid.tHead!.rows[0].cells];
+      const rows = [...grid.tBodies[0].rows];
+      return {
+        rows: rows.filter((r) => r.matches(".data-table__row") && shown(r)).map((r) => r.getAttribute("data-row-key")),
+        details: rows.filter((r) => r.matches(".data-table__detail") && shown(r)).map((r) =>
+          r.getAttribute("data-detail-for")
+        ),
+        columns: head.filter(shown).map((th) => th.getAttribute("data-col") ?? th.className),
+        // Every cell that spans the table spans exactly the columns that show.
+        spans: rows.filter((r) => r.cells.length === 1 && shown(r)).map((r) => r.cells[0].colSpan),
+        width: head.filter(shown).length,
+        // A body row's visible cells start where the header's do.
+        aligned: rows.filter((r) => r.matches(".data-table__row") && shown(r)).every((r) => {
+          const cells = [...r.cells].filter(shown);
+          const heads = head.filter(shown);
+          return cells.length === heads.length &&
+            cells.every((c, i) =>
+              Math.abs(c.getBoundingClientRect().left - heads[i].getBoundingClientRect().left) < 1.5
+            );
+        }),
+        overflow: document.documentElement.scrollWidth - innerWidth,
+        empty: shown(table.querySelector("[data-filter-empty]")),
+      };
+    });
+  const toggleOf = (id: string, key: string) => `#${id} [data-row-key="${key}"] [data-row-expand]`;
+
+  /* ------------------------------------------------------- detail rows */
+  {
+    const p = await open();
+    await centre(p, "#cat-dt-detail");
+    const first = await p.$eval("#cat-dt-detail", (table) => {
+      const toggle = (key: string) => table.querySelector<HTMLElement>(`[data-row-key="${key}"] [data-row-expand]`);
+      const a1 = toggle("a1")!;
+      const controlled = document.getElementById(a1.getAttribute("aria-controls")!) as HTMLTableRowElement | null;
+      return {
+        name: a1.getAttribute("aria-label"),
+        expanded: [toggle("a1"), toggle("a2")].map((t) => t!.getAttribute("aria-expanded")).join(),
+        controls: controlled?.matches("tr.data-table__detail[data-detail-for=a1]") ?? false,
+        size: Math.min(a1.getBoundingClientRect().width, a1.getBoundingClientRect().height),
+        noDetail: !toggle("a3") && !!table.querySelector('[data-row-key="a3"] > td.data-table__expand') &&
+          !table.querySelector('[data-detail-for="a3"]'),
+        // The detail is not a row of data: no row class, no key, no checkbox.
+        plain: !controlled?.matches(".data-table__row, [data-row-key]") && controlled?.cells.length === 1,
+      };
+    });
+    check(
+      first.name === "Details for Northwind" && first.expanded === "false,true" && first.controls && first.size >= 24 &&
+        first.noDetail && first.plain,
+      `data: the detail toggle (${JSON.stringify(first)})`,
+    );
+    const state = await shape(p, "cat-dt-detail");
+    check(
+      state.details.join() === "a2" && state.spans.every((s) => s === state.width),
+      `data: only the row rendered open shows its detail, spanning the table (${JSON.stringify(state)})`,
+    );
+
+    // Open: the detail shows, animated; the chevron turns; the event fires.
+    await p.click(toggleOf("cat-dt-detail", "a1"));
+    const opening = await p.$eval("#cat-dt-detail-detail-a1 .data-table__detail-wrap", (wrap) => ({
+      animation: getComputedStyle(wrap).animationName,
+      clip: getComputedStyle(wrap.firstElementChild!).overflowY,
+    }));
+    await pause(400);
+    const opened = await p.$eval("#cat-dt-detail", (table) => {
+      const toggle = table.querySelector<HTMLElement>('[data-row-key="a1"] [data-row-expand]')!;
+      const detail = document.getElementById("cat-dt-detail-detail-a1")!;
+      const wrap = detail.querySelector(".data-table__detail-wrap")!;
+      return {
+        expanded: toggle.getAttribute("aria-expanded"),
+        turn: getComputedStyle(toggle.querySelector("svg")!).rotate,
+        height: detail.getBoundingClientRect().height,
+        text: detail.textContent!.includes("Northwind"),
+        settled: getComputedStyle(wrap).animationName,
+        clip: getComputedStyle(wrap.firstElementChild!).overflowY,
+        under: Math.abs(
+          detail.getBoundingClientRect().top - toggle.closest("tr")!.getBoundingClientRect().bottom,
+        ),
+      };
+    });
+    check(
+      opening.animation === "data-table-detail-in" && opening.clip === "hidden",
+      `data: a detail does not animate open (${JSON.stringify(opening)})`,
+    );
+    check(
+      opened.expanded === "true" && opened.turn === "90deg" && opened.height > 40 && opened.text &&
+        opened.settled === "none" && opened.clip === "visible" && opened.under < 1,
+      `data: a detail does not open under its row (${JSON.stringify(opened)})`,
+    );
+    const seen = await probeOf(p);
+    check(
+      JSON.stringify(seen.events) ===
+        JSON.stringify([{ type: "data-table:expand", detail: { key: "a1", expanded: true } }]),
+      `data: data-table:expand on open (${JSON.stringify(seen.events)})`,
+    );
+
+    // Close with focus inside the detail: it goes to the toggle, never to <body>.
+    await p.focus("#cat-dt-detail-detail-a1 a");
+    await domClick(p, toggleOf("cat-dt-detail", "a1"));
+    const closing = await p.$eval(
+      "#cat-dt-detail-detail-a1 .data-table__detail-wrap",
+      (wrap) => getComputedStyle(wrap).animationName,
+    );
+    await pause(400);
+    const closed = await p.evaluate(() => ({
+      shown: document.getElementById("cat-dt-detail-detail-a1")!.getClientRects().length,
+      focus: document.activeElement?.matches('[data-row-key="a1"] [data-row-expand]') ?? false,
+      expanded: document.activeElement?.getAttribute("aria-expanded"),
+    }));
+    check(
+      closing === "data-table-detail-out" && closed.shown === 0 && closed.focus && closed.expanded === "false",
+      `data: closing a detail (${JSON.stringify({ closing, closed })})`,
+    );
+
+    // The keyboard: the toggle is a button.
+    await p.keyboard.press("Enter");
+    await pause(400);
+    const byEnter = (await shape(p, "cat-dt-detail")).details.join();
+    await p.keyboard.press("Space");
+    await pause(400);
+    const bySpace = (await shape(p, "cat-dt-detail")).details.join();
+    check(
+      byEnter === "a1,a2" && bySpace === "a2",
+      `data: Enter / Space on the detail toggle (${byEnter} | ${bySpace})`,
+    );
+    await closeIsolated(p);
+
+    // Reduced motion: no animation, and nothing waits for one.
+    const calm = await open({ reduced: true });
+    await centre(calm, "#cat-dt-detail");
+    await calm.click(toggleOf("cat-dt-detail", "a1"));
+    const still = await calm.$eval(
+      "#cat-dt-detail-detail-a1 .data-table__detail-wrap",
+      (wrap) => getComputedStyle(wrap).animationName,
+    );
+    await domClick(calm, toggleOf("cat-dt-detail", "a1"));
+    const gone = await calm.$eval("#cat-dt-detail-detail-a1", (el) => el.getClientRects().length);
+    check(still === "none" && gone === 0, `data: detail rows under reduced motion (${still}, ${gone})`);
+    await closeIsolated(calm);
+  }
+
+  /* --------------- details with selection, the bulk bar and row actions */
+  {
+    const p = await open();
+    await centre(p, "#cat-dt-detail-all");
+    const ground = (selector: string) => p.$eval(selector, (el) => getComputedStyle(el).backgroundColor);
+    const plainCell = (key: string) => `#cat-dt-detail-all [data-row-key="${key}"] > td:nth-child(4)`;
+    const detailCell = (key: string) => `#cat-dt-detail-all-detail-${key} > td`;
+    await p.click(toggleOf("cat-dt-detail-all", "a1"));
+    await pause(400);
+    const before = {
+      selectedRow: await ground(plainCell("a2")),
+      selectedDetail: await ground(detailCell("a2")),
+      otherDetail: await ground(detailCell("a1")),
+    };
+    check(
+      before.selectedDetail === before.selectedRow && before.otherDetail !== before.selectedRow,
+      `data: a selected row's detail does not take the selected ground (${JSON.stringify(before)})`,
+    );
+    await p.click('#cat-dt-detail-all [data-select-row][value="a1"]');
+    // Off the row: a hovered row paints its own ground.
+    await p.mouse.move(2, 2);
+    await pause(150);
+    const ticked = await p.$eval("#cat-dt-detail-all", (table) => ({
+      count: table.querySelector("[data-bulk-count]")!.textContent,
+      bar: table.querySelector("[data-bulk-bar]")!.getClientRects().length > 0,
+      boxes: table.querySelectorAll("[data-select-row]").length,
+      inDetails: table.querySelectorAll(".data-table__detail [data-select-row]").length,
+    }));
+    check(
+      ticked.count === "2 rows selected" && ticked.bar && ticked.boxes === 4 && ticked.inDetails === 0 &&
+        (await ground(detailCell("a1"))) === (await ground(plainCell("a1"))),
+      `data: selecting a row with an open detail (${JSON.stringify(ticked)})`,
+    );
+    await p.click("#cat-dt-detail-all [data-select-all]");
+    await pause(150);
+    const all = await p.$eval(
+      "#cat-dt-detail-all",
+      (table) => [...table.querySelectorAll<HTMLInputElement>("[data-select-row]")].filter((b) => b.checked).length,
+    );
+    check(all === 4, `data: select-all with detail rows ticked ${all} of 4 rows`);
+
+    // The bulk form posts the selection and nothing a detail or a row action holds.
+    await domClick(p, '#cat-dt-detail-all [data-bulk-bar] button[type="submit"]');
+    const bulk = (await probeOf(p)).submits.at(-1);
+    check(
+      bulk?.form === "cat-dt-detail-all-bulk" &&
+        bulk.fields.map(([k, v]) => `${k}=${v}`).sort().join("&") ===
+          "op=archive&selected=a1&selected=a2&selected=a3&selected=a4",
+      `data: the bulk form with detail rows posts ${JSON.stringify(bulk)}`,
+    );
+    await domClick(p, "#cat-dt-detail-all [data-bulk-clear]");
+
+    // A row's action strip is the row's height, not row + detail, and
+    // starts after the sticky cells (selection, toggle, pinned name).
+    await domClick(p, '[data-row-actions="#cat-dt-detail-all-row-a1-strip"]');
+    await pause(400);
+    const strip = await p.evaluate(() => {
+      const el = document.getElementById("cat-dt-detail-all-row-a1-strip")!;
+      const row = el.closest("tr")!;
+      const stuck = Math.max(
+        ...[...row.querySelectorAll("td.data-table__select, td.data-table__expand, td.data-table__cell--pinned")]
+          .map((td) => td.getBoundingClientRect().right),
+      );
+      const r = el.getBoundingClientRect();
+      return {
+        shown: !el.hidden,
+        height: Math.abs(r.height - row.cells[0].getBoundingClientRect().height),
+        clear: r.left - stuck,
+        detail: document.getElementById("cat-dt-detail-all-detail-a1")!.getClientRects().length > 0,
+      };
+    });
+    check(
+      strip.shown && strip.height < 1.5 && strip.clear > -1 && strip.detail,
+      `data: a row action strip beside an open detail (${JSON.stringify(strip)})`,
+    );
+    await p.keyboard.press("Escape");
+    await pause(400);
+
+    // Names for the view transition: one per row and one per detail, none twice.
+    const names = await p.$$eval(
+      "#cat-dt-detail-all tbody tr",
+      (rows) => rows.map((r) => (r as HTMLElement).style.viewTransitionName).filter(Boolean),
+    );
+    check(
+      names.length === 8 && new Set(names).size === 8,
+      `data: view-transition names of rows and details must all differ (${names})`,
+    );
+
+    // A sort swap re-renders the table (here: the server's markup again,
+    // rows reversed). What was open stays open, what was ticked stays ticked.
+    await p.click('#cat-dt-detail-all [data-select-row][value="a3"]');
+    await p.evaluate(() => {
+      const w = window as unknown as { original: string };
+      const table = document.getElementById("cat-dt-detail-all")!;
+      const next = new DOMParser().parseFromString(w.original, "text/html").getElementById("cat-dt-detail-all")!;
+      const body = next.querySelector("tbody")!;
+      const pairs = [...body.querySelectorAll("tr.data-table__row")].map((row) => [row, row.nextElementSibling!]);
+      body.replaceChildren(...pairs.reverse().flat());
+      table.replaceWith(next);
+      next.dispatchEvent(new CustomEvent("rapid:swapped", { bubbles: true, detail: { method: "GET" } }));
+    });
+    await pause(300);
+    const swapped = await p.$eval("#cat-dt-detail-all", (table) => ({
+      order: [...table.querySelectorAll("tr[data-row-key]")].map((r) => r.getAttribute("data-row-key")).join(),
+      open: [...table.querySelectorAll(".data-table__detail")].filter((r) => r.getClientRects().length).map((r) =>
+        r.getAttribute("data-detail-for")
+      ).sort().join(),
+      expanded: [...table.querySelectorAll('[data-row-expand][aria-expanded="true"]')].length,
+      checked: [...table.querySelectorAll<HTMLInputElement>("[data-select-row]")].filter((b) => b.checked).map((b) =>
+        b.value
+      ).join(),
+      names: new Set(
+        [...table.querySelectorAll<HTMLElement>("tbody tr")].map((r) => r.style.viewTransitionName).filter(Boolean),
+      ).size,
+    }));
+    check(
+      // The server's own tick (a2) stays; the remembered one (a3) is put back.
+      swapped.order === "a4,a2,a3,a1" && swapped.open === "a1,a2" && swapped.expanded === 2 &&
+        swapped.checked === "a2,a3" && swapped.names === 8,
+      `data: open details and names after a sort swap (${JSON.stringify(swapped)})`,
+    );
+    check(
+      (await p.evaluate(() => document.querySelectorAll("form form").length)) === 0,
+      "data: a form sits inside another form on the data-table page",
+    );
+    await closeIsolated(p);
+  }
+
+  /* -------------------------------- a wide table: sticky cells + detail */
+  {
+    const p = await open();
+    await centre(p, "#cat-dt-detail-wide");
+    await p.$eval("#cat-dt-detail-wide .data-table__scroll", (box) => {
+      box.scrollLeft = 320;
+    });
+    await pause(200);
+    const wide = await p.$eval("#cat-dt-detail-wide", (table) => {
+      const box = table.querySelector(".data-table__scroll")!;
+      const row = table.querySelector('[data-row-key="a1"]')!;
+      const edge = (selector: string) => row.querySelector(selector)!.getBoundingClientRect();
+      const wrap = table.querySelector("#cat-dt-detail-wide-detail-a1 .data-table__detail-wrap")!
+        .getBoundingClientRect();
+      const view = box.getBoundingClientRect();
+      return {
+        scrolled: box.scrollLeft,
+        select: Math.abs(edge("td.data-table__select").left - view.left),
+        toggle: Math.abs(edge("td.data-table__expand").left - edge("td.data-table__select").right),
+        pinned: Math.abs(edge("td.data-table__cell--pinned").left - edge("td.data-table__expand").right),
+        end: Math.abs(edge("td:last-child").right - view.right),
+        detailStart: Math.abs(wrap.left - view.left),
+        detailFits: wrap.width <= box.clientWidth + 1,
+        cell: table.querySelector<HTMLTableCellElement>("#cat-dt-detail-wide-detail-a1 > td")!.getBoundingClientRect()
+          .width > box.clientWidth + 100,
+      };
+    });
+    check(
+      wide.scrolled > 0 && wide.select < 2 && wide.toggle < 2 && wide.pinned < 2 && wide.end < 2,
+      `data: the selection, toggle, pinned and pinEnd cells do not stay put (${JSON.stringify(wide)})`,
+    );
+    check(
+      wide.cell && wide.detailStart < 2 && wide.detailFits,
+      `data: a wide table's detail scrolls out of view (${JSON.stringify(wide)})`,
+    );
+
+    // Right to left: the same cells stick to the right edge, the detail
+    // with them, and the chevron is mirrored (shut it points left, open down).
+    await centre(p, "#cat-dt-detail-rtl");
+    await p.$eval("#cat-dt-detail-rtl .data-table__scroll", (box) => {
+      box.scrollLeft = -260;
+    });
+    await pause(200);
+    const rtl = await p.$eval("#cat-dt-detail-rtl", (table) => {
+      const box = table.querySelector(".data-table__scroll")!;
+      const view = box.getBoundingClientRect();
+      const row = table.querySelector('[data-row-key="a2"]')!;
+      const edge = (selector: string) => row.querySelector(selector)!.getBoundingClientRect();
+      const chevron = (key: string) =>
+        getComputedStyle(table.querySelector(`[data-row-key="${key}"] [data-row-expand] svg`)!);
+      const wrap = table.querySelector("#cat-dt-detail-rtl-detail-a1 .data-table__detail-wrap")!
+        .getBoundingClientRect();
+      return {
+        scrolled: box.scrollLeft,
+        select: Math.abs(edge("td.data-table__select").right - view.right),
+        toggle: Math.abs(edge("td.data-table__expand").right - edge("td.data-table__select").left),
+        pinned: Math.abs(edge("td.data-table__cell--pinned").right - edge("td.data-table__expand").left),
+        shut: `${chevron("a2").scale} ${chevron("a2").rotate}`,
+        open: `${chevron("a1").scale} ${chevron("a1").rotate}`,
+        detail: Math.abs(wrap.right - view.right) < 2 && wrap.width <= box.clientWidth + 1,
+      };
+    });
+    check(
+      rtl.scrolled < 0 && rtl.select < 2 && rtl.toggle < 2 && rtl.pinned < 2 && rtl.shut === "-1 1 none" &&
+        rtl.open === "-1 1 -90deg" && rtl.detail,
+      `data: detail rows in a right-to-left table (${JSON.stringify(rtl)})`,
+    );
+    await closeIsolated(p);
+  }
+
+  /* ------------------------------------------------------ lazy details */
+  {
+    // No runtime on this page: the first open shows the link.
+    const p = await open();
+    await centre(p, "#cat-dt-lazy");
+    await p.click(toggleOf("cat-dt-lazy", "a1"));
+    await pause(400);
+    const inert = await p.$eval("#cat-dt-lazy-detail-a1", (detail) => {
+      const link = detail.querySelector<HTMLAnchorElement>(".data-table__detail-link")!;
+      return {
+        link: link.getClientRects().length > 0 && link.getAttribute("href"),
+        text: link.textContent,
+        skeleton: detail.querySelector(".data-table__detail-skeleton")!.getClientRects().length,
+        slot: detail.querySelector("[data-detail-load]")!.getAttribute("data-action"),
+      };
+    });
+    check(
+      inert.link === "?account=a1" && inert.text === "Open the account's details" && inert.skeleton === 0 &&
+        inert.slot === "?account=a1",
+      `data: a lazy detail without the runtime shows no link (${JSON.stringify(inert)})`,
+    );
+    await closeIsolated(p);
+
+    // With a runtime: fetched once, on first open, as an outer swap of the
+    // placeholder; a request that fails leaves the link. The placeholder is
+    // never marked `data-load` by the script: the runtime loads every
+    // [data-load] a swap brings in, and would fetch it a second time.
+    const q = await open({
+      before: () => {
+        const calls: { url: string; swap: unknown; marked: boolean; slot: boolean }[] = [];
+        const w = window as unknown as { rapid: unknown; calls: typeof calls };
+        w.calls = calls;
+        w.rapid = {
+          swap: (url: string, target: Element, opts: { swap?: string }) => {
+            calls.push({
+              url,
+              swap: opts?.swap,
+              marked: target.hasAttribute("data-load"),
+              slot: target.matches("[data-detail-load]"),
+            });
+            if (url.endsWith("a2")) {
+              target.dispatchEvent(
+                new CustomEvent("rapid:error", { bubbles: true, detail: { status: 500, body: "" } }),
+              );
+              return Promise.resolve(false);
+            }
+            const loaded = document.createElement("p");
+            loaded.setAttribute("data-loaded", url);
+            loaded.textContent = "Loaded";
+            target.replaceWith(loaded);
+            return Promise.resolve(true);
+          },
+        };
+      },
+    });
+    await centre(q, "#cat-dt-lazy");
+    const skeleton = await q.$eval("#cat-dt-lazy-detail-a1", (d) => !!d.querySelector(".skeleton"));
+    await q.click(toggleOf("cat-dt-lazy", "a1"));
+    await pause(400);
+    await q.click(toggleOf("cat-dt-lazy", "a1"));
+    await pause(400);
+    await q.click(toggleOf("cat-dt-lazy", "a1"));
+    await pause(400);
+    await q.click(toggleOf("cat-dt-lazy", "a2"));
+    await pause(400);
+    const lazy = await q.evaluate(() => ({
+      calls: (window as unknown as { calls: unknown[] }).calls,
+      loaded: document.querySelector("#cat-dt-lazy-detail-a1 [data-loaded]")?.getClientRects().length ?? 0,
+      failed: document.querySelector<HTMLElement>("#cat-dt-lazy-detail-a2 .data-table__detail-link")!.getClientRects()
+        .length,
+    }));
+    check(
+      skeleton && JSON.stringify(lazy.calls) === JSON.stringify([
+            { url: "?account=a1", swap: "outer", marked: false, slot: true },
+            { url: "?account=a2", swap: "outer", marked: false, slot: true },
+          ]) &&
+        lazy.loaded > 0 && lazy.failed > 0,
+      `data: a lazy detail through the runtime (${JSON.stringify(lazy)})`,
+    );
+    await closeIsolated(q);
+  }
+
+  /* --------------------------------------------------------- columns */
+  {
+    const p = await open();
+    await centre(p, "#cat-dt-cols");
+    const sheets = await p.evaluate(() => document.querySelectorAll("style").length);
+    const menu = () =>
+      p.$$eval(
+        "#cat-dt-cols [data-col-toggle]",
+        (boxes) =>
+          boxes.map((b) => `${b.getAttribute("data-col-toggle")}:${(b as HTMLInputElement).checked ? 1 : 0}`).join(),
+      );
+    let state = await shape(p, "cat-dt-cols");
+    check(
+      (await menu()) === "plan:1,owner:0,seats:1" &&
+        state.columns.join() === "data-table__select,data-table__expand,name,status,plan,seats" && state.aligned &&
+        state.spans.length === 2 && state.spans.every((s) => s === 6),
+      `data: columns as the server rendered them (${await menu()} ${JSON.stringify(state)})`,
+    );
+
+    // Tick Owner: its cells show in every row, and whatever spans the table grows.
+    await p.click("#cat-dt-cols-columns [data-toggle]");
+    await pause(300);
+    await p.click('#cat-dt-cols [data-col-toggle="owner"]');
+    const panelOpen = await p.$eval("#cat-dt-cols-columns-panel", (el) => el.getClientRects().length > 0);
+    await p.click(toggleOf("cat-dt-cols", "a1"));
+    await pause(400);
+    state = await shape(p, "cat-dt-cols");
+    check(
+      state.columns.join() === "data-table__select,data-table__expand,name,status,plan,owner,seats" && state.aligned &&
+        state.spans.length === 3 && state.spans.every((s) => s === 7) && state.overflow <= 0,
+      `data: showing a column (${JSON.stringify(state)})`,
+    );
+    check(panelOpen, "data: the Columns menu shuts when a box is ticked");
+
+    // Untick Plan: gone from the header, the body and the stored choice.
+    await p.click("#cat-dt-cols-columns [data-toggle]");
+    await pause(300);
+    await p.click('#cat-dt-cols [data-col-toggle="plan"]');
+    state = await shape(p, "cat-dt-cols");
+    const stored = await p.evaluate(() => localStorage.getItem("ui-data-table-columns:cat-dt-cols"));
+    let seen = await probeOf(p);
+    check(
+      state.columns.join() === "data-table__select,data-table__expand,name,status,owner,seats" && state.aligned &&
+        state.spans.every((s) => s === 6) && stored === '{"plan":false,"owner":true,"seats":true}',
+      `data: hiding a column (${JSON.stringify(state)} ${stored})`,
+    );
+    check(
+      JSON.stringify(seen.events.filter((e) => e.type === "data-table:columns").at(-1)?.detail) ===
+        '{"hidden":["plan"],"visible":["owner","seats"]}',
+      `data: data-table:columns (${JSON.stringify(seen.events)})`,
+    );
+    // Hidden with the attribute on each cell: no stylesheet is generated (CSP).
+    const how = await p.$eval("#cat-dt-cols", (table) => ({
+      attribute: [...table.querySelectorAll('[data-col="plan"]')].every((c) => (c as HTMLElement).hidden),
+      cells: table.querySelectorAll('[data-col="plan"]').length,
+      sheets: document.querySelectorAll("style").length,
+      inline: table.querySelectorAll("[data-col][style]").length,
+    }));
+    check(
+      how.attribute && how.cells === 5 && how.sheets === sheets && how.inline === 0,
+      `data: how a column is hidden (${JSON.stringify(how)})`,
+    );
+
+    // The search box and the selection work on what is left.
+    await p.type("#cat-dt-cols [data-table-search]", "lab");
+    state = await shape(p, "cat-dt-cols");
+    check(state.rows.join() === "a4", `data: search with a column hidden (${JSON.stringify(state.rows)})`);
+    await p.$eval("#cat-dt-cols [data-table-search]", (el) => {
+      (el as HTMLInputElement).value = "";
+      el.dispatchEvent(new Event("input", { bubbles: true }));
+    });
+
+    // After a swap the server's markup is back; the choice is applied again.
+    await p.evaluate(() => {
+      const w = window as unknown as { original: string };
+      const next = new DOMParser().parseFromString(w.original, "text/html").getElementById("cat-dt-cols")!;
+      document.getElementById("cat-dt-cols")!.replaceWith(next);
+      next.dispatchEvent(new CustomEvent("rapid:swapped", { bubbles: true, detail: { method: "GET" } }));
+    });
+    await pause(300);
+    state = await shape(p, "cat-dt-cols");
+    check(
+      (await menu()) === "plan:0,owner:1,seats:1" &&
+        state.columns.join() === "data-table__select,data-table__expand,name,status,owner,seats" &&
+        state.spans.every((s) => s === 6) && state.details.join() === "a1",
+      `data: the column choice after a swap (${await menu()} ${JSON.stringify(state)})`,
+    );
+
+    // And on the next visit.
+    await p.reload({ waitUntil: "networkidle0" });
+    state = await shape(p, "cat-dt-cols");
+    check(
+      (await menu()) === "plan:0,owner:1,seats:1" &&
+        state.columns.join() === "data-table__select,data-table__expand,name,status,owner,seats",
+      `data: the column choice on reload (${await menu()} ${JSON.stringify(state.columns)})`,
+    );
+
+    // The form never submits while the script runs (every tick has applied).
+    await p.$eval("#cat-dt-cols-columns-form", (form) => (form as HTMLFormElement).requestSubmit());
+    seen = await probeOf(p);
+    check(seen.submits.length === 0, `data: the Columns form submits with the script on (${JSON.stringify(seen)})`);
+
+    // Many columns: a search box in the menu; the first column and the one pinEnd pins are not offered.
+    await centre(p, "#cat-dt-cols-many");
+    await p.click("#cat-dt-cols-many-columns [data-toggle]");
+    await pause(300);
+    await p.keyboard.type("ren");
+    await pause(150);
+    const many = await p.$eval("#cat-dt-cols-many", (table) => {
+      const boxes = [...table.querySelectorAll<HTMLInputElement>("[data-col-toggle]")];
+      return {
+        offered: boxes.map((b) => b.getAttribute("data-col-toggle")).join(),
+        found: boxes.filter((b) => b.getClientRects().length > 0).map((b) => b.getAttribute("data-col-toggle")).join(),
+        search: document.activeElement?.matches("[data-dropdown-search]") ?? false,
+      };
+    });
+    check(
+      many.offered === "region,plan,owner,renewal,billing,usage,seats,invoices,tickets" && many.found === "renewal" &&
+        many.search,
+      `data: a long Columns menu (${JSON.stringify(many)})`,
+    );
+    await p.click('#cat-dt-cols-many [data-col-toggle="renewal"]');
+    await pause(200);
+    const pinned = await p.$eval("#cat-dt-cols-many", (table) => {
+      const box = table.querySelector(".data-table__scroll")!;
+      box.scrollLeft = 200;
+      const last = table.querySelector("thead th:last-child")!;
+      return {
+        scrolled: box.scrollLeft > 0,
+        last: last.getAttribute("data-col"),
+        stuck: Math.abs(last.getBoundingClientRect().right - box.getBoundingClientRect().right),
+        hidden: table.querySelector('th[data-col="renewal"]')!.getClientRects().length,
+      };
+    });
+    check(
+      pinned.scrolled && pinned.last === "notes" && pinned.stuck < 2 && pinned.hidden === 0,
+      `data: pinEnd with a column hidden (${JSON.stringify(pinned)})`,
+    );
+    await closeIsolated(p);
+  }
+
+  /* ----------------------------------------------- filters, client side */
+  {
+    const p = await open();
+    const type = async (selector: string, text: string) => {
+      await p.$eval(selector, (el) => {
+        (el as HTMLInputElement).value = "";
+        el.dispatchEvent(new Event("input", { bubbles: true }));
+      });
+      if (text) await p.type(selector, text);
+    };
+    /** Picks a filter select's option the way a person does: open the list, click the option. */
+    const pick = async (id: string, value: string) => {
+      await p.click(`#${id}`);
+      await pause(300);
+      await p.click(`#${id}-listbox [role="option"][data-value="${value}"]`);
+      await pause(300);
+    };
+    // One type each.
+    await centre(p, "#cat-dt-filter-text");
+    await type("#cat-dt-filter-text-filter-name", "LAB");
+    const text = (await shape(p, "cat-dt-filter-text")).rows.join();
+    await centre(p, "#cat-dt-filter-select");
+    const sticky = await p.$eval("#cat-dt-filter-select", (table) => {
+      const cell = table.querySelector(".data-table__filters > td")!;
+      const style = getComputedStyle(cell);
+      return { position: style.position, top: style.top, head: table.querySelector("thead th")!.clientHeight };
+    });
+    await pick("cat-dt-filter-select-filter-status", "Active");
+    const active = (await shape(p, "cat-dt-filter-select")).rows.join();
+    await pick("cat-dt-filter-select-filter-status", "Trial");
+    const trial = (await shape(p, "cat-dt-filter-select")).rows.join();
+    await pick("cat-dt-filter-select-filter-status", "");
+    const any = (await shape(p, "cat-dt-filter-select")).rows.join();
+    check(text === "a4", `data: a text column filter matches anywhere, any case (${text})`);
+    check(
+      active === "a1,a3" && trial === "a4" && any === "a1,a2,a3,a4",
+      `data: a select column filter matches whole words ("Active" must not keep "Inactive") (${active} | ${trial} | ${any})`,
+    );
+    check(
+      sticky.position === "sticky" && parseFloat(sticky.top) > 0 && Math.abs(parseFloat(sticky.top) - 34) < 1,
+      `data: the filter row is not sticky under the header (${JSON.stringify(sticky)})`,
+    );
+
+    // Everything at once: two text filters, two selects, the toolbar's
+    // search box, selection and details.
+    await centre(p, "#cat-dt-all");
+    await p.click(toggleOf("cat-dt-all", "a2"));
+    await p.click(toggleOf("cat-dt-all", "a4"));
+    await pause(400);
+    await type("#cat-dt-all-filter-name", "north");
+    let state = await shape(p, "cat-dt-all");
+    check(
+      state.rows.join() === "a1,a4" && state.details.join() === "a4" && !state.empty,
+      `data: a column filter hides a row and its open detail (${JSON.stringify(state)})`,
+    );
+    await pick("cat-dt-all-filter-plan", "Team");
+    await type("#cat-dt-all-filter-owner", "lovelace");
+    state = await shape(p, "cat-dt-all");
+    check(state.rows.join() === "a4", `data: column filters combine with AND (${JSON.stringify(state.rows)})`);
+    await type("#cat-dt-all-filter-owner", "");
+    await type("#cat-dt-all [data-table-search]:not([data-filter-col])", "24");
+    state = await shape(p, "cat-dt-all");
+    check(state.rows.join() === "a1", `data: column filters AND the search box (${JSON.stringify(state.rows)})`);
+    await type("#cat-dt-all [data-table-search]:not([data-filter-col])", "");
+
+    // A column filter looks at its own column: "Grace" owns a row, but is in no name.
+    await type("#cat-dt-all-filter-name", "grace");
+    state = await shape(p, "cat-dt-all");
+    check(
+      state.rows.length === 0 && state.details.length === 0 && state.empty,
+      `data: a column filter matched another column, or the empty note is missing (${JSON.stringify(state)})`,
+    );
+    await type("#cat-dt-all-filter-name", "");
+    await pick("cat-dt-all-filter-plan", "");
+    state = await shape(p, "cat-dt-all");
+    check(
+      state.rows.length === 4 && state.details.join() === "a2,a4" && !state.empty,
+      `data: clearing the filters brings rows and their open details back (${JSON.stringify(state)})`,
+    );
+    // A detail is never an item: words only a detail holds match no row,
+    // and a detail is never counted as a match.
+    await type("#cat-dt-all [data-table-search]:not([data-filter-col])", "owned by");
+    state = await shape(p, "cat-dt-all");
+    check(
+      state.rows.length === 0 && state.details.length === 0 && state.empty,
+      `data: a detail row is matched or counted by the filter (${JSON.stringify(state)})`,
+    );
+    await type("#cat-dt-all [data-table-search]:not([data-filter-col])", "");
+
+    // The clear button of a text filter, selection while filtered, and a
+    // hidden column taking its filter with it.
+    await type("#cat-dt-all-filter-name", "fab");
+    await p.click('#cat-dt-all [data-select-row][value="a3"]');
+    const bar = await p.$eval("#cat-dt-all [data-bulk-count]", (el) => el.getClientRects().length && el.textContent);
+    await domClick(p, "#cat-dt-all [data-bulk-clear]");
+    await p.click("#cat-dt-all .data-table__filter [data-input-clear-button]");
+    state = await shape(p, "cat-dt-all");
+    check(
+      bar === "1 row selected" && state.rows.length === 4,
+      `data: selecting a filtered row, then the filter's clear button (${bar} ${JSON.stringify(state.rows)})`,
+    );
+    await p.click("#cat-dt-all-columns [data-toggle]");
+    await pause(300);
+    await p.click('#cat-dt-all [data-col-toggle="owner"]');
+    const ownerFilter = await p.$eval("#cat-dt-all-filter-owner", (el) => el.getClientRects().length);
+    state = await shape(p, "cat-dt-all");
+    check(
+      ownerFilter === 0 && state.aligned && !state.columns.includes("owner"),
+      `data: a hidden column keeps its filter cell (${ownerFilter} ${JSON.stringify(state.columns)})`,
+    );
+    const names = await p.$$eval("#cat-dt-all [data-col-filter]", (els) =>
+      els.map((el) => {
+        const named = el.matches("select") ? document.getElementById(el.id.replace(/-native$/, ""))! : el;
+        return named.getAttribute("aria-label");
+      }).join());
+    check(
+      names === "Filter Name,Filter Status,Filter Plan,Filter by owner",
+      `data: filter controls are not named (${names})`,
+    );
+
+    // The orders table, as a static page has it: filtered here, every
+    // detail rendered with it. "Shipped" must not keep "Unshipped".
+    await centre(p, "#orders");
+    await pick("orders-filter-status", "Shipped");
+    const shipped = (await shape(p, "orders")).rows.join();
+    await type("#orders-filter-customer", "north");
+    await p.click(toggleOf("orders", "SO-1045"));
+    await pause(400);
+    const orders = await shape(p, "orders");
+    const detail = await p.$eval("#orders-detail-SO-1045", (el) => el.textContent!.includes("Northwind Foods"));
+    check(
+      shipped === "SO-1041,SO-1045,SO-1047" && orders.rows.join() === "SO-1041,SO-1045" &&
+        orders.details.join() === "SO-1045" && detail,
+      `data: the orders table on a static page (${shipped} ${JSON.stringify(orders)})`,
+    );
+    await closeIsolated(p);
+  }
+
+  /* --------------------------- filters, server side (the forms' wiring) */
+  {
+    const p = await open();
+    await centre(p, "#cat-dt-server");
+    const wiring = await p.$eval("#cat-dt-server", (table) => {
+      const form = (selector: string) => table.querySelector<HTMLInputElement>(selector)?.form?.id;
+      const filters = document.getElementById("cat-dt-server-filters")!;
+      return {
+        text: form("#cat-dt-server-filter-name"),
+        select: form("#cat-dt-server-filter-status-native"),
+        box: form("[data-select-row]"),
+        swap: ["data-action", "data-method", "data-target", "data-swap"].map((a) => filters.getAttribute(a)).join(),
+        push: filters.hasAttribute("data-push"),
+        apply: table.querySelector(".data-table__filter-apply")!.getClientRects().length,
+        columnsApply: table.querySelector(".data-table__columns-apply")!.getClientRects().length,
+        // The request's column choice: Owner was not in it.
+        columns: [...table.querySelectorAll("thead th[data-col]")].filter((th) => th.getClientRects().length).map((
+          th,
+        ) => th.getAttribute("data-col")).join(),
+        stored: localStorage.getItem("ui-data-table-columns:cat-dt-server"),
+        nested: document.querySelectorAll("form form").length,
+      };
+    });
+    check(
+      wiring.text === "cat-dt-server-filters" && wiring.select === "cat-dt-server-filters" &&
+        wiring.box === "cat-dt-server-bulk" && wiring.swap === "?filtered,get,#cat-dt-server,outer" && wiring.push &&
+        wiring.nested === 0,
+      `data: the filter form's wiring (${JSON.stringify(wiring)})`,
+    );
+    check(
+      wiring.apply === 0 && wiring.columnsApply === 0,
+      `data: an Apply button shows while the script runs (${JSON.stringify(wiring)})`,
+    );
+    check(
+      wiring.columns === "name,status,plan" && wiring.stored === '{"status":true,"plan":true,"owner":false}',
+      `data: a column choice from the request (${JSON.stringify(wiring)})`,
+    );
+
+    // Enter in a text filter submits the filter form: its fields, the
+    // hidden state, and nothing of the bulk form.
+    const sent = (fields: [string, string][]) => fields.map(([k, v]) => `${k}=${v}`).join("&");
+    await p.focus("#cat-dt-server-filter-name");
+    await p.keyboard.press("Enter");
+    let seen = await probeOf(p);
+    check(
+      seen.submits.length === 1 && seen.submits[0].form === "cat-dt-server-filters" &&
+        sent(seen.submits[0].fields) === "sort=name&dir=asc&cols=&cols=status&cols=plan&q=north&status=&plan=",
+      `data: Enter in a text filter (${JSON.stringify(seen.submits)})`,
+    );
+    // A pick in a select submits it too.
+    await p.click("#cat-dt-server-filter-status");
+    await pause(300);
+    await p.click('#cat-dt-server-filter-status-listbox [role="option"][data-value="Trial"]');
+    await pause(300);
+    seen = await probeOf(p);
+    check(
+      seen.submits.length === 2 && seen.submits[1].form === "cat-dt-server-filters" &&
+        sent(seen.submits[1].fields).endsWith("q=north&status=Trial&plan="),
+      `data: a pick in a select filter (${JSON.stringify(seen.submits)})`,
+    );
+    // The bulk form and a row action keep to themselves.
+    await p.click('#cat-dt-server [data-select-row][value="a1"]');
+    await domClick(p, '#cat-dt-server [data-bulk-bar] button[type="submit"]');
+    await domClick(p, '[data-row-actions="#cat-dt-server-row-a4-strip"]');
+    await pause(400);
+    await domClick(p, '#cat-dt-server-row-a4-strip form[action="?lock"] button');
+    seen = await probeOf(p);
+    check(
+      seen.submits.length === 4 && seen.submits[2].form === "cat-dt-server-bulk" &&
+        sent(seen.submits[2].fields) === "op=archive&selected=a1" &&
+        sent(seen.submits[3].fields) === "_csrf=demo-token&id=a4",
+      `data: the bulk form and a row action beside the filter form (${JSON.stringify(seen.submits.slice(2))})`,
+    );
+    await closeIsolated(p);
+  }
+
+  /* --------------------------------------------------- scripting off */
+  {
+    const p = await open({ js: false });
+    const plain = await p.evaluate(() => {
+      const shown = (el: Element | null) => !!el && el.getClientRects().length > 0;
+      const all = (selector: string) => [...document.querySelectorAll(selector)];
+      const columns = document.getElementById("cat-dt-server-columns")!;
+      const status = document.getElementById("cat-dt-server-filter-status-native") as HTMLSelectElement;
+      return {
+        // Every detail shows; there is nothing to toggle.
+        details: all("#cat-dt-detail .data-table__detail").filter(shown).length,
+        toggles: all("#cat-dt-detail [data-row-expand]").filter(shown).length,
+        // A lazy detail is its link.
+        links: all("#cat-dt-lazy .data-table__detail-link").filter(shown).map((a) => a.getAttribute("href")).join(),
+        skeletons: all("#cat-dt-lazy .data-table__detail-skeleton").filter(shown).length,
+        // The filter form's button, and a native select to choose with.
+        apply: shown(document.querySelector("#cat-dt-server .data-table__filter-apply")),
+        select: shown(status) && status.form?.id,
+        // Filters that only a script can run are not shown; the server's are.
+        clientFilters: shown(document.querySelector("#cat-dt-filter-text .data-table__filters")),
+        serverFilters: shown(document.querySelector("#cat-dt-server .data-table__filters")),
+        // The Columns menu is its form, in flow, with its button.
+        trigger: shown(columns.querySelector(".dropdown__trigger")),
+        panel: getComputedStyle(columns.querySelector(".dropdown__panel")!).position,
+        boxes: all("#cat-dt-server [data-col-toggle]").filter(shown).length,
+        columnsApply: shown(columns.querySelector(".data-table__columns-apply")),
+        overflow: document.documentElement.scrollWidth - innerWidth,
+      };
+    });
+    check(
+      plain.details === 3 && plain.toggles === 0,
+      `data: without the script a detail is hidden, or a dead toggle shows (${JSON.stringify(plain)})`,
+    );
+    check(
+      plain.links === "?account=a1,?account=a2,?account=a3" && plain.skeletons === 0,
+      `data: without the script a lazy detail has no link (${JSON.stringify(plain)})`,
+    );
+    check(
+      plain.apply && plain.select === "cat-dt-server-filters" && !plain.trigger && plain.panel === "static" &&
+        plain.boxes === 3 && plain.columnsApply && plain.overflow <= 0,
+      `data: the filter and Columns forms without the script (${JSON.stringify(plain)})`,
+    );
+    check(
+      !plain.clientFilters && plain.serverFilters,
+      `data: without the script, client-side filters are dead controls (${JSON.stringify(plain)})`,
+    );
+    // Apply: a GET with the filters and the kept state, nothing of the bulk form.
+    await p.select("#cat-dt-server-filter-status-native", "Active");
+    await Promise.all([
+      p.waitForNavigation({ waitUntil: "load" }),
+      p.click("#cat-dt-server .data-table__filter-apply"),
+    ]);
+    const filtered = new URL(p.url()).searchParams;
+    check(
+      filtered.get("q") === "north" && filtered.get("status") === "Active" && filtered.get("sort") === "name" &&
+        filtered.getAll("cols").join() === ",status,plan" && !filtered.has("selected") && !filtered.has("op") &&
+        !filtered.has("_csrf"),
+      `data: the filter form's GET without the script (${filtered})`,
+    );
+    // The Columns form: one entry per ticked box, plus the empty one.
+    await p.click('#cat-dt-server [data-col-toggle="plan"]');
+    await Promise.all([
+      p.waitForNavigation({ waitUntil: "load" }),
+      p.click("#cat-dt-server .data-table__columns-apply"),
+    ]);
+    const chosen = new URL(p.url()).searchParams;
+    check(
+      chosen.getAll("cols").join() === ",status" && chosen.get("sort") === "name" && !chosen.has("q"),
+      `data: the Columns form's GET without the script (${chosen})`,
+    );
+    await closeIsolated(p);
+  }
+
+  /* ------------------------------------------------------------ 375px */
+  {
+    const p = await open({ width: 375 });
+    // Cards: the toggle at the card's top end, the detail hanging under its card.
+    await centre(p, "#cat-dt-detail-cards");
+    const gap = await p.$eval("#cat-dt-detail-cards", (table) => {
+      const rows = [...table.querySelectorAll(".data-table__row")];
+      return rows[2].getBoundingClientRect().top - rows[1].getBoundingClientRect().bottom;
+    });
+    await p.click(toggleOf("cat-dt-detail-cards", "a2"));
+    await pause(400);
+    const card = await p.$eval("#cat-dt-detail-cards", (table) => {
+      const row = table.querySelector<HTMLElement>('[data-row-key="a2"]')!;
+      const detail = document.getElementById("cat-dt-detail-cards-detail-a2")!.querySelector("td")!;
+      const toggle = row.querySelector("[data-row-expand]")!.getBoundingClientRect();
+      const title = row.querySelector("td.data-table__expand + td")!;
+      const kebab = row.querySelector("[data-row-actions]")!.getBoundingClientRect();
+      const r = row.getBoundingClientRect();
+      const d = detail.getBoundingClientRect();
+      return {
+        joined: Math.abs(d.top - r.bottom) < 1.5 && Math.abs(d.left - r.left) < 1.5 &&
+          Math.abs(d.right - r.right) < 1.5,
+        square: getComputedStyle(row).borderEndEndRadius,
+        round: getComputedStyle(detail).borderEndEndRadius,
+        height: d.height,
+        // One line: checkbox, title, toggle, kebab.
+        line: Math.abs((toggle.top + toggle.bottom) / 2 - (kebab.top + kebab.bottom) / 2),
+        order: title.getBoundingClientRect().left < toggle.left && toggle.right <= kebab.left + 1,
+        title: title.textContent!.trim() + "/" + getComputedStyle(title).fontWeight,
+        overflow: document.documentElement.scrollWidth - innerWidth,
+      };
+    });
+    check(
+      Math.abs(gap - 12) < 1.5,
+      `data: cards with (shut) details between them lose their gap (${gap}px)`,
+    );
+    check(
+      card.joined && card.square === "0px" && card.round !== "0px" && card.height > 40 && card.line < 6 &&
+        card.order && card.title === "Contoso/600" && card.overflow <= 0,
+      `data: a detail under its card at 375 (${JSON.stringify(card)})`,
+    );
+
+    // Cards with filters: the header is hidden from sight, the filters are not;
+    // the value a filter was rendered with is applied on load.
+    await centre(p, "#cat-dt-filter-cards");
+    const cards = await p.$eval("#cat-dt-filter-cards", (table) => {
+      const name = document.getElementById("cat-dt-filter-cards-filter-name")!.getBoundingClientRect();
+      const status = document.getElementById("cat-dt-filter-cards-filter-status")!.getBoundingClientRect();
+      // The heading row is clipped to a pixel (still there for assistive technology).
+      const heading = table.querySelector("thead tr")!.getBoundingClientRect();
+      return {
+        name: name.width > 100 && name.right <= innerWidth,
+        status: status.width > 100 && status.right <= innerWidth,
+        heading: heading.width <= 1 && heading.height <= 1,
+        rows: [...table.querySelectorAll(".data-table__row")].filter((r) => r.getClientRects().length).map((r) =>
+          r.getAttribute("data-row-key")
+        ).join(),
+        overflow: document.documentElement.scrollWidth - innerWidth,
+      };
+    });
+    check(
+      cards.name && cards.status && cards.heading && cards.rows === "a1,a3" && cards.overflow <= 0,
+      `data: filters above the cards at 375 (${JSON.stringify(cards)})`,
+    );
+    await p.type("#cat-dt-filter-cards-filter-name", "fab");
+    const narrowed = (await shape(p, "cat-dt-filter-cards")).rows.join();
+    check(narrowed === "a3", `data: a card filter at 375 (${narrowed})`);
+
+    // The scrolling table, everything on: a detail stays in view, the
+    // Columns menu opens inside the viewport, the page does not scroll sideways.
+    await centre(p, "#cat-dt-all");
+    await p.click(toggleOf("cat-dt-all", "a1"));
+    await pause(400);
+    await p.click("#cat-dt-all-columns [data-toggle]");
+    await pause(400);
+    const phone = await p.$eval("#cat-dt-all", (table) => {
+      const box = table.querySelector(".data-table__scroll")!;
+      const wrap = table.querySelector("#cat-dt-all-detail-a1 .data-table__detail-wrap")!.getBoundingClientRect();
+      const panel = document.getElementById("cat-dt-all-columns-panel")!.getBoundingClientRect();
+      const toggle = table.querySelector("[data-row-expand]")!.getBoundingClientRect();
+      return {
+        scrolls: box.scrollWidth > box.clientWidth,
+        detail: wrap.width <= box.clientWidth + 1 && wrap.left >= box.getBoundingClientRect().left - 1,
+        panel: panel.width > 0 && panel.left >= 0 && panel.right <= innerWidth,
+        target: Math.min(toggle.width, toggle.height),
+        overflow: document.documentElement.scrollWidth - innerWidth,
+      };
+    });
+    check(
+      phone.scrolls && phone.detail && phone.panel && phone.target >= 24 && phone.overflow <= 0,
+      `data: details, filters and the Columns menu at 375 (${JSON.stringify(phone)})`,
+    );
+    await closeIsolated(p);
+
+    // Scripting off at 375: every card's detail shows, as a block under it.
+    const q = await open({ width: 375, js: false });
+    const off = await q.$eval("#cat-dt-detail-cards", (table) => ({
+      details: [...table.querySelectorAll(".data-table__detail")].filter((r) => r.getClientRects().length).length,
+      display: getComputedStyle(table.querySelector(".data-table__detail")!).display,
+      // Inside its table (the page itself is wider than a phone without its script).
+      overflow: Math.max(...[...table.querySelectorAll(".data-table__detail > td")].map((td) =>
+        td.getBoundingClientRect().right
+      )) -
+        table.getBoundingClientRect().right,
+    }));
+    check(
+      off.details === 3 && off.display === "block" && off.overflow <= 1,
+      `data: card details without the script at 375 (${JSON.stringify(off)})`,
+    );
+    await closeIsolated(q);
   }
 }
 
@@ -3708,7 +9507,3203 @@ async function consoleGaps(page: Page, group: string): Promise<void> {
   }
 }
 
+/**
+ * The forms batch: Repeater, FileInput, ChoiceCard and Choice's hint /
+ * error / indeterminate / select-all. Each on its own page, with script
+ * and without, at 1280 and 375, and inside `Form({ validate })`.
+ */
+async function formsBatch(group: string): Promise<void> {
+  if (group !== "forms") return;
+  const open = async (name: string, width = 1280, js = true) => {
+    const p = await browser.newPage();
+    await p.setJavaScriptEnabled(js);
+    await p.emulateMediaFeatures([{ name: "prefers-color-scheme", value: "light" }]);
+    await p.setViewport({ width, height: 900 });
+    p.on("pageerror", (e) => fail(`${fileOf(name)} (forms batch): pageerror: ${e}`));
+    p.on("console", (m) => {
+      if (m.type() === "error" && !isNetworkNoise(m)) fail(`${fileOf(name)} (forms batch): console: ${m.text()}`);
+    });
+    await p.goto(`file://${root}/${fileOf(name)}`, { waitUntil: "networkidle0", timeout: 30000 });
+    return p;
+  };
+  const show = (p: Page, selector: string) =>
+    p.$eval(selector, (el) => el.scrollIntoView({ block: "center", behavior: "instant" }));
+  const overflow = (p: Page) => p.evaluate(() => document.documentElement.scrollWidth - innerWidth);
+  const json = JSON.stringify;
+  // A step that cannot run (a row that never appeared, a button that never
+  // showed) is reported like any failed check, and the other sections go on.
+  const section = async (name: string, run: () => Promise<void>) => {
+    try {
+      await run();
+    } catch (error) {
+      fail(`${name}: the forms batch could not finish: ${error instanceof Error ? error.message : error}`);
+    }
+  };
+
+  /* ---------------------------------------------- the handler's helpers */
+  {
+    // What a no-script post looks like to a handler, and what it renders next.
+    const body = {
+      "lines-count": "3",
+      "lines-0-desc": "Design",
+      "lines-0-qty": "2",
+      "lines-2-desc": "Print",
+      "lines-op": "remove:1",
+      "lines-9-desc": "past the count",
+      "lines-x-desc": "not a row",
+      lines: ["a", "b"],
+      "phones-0": "111",
+      "phones-4": "222",
+    };
+    const rows = rowsFrom(body, "lines");
+    check(
+      json(rows) === json([{ desc: "Design", qty: "2" }, {}, { desc: "Print" }]),
+      `repeater: rowsFrom does not read flat indexed names (${json(rows)})`,
+    );
+    check(
+      json(rowsFrom(body, "phones")) === json([{ value: "111" }, { value: "222" }]),
+      `repeater: rowsFrom without a count does not close the rows up (${json(rowsFrom(body, "phones"))})`,
+    );
+    check(
+      rowsFrom({ "lines-count": "999999999" }, "lines", { max: 5 }).length === 5,
+      "repeater: rowsFrom trusts a posted count past its max",
+    );
+    const op = rowOpFrom(body, "lines");
+    check(json(op) === json({ type: "remove", index: 1 }), `repeater: rowOpFrom (${json(op)})`);
+    check(rowOpFrom({ "lines-op": "drop:1" }, "lines") === undefined, "repeater: rowOpFrom accepts an unknown op");
+    const blank = {};
+    check(
+      json(applyRowOp(rows, op, { blank })) === json([{ desc: "Design", qty: "2" }, { desc: "Print" }]),
+      "repeater: applyRowOp remove",
+    );
+    check(applyRowOp(rows, { type: "add" }, { blank, max: 3 }).length === 3, "repeater: applyRowOp add ignores max");
+    check(
+      applyRowOp([blank], { type: "remove", index: 0 }, { blank, min: 1 }).length === 1,
+      "repeater: applyRowOp remove ignores min",
+    );
+    check(
+      json(applyRowOp(["a", "b", "c"], { type: "up", index: 2 }, { blank: "" })) === json(["a", "c", "b"]) &&
+        json(applyRowOp(["a", "b", "c"], { type: "down", index: 0 }, { blank: "" })) === json(["b", "a", "c"]) &&
+        json(applyRowOp(["a", "b"], { type: "up", index: 0 }, { blank: "" })) === json(["a", "b"]),
+      "repeater: applyRowOp up / down",
+    );
+  }
+
+  /* ------------------------------------------------------------ Repeater */
+  await section("repeater", async () => {
+    const p = await open("repeater");
+    await p.evaluate(() => {
+      // deno-lint-ignore no-explicit-any
+      const w = globalThis as any;
+      w.__rp = [];
+      document.addEventListener("repeater:change", (e) => {
+        const d = (e as CustomEvent).detail;
+        w.__rp.push(`${d.type}:${d.index}:${d.count}`);
+      });
+    });
+    const state = (id: string) =>
+      p.$eval(`#${id}`, (root) => {
+        const rows = [...root.querySelectorAll<HTMLElement>(":scope > [data-repeater-rows] > [data-repeater-row]")];
+        const add = root.querySelector<HTMLElement>("[data-repeater-add]")!;
+        const note = root.querySelector<HTMLElement>('[data-repeater-note="max"]');
+        const active = document.activeElement as HTMLElement | null;
+        return {
+          count: (root.querySelector("[data-repeater-count]") as HTMLInputElement).value,
+          indices: rows.map((r) => r.getAttribute("data-repeater-index")).join(","),
+          labels: rows.map((r) => r.getAttribute("aria-label")).join("|"),
+          names: rows.map((r) =>
+            [...r.querySelectorAll<HTMLInputElement>("input[name], select[name]")].map((f) => f.name).join("+")
+          ).join("|"),
+          values: rows.map((r) => r.querySelector<HTMLInputElement>("input:not([type=hidden])")?.value ?? "").join("|"),
+          // Every label still points at a field of its own row.
+          wired: rows.every((r) =>
+            [...r.querySelectorAll("label[for]")].every((l) =>
+              r.querySelector(`#${CSS.escape(l.getAttribute("for")!)}`)
+            )
+          ),
+          removeValues: rows.map((r) => r.querySelector<HTMLButtonElement>("[data-repeater-remove]")!.value).join(","),
+          removeLabels: rows.map((r) => r.querySelector("[data-repeater-remove]")!.getAttribute("aria-label")).join(
+            "|",
+          ),
+          removeOff: rows.map((r) => r.querySelector("[data-repeater-remove]")!.getAttribute("aria-disabled") ?? "")
+            .join(","),
+          numbers: rows.map((r) => r.querySelector("[data-repeater-number]")?.textContent ?? "").join(","),
+          addOff: add.getAttribute("aria-disabled"),
+          addWhy: add.getAttribute("aria-describedby"),
+          noteShown: note ? !note.hidden && note.getBoundingClientRect().height > 0 : false,
+          focus: active?.id || active?.getAttribute("aria-label") || active?.textContent?.trim() || "",
+          status: root.querySelector("[data-repeater-status]")!.textContent,
+          // deno-lint-ignore no-explicit-any
+          events: ((globalThis as any).__rp as string[]).join(" "),
+        };
+      });
+    const url = p.url();
+
+    // Add: a clone of the template row, numbered, focused; nothing is posted.
+    await show(p, "#cat-rp-lines");
+    await p.click("#cat-rp-lines [data-repeater-add]");
+    await pause();
+    let s = await state("cat-rp-lines");
+    check(
+      s.count === "3" && s.indices === "0,1,2" && s.labels === "Line 1|Line 2|Line 3" &&
+        s.names.endsWith("lines-2-desc+lines-2-qty+lines-2-price") && s.wired &&
+        s.removeValues === "remove:0,remove:1,remove:2" &&
+        s.focus === "lines-2-desc" && s.events === "add:2:3" && p.url() === url,
+      `repeater: Add does not clone, number and focus a row (${json(s)})`,
+    );
+    // max: the button stays focusable, says it is unavailable and why.
+    await p.click("#cat-rp-lines [data-repeater-add]");
+    await pause();
+    await p.click("#cat-rp-lines [data-repeater-add]");
+    await pause();
+    s = await state("cat-rp-lines");
+    const maxNote = await p.$eval("#cat-rp-lines-max", (el) => el.textContent!.trim());
+    check(
+      s.count === "4" && s.addOff === "true" && s.addWhy === "cat-rp-lines-max" && s.noteShown &&
+        maxNote === "An invoice holds 4 lines at most." &&
+        (await p.$eval(
+          "#cat-rp-lines [data-repeater-add]",
+          (el) => !(el as HTMLButtonElement).disabled && (el as HTMLButtonElement).tabIndex === 0,
+        )),
+      `repeater: Add at max is not aria-disabled with its reason (${json(s)}, ${maxNote})`,
+    );
+
+    // Remove: the row leaves, the rest close up, focus lands in the next row.
+    await p.type("#lines-2-desc", "Third");
+    await p.type("#lines-3-desc", "Fourth");
+    await p.click('#cat-rp-lines [data-repeater-row][data-repeater-index="1"] [data-repeater-remove]');
+    await pause(400);
+    s = await state("cat-rp-lines");
+    check(
+      s.count === "3" && s.indices === "0,1,2" && s.values === "Design sprint|Third|Fourth" &&
+        s.names ===
+          "lines-0-desc+lines-0-qty+lines-0-price|lines-1-desc+lines-1-qty+lines-1-price|lines-2-desc+lines-2-qty+lines-2-price" &&
+        s.wired && s.removeLabels === "Remove line 1|Remove line 2|Remove line 3" && s.focus === "lines-1-desc" &&
+        s.status === "Line 2 removed" && s.addOff === null && !s.noteShown && s.events.endsWith("remove:1:3"),
+      `repeater: Remove does not renumber, refocus and announce (${json(s)})`,
+    );
+    // The last row's Remove sends focus to Add.
+    await p.click('#cat-rp-lines [data-repeater-row][data-repeater-index="2"] [data-repeater-remove]');
+    await pause(400);
+    s = await state("cat-rp-lines");
+    check(s.count === "2" && s.focus === "Add line", `repeater: removing the last row does not focus Add (${json(s)})`);
+    // min: Remove turns unavailable, with the reason, and does nothing.
+    await p.click('#cat-rp-lines [data-repeater-row][data-repeater-index="1"] [data-repeater-remove]');
+    await pause(400);
+    const lastRemove = '#cat-rp-lines [data-repeater-row][data-repeater-index="0"] [data-repeater-remove]';
+    const minWhy = await p.$eval(lastRemove, (el) => {
+      const why = document.getElementById(el.getAttribute("aria-describedby") ?? "");
+      return `${el.getAttribute("aria-disabled")}|${why?.textContent?.trim()}`;
+    });
+    await p.click(lastRemove);
+    await pause(400);
+    s = await state("cat-rp-lines");
+    check(
+      s.count === "1" && s.removeOff === "true" && minWhy === "true|An invoice needs at least 1 line.",
+      `repeater: Remove at min is not held with its reason (${json(s)}, ${minWhy})`,
+    );
+
+    // Reorder: the rows swap, the indices follow the new order, the pressed button keeps focus.
+    await show(p, "#cat-rp-steps");
+    await p.focus('#cat-rp-steps [data-repeater-row][data-repeater-index="1"] [data-repeater-up]');
+    await p.keyboard.press("Enter");
+    await pause();
+    s = await state("cat-rp-steps");
+    const upOff = await p.$eval(
+      "#cat-rp-steps",
+      (root) =>
+        [...root.querySelectorAll("[data-repeater-up], [data-repeater-down]")].map((b) =>
+          b.getAttribute("aria-disabled") ?? "-"
+        ).join(","),
+    );
+    check(
+      s.values === "Review|Draft|Publish" && s.names === "steps-0|steps-1|steps-2" && s.numbers === "1,2,3" &&
+        s.wired &&
+        s.focus === "Move step 1 up" && upOff === "true,-,-,-,-,true" &&
+        s.status === "Step 2 moved to position 1" && s.events.endsWith("move:0:3"),
+      `repeater: move up does not swap, renumber and keep focus (${json(s)}, ${upOff})`,
+    );
+    await p.click('#cat-rp-steps [data-repeater-row][data-repeater-index="0"] [data-repeater-down]');
+    await pause();
+    s = await state("cat-rp-steps");
+    check(s.values === "Draft|Review|Publish", `repeater: move down does not swap back (${json(s)})`);
+
+    // A delegated component in a cloned row works: the Select's ids were rewritten with the row's.
+    await show(p, "#cat-rp-invites");
+    await p.click("#cat-rp-invites [data-repeater-add]");
+    await pause();
+    await p.click("#invites-0-role");
+    await pause();
+    await p.click('#invites-0-role-list [role="option"][data-value="admin"]');
+    await pause();
+    const picked = await p.evaluate(() => ({
+      native: (document.getElementById("invites-0-role-native") as HTMLSelectElement | null)?.value,
+      name: (document.getElementById("invites-0-role-native") as HTMLSelectElement | null)?.name,
+      shown: document.querySelector("#invites-0-role [data-select-text]")?.textContent?.trim(),
+      leftover: document.querySelector("#cat-rp-invites [data-repeater-rows]")!.innerHTML.includes("__i__"),
+    }));
+    check(
+      picked.native === "admin" && picked.name === "invites-0-role" && picked.shown === "Admin" && !picked.leftover,
+      `repeater: a Select in a cloned row does not work (${json(picked)})`,
+    );
+
+    // In a validated form: Add posts nothing and validates nothing; a row's fields are checked on submit.
+    await show(p, "#cat-rp-form");
+    await p.click("#cat-rp-items [data-repeater-add]");
+    await pause();
+    const quiet = await p.$$eval("#cat-rp-form .form-field__error", (els) => els.length);
+    // From the keyboard: the new row's field has focus, and its blur message
+    // would move the button between a pointer's press and release.
+    await p.focus('#cat-rp-form button[type="submit"]:not([name]):not([tabindex])');
+    await p.keyboard.press("Enter");
+    await pause();
+    const invalid = await p.evaluate(() => {
+      const field = (id: string) => {
+        const el = document.getElementById(id) as HTMLInputElement;
+        const error = document.getElementById(`${id}-error`);
+        return `${el.getAttribute("aria-invalid")}:${error?.textContent}:${el.getAttribute("aria-describedby")}`;
+      };
+      return { first: field("items-0-name"), second: field("items-1-name"), focus: document.activeElement?.id };
+    });
+    check(
+      quiet === 0 && p.url() === url && invalid.focus === "items-0-name" &&
+        invalid.first === "true:Name the item.:items-0-name-error" &&
+        invalid.second === "true:Name the item.:items-1-name-error",
+      `repeater: rows in a validated form are not checked like fields (${json({ quiet, ...invalid })})`,
+    );
+    // Removing a row carries the next row's state with it: value, error slot and wiring renumbered together.
+    await p.type("#items-1-name", "Tent");
+    await p.click('#cat-rp-items [data-repeater-row][data-repeater-index="0"] [data-repeater-remove]');
+    await pause(400);
+    const carried = await p.evaluate(() => {
+      const el = document.getElementById("items-0-name") as HTMLInputElement;
+      return {
+        value: el.value,
+        invalid: el.getAttribute("aria-invalid"),
+        rows: document.querySelectorAll("#cat-rp-items [data-repeater-rows] > [data-repeater-row]").length,
+        strays: document.querySelectorAll('#cat-rp-items [id^="items-1-"]').length,
+      };
+    });
+    check(
+      carried.value === "Tent" && carried.invalid === null && carried.rows === 1 && carried.strays === 0,
+      `repeater: a removal in a validated form leaves stale ids or state (${json(carried)})`,
+    );
+    // Enter in a row's field submits the form itself: not Add, not a row's Remove.
+    await p.focus("#items-0-name");
+    await Promise.all([p.waitForNavigation({ waitUntil: "load" }), p.keyboard.press("Enter")]);
+    const sent = new URL(p.url()).searchParams;
+    check(
+      sent.get("items-count") === "1" && sent.get("items-0-name") === "Tent" && !sent.has("items-op"),
+      `repeater: Enter in a row does not submit the form as a whole (${p.url()})`,
+    );
+    await p.close();
+
+    // Without script: the buttons are real submits that carry the op, past the browser's own validation.
+    const n = await open("repeater", 1280, false);
+    await show(n, "#cat-rp-form");
+    await Promise.all([n.waitForNavigation({ waitUntil: "load" }), n.click("#cat-rp-items [data-repeater-add]")]);
+    const posted = Object.fromEntries(new URL(n.url()).searchParams);
+    const next = applyRowOp(rowsFrom(posted, "items"), rowOpFrom(posted, "items"), { blank: {}, max: 5 });
+    check(
+      posted["items-op"] === "add" && posted["items-count"] === "1" && posted["items-0-qty"] === "1" &&
+        json(next) === json([{ name: "", qty: "1" }, {}]),
+      `repeater: without script Add does not post the rows and the op (${n.url()})`,
+    );
+    await show(n, "#cat-rp-steps");
+    const plain = await n.$eval("#cat-rp-steps", (root) => {
+      const buttons = [...root.querySelectorAll<HTMLButtonElement>("[data-repeater-rows] button")];
+      return {
+        submits: buttons.every((b) => b.type === "submit" && b.name === "steps-op" && b.formNoValidate),
+        values: buttons.slice(0, 3).map((b) => b.value).join(","),
+        rows: root.querySelectorAll("[data-repeater-rows] > [data-repeater-row]").length,
+        // The template row is inert: none of its fields are in the document.
+        templated: document.querySelectorAll('[name*="__i__"]').length,
+      };
+    });
+    check(
+      plain.submits && plain.values === "up:0,down:0,remove:0" && plain.rows === 3 && plain.templated === 0,
+      `repeater: the no-script markup is not plain submit buttons (${json(plain)})`,
+    );
+    // Enter without script: the hidden default button submits the form, no op.
+    await show(n, "#cat-rp-form");
+    await n.type("#items-0-name", "Stove");
+    await Promise.all([n.waitForNavigation({ waitUntil: "load" }), n.keyboard.press("Enter")]);
+    const entered = new URL(n.url()).searchParams;
+    check(
+      entered.get("items-0-name") === "Stove" && !entered.has("items-op"),
+      `repeater: without script Enter presses a row button (${n.url()})`,
+    );
+    await n.close();
+
+    // A phone: a row is a card with its buttons under the fields; nothing runs off the side.
+    const m = await open("repeater", 375);
+    await show(m, "#cat-rp-steps");
+    const card = await m.$eval("#cat-rp-steps [data-repeater-row]", (row) => {
+      const fields = row.querySelector("[data-repeater-fields]")!.getBoundingClientRect();
+      const actions = row.querySelector("[data-repeater-actions]")!.getBoundingClientRect();
+      const button = row.querySelector("[data-repeater-remove]")!.getBoundingClientRect();
+      return {
+        stacked: actions.top >= fields.bottom - 1,
+        framed: getComputedStyle(row).borderTopWidth !== "0px",
+        target: Math.min(button.width, button.height),
+      };
+    });
+    check(
+      card.stacked && card.framed && card.target >= 24 && (await overflow(m)) <= 0,
+      `repeater: the phone layout (${json(card)}, overflow ${await overflow(m)})`,
+    );
+    await m.close();
+  });
+
+  /* ----------------------------------------------------------- FileInput */
+  await section("file-input", async () => {
+    const dir = `${outDir}/files`;
+    await ensureDir(dir);
+    const png = Uint8Array.from(
+      atob("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNkYPhfDwAChwGA60e6kgAAAABJRU5ErkJggg=="),
+      (c) => c.charCodeAt(0),
+    );
+    await writeFile(`${dir}/photo.png`, png);
+    await writeTextFile(`${dir}/note.txt`, "a note\n");
+    await writeTextFile(`${dir}/second.txt`, "another\n");
+    await writeTextFile(`${dir}/form.pdf`, "%PDF-1.4 small\n");
+    await writeTextFile(`${dir}/big.pdf`, "%PDF-1.4\n" + "x".repeat(20 * 1024));
+    const pick = async (p: Page, id: string, ...names: string[]) => {
+      const input = await p.$(`#${id}`);
+      // deno-lint-ignore no-explicit-any
+      await (input as any).uploadFile(...names.map((name) => `${dir}/${name}`));
+      await pause(120);
+    };
+
+    const p = await open("file-input");
+    await p.evaluate(() => {
+      // deno-lint-ignore no-explicit-any
+      const w = globalThis as any;
+      w.__fi = [];
+      w.__revoked = [];
+      const revoke = URL.revokeObjectURL.bind(URL);
+      URL.revokeObjectURL = (url: string) => {
+        w.__revoked.push(url);
+        revoke(url);
+      };
+      document.addEventListener("file-input:change", (e) => {
+        const d = (e as CustomEvent).detail;
+        w.__fi.push(`${d.files.map((f: { name: string }) => f.name).join("+")}:${d.removed}`);
+      });
+    });
+    const face = (id: string) =>
+      p.$eval(`#${id}`, (el) => {
+        const input = el as HTMLInputElement;
+        const root = input.closest<HTMLElement>("[data-file-input]")!;
+        const shown = (sel: string) => {
+          const node = root.querySelector<HTMLElement>(sel);
+          return !!node && getComputedStyle(node).display !== "none" && node.getBoundingClientRect().width > 0;
+        };
+        const faceBox = root.querySelector(".file-input__face")!.getBoundingClientRect();
+        const box = input.getBoundingClientRect();
+        const img = root.querySelector<HTMLImageElement>("[data-file-preview] img");
+        return {
+          name: root.querySelector("[data-file-name]")?.textContent ?? "",
+          filled: root.hasAttribute("data-filled"),
+          choose: shown(".file-input__choose"),
+          change: shown(".file-input__change"),
+          clear: shown("[data-file-clear]"),
+          files: input.files!.length,
+          // The real control lies over the face, invisible, and is what a click hits.
+          over: Math.abs(box.left - faceBox.left) < 2 && Math.abs(box.width - faceBox.width) < 2 &&
+            Math.abs(box.height - faceBox.height) < 2 && getComputedStyle(input).opacity === "0",
+          hit: document.elementFromPoint(faceBox.left + faceBox.width / 2, faceBox.top + faceBox.height / 2) === input,
+          message: input.validationMessage,
+          invalid: input.getAttribute("aria-invalid"),
+          required: input.required,
+          flag: root.querySelector<HTMLInputElement>("[data-file-remove]")?.checked ?? null,
+          img: img && !img.hidden ? img.getAttribute("src")!.slice(0, 5) : "",
+          placeholder: shown(".file-input__placeholder"),
+          focus: document.activeElement === input,
+          // deno-lint-ignore no-explicit-any
+          events: ((globalThis as any).__fi as string[]).join(" "),
+        };
+      });
+
+    await show(p, "#cat-fi-md");
+    let f = await face("cat-fi-md");
+    check(
+      f.name === "No file chosen" && !f.filled && f.choose && !f.change && !f.clear && f.over && f.hit,
+      `file-input: the face is not a cover over the native input (${json(f)})`,
+    );
+    await pick(p, "cat-fi-md", "note.txt");
+    f = await face("cat-fi-md");
+    check(
+      f.name === "note.txt" && f.filled && !f.choose && f.change && f.clear && f.files === 1 &&
+        f.events === "note.txt:false",
+      `file-input: a pick does not reach the face (${json(f)})`,
+    );
+    await p.click("#cat-fi-md-field [data-file-clear]");
+    await pause(120);
+    f = await face("cat-fi-md");
+    check(
+      f.name === "No file chosen" && !f.filled && !f.clear && f.files === 0 && f.focus && f.events.endsWith(":false") &&
+        f.events.split(" ").length === 2,
+      `file-input: clear does not empty the input and keep focus (${json(f)})`,
+    );
+
+    // Several files read as a count; a wrong type and an over-size file become custom validities.
+    await show(p, "#cat-fi-docs");
+    await pick(p, "cat-fi-docs", "note.txt", "second.txt");
+    f = await face("cat-fi-docs");
+    check(f.name === "2 files" && f.files === 2 && f.message === "", `file-input: several files (${json(f)})`);
+    await pick(p, "cat-fi-docs", "note.txt", "photo.png");
+    f = await face("cat-fi-docs");
+    check(
+      f.message === "photo.png is not an accepted file type.",
+      `file-input: a file outside accept is not refused (${json(f)})`,
+    );
+
+    // preview: the picked picture from an object URL, revoked when it goes.
+    for (const kind of ["image", "avatar"]) {
+      const id = `cat-fi-${kind}`;
+      await show(p, `#${id}`);
+      await pick(p, id, "photo.png");
+      f = await face(id);
+      const drawn = await p.$eval(`#${id}-field [data-file-preview] img`, async (el) => {
+        const img = el as HTMLImageElement;
+        if (!img.complete) await new Promise((done) => img.addEventListener("load", done, { once: true }));
+        const frame = img.parentElement!;
+        return {
+          src: img.src,
+          loaded: img.naturalWidth > 0,
+          round: parseFloat(getComputedStyle(frame).borderTopLeftRadius) >= frame.getBoundingClientRect().width / 2,
+        };
+      });
+      check(
+        f.img === "blob:" && !f.placeholder && drawn.loaded && drawn.round === (kind === "avatar"),
+        `file-input: preview ${kind} does not show the picked image (${json({ ...f, ...drawn })})`,
+      );
+      await p.click(`#${id}-field [data-file-clear]`);
+      await pause(120);
+      f = await face(id);
+      // deno-lint-ignore no-explicit-any
+      const revoked = await p.evaluate((src) => ((globalThis as any).__revoked as string[]).includes(src), drawn.src);
+      check(
+        f.img === "" && f.placeholder && revoked,
+        `file-input: preview ${kind} keeps the picture or its object URL after a clear (${json({ ...f, revoked })})`,
+      );
+    }
+
+    // A stored file: shown, not required again, removable through the <name>-remove flag.
+    await show(p, "#cat-fi-stored");
+    f = await face("cat-fi-stored");
+    check(
+      f.name === "contract-2026.pdf" && f.filled && f.clear && f.change && !f.required && f.flag === false,
+      `file-input: a stored file is not shown as the field's value (${json(f)})`,
+    );
+    await p.click("#cat-fi-stored-field [data-file-clear]");
+    await pause(120);
+    f = await face("cat-fi-stored");
+    check(
+      f.name === "No file chosen" && !f.filled && f.flag === true && f.required && f.events.endsWith(":true"),
+      `file-input: Remove does not flag the stored file (${json(f)})`,
+    );
+    await pick(p, "cat-fi-stored", "form.pdf");
+    f = await face("cat-fi-stored");
+    check(f.name === "form.pdf" && f.flag === false, `file-input: a new pick keeps the remove flag (${json(f)})`);
+    await show(p, "#cat-fi-stored-avatar");
+    f = await face("cat-fi-stored-avatar");
+    const before = f.img;
+    await p.click("#cat-fi-stored-avatar-field [data-file-clear]");
+    await pause(120);
+    f = await face("cat-fi-stored-avatar");
+    check(
+      before === "data:" && f.img === "" && f.placeholder && f.flag === true && !f.clear,
+      `file-input: an avatar's Remove does not drop the stored picture (${json({ before, ...f })})`,
+    );
+
+    // In a validated form: missing, wrong type, too large, then fine.
+    await show(p, "#cat-fi-form");
+    const url = p.url();
+    await p.click('#cat-fi-form button[type="submit"]');
+    await pause();
+    const slot = () =>
+      p.$eval("#cat-fi-form .form-field", (field) => {
+        const input = field.querySelector<HTMLInputElement>("input[type=file]")!;
+        const faceEl = field.querySelector<HTMLElement>(".file-input__face")!;
+        const error = field.querySelector<HTMLElement>(":scope > .form-field__error");
+        return {
+          error: error?.textContent ?? "",
+          invalid: input.getAttribute("aria-invalid"),
+          described: input.getAttribute("aria-describedby"),
+          framed: !!error && getComputedStyle(faceEl).borderTopColor === getComputedStyle(error).color,
+          help: field.querySelector<HTMLElement>(".form-field__help")?.hidden,
+        };
+      });
+    let v = await slot();
+    check(
+      p.url() === url && v.error.length > 0 && v.invalid === "true" && v.framed && v.help === true &&
+        !!v.described?.includes("cat-fi-req-error"),
+      `file-input: a missing required file is not reported in the field (${json(v)})`,
+    );
+    await pick(p, "cat-fi-req", "photo.png");
+    v = await slot();
+    check(
+      v.error === "photo.png is not a PDF." && v.invalid === "true",
+      `file-input: wrong type in a form (${json(v)})`,
+    );
+    await pick(p, "cat-fi-req", "big.pdf");
+    v = await slot();
+    check(
+      v.error === "big.pdf is 20 KB; the limit is 10 KB." && v.invalid === "true",
+      `file-input: too large in a form (${json(v)})`,
+    );
+    await p.click('#cat-fi-form button[type="submit"]');
+    await pause();
+    check(p.url() === url, "file-input: a form submits a file over maxSize");
+    await pick(p, "cat-fi-req", "form.pdf");
+    v = await slot();
+    check(
+      v.error === "" && v.invalid === null && !v.framed && v.help === false,
+      `file-input: a good file does not clear the error (${json(v)})`,
+    );
+    await p.close();
+
+    // Without script: the native control, plainly; a checkbox removes the stored file.
+    const n = await open("file-input", 1280, false);
+    const bare = await n.evaluate(() => {
+      const input = document.getElementById("cat-fi-md") as HTMLInputElement;
+      const root = input.closest("[data-file-input]")!;
+      const flag = document.querySelector<HTMLInputElement>('#cat-fi-stored-field input[name="contract-remove"]')!;
+      const box = input.getBoundingClientRect();
+      return {
+        native: getComputedStyle(input).opacity === "1" && box.width > 40 && box.height > 10,
+        face: getComputedStyle(root.querySelector(".file-input__face")!).display,
+        clear: getComputedStyle(document.querySelector("#cat-fi-stored-field [data-file-clear]")!).display,
+        flag: flag.type === "checkbox" && flag.value === "1" && flag.getBoundingClientRect().width > 0,
+        flagText: flag.closest("label")!.textContent!.trim(),
+      };
+    });
+    await (await n.$("#cat-fi-md") as unknown as { uploadFile(path: string): Promise<void> }).uploadFile(
+      `${dir}/note.txt`,
+    );
+    const kept = await n.$eval("#cat-fi-md", (el) => (el as HTMLInputElement).files!.length);
+    check(
+      bare.native && bare.face === "none" && bare.clear === "none" && bare.flag &&
+        bare.flagText === "Remove contract-2026.pdf" && kept === 1,
+      `file-input: without script it is not the plain native control (${json({ ...bare, kept })})`,
+    );
+    await n.close();
+
+    const m = await open("file-input", 375);
+    const fits = await m.evaluate(() =>
+      [...document.querySelectorAll<HTMLElement>("#cat-file-input [data-file-input]")].every((root) => {
+        const box = root.getBoundingClientRect();
+        return box.right <= innerWidth + 1 && box.left >= 0;
+      })
+    );
+    check(fits && (await overflow(m)) <= 0, `file-input: runs off a 375px page (overflow ${await overflow(m)})`);
+    await m.close();
+  });
+
+  /* ---------------------------------------------------------- ChoiceCard */
+  await section("choice-card", async () => {
+    const p = await open("choice-card");
+    const card = (id: string) =>
+      p.$eval(`#${id}`, (el) => {
+        const input = el as HTMLInputElement;
+        const box = input.nextElementSibling as HTMLElement;
+        const mark = box.querySelector<HTMLElement>(".choice-card__mark > *")!;
+        const style = getComputedStyle(box);
+        const label = input.closest("label")!.getBoundingClientRect();
+        const own = input.getBoundingClientRect();
+        return {
+          checked: input.checked,
+          border: style.borderTopColor,
+          outline: `${style.outlineStyle} ${style.outlineWidth}`,
+          mark: getComputedStyle(mark).opacity,
+          // The input covers its card: real, focusable, the thing a click lands on.
+          covers: Math.abs(own.width - label.width) < 1 && Math.abs(own.height - label.height) < 1 &&
+            getComputedStyle(input).opacity === "0" && input.tabIndex === 0,
+          focused: document.activeElement === input,
+          name: input.labels?.[0] === input.closest("label") &&
+            document.getElementById(input.getAttribute("aria-labelledby") ?? "")?.textContent,
+          described: (input.getAttribute("aria-describedby") ?? "").split(" ").map((id) =>
+            document.getElementById(id)?.textContent ?? "?"
+          ).join("|"),
+        };
+      });
+    const danger = await p.$eval("#cat-cc-error-error", (el) => getComputedStyle(el).color);
+
+    // One card: the whole card is the label; checked is drawn by shape as well as colour.
+    await show(p, "#cat-cc-plan");
+    let off = await card("cat-cc-plan-0");
+    let on = await card("cat-cc-plan-1");
+    check(
+      off.covers && !off.checked && on.checked && off.border !== on.border && off.mark === "0" && on.mark === "1" &&
+        on.name === "Team" && on.described === "Unlimited workspaces and roles.|$12 / seat",
+      `choice-card: checked is not drawn off the input, or the card is not its label (${json({ off, on })})`,
+    );
+    const starter = await p.$("#cat-cc-plan-0 + .choice-card__box .choice-card__description");
+    await starter!.click();
+    await pause(160);
+    off = await card("cat-cc-plan-1");
+    on = await card("cat-cc-plan-0");
+    check(
+      on.checked && !off.checked && on.mark === "1",
+      `choice-card: a click on the card's text does not pick it (${json(on)})`,
+    );
+    // Radios: the arrow keys move the choice natively, and focus shows on the card.
+    await p.focus("#cat-cc-plan-0");
+    await p.keyboard.press("ArrowRight");
+    await pause(160);
+    on = await card("cat-cc-plan-1");
+    check(
+      on.checked && on.focused && on.outline.startsWith("solid") && parseFloat(on.outline.split(" ")[1]) >= 2,
+      `choice-card: an arrow key does not move the choice, or focus is not drawn (${json(on)})`,
+    );
+    // Checkboxes: Space toggles; a disabled card takes no click.
+    await show(p, "#cat-cc-addons");
+    await p.focus("#cat-cc-addons-3");
+    await p.keyboard.press("Space");
+    await p.$eval("#cat-cc-addons-2", (el) => (el.nextElementSibling as HTMLElement).click());
+    const boxes = await p.$$eval(
+      "#cat-cc-addons input",
+      (els) => els.map((el) => (el as HTMLInputElement).checked).join(","),
+    );
+    check(boxes === "true,true,false,true", `choice-card: checkbox cards (${boxes})`);
+
+    // The group: a fieldset named by its legend, described by its hint or error; an error frames every card.
+    const group = await p.evaluate(() => {
+      const plan = document.getElementById("cat-cc-plan") as HTMLFieldSetElement;
+      const bad = document.getElementById("cat-cc-error")!;
+      const tops = [...plan.querySelectorAll(".choice-card")].map((c) => Math.round(c.getBoundingClientRect().top));
+      const error = document.getElementById("cat-cc-error-error")!;
+      const cards = bad.querySelector(".choice-card-group__cards")!;
+      return {
+        tag: plan.tagName,
+        role: plan.getAttribute("role"),
+        legend: plan.querySelector("legend")!.textContent,
+        described: document.getElementById(plan.getAttribute("aria-describedby")!)?.textContent,
+        row: new Set(tops).size,
+        errorDescribed: bad.getAttribute("aria-describedby"),
+        frames: [...bad.querySelectorAll(".choice-card__box")].map((b) => getComputedStyle(b).borderTopColor),
+        // Drawn under the cards though it comes first in the markup.
+        under: error.getBoundingClientRect().top >= cards.getBoundingClientRect().bottom - 1,
+        hint: document.getElementById("cat-cc-error-hint")!.hidden,
+        required: bad.getAttribute("aria-required"),
+      };
+    });
+    check(
+      group.tag === "FIELDSET" && group.role === "radiogroup" && group.legend === "Plan" &&
+        group.described === "You can change plans at any time." && group.row === 1 &&
+        group.errorDescribed === "cat-cc-error-error cat-cc-error-hint" && group.frames.length === 4 &&
+        group.frames.every((c) => c === danger) && group.under && group.hint && group.required === "true",
+      `choice-card: the group is not a described fieldset, or its error does not frame the cards (${json(group)})`,
+    );
+
+    // A required radio set in a validated form: one message for the set, gone with the first pick.
+    await show(p, "#cat-cc-form");
+    const url = p.url();
+    await p.click('#cat-cc-form button[type="submit"]');
+    await pause();
+    const report = () =>
+      p.$eval("#cat-cc-req", (set) => {
+        const errors = [...set.querySelectorAll<HTMLElement>(".form-field__error")];
+        const cards = set.querySelector(".choice-card-group__cards")!;
+        return {
+          errors: errors.length,
+          text: errors[0]?.textContent ?? "",
+          under: errors[0] ? errors[0].getBoundingClientRect().top >= cards.getBoundingClientRect().bottom - 1 : false,
+          frames: [...set.querySelectorAll(".choice-card__box")].map((b) => getComputedStyle(b).borderTopColor),
+          hint: set.querySelector<HTMLElement>(".form-field__help")!.hidden,
+          focus: document.activeElement?.id,
+        };
+      });
+    let r = await report();
+    check(
+      p.url() === url && r.errors === 1 && r.text.length > 0 && r.under && r.frames.every((c) => c === danger) &&
+        r.hint && r.focus === "cat-cc-req-0",
+      `choice-card: a required set is not reported once, under the cards (${json(r)})`,
+    );
+    await p.keyboard.press("ArrowRight");
+    await pause();
+    r = await report();
+    check(
+      r.errors === 0 && !r.hint && r.frames.every((c) => c !== danger) && r.focus === "cat-cc-req-1",
+      `choice-card: a pick leaves the set's error or a card's danger frame behind (${json(r)})`,
+    );
+    await p.close();
+
+    // A phone stacks the cards; from 576 two to a row; nothing runs off the side.
+    const m = await open("choice-card", 375);
+    const stacked = await m.$eval("#cat-cc-plan", (set) => {
+      const boxes = [...set.querySelectorAll(".choice-card")].map((c) => c.getBoundingClientRect());
+      return new Set(boxes.map((b) => Math.round(b.top))).size === boxes.length &&
+        boxes.every((b) => b.right <= innerWidth && b.height >= 24);
+    });
+    check(
+      stacked && (await overflow(m)) <= 0,
+      `choice-card: cards do not stack at 375 (overflow ${await overflow(m)})`,
+    );
+    await m.close();
+  });
+
+  /* -------------------------------------------------------------- Choice */
+  await section("choice", async () => {
+    const p = await open("choice");
+    // hint / error: under the label, in its column; the label alone is the name.
+    const described = await p.evaluate(() => {
+      const read = (id: string) => {
+        const input = document.getElementById(id) as HTMLInputElement;
+        const label = document.getElementById(`${id}-label`)!;
+        const texts = (input.getAttribute("aria-describedby") ?? "").split(" ").filter(Boolean).map((ref) =>
+          document.getElementById(ref)!
+        );
+        const shown = texts.filter((t) => !t.hidden);
+        return {
+          name: document.getElementById(input.getAttribute("aria-labelledby")!)?.textContent,
+          described: texts.map((t) => t.textContent).join("|"),
+          invalid: input.getAttribute("aria-invalid"),
+          under: shown.every((t) =>
+            t.getBoundingClientRect().top >= label.getBoundingClientRect().bottom - 1 &&
+            Math.abs(t.getBoundingClientRect().left - label.getBoundingClientRect().left) < 1
+          ),
+          shown: shown.map((t) => t.textContent).join("|"),
+        };
+      };
+      return { hint: read("cat-ch-hint"), error: read("cat-ch-error") };
+    });
+    check(
+      described.hint.name === "Product news" && described.hint.described === "One email a month, no more." &&
+        described.hint.invalid === null && described.hint.under &&
+        described.error.described === "Accept the terms to continue.|You can read them first." &&
+        described.error.shown === "Accept the terms to continue." && described.error.invalid === "true" &&
+        described.error.under,
+      `choice: hint / error are not wired under the label (${json(described)})`,
+    );
+
+    // indeterminate: a property the script sets, drawn as a dash, gone with the first change.
+    const mixed = () =>
+      p.$eval("#cat-ch-mixed", (el) => {
+        const box = el as HTMLInputElement;
+        const style = getComputedStyle(box);
+        return {
+          mixed: box.indeterminate,
+          checked: box.checked,
+          hook: box.hasAttribute("data-indeterminate"),
+          dash: style.appearance === "none" && style.backgroundImage.includes("gradient"),
+        };
+      });
+    let dash = await mixed();
+    check(dash.mixed && dash.dash && !dash.checked, `choice: indeterminate is not set and drawn (${json(dash)})`);
+    await p.click("#cat-ch-mixed");
+    dash = await mixed();
+    check(
+      !dash.mixed && dash.checked && !dash.hook && !dash.dash,
+      `choice: indeterminate outlives a change (${json(dash)})`,
+    );
+
+    // selectAll: the parent reflects its boxes and sets them.
+    await p.evaluate(() => {
+      // deno-lint-ignore no-explicit-any
+      const w = globalThis as any;
+      w.__ch = [];
+      document.addEventListener("choice:change", (e) => {
+        const d = (e as CustomEvent).detail;
+        w.__ch.push(`${d.checked}:${d.count}/${d.total}`);
+      });
+    });
+    const all = () =>
+      p.evaluate(() => {
+        const parent = document.getElementById("cat-ch-all") as HTMLInputElement;
+        const boxes = [...document.querySelectorAll<HTMLInputElement>('input[name="cat-ch-notify"]')];
+        // deno-lint-ignore no-explicit-any
+        const events = ((globalThis as any).__ch as string[]).join(" ");
+        return `${parent.checked}/${parent.indeterminate}/${boxes.map((b) => (b.checked ? 1 : 0)).join("")} ${events}`;
+      });
+    const start = await all();
+    await p.click("#cat-ch-all");
+    const checkedAll = await all();
+    await p.click("#cat-ch-n2");
+    const some = await all();
+    await p.click("#cat-ch-all");
+    await p.click("#cat-ch-all");
+    const none = await all();
+    check(
+      start === "false/true/100 " && checkedAll === "true/false/111 true:3/3" &&
+        some === "false/true/101 true:3/3 false:2/3" && none.startsWith("false/false/000 "),
+      `choice: selectAll does not set and reflect its boxes (${json({ start, checkedAll, some, none })})`,
+    );
+
+    // In a validated form: the browser's rule, reported under the label, cleared by the tick.
+    await show(p, "#cat-ch-form");
+    const url = p.url();
+    await p.click('#cat-ch-form button[type="submit"]');
+    await pause();
+    const agree = () =>
+      p.$eval("#cat-ch-agree", (el) => {
+        const label = document.getElementById("cat-ch-agree-label")!.getBoundingClientRect();
+        const error = el.closest("label")!.querySelector<HTMLElement>(".form-field__error");
+        const box = error?.getBoundingClientRect();
+        return {
+          error: error?.textContent ?? "",
+          placed: !!box && box.top >= label.bottom - 1 && Math.abs(box.left - label.left) < 1,
+          invalid: el.getAttribute("aria-invalid"),
+          hint: document.getElementById("cat-ch-agree-hint")!.hidden,
+        };
+      });
+    let a = await agree();
+    check(
+      p.url() === url && a.error === "Tick the box to go on." && a.placed && a.invalid === "true" && a.hint,
+      `choice: a required box in a validated form is not reported under its label (${json(a)})`,
+    );
+    await p.click("#cat-ch-agree");
+    a = await agree();
+    check(
+      a.error === "" && a.invalid === null && !a.hint,
+      `choice: ticking the box does not clear the error (${json(a)})`,
+    );
+    await p.close();
+
+    // Without script the box is what the server rendered: unchecked, no dash.
+    const n = await open("choice", 1280, false);
+    const plain = await n.$eval("#cat-ch-mixed", (el) => {
+      const box = el as HTMLInputElement;
+      return { mixed: box.matches(":indeterminate"), checked: box.checked, drawn: getComputedStyle(box).appearance };
+    });
+    check(
+      !plain.mixed && !plain.checked && plain.drawn !== "none",
+      `choice: without script an indeterminate box is not a plain unchecked one (${json(plain)})`,
+    );
+    await n.close();
+  });
+}
+
+/**
+ * Sortable and InlineEdit (2026-12-02). Sortable: a real mouse drag that
+ * changes DOM order and the posted order, a tall item passing short ones
+ * both ways, every way a drag is abandoned (Escape, pointercancel, a lost
+ * capture, the window losing focus) leaving nothing behind, the keyboard
+ * with its announcements, the row / grid / right-to-left layouts, table
+ * rows, edge scrolling, autosubmit, a swapped-in list, a finger, reduced
+ * motion and a page without the script. InlineEdit: open / save / cancel /
+ * Escape and where focus goes, the pending and failed states from the
+ * runtime's events, native constraints through form.js, the blur modes,
+ * a form-less one inside a form, and the plain form without the script.
+ */
+async function editingBatch(group: string): Promise<void> {
+  if (group !== "data") return;
+
+  type Opts = { width?: number; height?: number; js?: boolean; touch?: boolean; reduced?: boolean };
+  /** What the pages record for the checks (on `globalThis`, in the page). */
+  type Sent = { form: string; fields: string };
+  type Probe = {
+    pid?: number;
+    changes: { ids: string[]; id: string; from: number; to: number }[];
+    submits: Sent[];
+    events: string[];
+    fakeRuntime?: boolean;
+  };
+  const open = async (name: string, opts: Opts = {}) => {
+    const p = await browser.newPage();
+    await p.emulateMediaFeatures([
+      { name: "prefers-color-scheme", value: "light" },
+      { name: "prefers-reduced-motion", value: opts.reduced ? "reduce" : "no-preference" },
+    ]);
+    await p.setJavaScriptEnabled(opts.js !== false);
+    await p.setViewport({
+      width: opts.width ?? 1280,
+      height: opts.height ?? 900,
+      hasTouch: !!opts.touch,
+      isMobile: !!opts.touch,
+    });
+    p.on("pageerror", (e) => fail(`${fileOf(name)} (editing): pageerror: ${e}`));
+    p.on("console", (m) => {
+      if ((m.type() === "error" || m.type() === "warn") && !isNetworkNoise(m)) {
+        fail(`${fileOf(name)} (editing): console.${m.type()}: ${m.text()}`);
+      }
+    });
+    await p.goto(`file://${root}/${fileOf(name)}`, { waitUntil: "networkidle0", timeout: 30000 });
+    return p;
+  };
+
+  /** A step that throws is a failure to report, not a crashed suite. */
+  const block = async (name: string, run: () => Promise<void>) => {
+    try {
+      await run();
+    } catch (error) {
+      fail(`data: ${name} could not be driven: ${error instanceof Error ? error.message.split("\n")[0] : error}`);
+    }
+  };
+
+  /* ------------------------------------------------ sortableOrder() */
+  {
+    const { sortableOrder } = await import("../../components/sortable/sortable.ts");
+    const form = new FormData();
+    for (const id of ["a", "b", "c"]) form.append("order", id);
+    const down = new URLSearchParams("order=a&order=b&order=c&order-down=a");
+    const got = [
+      sortableOrder(form).join(),
+      sortableOrder(down).join(),
+      sortableOrder({ order: ["a", "b", "c"], "order-up": "c" }).join(),
+      sortableOrder({ order: ["a", "b", "c"], "order-up": "a" }).join(),
+      sortableOrder({ step: "only" }, "step").join(),
+    ];
+    check(
+      got.join("|") === "a,b,c|b,a,c|a,c,b|a,b,c|only",
+      `data: sortableOrder() reads the posted order wrongly (${got.join("|")})`,
+    );
+  }
+
+  /* ------------------------------------------------------- the markup */
+  {
+    const { render } = await import("@tundralibs/rapid/ui");
+    const { SortableHandle, SortableList } = await import("../../components/sortable/sortable.ts");
+    const { InlineEdit } = await import("../../components/inline-edit/inline-edit.ts");
+    const twoClasses = /<[a-z][a-z0-9-]*\s[^>]*?\bclass="[^"]*"[^>]*?\sclass="[^"]*"/;
+    const handle = render(SortableHandle({ label: "Row <1>", value: "r1", attrs: { class: "own" } }));
+    const list = render(
+      SortableList({
+        id: "l",
+        attrs: { class: "own", "data-kind": "x" },
+        items: [{ id: "a", label: "A & B", attrs: { class: "mine" } }],
+      }),
+    );
+    const edit = render(
+      InlineEdit({
+        id: "t",
+        name: "title",
+        value: '"<b>',
+        attrs: { class: "own" },
+        inputAttrs: { class: "mine", type: "email" },
+      }),
+    );
+    const bare = render(InlineEdit({ id: "b", name: "title", form: false }));
+    check(
+      handle === handle.trim() && edit === edit.trim() && bare === bare.trim(),
+      "data: SortableHandle / InlineEdit emit whitespace around their markup",
+    );
+    check(
+      !twoClasses.test(handle + list + edit) && /class="sortable__handle js-only own"/.test(handle) &&
+        /aria-label="Reorder Row &lt;1&gt;"/.test(handle) && /class="sortable sortable--vertical own"/.test(list) &&
+        /data-kind="x"/.test(list) && /class="sortable__item mine"/.test(list) &&
+        /data-sortable-label="A &amp; B"/.test(list) && /class="inline-edit inline-edit--md own"/.test(edit) &&
+        /class="input inline-edit__input mine"/.test(edit) && /type="email"/.test(edit) &&
+        /value="&quot;&lt;b&gt;"/.test(edit) && !edit.includes("<b>"),
+      `data: Sortable / InlineEdit attrs and escaping (${handle} ${list.slice(0, 200)} ${edit.slice(0, 300)})`,
+    );
+    check(
+      /^<form /.test(edit) && /method="post"/.test(edit) && /data-validate=""/.test(edit) && /^<div /.test(bare) &&
+        !/<form|method=|data-validate=/.test(bare),
+      `data: InlineEdit form: false still renders a form (${bare.slice(0, 200)})`,
+    );
+  }
+
+  /* ---------------------------------------------------------- Sortable */
+  const ids = (p: Page, sel: string) =>
+    p.$eval(
+      sel,
+      (el) => [...el.querySelectorAll("[data-sortable-item]")].map((i) => i.getAttribute("data-sortable-item")).join(),
+    );
+  const posted = (p: Page, form: string, name: string) =>
+    p.$eval(form, (el, name) => new FormData(el as HTMLFormElement).getAll(name).join(), name);
+  const show = (p: Page, sel: string) =>
+    p.$eval(sel, (el) => el.scrollIntoView({ block: "center", behavior: "instant" }));
+  const rectOf = (p: Page, sel: string) =>
+    p.$eval(sel, (el) => {
+      const r = el.getBoundingClientRect();
+      return {
+        x: r.left + r.width / 2,
+        y: r.top + r.height / 2,
+        top: r.top,
+        bottom: r.bottom,
+        left: r.left,
+        right: r.right,
+      };
+    });
+  /** Presses `grip` and moves until the centre of `item` is at (x, y); the button stays down. */
+  const carry = async (p: Page, grip: string, item: string, x: number, y: number, steps = 12) => {
+    const g = await rectOf(p, grip);
+    const it = await rectOf(p, item);
+    await p.mouse.move(g.x, g.y);
+    await p.mouse.down();
+    await p.mouse.move(g.x + (x - it.x), g.y + (y - it.y), { steps });
+  };
+  /** Nothing of a drag is left on the page. */
+  const residue = (p: Page) =>
+    p.evaluate(() => ({
+      sorting: document.documentElement.classList.contains("is-sorting"),
+      select: getComputedStyle(document.documentElement).userSelect,
+      marked: document.querySelectorAll(
+        "[data-sortable-dragging], [data-sortable-lifted], [data-sortable-active], [aria-pressed=true][data-sortable-handle]",
+      ).length,
+      captured: [...document.querySelectorAll("[data-sortable-handle]")].some((h) =>
+        h.hasPointerCapture((globalThis as unknown as Probe).pid ?? 1)
+      ),
+    }));
+  const clean = (r: Awaited<ReturnType<typeof residue>>) =>
+    !r.sorting && r.select !== "none" && r.marked === 0 && !r.captured;
+  const status = (p: Page) => p.$eval("[data-sortable-status]", (el) => el.textContent ?? "").catch(() => "");
+  /** Records sortable:change details, the pointer id in use, and (trapped) submits. */
+  const instrument = (p: Page) =>
+    p.evaluate(() => {
+      const w = globalThis as unknown as Probe;
+      w.changes = [];
+      w.submits = [];
+      document.addEventListener("sortable:change", (e) => w.changes.push((e as CustomEvent).detail));
+      document.addEventListener("pointerdown", (e) => (w.pid = e.pointerId), true);
+      document.addEventListener("submit", (e) => {
+        e.preventDefault();
+        const form = e.target as HTMLFormElement;
+        w.submits.push({
+          form: form.id,
+          fields: [...new FormData(form).entries()].map(([k, v]) => `${k}=${v}`).join("&"),
+        });
+      });
+    });
+  const recorded = (p: Page) =>
+    p.evaluate(() => ({
+      changes: (globalThis as unknown as Probe).changes,
+      submits: (globalThis as unknown as Probe).submits,
+    }));
+
+  await block("Sortable", async () => {
+    const p = await open("sortable");
+    await instrument(p);
+    const list = "#cat-sortable-list";
+    await show(p, list);
+    const handle = (id: string) => `#cat-sortable-list-handle-${id}`;
+    const item = (id: string) => `${list} [data-sortable-item="${id}"]`;
+
+    // A click on a handle is a click, not a drag: it lifts the item for
+    // the arrow keys like Space would, and a second click drops it.
+    const press = await rectOf(p, handle("brief"));
+    await p.mouse.click(press.x, press.y);
+    const clicked = {
+      order: await ids(p, list),
+      said: await status(p),
+      pressed: await p.$eval(handle("brief"), (el) => el.getAttribute("aria-pressed")),
+      focus: await p.evaluate(() => document.activeElement?.id),
+      ...(await residue(p)),
+    };
+    await p.mouse.click(press.x, press.y);
+    const unclicked = { said: await status(p), ...(await residue(p)), changes: (await recorded(p)).changes.length };
+    check(
+      clicked.order === "brief,review,build,launch,retro" && !clicked.sorting && clicked.select !== "none" &&
+        clicked.pressed === "true" && clicked.said === "Write the brief lifted. Position 1 of 5." &&
+        clicked.focus === "cat-sortable-list-handle-brief" &&
+        unclicked.said === "Write the brief dropped at position 1 of 5." && clean(unclicked) &&
+        unclicked.changes === 0 && (await ids(p, list)) === "brief,review,build,launch,retro",
+      `data: a click on a sortable handle is not a lift (${JSON.stringify({ clicked, unclicked })})`,
+    );
+    // A press elsewhere puts a lifted item back.
+    await p.mouse.click(press.x, press.y);
+    await p.keyboard.press("ArrowDown");
+    const away = await rectOf(p, "#cat-sortable-form button[type=submit]:not([name])");
+    await p.mouse.move(away.x + 200, away.y);
+    await p.mouse.down();
+    await p.mouse.up();
+    await pause(300);
+    const outside = { order: await ids(p, list), ...(await residue(p)) };
+    check(
+      outside.order === "brief,review,build,launch,retro" && clean(outside),
+      `data: a press outside a lifted sortable item does not put it back (${JSON.stringify(outside)})`,
+    );
+
+    // A real mouse drag: the item follows the pointer, the page stops
+    // selecting, and the drop is real DOM order — and the posted order.
+    const from = await rectOf(p, handle("brief"));
+    const build = await rectOf(p, item("build"));
+    await p.mouse.move(from.x, from.y);
+    await p.mouse.down();
+    await p.mouse.move(from.x, from.y + 12, { steps: 3 });
+    const lifted = await residue(p);
+    const self = await rectOf(p, item("brief"));
+    await p.mouse.move(from.x, from.y + 12 + (build.y + 6 - self.y), { steps: 12 });
+    const during = await p.$eval(`${list} [data-sortable-dragging]`, (el) => ({
+      id: el.getAttribute("data-sortable-item"),
+      translate: getComputedStyle(el).translate,
+      inline: el.getAttribute("style") ?? "",
+      order: [...el.parentElement!.children].map((c) => c.getAttribute("data-sortable-item")).join(),
+    })).catch(() => null);
+    await p.mouse.up();
+    await pause(400);
+    const dropped = {
+      order: await ids(p, list),
+      posted: await posted(p, "#cat-sortable-form", "order"),
+      ...(await residue(p)),
+      ...(await recorded(p)),
+    };
+    check(
+      lifted.sorting && lifted.select === "none" && during?.id === "brief" && !!during.translate &&
+        during.translate !== "none" && !during.translate.startsWith("0px 0px") &&
+        /--sortable-y:/.test(during.inline) && !/translate\s*:/.test(during.inline) &&
+        during.order === "review,build,brief,launch,retro",
+      `data: a dragged sortable item does not follow the pointer (${JSON.stringify({ lifted, during })})`,
+    );
+    check(
+      dropped.order === "review,build,brief,launch,retro" && dropped.posted === dropped.order && clean(dropped) &&
+        dropped.changes.length === 1 && dropped.changes[0]?.id === "brief" && dropped.changes[0]?.from === 0 &&
+        dropped.changes[0]?.to === 2 && dropped.changes[0]?.ids.join() === dropped.order &&
+        dropped.submits.length === 0,
+      `data: a sortable drop does not commit DOM order and the posted order (${JSON.stringify(dropped)})`,
+    );
+
+    // Different heights: the tall item goes to the very end and back to the
+    // very start (its edge, not its centre, passes a short neighbour).
+    const tall = await rectOf(p, handle("review"));
+    const bounds = await rectOf(p, list);
+    await p.mouse.move(tall.x, tall.y);
+    await p.mouse.down();
+    await p.mouse.move(tall.x, bounds.bottom + 30, { steps: 16 });
+    await p.mouse.up();
+    await pause(400);
+    const atEnd = await ids(p, list);
+    const again = await rectOf(p, handle("review"));
+    await p.mouse.move(again.x, again.y);
+    await p.mouse.down();
+    await p.mouse.move(again.x, bounds.top - 30, { steps: 16 });
+    await p.mouse.up();
+    await pause(400);
+    const atStart = await ids(p, list);
+    check(
+      atEnd === "build,brief,launch,retro,review" && atStart === "review,build,brief,launch,retro",
+      `data: a tall sortable item cannot pass short ones to the ends (${atEnd} → ${atStart})`,
+    );
+
+    // Every way a drag is abandoned puts the item back and leaves nothing behind.
+    const abandon = async (how: string, act: () => Promise<unknown>) => {
+      const before = await ids(p, list);
+      const count = (await recorded(p)).changes.length;
+      const end = await rectOf(p, item("retro"));
+      await carry(p, handle("build"), item("build"), end.x, end.y);
+      const moved = await ids(p, list);
+      await act();
+      await pause(400);
+      const after = { order: await ids(p, list), ...(await residue(p)), changes: (await recorded(p)).changes.length };
+      await p.mouse.up();
+      await pause(50);
+      check(
+        moved !== before && after.order === before && clean(after) && after.changes === count &&
+          (await ids(p, list)) === before,
+        `data: a sortable drag abandoned by ${how} is not undone (${JSON.stringify({ before, moved, after })})`,
+      );
+    };
+    await abandon("Escape", () => p.keyboard.press("Escape"));
+    await abandon("pointercancel", () =>
+      p.evaluate(() => {
+        document.dispatchEvent(
+          new PointerEvent("pointercancel", { pointerId: (globalThis as unknown as Probe).pid, bubbles: true }),
+        );
+      }));
+    await abandon("a lost pointer capture", async () => {
+      await p.evaluate(() => {
+        const handle = document.querySelector("[data-sortable-dragging] [data-sortable-handle]");
+        handle?.releasePointerCapture((globalThis as unknown as Probe).pid ?? 1);
+      });
+      // The browser reports a lost capture with the pointer's next event.
+      const at = await rectOf(p, item("retro"));
+      await p.mouse.move(at.x + 3, at.y + 3);
+    });
+    await abandon("the window losing focus", () => p.evaluate(() => globalThis.dispatchEvent(new Event("blur"))));
+
+    // Keyboard: Space lifts, arrows move, Space drops, each step announced.
+    const kb = handle("build");
+    const described = await p.$eval(kb, (el) => ({
+      name: el.getAttribute("aria-label"),
+      pressed: el.getAttribute("aria-pressed"),
+      help: document.getElementById(el.getAttribute("aria-describedby") ?? "")?.textContent ?? "",
+      tag: el.tagName,
+      touch: getComputedStyle(el).touchAction,
+      itemTouch: getComputedStyle(el.closest("[data-sortable-item]")!).touchAction,
+    }));
+    check(
+      described.tag === "BUTTON" && described.name === "Reorder Build" && described.pressed === "false" &&
+        described.help.startsWith("Press Space or Enter to lift") && described.touch === "none" &&
+        described.itemTouch === "auto",
+      `data: sortable handle is not a described button that alone owns the touch (${JSON.stringify(described)})`,
+    );
+    const changesBefore = (await recorded(p)).changes.length;
+    await p.focus(kb);
+    await p.keyboard.press("Space");
+    await pause(60);
+    const said = [await status(p)];
+    const up = await p.$eval(kb, (el) => ({
+      pressed: el.getAttribute("aria-pressed"),
+      lifted: el.closest("[data-sortable-item]")!.hasAttribute("data-sortable-lifted"),
+      ring: getComputedStyle(el.closest("[data-sortable-item]")!).outlineStyle,
+    }));
+    await p.keyboard.press("ArrowDown");
+    await pause(60);
+    said.push(await status(p));
+    const stepped = { order: await ids(p, list), focus: await p.evaluate(() => document.activeElement?.id) };
+    await p.keyboard.press("ArrowDown");
+    await p.keyboard.press("Space");
+    await pause(400);
+    said.push(await status(p));
+    const kbDrop = {
+      order: await ids(p, list),
+      posted: await posted(p, "#cat-sortable-form", "order"),
+      focus: await p.evaluate(() => document.activeElement?.id),
+      ...(await residue(p)),
+      changes: (await recorded(p)).changes,
+    };
+    check(
+      up.pressed === "true" && up.lifted && up.ring === "solid" &&
+        said[0] === "Build lifted. Position 2 of 5." && said[1] === "Build moved to position 3 of 5." &&
+        said[2] === "Build dropped at position 4 of 5." && stepped.order === "review,brief,build,launch,retro" &&
+        stepped.focus === "cat-sortable-list-handle-build",
+      `data: sortable keyboard lift and move (${JSON.stringify({ up, said, stepped })})`,
+    );
+    check(
+      kbDrop.order === "review,brief,launch,build,retro" && kbDrop.posted === kbDrop.order &&
+        kbDrop.focus === "cat-sortable-list-handle-build" && clean(kbDrop) &&
+        kbDrop.changes.length === changesBefore + 1 && kbDrop.changes.at(-1)?.from === 1 &&
+        kbDrop.changes.at(-1)?.to === 3,
+      `data: sortable keyboard drop (${JSON.stringify(kbDrop)})`,
+    );
+    // Escape puts it back and says so; so does focus leaving; Home / End jump.
+    await p.keyboard.press("Enter");
+    await p.keyboard.press("Home");
+    await pause(60);
+    const home = await ids(p, list);
+    await p.keyboard.press("Escape");
+    await pause(400);
+    const undone = { order: await ids(p, list), said: await status(p), ...(await residue(p)) };
+    await p.keyboard.press("Enter");
+    await p.keyboard.press("End");
+    await pause(60);
+    const end = await ids(p, list);
+    await p.keyboard.press("Tab");
+    await pause(400);
+    const left = { order: await ids(p, list), said: await status(p), ...(await residue(p)) };
+    check(
+      home === "build,review,brief,launch,retro" && undone.order === "review,brief,launch,build,retro" &&
+        undone.said === "Reorder cancelled. Build is back at position 4 of 5." && clean(undone) &&
+        end === "review,brief,launch,retro,build" && left.order === undone.order && left.said === undone.said &&
+        clean(left) && (await recorded(p)).changes.length === changesBefore + 1,
+      `data: sortable Escape / focus leaving does not restore the order (${
+        JSON.stringify({ home, undone, end, left })
+      })`,
+    );
+
+    // labels: the wording is the caller's.
+    await show(p, "#cat-sortable-labels");
+    await p.focus("#cat-sortable-labels-handle-track1");
+    const own = [
+      await p.$eval(
+        "#cat-sortable-labels-handle-track1",
+        (el) =>
+          `${el.getAttribute("aria-label")}|${
+            document.getElementById(el.getAttribute("aria-describedby")!)?.textContent
+          }`,
+      ),
+    ];
+    await p.keyboard.press("Space");
+    await pause(60);
+    own.push(await status(p));
+    await p.keyboard.press("ArrowDown");
+    await pause(60);
+    own.push(await status(p));
+    await p.keyboard.press("Escape");
+    await pause(300);
+    own.push(await status(p));
+    check(
+      own.join("#") ===
+        "Move Intro|Space picks up, arrows move, Space puts down, Escape undoes.#Picked up Intro, 1 of 3.#Intro is now 2 of 3.#Intro went back to 1 of 3.",
+      `data: sortable labels are not the caller's wording (${own.join("#")})`,
+    );
+
+    // No handle: the item itself is the grip, for the pointer and the keyboard.
+    const whole = "#cat-sortable-whole";
+    await show(p, whole);
+    const grab = await p.$eval(`${whole} [data-sortable-item="p1"]`, (el) => ({
+      tab: el.getAttribute("tabindex"),
+      grab: el.hasAttribute("data-sortable-grab"),
+      handles: el.querySelectorAll("[data-sortable-handle]").length,
+      described: !!document.getElementById(el.getAttribute("aria-describedby") ?? ""),
+    }));
+    const p3 = await rectOf(p, `${whole} [data-sortable-item="p3"]`);
+    await carry(p, `${whole} [data-sortable-item="p1"]`, `${whole} [data-sortable-item="p1"]`, p3.x, p3.y + 4);
+    await p.mouse.up();
+    await pause(400);
+    const wholeDrag = await ids(p, whole);
+    await p.focus(`${whole} [data-sortable-item="p1"]`);
+    await p.keyboard.press("Enter");
+    await p.keyboard.press("ArrowUp");
+    await p.keyboard.press("Enter");
+    await pause(400);
+    const wholeKeys = { order: await ids(p, whole), said: await status(p), ...(await residue(p)) };
+    check(
+      grab.tab === "0" && grab.grab && grab.handles === 0 && grab.described && wholeDrag === "p2,p3,p1,p4" &&
+        wholeKeys.order === "p2,p1,p3,p4" && wholeKeys.said === "Reliability dropped at position 2 of 4." &&
+        clean(wholeKeys),
+      `data: a handle-less sortable item is not its own grip (${JSON.stringify({ grab, wholeDrag, wholeKeys })})`,
+    );
+
+    // A row: sideways drag, kept to the row's axis.
+    const row = "#cat-sortable-row";
+    await show(p, row);
+    const c3 = await rectOf(p, `${row} [data-sortable-item="col3"]`);
+    await carry(p, "#cat-sortable-row-handle-col1", `${row} [data-sortable-item="col1"]`, c3.x + 10, c3.y + 60);
+    const axis = await p.$eval(`${row} [data-sortable-dragging]`, (el) => getComputedStyle(el).translate).catch(() =>
+      ""
+    );
+    await p.mouse.up();
+    await pause(400);
+    const rowOrder = await ids(p, row);
+    check(
+      rowOrder === "col2,col3,col1,col4" && /^-?[\d.]+px( 0px)?$/.test(axis) && !axis.startsWith("0px"),
+      `data: horizontal sortable drag (${rowOrder}, translate ${axis})`,
+    );
+    // Right to left: the row is mirrored, so are the arrow keys.
+    const rtl = "#cat-sortable-rtl";
+    await show(p, rtl);
+    const mirrored = await p.$eval(rtl, (el) => {
+      const [a, b] = [...el.querySelectorAll("[data-sortable-item]")].map((i) => i.getBoundingClientRect().left);
+      return a > b;
+    });
+    await p.focus("#cat-sortable-rtl-handle-rtl1");
+    await p.keyboard.press("Space");
+    await p.keyboard.press("ArrowLeft");
+    await pause(60);
+    const rtlKey = await ids(p, rtl);
+    await p.keyboard.press("ArrowRight");
+    await p.keyboard.press("Escape");
+    await pause(300);
+    const r3 = await rectOf(p, `${rtl} [data-sortable-item="rtl3"]`);
+    await carry(p, "#cat-sortable-rtl-handle-rtl1", `${rtl} [data-sortable-item="rtl1"]`, r3.x - 10, r3.y);
+    await p.mouse.up();
+    await pause(400);
+    const rtlDrag = await ids(p, rtl);
+    check(
+      mirrored && rtlKey === "rtl2,rtl1,rtl3,rtl4" && rtlDrag === "rtl2,rtl3,rtl1,rtl4",
+      `data: right-to-left sortable row (${JSON.stringify({ mirrored, rtlKey, rtlDrag })})`,
+    );
+
+    // A grid: a tile moves freely and takes the nearest place; ↓ moves a row.
+    const grid = "#cat-sortable-grid";
+    await show(p, grid);
+    const cols = await p.$eval(grid, (el) => {
+      const tops = [...el.querySelectorAll("[data-sortable-item]")].map((i) => i.getBoundingClientRect().top);
+      return tops.filter((t) => Math.abs(t - tops[0]!) < 2).length;
+    });
+    const tLast = await rectOf(p, `${grid} [data-sortable-item="tile8"]`);
+    await carry(p, "#cat-sortable-grid-handle-tile1", `${grid} [data-sortable-item="tile1"]`, tLast.x, tLast.y, 14);
+    await p.mouse.up();
+    await pause(400);
+    const gridDrag = await ids(p, grid);
+    await p.focus("#cat-sortable-grid-handle-tile2");
+    await p.keyboard.press("Space");
+    await p.keyboard.press("ArrowDown");
+    await p.keyboard.press("Space");
+    await pause(400);
+    const gridKey = (await ids(p, grid)).split(",").indexOf("tile2");
+    check(
+      cols >= 2 && cols < 8 && gridDrag === "tile2,tile3,tile4,tile5,tile6,tile7,tile8,tile1" && gridKey === cols,
+      `data: sortable grid (${JSON.stringify({ cols, gridDrag, gridKey })})`,
+    );
+
+    // Table rows: the DataTable is the container, a row is the item, and
+    // the hidden inputs — pointed at a form elsewhere — post in row order.
+    const rows = "#cat-sortable-rows";
+    await show(p, rows);
+    const s3 = await rectOf(p, `${rows} tr[data-sortable-item="s3"]`);
+    await carry(p, "#cat-sortable-rows-handle-s1", `${rows} tr[data-sortable-item="s1"]`, s3.x, s3.y + 4);
+    const rowDrag = await p.$eval(`${rows} tr[data-sortable-dragging]`, (el) => ({
+      translate: getComputedStyle(el).translate,
+      parent: el.parentElement!.tagName,
+    })).catch(() => null);
+    await p.mouse.up();
+    await pause(400);
+    const table = {
+      order: await ids(p, rows),
+      posted: await posted(p, "#cat-sortable-rows-form", "step"),
+      cells: await p.$$eval(`${rows} tbody tr`, (trs) => trs.map((tr) => tr.children[1]!.textContent!.trim()).join()),
+      ...(await residue(p)),
+    };
+    check(
+      rowDrag?.parent === "TBODY" && !!rowDrag.translate && rowDrag.translate !== "none" &&
+        table.order === "s2,s3,s1,s4" && table.posted === table.order &&
+        table.cells === "Run the migration,Smoke test,Freeze the branch,Announce" && clean(table),
+      `data: sortable table rows (${JSON.stringify({ rowDrag, table })})`,
+    );
+
+    // Near the edge of its scroll box the box scrolls, and the item goes with it.
+    const scroll = "#cat-sortable-scroll";
+    await show(p, "#cat-sortable-box");
+    const boxRect = await rectOf(p, "#cat-sortable-box");
+    const sh = await rectOf(p, "#cat-sortable-scroll-handle-stop1");
+    await p.mouse.move(sh.x, sh.y);
+    await p.mouse.down();
+    await p.mouse.move(sh.x, boxRect.bottom - 8, { steps: 8 });
+    await pause(900);
+    const scrolled = await p.$eval("#cat-sortable-box", (el) => el.scrollTop);
+    await p.mouse.up();
+    await pause(400);
+    const stop = (await ids(p, scroll)).split(",").indexOf("stop1");
+    check(
+      scrolled > 40 && stop > 4,
+      `data: sortable does not scroll its box at the edge (scrollTop ${scrolled}, index ${stop})`,
+    );
+
+    // autosubmit: a drop that changed the order submits the form, once.
+    await show(p, "#cat-sortable-auto");
+    const submitsBefore = (await recorded(p)).submits.length;
+    await p.focus("#cat-sortable-auto-handle-fav1");
+    await p.keyboard.press("Space");
+    await p.keyboard.press("Space"); // lifted and dropped where it was: nothing to submit
+    await pause(60);
+    const idle = (await recorded(p)).submits.length;
+    await p.keyboard.press("Space");
+    await p.keyboard.press("ArrowDown");
+    await p.keyboard.press("Space");
+    await pause(100);
+    const auto = (await recorded(p)).submits.slice(submitsBefore);
+    check(
+      idle === submitsBefore && auto.length === 1 && auto[0]?.form === "cat-sortable-auto-form" &&
+        auto[0]?.fields === "favourite=fav2&favourite=fav1&favourite=fav3",
+      `data: sortable autosubmit (${JSON.stringify({ idle: idle - submitsBefore, auto })})`,
+    );
+
+    // disabled: handles are off and nothing drags.
+    await show(p, "#cat-sortable-off");
+    const offHandle = await rectOf(p, "#cat-sortable-off-handle-lock1");
+    const offLast = await rectOf(p, '#cat-sortable-off [data-sortable-item="lock3"]');
+    await p.mouse.move(offHandle.x, offHandle.y);
+    await p.mouse.down();
+    await p.mouse.move(offHandle.x, offLast.y, { steps: 8 });
+    const offMid = await residue(p);
+    await p.mouse.up();
+    const off = {
+      order: await ids(p, "#cat-sortable-off"),
+      disabled: await p.$$eval(
+        "#cat-sortable-off [data-sortable-handle]",
+        (els) => els.every((el) => (el as HTMLButtonElement).disabled),
+      ),
+      posted: await p.$$eval(
+        "#cat-sortable-off [data-sortable-value]",
+        (els) => els.map((el) => (el as HTMLInputElement).value).join(),
+      ),
+    };
+    check(
+      off.order === "lock1,lock2,lock3" && off.disabled && off.posted === off.order && !offMid.sorting,
+      `data: a disabled sortable still drags (${JSON.stringify({ off, offMid })})`,
+    );
+
+    // After a swap replaced the list: the new markup is wired and works.
+    await show(p, "#cat-sortable-labels");
+    await p.evaluate(() => {
+      const old = document.querySelector("#cat-sortable-labels")!;
+      const fresh = old.cloneNode(true) as HTMLElement;
+      // What the server would send: none of the script's own marks.
+      fresh.removeAttribute("data-sortable-ready");
+      fresh.removeAttribute("data-sortable-help");
+      fresh.querySelectorAll("[data-sortable-handle]").forEach((h) => {
+        h.removeAttribute("aria-describedby");
+        h.removeAttribute("aria-pressed");
+      });
+      old.replaceWith(fresh);
+      fresh.dispatchEvent(new CustomEvent("rapid:swapped", { bubbles: true, detail: { method: "post" } }));
+    });
+    const rewired = await p.$eval("#cat-sortable-labels-handle-track1", (el) => ({
+      pressed: el.getAttribute("aria-pressed"),
+      help: document.getElementById(el.getAttribute("aria-describedby") ?? "")?.textContent,
+    }));
+    const swLast = await rectOf(p, '#cat-sortable-labels [data-sortable-item="track3"]');
+    await carry(
+      p,
+      "#cat-sortable-labels-handle-track1",
+      '#cat-sortable-labels [data-sortable-item="track1"]',
+      swLast.x,
+      swLast.y + 6,
+    );
+    await p.mouse.up();
+    await pause(400);
+    const swapped = { order: await ids(p, "#cat-sortable-labels"), ...(await residue(p)) };
+    check(
+      rewired.pressed === "false" && !!rewired.help?.startsWith("Space picks up") &&
+        swapped.order === "track2,track3,track1" && clean(swapped),
+      `data: a sortable list swapped in is not re-initialised (${JSON.stringify({ rewired, swapped })})`,
+    );
+    // A swap that takes the list away mid-drag leaves nothing behind.
+    const gone = await rectOf(p, "#cat-sortable-labels-handle-track2");
+    await p.mouse.move(gone.x, gone.y);
+    await p.mouse.down();
+    await p.mouse.move(gone.x, gone.y + 30, { steps: 4 });
+    await p.evaluate(() => {
+      const old = document.querySelector("#cat-sortable-labels")!;
+      const holder = old.parentElement!;
+      old.remove();
+      holder.dispatchEvent(new CustomEvent("rapid:swapped", { bubbles: true, detail: { method: "post" } }));
+    });
+    const orphan = await residue(p);
+    await p.mouse.up();
+    check(
+      clean(orphan),
+      `data: a sortable list swapped away mid-drag leaves the page marked (${JSON.stringify(orphan)})`,
+    );
+    await p.close();
+  });
+
+  // Reduced motion: the order changes, nothing slides.
+  await block("Sortable motion", async () => {
+    const p = await open("sortable", { reduced: true });
+    await show(p, "#cat-sortable-list");
+    await p.focus("#cat-sortable-list-handle-brief");
+    await p.keyboard.press("Space");
+    await p.keyboard.press("ArrowDown");
+    const still = await p.$eval("#cat-sortable-list", (el) => ({
+      order: [...el.querySelectorAll("[data-sortable-item]")].map((i) => i.getAttribute("data-sortable-item")).join(),
+      // The slides are script animations; reset.css's 0.01ms transitions are not motion.
+      running: [...el.children].reduce(
+        (n, c) => n + c.getAnimations().filter((a) => !(a instanceof CSSTransition)).length,
+        0,
+      ),
+    }));
+    await p.keyboard.press("Escape");
+    check(
+      still.order === "review,brief,build,launch,retro" && still.running === 0,
+      `data: sortable still slides under reduced motion (${JSON.stringify(still)})`,
+    );
+    await p.close();
+    // …and with motion allowed the neighbours do slide.
+    const m = await open("sortable");
+    await show(m, "#cat-sortable-list");
+    // Slowed down, so counting the slides is not a race.
+    await m.$eval("#cat-sortable-list", (el) => (el as HTMLElement).style.setProperty("--sortable-duration", "3s"));
+    await m.focus("#cat-sortable-list-handle-brief");
+    await m.keyboard.press("Space");
+    await m.keyboard.press("ArrowDown");
+    const sliding = await m.$eval(
+      "#cat-sortable-list",
+      (el) =>
+        [...el.children].reduce(
+          (n, c) => n + c.getAnimations().filter((a) => !(a instanceof CSSTransition)).length,
+          0,
+        ),
+    );
+    check(sliding >= 2, `data: sortable neighbours do not slide (FLIP) when an item moves (${sliding} animations)`);
+    await m.close();
+  });
+
+  // A finger, at 375px: the handle drags at once; a handle-less item
+  // lifts after a press-and-hold, and a quick swipe on it is not a drag.
+  await block("Sortable touch", async () => {
+    const p = await open("sortable", { width: 375, height: 800, touch: true });
+    const overflow = await p.evaluate(() => document.documentElement.scrollWidth - innerWidth);
+    check(overflow <= 0, `data: sortable page overflows a phone by ${overflow}px`);
+    const list = "#cat-sortable-list";
+    await show(p, list);
+    const from = await rectOf(p, "#cat-sortable-list-handle-brief");
+    const to = await rectOf(p, `${list} [data-sortable-item="build"]`);
+    const target = await p.$eval("#cat-sortable-list-handle-brief", (el) => {
+      const r = el.getBoundingClientRect();
+      return Math.min(r.width, r.height);
+    });
+    const pageY = await p.evaluate(() => scrollY);
+    await p.touchscreen.touchStart(from.x, from.y);
+    for (let i = 1; i <= 10; i++) await p.touchscreen.touchMove(from.x, from.y + ((to.y + 8 - from.y) * i) / 10);
+    const midTouch = await residue(p);
+    await p.touchscreen.touchEnd();
+    await pause(400);
+    const touched = {
+      order: await ids(p, list),
+      scrolled: (await p.evaluate(() => scrollY)) - pageY,
+      ...(await residue(p)),
+    };
+    check(
+      target >= 24 && midTouch.sorting && touched.order === "review,build,brief,launch,retro" &&
+        touched.scrolled === 0 &&
+        clean(touched),
+      `data: sortable touch drag on a handle (${JSON.stringify({ target, midTouch, touched })})`,
+    );
+    const whole = "#cat-sortable-whole";
+    await show(p, whole);
+    const a = await rectOf(p, `${whole} [data-sortable-item="p1"]`);
+    const b = await rectOf(p, `${whole} [data-sortable-item="p3"]`);
+    // A swipe: the finger moves at once.
+    await p.touchscreen.touchStart(a.x, a.y);
+    for (let i = 1; i <= 6; i++) await p.touchscreen.touchMove(a.x, a.y + ((b.y - a.y) * i) / 6);
+    const swipe = await residue(p);
+    await p.touchscreen.touchEnd();
+    await pause(200);
+    const swiped = await ids(p, whole);
+    // A hold, then the move.
+    await show(p, whole);
+    const a2 = await rectOf(p, `${whole} [data-sortable-item="p1"]`);
+    const b2 = await rectOf(p, `${whole} [data-sortable-item="p3"]`);
+    await p.touchscreen.touchStart(a2.x, a2.y);
+    await pause(450);
+    const held = await residue(p);
+    for (let i = 1; i <= 8; i++) await p.touchscreen.touchMove(a2.x, a2.y + ((b2.y + 6 - a2.y) * i) / 8);
+    await p.touchscreen.touchEnd();
+    await pause(400);
+    const holdDrag = { order: await ids(p, whole), ...(await residue(p)) };
+    check(
+      !swipe.sorting && swiped === "p1,p2,p3,p4" && held.sorting && holdDrag.order === "p2,p3,p1,p4" && clean(holdDrag),
+      `data: sortable handle-less touch (swipe vs hold) (${JSON.stringify({ swipe, swiped, held, holdDrag })})`,
+    );
+    await p.close();
+  });
+
+  // Without the script: no handles, Move up / Move down submit buttons, and
+  // the order inputs are all there to post.
+  await block("Sortable without JavaScript", async () => {
+    const p = await open("sortable", { js: false });
+    const plain = await p.evaluate(() => {
+      const shown = (el: Element | null) => !!el && (el as HTMLElement).offsetParent !== null;
+      const list = document.querySelector("#cat-sortable-list")!;
+      const steps = [...list.querySelectorAll<HTMLButtonElement>(".sortable__fallback button")];
+      const form = document.querySelector<HTMLFormElement>("#cat-sortable-form")!;
+      return {
+        handles: [...document.querySelectorAll("[data-sortable-handle]")].filter(shown).length,
+        steps: steps.filter(shown).map((b) => `${b.type}:${b.name}=${b.value}${b.disabled ? ":off" : ""}`),
+        named: steps[1]?.getAttribute("aria-label"),
+        posted: new FormData(form).getAll("order").join(),
+        withStep: new FormData(form, steps[1]).get("order-down"),
+        rows: new FormData(document.querySelector<HTMLFormElement>("#cat-sortable-rows-form")!).getAll("step").join(),
+        noFallback: [...document.querySelectorAll("#cat-sortable-labels .sortable__fallback")].length,
+      };
+    });
+    check(
+      plain.handles === 0 && plain.steps.length === 10 && plain.steps[0] === "submit:order-up=brief:off" &&
+        plain.steps[1] === "submit:order-down=brief" && plain.steps[9] === "submit:order-down=retro:off" &&
+        plain.named === "Move Write the brief down" && plain.posted === "brief,review,build,launch,retro" &&
+        plain.withStep === "brief" && plain.rows === "s1,s2,s3,s4" && plain.noFallback === 0,
+      `data: sortable without JavaScript (${JSON.stringify(plain)})`,
+    );
+    await p.close();
+  });
+
+  /* -------------------------------------------------------- InlineEdit */
+  const state = (p: Page, id: string) =>
+    p.$eval(`#${id}`, (root) => {
+      const shown = (el: Element | null) => !!el && (el as HTMLElement).offsetParent !== null;
+      const input = root.querySelector<HTMLInputElement | HTMLTextAreaElement>("[data-inline-edit-input]")!;
+      const text = root.querySelector<HTMLButtonElement>("[data-inline-edit-open]")!;
+      const active = document.activeElement;
+      return {
+        editing: root.hasAttribute("data-editing"),
+        text: shown(text),
+        input: shown(input),
+        save: shown(root.querySelector("[data-inline-edit-save]")),
+        cancel: shown(root.querySelector("[data-inline-edit-cancel]")),
+        value: input.value,
+        shownValue: root.querySelector("[data-inline-edit-value]")!.textContent,
+        empty: root.querySelector("[data-inline-edit-value]")!.hasAttribute("data-empty"),
+        focus: active === input ? "input" : active === text ? "text" : active?.tagName ?? "",
+        selected: active === input && "selectionStart" in input ? `${input.selectionStart}-${input.selectionEnd}` : "",
+        error: root.querySelector(".form-field__error")?.textContent ?? "",
+        invalid: input.getAttribute("aria-invalid"),
+        proxy: input.getAttribute("data-validate-proxy"),
+        saving: root.hasAttribute("data-saving"),
+        busy: root.getAttribute("aria-busy"),
+        readOnly: input.readOnly,
+        loading: !!root.querySelector("[data-inline-edit-save].btn--loading"),
+      };
+    });
+  /** Submits are recorded, not navigated; `inline-edit:*` events too. */
+  const trap = (p: Page) =>
+    p.evaluate(() => {
+      const w = globalThis as unknown as Probe;
+      w.submits = [];
+      w.events = [];
+      for (const type of ["inline-edit:open", "inline-edit:cancel", "inline-edit:save"]) {
+        document.addEventListener(type, (e) =>
+          w.events.push(`${type.split(":")[1]}:${JSON.stringify((e as CustomEvent).detail)}`));
+      }
+      // Bubbling on document, like the rAPId runtime: with `window.fakeRuntime`
+      // it also emits the runtime's rapid:request on the form's target.
+      document.addEventListener("submit", (e) => {
+        e.preventDefault();
+        const form = e.target as HTMLFormElement;
+        w.submits.push({
+          form: form.id,
+          fields: [...new FormData(form).entries()].map(([k, v]) =>
+            `${k}=${v}`
+          ).join("&"),
+        });
+        if (!w.fakeRuntime) {
+          return;
+        }
+        const target = document.querySelector(form.getAttribute("data-target") ?? "") ?? form;
+        target.dispatchEvent(
+          new CustomEvent("rapid:request", { bubbles: true, detail: { url: form.action, method: "POST" } }),
+        );
+      });
+    });
+  const trapped = (p: Page) =>
+    p.evaluate(() => ({
+      submits: (globalThis as unknown as Probe).submits,
+      events: (globalThis as unknown as Probe).events,
+    }));
+  /** Replaces the focused field's text by typing. */
+  const type = async (p: Page, text: string) => {
+    await p.evaluate(() => (document.activeElement as HTMLInputElement).select?.());
+    await p.keyboard.press("Backspace");
+    if (text) await p.keyboard.type(text);
+  };
+
+  await block("InlineEdit", async () => {
+    const p = await open("inline-edit");
+    await trap(p);
+
+    // Reads as text; the text is a button that opens the field.
+    await show(p, "#cat-ie-md");
+    const idle = await state(p, "cat-ie-md");
+    const named = await p.$eval("#cat-ie-md", (root) => ({
+      tag: root.tagName,
+      method: root.getAttribute("method"),
+      button: root.querySelector("[data-inline-edit-open]")!.textContent,
+      field: root.querySelector("[data-inline-edit-input]")!.getAttribute("aria-label"),
+      icon: !!root.querySelector("[data-inline-edit-open] svg"),
+    }));
+    check(
+      !idle.editing && idle.text && !idle.input && !idle.save && !idle.cancel && idle.proxy === "#cat-ie-md-text" &&
+        named.tag === "FORM" && named.method === "post" && named.button === "Edit Client: Northwind Traders" &&
+        named.field === "Client" && named.icon,
+      `data: InlineEdit at rest is not text you can press (${JSON.stringify({ idle, named })})`,
+    );
+    await p.click("#cat-ie-md-text");
+    const opened = await state(p, "cat-ie-md");
+    check(
+      opened.editing && !opened.text && opened.input && opened.save && opened.cancel && opened.focus === "input" &&
+        opened.selected === "0-17" && opened.proxy === null,
+      `data: InlineEdit does not open its field (${JSON.stringify(opened)})`,
+    );
+    // Escape: the value comes back, focus returns to the text.
+    await type(p, "Contoso");
+    await p.keyboard.press("Escape");
+    const escaped = await state(p, "cat-ie-md");
+    check(
+      !escaped.editing && escaped.value === "Northwind Traders" && escaped.shownValue === "Northwind Traders" &&
+        escaped.focus === "text" && escaped.text && !escaped.input,
+      `data: InlineEdit Escape does not restore the value and the focus (${JSON.stringify(escaped)})`,
+    );
+    // Cancel: the same, by button (opened from the keyboard this time).
+    await p.keyboard.press("Enter");
+    await type(p, "Fabrikam");
+    await p.click("#cat-ie-md [data-inline-edit-cancel]");
+    const cancelled = await state(p, "cat-ie-md");
+    check(
+      !cancelled.editing && cancelled.value === "Northwind Traders" && cancelled.focus === "text",
+      `data: InlineEdit Cancel does not restore the value and the focus (${JSON.stringify(cancelled)})`,
+    );
+    // Enter saves: the form itself submits, with the field's value.
+    await p.click("#cat-ie-md-text");
+    await type(p, "Contoso");
+    await p.keyboard.press("Enter");
+    const saved = await trapped(p);
+    check(
+      saved.submits.length === 1 && saved.submits[0]?.form === "cat-ie-md" &&
+        saved.submits[0]?.fields === "title=Contoso" &&
+        saved.events.join("|") ===
+          'open:{"name":"title","value":"Northwind Traders"}|cancel:{"name":"title","value":"Northwind Traders"}|' +
+            'open:{"name":"title","value":"Northwind Traders"}|cancel:{"name":"title","value":"Northwind Traders"}|' +
+            'open:{"name":"title","value":"Northwind Traders"}|save:{"name":"title","value":"Contoso","previous":"Northwind Traders"}',
+      `data: InlineEdit Enter does not submit the form (${JSON.stringify(saved)})`,
+    );
+    await p.keyboard.press("Escape");
+
+    // Sizes: sm reads smaller than md, lg as a title; the controls follow.
+    const sizes = await p.evaluate(() =>
+      ["sm", "md", "lg"].map((size) => {
+        const root = document.querySelector(`#cat-ie-${size}`)!;
+        const text = root.querySelector("[data-inline-edit-value]")!;
+        return { font: parseFloat(getComputedStyle(text).fontSize), weight: getComputedStyle(text).fontWeight };
+      })
+    );
+    check(
+      sizes[0]!.font < sizes[1]!.font && sizes[1]!.font < sizes[2]!.font && Number(sizes[2]!.weight) >= 600,
+      `data: InlineEdit sizes (${JSON.stringify(sizes)})`,
+    );
+
+    // The pending state, from the runtime's own events — then the reply
+    // replaces the component and focus goes to the new text.
+    await show(p, "#cat-ie-rapid");
+    await p.evaluate(() => ((globalThis as unknown as Probe).fakeRuntime = true));
+    const rapidIdle = await p.$eval("#cat-ie-rapid", (root) => ({
+      csrf: root.querySelector<HTMLInputElement>('input[type=hidden][name="_csrf"]')?.value,
+      button: root.querySelector("[data-inline-edit-open]")!.textContent,
+      save: root.querySelector("[data-inline-edit-save]")!.textContent,
+      label: root.querySelector("label")?.textContent,
+    }));
+    // The visible label opens the editor too (its field is not drawn while shut).
+    await p.click("#cat-ie-rapid label");
+    const byLabel = await state(p, "cat-ie-rapid");
+    await type(p, "Artemis");
+    await p.keyboard.press("Enter");
+    const pending = await state(p, "cat-ie-rapid");
+    const sent = (await trapped(p)).submits.at(-1);
+    check(
+      rapidIdle.csrf === "catalogue-token" && rapidIdle.button === "Rename Project name: Apollo" &&
+        rapidIdle.save === "Rename" && rapidIdle.label === "Project name" && byLabel.editing &&
+        byLabel.focus === "input",
+      `data: InlineEdit label, csrfToken and labels (${JSON.stringify({ rapidIdle, byLabel })})`,
+    );
+    check(
+      pending.saving && pending.busy === "true" && pending.readOnly && pending.loading && pending.editing &&
+        sent?.fields === "_csrf=catalogue-token&project=Artemis",
+      `data: InlineEdit shows no pending state on rapid:request (${JSON.stringify({ pending, sent })})`,
+    );
+    await p.evaluate(() => {
+      const old = document.querySelector("#cat-ie-rapid")!;
+      const fresh = old.cloneNode(true) as HTMLElement;
+      // The server's reply: the component at rest, with the saved value.
+      for (const name of ["data-editing", "data-saving", "aria-busy"]) fresh.removeAttribute(name);
+      const input = fresh.querySelector<HTMLInputElement>("[data-inline-edit-input]")!;
+      input.setAttribute("value", "Artemis");
+      input.removeAttribute("readonly");
+      input.removeAttribute("data-validate-proxy");
+      fresh.querySelector("[data-inline-edit-save]")!.classList.remove("btn--loading");
+      fresh.querySelector("[data-inline-edit-value]")!.textContent = "Artemis";
+      old.replaceWith(fresh);
+      fresh.dispatchEvent(new CustomEvent("rapid:swapped", { bubbles: true, detail: { status: 200, method: "POST" } }));
+    });
+    const replaced = await state(p, "cat-ie-rapid");
+    check(
+      !replaced.editing && !replaced.saving && replaced.busy === null && replaced.shownValue === "Artemis" &&
+        replaced.focus === "text" && replaced.proxy === "#cat-ie-rapid-text",
+      `data: InlineEdit after the reply swapped in (${JSON.stringify(replaced)})`,
+    );
+    // A failed request: the editor stays open, says so, and a retry is not blocked.
+    await p.keyboard.press("Enter");
+    await type(p, "Gemini");
+    await p.keyboard.press("Enter");
+    await p.$eval(
+      "#cat-ie-rapid",
+      (root) =>
+        root.dispatchEvent(new CustomEvent("rapid:error", { bubbles: true, detail: { status: 500, body: "" } })),
+    );
+    const failed = await state(p, "cat-ie-rapid");
+    const retries = (await trapped(p)).submits.length;
+    await p.keyboard.press("Enter");
+    const retried = { count: (await trapped(p)).submits.length, ...(await state(p, "cat-ie-rapid")) };
+    await p.$eval(
+      "#cat-ie-rapid",
+      (root) => root.dispatchEvent(new CustomEvent("rapid:error", { bubbles: true, detail: { status: 0, body: "" } })),
+    );
+    await p.keyboard.type("x");
+    const edited = await state(p, "cat-ie-rapid");
+    await p.keyboard.press("Escape");
+    const after = await state(p, "cat-ie-rapid");
+    check(
+      failed.editing && !failed.saving && !failed.readOnly && !failed.loading && failed.busy === null &&
+        failed.error === "The name was not saved." && failed.invalid === "true" && failed.focus === "input" &&
+        failed.value === "Gemini" && retried.count === retries + 1 && retried.saving && retried.error === "" &&
+        edited.error === "" && edited.value === "Geminix" && !after.editing && after.value === "Artemis" &&
+        after.error === "",
+      `data: InlineEdit after rapid:error (${JSON.stringify({ failed, retried, edited, after })})`,
+    );
+    await p.evaluate(() => ((globalThis as unknown as Probe).fakeRuntime = false));
+
+    // Native constraints, reported by form.js in the field's own slot.
+    await show(p, "#cat-ie-required");
+    await p.click("#cat-ie-required-text");
+    const maxLength = await p.$eval(
+      "#cat-ie-required-input",
+      (el) => `${(el as HTMLInputElement).maxLength}|${(el as HTMLInputElement).required}`,
+    );
+    await type(p, "");
+    const before = (await trapped(p)).submits.length;
+    await p.keyboard.press("Enter");
+    const missing = { count: (await trapped(p)).submits.length - before, ...(await state(p, "cat-ie-required")) };
+    await p.keyboard.type("ACME!");
+    const pattern = await state(p, "cat-ie-required");
+    const slot = await p.$eval("#cat-ie-required", (root) => {
+      const error = root.querySelector(".form-field__error")!;
+      return {
+        id: error.id,
+        inField: error.parentElement!.classList.contains("inline-edit__field"),
+        described: root.querySelector("[data-inline-edit-input]")!.getAttribute("aria-describedby"),
+        novalidate: root.hasAttribute("novalidate"),
+      };
+    });
+    await p.keyboard.press("Escape");
+    const cleared = await state(p, "cat-ie-required");
+    check(
+      maxLength === "12|true" && missing.count === 0 && missing.editing && missing.error === "A handle is required." &&
+        missing.invalid === "true" && missing.focus === "input" &&
+        pattern.error === "Lowercase letters and digits only." && slot.id === "cat-ie-required-input-error" &&
+        slot.inField && slot.described === slot.id && slot.novalidate && !cleared.editing && cleared.value === "acme" &&
+        cleared.error === "" && cleared.invalid === null && cleared.focus === "text",
+      `data: InlineEdit native constraints (${JSON.stringify({ maxLength, missing, pattern, slot, cleared })})`,
+    );
+
+    // The server's error: rendered open; Cancel goes back to what is stored.
+    await show(p, "#cat-ie-error");
+    const rejected = await state(p, "cat-ie-error");
+    await p.click("#cat-ie-error [data-inline-edit-cancel]");
+    const backed = await state(p, "cat-ie-error");
+    check(
+      rejected.editing && rejected.input && rejected.value === "spring sale" &&
+        rejected.error === "A slug cannot contain spaces." && rejected.invalid === "true" && !backed.editing &&
+        backed.value === "spring-sale" && backed.shownValue === "spring-sale" && backed.error === "" &&
+        backed.invalid === null && backed.focus === "text",
+      `data: InlineEdit server error and savedValue (${JSON.stringify({ rejected, backed })})`,
+    );
+
+    // blur: save / cancel / keep.
+    const blurOut = async (id: string, text: string | null) => {
+      await show(p, `#${id}`);
+      await p.click(`#${id}-text`);
+      if (text !== null) await type(p, text);
+      const count = (await trapped(p)).submits.length;
+      await p.click("h1");
+      await pause(80);
+      return { sent: (await trapped(p)).submits.slice(count), ...(await state(p, id)) };
+    };
+    const blurSave = await blurOut("cat-ie-blur-save", "Final");
+    await p.$eval("#cat-ie-blur-save", (root) => {
+      (root.querySelector("[data-inline-edit-input]") as HTMLInputElement).value = "Draft";
+      root.querySelector<HTMLButtonElement>("[data-inline-edit-cancel]")!.click();
+    });
+    const blurSame = await blurOut("cat-ie-blur-save", null);
+    const blurCancel = await blurOut("cat-ie-blur-cancel", "Final");
+    const blurKeep = await blurOut("cat-ie-blur-keep", "Final");
+    check(
+      blurSave.sent.length === 1 && blurSave.sent[0]?.fields === "label=Final" && blurSame.sent.length === 0 &&
+        !blurSame.editing && blurCancel.sent.length === 0 && !blurCancel.editing && blurCancel.value === "Draft" &&
+        blurCancel.focus !== "text" && blurKeep.sent.length === 0 && blurKeep.editing && blurKeep.value === "Final",
+      `data: InlineEdit blur modes (${JSON.stringify({ blurSave, blurSame, blurCancel, blurKeep })})`,
+    );
+    await p.$eval("#cat-ie-blur-keep [data-inline-edit-cancel]", (el) => (el as HTMLButtonElement).click());
+
+    // multiline: Enter is a line, Ctrl+Enter saves; the text keeps its lines.
+    await show(p, "#cat-ie-notes");
+    const lines = await p.$eval("#cat-ie-notes [data-inline-edit-value]", (el) => ({
+      space: getComputedStyle(el).whiteSpace,
+      tall: el.getBoundingClientRect().height > parseFloat(getComputedStyle(el).lineHeight) * 1.5,
+    }));
+    await p.click("#cat-ie-notes-text");
+    const area = await p.$eval("#cat-ie-notes-input", (el) => `${el.tagName}:${document.activeElement === el}`);
+    const count = (await trapped(p)).submits.length;
+    await p.keyboard.press("Enter");
+    await p.keyboard.type("Done");
+    const typed = (await trapped(p)).submits.length - count;
+    await p.keyboard.down("Control");
+    await p.keyboard.press("Enter");
+    await p.keyboard.up("Control");
+    const multi = (await trapped(p)).submits.slice(count);
+    await p.keyboard.press("Escape");
+    check(
+      lines.space === "pre-line" && lines.tall && area === "TEXTAREA:true" && typed === 0 && multi.length === 1 &&
+        /the day before\.\r?\nDone$/.test(multi[0]?.fields ?? ""),
+      `data: InlineEdit multiline (${JSON.stringify({ lines, area, typed, multi })})`,
+    );
+
+    // placeholder: an empty value reads as the invitation; icons name themselves; disabled does not open.
+    const misc = await p.evaluate(() => {
+      const empty = document.querySelector("#cat-ie-empty [data-inline-edit-value]")!;
+      const cell = document.querySelector("#cat-ie-cell-l1")!;
+      const off = document.querySelector("#cat-ie-off")!;
+      return {
+        placeholder: empty.textContent,
+        empty: empty.hasAttribute("data-empty"),
+        quiet: getComputedStyle(empty).color !==
+          getComputedStyle(document.querySelector("#cat-ie-md [data-inline-edit-value]")!).color,
+        cellForm: cell.tagName === "FORM" && cell.closest("td") !== null &&
+          cell.parentElement!.closest("form") === null,
+        icons: [...cell.querySelectorAll(".inline-edit__actions button")].map((b) =>
+          `${b.getAttribute("aria-label")}:${b.textContent!.trim()}`
+        ).join(),
+        offButton: off.querySelector<HTMLButtonElement>("[data-inline-edit-open]")!.disabled,
+        offField: off.querySelector<HTMLInputElement>("[data-inline-edit-input]")!.disabled,
+      };
+    });
+    check(
+      misc.placeholder === "Add a tagline" && misc.empty && misc.quiet && misc.cellForm &&
+        misc.icons === "Save:,Cancel:" &&
+        misc.offButton && misc.offField,
+      `data: InlineEdit placeholder / icons / disabled (${JSON.stringify(misc)})`,
+    );
+    await show(p, "#cat-ie-empty");
+    await p.click("#cat-ie-empty-text");
+    await p.keyboard.type("Fast links");
+    await p.click("#cat-ie-empty [data-inline-edit-save]");
+    const filled = (await trapped(p)).submits.at(-1);
+    check(
+      filled?.fields === "tagline=Fast links",
+      `data: InlineEdit Save button does not submit (${JSON.stringify(filled)})`,
+    );
+    await p.keyboard.press("Escape");
+
+    // form: false — no form of its own; the form around it posts it, and a
+    // constraint that fails while the editor is shut is reported on the text.
+    await show(p, "#cat-ie-form");
+    const bare = await p.$eval("#cat-ie-inform", (root) => ({
+      tag: root.tagName,
+      forms: document.querySelectorAll("#cat-ie-form form").length,
+      owner: (root.querySelector("[data-inline-edit-input]") as HTMLInputElement).form?.id,
+      save: (root.querySelector("[data-inline-edit-save]") as HTMLButtonElement).type,
+    }));
+    await p.click("#cat-ie-inform-text");
+    await type(p, "Countess Lovelace");
+    const formCount = (await trapped(p)).submits.length;
+    await p.keyboard.press("Enter");
+    const outer = (await trapped(p)).submits.slice(formCount);
+    await p.keyboard.press("Escape");
+    await p.$eval("#cat-ie-inform-input", (el) => ((el as HTMLInputElement).value = ""));
+    await p.click("#cat-ie-form button[type=submit]:not([data-inline-edit-save])");
+    await pause(100);
+    const shut = await p.$eval("#cat-ie-inform", (root) => ({
+      error: root.querySelector(".form-field__error")?.textContent ?? "",
+      marked: root.querySelector("[data-inline-edit-open]")!.getAttribute("aria-invalid"),
+      focus: document.activeElement === root.querySelector("[data-inline-edit-open]"),
+      underline: getComputedStyle(root.querySelector("[data-inline-edit-value]")!).textDecorationLine,
+    }));
+    const blocked = (await trapped(p)).submits.length - formCount - outer.length;
+    await p.click("#cat-ie-inform-text");
+    const moved = await p.$eval("#cat-ie-inform", (root) => ({
+      input: root.querySelector("[data-inline-edit-input]")!.getAttribute("aria-invalid"),
+      text: root.querySelector("[data-inline-edit-open]")!.getAttribute("aria-invalid"),
+    }));
+    await p.keyboard.press("Escape");
+    check(
+      bare.tag === "DIV" && bare.forms === 0 && bare.owner === "cat-ie-form" && bare.save === "submit" &&
+        outer.length === 1 && outer[0]?.form === "cat-ie-form" &&
+        outer[0]?.fields === "email=ada@example.com&display-name=Countess Lovelace" && blocked === 0 &&
+        shut.error !== "" && shut.marked === "true" && shut.focus && shut.underline === "underline" &&
+        moved.input === "true" && moved.text === null,
+      `data: InlineEdit form: false (${JSON.stringify({ bare, outer, blocked, shut, moved })})`,
+    );
+    await p.close();
+  });
+
+  // A phone: the open editor wraps inside 375px.
+  await block("InlineEdit at 375px", async () => {
+    const p = await open("inline-edit", { width: 375, height: 800 });
+    await show(p, "#cat-ie-lg");
+    await p.click("#cat-ie-lg-text");
+    await show(p, "#cat-ie-notes");
+    await p.click("#cat-ie-notes-text");
+    const phone = await p.evaluate(() => ({
+      overflow: document.documentElement.scrollWidth - innerWidth,
+      inside: [...document.querySelectorAll("#cat-ie-lg input, #cat-ie-lg button, #cat-ie-notes textarea")].every(
+        (el) => {
+          const r = el.getBoundingClientRect();
+          return r.width === 0 || (r.left >= 0 && r.right <= innerWidth);
+        },
+      ),
+      target: Math.min(
+        ...[...document.querySelectorAll(".inline-edit__text")].filter((el) => (el as HTMLElement).offsetParent).map((
+          el,
+        ) => el.getBoundingClientRect().height),
+      ),
+    }));
+    check(
+      phone.overflow <= 0 && phone.inside && phone.target >= 24,
+      `data: InlineEdit at 375px (${JSON.stringify(phone)})`,
+    );
+    await p.close();
+  });
+
+  // Without the script: the form as it is — the field and Save, posting.
+  await block("InlineEdit without JavaScript", async () => {
+    const p = await open("inline-edit", { js: false });
+    const plain = await p.evaluate(() => {
+      const shown = (el: Element | null) => !!el && (el as HTMLElement).offsetParent !== null;
+      const root = document.querySelector<HTMLFormElement>("#cat-ie-rapid")!;
+      return {
+        text: [...document.querySelectorAll("[data-inline-edit-open]")].filter(shown).length,
+        cancel: [...document.querySelectorAll("[data-inline-edit-cancel]")].filter(shown).length,
+        fields: [...document.querySelectorAll("[data-inline-edit-input]")].filter(shown).length,
+        all: document.querySelectorAll("[data-inline-edit-input]").length,
+        saves: [...document.querySelectorAll("[data-inline-edit-save]")].filter(shown).length,
+        method: root.method,
+        action: root.getAttribute("action"),
+        posted: [...new FormData(root).entries()].map(([k, v]) => `${k}=${v}`).join("&"),
+        saveType: root.querySelector<HTMLButtonElement>("[data-inline-edit-save]")!.type,
+        required: root.querySelector<HTMLInputElement>("[data-inline-edit-input]")!.required,
+        label: root.querySelector("label")!.htmlFor === root.querySelector("[data-inline-edit-input]")!.id,
+        error: shown(document.querySelector("#cat-ie-error .form-field__error")),
+      };
+    });
+    check(
+      plain.text === 0 && plain.cancel === 0 && plain.fields === plain.all && plain.saves === plain.all &&
+        plain.method === "post" && plain.action === "?rename" &&
+        plain.posted === "_csrf=catalogue-token&project=Apollo" && plain.saveType === "submit" && plain.required &&
+        plain.label && plain.error,
+      `data: InlineEdit without JavaScript is not a plain posting form (${JSON.stringify(plain)})`,
+    );
+    await p.close();
+  });
+}
+
 // CATALOGUE_GROUPS=forms,data runs only those groups (a debugging aid; CI runs all).
+/**
+ * The realtime and loading components: LiveStatus and LoadingBar
+ * (feedback), LiveFeed and Presence (data), LoadMore (navigation). The
+ * static pages have no rAPId runtime and no live bridge, so every step
+ * dispatches the events those would (`rapid:live`, `rapid:push`,
+ * `rapid:request`, `rapid:swapped`, `rapid:error`) — through the cases'
+ * own `data-demo-event` buttons or directly — and the swaps go through the
+ * demo harness's stand-in (`[data-demo-runtime]`). The real runtime drives
+ * the same cases in test-app.ts.
+ */
+async function realtimeKit(group: string): Promise<void> {
+  type Opts = { width?: number; js?: boolean; reduced?: boolean; before?: () => void };
+  const open = async (name: string, opts: Opts = {}) => {
+    const p = await browser.newPage();
+    await p.emulateMediaFeatures([
+      { name: "prefers-color-scheme", value: "light" },
+      { name: "prefers-reduced-motion", value: opts.reduced ? "reduce" : "no-preference" },
+    ]);
+    await p.setViewport({ width: opts.width ?? 1280, height: 900 });
+    await p.setJavaScriptEnabled(opts.js !== false);
+    p.on("pageerror", (e) => fail(`${fileOf(name)} (realtime): pageerror: ${e}`));
+    // None of these components may open a socket: count every attempt.
+    await p.evaluateOnNewDocument(() => {
+      const g = globalThis as unknown as { __sockets: number; WebSocket: unknown };
+      g.__sockets = 0;
+      g.WebSocket = new Proxy(WebSocket, {
+        construct() {
+          g.__sockets++;
+          throw new Error("a component opened a WebSocket");
+        },
+      });
+    });
+    if (opts.before) await p.evaluateOnNewDocument(opts.before);
+    await p.goto(`file://${root}/${fileOf(name)}`, { waitUntil: "load", timeout: 30000 });
+    await pause(150);
+    // A control that is missing or still hidden is a finding, not a crash:
+    // the checks after it say what did not happen.
+    const missing = (what: string, selector: string) => (e: Error) => {
+      fail(`${fileOf(name)} (realtime): no ${what} on ${selector} (${e.message})`);
+    };
+    const click = p.click.bind(p);
+    p.click = (selector, options) => click(selector, options).catch(missing("click", selector));
+    const focus = p.focus.bind(p);
+    p.focus = (selector) => focus(selector).catch(missing("focus", selector));
+    return p;
+  };
+  /** Dispatch a CustomEvent as the runtime would: on document, or on one element. */
+  const send = (p: Page, name: string, detail: unknown, selector = "") =>
+    p.evaluate(
+      (name, detail, selector) => {
+        const target = selector ? document.querySelector(selector) : document;
+        target?.dispatchEvent(new CustomEvent(name, { bubbles: true, detail: JSON.parse(detail) }));
+      },
+      name,
+      JSON.stringify(detail),
+      selector,
+    );
+  const sockets = (p: Page) => p.evaluate(() => (globalThis as unknown as { __sockets: number }).__sockets);
+  const said = (p: Page) => p.evaluate(() => document.querySelector("[data-ui-announcer]")?.textContent ?? null);
+  const overflow = (p: Page) => p.evaluate(() => document.documentElement.scrollWidth - innerWidth);
+  /** Collect an event's details on `window.__seen[name]`. */
+  const record = (p: Page, name: string) =>
+    p.evaluate((name) => {
+      const g = globalThis as unknown as { __seen: Record<string, unknown[]> };
+      g.__seen ??= {};
+      g.__seen[name] = [];
+      document.addEventListener(name, (e) => {
+        const target = e.target as Element;
+        g.__seen[name]!.push({ id: target.id, ...((e as CustomEvent).detail ?? {}) });
+      });
+    }, name);
+  const seen = (p: Page, name: string) =>
+    p.evaluate(
+      (name) => (globalThis as unknown as { __seen: Record<string, Record<string, unknown>[]> }).__seen[name] ?? [],
+      name,
+    );
+
+  if (group === "feedback") {
+    /* ---------------------------------------------------- LiveStatus */
+    const status = (p: Page, id: string) =>
+      p.$eval(`#${id}`, (el) => {
+        const body = el.querySelector<HTMLElement>("[data-live-status-body]")!;
+        const box = el.getBoundingClientRect();
+        return {
+          state: el.getAttribute("data-state"),
+          text: body.textContent ?? "",
+          shown: !body.hidden && body.getBoundingClientRect().height > 0,
+          ground: getComputedStyle(body).backgroundColor,
+          role: el.getAttribute("role"),
+          live: el.getAttribute("aria-live"),
+          width: box.width,
+          height: box.height,
+          right: box.right,
+          closing: body.classList.contains("is-closing"),
+        };
+      });
+    {
+      const p = await open("live-status");
+      await record(p, "live-status:change");
+      const idle = await status(p, "cat-live-bar");
+      check(
+        !idle.shown && idle.state === null && idle.height === 0 && idle.role === "status" && idle.live === "polite",
+        `feedback: LiveStatus is not an empty polite status while idle (${JSON.stringify(idle)})`,
+      );
+      const idleInline = await status(p, "cat-live-inline");
+      check(
+        idleInline.width === 0 && !idleInline.shown,
+        `feedback: an idle inline LiveStatus takes room in its row (${JSON.stringify(idleInline)})`,
+      );
+
+      // Lost: delay 0 shows at once; the default 1500 ms delay shows nothing yet.
+      await p.click("#cat-live-bar-drop");
+      await pause(120);
+      const lost = await status(p, "cat-live-bar");
+      check(
+        lost.shown && lost.state === "lost" && lost.text === "Connection lost. Reconnecting…" &&
+          lost.ground !== "rgba(0, 0, 0, 0)" && lost.height > 0,
+        `feedback: LiveStatus does not show a lost connection (${JSON.stringify(lost)})`,
+      );
+      check(
+        !(await status(p, "cat-live-grace")).shown,
+        "feedback: LiveStatus shows inside its delay (a blip would flash it)",
+      );
+      const words = await status(p, "cat-live-words");
+      check(
+        words.text === "Live updates paused. Trying again…",
+        `feedback: LiveStatus ignores labels.lost (${words.text})`,
+      );
+      // The bridge says connected: false again on every failed retry: nothing changes.
+      await send(p, "rapid:live", { connected: false });
+      await send(p, "rapid:live", { connected: false });
+      await pause(80);
+      const changes = (await seen(p, "live-status:change")).filter((c) => c.id === "cat-live-bar");
+      check(
+        changes.length === 1 && changes[0]!.state === "lost",
+        `feedback: repeated rapid:live { connected: false } re-announce (${JSON.stringify(changes)})`,
+      );
+
+      // Back: "Back online" on a different ground, and the delayed one never showed.
+      await p.click("#cat-live-bar-back");
+      await pause(120);
+      const back = await status(p, "cat-live-bar");
+      check(
+        back.shown && back.state === "restored" && back.text === "Back online" && back.ground !== lost.ground,
+        `feedback: LiveStatus does not say the connection is back (${JSON.stringify(back)})`,
+      );
+      await pause(1600);
+      check(
+        !(await status(p, "cat-live-grace")).shown,
+        "feedback: a connection that came back inside the delay still showed LiveStatus",
+      );
+      await pause(400);
+      const gone = await status(p, "cat-live-bar");
+      check(
+        !gone.shown && gone.state === null && gone.height === 0 && gone.text === "" && !gone.closing,
+        `feedback: LiveStatus does not leave after "Back online" (${JSON.stringify(gone)})`,
+      );
+      const states = (await seen(p, "live-status:change")).filter((c) => c.id === "cat-live-bar").map((c) => c.state);
+      check(
+        states.join() === "lost,restored,idle",
+        `feedback: live-status:change states are ${states.join()}, expected lost,restored,idle`,
+      );
+
+      // Down for longer than the default delay: it shows.
+      await p.click("#cat-live-grace-drop");
+      await pause(1750);
+      const late = await status(p, "cat-live-grace");
+      check(late.shown && late.state === "lost", `feedback: LiveStatus never shows after its delay (${late.state})`);
+      await p.click("#cat-live-grace-back");
+      await pause(120);
+
+      // The browser's own offline / online, with no rAPId involved.
+      await p.click("#cat-live-net-off");
+      await pause(120);
+      const off = await status(p, "cat-live-net");
+      check(
+        off.shown && off.state === "offline" && off.text === "You are offline.",
+        `feedback: LiveStatus ignores the browser's offline event (${JSON.stringify(off)})`,
+      );
+      await p.click("#cat-live-net-on");
+      await pause(120);
+      check(
+        (await status(p, "cat-live-net")).state === "restored",
+        "feedback: LiveStatus ignores the browser's online event",
+      );
+      check((await sockets(p)) === 0, "feedback: LiveStatus opened a WebSocket");
+      await p.close();
+    }
+    {
+      // 375px: the inline message fits its row and the page.
+      const p = await open("live-status", { width: 375 });
+      await send(p, "rapid:live", { connected: false });
+      await pause(150);
+      const inline = await status(p, "cat-live-inline");
+      check(
+        inline.shown && inline.right <= 375 && (await overflow(p)) <= 0,
+        `feedback: LiveStatus overflows at 375px (${JSON.stringify(inline)}, page +${await overflow(p)}px)`,
+      );
+      await p.close();
+    }
+    {
+      // Reduced motion: it still shows and still leaves (no exit animation to wait on).
+      const p = await open("live-status", { reduced: true });
+      await send(p, "rapid:live", { connected: false });
+      await pause(100);
+      await send(p, "rapid:live", { connected: true });
+      await pause(1750);
+      const gone = await status(p, "cat-live-bar");
+      check(
+        !gone.shown && gone.state === null,
+        `feedback: LiveStatus is stuck under reduced motion (${JSON.stringify(gone)})`,
+      );
+      await p.close();
+    }
+    {
+      const p = await open("live-status", { js: false });
+      const plain = await status(p, "cat-live-bar");
+      check(
+        !plain.shown && plain.height === 0,
+        `feedback: LiveStatus shows something without script (${JSON.stringify(plain)})`,
+      );
+      await p.close();
+    }
+
+    /* ---------------------------------------------------- LoadingBar */
+    const bar = (p: Page) =>
+      p.$eval("#cat-lb", (el) => {
+        const fill = el.querySelector<HTMLElement>(".loading-bar__fill")!;
+        const box = el.getBoundingClientRect();
+        const matrix = getComputedStyle(fill).transform;
+        return {
+          hidden: (el as HTMLElement).hidden,
+          display: getComputedStyle(el).display,
+          position: getComputedStyle(el).position,
+          top: box.top,
+          width: box.width,
+          height: box.height,
+          progress: Number((el as HTMLElement).style.getPropertyValue("--loading-bar-progress") || "0"),
+          scale: matrix.startsWith("matrix(") ? Number(matrix.slice(7).split(",")[0]) : 1,
+          origin: getComputedStyle(fill).transformOrigin,
+          role: el.getAttribute("role"),
+          name: el.getAttribute("aria-label"),
+          closing: el.classList.contains("is-closing"),
+        };
+      });
+    const req = { url: "/x", method: "GET" };
+    const done = { ...req, status: 200, swap: "replace" };
+    {
+      const p = await open("loading-bar");
+      await record(p, "loading-bar:start");
+      await record(p, "loading-bar:done");
+      const idle = await bar(p);
+      check(
+        idle.hidden && idle.display === "none" && idle.role === "progressbar" && idle.name === "Loading",
+        `feedback: LoadingBar is not a hidden, named progressbar while idle (${JSON.stringify(idle)})`,
+      );
+
+      // A swap quicker than the delay shows nothing. (Both events from one
+      // page task: a busy machine must not stretch the gap past the delay.)
+      await p.evaluate(() => {
+        const region = document.querySelector("#cat-lb-a")!;
+        const detail = { url: "/x", method: "GET" };
+        region.dispatchEvent(new CustomEvent("rapid:request", { bubbles: true, detail }));
+        setTimeout(() => {
+          const landed = { ...detail, status: 200, swap: "replace" };
+          region.dispatchEvent(new CustomEvent("rapid:swapped", { bubbles: true, detail: landed }));
+        }, 40);
+      });
+      await pause(350);
+      check(
+        (await bar(p)).hidden && (await seen(p, "loading-bar:start")).length === 0,
+        "feedback: LoadingBar flashes for a swap quicker than its delay",
+      );
+
+      // A slow one: fixed to the top edge, full width, creeping but never past 90%.
+      await p.click("#cat-lb-a-start");
+      await pause(320);
+      const first = await bar(p);
+      check(
+        !first.hidden && first.position === "fixed" && first.top === 0 && first.width === 1280 &&
+          first.height > 0 && first.height <= 4 && first.progress > 0 && first.progress < 0.9,
+        `feedback: LoadingBar does not show for a request in flight (${JSON.stringify(first)})`,
+      );
+      await pause(900);
+      const later = await bar(p);
+      check(
+        later.progress > first.progress && later.progress <= 0.9 && Math.abs(later.scale - later.progress) < 0.15,
+        `feedback: LoadingBar does not creep (${first.progress} → ${later.progress}, drawn at ${later.scale})`,
+      );
+
+      // Two in flight: it stays until the last settles, and an error settles one.
+      await p.click("#cat-lb-b-start");
+      await p.click("#cat-lb-a-end");
+      await pause(150);
+      check(!(await bar(p)).hidden, "feedback: LoadingBar hides while a second request is still in flight");
+      await p.click("#cat-lb-b-fail");
+      await pause(60);
+      check(
+        (await bar(p)).progress === 1,
+        "feedback: LoadingBar does not run to the end when the last request settles",
+      );
+      await pause(900);
+      const after = await bar(p);
+      check(after.hidden && !after.closing, `feedback: LoadingBar does not hide when done (${JSON.stringify(after)})`);
+      const starts = (await seen(p, "loading-bar:start")).length;
+      const dones = (await seen(p, "loading-bar:done")).length;
+      check(
+        starts === 1 && dones === 1,
+        `feedback: loading-bar:start/done fired ${starts}/${dones} times, expected 1/1`,
+      );
+
+      // A newer request on the same target supersedes the first, which ends
+      // with no event: one swap must still settle the bar.
+      await send(p, "rapid:request", req, "#cat-lb-a");
+      await send(p, "rapid:request", { url: "/y", method: "GET" }, "#cat-lb-a");
+      await pause(300);
+      await send(p, "rapid:swapped", { ...done, url: "/y" }, "#cat-lb-a");
+      await pause(900);
+      check(
+        (await bar(p)).hidden,
+        "feedback: LoadingBar is stuck after a superseded request (no event ends the first)",
+      );
+
+      // An outer swap: the event fires on the replacement, the target is gone.
+      await p.evaluate(() => {
+        const target = document.createElement("div");
+        target.id = "cat-lb-outer";
+        document.body.append(target);
+        target.dispatchEvent(new CustomEvent("rapid:request", { bubbles: true, detail: { url: "/z", method: "GET" } }));
+      });
+      await pause(300);
+      check(!(await bar(p)).hidden, "feedback: LoadingBar ignores a request on a new element");
+      await p.evaluate(() => {
+        const next = document.createElement("div");
+        document.getElementById("cat-lb-outer")!.replaceWith(next);
+        const detail = { url: "/z", method: "GET", status: 200, swap: "outer" };
+        next.dispatchEvent(new CustomEvent("rapid:swapped", { bubbles: true, detail }));
+        next.remove();
+      });
+      await pause(900);
+      check(
+        (await bar(p)).hidden,
+        "feedback: LoadingBar is stuck after an outer swap (the event fires on the replacement)",
+      );
+
+      // A background fetch inside [data-loading-bar-ignore] is not counted.
+      await p.evaluate(() => {
+        const quiet = document.createElement("div");
+        quiet.setAttribute("data-loading-bar-ignore", "");
+        quiet.id = "cat-lb-quiet";
+        document.body.append(quiet);
+        quiet.dispatchEvent(new CustomEvent("rapid:request", { bubbles: true, detail: { url: "/q", method: "GET" } }));
+      });
+      await pause(350);
+      check((await bar(p)).hidden, "feedback: LoadingBar shows for a request inside [data-loading-bar-ignore]");
+
+      // The case's own button, through the stand-in runtime: request → fragment → done.
+      await p.click("#cat-lb-slow");
+      await pause(500);
+      check(!(await bar(p)).hidden, "feedback: LoadingBar does not show during the slow swap");
+      await p.waitForFunction(() => !!document.querySelector("#cat-lb-out .cat-lb-done"), { timeout: 4000 })
+        .catch(() => fail("feedback: the slow fragment never landed"));
+      await pause(900);
+      check((await bar(p)).hidden, "feedback: LoadingBar stays after the slow swap landed");
+
+      // Right-to-left: the fill grows from the right edge.
+      const ltr = first.origin;
+      await p.evaluate(() => {
+        document.documentElement.dir = "rtl";
+      });
+      await send(p, "rapid:request", req, "#cat-lb-a");
+      await pause(300);
+      const rtl = (await bar(p)).origin;
+      check(
+        ltr.startsWith("0px") && rtl.startsWith("1280px"),
+        `feedback: LoadingBar fills from the same edge in RTL (${ltr} / ${rtl})`,
+      );
+      await p.close();
+    }
+    {
+      // Reduced motion: a full bar that shows and hides, no creep.
+      const p = await open("loading-bar", { reduced: true });
+      await send(p, "rapid:request", req, "#cat-lb-a");
+      await pause(260);
+      const shown = await bar(p);
+      await pause(500);
+      const still = await bar(p);
+      check(
+        !shown.hidden && shown.progress === 1 && still.progress === 1,
+        `feedback: LoadingBar creeps under reduced motion (${shown.progress} → ${still.progress})`,
+      );
+      await send(p, "rapid:swapped", done, "#cat-lb-a");
+      await pause(80);
+      check((await bar(p)).hidden, "feedback: LoadingBar lingers under reduced motion");
+      await p.close();
+    }
+    {
+      const p = await open("loading-bar", { js: false });
+      check((await bar(p)).display === "none", "feedback: LoadingBar is visible without script");
+      await p.close();
+    }
+  }
+
+  if (group === "data") {
+    /* ------------------------------------------------------ LiveFeed */
+    const feed = (p: Page, id: string) =>
+      p.$eval(`#${id}`, (el) => {
+        const list = el.querySelector<HTMLElement>("[data-live-feed-list]")!;
+        const button = el.querySelector<HTMLElement>("[data-live-feed-show]")!;
+        const box = button.getBoundingClientRect();
+        return {
+          count: list.children.length,
+          titles: [...list.children].map((item) => item.querySelector(".live-feed__title")?.textContent ?? ""),
+          role: list.getAttribute("role"),
+          name: list.getAttribute("aria-label"),
+          button: !button.hidden && getComputedStyle(button).display !== "none",
+          buttonText: button.textContent ?? "",
+          buttonTop: box.top,
+          buttonBottom: box.bottom,
+          listTop: list.getBoundingClientRect().top,
+          firstFocused: document.activeElement === list.firstElementChild,
+          firstTop: list.firstElementChild?.getBoundingClientRect().top ?? -1,
+        };
+      });
+    const pushTo = (p: Page, channel: string, data: unknown) => send(p, "rapid:push", { channel, data });
+    {
+      const p = await open("live-feed");
+      await record(p, "live-feed:add");
+      const start = await feed(p, "cat-feed-auto");
+      check(
+        start.count === 3 && start.role === "log" && start.name === "Deploys" && !start.button,
+        `data: LiveFeed does not render its list as a named log (${JSON.stringify(start)})`,
+      );
+      // An item is also a fragment on its own (what an action route answers with).
+      const lone = await p.$eval(".cat-narrow > .live-feed__item", (el) => getComputedStyle(el).columnGap);
+      check(parseFloat(lone) > 0, `data: a LiveFeedItem outside a feed has no gap between its parts (${lone})`);
+
+      // auto, at the top of the list: a push lands on top, filled as text.
+      await p.click("#cat-feed-auto-push");
+      await pause(80);
+      const one = await feed(p, "cat-feed-auto");
+      const filled = await p.$eval("#cat-feed-auto-list", (list) => {
+        const item = list.firstElementChild!;
+        return {
+          href: item.querySelector(".live-feed__title a")?.getAttribute("href"),
+          text: item.querySelector(".live-feed__text")?.textContent,
+          time: item.querySelector("time")?.textContent,
+          datetime: item.querySelector("time")?.getAttribute("datetime"),
+          isNew: item.hasAttribute("data-live-feed-new"),
+        };
+      });
+      check(
+        one.count === 4 && one.titles[0] === "Deploy #101 finished" && !one.button &&
+          filled.href === "https://example.com/deploys/101" && filled.text === "pushed over the channel" &&
+          filled.time === "just now" && filled.datetime === "2026-10-01T10:00:01Z" && filled.isNew,
+        `data: LiveFeed does not put a push on top, filled from its data (${JSON.stringify({ one, filled })})`,
+      );
+      check(
+        (await feed(p, "cat-feed-manual")).count === 2,
+        "data: a LiveFeed took a push for another channel",
+      );
+
+      // max 6: the oldest leave.
+      for (let i = 0; i < 4; i++) await p.click("#cat-feed-auto-push");
+      await pause(80);
+      const capped = await feed(p, "cat-feed-auto");
+      check(
+        capped.count === 6 && capped.titles[0] === "Deploy #105 finished" &&
+          !capped.titles.includes("Deploy #1 finished"),
+        `data: LiveFeed max does not drop the oldest (${JSON.stringify(capped.titles)})`,
+      );
+      const adds = (await seen(p, "live-feed:add")).filter((e) => e.id === "cat-feed-auto");
+      check(
+        adds.length === 5 && adds.every((e) => e.count === 1),
+        `data: live-feed:add fired ${adds.length} times, expected 5`,
+      );
+
+      // auto, scrolled past the top of the list: the push waits behind a
+      // button that stays in view, and the list does not move.
+      await p.$eval("#cat-feed-auto-list", (list) => {
+        scrollTo({ top: scrollY + list.getBoundingClientRect().top + 150, behavior: "instant" });
+      });
+      // (Dispatched, not clicked: a click would scroll the page back up to the button.)
+      await pushTo(p, "cat-feed-auto", { title: "Deploy #106 finished", text: "while you were reading", time: "now" });
+      await pause(120);
+      const away = await feed(p, "cat-feed-auto");
+      check(
+        away.count === 6 && away.titles[0] === "Deploy #105 finished" && away.button &&
+          away.buttonText === "Show 1 new" && away.buttonTop >= 0 && away.buttonBottom <= 900,
+        `data: LiveFeed inserts under a reader who scrolled away, or hides its button (${JSON.stringify(away)})`,
+      );
+      check(
+        (await said(p)) === "New items waiting: 1",
+        `data: LiveFeed does not announce waiting items (${await said(p)})`,
+      );
+      await p.click("#cat-feed-auto-new");
+      await pause(700);
+      const shown = await feed(p, "cat-feed-auto");
+      check(
+        shown.titles[0] === "Deploy #106 finished" && shown.count === 6 && !shown.button && shown.firstFocused &&
+          shown.firstTop >= 0,
+        `data: "Show N new" does not reveal, focus and scroll to the first item (${JSON.stringify(shown)})`,
+      );
+
+      // manual: every push waits; the button counts them and sits at the list's top edge.
+      await p.$eval("#cat-feed-manual", (el) => el.scrollIntoView({ block: "center", behavior: "instant" }));
+      await p.click("#cat-feed-manual-push");
+      await p.click("#cat-feed-manual-push");
+      await pause(120);
+      const waiting = await feed(p, "cat-feed-manual");
+      check(
+        waiting.count === 2 && waiting.button && waiting.buttonText === "Show 2 new" &&
+          Math.abs(waiting.buttonTop - waiting.listTop) < 40,
+        `data: LiveFeed manual mode does not hold pushes behind its button (${JSON.stringify(waiting)})`,
+      );
+      await p.focus("#cat-feed-manual-new");
+      await p.keyboard.press("Enter");
+      await pause(350);
+      const revealed = await feed(p, "cat-feed-manual");
+      check(
+        revealed.count === 4 && revealed.titles[0] === "Deploy #102 finished" && !revealed.button &&
+          revealed.firstFocused,
+        `data: LiveFeed manual reveal loses the items or the focus (${JSON.stringify(revealed)})`,
+      );
+
+      // append, in its own scroll box: at the top the end is out of view, so lines wait.
+      await p.$eval("#cat-feed-log", (el) => el.scrollIntoView({ block: "center", behavior: "instant" }));
+      const box = await p.$eval("#cat-feed-log-list", (list) => ({
+        scrolls: list.scrollHeight > list.clientHeight,
+        overflow: getComputedStyle(list).overflowY,
+        tabindex: list.getAttribute("tabindex"),
+      }));
+      check(
+        box.scrolls && box.overflow === "auto" && box.tabindex === "0",
+        `data: LiveFeed scroll is not a focusable scroll box (${JSON.stringify(box)})`,
+      );
+      await p.click("#cat-feed-log-push");
+      await pause(120);
+      const held = await feed(p, "cat-feed-log");
+      check(held.count === 6 && held.button, `data: LiveFeed append inserts out of view (${JSON.stringify(held)})`);
+      await p.click("#cat-feed-log-new");
+      await pause(500);
+      await p.$eval("#cat-feed-log-list", (list) => list.scrollTo({ top: list.scrollHeight, behavior: "instant" }));
+      await p.click("#cat-feed-log-push");
+      await p.click("#cat-feed-log-push");
+      await pause(120);
+      const log = await feed(p, "cat-feed-log");
+      check(
+        log.count === 8 && log.titles[7] === "Deploy #103 finished" && log.titles[0] === "Step #2 finished" &&
+          !log.button,
+        `data: LiveFeed append does not add at the end and drop from the start (${JSON.stringify(log.titles)})`,
+      );
+
+      // action: one fetch per push, in order, although a newer request on
+      // the same target aborts the one in flight.
+      await p.$eval("#cat-feed-action", (el) => el.scrollIntoView({ block: "center", behavior: "instant" }));
+      for (let i = 0; i < 3; i++) await p.click("#cat-feed-action-push");
+      await p.waitForFunction(() => document.querySelectorAll("#cat-feed-action-list > *").length === 4, {
+        timeout: 4000,
+      })
+        .catch(() => {});
+      const fetched = await feed(p, "cat-feed-action");
+      check(
+        fetched.titles.join("|") === "Build 3 passed|Build 2 passed|Build 1 passed|Build #1 finished",
+        `data: LiveFeed action loses or reorders pushes that arrive together (${JSON.stringify(fetched.titles)})`,
+      );
+
+      // empty slot.
+      const emptyShown = () =>
+        p.$eval("#cat-feed-empty [data-live-feed-empty]", (el) => !(el as HTMLElement).hidden && el.clientHeight > 0);
+      check(await emptyShown(), "data: LiveFeed does not show its empty state");
+      await p.click("#cat-feed-empty-push");
+      await pause(80);
+      check(!(await emptyShown()), "data: LiveFeed keeps its empty state beside the first item");
+
+      // A push carrying markup and a javascript: link is text, and no link.
+      await p.click("#cat-feed-safe-bad");
+      await p.click("#cat-feed-safe-good");
+      await pause(80);
+      check(
+        (await feed(p, "cat-feed-safe")).buttonText === "2 new comments",
+        "data: LiveFeed ignores labels.show",
+      );
+      await p.click("#cat-feed-safe-new");
+      await pause(350);
+      const safe = await p.$eval("#cat-feed-safe-list", (list) => ({
+        injected: list.querySelectorAll("img, script, b").length,
+        pwned: document.body.dataset.pwned ?? null,
+        who: [...list.querySelectorAll("[data-field=who]")].map((el) => el.textContent),
+        hrefs: [...list.querySelectorAll("a")].map((a) => a.getAttribute("href")),
+        times: [...list.querySelectorAll("time")].map((t) => t.getAttribute("datetime")),
+      }));
+      check(
+        safe.injected === 0 && safe.pwned === null && safe.who.length === 2 &&
+          safe.who.some((text) => text?.startsWith("<img src=x onerror=")) &&
+          safe.hrefs.filter(Boolean).join() === "https://example.com/c/1" && safe.hrefs.includes(null) &&
+          safe.times.includes("2026-10-01T10:00:00Z"),
+        `data: LiveFeed lets push data in as markup or as a javascript: link (${JSON.stringify(safe)})`,
+      );
+
+      // live-feed:push is cancelable: an app can refuse an item.
+      await p.evaluate(() => {
+        document.addEventListener("live-feed:push", (e) => {
+          const data = (e as CustomEvent).detail.data as { title?: string };
+          if (data.title === "refuse me") e.preventDefault();
+        });
+      });
+      const before = (await feed(p, "cat-feed-empty")).count;
+      await pushTo(p, "cat-feed-empty", { title: "refuse me" });
+      await pushTo(p, "cat-feed-empty", "not an object");
+      await pause(80);
+      const afterPush = await feed(p, "cat-feed-empty");
+      check(
+        afterPush.count === before + 1 && afterPush.titles[0] === "",
+        `data: LiveFeed ignores a cancelled live-feed:push, or breaks on odd data (${JSON.stringify(afterPush)})`,
+      );
+      check((await sockets(p)) === 0, "data: LiveFeed opened a WebSocket");
+      await p.close();
+    }
+    {
+      // The channel is asked for through rAPId's live bridge when it is loaded.
+      const p = await open("live-feed", {
+        before: () => {
+          const g = globalThis as unknown as { __channels: string[]; rapid: unknown };
+          g.__channels = [];
+          g.rapid = { live: { connect: (list: string[] | string) => g.__channels.push(...[list].flat()) } };
+        },
+      });
+      const asked = await p.evaluate(() => (globalThis as unknown as { __channels: string[] }).__channels);
+      check(
+        asked.includes("cat-feed-auto") && asked.includes("cat-feed-manual"),
+        `data: LiveFeed never calls rapid.live.connect(channel) (${JSON.stringify(asked)})`,
+      );
+      await p.close();
+    }
+    {
+      // 375px: a long pushed title wraps inside the feed.
+      const p = await open("live-feed", { width: 375 });
+      await pushTo(p, "cat-feed-auto", {
+        title: "A_very_long_identifier_with_no_spaces_at_all_".repeat(4),
+        text: "and a second line that is long enough to wrap onto more than one line on a phone",
+        time: "just now",
+      });
+      await pause(150);
+      check((await overflow(p)) <= 0, `data: LiveFeed overflows at 375px by ${await overflow(p)}px`);
+      await p.close();
+    }
+    {
+      const p = await open("live-feed", { js: false });
+      const plain = await feed(p, "cat-feed-auto");
+      check(
+        plain.count === 3 && plain.role === "log" && !plain.button,
+        `data: LiveFeed without script is not the list the server rendered (${JSON.stringify(plain)})`,
+      );
+      await p.close();
+    }
+
+    /* ------------------------------------------------------ Presence */
+    const who = (p: Page, id: string) =>
+      p.$eval(`#${id}`, (el) => {
+        const stack = el.querySelector<HTMLElement>("[data-presence-stack]")!;
+        const people = [...stack.querySelectorAll<HTMLElement>("[data-presence-user]:not([data-presence-leaving])")];
+        const more = stack.querySelector<HTMLElement>("[data-presence-more]")!;
+        const none = el.querySelector<HTMLElement>("[data-presence-none]")!;
+        const visible = (node: HTMLElement) => !node.hidden && node.getBoundingClientRect().width > 0;
+        return {
+          ids: people.map((node) => node.getAttribute("data-presence-user")),
+          shown: people.filter(visible).map((node) => node.getAttribute("title")),
+          more: visible(more) ? more.querySelector("[data-presence-more-count]")?.textContent ?? "" : null,
+          moreLabel: more.querySelector("[data-presence-more-label]")?.textContent ?? "",
+          summary: el.querySelector("[data-presence-count]")?.textContent ?? "",
+          none: visible(none) ? none.textContent : null,
+          stack: visible(stack),
+          role: el.getAttribute("role"),
+          labelledBy: el.getAttribute("aria-labelledby"),
+          listRole: stack.getAttribute("role"),
+        };
+      });
+    {
+      const p = await open("presence");
+      await record(p, "presence:change");
+      const start = await who(p, "cat-presence-main");
+      check(
+        start.ids.join() === "ada,grace,alan,linus" && start.shown.length === 3 && start.more === "+1" &&
+          start.moreLabel === "and 1 more: Linus Torvalds" && start.summary === "4 people here" &&
+          start.role === "group" && start.labelledBy === "cat-presence-main-count" && start.listRole === "list",
+        `data: Presence does not render its people, +N and summary (${JSON.stringify(start)})`,
+      );
+
+      await p.click("#cat-presence-main-join");
+      await pause(150);
+      const joined = await who(p, "cat-presence-main");
+      check(
+        joined.ids.length === 5 && joined.ids[4] === "guest-1" && joined.more === "+2" &&
+          joined.moreLabel === "and 2 more: Linus Torvalds, Guest 1" && joined.summary === "5 people here",
+        `data: Presence does not add someone a push brings (${JSON.stringify(joined)})`,
+      );
+      check((await said(p)) === "Guest 1 joined", `data: Presence does not announce a join (${await said(p)})`);
+
+      await p.click("#cat-presence-main-leave");
+      await pause(400);
+      const left = await who(p, "cat-presence-main");
+      check(
+        left.ids.join() === "grace,alan,linus,guest-1" &&
+          left.shown.join() === "Grace Hopper,Alan Turing,Linus Torvalds" &&
+          left.more === "+1" && left.summary === "4 people here",
+        `data: Presence does not remove someone who left and promote the next (${JSON.stringify(left)})`,
+      );
+      check((await said(p)) === "Ada Lovelace left", `data: Presence does not announce a leave (${await said(p)})`);
+
+      // A second join with the same id updates; nobody is added.
+      await send(p, "rapid:push", {
+        channel: "cat-presence-main",
+        data: { join: { id: "grace", name: "Grace B. Hopper" } },
+      });
+      await pause(100);
+      const renamed = await who(p, "cat-presence-main");
+      check(
+        renamed.ids.length === 4 && renamed.shown[0] === "Grace B. Hopper",
+        `data: Presence adds a second avatar for an id already here (${JSON.stringify(renamed)})`,
+      );
+
+      await p.click("#cat-presence-main-set");
+      await pause(400);
+      const set = await who(p, "cat-presence-main");
+      check(
+        set.ids.join() === "grace,kat" && set.more === null && set.summary === "2 people here" &&
+          set.shown.join() === "Grace Hopper,Katherine Johnson",
+        `data: Presence does not take a whole list (${JSON.stringify(set)})`,
+      );
+
+      await p.click("#cat-presence-main-clear");
+      await pause(400);
+      const nobody = await who(p, "cat-presence-main");
+      check(
+        nobody.ids.length === 0 && !nobody.stack && nobody.none === "Nobody else is here" &&
+          nobody.summary === "Nobody else is here",
+        `data: Presence with nobody left does not say so (${JSON.stringify(nobody)})`,
+      );
+      await p.click("#cat-presence-main-join");
+      await pause(150);
+      const alone = await who(p, "cat-presence-main");
+      check(
+        alone.ids.length === 1 && alone.stack && alone.none === null && alone.summary === "1 person here",
+        `data: Presence does not come back from empty (${JSON.stringify(alone)})`,
+      );
+      // Anything else on the channel, and malformed people, are ignored.
+      await send(p, "rapid:push", { channel: "cat-presence-main", data: { typing: "ada" } });
+      await send(p, "rapid:push", { channel: "cat-presence-main", data: { join: { name: "No id" } } });
+      await send(p, "rapid:push", { channel: "cat-presence-main", data: { leave: "nobody" } });
+      await pause(80);
+      check(
+        (await who(p, "cat-presence-main")).ids.length === 1,
+        "data: Presence reacts to a payload outside its contract",
+      );
+      const events = (await seen(p, "presence:change")).filter((e) => e.id === "cat-presence-main");
+      check(
+        events.length === 6 && events[events.length - 1]!.count === 1,
+        `data: presence:change fired ${events.length} times, expected 6 (${JSON.stringify(events)})`,
+      );
+
+      // A picture is used only from an http(s) URL; a name is text.
+      await p.click("#cat-presence-pic-pic");
+      await p.click("#cat-presence-pic-bad");
+      await pause(150);
+      const pics = await p.$eval("#cat-presence-pic [data-presence-stack]", (stack) => {
+        const node = (prefix: string) =>
+          [...stack.querySelectorAll("[data-presence-user]")].find((el) =>
+            el.getAttribute("data-presence-user")!.startsWith(prefix)
+          )!;
+        const good = node("pic-");
+        const bad = node("bad-");
+        return {
+          src: good.querySelector("img")?.getAttribute("src"),
+          alt: good.querySelector("img")?.getAttribute("alt"),
+          badImg: bad.querySelectorAll("img, b").length,
+          badTitle: bad.getAttribute("title"),
+          badText: bad.querySelector(".sr-only")?.textContent,
+        };
+      });
+      check(
+        pics.src === "https://picsum.photos/seed/11/96/96" && pics.alt === "Margaret Hamilton" && pics.badImg === 0 &&
+          pics.badTitle === "<b>Mallory</b>" && pics.badText === "<b>Mallory</b>",
+        `data: Presence takes a javascript: picture, or a name as markup (${JSON.stringify(pics)})`,
+      );
+
+      // announce: false stays silent; its labels are the app's.
+      const quietBefore = await who(p, "cat-presence-quiet");
+      await p.click("#cat-presence-quiet-join");
+      await pause(150);
+      const quiet = await who(p, "cat-presence-quiet");
+      check(
+        quietBefore.summary === "3 editors" && quiet.summary === "4 editors" &&
+          quiet.moreLabel.startsWith("plus 2: ") &&
+          (await said(p)) !== "Editor 1 joined",
+        `data: Presence announce: false still announces, or ignores labels (${JSON.stringify(quiet)}, "${await said(
+          p,
+        )}")`,
+      );
+
+      // Right-to-left: the overlap is on the other side and "+1" stays "+1".
+      const rtl = await p.$eval("#cat-presence-rtl [data-presence-stack]", (stack) => {
+        const second = stack.children[1] as HTMLElement;
+        const style = getComputedStyle(second);
+        const count = stack.querySelector<HTMLElement>("[data-presence-more-count]")!;
+        return {
+          left: style.marginLeft,
+          right: style.marginRight,
+          firstRight: stack.children[0]!.getBoundingClientRect().right,
+          secondRight: second.getBoundingClientRect().right,
+          direction: getComputedStyle(count).direction,
+        };
+      });
+      check(
+        rtl.left === "0px" && parseFloat(rtl.right) < 0 && rtl.secondRight < rtl.firstRight && rtl.direction === "ltr",
+        `data: Presence does not mirror its stack in RTL (${JSON.stringify(rtl)})`,
+      );
+      check((await sockets(p)) === 0, "data: Presence opened a WebSocket");
+      await p.close();
+    }
+    {
+      const p = await open("presence", { width: 375 });
+      for (let i = 0; i < 6; i++) await p.click("#cat-presence-main-join");
+      await pause(200);
+      const many = await who(p, "cat-presence-main");
+      check(
+        many.shown.length === 3 && many.more === "+7" && (await overflow(p)) <= 0,
+        `data: Presence grows past its max or the page at 375px (${JSON.stringify(many)}, +${await overflow(p)}px)`,
+      );
+      await p.close();
+    }
+    {
+      const p = await open("presence", { js: false });
+      const plain = await who(p, "cat-presence-main");
+      const empty = await who(p, "cat-presence-empty");
+      check(
+        plain.shown.length === 3 && plain.more === "+1" && plain.summary === "4 people here" &&
+          empty.none === "Nobody else is here" && !empty.stack,
+        `data: Presence without script is not what the server rendered (${JSON.stringify({ plain, empty })})`,
+      );
+      await p.close();
+    }
+  }
+
+  if (group === "navigation") {
+    /* ------------------------------------------------------ LoadMore */
+    const list = (p: Page, name: string) =>
+      p.evaluate((name) => {
+        const box = document.getElementById(`cat-more-${name}-list`)!;
+        const more = document.getElementById(`cat-more-${name}`);
+        const link = more?.querySelector<HTMLAnchorElement>("[data-load-more-link]") ?? null;
+        const spinner = more?.querySelector<HTMLElement>(".load-more__spinner") ?? null;
+        const error = more?.querySelector<HTMLElement>("[data-load-more-error]") ?? null;
+        const active = document.activeElement;
+        return {
+          items: box.querySelectorAll("[data-more-item]").length,
+          more: !!more,
+          tag: more?.tagName ?? null,
+          parent: more?.parentElement?.tagName ?? null,
+          href: link?.getAttribute("href") ?? null,
+          action: link?.getAttribute("data-action") ?? null,
+          target: link?.getAttribute("data-target") ?? null,
+          swap: link?.getAttribute("data-swap") ?? null,
+          text: link?.textContent ?? null,
+          linkHeight: link?.getBoundingClientRect().height ?? 0,
+          busy: more?.getAttribute("aria-busy") ?? null,
+          spinner: spinner ? getComputedStyle(spinner).display !== "none" : false,
+          veil: more ? getComputedStyle(more, "::after").content : "",
+          error: error && !error.hidden ? error.textContent : null,
+          focus: active?.getAttribute("data-more-item") ??
+            (active === document.body ? "body" : active?.tagName ?? null),
+        };
+      }, name);
+    {
+      const p = await open("load-more");
+      await record(p, "load-more:loaded");
+      const start = await list(p, "click");
+      check(
+        start.items === 3 && start.tag === "DIV" && start.href === "?more=click&page=2" &&
+          start.action === start.href && start.target === "#cat-more-click" && start.swap === "outer" &&
+          !start.spinner && start.error === null && start.linkHeight >= 24,
+        `navigation: LoadMore is not a link to the next page that swaps itself (${JSON.stringify(start)})`,
+      );
+
+      // From the keyboard: busy with a spinner, then three more in its place,
+      // focus on the first of them, the load announced.
+      // (The in-flight state is read in the page, as the request starts: a
+      // sample taken from here could land after a quick reply on a busy machine.)
+      await p.evaluate(() => {
+        document.addEventListener("rapid:request", (e) => {
+          const more = e.target as HTMLElement;
+          (globalThis as unknown as { __flying: unknown }).__flying = {
+            busy: more.getAttribute("aria-busy"),
+            spinner: getComputedStyle(more.querySelector(".load-more__spinner")!).display !== "none",
+            veil: getComputedStyle(more, "::after").content,
+            clicks: getComputedStyle(more.querySelector("[data-load-more-link]")!).pointerEvents,
+          };
+        }, { once: true });
+      });
+      await p.focus("#cat-more-click [data-load-more-link]");
+      await p.keyboard.press("Enter");
+      await pause(100);
+      const busy = await p.evaluate(() =>
+        (globalThis as unknown as { __flying?: { busy: string; spinner: boolean; veil: string; clicks: string } })
+          .__flying
+      );
+      check(
+        busy?.busy === "true" && busy.spinner && busy.clicks === "none" &&
+          (busy.veil === "none" || busy.veil === "normal"),
+        `navigation: LoadMore shows no spinner while it loads, or wears the busy veil (${JSON.stringify(busy)})`,
+      );
+      await p.waitForFunction(() => document.querySelectorAll("#cat-more-click-list [data-more-item]").length === 6, {
+        timeout: 4000,
+      }).catch(() => {});
+      await pause(120);
+      const second = await list(p, "click");
+      check(
+        second.items === 6 && second.more && second.href === "?more=click&page=3" && second.busy === null &&
+          !second.spinner && second.focus === "click-4",
+        `navigation: LoadMore does not bring the next page in place, or drops focus (${JSON.stringify(second)})`,
+      );
+      check((await said(p)) === "3 more loaded", `navigation: LoadMore does not announce the load (${await said(p)})`);
+      const order = await p.$$eval(
+        "#cat-more-click-list > *",
+        (els) => els.map((el) => el.getAttribute("data-more-item") ?? el.id).join(),
+      );
+      check(
+        order === "click-1,click-2,click-3,click-4,click-5,click-6,cat-more-click",
+        `navigation: LoadMore puts the new items in the wrong place (${order})`,
+      );
+
+      // To the end: the last page brings no LoadMore, and focus is on its first item.
+      await p.click("#cat-more-click [data-load-more-link]");
+      await p.waitForFunction(() => document.querySelectorAll("#cat-more-click-list [data-more-item]").length === 9, {
+        timeout: 4000,
+      }).catch(() => {});
+      await p.click("#cat-more-click [data-load-more-link]");
+      await p.waitForFunction(() => document.querySelectorAll("#cat-more-click-list [data-more-item]").length === 12, {
+        timeout: 4000,
+      }).catch(() => {});
+      await pause(120);
+      const end = await list(p, "click");
+      const loaded = (await seen(p, "load-more:loaded")).filter((e) => e.id === "cat-more-click-list");
+      check(
+        end.items === 12 && !end.more && end.focus === "click-10" && loaded.length === 3 &&
+          loaded[0]!.count === 3 && loaded[0]!.end === false && loaded[2]!.end === true,
+        `navigation: LoadMore does not end its list cleanly (${JSON.stringify({ end, loaded })})`,
+      );
+
+      // as li / as tr: still a valid list and a valid table after a load.
+      const li = await list(p, "items");
+      check(li.tag === "LI" && li.parent === "UL", `navigation: LoadMore as li is a ${li.tag} in a ${li.parent}`);
+      await p.click("#cat-more-items [data-load-more-link]");
+      await p.waitForFunction(() => document.querySelectorAll("#cat-more-items-list [data-more-item]").length === 6, {
+        timeout: 4000,
+      }).catch(() => {});
+      const kids = await p.$$eval("#cat-more-items-list > *", (els) => els.map((el) => el.tagName).join(""));
+      check(kids === "LILILILILILILI", `navigation: LoadMore as li leaves ${kids} in the list`);
+
+      const tr = await list(p, "rows");
+      const span = await p.$eval("#cat-more-rows > td", (td) => (td as HTMLTableCellElement).colSpan);
+      check(
+        tr.tag === "TR" && tr.parent === "TBODY" && span === 2,
+        `navigation: LoadMore as tr is a ${tr.tag} in a ${tr.parent} spanning ${span}`,
+      );
+      await p.click("#cat-more-rows [data-load-more-link]");
+      await p.waitForFunction(() => document.querySelectorAll("#cat-more-rows-list [data-more-item]").length === 6, {
+        timeout: 4000,
+      }).catch(() => {});
+      await pause(120);
+      const rows = await p.$$eval(
+        "#cat-more-rows-list tbody > tr",
+        (els) => els.map((el) => `${el.tagName}${el.children.length}`).join(),
+      );
+      check(
+        rows === "TR2,TR2,TR2,TR2,TR2,TR2,TR1" && (await list(p, "rows")).focus === "rows-4",
+        `navigation: LoadMore as tr breaks the table body or drops focus (${rows}, ${(await list(p, "rows")).focus})`,
+      );
+
+      // auto: nothing until it nears the viewport; two loads on their own;
+      // then it waits; a click starts the count again; no focus is taken.
+      await p.$eval(".cat-more-scroll", (el) => el.scrollIntoView({ block: "center", behavior: "instant" }));
+      await pause(700);
+      check((await list(p, "auto")).items === 4, "navigation: LoadMore auto loads before it is near the viewport");
+      const toEnd = async (expect: number) => {
+        await p.$eval(".cat-more-scroll", (el) => el.scrollTo({ top: el.scrollHeight, behavior: "instant" }));
+        await p.waitForFunction(
+          (n) => document.querySelectorAll("#cat-more-auto-list [data-more-item]").length >= n,
+          { timeout: 2500 },
+          expect,
+        ).catch(() => {});
+        await pause(200);
+        return list(p, "auto");
+      };
+      await p.evaluate(() => (document.activeElement as HTMLElement | null)?.blur());
+      const auto1 = await toEnd(8);
+      const auto2 = await toEnd(12);
+      check(
+        auto1.items === 8 && auto2.items === 12 && auto2.focus === "body",
+        `navigation: LoadMore auto does not load as it scrolls into view (${auto1.items}, ${auto2.items}, focus ${auto2.focus})`,
+      );
+      const held = await toEnd(16);
+      check(
+        held.items === 12 && held.more && held.busy === null,
+        `navigation: LoadMore auto ignores autoLimit (${held.items} items after the limit)`,
+      );
+      await p.click("#cat-more-auto [data-load-more-link]");
+      await p.waitForFunction(() => document.querySelectorAll("#cat-more-auto-list [data-more-item]").length === 16, {
+        timeout: 4000,
+      }).catch(() => {});
+      const resumed = await toEnd(20);
+      check(
+        resumed.items === 20 && !resumed.more,
+        `navigation: a click does not start LoadMore's automatic loading again (${resumed.items} items)`,
+      );
+
+      // A failed load: the error shows and is announced, the link stays.
+      await p.$eval("#cat-more-broken", (el) => el.scrollIntoView({ block: "center", behavior: "instant" }));
+      await p.click("#cat-more-broken [data-load-more-link]");
+      await pause(800);
+      const broken = await list(p, "broken");
+      check(
+        broken.more && broken.error === "Could not load more. Try again." && broken.busy === null && !broken.spinner &&
+          broken.items === 2 && (await said(p)) === "Could not load more. Try again.",
+        `navigation: LoadMore does not report a failed load (${JSON.stringify(broken)}, "${await said(p)}")`,
+      );
+
+      // label, variant, labels.
+      const small = await list(p, "small");
+      check(small.text === "Show 2 more replies", `navigation: LoadMore ignores label (${small.text})`);
+      await p.click("#cat-more-small [data-load-more-link]");
+      await p.waitForFunction(() => document.querySelectorAll("#cat-more-small-list [data-more-item]").length === 4, {
+        timeout: 4000,
+      }).catch(() => {});
+      await pause(150);
+      check((await said(p)) === "2 replies added", `navigation: LoadMore ignores labels.loaded (${await said(p)})`);
+      await p.close();
+    }
+    {
+      // No runtime: auto never fetches on its own, and nothing throws.
+      const p = await open("load-more", {
+        before: () => {
+          (globalThis as unknown as { rapid: unknown }).rapid = {};
+        },
+      });
+      await p.$eval(".cat-more-scroll", (el) => el.scrollIntoView({ block: "center", behavior: "instant" }));
+      await p.$eval(".cat-more-scroll", (el) => el.scrollTo({ top: el.scrollHeight, behavior: "instant" }));
+      await pause(900);
+      const still = await list(p, "auto");
+      check(
+        still.items === 4 && still.more && still.href === "?more=auto&page=2",
+        `navigation: LoadMore auto does something without the rAPId runtime (${JSON.stringify(still)})`,
+      );
+      await p.close();
+    }
+    {
+      const p = await open("load-more", { width: 375 });
+      await p.click("#cat-more-click [data-load-more-link]");
+      await pause(900);
+      check((await overflow(p)) <= 0, `navigation: LoadMore overflows at 375px by ${await overflow(p)}px`);
+      await p.close();
+    }
+    {
+      // No script: a plain link to the next page; no spinner, no error line.
+      const p = await open("load-more", { js: false });
+      const plain = await list(p, "click");
+      check(
+        plain.more && plain.href === "?more=click&page=2" && !plain.spinner && plain.error === null,
+        `navigation: LoadMore without script is not a plain link (${JSON.stringify(plain)})`,
+      );
+      await p.close();
+    }
+  }
+}
+
 const onlyGroups = (getEnv().CATALOGUE_GROUPS ?? "").split(",").map((s) => s.trim()).filter(Boolean);
 const wanted = (group: string) => !onlyGroups.length || onlyGroups.includes(group);
 /* ------------------------------------------- every component's own page */
@@ -4993,7 +13988,17 @@ for (const group of catalogueGroups) {
   await designAsks(group.id);
   await playbookAsks(group.id);
   await auditAsks(group.id);
+  await pickerAsks(group.id);
+  await navTabs(group.id);
   await reviewFixes(group.id);
+  await formsBatch(group.id);
+  await editingBatch(group.id);
+  await rangeAndProgress(group.id);
+  await tokenFields(group.id);
+  await sectionCompareLogoChat(group.id);
+  await realtimeKit(group.id).catch((e) => fail(`${group.id}: the realtime checks threw: ${e}`));
+  await tableFeatures(group.id);
+  await labelsAndTemplates(group.id);
 }
 
 await browser.close();

@@ -149,7 +149,7 @@
   font: inherit;
   font-size: var(--font-size-sm);
   font-weight: var(--font-weight-medium);
-  color: var(--color-accent, var(--color-primary));
+  color: var(--color-accent);
   cursor: pointer;
 }
 
@@ -195,7 +195,7 @@
 }
 
 .toast--ink .toast__action {
-  color: var(--color-accent-inverse, var(--color-primary-contrast));
+  color: var(--color-accent-inverse);
 }
 
 .toast--success .toast__icon {

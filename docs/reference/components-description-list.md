@@ -49,8 +49,8 @@ billed-to block, a settings summary).
 | Prop | Type | Required | Description |
 | --- | --- | --- | --- |
 | `items` | `DescriptionItem[]` | yes |  |
-| `layout` | `DescriptionListLayout` |  |  |
-| `size` | `DescriptionListSize` |  |  |
+| `layout` | `DescriptionListLayout` |  | Default: "stacked". |
+| `size` | `DescriptionListSize` |  | Default: "md". |
 | `divided` | `boolean` |  | A rule between pairs. |
 | `attrs` | `Attrs` |  | Extra attributes on the `<dl>`; a `class` merges. |
 

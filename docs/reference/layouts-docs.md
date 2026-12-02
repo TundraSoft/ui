@@ -18,6 +18,15 @@ Nav · content · table of contents.
 
 ## Types
 
+### `DocsLayoutLabels`
+
+The text `DocsLayout` prints of its own.
+
+| Prop | Type | Required | Description |
+| --- | --- | --- | --- |
+| `toc` | `string` | yes | The table of contents: its nav's accessible name, its heading, and the button that unfolds it where it is a disclosure. Default "On this page". |
+| `drawerToggle` | `string` | yes | Accessible name of the button that opens the nav drawer. Default "Open navigation". |
+
 ### `DocsLayoutProps`
 
 | Prop | Type | Required | Description |
@@ -31,7 +40,12 @@ Nav · content · table of contents.
 | `footer` | `Html` |  |  |
 | `stickyHeader` | `boolean` |  |  |
 | `contentId` | `string` |  |  |
+| `labels` | `Partial` |  | Built-in text; see `DocsLayoutLabels`. |
 | `attrs` | `Attrs` |  |  |
+
+## Constants
+
+- `DOCS_LAYOUT_LABELS`: `DocsLayoutLabels` — English defaults of `DocsLayoutLabels`.
 
 ## Usage
 

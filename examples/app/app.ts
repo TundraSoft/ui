@@ -4,7 +4,9 @@
  * `templates/errors.ts`, every layout on its own page, every component
  * on the gallery pages, and the server-driven pieces (combobox, command
  * palette, date picker, sortable/paginated tables, a lazy region, a
- * validated form, toasts) backed by actual swap routes.
+ * validated form, toasts, load-more lists) backed by actual swap routes,
+ * and the realtime ones (LiveFeed, Presence, LiveStatus) on rAPId's live
+ * bridge: `ui.live` is on and their channels are declared here.
  *
  * Assets: `UI_ASSETS=/ui` (default) mounts the package's own dist/ under
  * /ui with rAPId fingerprinting; `UI_ASSETS=cdn` loads the versioned
@@ -47,6 +49,11 @@ import { Icon } from "../../shared/icons.ts";
 import { APEXCHARTS } from "../../components/chart/chart.ts";
 import { layoutIndex, type LayoutName, layoutNames, layoutSamples } from "../shared/layout-samples.ts";
 import { catalogue, catalogueCss, type CatalogueGroup, catalogueGroups, catalogueHtml } from "../shared/catalogue.ts";
+import { feedChannels, feedItemFragment } from "../shared/catalogue/live-feed.ts";
+import { slowFragment } from "../shared/catalogue/loading-bar.ts";
+import { moreList, moreLists, morePage } from "../shared/catalogue/load-more.ts";
+import { presenceChannels } from "../shared/catalogue/presence.ts";
+import { demoHarnessJs } from "../pages/site/assets.ts";
 import {
   commandItems,
   consentSampleScript,
@@ -56,6 +63,10 @@ import {
   type InvoiceEdits,
   invoicesTable,
   matches,
+  orderDetail,
+  orders,
+  type OrdersState,
+  ordersTable,
   periodPicker,
   type PeriodState,
   type ProjectsState,
@@ -161,16 +172,31 @@ const Static = (name: string, body: Html) => template<Record<never, never>>(() =
  * navigation renders the whole page. That is what makes `data-push`
  * safe — a reload or deep link of a pushed URL renders the full page in
  * the right state. Regions on one page use distinct query keys
- * (`psort/pdir/page` → projects, `sort/dir` → invoices) and build their
- * links from a fixed base, so one region's state never leaks into
- * another's URLs. */
+ * (`psort/pdir/page` → projects, `sort/dir` → invoices, `o…` → orders)
+ * and build their links from a fixed base, so one region's state never
+ * leaks into another's URLs. */
 type GroupData = {
   group: CatalogueGroup;
   projects: ProjectsState;
   invoices: { key: string; dir: Dir };
   invoiceEdits: InvoiceEdits;
+  orders: OrdersState;
   period: PeriodState;
-  fragment: "projects" | "invoices" | "period" | false;
+  fragment: "projects" | "invoices" | "orders" | "period" | false;
+};
+/** The orders table's state as its query string — what its sort links carry besides the sort. */
+const ordersQuery = (state: OrdersState, sort?: { key: string; dir: Dir }): string => {
+  const q = new URLSearchParams();
+  const by = sort ?? state.sort;
+  if (by) {
+    q.set("osort", by.key);
+    q.set("odir", by.dir);
+  }
+  q.set("ocustomer", state.customer ?? "");
+  q.set("ostatus", state.status ?? "");
+  for (const col of state.cols ?? []) q.append("ocols", col);
+  for (const id of state.open ?? []) q.append("oopen", id);
+  return q.toString();
 };
 const appRoutes = (period: PeriodState): DemoRoutes => {
   const range = `&start=${period.start ?? ""}&end=${period.end ?? ""}`;
@@ -182,6 +208,11 @@ const appRoutes = (period: PeriodState): DemoRoutes => {
     projectsPage: (p) => `/components/data?page=${p}`,
     invoiceSort: (key, d) => `/components/data?sort=${key}&dir=${d}`,
     invoiceBulk: (sort) => `/components/data/invoices?sort=${sort.key}&dir=${sort.dir}`,
+    // The orders region is the page route too: the filter form and the
+    // Columns form GET it, the sort links carry the filters along.
+    ordersFilter: "/components/data",
+    ordersSort: (key, d, state) => `/components/data?${ordersQuery(state, { key, dir: d })}`,
+    orderDetail: (id) => `/fragments/order?id=${encodeURIComponent(id)}`,
     preview: "/fragments/preview",
     upload: "/fragments/upload",
     removeUpload: (name) => `/fragments/stored?remove=${encodeURIComponent(name)}`,
@@ -191,12 +222,16 @@ const appRoutes = (period: PeriodState): DemoRoutes => {
     day: (iso) => `/components/forms?day=${iso}${range}`,
     preset: (name) => `/components/forms?preset=${name}`,
     consentLoader: "/consent-sample.js",
+    more: (list, page) => `/fragments/more?list=${list}&page=${page}`,
+    feedItem: "/fragments/feed-item?n={n}",
+    slow: "/fragments/slow",
   };
 };
 const GroupPage = template<GroupData>((data) => {
   const routes = appRoutes(data.period);
   if (data.fragment === "projects") return projectsTable(routes, data.projects);
   if (data.fragment === "invoices") return invoicesTable(routes, data.invoices, data.invoiceEdits);
+  if (data.fragment === "orders") return ordersTable(routes, data.orders);
   if (data.fragment === "period") return DatePicker(periodPicker(routes, data.period));
   const group = catalogueGroups.find((g) => g.id === data.group)!;
   const entries = catalogue(routes, {
@@ -204,6 +239,7 @@ const GroupPage = template<GroupData>((data) => {
     invoices: data.invoices,
     invoiceEdits: data.invoiceEdits,
     period: data.period,
+    orders: data.orders,
   })
     .filter((e) => e.group === data.group);
   return html`${PageHeader({ title: group.title, subtitle: group.blurb })}${catalogueHtml(entries)}`;
@@ -265,13 +301,28 @@ function groupData(group: CatalogueGroup, url: string, isSwap: boolean, invoiceE
     period.year = 2026;
     period.month = 8;
   }
+  // The orders table: its filter form sends `ocustomer` / `ostatus` (empty
+  // when unset), its sort links add `osort` / `odir`, its Columns form
+  // `ocols` (one per visible column, plus the empty entry that marks a
+  // choice), and `oopen` names the details a no-script visitor opened.
+  const orders: OrdersState = {
+    sort: q.has("osort") ? { key: q.get("osort")!, dir: dir(q.get("odir")) } : undefined,
+    customer: q.get("ocustomer") || undefined,
+    status: q.get("ostatus") || undefined,
+    cols: q.has("ocols") ? q.getAll("ocols") : undefined,
+    open: q.getAll("oopen"),
+    load: q.getAll("oload"),
+  };
   let fragment: GroupData["fragment"] = false;
   if (isSwap) {
     if (q.has("month") || q.has("day") || q.has("preset")) fragment = "period";
     else if (q.has("psort") || q.has("page")) fragment = "projects";
     else if (q.has("sort")) fragment = "invoices";
+    else if (["osort", "ocustomer", "ostatus", "ocols", "oopen", "oload"].some((key) => q.has(key))) {
+      fragment = "orders";
+    }
   }
-  return { group, projects, invoices, invoiceEdits, period, fragment };
+  return { group, projects, invoices, invoiceEdits, orders, period, fragment };
 }
 
 /* Forms — the union rAPId's formState() produces, rendered straight. */
@@ -617,6 +668,11 @@ const PreviewFragment = template<{ text: string }>(
   "PreviewFragment",
 );
 
+const OrderFragment = template<{ id: string }>((d) => {
+  const order = orders.find((o) => o.id === d.id);
+  return order ? orderDetail(order) : html`<p class="text-muted">No such order.</p>`;
+}, "OrderFragment");
+
 const ReviewersFragment = template<{ q: string }>(
   (d) =>
     ComboboxList({
@@ -662,8 +718,13 @@ export async function createApp(options: AppOptions = {}): Promise<Application> 
       core: createCoreTemplate({
         assets,
         history: true,
+        // rAPId's live bridge (LiveFeed, Presence and LiveStatus listen to it)
+        // and the bar that shows while a swap is in flight.
+        live: true,
+        loadingBar: true,
         stylesheets: ["/app.css"],
-        scripts: [APEXCHARTS],
+        // The catalogue's event buttons (`data-demo-event`) need their harness here too.
+        scripts: [APEXCHARTS, "/demo-harness.js"],
         head: html`<link rel="icon" href="/favicon.svg">`,
         // What rAPId's htmlDocument keeps fixed: a viewport that lets a
         // layout read env(safe-area-inset-*), a theme the server already
@@ -680,11 +741,21 @@ export async function createApp(options: AppOptions = {}): Promise<Application> 
       errorTemplates,
       prefer: "html",
       history: true,
+      live: true,
     },
     ...(options.quiet ? { logger: { handlers: [] } } : {}),
   });
 
+  // The channels the catalogue's LiveFeed and Presence cases subscribe to. Pushes are
+  // one-way: `app.publish(channel, data)` (the suite does exactly that) reaches every
+  // page that asked for the channel through `rapid.live.connect`.
+  for (const channel of [...feedChannels, ...presenceChannels]) app.channel(channel);
+
   app.get("/app.css", () => ({ content: css, headers: { "content-type": "text/css; charset=utf-8" } }));
+  app.get("/demo-harness.js", () => ({
+    content: demoHarnessJs,
+    headers: { "content-type": "text/javascript; charset=utf-8" },
+  }));
   app.get("/consent-sample.js", () => ({
     content: consentSampleScript,
     headers: { "content-type": "text/javascript; charset=utf-8" },
@@ -795,9 +866,42 @@ export async function createApp(options: AppOptions = {}): Promise<Application> 
     throw new Error("The example route threw on purpose.");
   });
 
+  // An order's detail (DataTable.rowDetailAction): the fragment the runtime
+  // swaps into the detail row the first time it opens. A plain GET is the
+  // row's no-script link: back to the page with that detail rendered open.
+  app.get("/fragments/order", { template: { render: OrderFragment, prefer: "html" as const } }, (ctx) => {
+    const id = new URL(ctx.url).searchParams.get("id") ?? "";
+    const content = { id };
+    return ctx.isSwap ? { content } : { content, redirect: `/components/data?oopen=${encodeURIComponent(id)}#orders` };
+  });
   app.get("/fragments/stats", { template: StatsFragment }, () => ({ content: {} }));
   app.get("/fragments/toast", { template: ToastFragment }, () => ({ content: { n: ++toasts } }));
   app.get("/fragments/profile", { template: ProfileFragment }, () => ({ content: {} }));
+  // LoadMore: a swap gets the page's items followed by the next LoadMore (rAPId's
+  // outer swap takes the whole fragment); a plain visit — no script — gets the
+  // list from that page on, inside the shell. Slow enough for the loading bar.
+  app.get(
+    "/fragments/more",
+    { template: { render: MoreFragment, title: "More" }, layout: shell("components") },
+    async (ctx) => {
+      const q = new URL(ctx.url).searchParams;
+      const list = q.get("list") ?? "";
+      if (!(list in moreLists) || list === "broken") throw new Error("This list has no next page, on purpose.");
+      await wait(350);
+      return { content: { list, page: int(q.get("page"), 1), swap: ctx.isSwap } };
+    },
+  );
+  // LiveFeed `action`: the push carries `n`, the server renders the item.
+  // (A little slow, so that a few of them in a row outlast the loading bar's
+  // delay: the bar must still not show for them.)
+  app.get("/fragments/feed-item", { template: FeedItemFragment }, async (ctx) => {
+    await wait(180);
+    return { content: { n: (new URL(ctx.url).searchParams.get("n") ?? "").slice(0, 12) } };
+  });
+  app.get("/fragments/slow", { template: Static("SlowFragment", slowFragment) }, async () => {
+    await wait(900);
+    return { content: {} };
+  });
   // The dropzone's upload form: a multipart post the runtime streams over
   // XMLHttpRequest (rapid:progress fills the pending rows); the reply is
   // the re-rendered Dropzone with the server's own rows for what landed.
@@ -877,6 +981,14 @@ const formatSize = (bytes: number): string =>
     : bytes < 1024 * 1024
     ? `${Math.round(bytes / 1024)} KB`
     : `${(bytes / 1048576).toFixed(1)} MB`;
+
+const wait = (ms: number) => new Promise<void>((done) => setTimeout(done, ms));
+
+const MoreFragment = template<{ list: string; page: number; swap: boolean }>((d) => {
+  const routes = appRoutes({ start: "2026-09-14", end: "2026-09-22" });
+  return d.swap ? morePage(routes, d.list, d.page) : moreList(routes, d.list, d.page);
+}, "MoreFragment");
+const FeedItemFragment = template<{ n: string }>((d) => feedItemFragment(d.n), "FeedItemFragment");
 
 const CheckHandleFragment = template<{ message: string }>((d) => html`${d.message}`, "CheckHandleFragment");
 const InviteFragment = template<{ email: string; phone: string; website: string }>(

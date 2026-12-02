@@ -1,15 +1,32 @@
 import { type Html, html } from "@tundralibs/rapid/ui";
 import { type Attrs, classAttrs, mergeAttrs, renderAttrs } from "../../shared/attrs.ts";
 import { Icon } from "../../shared/icons.ts";
+import { resolveLabels } from "../../shared/labels.ts";
 
 /** Which bottom corner the button sits in. */
 export type BackToTopPosition = "end" | "start";
 
+/** The words a `BackToTop` button prints of its own. */
+export type BackToTopLabels = {
+  /** The button's accessible name and tooltip, when `ariaLabel` gives none. @default "Back to top" */
+  label: string;
+};
+
+/** English defaults of {@link BackToTopLabels}. */
+export const BACK_TO_TOP_LABELS: BackToTopLabels = { label: "Back to top" };
+
 export type BackToTopProps = {
   /** @default "back-to-top" */
   id?: string;
-  /** Accessible name. @default "Back to top" */
+  /** Accessible name (and tooltip) of the button. @default `labels.label`, "Back to top" */
+  ariaLabel?: string;
+  /**
+   * The old name of `ariaLabel`, which wins when both are set.
+   * @deprecated Use `ariaLabel`.
+   */
   label?: string;
+  /** Built-in text, any subset replaced (see {@link BackToTopLabels}). */
+  labels?: Partial<BackToTopLabels>;
   /** Pixels scrolled before the button appears. @default 600 */
   threshold?: number;
   /** @default "end" */
@@ -31,7 +48,7 @@ export type BackToTopProps = {
  * the browser's own means).
  */
 export function BackToTop(props: BackToTopProps = {}): Html {
-  const label = props.label ?? "Back to top";
+  const label = resolveLabels(BACK_TO_TOP_LABELS, props.labels, { label: props.ariaLabel ?? props.label }).label;
   return html`
     <button type="button" ${classAttrs(
       "back-to-top",

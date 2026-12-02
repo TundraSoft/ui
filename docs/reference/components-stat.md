@@ -21,6 +21,15 @@ behind the figure.
 
 ## Types
 
+### `StatLabels`
+
+The text `Stat` prints of its own.
+
+| Prop | Type | Required | Description |
+| --- | --- | --- | --- |
+| `point` | `string` | yes | What a sparkline point is called when `sparklineLabels` has no name for it; `{n}` and `{total}` are filled. Default "{n} of {total}". |
+| `tip` | `string` | yes | The tooltip of a sparkline point; `{label}` and `{value}` are filled. Default "{label}: {value}". |
+
 ### `StatTone`
 
 - `"neutral"`
@@ -41,10 +50,15 @@ behind the figure.
 | `trend` | `{ label: string; up: boolean }` |  | e.g. `{ label: "+12.4%", up: true }` — rendered as a status badge beside the value. |
 | `sparkline` | `number[]` |  | A small trend line under the value, drawn on the server as an inline SVG (a polyline and a soft fill) from these points — no chart engine, the same bytes on every render. Two or more numbers; the line fills the tile's width. Say what it shows in `sparklineLabel`. |
 | `sparklineLabel` | `string` |  | Accessible name of the sparkline, e.g. "Daily signups, rising". Without it the drawing is decorative. |
-| `sparklineLabels` | `string[]` |  | One label per point ("Mar", "Week 12"), shown with the value in the tooltip of that point's column (a native `<title>`, so no script). Without labels the tooltip reads "3 of 12: 48". |
+| `sparklineLabels` | `string[]` |  | One label per point ("Mar", "Week 12"), shown with the value in the tooltip of that point's column (a native `<title>`, so no script). Without labels the tooltip reads "3 of 12: 48" (`labels.point`). |
 | `note` | `string | Html` |  | A line under the value — "of 10,000 · renews 1 Nov", "+6 this month". Muted, smaller than the label. |
 | `href` | `string` |  | Makes the figure a way into the list behind it ("Suspended" → `/organisations?status=suspended`). The label becomes the link and its hit area is stretched over the tile — over the whole `Card` when the stat is a card's body — so the link's name stays the label, not the label, value, trend and note read as one. |
+| `labels` | `Partial` |  | Built-in text; see `StatLabels`. |
 | `attrs` | `Attrs` |  |  |
+
+## Constants
+
+- `STAT_LABELS`: `StatLabels` — English defaults of `StatLabels`.
 
 ## Usage
 

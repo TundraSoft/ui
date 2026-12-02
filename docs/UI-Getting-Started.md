@@ -204,15 +204,16 @@ then run it through PostCSS with `postcss-import`, `postcss-mixins` and `postcss
 Keep `tokens`, `reset`, `base` (all three files), `page.css` and `layouts/layout.css`; everything else is optional. Some
 components style their neighbours' hooks — `skeleton.css` paints the `[data-busy]` veil every swap wears, `form-field`
 holds the error slot `input`, `select` and the pickers report into, `combobox` is what `select` and `datepicker` render
-their lists with — so take a component's dependencies with it (its stylesheet's class names say which). The `@supports`
-blocks around `color-mix()` and the `@layer` statement survive minification with esbuild; other minifiers may not keep
-either, so check the output for both.
+their lists with, `datepicker` is the trigger and panel `monthpicker` builds on — so take a component's dependencies
+with it (its stylesheet's class names say which). The `@supports` blocks around `color-mix()` and the `@layer` statement
+survive minification with esbuild; other minifiers may not keep either, so check the output for both.
 
 **JS.** Concatenate `shared/js/enhance.js`, `shared/js/motion.js`, `shared/js/float.js` and `shared/js/pointer.js` first
 (every script that shows or hides a panel calls `uiMotion` / `uiFloat`; Select, Dropdown and Tooltip ask `uiPointer`
-whether a click came from a finger), then the shared behaviours you use (`toggle`, `dismiss`, `busy`, `theme-toggle`, …)
-and each chosen component's `.js`. Each file is an IIFE that reads nothing from another at load time, so order among
-components does not matter — the same rule `scripts/build-js.ts` relies on. Serve it `defer`.
+whether a click came from a finger; `live-feed`, `presence` and `load-more` also need `shared/js/live.js` for `uiLive`),
+then the shared behaviours you use (`toggle`, `dismiss`, `busy`, `theme-toggle`, …) and each chosen component's `.js`.
+Each file is an IIFE that reads nothing from another at load time, so order among components does not matter — the same
+rule `scripts/build-js.ts` relies on. Serve it `defer`.
 
 **rAPId apps** need no custom build to drop unused _templates_: those are tree-shaken by the import graph. A custom
 build only trims the shipped CSS and JS, so do it when the ~35 KB gzipped of styles and ~40 KB of scripts the full
@@ -240,6 +241,40 @@ The one thing to allow if you use it: the chart engine (ApexCharts) is loaded fr
 `https://cdn.jsdelivr.net` (with the integrity hash the library carries). See [Charts](./UI-Charts.md).
 
 ---
+
+## Translating the built-in text
+
+Components print a little text of their own: a "Close" button, "No matches.", "3 rows selected", a chart legend's
+"visible. Press Enter or Space to toggle.". Every such string can be replaced.
+
+- **`labels`** — a component that prints text takes `labels?: Partial<XLabels>`. The exported `XLabels` type lists every
+  string with its default; pass the ones you want to change.
+- **`label` and `ariaLabel`** are not part of that: `label` is the visible label of a control, `ariaLabel` is its
+  accessible name when nothing visible names it.
+- **Scripts hold no wording.** Text a script shows later ("Upload failed", "Copied") travels in the markup as
+  `data-label-*` attributes the template renders from `labels`, so a translation needs no script change. In plain HTML,
+  write those attributes yourself; without them the script falls back to English.
+
+```ts
+import { DataTable } from "@tundralibs/ui/data-table";
+import { Pagination } from "@tundralibs/ui/pagination";
+import { withLabels } from "@tundralibs/ui/shared/labels";
+
+// At one call site:
+DataTable({ id: "invoices", labels: { clearSelection: "Auswahl aufheben" } /* … */ });
+
+// Once per language: the same component with different defaults.
+export const PaginationDe = withLabels(Pagination, { next: "Weiter", previous: "Zurück" });
+```
+
+`withLabels` returns a plain function with the component's own props; a label passed at a call site still wins. Keep one
+wrapped set per language. Nothing is global, so two requests in different languages never meet. Counts and names are
+placeholders in braces (`{n}`, `{name}`); a plural is two keys (`countOne`, `countOther`). A component with a type
+parameter (`DataTable<T>`) loses it when wrapped, so pass `labels` at its call sites or wrap it in a function of your
+own.
+
+Older one-off props (`closeLabel`, `searchLabel`, `emptyText`, …) still work and win over `labels`; they are marked
+deprecated in the reference.
 
 ## Icons
 
