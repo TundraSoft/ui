@@ -72,6 +72,7 @@ import { usage as bannerUsage } from "./usage/banner.ts";
 import { usage as descriptionListUsage } from "./usage/description-list.ts";
 import { usage as calendarUsage } from "./usage/calendar.ts";
 import { usage as numberInputUsage } from "./usage/number-input.ts";
+import { usage as monthpickerUsage } from "./usage/monthpicker.ts";
 import { usage as proseUsage } from "./usage/prose.ts";
 import { usage as treeUsage } from "./usage/tree.ts";
 import { usage as carouselUsage } from "./usage/carousel.ts";
@@ -120,6 +121,7 @@ const splitUsage: Record<string, UsageExample[]>[] = [
   descriptionListUsage,
   calendarUsage,
   numberInputUsage,
+  monthpickerUsage,
   proseUsage,
   treeUsage,
   carouselUsage,
@@ -626,6 +628,13 @@ const ownUsage: Record<string, UsageExample[]> = {
             href: "/reports?preset=q",
           }],
         }),
+    },
+    {
+      title: "A timesheet week",
+      note:
+        '`week` picks a whole ISO week and posts `YYYY-Www` — the week-numbering year, so 1 January 2027 is in `2026-W53`. `weekDates("2026-W49")` gives its Monday and Sunday in the handler; `Input({ type: "week" })` renders this.',
+      render: () =>
+        DatePicker({ id: "timesheet", name: "timesheet", week: true, start: "2026-W49", today: "2026-12-02" }),
     },
   ],
   "components/datetimepicker": [

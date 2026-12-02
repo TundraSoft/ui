@@ -1,0 +1,135 @@
+/*
+ * Month and year pickers. The shell is the date picker's: the root, the
+ * trigger, the floating panel, its header and its nav buttons carry the
+ * `.datepicker*` classes (datepicker.css is loaded before this file), so
+ * a theme that restyles one restyles all three. What lives here is the
+ * grid of twelve cells, and the few shell rules a month picker needs
+ * that a calendar does not.
+ */
+.monthpicker {
+  --monthpicker-cell-height: var(--control-height-md);
+  --monthpicker-cell-width: calc(var(--space-10) + var(--space-2));
+  --monthpicker-gap: var(--space-1);
+}
+
+/* monthpicker.js shifts a panel that would run off the viewport sideways
+   (uiFloat.fit writes --float-shift-x); `translate`, because the enter
+   and exit keyframes own `transform`. */
+.monthpicker__panel {
+  translate: var(--float-shift-x, 0px) 0;
+}
+
+.monthpicker__grid {
+  display: grid;
+  gap: var(--monthpicker-gap);
+  padding: var(--space-3);
+}
+
+.monthpicker__row {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(var(--monthpicker-cell-width), 1fr));
+  gap: var(--monthpicker-gap);
+}
+
+.monthpicker__cell {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 0;
+  height: var(--monthpicker-cell-height);
+  padding-inline: var(--space-2);
+  border: var(--border-width) solid transparent;
+  border-radius: var(--radius-sm);
+  background: transparent;
+  font: inherit;
+  font-size: var(--font-size-sm);
+  font-variant-numeric: tabular-nums;
+  color: var(--color-text);
+  cursor: pointer;
+}
+
+.monthpicker__cell:hover:where(:not(:disabled)) {
+  background: var(--color-surface-sunken);
+}
+
+.monthpicker__cell:focus-visible {
+  outline: var(--ring-width) solid var(--ring-color);
+  outline-offset: var(--ring-offset);
+}
+
+/* This month, this year: an outline, so it reads without the fill a pick has. */
+.monthpicker__cell[aria-current] {
+  border-color: var(--color-accent, var(--color-primary));
+}
+
+/* Between a range's two ends. */
+.monthpicker__cell--in-range {
+  background: var(--color-surface-sunken, var(--color-surface-alt));
+
+  @supports (color: color-mix(in oklab, red, blue)) {
+    background: color-mix(in oklab, var(--color-accent, var(--color-primary)) 8%, var(--color-surface));
+  }
+}
+
+.monthpicker__cell[aria-selected="true"],
+.monthpicker__cell[aria-selected="true"]:hover {
+  border-color: var(--color-primary);
+  background: var(--color-primary);
+  font-weight: var(--font-weight-medium);
+  color: var(--color-primary-contrast);
+}
+
+.monthpicker__cell:disabled {
+  color: var(--color-disabled-text);
+  cursor: not-allowed;
+}
+
+/* The year (or the twelve years) shown: wide enough that paging does not
+   move the buttons either side of it. */
+.monthpicker .datepicker__month {
+  flex: 1;
+  text-align: center;
+  font-variant-numeric: tabular-nums;
+}
+
+/* Right to left the header runs the other way, so "previous" sits at the
+   right: its chevron points there too. */
+[dir="rtl"] .monthpicker .datepicker__nav > svg {
+  transform: scaleX(-1);
+}
+
+/* A page with nothing to pick: the button stays focusable, and says so. */
+.monthpicker .datepicker__nav[aria-disabled="true"],
+.monthpicker .datepicker__nav:disabled {
+  background: var(--color-surface);
+  color: var(--color-disabled-text);
+  cursor: not-allowed;
+}
+
+/* Colours are replaced in forced-colours mode, and the pick, the range
+   and the current cell are told apart by colour: say them with system
+   colours and outlines instead. */
+@media (forced-colors: active) {
+  .monthpicker__cell[aria-selected="true"],
+  .monthpicker__cell[aria-selected="true"]:hover {
+    forced-color-adjust: none;
+    border-color: Highlight;
+    background: Highlight;
+    color: HighlightText;
+  }
+
+  .monthpicker__cell--in-range {
+    border-color: Highlight;
+  }
+
+  /* A transparent border is drawn in this mode, so every cell has one:
+     the current cell is underlined instead. */
+  .monthpicker__cell[aria-current] {
+    text-decoration: underline;
+  }
+
+  .monthpicker__cell:disabled,
+  .monthpicker .datepicker__nav[aria-disabled="true"] {
+    color: GrayText;
+  }
+}

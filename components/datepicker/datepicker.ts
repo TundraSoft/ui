@@ -82,6 +82,44 @@ export type DatePickerProps = {
   invalid?: boolean;
   /** Id of the text that describes the control (a `FormField`'s help or error) → the trigger's `aria-describedby`. */
   describedBy?: string;
+  /**
+   * Client mode only: pick a whole ISO 8601 week instead of a day. The
+   * calendar gains a week-number column, a day lights up its whole row,
+   * and a pick takes the week. The value posts as `YYYY-Www` — the ISO
+   * week-numbering year, which is not always the calendar year (29
+   * December 2026 is in `2026-W53`, and so is 2 January 2027) — and the
+   * trigger reads "Week 49, 2026". `start` is the picked week (`YYYY-Www`,
+   * or any date in it), `min` / `max` are weeks too; `range` is ignored.
+   * Without the script the control is a native `<input type="week">`,
+   * with a `pattern` and placeholder for the browsers that show a text
+   * box there. `weekDates()` turns the posted value into its Monday and
+   * Sunday.
+   */
+  week?: boolean;
+  /** Week mode's text, for translation. */
+  labels?: Partial<DatePickerLabels>;
+};
+
+/** The text week mode renders (`DatePicker({ week: true })`). */
+export type DatePickerLabels = {
+  /** A picked week, on the trigger and in each day's accessible name: `{week}` and `{year}` are replaced. */
+  week: string;
+  /** The trigger's text while no week is picked. */
+  weekPlaceholder: string;
+  /** The heading of the week-number column. */
+  weekColumn: string;
+  /** Accessible name of the field a page without the script shows. */
+  weekField: string;
+  /** The hint inside that field — a text box where the browser has no week input. */
+  weekFormat: string;
+};
+
+const LABELS: DatePickerLabels = {
+  week: "Week {week}, {year}",
+  weekPlaceholder: "Pick a week",
+  weekColumn: "Wk",
+  weekField: "Week",
+  weekFormat: "YYYY-Www",
 };
 
 const pad = (n: number) => String(n).padStart(2, "0");
@@ -99,6 +137,52 @@ const todayIso = () => {
   return iso(t.getFullYear(), t.getMonth(), t.getDate());
 };
 
+const WEEK_RE = /^(\d{4})-W(0[1-9]|[1-4]\d|5[0-3])$/;
+const DAY_MS = 86400000;
+const utcKey = (at: Date) => iso(at.getUTCFullYear(), at.getUTCMonth(), at.getUTCDate());
+
+/**
+ * The ISO 8601 week a date falls in: `"2026-12-02"` → `"2026-W49"`. The
+ * year is the week-numbering year — the one the week's Thursday is in —
+ * so `"2027-01-01"` is `"2026-W53"` and `"2024-12-30"` is `"2025-W01"`.
+ * Anything that is not an ISO date gives `""`.
+ */
+export function isoWeek(date?: string): string {
+  const m = date ? ISO_RE.exec(date) : null;
+  if (!m) return "";
+  const at = new Date(Date.UTC(Number(m[1]), Number(m[2]) - 1, Number(m[3])));
+  at.setUTCDate(at.getUTCDate() - ((at.getUTCDay() + 6) % 7) + 3); // this week's Thursday
+  const year = at.getUTCFullYear();
+  const week = Math.floor((at.getTime() - Date.UTC(year, 0, 1)) / (7 * DAY_MS)) + 1;
+  return `${String(year).padStart(4, "0")}-W${pad(week)}`;
+}
+
+/**
+ * The Monday and Sunday of an ISO week, as ISO dates: `"2026-W53"` →
+ * `{ start: "2026-12-28", end: "2027-01-03" }` — what a handler turns a
+ * posted week into. `undefined` for anything that is not a week of that
+ * year (`"2025-W53"`: 2025 has 52).
+ */
+export function weekDates(week?: string): { start: string; end: string } | undefined {
+  const m = week ? WEEK_RE.exec(week) : null;
+  if (!m) return undefined;
+  const jan4 = Date.UTC(Number(m[1]), 0, 4); // always in week 1
+  const monday = jan4 - ((new Date(jan4).getUTCDay() + 6) % 7) * DAY_MS + (Number(m[2]) - 1) * 7 * DAY_MS;
+  const start = utcKey(new Date(monday));
+  return isoWeek(start) === week ? { start, end: utcKey(new Date(monday + 6 * DAY_MS)) } : undefined;
+}
+
+/** `"2026-W49"` → `"Week 49, 2026"` (`template` takes `{week}` and `{year}`); `""` for anything else. */
+export function formatWeek(value?: string, template: string = LABELS.week): string {
+  const m = value ? WEEK_RE.exec(value) : null;
+  return m ? template.replace("{week}", String(Number(m[2]))).replace("{year}", m[1]) : "";
+}
+
+/** Week mode takes a week, or any date in it; anything else is no value. */
+const weekValue = (value?: string) => (value && weekDates(value) ? value : isoWeek(value));
+/** Week mode is the client's: a server-mode picker's links pick days. */
+const inWeekMode = (props: DatePickerProps) => Boolean(props.week) && !props.buildDayHref && !props.buildMonthHref;
+
 export type DatePickerPanelProps = DatePickerProps;
 
 /**
@@ -107,7 +191,16 @@ export type DatePickerPanelProps = DatePickerProps;
  */
 export function DatePickerPanel(props: DatePickerPanelProps): Html {
   const today = props.today ?? todayIso();
-  const anchor = props.start ?? today;
+  const weekMode = inWeekMode(props);
+  const L = { ...LABELS, ...props.labels };
+  const picked = weekMode ? weekValue(props.start) : "";
+  const minWeek = weekMode ? weekValue(props.min) : "";
+  const maxWeek = weekMode ? weekValue(props.max) : "";
+  // A week is shown in the month its Thursday is in — the day its year goes by.
+  const monday = weekDates(picked)?.start;
+  const anchor = weekMode
+    ? (monday ? utcKey(new Date(Date.parse(`${monday}T00:00:00Z`) + 3 * DAY_MS)) : today)
+    : props.start ?? today;
   const year = props.year ?? Number(anchor.slice(0, 4));
   const month = props.month ?? Number(anchor.slice(5, 7)) - 1;
 
@@ -117,6 +210,7 @@ export function DatePickerPanel(props: DatePickerPanelProps): Html {
   const cells = Math.ceil((lead + len) / 7) * 7;
 
   const days: Html[] = [];
+  const rowWeeks: string[] = [];
   for (let i = 0; i < cells; i++) {
     const offset = i - lead + 1;
     let y = year, m = month, d = offset;
@@ -137,10 +231,18 @@ export function DatePickerPanel(props: DatePickerPanelProps): Html {
     }
     const key = iso(y, m, d);
     const outside = offset < 1 || offset > len;
-    const disabled = Boolean((props.min && key < props.min) || (props.max && key > props.max));
-    const isStart = key === props.start;
-    const isEnd = key === props.end;
-    const between = !!props.start && !!props.end && key > props.start && key < props.end;
+    // Week mode: the row is the pick — Monday and Sunday are its ends, the days between its middle.
+    const wk = weekMode ? isoWeek(key) : "";
+    if (weekMode && i % 7 === 0) rowWeeks.push(wk);
+    const inPick = weekMode && wk === picked;
+    const disabled = weekMode
+      ? Boolean((minWeek && wk < minWeek) || (maxWeek && wk > maxWeek))
+      : Boolean((props.min && key < props.min) || (props.max && key > props.max));
+    const isStart = weekMode ? inPick && i % 7 === 0 : key === props.start;
+    const isEnd = weekMode ? inPick && i % 7 === 6 : key === props.end;
+    const between = weekMode
+      ? inPick && !isStart && !isEnd
+      : !!props.start && !!props.end && key > props.start && key < props.end;
     const cls = cx(
       "datepicker__day",
       outside && "datepicker__day--outside",
@@ -149,8 +251,8 @@ export function DatePickerPanel(props: DatePickerPanelProps): Html {
       isStart && "datepicker__day--start",
       isEnd && "datepicker__day--end",
     );
-    const selected = isStart || isEnd;
-    const label = `${d} ${MONTHS[m]} ${y}`;
+    const selected = weekMode ? inPick : isStart || isEnd;
+    const label = weekMode ? `${d} ${MONTHS[m]} ${y}, ${formatWeek(wk, L.week)}` : `${d} ${MONTHS[m]} ${y}`;
 
     days.push(
       props.buildDayHref && !disabled
@@ -182,6 +284,23 @@ export function DatePickerPanel(props: DatePickerPanelProps): Html {
         `,
     );
   }
+
+  // Week mode: a row per week, its number first; a press anywhere in the row takes the week.
+  const body = weekMode
+    ? rowWeeks.map((wk, r) =>
+      html`
+        <div class="${cx(
+          "datepicker__week",
+          wk === picked && "datepicker__week--selected",
+          Boolean((minWeek && wk < minWeek) || (maxWeek && wk > maxWeek)) && "datepicker__week--disabled",
+        )}"
+          data-week="${wk}"><span class="datepicker__weeknumber" aria-hidden="true">${String(
+            Number(wk.slice(6)),
+          )}</span>${days.slice(r * 7, r * 7 + 7)}</div>
+      `
+    )
+    : days;
+  const weekHead = weekMode ? html`<span class="datepicker__weekday">${L.weekColumn}</span>` : "";
 
   const prev = month === 0 ? [year - 1, 11] : [year, month - 1];
   const next = month === 11 ? [year + 1, 0] : [year, month + 1];
@@ -249,12 +368,12 @@ export function DatePickerPanel(props: DatePickerPanelProps): Html {
     </div><div
       class="datepicker__grid"
     >
-      <div class="datepicker__weekdays" aria-hidden="true">${WEEKDAYS.map((w) =>
+      <div class="datepicker__weekdays" aria-hidden="true">${weekHead}${WEEKDAYS.map((w) =>
         html`
           <span class="datepicker__weekday">${w}</span>
         `
       )}</div>
-      <div class="datepicker__days">${days}</div>
+      <div class="datepicker__days">${body}</div>
     </div>${props.presets?.length
       ? html`
         <div class="datepicker__footer">${props.presets.map((p) =>
@@ -277,13 +396,24 @@ export function DatePickerPanel(props: DatePickerPanelProps): Html {
 
 export function DatePicker(props: DatePickerProps): Html {
   const serverMode = Boolean(props.buildDayHref || props.buildMonthHref);
-  const triggerLabel = props.range
+  const week = inWeekMode(props);
+  const L = { ...LABELS, ...props.labels };
+  const range = Boolean(props.range) && !week;
+  const start = week ? weekValue(props.start) || undefined : props.start;
+  const min = week ? weekValue(props.min) || undefined : props.min;
+  const max = week ? weekValue(props.max) || undefined : props.max;
+  const placeholder = week ? L.weekPlaceholder : "Pick a date";
+  const triggerLabel = week
+    ? formatWeek(start, L.week)
+    : range
     ? `${formatDate(props.start) || "Start date"} – ${formatDate(props.end) || "End date"}`
     : formatDate(props.start);
   // Server mode works without JS (its links are plain GETs), so its value
   // travels in a hidden input. Client mode needs its script to pick
   // anything, so its value input is a native date field — what a no-JS
   // page shows and posts — that datepicker.js turns hidden on enhance.
+  // Week mode's is a native week field; Firefox and desktop Safari have
+  // none and show a text box, which the pattern and placeholder cover.
   const triggerId = `${props.id}-trigger`;
   const required = !serverMode && props.required;
   const valueInput = (name: string, value: string | undefined, marker: string, label: string, reports = false) =>
@@ -293,13 +423,15 @@ export function DatePicker(props: DatePickerProps): Html {
       `
       : html`
         <input ${renderAttrs({
-          type: "date",
+          type: week ? "week" : "date",
           id: reports ? `${props.id}-value` : `${props.id}-value-end`,
           class: "input datepicker__native",
           name,
           value: value ?? "",
-          min: props.min,
-          max: props.max,
+          min,
+          max,
+          pattern: week ? "\\d{4}-W(0[1-9]|[1-4]\\d|5[0-3])" : undefined,
+          placeholder: week ? L.weekFormat : undefined,
           disabled: props.disabled ? "" : undefined,
           required: required ? "" : undefined,
           "aria-label": label,
@@ -308,7 +440,7 @@ export function DatePicker(props: DatePickerProps): Html {
           // validator shows its message on the trigger.
           "data-validate-proxy": required && reports ? `#${triggerId}` : undefined,
           "data-msg-required": required && reports ? props.requiredMessage : undefined,
-          "data-msg-incomplete": required && reports && props.range ? props.incompleteMessage : undefined,
+          "data-msg-incomplete": required && reports && range ? props.incompleteMessage : undefined,
           [marker]: "",
         })}>
       `;
@@ -320,14 +452,19 @@ export function DatePicker(props: DatePickerProps): Html {
       props.inline && "datepicker--inline",
       props.open && "datepicker--open",
       !serverMode && "datepicker--client",
+      week && "datepicker--week",
     )}" id="${props.id}" data-datepicker${renderAttrs({
       // Client-mode state, read by datepicker.js when it re-renders.
-      "data-datepicker-range": props.range ? "" : undefined,
-      "data-datepicker-min": props.min,
-      "data-datepicker-max": props.max,
+      "data-datepicker-range": range ? "" : undefined,
+      "data-datepicker-min": min,
+      "data-datepicker-max": max,
       "data-datepicker-today": props.today,
       "data-datepicker-server": serverMode ? "" : undefined,
       "data-validate-group": required ? "" : undefined,
+      // Week mode, and the text datepicker.js writes on the trigger there.
+      "data-datepicker-week": week ? "" : undefined,
+      "data-label-week": week ? L.week : undefined,
+      "data-label-placeholder": week ? L.weekPlaceholder : undefined,
     })}>
       <button
         type="button"
@@ -342,7 +479,7 @@ export function DatePicker(props: DatePickerProps): Html {
         aria-controls="${props
           .id}-panel"
         data-datepicker-trigger${renderAttrs({
-          "aria-label": triggerLabel ? undefined : "Pick a date",
+          "aria-label": triggerLabel ? undefined : placeholder,
           "aria-invalid": props.invalid ? "true" : undefined,
           "aria-describedby": props.describedBy,
         })}
@@ -350,14 +487,14 @@ export function DatePicker(props: DatePickerProps): Html {
         <span class="datepicker__trigger-icon">${Icon("calendar", {
           size: 15,
         })}</span><span data-datepicker-label>${triggerLabel ||
-          "Pick a date"}</span>
+          placeholder}</span>
       </button>${valueInput(
         props.name,
-        props.start,
+        start,
         "data-datepicker-start",
-        props.range ? "Start date" : "Date",
+        week ? L.weekField : range ? "Start date" : "Date",
         true,
-      )}${props.range ? valueInput(`${props.name}_end`, props.end, "data-datepicker-end", "End date") : ""}<div
+      )}${range ? valueInput(`${props.name}_end`, props.end, "data-datepicker-end", "End date") : ""}<div
         class="datepicker__panel"
         id="${props.id}-panel"
         role="group"

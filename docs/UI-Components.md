@@ -23,6 +23,8 @@ Input({ id: "email", name: "email", type: "email", placeholder: "you@acme.com", 
 Input({ value: "Locked", disabled: true });
 Input({ value: "bad", invalid: true }); // aria-invalid + danger border
 Input({ type: "date", name: "due" }); // renders the DatePicker
+Input({ type: "month", name: "billing" }); // renders the MonthPicker
+Input({ type: "week", name: "timesheet" }); // renders the DatePicker in week mode
 Input({ size: "sm" | "md" | "lg" });
 ```
 
@@ -176,6 +178,48 @@ Month **and year** navigation, single or range, min/max, presets, `align:
 in flow (an inline picker is page content and ignores outside clicks). Server mode makes month/day/preset links rAPId
 swaps that re-render the whole control; the route returns `DatePicker(...)` again. Hidden inputs `name` / `name_end`
 carry ISO dates.
+
+```ts
+DatePicker({ id: "timesheet", name: "timesheet", week: true, start: "2026-W49", min: "2026-W40" });
+Input({ type: "week", name: "timesheet" }); // the same picker
+
+// in the handler
+const days = weekDates(body.timesheet); // { start: "2026-11-30", end: "2026-12-06" } | undefined
+```
+
+`week: true` (client mode) picks a whole **ISO 8601 week**: the calendar gains a week-number column, a day under the
+pointer or holding focus lights up its row, and a pick takes the week (the arrow keys walk days and weeks). The value
+posts as `YYYY-Www` and the trigger reads "Week 49, 2026" (`labels` rewords it). The year is the week-numbering year,
+which is not always the calendar year: 28 December 2026 to 3 January 2027 is `2026-W53`, and 30 December 2024 is already
+`2025-W01` — `isoWeek(date)` and `weekDates(week)` do that arithmetic for a handler. `start` takes a week or any date in
+it, `min` / `max` are weeks. Without JS the control is a native `<input type="week">`; Firefox and desktop Safari have
+none and show a text box, so the field carries a `pattern` and a `YYYY-Www` placeholder.
+
+### [MonthPicker · YearPicker](./reference/components-monthpicker.md)
+
+```ts
+MonthPicker({ id: "billing", name: "billing", value: "2026-09", min: "2026-01", required: true });
+MonthPicker({ id: "period", name: "period", range: true, value: "2026-04", end: "2026-06" }); // period + period_end
+YearPicker({ id: "tax-year", name: "tax_year", value: 2025, min: 2015, max: 2026 });
+Input({ type: "month", name: "billing" }); // renders the MonthPicker
+```
+
+The DatePicker's trigger and panel around a grid of twelve: a year of months with previous- and next-year buttons
+(`MonthPicker`, posts ISO `YYYY-MM`), or a page of twelve years (`YearPicker`, posts `YYYY`). Same vocabulary as the
+DatePicker — `align`, `inline`, `open`, `disabled`, `min` / `max`, `required` + `requiredMessage`, `invalid`,
+`describedBy` — plus `ariaLabel` for a picker with no visible label, and `labels` for every piece of text. The grid is
+one tab stop: the arrow keys move through it and carry on into the page before or after, Home / End go to the ends of
+the row (with Ctrl, of the page), PageUp / PageDown turn the page, Enter or Space picks, Escape closes and returns focus
+to the trigger. A floating panel closes on a pick; an `inline` one is page content and stays open.
+
+Month names follow the page's language (`<html lang>`, through `Intl` in the script); the English names in the markup
+are what a page without a declared language shows, and `labels.months` / `labels.monthsShort` fix them yourself. Without
+JS the control is the native field in the markup — `<input type="month">` (a text box with a `pattern` and a `YYYY-MM`
+placeholder where the browser has no month input) or `<input type="number">` with `min` / `max` / `step="1"`. A required
+picker reports through its trigger, like the DatePicker. Both fire `monthpicker:change` (`detail: { value, end }`) on
+the root and `change` on the field. Pass `today` wherever the markup must not change with the clock (a cached page, a
+snapshot test). The CSS builds on the DatePicker's: a custom build that takes `monthpicker.css` takes `datepicker.css`
+too.
 
 ### [TimePicker](./reference/components-timepicker.md)
 
