@@ -55,18 +55,7 @@
 }
 
 .alert__close {
-  flex: 0 0 auto;
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  min-width: 24px;
-  min-height: 24px;
-  margin: -4px;
-  background: none;
-  border: none;
-  border-radius: var(--radius-sm);
-  padding: 0;
-  cursor: pointer;
+  @mixin close-button;
   color: inherit;
   opacity: 0.55;
 

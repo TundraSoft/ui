@@ -50,8 +50,7 @@
 }
 
 .switch__input:focus-visible ~ .switch__track {
-  outline: var(--ring-width) solid var(--ring-color);
-  outline-offset: var(--ring-offset);
+  @mixin focus-ring var(--ring-offset);
 }
 
 .switch__input:disabled ~ .switch__track {

@@ -588,7 +588,8 @@ export function DatePicker(props: DatePickerProps): Html {
         aria-expanded="${props.open ? "true" : "false"}"
         aria-controls="${props
           .id}-panel"
-        data-datepicker-trigger${renderAttrs({
+        data-datepicker-trigger
+        data-field-control${renderAttrs({
           "aria-label": triggerLabel ? undefined : placeholder,
           "aria-invalid": props.invalid ? "true" : undefined,
           "aria-describedby": props.describedBy,

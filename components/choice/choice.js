@@ -78,15 +78,12 @@
     setTimeout(() => form.querySelectorAll?.(PARENT).forEach((parent) => reflect(parent, false)), 0);
   });
 
-  function initAll(root) {
-    const scope = root?.querySelectorAll ? root : document;
-    scope.querySelectorAll("input[type=checkbox][data-indeterminate]").forEach((box) => {
-      box.indeterminate = true;
-    });
-    // Parents are looked up page-wide: a swap may have replaced only the children.
+  globalThis.uiInit("input[type=checkbox][data-indeterminate]", (box) => {
+    box.indeterminate = true;
+  });
+  globalThis.uiInit(PARENT, (parent) => reflect(parent, false));
+  // A swap may have replaced only a group's children: every parent follows.
+  document.addEventListener("rapid:swapped", () => {
     document.querySelectorAll(PARENT).forEach((parent) => reflect(parent, false));
-  }
-  if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", () => initAll());
-  else initAll();
-  document.addEventListener("rapid:swapped", (event) => initAll(event.target?.parentElement ?? document));
+  });
 })();

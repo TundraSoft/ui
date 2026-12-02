@@ -50,11 +50,7 @@
     }
   }
 
-  if (document.readyState === "loading") {
-    document.addEventListener("DOMContentLoaded", sync);
-  } else {
-    sync();
-  }
+  globalThis.uiInit.ready(sync);
   addEventListener("hashchange", sync);
   document.addEventListener("rapid:swapped", sync);
 })();

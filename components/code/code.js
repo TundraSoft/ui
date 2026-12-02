@@ -211,11 +211,5 @@
     code.setAttribute("data-highlighted", "");
   }
 
-  const initAll = (root = document) => root.querySelectorAll?.("code[data-highlight]").forEach(highlight);
-  if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", () => initAll());
-  else initAll();
-  document.addEventListener(
-    "rapid:swapped",
-    (event) => initAll(event.target instanceof Element ? event.target : document),
-  );
+  globalThis.uiInit("code[data-highlight]", highlight);
 })();

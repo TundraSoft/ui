@@ -22,9 +22,7 @@
   width: 100%;
   min-height: var(--transfer-height);
   padding: var(--space-2);
-  border: var(--border-width) solid var(--color-border-control);
-  border-radius: var(--radius-md);
-  background: var(--color-surface);
+  @mixin control-frame;
   color: var(--color-text);
   font: inherit;
 }
@@ -48,9 +46,7 @@
   display: flex;
   flex-direction: column;
   min-width: 0;
-  border: var(--border-width) solid var(--color-border-control);
-  border-radius: var(--radius-md);
-  background: var(--color-surface);
+  @mixin control-frame;
   transition: border-color var(--transition-fast), box-shadow var(--transition-fast);
 }
 
@@ -98,8 +94,7 @@
 }
 
 .transfer__items:focus-visible {
-  outline: var(--ring-width) solid var(--ring-color);
-  outline-offset: -2px;
+  @mixin focus-ring -2px;
   border-radius: var(--radius-sm);
 }
 
@@ -122,8 +117,7 @@
 }
 
 .transfer__item:focus-visible {
-  outline: var(--ring-width) solid var(--ring-color);
-  outline-offset: -2px;
+  @mixin focus-ring -2px;
 }
 
 .transfer__check {

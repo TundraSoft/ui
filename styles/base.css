@@ -33,6 +33,13 @@
   top: 0;
 }
 
+/* The default keyboard focus ring, for whatever a component does not draw
+   its own (a link in prose, a custom partial's button). `:where()` keeps it
+   at zero specificity, so any component or theme rule replaces it. */
+:where(a[href], button, input, select, textarea, summary, [tabindex]):where(:focus-visible) {
+  @mixin focus-ring var(--ring-offset);
+}
+
 /* Hidden by default; revealed only once shared/js/enhance.js has run —
    see its own comment for why this is opt-in-only, not no-js/js paired. */
 .js-only {

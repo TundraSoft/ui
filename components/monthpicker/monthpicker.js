@@ -478,8 +478,5 @@
     const s = state(root);
     relabel(root, paint(root, viewOf(root, s)));
   }
-  const initAll = () => document.querySelectorAll(ROOT).forEach(init);
-  if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", initAll);
-  else initAll();
-  document.addEventListener("rapid:swapped", initAll);
+  globalThis.uiInit(ROOT, init);
 })();

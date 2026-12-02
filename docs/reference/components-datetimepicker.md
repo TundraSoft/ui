@@ -151,7 +151,7 @@ DateTimePicker({
 <div class="datetimepicker" id="go-live" data-datetimepicker="" data-datetimepicker-min="2026-09-30T12:00:00Z" data-label-date-required="Pick a date." data-label-time-required="Enter a time.">
   <div class="datetimepicker__fields">
     <div class="datepicker datepicker--client" id="go-live-date" data-datepicker data-datepicker-min="2026-09-30" data-datepicker-today="2026-09-30" data-label-placeholder="Pick a date" data-label-months="January|February|March|April|May|June|July|August|September|October|November|December" data-label-months-short="Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Oct|Nov|Dec">
-      <button type="button" id="go-live-date-trigger" class="datepicker__trigger" aria-expanded="false" aria-controls="go-live-date-panel" data-datepicker-trigger>
+      <button type="button" id="go-live-date-trigger" class="datepicker__trigger" aria-expanded="false" aria-controls="go-live-date-panel" data-datepicker-trigger data-field-control>
         <span class="datepicker__trigger-icon">
           <svg width="15" height="15" width="2" width="18" height="16" …>…</svg>
         </span>
@@ -654,7 +654,7 @@ DateTimePicker({ id: "log-from", name: "from", local: true, step: 60, today: "20
 <div class="datetimepicker" id="log-from" data-datetimepicker="" data-datetimepicker-local="" data-datetimepicker-zone="auto" data-label-date-required="Pick a date." data-label-time-required="Enter a time.">
   <div class="datetimepicker__fields">
     <div class="datepicker datepicker--client" id="log-from-date" data-datepicker data-datepicker-today="2026-09-30" data-label-placeholder="Pick a date" data-label-months="January|February|March|April|May|June|July|August|September|October|November|December" data-label-months-short="Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Oct|Nov|Dec">
-      <button type="button" id="log-from-date-trigger" class="datepicker__trigger" aria-expanded="false" aria-controls="log-from-date-panel" data-datepicker-trigger aria-label="Pick a date">
+      <button type="button" id="log-from-date-trigger" class="datepicker__trigger" aria-expanded="false" aria-controls="log-from-date-panel" data-datepicker-trigger data-field-control aria-label="Pick a date">
         <span class="datepicker__trigger-icon">
           <svg width="15" height="15" width="2" width="18" height="16" …>…</svg>
         </span>
@@ -864,4 +864,4 @@ Classes defined by `components/datetimepicker/datetimepicker.css` — structural
 
 Attributes it reads or writes: `data-datepicker`, `data-datepicker-max`, `data-datepicker-min`, `data-datepicker-start`, `data-datetime-clear`, `data-datetime-preset`, `data-datetime-value`, `data-datetimepicker`, `data-datetimepicker-local`, `data-datetimepicker-max`, `data-datetimepicker-min`, `data-datetimepicker-ready`, `data-datetimepicker-required`, `data-datetimepicker-zone`, `data-initial`, `data-label-date-required`, `data-label-time-required`, `data-msg-date`, `data-msg-required`, `data-segment`, `data-timepicker`, `data-timepicker-error`, `data-timepicker-max`, `data-timepicker-min`, `data-timepicker-value`.
 
-Events: `datepicker:refresh`, `rapid:swapped`, `timepicker:refresh`.
+Events: `datepicker:refresh`, `timepicker:refresh`.

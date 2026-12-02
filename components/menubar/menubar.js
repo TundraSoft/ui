@@ -60,6 +60,10 @@
       if (!el.hasAttribute("role")) el.setAttribute("role", "menuitem");
       el.setAttribute("tabindex", "-1");
     });
+    // Opening the menu that is already open (ArrowDown on its button) must
+    // not leave the first follower's scroll/resize listeners behind.
+    stopFollow?.();
+    stopFollow = null;
     if (globalThis.uiFloat) {
       stopFollow = globalThis.uiFloat.follow(button, panel, { side: "bottom", align: "start", offset: 4 });
     }
@@ -129,6 +133,8 @@
         case "Enter":
         case " ":
           event.preventDefault();
+          // Firefox would click the button again on Space's keyup: a toggle.
+          if (event.key === " ") globalThis.uiKeys?.swallowSpaceUp();
           if (button.getAttribute("aria-disabled") !== "true") open(button, "first");
           return;
         case "ArrowUp":

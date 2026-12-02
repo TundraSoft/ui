@@ -110,7 +110,6 @@
   // The options the list was given: every pickable row but the "Create …" one.
   const REAL = `${OPTION}:not(${CREATE})`;
   const ENTRY = "input[role='combobox'], input[data-combobox-entry]";
-  const ACTIVE = "data-active";
   const TUCKED = "data-combobox-tucked";
   // The remove button's icon, for a token built here (hand-written markup
   // with no <template data-combobox-token> to clone).
@@ -205,37 +204,19 @@
     return tokensOf(root).find((t) => fold(tokenLabel(t)) === key) ?? null;
   }
 
-  function activeIndex(root) {
-    return options(root).findIndex((o) => o.hasAttribute(ACTIVE));
-  }
-
-  function clearActive(root) {
-    root.querySelectorAll(`[${ACTIVE}]`).forEach((o) => o.removeAttribute(ACTIVE));
-    inputOf(root)?.removeAttribute("aria-activedescendant");
-    searchOf(root)?.removeAttribute("aria-activedescendant");
-  }
-
+  const listbox = globalThis.uiListbox;
+  const activeIndex = (root) => listbox.activeIndex(options(root));
+  const clearActive = (root) => listbox.clear(root, [inputOf(root), searchOf(root)]);
   function setActive(root, index) {
-    const opts = options(root);
-    if (!opts.length) return;
-    const i = (index + opts.length) % opts.length;
-    clearActive(root);
-    opts[i].setAttribute(ACTIVE, "");
-    for (const el of [inputOf(root), searchOf(root)]) {
-      if (el && opts[i].id) el.setAttribute("aria-activedescendant", opts[i].id);
-    }
     const list = scrollerOf(root);
-    if (!list) return;
     // The hints bar is sticky at the bottom of a scrolling list; keep the
     // active option clear of it. (offsetParent is null while it is hidden.)
-    const hints = list.querySelector(".combobox__hints");
-    const covered = hints?.offsetParent ? hints.offsetHeight : 0;
-    const top = opts[i].getBoundingClientRect().top - list.getBoundingClientRect().top + list.scrollTop;
-    if (top < list.scrollTop) list.scrollTop = top;
-    const bottom = top + opts[i].offsetHeight;
-    if (bottom > list.scrollTop + list.clientHeight - covered) {
-      list.scrollTop = bottom - list.clientHeight + covered;
-    }
+    const hints = list?.querySelector(".combobox__hints");
+    listbox.set(root, options(root), index, {
+      owners: [inputOf(root), searchOf(root)],
+      scroller: list,
+      inset: hints?.offsetParent ? hints.offsetHeight : 0,
+    });
   }
 
   const isOpen = (root) => root.classList.contains("combobox--open");
@@ -497,13 +478,10 @@
     }
   }
 
-  const timers = new WeakMap();
   /** Filter the list for the input's text; `reveal` opens it once the result is in. */
   function filter(root, reveal = false) {
     const input = inputOf(root);
-    const action = input?.getAttribute("data-combobox-action");
-    const target = input?.getAttribute("data-combobox-target");
-    if (action && target && globalThis.rapid?.swap) {
+    if (serverFiltered(root)) {
       // The row on show answers an older text: creating from it would add
       // the wrong thing. The reply brings its own.
       const stale = scrollerOf(root)?.querySelector(CREATE);
@@ -511,23 +489,20 @@
         stale.hidden = true;
         clearActive(root);
       }
-      clearTimeout(timers.get(root));
-      timers.set(
-        root,
-        setTimeout(() => {
-          const url = `${action}${action.includes("?") ? "&" : "?"}q=${encodeURIComponent(input.value.trim())}`;
-          globalThis.rapid.swap(url, target).then((ok) => {
-            clearActive(root);
-            if (ok === false) return; // superseded by a newer keystroke, or failed
-            markPicks(root);
-            if (hidesPicks(root)) tuckPicks(root);
-            vetCreate(root);
-            refresh(root);
-            leadWithCreate(root);
-            if (reveal && document.activeElement === input && mayOpen(root)) open(root, true);
-          });
-        }, 150),
-      );
+      listbox.search(root, {
+        action: input.getAttribute("data-combobox-action"),
+        target: input.getAttribute("data-combobox-target"),
+        text: input.value,
+      }, (ok) => {
+        clearActive(root);
+        if (ok === false) return; // superseded by a newer keystroke, or failed
+        markPicks(root);
+        if (hidesPicks(root)) tuckPicks(root);
+        vetCreate(root);
+        refresh(root);
+        leadWithCreate(root);
+        if (reveal && document.activeElement === input && mayOpen(root)) open(root, true);
+      });
       return;
     }
     filterLocal(root);
@@ -743,7 +718,7 @@
     // typed there is no search to undo, and the rows stay put).
     input.value = "";
     if (typeOnly(input)) {
-      clearTimeout(timers.get(root));
+      listbox.cancel(root);
       open(root, false);
     } else if (typed) filter(root);
     input.focus();
@@ -834,7 +809,7 @@
     if (!upkeep || !root.querySelector(".combobox__list")) return;
     // The list follows what is left in the box.
     if (typeOnly(input) && !mayOpen(root)) {
-      clearTimeout(timers.get(root));
+      listbox.cancel(root);
       open(root, false);
     } else filter(root);
   }
@@ -915,6 +890,9 @@
         event.preventDefault();
         opts[i].click();
         inputOf(root)?.focus();
+        // Firefox clicks a button on Space's keyup even when its keydown was
+        // prevented, which would open the list this pick just closed.
+        globalThis.uiKeys?.swallowSpaceUp();
       }
     } else if (event.key === "Enter") {
       const i = activeIndex(root);
@@ -978,7 +956,7 @@
     syncValidity(root, false); // form.js hears this same input event
     if (!root.querySelector(".combobox__list")) return;
     if (!mayOpen(root)) {
-      clearTimeout(timers.get(root));
+      listbox.cancel(root);
       open(root, false);
     } else if (typeOnly(event.target)) filter(root, true);
     else {
@@ -1090,6 +1068,9 @@
     const input = event.target.closest?.("[data-combobox] [role='combobox']");
     if (input && !input.disabled) {
       const root = input.closest("[data-combobox]");
+      // Safari focuses no clicked button: a Select's arrows, Enter and
+      // Escape would go to the page.
+      if (selectOnly(input) && !root.contains(document.activeElement)) input.focus({ preventScroll: true });
       open(root, selectOnly(input) ? !isOpen(root) : isOpen(root) || mayOpen(root), { focusSearch });
       return;
     }
@@ -1236,10 +1217,5 @@
     }, 0);
   });
 
-  function initAll() {
-    document.querySelectorAll("[data-combobox]").forEach(init);
-  }
-  if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", initAll);
-  else initAll();
-  document.addEventListener("rapid:swapped", initAll);
+  globalThis.uiInit("[data-combobox]", init);
 })();

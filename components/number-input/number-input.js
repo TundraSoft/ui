@@ -48,6 +48,11 @@
   const grouped = (root) => root.hasAttribute("data-number-group");
 
   function format(field) {
+    // A value the field's own rules reject (min, max, step, a custom
+    // validity) stays a number field: as text those rules would not apply,
+    // so the browser and form.js would let it through at submit and say
+    // nothing on blur.
+    if (field.type === "number" && !field.validity.valid) return;
     const raw = field.dataset.numberRaw ?? field.value;
     if (raw === "" || Number.isNaN(Number(raw))) return;
     field.dataset.numberRaw = raw;
@@ -130,14 +135,9 @@
     event.target.querySelectorAll?.("[data-number-group] .number-input__field").forEach(unformat);
   }, true);
 
-  function initAll() {
-    document.querySelectorAll("[data-number-input]").forEach((root) => {
-      bounds(root);
-      const field = fieldOf(root);
-      if (field && grouped(root) && document.activeElement !== field) format(field);
-    });
-  }
-  if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", initAll);
-  else initAll();
-  document.addEventListener("rapid:swapped", initAll);
+  globalThis.uiInit("[data-number-input]", (root) => {
+    bounds(root);
+    const field = fieldOf(root);
+    if (field && grouped(root) && document.activeElement !== field) format(field);
+  });
 })();

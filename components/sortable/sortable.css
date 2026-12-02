@@ -35,8 +35,7 @@
 }
 
 [data-sortable-grab]:focus-visible {
-  outline: var(--ring-width) solid var(--ring-color);
-  outline-offset: var(--ring-offset);
+  @mixin focus-ring var(--ring-offset);
 }
 
 [data-sortable-item][data-sortable-dragging],
@@ -62,8 +61,7 @@
 [data-sortable-item][data-sortable-lifted] {
   background-color: var(--sortable-lift-ground);
   box-shadow: var(--sortable-lift-shadow);
-  outline: var(--ring-width) solid var(--ring-color);
-  outline-offset: calc(-1 * var(--ring-width));
+  @mixin focus-ring calc(-1 * var(--ring-width));
 }
 
 /* While a drag runs nothing on the page selects (sortable.js takes the
@@ -166,8 +164,7 @@ html:not(.js) .sortable__handle {
 }
 
 .sortable__handle:focus-visible {
-  outline: var(--ring-width) solid var(--ring-color);
-  outline-offset: var(--ring-offset);
+  @mixin focus-ring var(--ring-offset);
 }
 
 .sortable__handle[aria-pressed="true"] {

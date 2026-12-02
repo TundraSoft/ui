@@ -596,10 +596,11 @@ history, since programmatic edits break the browser's) and fullscreen (Escape le
 empty item ends it; Tab/Shift+Tab indent list lines. The Preview view is what the **server** renders: `previewAction`
 receives `text` and answers an HTML fragment. HTML: a WYSIWYG surface with the same tools plus underline, align,
 indent/outdent, tables with contextual row/column tools and task lists whose checkboxes mirror into the submitted
-markup; paste is plain text by default (Ctrl/Cmd+Shift+V keeps formatting through a whitelist that drops scripts,
-`style` and `on*`), and the HTML that submits carries no inline styles. Both modes show a status bar with word and
-character counts (`maxLength` counts down) and drop or paste an image to `uploadAction` (a multipart `file`, answered
-with the URL as text) with a placeholder while it uploads. Sanitise on the server; the initial HTML value is trusted.
+markup; a paste keeps its formatting through a whitelist that drops scripts, `style` and `on*` (Ctrl/Cmd+Shift+V pastes
+plain text, as in other editors), and the HTML that submits carries no inline styles. Both modes show a status bar with
+word and character counts (`maxLength` counts down) and drop or paste an image to `uploadAction` (a multipart `file`,
+answered with the URL as text) with a placeholder while it uploads. Sanitise on the server; the initial HTML value is
+trusted.
 
 `sourceView: true` (html mode) adds a **Visual / HTML** switch. The HTML view is the editor's own textarea — the field
 that submits — shown as source to read and edit by hand, with the formatting tools disabled. Going back to Visual, the
@@ -1794,8 +1795,10 @@ visit while the choice stands, and on Reject calls `gtag("consent", "update", { 
 `_clck`, `_clsk`) on the host and its parent domains. Accept and Reject are the same button, nothing is pre-ticked, the
 choice lives in the browser (`storageKey`, `granted` | `denied`) so cached pages stay identical for everyone, and every
 choice fires `consent:change` (`detail: { state, key }`). Without a script nothing loads and nothing is asked. No inline
-script anywhere: under a strict CSP add the trackers' origins to `script-src` (a nonce on the bundle's own `<script>` is
-copied onto the loaders). In a rAPId app pass the props to `createCoreTemplate({ consent })` and every page carries it.
+script anywhere: under a strict CSP add the trackers' origins to `script-src`, or use a nonce policy with
+`'strict-dynamic'`, which trusts the scripts the bundle inserts. The page's nonce is not copied onto the loaders: their
+`src` comes from markup, and a nonce would let injected markup load a trusted script. In a rAPId app pass the props to
+`createCoreTemplate({ consent })` and every page carries it.
 
 ### [LiveStatus](./reference/components-live-status.md), [LoadingBar](./reference/components-loading-bar.md)
 

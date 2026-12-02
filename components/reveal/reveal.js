@@ -94,32 +94,32 @@
   }
 
   const watched = new WeakSet();
-  function initReveal(root) {
-    root.querySelectorAll?.("[data-reveal-stagger]").forEach((group) => {
-      Array.from(group.children).forEach((child, i) => child.style.setProperty("--reveal-index", String(i)));
-    });
-    root.querySelectorAll?.("[data-reveal]").forEach((el) => {
-      if (watched.has(el)) return;
-      watched.add(el);
-      if (!revealObserver || reduced()) {
-        reveal(el);
-        return;
-      }
-      const r = el.getBoundingClientRect();
-      // Already on screen, or above it (a page opened at an anchor further
-      // down): no reason to wait for a scroll.
-      const repeat = el.hasAttribute("data-reveal-repeat");
-      if (r.top < innerHeight && (r.bottom > 0 || !repeat)) {
-        reveal(el);
-        if (!repeat) return;
-      }
-      if (!repeat) pending.add(el);
-      revealObserver.observe(el);
-    });
+  function initStagger(group) {
+    Array.from(group.children).forEach((child, i) => child.style.setProperty("--reveal-index", String(i)));
+  }
+
+  function initReveal(el) {
+    if (watched.has(el)) return;
+    watched.add(el);
+    if (!revealObserver || reduced()) {
+      reveal(el);
+      return;
+    }
+    const r = el.getBoundingClientRect();
+    // Already on screen, or above it (a page opened at an anchor further
+    // down): no reason to wait for a scroll.
+    const repeat = el.hasAttribute("data-reveal-repeat");
+    if (r.top < innerHeight && (r.bottom > 0 || !repeat)) {
+      reveal(el);
+      if (!repeat) return;
+    }
+    if (!repeat) pending.add(el);
+    revealObserver.observe(el);
   }
 
   /* ---------------------------------------------------------- parallax */
   const active = new Set();
+  const offsets = new WeakMap();
   let frame = 0;
 
   function paint() {
@@ -127,9 +127,14 @@
     const vh = innerHeight;
     for (const el of active) {
       const factor = parseFloat(el.getAttribute("data-parallax")) || 0;
+      // The box as measured carries the offset written last frame: take it
+      // back out, or the drift settles at f/(1+f) and a factor of 1 or more
+      // swings from frame to frame.
       const r = el.getBoundingClientRect();
-      const centre = r.top + r.height / 2 - vh / 2;
-      el.style.transform = `translate3d(0, ${Math.round(-centre * factor)}px, 0)`;
+      const centre = r.top - (offsets.get(el) ?? 0) + r.height / 2 - vh / 2;
+      const y = Math.round(-centre * factor);
+      offsets.set(el, y);
+      el.style.transform = `translate3d(0, ${y}px, 0)`;
     }
   }
 
@@ -143,6 +148,7 @@
         if (e.isIntersecting) active.add(e.target);
         else {
           active.delete(e.target);
+          offsets.delete(e.target);
           e.target.style.removeProperty("transform");
         }
       }
@@ -151,13 +157,10 @@
     : null;
 
   const parallaxed = new WeakSet();
-  function initParallax(root) {
-    if (!parallaxObserver || reduced() || coarse()) return;
-    root.querySelectorAll?.("[data-parallax]").forEach((el) => {
-      if (parallaxed.has(el)) return;
-      parallaxed.add(el);
-      parallaxObserver.observe(el);
-    });
+  function initParallax(el) {
+    if (!parallaxObserver || reduced() || coarse() || parallaxed.has(el)) return;
+    parallaxed.add(el);
+    parallaxObserver.observe(el);
   }
 
   addEventListener("scroll", schedule, { passive: true });
@@ -180,28 +183,26 @@
   }
 
   const lazied = new WeakSet();
-  function initLazy(root) {
-    root.querySelectorAll?.("[data-lazy-section][data-action]").forEach((section) => {
-      if (lazied.has(section) || section.hasAttribute("data-lazy-inert")) return;
-      lazied.add(section);
-      if (!hasIO) {
-        load(section);
-        return;
-      }
-      const margin = section.getAttribute("data-lazy-margin") || "200px 0px";
-      let observer = lazyObservers.get(margin);
-      if (!observer) {
-        observer = new IntersectionObserver((entries) => {
-          for (const e of entries) {
-            if (!e.isIntersecting) continue;
-            observer.unobserve(e.target);
-            load(e.target);
-          }
-        }, { rootMargin: margin });
-        lazyObservers.set(margin, observer);
-      }
-      observer.observe(section);
-    });
+  function initLazy(section) {
+    if (lazied.has(section) || section.hasAttribute("data-lazy-inert")) return;
+    lazied.add(section);
+    if (!hasIO) {
+      load(section);
+      return;
+    }
+    const margin = section.getAttribute("data-lazy-margin") || "200px 0px";
+    let observer = lazyObservers.get(margin);
+    if (!observer) {
+      observer = new IntersectionObserver((entries) => {
+        for (const e of entries) {
+          if (!e.isIntersecting) continue;
+          observer.unobserve(e.target);
+          load(e.target);
+        }
+      }, { rootMargin: margin });
+      lazyObservers.set(margin, observer);
+    }
+    observer.observe(section);
   }
 
   /* --------------------------------------------------- scroll progress */
@@ -218,7 +219,7 @@
       const sel = bar.getAttribute("data-scroll-progress");
       let p;
       if (sel) {
-        const target = document.querySelector(sel);
+        const target = globalThis.uiFind(sel);
         if (!target) continue;
         const r = target.getBoundingClientRect();
         const span = r.height - innerHeight;
@@ -243,13 +244,10 @@
     }
   };
 
-  function initProgress(root) {
-    root.querySelectorAll?.("[data-scroll-progress]").forEach((bar) => {
-      // A page-wide bar draws itself where the browser has scroll timelines.
-      if (cssProgress && bar.getAttribute("data-scroll-progress") === "") return;
-      progressBars.add(bar);
-    });
-    if (root.matches?.("[data-scroll-progress]")) progressBars.add(root);
+  function initProgress(bar) {
+    // A page-wide bar draws itself where the browser has scroll timelines.
+    if (cssProgress && bar.getAttribute("data-scroll-progress") === "") return;
+    progressBars.add(bar);
     paintProgress();
   }
 
@@ -307,12 +305,10 @@
     : null;
 
   const counted = new WeakSet();
-  function initCountUp(root) {
-    root.querySelectorAll?.("[data-count-up]").forEach((el) => {
-      if (counted.has(el)) return;
-      counted.add(el);
-      if (countObserver) countObserver.observe(el);
-    });
+  function initCountUp(el) {
+    if (counted.has(el)) return;
+    counted.add(el);
+    if (countObserver) countObserver.observe(el);
   }
 
   /* ------------------------------------------------------ scroll steps */
@@ -407,29 +403,18 @@
   }
 
   const stepped = new WeakSet();
-  function initSteps(root) {
-    if (!stepObserver) return;
-    root.querySelectorAll?.("[data-scroll-steps]").forEach((section) => {
-      if (stepped.has(section)) return;
-      stepped.add(section);
-      stepObserver.observe(section);
-    });
+  function initSteps(section) {
+    if (!stepObserver || stepped.has(section)) return;
+    stepped.add(section);
+    stepObserver.observe(section);
   }
 
   /* -------------------------------------------------------------- init */
-  function initAll(root = document) {
-    initReveal(root);
-    initParallax(root);
-    initLazy(root);
-    initProgress(root);
-    initCountUp(root);
-    initSteps(root);
-  }
-
-  if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", () => initAll());
-  else initAll();
-  document.addEventListener(
-    "rapid:swapped",
-    (event) => initAll(event.target instanceof Element ? event.target : document),
-  );
+  globalThis.uiInit("[data-reveal-stagger]", initStagger);
+  globalThis.uiInit("[data-reveal]", initReveal);
+  globalThis.uiInit("[data-parallax]", initParallax);
+  globalThis.uiInit("[data-lazy-section][data-action]", initLazy);
+  globalThis.uiInit("[data-scroll-progress]", initProgress);
+  globalThis.uiInit("[data-count-up]", initCountUp);
+  globalThis.uiInit("[data-scroll-steps]", initSteps);
 })();

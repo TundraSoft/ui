@@ -45,8 +45,7 @@
 }
 
 .carousel__track:focus-visible {
-  outline: var(--ring-width) solid var(--ring-color);
-  outline-offset: var(--ring-offset);
+  @mixin focus-ring var(--ring-offset);
   border-radius: var(--radius-md);
 }
 
@@ -115,8 +114,7 @@ html:not(.js) .carousel__bar {
 }
 
 .carousel__dot:focus-visible {
-  outline: var(--ring-width) solid var(--ring-color);
-  outline-offset: 1px;
+  @mixin focus-ring 1px;
 }
 
 .carousel__controls {

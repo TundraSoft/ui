@@ -146,18 +146,11 @@
 
   function setActive(root, slot) {
     const { list } = parts(root);
-    root.querySelectorAll(".timepicker__slot[data-active]").forEach((s) => s.removeAttribute("data-active"));
     if (!slot || !list) {
-      list?.removeAttribute("aria-activedescendant");
+      if (list) globalThis.uiListbox.clear(root, [list]);
       return;
     }
-    slot.setAttribute("data-active", "");
-    list.setAttribute("aria-activedescendant", slot.id);
-    const top = slot.offsetTop;
-    if (top < list.scrollTop) list.scrollTop = top;
-    else if (top + slot.offsetHeight > list.scrollTop + list.clientHeight) {
-      list.scrollTop = top + slot.offsetHeight - list.clientHeight;
-    }
+    globalThis.uiListbox.set(root, [slot], 0, { owners: [list], scroller: list });
   }
 
   function open(root) {
@@ -171,6 +164,11 @@
     globalThis.uiMotion?.cancelExit(list);
     list.hidden = false;
     globalThis.uiFloat?.escape(root, list, { onLeave: () => close(root, false) });
+    globalThis.uiLayer?.open(list, {
+      trigger: toggle,
+      inside: [root],
+      close: (why) => close(root, why === "escape"),
+    });
     root.classList.add("timepicker--open");
     toggle?.setAttribute("aria-expanded", "true");
     // The selected slot, else the first one at or after the typed time.
@@ -187,6 +185,7 @@
   function close(root, restoreFocus) {
     const { list, toggle, hour } = parts(root);
     if (!list) return;
+    globalThis.uiLayer?.closed(list);
     if (isOpen(root) && globalThis.uiMotion) {
       globalThis.uiMotion.exit(list, () => {
         list.hidden = true;
@@ -346,6 +345,9 @@
   document.addEventListener("focusout", (event) => {
     const root = event.target?.closest?.("[data-timepicker]");
     if (!root || root.contains(event.relatedTarget)) return;
+    // Safari: a press on the picker's own toggle or list leaves focus
+    // nowhere; that is not leaving the control.
+    if (!event.relatedTarget && globalThis.uiPointer?.pressedIn(root)) return;
     padSegments(root);
     if (isOpen(root)) close(root, false);
     const { hour } = parts(root);
@@ -360,7 +362,12 @@
     const root = target?.closest?.("[data-timepicker]");
 
     if (root) {
-      if (target.closest("[data-timepicker-toggle]")) {
+      const toggle = target.closest("[data-timepicker-toggle]");
+      if (toggle) {
+        // Safari focuses no clicked button: the keys belong to the picker.
+        if (document.activeElement !== toggle && !root.contains(document.activeElement)) {
+          toggle.focus({ preventScroll: true });
+        }
         if (isOpen(root)) close(root, true);
         else open(root);
         return;
@@ -373,10 +380,7 @@
       if (target.matches(".timepicker__segment")) target.select();
       else if (target.closest(".timepicker__field")) focusSegment(parts(root).hour);
     }
-
-    document.querySelectorAll("[data-timepicker].timepicker--open").forEach((other) => {
-      if (other !== root) close(other, false);
-    });
+    // A click outside an open list closes it through uiLayer.
   });
 
   // A wrapper moved min/max or the error, or sets the value
@@ -430,10 +434,5 @@
     carrier.removeAttribute("aria-invalid");
     commit(root, false);
   }
-  function initAll() {
-    document.querySelectorAll("[data-timepicker]").forEach(init);
-  }
-  if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", initAll);
-  else initAll();
-  document.addEventListener("rapid:swapped", initAll);
+  globalThis.uiInit("[data-timepicker]", init);
 })();

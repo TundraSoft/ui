@@ -148,7 +148,6 @@
     }
   }
 
-  const initAll = () => document.querySelectorAll(ROOT).forEach(init);
   const focusLost = () => !document.activeElement || document.activeElement === document.body;
 
   document.addEventListener("click", (event) => {
@@ -207,15 +206,8 @@
   document.addEventListener("submit", (event) => {
     const root = event.target?.matches?.(`form${ROOT}`) ? event.target : null;
     if (!root) return;
-    let target = root;
     const selector = root.getAttribute("data-target");
-    if (selector) {
-      try {
-        target = document.querySelector(selector) ?? root;
-      } catch {
-        target = root;
-      }
-    }
+    const target = (selector && globalThis.uiFind(selector)) || root;
     submitting = { root, target };
     setTimeout(() => (submitting = null), 0);
   }, true);
@@ -262,7 +254,6 @@
       if (!next?.matches(ROOT) || !focusLost()) continue;
       (editing(next) ? part(next, "input") : part(next, "open"))?.focus();
     }
-    initAll();
   });
 
   document.addEventListener("rapid:error", (event) => {
@@ -282,6 +273,5 @@
     }
   });
 
-  if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", initAll);
-  else initAll();
+  globalThis.uiInit(ROOT, init);
 })();

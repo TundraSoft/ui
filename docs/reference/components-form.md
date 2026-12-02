@@ -43,7 +43,7 @@ The words a validated `Form` prints of its own (form.js; every other message is 
 | `method` | `"get" | "post"` |  |  |
 | `error` | `{ message: string; fields: Readonly }` |  | rAPId's `RapidFormError` (§6) — rendered as a banner above `content`. |
 | `validate` | `boolean` |  | Client-side validation (form.js): the browser's own constraint checks (`required`, `type`, `minLength`, `pattern`, `min`/`max`, `match`) are shown inline in each field's error slot on blur and on submit, with the submit blocked and the first invalid field focused. Without JS the browser validates natively; the server must validate regardless. |
-| `guard` | `boolean` |  | Warn before leaving the page with unsaved edits (form.js): once any field changes, navigating away asks for confirmation until the form submits (or is swapped out by its own reply). |
+| `guard` | `boolean` |  | Warn before leaving the page with unsaved edits (form.js): once any field changes, navigating away asks for confirmation until the form submits (or is swapped out by its own reply). A guarded form rendered with an `error` starts unsaved, and a swap that fails (`rapid:error`) puts the mark back. |
 | `autosubmit` | `boolean` |  | Submit on every change of a choice — a select, a radio, a checkbox, a combobox pick — but not on typing: Enter still submits a search box (shared/js/autosubmit.js). For a filter bar: give it `method: "get"` and, for an in-place swap, `attrs` with `data-action` / `data-target` / `data-swap` / `data-push`. |
 | `csrfToken` | `string` |  | `view.csrfToken`: rendered as the hidden field rAPId's `csrf()` middleware checks when a POST arrives without the header (a no-JS submit). Pass it on every POST form. |
 | `csrfField` | `string` |  | The field's name. @default "_csrf" |
@@ -265,6 +265,6 @@ Classes defined by `components/form/form.css` — structural, token-driven; over
 
 `components/form/form.js` ships in `ui.js` (delegated on `document`, re-initialised after a rAPId swap).
 
-Attributes it reads or writes: `data-combobox`, `data-datepicker`, `data-dirty`, `data-guard`, `data-label-mismatch`, `data-match`, `data-msg`, `data-msg-`, `data-msg-match`, `data-validate`, `data-validate-action`, `data-validate-group`, `data-validate-proxy`, `data-validate-skip`.
+Attributes it reads or writes: `data-action`, `data-combobox`, `data-datepicker`, `data-dirty`, `data-guard`, `data-label-mismatch`, `data-match`, `data-msg`, `data-msg-`, `data-msg-match`, `data-target`, `data-validate`, `data-validate-action`, `data-validate-group`, `data-validate-proxy`, `data-validate-skip`.
 
-Events: `rapid:swapped`.
+Events: `rapid:error`, `rapid:request`, `rapid:swapped`.

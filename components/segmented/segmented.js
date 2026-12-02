@@ -49,20 +49,22 @@
   const observer = typeof ResizeObserver === "function"
     ? new ResizeObserver((entries) => entries.forEach((e) => place(e.target)))
     : null;
-  const initAll = () =>
+  globalThis.uiInit("[data-segmented]", (root) => {
+    reveal(root);
+    place(root);
+    if (observer && !watched.has(root)) {
+      watched.add(root);
+      observer.observe(root);
+    }
+  });
+  const placeAll = () =>
     document.querySelectorAll("[data-segmented]").forEach((root) => {
       reveal(root);
       place(root);
-      if (observer && !watched.has(root)) {
-        watched.add(root);
-        observer.observe(root);
-      }
     });
-  if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", initAll);
-  else initAll();
-  addEventListener("load", initAll);
-  addEventListener("resize", initAll);
-  document.addEventListener("rapid:swapped", initAll);
+  addEventListener("load", placeAll);
+  addEventListener("resize", placeAll);
+  document.addEventListener("rapid:swapped", placeAll);
   document.addEventListener("change", (event) => {
     const root = event.target.closest?.("[data-segmented]");
     if (!root) return;

@@ -15,36 +15,19 @@
  */
 (() => {
   const OPTION = '[role="option"]:not(.command__empty)'; // the empty note is a disabled option
-  const ACTIVE = "data-active";
   const openers = new WeakMap();
 
   const inputOf = (root) => root.querySelector(".command__input");
   const options = (root) => Array.from(root.querySelectorAll(OPTION)).filter((o) => !o.hidden);
 
-  function activeIndex(root) {
-    return options(root).findIndex((o) => o.hasAttribute(ACTIVE));
-  }
-
-  function clearActive(root) {
-    root.querySelectorAll(`[${ACTIVE}]`).forEach((o) => o.removeAttribute(ACTIVE));
-    inputOf(root)?.removeAttribute("aria-activedescendant");
-  }
-
-  function setActive(root, index) {
-    const opts = options(root);
-    if (!opts.length) return;
-    const i = (index + opts.length) % opts.length;
-    clearActive(root);
-    opts[i].setAttribute(ACTIVE, "");
-    const input = inputOf(root);
-    if (input && opts[i].id) input.setAttribute("aria-activedescendant", opts[i].id);
-    const list = opts[i].closest(".command__list");
-    if (!list) return;
-    const top = opts[i].offsetTop;
-    if (top < list.scrollTop) list.scrollTop = top;
-    const bottom = top + opts[i].offsetHeight;
-    if (bottom > list.scrollTop + list.clientHeight) list.scrollTop = bottom - list.clientHeight;
-  }
+  const listbox = globalThis.uiListbox;
+  const activeIndex = (root) => listbox.activeIndex(options(root));
+  const clearActive = (root) => listbox.clear(root, [inputOf(root)]);
+  const setActive = (root, index) =>
+    listbox.set(root, options(root), index, {
+      owners: [inputOf(root)],
+      scroller: root.querySelector(".command__list"),
+    });
 
   function filterLocal(root) {
     const input = inputOf(root);
@@ -95,26 +78,17 @@
     if (visible) setActive(root, 0);
   }
 
-  const timers = new WeakMap();
   function filter(root) {
     const input = inputOf(root);
-    const action = input?.getAttribute("data-command-action");
-    const target = input?.getAttribute("data-command-target");
-    if (action && target && globalThis.rapid?.swap) {
-      clearTimeout(timers.get(root));
-      timers.set(
-        root,
-        setTimeout(() => {
-          const url = `${action}${action.includes("?") ? "&" : "?"}q=${encodeURIComponent(input.value.trim())}`;
-          globalThis.rapid.swap(url, target).then(() => {
-            clearActive(root);
-            if (options(root).length) setActive(root, 0);
-          });
-        }, 150),
-      );
-      return;
-    }
-    filterLocal(root);
+    const remote = listbox.search(root, {
+      action: input?.getAttribute("data-command-action"),
+      target: input?.getAttribute("data-command-target"),
+      text: input?.value ?? "",
+    }, (ok) => {
+      clearActive(root);
+      if (ok !== false && options(root).length) setActive(root, 0);
+    });
+    if (!remote) filterLocal(root);
   }
 
   const isFloating = (root) => !root.classList.contains("command--inline");
@@ -151,10 +125,15 @@
 
   document.addEventListener("keydown", (event) => {
     if (event.key === "k" && (event.metaKey || event.ctrlKey)) {
+      // An editor takes Ctrl/Cmd+K for its link dialog; so may an app's
+      // own field (it prevents the default).
+      if (event.defaultPrevented || event.target.closest?.("[data-editor]")) return;
       const palette = document.querySelector("[data-command]:not(.command--inline)");
       if (!palette) return;
       event.preventDefault();
-      open(palette);
+      // Already open: back to its input, keeping the opener focus returns to.
+      if (!palette.hidden && openers.has(palette)) inputOf(palette)?.focus();
+      else open(palette);
       return;
     }
 
@@ -204,9 +183,7 @@
     const opener = event.target.closest?.("[data-command-open]");
     if (opener) {
       const sel = opener.getAttribute("data-command-open");
-      const palette = sel
-        ? document.querySelector(sel)
-        : document.querySelector("[data-command]:not(.command--inline)");
+      const palette = sel ? globalThis.uiFind(sel) : document.querySelector("[data-command]:not(.command--inline)");
       if (palette) {
         event.preventDefault();
         open(palette, opener);

@@ -65,15 +65,11 @@
     }, { rootMargin: "0px 0px 240px 0px" })
     : null;
 
-  function init() {
-    const roots = document.querySelectorAll(ROOT);
-    if (roots.length) globalThis.uiLive?.announcer();
-    if (!observer) return;
-    roots.forEach((root) => {
-      if (!root.hasAttribute("data-load-more-auto") || watched.has(root)) return;
-      watched.add(root);
-      observer.observe(root);
-    });
+  function init(root) {
+    globalThis.uiLive?.announcer();
+    if (!observer || !root.hasAttribute("data-load-more-auto") || watched.has(root)) return;
+    watched.add(root);
+    observer.observe(root);
   }
 
   /** The swap landed: find what it put where the element was. */
@@ -126,7 +122,6 @@
       flights.delete(root);
       if (flight.url === url) settle(flight);
     }
-    init();
   });
 
   document.addEventListener("rapid:error", (event) => {
@@ -148,6 +143,5 @@
     if (root && root.parentNode) counts.set(root.parentNode, 0);
   });
 
-  if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", init);
-  else init();
+  globalThis.uiInit(ROOT, init);
 })();

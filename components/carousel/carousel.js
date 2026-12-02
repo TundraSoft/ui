@@ -81,7 +81,25 @@
     const bar = root.querySelector(".carousel__bar");
     const barHeight = bar && bar.offsetHeight ? bar.offsetHeight + (parseFloat(getComputedStyle(pin).rowGap) || 0) : 0;
     const top = parseFloat(getComputedStyle(pin).top) || 0;
-    return { stack, fits: natural <= innerHeight - top - barHeight + 1 };
+    return { stack, fits: natural <= smallViewport() - top - barHeight + 1 };
+  }
+
+  // The pin is sized in svh (the viewport with a phone's toolbars shown),
+  // so it fits against that. innerHeight grows when the toolbar hides on
+  // scroll, which flipped a carousel between pinned and stacked mid-scroll.
+  const hasSvh = typeof CSS !== "undefined" && CSS.supports?.("height", "100svh");
+  function smallViewport() {
+    if (!hasSvh) return innerHeight;
+    const probe = document.createElement("div");
+    probe.style.position = "fixed";
+    probe.style.top = "0";
+    probe.style.width = "0";
+    probe.style.height = "100svh";
+    probe.style.visibility = "hidden";
+    document.body.append(probe);
+    const height = probe.offsetHeight;
+    probe.remove();
+    return height || innerHeight;
   }
 
   function layoutPage(root) {
@@ -314,8 +332,5 @@
     goTo(root, current(root) + (forward ? 1 : -1));
   });
 
-  const initAll = () => document.querySelectorAll("[data-carousel]").forEach(init);
-  if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", initAll);
-  else initAll();
-  document.addEventListener("rapid:swapped", initAll);
+  globalThis.uiInit("[data-carousel]", init);
 })();

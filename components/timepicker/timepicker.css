@@ -29,9 +29,7 @@
   gap: var(--space-1);
   height: var(--control-height-md);
   padding-inline: var(--space-3) var(--space-1);
-  border: var(--border-width) solid var(--color-border-control);
-  border-radius: var(--radius-md);
-  background: var(--color-surface);
+  @mixin control-frame;
   color: var(--color-text);
   font-size: var(--font-size-base);
   font-variant-numeric: tabular-nums;
@@ -42,8 +40,7 @@
 
 .timepicker__field:focus-within,
 .timepicker--open .timepicker__field {
-  outline: var(--ring-width) solid var(--ring-color);
-  outline-offset: 1px;
+  @mixin focus-ring 1px;
   border-color: var(--color-primary);
 }
 
@@ -143,8 +140,7 @@
   }
 
   &:focus-visible {
-    outline: var(--ring-width) solid var(--ring-color);
-    outline-offset: -1px;
+    @mixin focus-ring -1px;
   }
 
   &:disabled {
@@ -163,18 +159,14 @@
   max-height: 16rem;
   overflow-y: auto;
   padding: var(--space-1);
-  border: var(--border-width) solid var(--color-border);
-  border-radius: var(--radius-md);
-  background: var(--color-surface);
-  box-shadow: var(--shadow-lg);
+  @mixin float-surface;
 
   &:focus {
     outline: none;
   }
 
   &:focus-visible {
-    outline: var(--ring-width) solid var(--ring-color);
-    outline-offset: 1px;
+    @mixin focus-ring 1px;
   }
 }
 

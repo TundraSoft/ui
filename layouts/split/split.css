@@ -33,6 +33,13 @@
   }
 
   .layout--split.layout--static-header .layout__body,
+  .layout--split.layout--no-header .layout__body {
+    height: 100vh;
+    top: 0;
+  }
+
+  /* Hand-written markup without the class; a rule of its own, because a
+     browser without :has() (Firefox before 121) drops the whole list. */
   .layout--split:not(:has(.layout__header)) .layout__body {
     height: 100vh;
     top: 0;

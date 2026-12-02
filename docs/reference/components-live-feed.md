@@ -231,4 +231,4 @@ Classes defined by `components/live-feed/live-feed.css` — structural, token-dr
 
 Attributes it reads or writes: `data-label-pending`, `data-label-show`, `data-live-feed`, `data-live-feed-action`, `data-live-feed-channel`, `data-live-feed-count`, `data-live-feed-empty`, `data-live-feed-insert`, `data-live-feed-list`, `data-live-feed-max`, `data-live-feed-mode`, `data-live-feed-new`, `data-live-feed-show`, `data-live-feed-template`.
 
-Events: `live-feed:add`, `live-feed:push`, `rapid:push`, `rapid:swapped`.
+Events: `live-feed:add`, `live-feed:push`, `rapid:push`.

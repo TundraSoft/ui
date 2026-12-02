@@ -122,4 +122,4 @@ Classes defined by `components/consent/consent.css` — structural, token-driven
 
 Attributes it reads or writes: `data-consent`, `data-consent-accept`, `data-consent-cookies`, `data-consent-key`, `data-consent-loaders`, `data-consent-open`, `data-consent-ready`, `data-consent-reject`.
 
-Events: `consent:change`, `rapid:swapped`.
+Events: `consent:change`.

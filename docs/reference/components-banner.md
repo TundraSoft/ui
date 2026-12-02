@@ -122,5 +122,3 @@ Classes defined by `components/banner/banner.css` — structural, token-driven; 
 `components/banner/banner.js` ships in `ui.js` (delegated on `document`, re-initialised after a rAPId swap).
 
 Attributes it reads or writes: `data-banner`, `data-banner-key`, `data-dismiss`.
-
-Events: `rapid:swapped`.

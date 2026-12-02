@@ -320,10 +320,6 @@
     });
   }
 
-  function initAll() {
-    document.querySelectorAll("[data-slider]").forEach(init);
-  }
-
   // A reset puts the inputs back; the paint and the server's words follow.
   function restore(root) {
     const was = rendered.get(root);
@@ -354,10 +350,5 @@
     setTimeout(() => form.querySelectorAll?.("[data-slider]").forEach(restore));
   });
 
-  if (document.readyState === "loading") {
-    document.addEventListener("DOMContentLoaded", initAll);
-  } else {
-    initAll();
-  }
-  document.addEventListener("rapid:swapped", initAll);
+  globalThis.uiInit("[data-slider]", init);
 })();

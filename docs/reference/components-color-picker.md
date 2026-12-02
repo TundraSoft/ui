@@ -208,4 +208,4 @@ Classes defined by `components/color-picker/color-picker.css` — structural, to
 
 Attributes it reads or writes: `data-alpha`, `data-color`, `data-color-picker`, `data-color-picker-alpha`, `data-color-picker-area`, `data-color-picker-contrast`, `data-color-picker-disabled`, `data-color-picker-field`, `data-color-picker-hue`, `data-color-picker-preset`, `data-color-picker-text`, `data-color-picker-trigger`, `data-color-picker-value`, `data-format`, `data-label-area-value`, `data-pass`, `data-theme`.
 
-Events: `color-picker:change`, `rapid:swapped`.
+Events: `color-picker:change`.

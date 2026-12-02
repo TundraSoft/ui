@@ -67,8 +67,7 @@
 }
 
 .chat__list:focus-visible {
-  outline: var(--ring-width) solid var(--ring-color);
-  outline-offset: calc(-1 * var(--ring-width));
+  @mixin focus-ring calc(-1 * var(--ring-width));
 }
 
 /* A send through rAPId marks its target busy (shared/js/busy.js). A veil

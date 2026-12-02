@@ -1,7 +1,7 @@
 /*
- * Popover: toggle on [data-popover-trigger], dismiss on outside click or
- * Escape (scoped to the popover that has focus; Escape with focus
- * elsewhere closes them all). Focus returns to the trigger on close.
+ * Popover: toggle on [data-popover-trigger]. An outside click or Escape
+ * closes it through uiLayer (shared/js/layer.js): Escape the top open
+ * panel only, focus back on its trigger.
  */
 (() => {
   function setOpen(pop, on) {
@@ -13,6 +13,7 @@
       globalThis.uiMotion?.cancelExit(panel);
       pop.classList.remove("popover--above");
       panel.hidden = false;
+      globalThis.uiLayer?.open(panel, { trigger, inside: [pop], close: () => setOpen(pop, false) });
       const escaped = globalThis.uiFloat?.escape(trigger ?? pop, panel, {
         align: "center",
         offset: 8,
@@ -25,6 +26,7 @@
       if (fit && !fit.below) pop.classList.add("popover--above");
       return;
     }
+    globalThis.uiLayer?.closed(panel);
     const hide = () => {
       panel.hidden = true;
       globalThis.uiFloat?.restore(panel);
@@ -49,41 +51,23 @@
       pop.classList.toggle("popover--above", !!fit && !fit.below);
     });
   }
-  if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", fitOpen);
-  else fitOpen();
+  globalThis.uiInit.ready(fitOpen);
   addEventListener("load", fitOpen);
   document.addEventListener("rapid:swapped", fitOpen);
   addEventListener("resize", fitOpen, { passive: true });
 
-  const openPanels = () => document.querySelectorAll("[data-popover] .popover__panel:not([hidden])");
+  // A panel rendered `open` by the server joins the layers as it arrives.
+  globalThis.uiInit("[data-popover] .popover__panel:not([hidden])", (panel) => {
+    const pop = panel.closest("[data-popover]");
+    const trigger = pop.querySelector("[data-popover-trigger]");
+    globalThis.uiLayer?.open(panel, { trigger, inside: [pop], close: () => setOpen(pop, false) });
+  });
 
   document.addEventListener("click", (event) => {
     const trigger = event.target.closest?.("[data-popover-trigger]");
-    if (trigger) {
-      const pop = trigger.closest("[data-popover]");
-      const panel = pop?.querySelector(".popover__panel");
-      if (panel) setOpen(pop, panel.hidden);
-      return;
-    }
-    const inside = event.target.closest?.("[data-popover]");
-    openPanels().forEach((panel) => {
-      const pop = panel.closest("[data-popover]");
-      if (pop !== inside) setOpen(pop, false);
-    });
-  });
-
-  document.addEventListener("keydown", (event) => {
-    if (event.key !== "Escape" || event.defaultPrevented) return;
-    const own = event.target.closest?.("[data-popover]");
-    const targets = own ? [own] : Array.from(openPanels()).map((p) => p.closest("[data-popover]"));
-    let closed = false;
-    targets.forEach((pop) => {
-      const panel = pop.querySelector(".popover__panel");
-      if (!panel || panel.hidden) return;
-      setOpen(pop, false);
-      pop.querySelector("[data-popover-trigger]")?.focus();
-      closed = true;
-    });
-    if (closed) event.preventDefault();
+    if (!trigger) return;
+    const pop = trigger.closest("[data-popover]");
+    const panel = pop?.querySelector(".popover__panel");
+    if (panel) setOpen(pop, panel.hidden);
   });
 })();

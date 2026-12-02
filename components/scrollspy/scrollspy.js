@@ -121,6 +121,5 @@
   addEventListener("load", updateAll);
   addEventListener("hashchange", updateAll);
   document.addEventListener("rapid:swapped", updateAll);
-  if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", updateAll);
-  else updateAll();
+  globalThis.uiInit.ready(updateAll);
 })();

@@ -56,9 +56,18 @@
     const brand = BRANDS.find(([, re]) => re.test(d));
     const formatted = group(d, brand?.[0]);
     if (input.value !== formatted) {
-      const atEnd = input.selectionEnd === input.value.length;
+      // The caret stays after the same number of digits, so a digit typed
+      // or deleted mid-number does not throw it to the end.
+      const caret = input.selectionEnd ?? input.value.length;
+      const before = digits(input.value.slice(0, caret)).length;
       input.value = formatted;
-      if (!atEnd) input.setSelectionRange(formatted.length, formatted.length);
+      if (document.activeElement === input) {
+        let at = 0;
+        for (let seen = 0; at < formatted.length && seen < before; at++) {
+          if (/\d/.test(formatted[at])) seen++;
+        }
+        input.setSelectionRange(at, at);
+      }
     }
     if (root) {
       root.dataset.brand = brand?.[0] ?? "";
@@ -108,11 +117,6 @@
     }
   }, true);
 
-  function initAll() {
-    document.querySelectorAll("[data-card-number]").forEach((i) => i.value && updateNumber(i));
-    document.querySelectorAll("[data-card-expiry]").forEach((i) => i.value && updateExpiry(i));
-  }
-  if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", initAll);
-  else initAll();
-  document.addEventListener("rapid:swapped", initAll);
+  globalThis.uiInit("[data-card-number]", (i) => i.value && updateNumber(i));
+  globalThis.uiInit("[data-card-expiry]", (i) => i.value && updateExpiry(i));
 })();

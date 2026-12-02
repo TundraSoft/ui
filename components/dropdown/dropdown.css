@@ -14,8 +14,7 @@
 }
 
 .dropdown__trigger:focus-visible {
-  outline: var(--ring-width) solid var(--ring-color);
-  outline-offset: var(--ring-offset);
+  @mixin focus-ring var(--ring-offset);
 }
 
 .dropdown__panel {
@@ -29,10 +28,7 @@
   width: max-content;
   min-width: 10rem;
   max-width: min(24rem, calc(100vw - 2 * var(--space-4)));
-  background: var(--color-surface);
-  border: var(--border-width) solid var(--color-border);
-  border-radius: var(--radius-md);
-  box-shadow: var(--shadow-lg);
+  @mixin float-surface;
   z-index: var(--z-dropdown);
   padding: var(--space-2);
   /* A long menu scrolls inside the panel, under a search box that stays. */

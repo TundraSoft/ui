@@ -170,4 +170,4 @@ Classes defined by `components/command/command.css` — structural, token-driven
 
 `components/command/command.js` ships in `ui.js` (delegated on `document`, re-initialised after a rAPId swap).
 
-Attributes it reads or writes: `data-active`, `data-command`, `data-command-action`, `data-command-dismiss`, `data-command-open`, `data-command-target`, `data-label-empty`, `data-label-results-one`, `data-label-results-other`.
+Attributes it reads or writes: `data-command`, `data-command-action`, `data-command-dismiss`, `data-command-open`, `data-command-target`, `data-editor`, `data-label-empty`, `data-label-results-one`, `data-label-results-other`.

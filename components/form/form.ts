@@ -29,7 +29,9 @@ export type FormProps = {
   /**
    * Warn before leaving the page with unsaved edits (form.js): once any
    * field changes, navigating away asks for confirmation until the form
-   * submits (or is swapped out by its own reply).
+   * submits (or is swapped out by its own reply). A guarded form rendered
+   * with an `error` starts unsaved, and a swap that fails (`rapid:error`)
+   * puts the mark back.
    */
   guard?: boolean;
   /**
@@ -73,6 +75,8 @@ export function Form(props: FormProps): Html {
     method: props.method ?? "post",
     "data-validate": props.validate ? "" : undefined,
     "data-guard": props.guard ? "" : undefined,
+    // Re-rendered with a refusal: what it holds is still unsaved.
+    "data-dirty": props.guard && props.error ? "" : undefined,
     "data-autosubmit": props.autosubmit ? "" : undefined,
     ...(props.validate ? labelAttrs({ mismatch: l.mismatch }) : {}),
   });

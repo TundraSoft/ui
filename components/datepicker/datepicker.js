@@ -1,8 +1,9 @@
 /*
  * Date picker.
  *
- * Always: toggle the panel from its trigger, close on Escape (scoped to
- * this picker) or outside click, focus back to the trigger on close.
+ * Always: toggle the panel from its trigger; a floating panel closes on
+ * Escape or an outside click (uiLayer, shared/js/layer.js), focus back to
+ * the trigger after Escape.
  *
  * Server mode (`data-datepicker-server`): month nav, day picks and
  * presets are GET links carrying data-action/data-target — rAPId swaps
@@ -168,12 +169,20 @@
     const panel = dp.querySelector(".datepicker__panel");
     const trigger = dp.querySelector("[data-datepicker-trigger]");
     const was = dp.classList.contains("datepicker--open");
+    if (panel && !on) globalThis.uiLayer?.closed(panel);
     if (panel) {
       if (on) {
         globalThis.uiMotion?.cancelExit(panel);
         panel.hidden = false;
         if (!dp.classList.contains("datepicker--inline")) {
           globalThis.uiFloat?.escape(trigger ?? dp, panel, { onLeave: () => setOpen(dp, false) });
+          // An outside click or Escape closes a floating panel; an inline
+          // picker is page content (its trigger still toggles it).
+          globalThis.uiLayer?.open(panel, {
+            trigger,
+            inside: [dp],
+            close: (why) => setOpen(dp, false, why === "escape"),
+          });
         }
       } else if (was && globalThis.uiMotion && !dp.classList.contains("datepicker--inline")) {
         globalThis.uiMotion.exit(panel, () => {
@@ -431,16 +440,6 @@
         return;
       }
     }
-
-    // Outside click closes floating panels only — an inline picker is
-    // page content (a docs or settings page that always shows the
-    // calendar); its trigger still toggles it.
-    document.querySelectorAll("[data-datepicker]:not(.datepicker--inline) .datepicker__panel:not([hidden])").forEach(
-      (panel) => {
-        const owner = panel.closest("[data-datepicker]");
-        if (owner !== dp) setOpen(owner, false);
-      },
-    );
   });
 
   // A wrapper (the DateTimePicker) moved min/max, or sets the date
@@ -526,30 +525,28 @@
     }, 0);
   });
 
-  function initAll() {
-    document.querySelectorAll(
-      "[data-datepicker]:not([data-datepicker-server]) :is([data-datepicker-start], [data-datepicker-end])",
-    ).forEach((input) => {
-      // What a form reset goes back to.
-      if (!input.hasAttribute("data-initial")) input.setAttribute("data-initial", input.value);
-    });
-    document.querySelectorAll("[data-datepicker]:not([data-datepicker-server]) input.datepicker__native").forEach(
-      (input) => {
-        // A required picker's reporting field stays a date input (hidden
-        // by CSS) so the browser still checks it; the validator shows its
-        // message on the trigger (data-validate-proxy).
-        if (input.type === "hidden" || input.hasAttribute("data-validate-proxy")) return;
-        const value = input.value;
-        input.type = "hidden";
-        input.value = value;
-      },
-    );
-    document.querySelectorAll("[data-datepicker][data-datepicker-range]").forEach(completeness);
-    document.querySelectorAll("[data-datepicker]:not([data-datepicker-server])").forEach(localise);
-  }
-  if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", initAll);
-  else initAll();
-  document.addEventListener("rapid:swapped", initAll);
+  const CLIENT = "[data-datepicker]:not([data-datepicker-server])";
+  globalThis.uiInit(`${CLIENT} :is([data-datepicker-start], [data-datepicker-end])`, (input) => {
+    // What a form reset goes back to.
+    if (!input.hasAttribute("data-initial")) input.setAttribute("data-initial", input.value);
+  });
+  globalThis.uiInit(`${CLIENT} input.datepicker__native`, (input) => {
+    // A required picker's reporting field stays a date input (hidden by
+    // CSS) so the browser still checks it; the validator shows its message
+    // on the trigger (data-validate-proxy).
+    if (input.type === "hidden" || input.hasAttribute("data-validate-proxy")) return;
+    const value = input.value;
+    input.type = "hidden";
+    input.value = value;
+  });
+  globalThis.uiInit("[data-datepicker][data-datepicker-range]", completeness);
+  globalThis.uiInit(CLIENT, localise);
+  // A floating picker rendered open (DatePicker({ open }), or a server-mode
+  // month link that swapped the whole picker back in): its panel joins the
+  // open layers, so an outside click or Escape closes it.
+  globalThis.uiInit("[data-datepicker].datepicker--open:not(.datepicker--inline)", (dp) => {
+    if (dp.querySelector(".datepicker__panel")?.hidden === false) setOpen(dp, true);
+  });
 
   // Tabbing (or clicking into another field) out of a floating picker
   // closes it; a click on nothing focusable (focus moves to nothing, or to
@@ -584,14 +581,5 @@
       retarget(dp, at.getUTCFullYear(), at.getUTCMonth());
     }
     find()?.focus();
-  });
-
-  document.addEventListener("keydown", (event) => {
-    if (event.key !== "Escape" || event.defaultPrevented) return;
-    const dp = event.target.closest?.("[data-datepicker]");
-    const panel = dp?.querySelector(".datepicker__panel");
-    if (!panel || panel.hidden || dp.classList.contains("datepicker--inline")) return;
-    event.preventDefault();
-    setOpen(dp, false, true);
   });
 })();

@@ -3,14 +3,19 @@
  * `data-lightbox-index` (the click is intercepted, so the link's href is
  * the no-script path). The dialog's `data-lightbox-items` JSON holds the
  * images; prev/next, Left/Right, a horizontal swipe and the dots move
- * between them with a short fade on the image. Escape (the dialog's own
- * cancel) and a click on the backdrop close it through uiMotion.exit, and
- * focus returns to what opened it. The counter is worded by the dialog's
+ * between them with a short fade on the image. Escape, the backdrop, the
+ * exit and focus going back to what opened it are shared/js/dialog.js
+ * (uiDialog).
+ * A swipe the browser takes over (pointercancel: it scrolled or zoomed
+ * instead) moves nothing. While the page is pinch-zoomed a sideways drag
+ * pans the zoomed photo instead (`lightbox--zoomed` gives the figure its
+ * horizontal panning back) and changes no image. The counter is worded by the dialog's
  * `data-label-counter` (`{n}` of `{total}`; Lightbox({ labels })).
  */
 (() => {
-  const openers = new WeakMap();
   const indices = new WeakMap();
+  const { close } = globalThis.uiDialog;
+  globalThis.uiDialog.manage("dialog[data-lightbox-dialog]");
 
   const itemsOf = (dialog) => {
     try {
@@ -59,35 +64,34 @@
 
   function open(dialog, index, opener) {
     if (!(dialog instanceof HTMLDialogElement) || typeof dialog.showModal !== "function") return false;
-    globalThis.uiMotion?.cancelExit(dialog);
-    openers.set(dialog, opener ?? document.activeElement);
     show(dialog, index, { fade: false });
-    if (!dialog.open) dialog.showModal();
+    globalThis.uiDialog.open(dialog, opener);
+    dialog.classList.toggle("lightbox--zoomed", zoomed());
     dialog.querySelector("[data-lightbox-close]")?.focus();
     return true;
   }
 
-  function close(dialog) {
-    if (!dialog.open) return;
-    const done = () => {
-      dialog.close();
-      const opener = openers.get(dialog);
-      openers.delete(dialog);
-      if (opener?.isConnected) opener.focus();
-    };
-    if (globalThis.uiMotion) globalThis.uiMotion.exit(dialog, done);
-    else done();
-  }
-
   const step = (dialog, delta) => show(dialog, (indices.get(dialog) ?? 0) + delta);
 
-  let downOnBackdrop = false;
   let swipe = null;
+
+  const viewport = globalThis.visualViewport;
+  const zoomed = () => !!viewport && viewport.scale > 1.01;
+  const markZoom = () => {
+    document.querySelectorAll("dialog[data-lightbox-dialog][open]").forEach((dialog) => {
+      dialog.classList.toggle("lightbox--zoomed", zoomed());
+    });
+  };
+  viewport?.addEventListener("resize", markZoom);
 
   document.addEventListener("pointerdown", (event) => {
     const dialog = event.target.closest?.("[data-lightbox-dialog]");
-    downOnBackdrop = event.target instanceof HTMLDialogElement && event.target.hasAttribute("data-lightbox-dialog");
-    swipe = dialog && event.pointerType === "touch" ? { x: event.clientX, y: event.clientY, dialog } : null;
+    swipe = dialog && event.pointerType === "touch" && !zoomed()
+      ? { x: event.clientX, y: event.clientY, dialog }
+      : null;
+  });
+  document.addEventListener("pointercancel", () => {
+    swipe = null;
   });
 
   document.addEventListener("pointerup", (event) => {
@@ -105,7 +109,7 @@
   document.addEventListener("click", (event) => {
     const trigger = event.target.closest?.("[data-lightbox]");
     if (trigger) {
-      const dialog = document.querySelector(trigger.getAttribute("data-lightbox") ?? "");
+      const dialog = globalThis.uiFind(trigger.getAttribute("data-lightbox"));
       if (dialog && open(dialog, Number(trigger.getAttribute("data-lightbox-index")) || 0, trigger)) {
         event.preventDefault();
       }
@@ -116,8 +120,6 @@
     if (event.target.closest("[data-lightbox-close]")) close(dialog);
     else if (event.target.closest("[data-lightbox-prev]")) step(dialog, -1);
     else if (event.target.closest("[data-lightbox-next]")) step(dialog, 1);
-    else if (downOnBackdrop && event.target === dialog) close(dialog);
-    downOnBackdrop = false;
   });
 
   document.addEventListener("keydown", (event) => {
@@ -129,12 +131,4 @@
       step(dialog, (event.key === "ArrowRight") !== rtl ? 1 : -1);
     }
   });
-
-  // Escape: the dialog's own cancel — intercepted so the exit plays.
-  document.addEventListener("cancel", (event) => {
-    const dialog = event.target;
-    if (!(dialog instanceof HTMLDialogElement) || !dialog.hasAttribute("data-lightbox-dialog")) return;
-    event.preventDefault();
-    close(dialog);
-  }, true);
 })();

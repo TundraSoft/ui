@@ -106,17 +106,12 @@
     focusItem(next);
   });
 
-  function initAll() {
-    document.querySelectorAll("[data-tree]").forEach((tree) => {
-      if (tree.hasAttribute("data-tree-ready")) return;
-      tree.setAttribute("data-tree-ready", "");
-      tree.querySelectorAll(ITEM).forEach((item) => {
-        if (groupOf(item)) setOpen(item, isOpen(item));
-      });
-      if (!tree.querySelector(`${ITEM}[tabindex="0"]`)) tree.querySelector(ITEM)?.setAttribute("tabindex", "0");
+  globalThis.uiInit("[data-tree]", (tree) => {
+    if (tree.hasAttribute("data-tree-ready")) return;
+    tree.setAttribute("data-tree-ready", "");
+    tree.querySelectorAll(ITEM).forEach((item) => {
+      if (groupOf(item)) setOpen(item, isOpen(item));
     });
-  }
-  if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", initAll);
-  else initAll();
-  document.addEventListener("rapid:swapped", initAll);
+    if (!tree.querySelector(`${ITEM}[tabindex="0"]`)) tree.querySelector(ITEM)?.setAttribute("tabindex", "0");
+  });
 })();

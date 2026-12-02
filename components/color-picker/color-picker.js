@@ -3,13 +3,15 @@
  * sliders, text field and presets all edit one HSV + alpha state; every
  * change paints the swatch, thumb and tracks through CSSOM custom
  * properties (--cp-hue, --cp-color, --cp-x, --cp-y), writes the native
- * <input type="color"> (#rrggbb, `change` fired on it), fills the hidden
+ * <input type="color"> (#rrggbb; `input` fired on it while the value moves,
+ * `change` once it is committed — a release, Enter, a key on the square, a
+ * preset — as the native control does), fills the hidden
  * input a non-hex `format` or `alpha` needs, updates the contrast ratio
  * against the panel's surface and fires `color-picker:change` on the root
  * (detail: { hex, rgb, hsl, alpha, value }). The square takes pointer drags
  * and arrow keys (Shift: ten steps). The trigger toggles the panel; it is
  * fitted to the viewport (shared/js/float.js), closes on outside click or
- * Escape, and focus returns to the trigger. What the square reads as its
+ * Escape (uiLayer, shared/js/layer.js), and focus returns to the trigger. What the square reads as its
  * value is the root's `data-label-area-value` (`{s}` and `{b}` filled in);
  * the English here is for hand-written markup.
  */
@@ -191,10 +193,20 @@
     const native = root.querySelector(".color-picker__native");
     const hidden = root.querySelector("[data-color-picker-value]");
     if (hidden) hidden.value = f.value;
+    let holder = hidden;
     if (native && native.value !== f.hex) {
       native.value = f.hex;
-      if (notify) native.dispatchEvent(new Event("change", { bubbles: true }));
-    } else if (notify && hidden) hidden.dispatchEvent(new Event("change", { bubbles: true }));
+      holder = native;
+    }
+    if (notify && holder) {
+      // Like the native control: `input` while the value moves (a drag, a
+      // slider, typing), `change` once it is committed (a release, a key on
+      // the square, a preset). A `change` per pointermove submitted an
+      // autosubmit form on every pixel of a drag.
+      fire(holder, "input");
+      if (notify === "live") pending.add(root);
+      else commit(root);
+    }
     if (notify) {
       root.dispatchEvent(
         new CustomEvent("color-picker:change", {
@@ -203,6 +215,25 @@
         }),
       );
     }
+  }
+
+  // Committed `change` events, once per gesture; `input` re-entering this
+  // script's own listener is ignored (re-parsing the hex would round the
+  // state the drag is moving).
+  const pending = new WeakSet();
+  let emitting = false;
+  function fire(el, type) {
+    emitting = true;
+    try {
+      el.dispatchEvent(new Event(type, { bubbles: true }));
+    } finally {
+      emitting = false;
+    }
+  }
+  function commit(root) {
+    pending.delete(root);
+    const holder = root.querySelector(".color-picker__native") ?? root.querySelector("[data-color-picker-value]");
+    if (holder) fire(holder, "change");
   }
 
   function setColor(root, parsed, opts) {
@@ -255,6 +286,11 @@
     panel.hidden = false;
     trigger.setAttribute("aria-expanded", "true");
     root.classList.remove("color-picker--above");
+    globalThis.uiLayer?.open(panel, {
+      trigger,
+      inside: [root],
+      close: (why) => close(root, { refocus: why === "escape" }),
+    });
     const fit = globalThis.uiFloat?.fit(panel, { anchor: trigger, flip: true });
     if (fit && !fit.below) root.classList.add("color-picker--above");
     root.querySelector("[data-color-picker-area]")?.focus({ preventScroll: true });
@@ -264,6 +300,7 @@
     const panel = panelOf(root);
     const trigger = triggerOf(root);
     if (!panel || panel.hidden || !trigger) return;
+    globalThis.uiLayer?.closed(panel);
     trigger.setAttribute("aria-expanded", "false");
     const done = () => {
       panel.hidden = true;
@@ -291,21 +328,12 @@
       if (root && p) setColor(root, p);
       return;
     }
-    // Outside click closes every open picker.
-    document.querySelectorAll("[data-color-picker]").forEach((root) => {
-      if (isOpen(root) && !root.contains(event.target)) close(root, { refocus: false });
-    });
+    // An outside click and Escape close it through uiLayer.
   });
 
   document.addEventListener("keydown", (event) => {
     const root = rootOf(event.target);
     if (!root) return;
-    if (event.key === "Escape" && isOpen(root)) {
-      event.preventDefault();
-      event.stopPropagation();
-      close(root);
-      return;
-    }
     const area = event.target.closest?.("[data-color-picker-area]");
     if (!area) return;
     const st = state.get(root);
@@ -344,7 +372,7 @@
     const rect = area.getBoundingClientRect();
     st.s = clamp((event.clientX - rect.left) / rect.width, 0, 1);
     st.v = clamp(1 - (event.clientY - rect.top) / rect.height, 0, 1);
-    paint(root);
+    paint(root, { notify: "live" });
   }
 
   document.addEventListener("pointerdown", (event) => {
@@ -360,6 +388,7 @@
       area.removeEventListener("pointermove", move);
       area.removeEventListener("pointerup", up);
       area.removeEventListener("pointercancel", up);
+      if (pending.has(root)) commit(root);
     };
     area.addEventListener("pointermove", move);
     area.addEventListener("pointerup", up);
@@ -368,26 +397,37 @@
 
   /* ------------------------------------------------ sliders and field */
   document.addEventListener("input", (event) => {
+    if (emitting) return;
     const el = event.target;
     const root = rootOf(el);
     if (!root || !state.has(root)) return;
     const st = state.get(root);
     if (el.matches("[data-color-picker-hue]")) {
       st.h = clamp(+el.value, 0, 360) % 360;
-      paint(root);
+      paint(root, { notify: "live" });
     } else if (el.matches("[data-color-picker-alpha]")) {
       st.a = clamp(+el.value / 100, 0, 1);
-      paint(root);
+      paint(root, { notify: "live" });
     } else if (el.matches("[data-color-picker-field]")) {
       const p = parse(el.value);
       el.setAttribute("aria-invalid", p ? "false" : "true");
-      if (p) setColor(root, p, { typing: true });
+      if (p) setColor(root, p, { typing: true, notify: "live" });
     } else if (el.matches(".color-picker__native")) {
       // The native input, changed by hand (a no-JS page turned JS, or a
       // script): follow it.
       const p = parse(el.value);
       if (p) setColor(root, p, { notify: false });
     }
+  });
+
+  // The sliders' and the field's own `change` (a release, Enter, a blur)
+  // commits what their `input`s moved.
+  document.addEventListener("change", (event) => {
+    if (emitting) return;
+    const el = event.target;
+    if (!el?.matches?.("[data-color-picker-hue], [data-color-picker-alpha], [data-color-picker-field]")) return;
+    const root = rootOf(el);
+    if (root && pending.has(root)) commit(root);
   });
 
   document.addEventListener("focusout", (event) => {
@@ -398,13 +438,7 @@
     el.removeAttribute("aria-invalid");
   });
 
-  function initAll() {
-    document.querySelectorAll("[data-color-picker]").forEach(setup);
-  }
-
-  if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", initAll);
-  else initAll();
-  document.addEventListener("rapid:swapped", initAll);
+  globalThis.uiInit("[data-color-picker]", setup);
   // The contrast ratio follows the theme.
   new MutationObserver(() => {
     document.querySelectorAll("[data-color-picker]").forEach((root) => {

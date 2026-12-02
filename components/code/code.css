@@ -96,8 +96,7 @@
 
 /* A capped block is focusable (tabindex="0") so the keyboard can scroll it. */
 .code__pre:focus-visible {
-  outline: var(--ring-width) solid var(--ring-color);
-  outline-offset: calc(-1 * var(--ring-width));
+  @mixin focus-ring calc(-1 * var(--ring-width));
 }
 
 .code__body {

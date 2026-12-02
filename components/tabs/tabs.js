@@ -141,21 +141,26 @@
   const observer = typeof ResizeObserver === "function"
     ? new ResizeObserver((entries) => entries.forEach((e) => place(e.target)))
     : null;
-  // `within`: after a swap every list is measured again (the layout may
-  // have moved), but only a strip that arrived with the swap is scrolled
-  // to its selected tab — one the person has scrolled since stays put.
+  // A strip that arrives is scrolled to its selected tab; after a swap
+  // every strip is measured again (the layout may have moved), but one the
+  // person has scrolled since stays put.
+  globalThis.uiInit(".tabs__list", (list) => {
+    reveal(list);
+    place(list);
+    if (observer && !watched.has(list)) {
+      watched.add(list);
+      observer.observe(list);
+    }
+  });
+  // `within`: true scrolls every strip, an element only the strips inside
+  // it (what a swap brought — new strips are already set up above, this
+  // covers one the swap kept), nothing else is scrolled.
   const placeAll = (within) =>
     document.querySelectorAll(".tabs__list").forEach((list) => {
-      if (!within || (within instanceof Element && within.contains(list))) reveal(list);
+      if (within === true || (within instanceof Element && within.contains(list))) reveal(list);
       place(list);
-      if (observer && !watched.has(list)) {
-        watched.add(list);
-        observer.observe(list);
-      }
     });
-  if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", () => placeAll());
-  else placeAll();
-  addEventListener("load", () => placeAll());
-  addEventListener("resize", () => placeAll(), { passive: true });
+  addEventListener("load", () => placeAll(true));
+  addEventListener("resize", () => placeAll(true), { passive: true });
   document.addEventListener("rapid:swapped", (event) => placeAll(event.target));
 })();

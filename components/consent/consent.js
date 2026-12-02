@@ -9,8 +9,11 @@
  * - Accept stores `granted`, hides the banner, tells a tracker that is
  *   already present (gtag consent update, clarity consent), and appends
  *   the loaders (`data-consent-loaders`: `{ src, async?, attrs? }[]`) as
- *   script elements in order — CSP-clean, no inline code; a page nonce on
- *   the bundle's own script is copied onto them.
+ *   script elements in order — CSP-clean, no inline code. The page's nonce
+ *   is NOT copied onto them: their `src` comes from markup, so a nonce
+ *   would let any injected markup load a trusted script. Under a nonce
+ *   policy with 'strict-dynamic' a script the bundle inserts is trusted
+ *   without one; otherwise list the trackers' origins in `script-src`.
  * - Reject stores `denied`, hides the banner and withdraws: gtag
  *   `analytics_storage: "denied"`, `clarity("consent", false)`, and the
  *   cookies in `data-consent-cookies` (default GA + Clarity's) expired on
@@ -27,7 +30,6 @@
 (() => {
   const DEFAULT_KEY = "ui-consent";
   const DEFAULT_COOKIES = ["_ga*", "_gid", "_gat*", "_clck", "_clsk"];
-  const nonce = document.currentScript?.nonce || "";
   const memory = new Map();
   const loaded = new Set();
   const openers = new WeakMap();
@@ -67,7 +69,6 @@
         if (/^on/i.test(name) || !/^[a-z][a-z0-9-]*$/i.test(name)) continue;
         script.setAttribute(name, String(value));
       }
-      if (nonce) script.nonce = nonce;
       script.async = loader.async === true;
       script.src = loader.src;
       document.head.append(script);
@@ -142,10 +143,7 @@
     else if (state === null) show(root);
   }
 
-  const initAll = () => document.querySelectorAll("[data-consent]").forEach(init);
-  if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", initAll);
-  else initAll();
-  document.addEventListener("rapid:swapped", initAll);
+  globalThis.uiInit("[data-consent]", init);
 
   document.addEventListener("click", (event) => {
     const target = event.target;
@@ -159,12 +157,8 @@
     const opener = target.closest("[data-consent-open]");
     if (!opener) return;
     const selector = opener.getAttribute("data-consent-open");
-    let root = null;
-    try {
-      root = selector ? document.querySelector(selector) : null;
-    } catch {
-      // Not a selector — fall back to the first banner.
-    }
+    // Not a selector, or not a banner: the first banner.
+    let root = globalThis.uiFind(selector);
     root = root?.matches("[data-consent]") ? root : document.querySelector("[data-consent]");
     if (!root) return;
     event.preventDefault();

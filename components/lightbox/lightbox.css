@@ -5,9 +5,13 @@
  * The scrim and the text are the fixed media colours — they do not flip
  * with the theme, a photo is always viewed on dark.
  */
+/* Inset, not 100vw × 100vh: with a classic scrollbar 100vw is a scrollbar
+   wider than the viewport, and on a phone 100vh runs under the toolbar. */
 .lightbox {
-  width: 100vw;
-  height: 100vh;
+  position: fixed;
+  inset: 0;
+  width: auto;
+  height: auto;
   max-width: none;
   max-height: none;
   margin: 0;
@@ -93,6 +97,15 @@
   max-width: 100%;
   max-height: 100%;
   min-height: 0;
+  /* A sideways swipe is the script's (next / previous image); the browser
+     keeps vertical panning and pinch zoom. Without it a swipe could turn
+     into a pan and end in pointercancel. */
+  touch-action: pan-y pinch-zoom;
+}
+
+/* Pinch-zoomed (lightbox.js): a sideways drag pans the photo again. */
+.lightbox--zoomed .lightbox__figure {
+  touch-action: auto;
 }
 
 .lightbox__image {
@@ -159,8 +172,7 @@
 }
 
 .lightbox-link:focus-visible {
-  outline: var(--ring-width) solid var(--ring-color);
-  outline-offset: var(--ring-offset);
+  @mixin focus-ring var(--ring-offset);
 }
 
 @media screen and (max-width: 767px) {

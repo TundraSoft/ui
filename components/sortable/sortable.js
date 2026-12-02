@@ -164,8 +164,6 @@
     root.setAttribute("data-sortable-ready", "");
   }
 
-  const initAll = () => document.querySelectorAll(ROOT).forEach(init);
-
   /* ------------------------------------------------------- moving */
   /**
    * Puts `item` at index `to` among `items` by moving the OTHERS around
@@ -700,8 +698,8 @@
     // The list a drag or a lift belonged to may be gone with the swap.
     if (drag && !drag.item.isConnected) finish(false);
     if (lift && !lift.item.isConnected) endLift(false);
-    initAll();
+    // Items a swap put into a list that was already here.
+    document.querySelectorAll(ROOT).forEach(init);
   });
-  if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", initAll);
-  else initAll();
+  globalThis.uiInit(ROOT, init);
 })();

@@ -107,8 +107,7 @@
 }
 
 .sidebar__collapse-toggle:focus-visible {
-  outline: var(--focus-ring-width) solid var(--focus-ring-color);
-  outline-offset: -2px;
+  @mixin focus-ring -2px;
 }
 
 .sidebar__foot ~ .sidebar__collapse-toggle {

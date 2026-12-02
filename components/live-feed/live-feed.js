@@ -251,17 +251,9 @@
     else hide();
   });
 
-  function init(scope) {
-    const roots = [...(scope.querySelectorAll?.(ROOT) ?? [])];
-    if (scope.matches?.(ROOT)) roots.push(scope);
-    for (const root of roots) {
-      globalThis.uiLive?.connect(root.getAttribute("data-live-feed-channel"));
-      globalThis.uiLive?.announcer();
-      syncEmpty(root);
-    }
-  }
-
-  document.addEventListener("rapid:swapped", (event) => init(event.target));
-  if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", () => init(document));
-  else init(document);
+  globalThis.uiInit(ROOT, (root) => {
+    globalThis.uiLive?.connect(root.getAttribute("data-live-feed-channel"));
+    globalThis.uiLive?.announcer();
+    syncEmpty(root);
+  });
 })();

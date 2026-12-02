@@ -6,8 +6,8 @@
  * is placed through shared/js/float.js (flips above when there is no room
  * below, shifts sideways to stay on screen), its links and buttons become
  * `role="menuitem"`s walked by the arrow keys, Home and End; a pick,
- * Escape, an outside press, a scroll or a resize closes it (uiMotion.exit,
- * then hidden) and focus returns to the element it opened on.
+ * Escape or an outside press (uiLayer), a scroll or a resize closes it
+ * (uiMotion.exit, then hidden) and focus returns to the element it opened on.
  */
 (() => {
   const PRESS_MS = 600;
@@ -19,7 +19,7 @@
 
   const panelFor = (el) => {
     const sel = el.getAttribute("data-context-menu") ?? "";
-    const panel = sel && sel !== "#" ? document.querySelector(sel) : null;
+    const panel = sel !== "#" ? globalThis.uiFind(sel) : null;
     return panel?.hasAttribute("data-context-menu-panel") ? panel : null;
   };
 
@@ -34,6 +34,7 @@
     const from = opener;
     openPanel = null;
     opener = null;
+    globalThis.uiLayer?.closed(panel);
     const hide = () => {
       panel.hidden = true;
       globalThis.uiFloat?.clear(panel);
@@ -56,6 +57,12 @@
       item.setAttribute("tabindex", "-1");
     });
     panel.hidden = false;
+    // A press outside, or Escape, closes it (uiLayer; a press, not a click:
+    // the click that may follow a long press must not close what it opened).
+    globalThis.uiLayer?.open(panel, {
+      dismiss: "pointerdown",
+      close: (why) => close(why === "escape"),
+    });
     const anchor = x === undefined ? el : { getBoundingClientRect: () => new DOMRect(x, y, 0, 0) };
     if (globalThis.uiFloat) globalThis.uiFloat.place(anchor, panel, { side: "bottom", align: "start", offset: 2 });
     (items(panel)[0] ?? panel).focus({ preventScroll: true });
@@ -109,14 +116,7 @@
       open(el, panel);
       return;
     }
-    if (!openPanel) return;
-    if (event.key === "Escape") {
-      event.preventDefault();
-      event.stopPropagation();
-      close(true);
-      return;
-    }
-    if (!openPanel.contains(event.target)) return;
+    if (!openPanel || !openPanel.contains(event.target)) return;
     const list = items(openPanel);
     const i = list.indexOf(event.target);
     let next;
@@ -131,11 +131,6 @@
     if (!next) return;
     event.preventDefault();
     next.focus({ preventScroll: true });
-  });
-
-  document.addEventListener("pointerdown", (event) => {
-    if (!openPanel || openPanel.contains(event.target)) return;
-    close(false);
   });
 
   document.addEventListener("click", (event) => {

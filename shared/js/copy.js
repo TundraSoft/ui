@@ -14,12 +14,7 @@
     if (!button) return;
     let text = button.getAttribute("data-copy");
     if (text === null) {
-      let source = null;
-      try {
-        source = document.querySelector(button.getAttribute("data-copy-target") || "");
-      } catch {
-        source = null;
-      }
+      const source = globalThis.uiFind(button.getAttribute("data-copy-target"));
       text = source ? ("value" in source ? source.value : source.textContent) : "";
     }
     if (!navigator.clipboard?.writeText) return;

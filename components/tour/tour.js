@@ -19,12 +19,7 @@
   const spot = (root) => root.querySelector(".tour__spot");
   const targetOf = (step) => {
     const sel = step.getAttribute("data-target");
-    if (!sel) return null;
-    try {
-      return document.querySelector(sel);
-    } catch {
-      return null;
-    }
+    return globalThis.uiFind(sel);
   };
 
   function stored(root) {
@@ -136,7 +131,11 @@
     const run = { index: 0, starter };
     running.set(root, run);
     root.hidden = false;
-    const update = () => place(root);
+    // A tour swapped out mid-run lets go of its listeners.
+    const update = () => {
+      if (root.isConnected) place(root);
+      else drop(root);
+    };
     addEventListener("scroll", update, { capture: true, passive: true });
     addEventListener("resize", update, { passive: true });
     run.stop = () => {
@@ -145,6 +144,14 @@
     };
     show(root, 0);
   }
+
+  function drop(root) {
+    running.get(root)?.stop?.();
+    running.delete(root);
+  }
+  document.addEventListener("rapid:swapped", () => {
+    for (const root of running.keys()) if (!root.isConnected) drop(root);
+  });
 
   function end(root, completed) {
     const run = running.get(root);
@@ -167,7 +174,7 @@
   document.addEventListener("click", (event) => {
     const starter = event.target.closest?.("[data-tour-start]");
     if (starter) {
-      const root = document.querySelector(starter.getAttribute("data-tour-start") ?? "");
+      const root = globalThis.uiFind(starter.getAttribute("data-tour-start"));
       if (root?.hasAttribute("data-tour")) {
         event.preventDefault();
         start(root, starter);
@@ -235,15 +242,9 @@
     });
   });
 
-  function autoStart() {
-    document.querySelectorAll('[data-tour][data-tour-start-on="load"]').forEach((root) => {
-      if (root.hasAttribute("data-tour-started") || stored(root)) return;
-      root.setAttribute("data-tour-started", "");
-      start(root, null);
-    });
-  }
-
-  if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", autoStart);
-  else autoStart();
-  document.addEventListener("rapid:swapped", autoStart);
+  globalThis.uiInit('[data-tour][data-tour-start-on="load"]', (root) => {
+    if (root.hasAttribute("data-tour-started") || stored(root)) return;
+    root.setAttribute("data-tour-started", "");
+    start(root, null);
+  });
 })();

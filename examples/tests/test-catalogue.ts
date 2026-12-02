@@ -3735,6 +3735,46 @@ async function issueAsks(group: string): Promise<void> {
         refused.live === served.live,
       `forms: the editor's sanitise route (${JSON.stringify({ sent, served, refused }).slice(0, 800)})`,
     );
+
+    // Paste: formatting kept through the whitelist, Ctrl/Cmd+Shift+V plain,
+    // and that shortcut's mark gone once no paste followed it.
+    const pasteInto = (shift: boolean, wait: number) =>
+      ed.$eval(
+        "#cat-ed-rich-editor",
+        async (rootEl, shift, wait) => {
+          const surface = rootEl.querySelector<HTMLElement>("[data-editor-surface]")!;
+          surface.focus();
+          surface.innerHTML = "<p><br></p>";
+          const range = document.createRange();
+          range.selectNodeContents(surface.firstElementChild!);
+          getSelection()!.removeAllRanges();
+          getSelection()!.addRange(range);
+          if (shift) {
+            surface.dispatchEvent(
+              new KeyboardEvent("keydown", { key: "V", ctrlKey: true, shiftKey: true, bubbles: true }),
+            );
+          }
+          await new Promise((r) => setTimeout(r, wait));
+          const data = new DataTransfer();
+          data.setData(
+            "text/html",
+            '<b>bold</b><script>alert(1)</script><span style="color:red" onclick="x()">t</span>',
+          );
+          data.setData("text/plain", "bold t");
+          surface.dispatchEvent(new ClipboardEvent("paste", { clipboardData: data, bubbles: true, cancelable: true }));
+          return surface.innerHTML;
+        },
+        shift,
+        wait,
+      );
+    const rich = await pasteInto(false, 0);
+    const plain = await pasteInto(true, 0);
+    const stale = await pasteInto(true, 1200);
+    check(
+      /<(b|strong)>bold<\/(b|strong)>/.test(rich) && !/script|style=|onclick/.test(rich) &&
+        !/<(b|strong)>/.test(plain) && plain.includes("bold t") && /<(b|strong)>bold/.test(stale),
+      `forms: editor paste (rich ${rich}, plain ${plain}, after a stale Shift+V ${stale})`,
+    );
     await ed.close();
   }
 }
@@ -5357,7 +5397,8 @@ async function tokenFields(group: string): Promise<void> {
   );
 
   // A field that arrives after load without a swap (cloned, inserted by
-  // a script) is set up the first time it is used.
+  // a script) is set up as it arrives (uiInit's observer): its text box
+  // gives up the name the picks now carry.
   await p.evaluate((markup) => {
     document.getElementById("cat-tags")!.closest(".cat-case__body")!.insertAdjacentHTML("beforeend", markup);
   }, render(TagInput({ id: "cat-tags-late", name: "late", label: "Arrived late", value: ["one", "two"] })));
@@ -5369,9 +5410,9 @@ async function tokenFields(group: string): Promise<void> {
   await pause(120);
   const late = await state(p, "cat-tags-late");
   check(
-    lateBefore === "late=one, two" && late.tokens.join() === "one,two,three" &&
+    lateBefore === "=" && late.tokens.join() === "one,two,three" &&
       late.posted.join() === "late=one,late=two,late=three" && late.text === "",
-    `forms: a TagInput inserted after load is not set up on first use (${j({ lateBefore, late })})`,
+    `forms: a TagInput inserted after load is not set up as it arrives (${j({ lateBefore, late })})`,
   );
 
   /* ------------------------------------------------ creatable Combobox */
@@ -7795,6 +7836,449 @@ async function pickerAsks(group: string): Promise<void> {
     `forms: the week field's pattern must accept YYYY-Www and nothing else (${say(nativeWeek.typed)})`,
   );
   await bareWeek.close();
+}
+
+/**
+ * Section 5 of the review (2026-12-03): the shared script cores and the
+ * script-review points fixed with them. Each check failed before its fix.
+ */
+async function sectionFiveFixes(group: string): Promise<void> {
+  const { html, render } = await import("@tundralibs/rapid/ui");
+  const groupOf = (name: string) => entries.find((e) => e.name === name)?.group;
+  const open = async (name: string) => {
+    const p = await browser.newPage();
+    await p.emulateMediaFeatures([{ name: "prefers-color-scheme", value: "light" }]);
+    await p.setViewport({ width: 1280, height: 900 });
+    p.on("pageerror", (e) => fail(`${fileOf(name)} (section 5): pageerror: ${e}`));
+    await p.goto(`file://${root}/${fileOf(name)}`, { waitUntil: "networkidle0", timeout: 30000 });
+    return p;
+  };
+  const frames = (p: Page, n = 2) =>
+    p.evaluate((n) =>
+      new Promise<void>((done) => {
+        const step = (left: number) => left ? requestAnimationFrame(() => step(left - 1)) : done();
+        step(n);
+      }), n);
+
+  if (group === groupOf("dropdown")) {
+    // A dropdown closed by its own trigger (toggle.js, not dropdown.js's
+    // close) reopened with the old search still filtering it.
+    const p = await open("dropdown");
+    const trigger = '[data-toggle="#cat-dd-long-panel"]';
+    await p.$eval(trigger, (el) => (el as HTMLElement).scrollIntoView({ block: "center", behavior: "instant" }));
+    await p.click(trigger);
+    await pause(200);
+    await p.type("#cat-dd-long-panel [data-dropdown-search]", "osl");
+    await pause(80);
+    const filtered = await p.$$eval("#cat-dd-long-panel .dropdown__body li:not([hidden])", (l) => l.length);
+    await p.click(trigger);
+    await pause(400);
+    await p.click(trigger);
+    await pause(300);
+    const again = await p.$eval("#cat-dd-long-panel", (panel) => ({
+      search: (panel.querySelector("[data-dropdown-search]") as HTMLInputElement).value,
+      hidden: panel.querySelectorAll(".dropdown__body li[hidden]").length,
+      open: panel.classList.contains("is-open"),
+    }));
+    check(
+      filtered > 0 && filtered < 10 && again.open && again.search === "" && again.hidden === 0,
+      `section 5: a dropdown reopened after its trigger closed it keeps the old search (${
+        JSON.stringify({ filtered, again })
+      })`,
+    );
+    // An empty or malformed selector in markup finds nothing; it does not throw.
+    await p.evaluate(() => {
+      for (const [attr, value] of [["data-modal-open", ""], ["data-toggle", "[bad"], ["data-sheet-open", ""]]) {
+        const b = document.createElement("button");
+        b.setAttribute(attr, value);
+        document.body.append(b);
+        b.click();
+        b.remove();
+      }
+    });
+    await p.close();
+  }
+
+  if (group === groupOf("color-picker")) {
+    // A drag fires `input` per move and one `change` at the release.
+    const p = await open("color-picker");
+    await p.evaluate(() => {
+      const w = window as unknown as { seen: string[] };
+      w.seen = [];
+      const native = document.querySelector("#cat-cp-inline")!.closest("[data-color-picker]")!
+        .querySelector(".color-picker__native")!;
+      for (const type of ["input", "change"]) native.addEventListener(type, () => w.seen.push(type));
+    });
+    const area = await p.$eval("#cat-cp-inline", (el) => {
+      const a = el.closest("[data-color-picker]")!.querySelector("[data-color-picker-area]")!;
+      a.scrollIntoView({ block: "center", behavior: "instant" });
+      const r = a.getBoundingClientRect();
+      return { x: r.left, y: r.top, w: r.width, h: r.height };
+    });
+    await p.mouse.move(area.x + area.w * 0.2, area.y + area.h * 0.2);
+    await p.mouse.down();
+    for (let i = 1; i <= 5; i++) await p.mouse.move(area.x + area.w * (0.2 + i * 0.1), area.y + area.h * 0.3);
+    const during = await p.evaluate(() => (window as unknown as { seen: string[] }).seen.slice());
+    await p.mouse.up();
+    await pause(50);
+    const after = await p.evaluate(() => (window as unknown as { seen: string[] }).seen.slice());
+    check(
+      during.length >= 5 && !during.includes("change") && after.filter((t) => t === "change").length === 1 &&
+        after.at(-1) === "change",
+      `section 5: a colour picker drag fires change per move, or none at the release (${
+        JSON.stringify({ during, after })
+      })`,
+    );
+    await p.close();
+  }
+
+  if (group === groupOf("datepicker")) {
+    // An autosubmit form follows a date pick (its value sits in a hidden
+    // input, which autosubmit used to skip).
+    const { Form } = await import("../../components/form/form.ts");
+    const { Input } = await import("../../components/input/input.ts");
+    const p = await open("datepicker");
+    await p.evaluate((markup) => {
+      const w = window as unknown as { submits: number };
+      w.submits = 0;
+      document.addEventListener("submit", (e) => {
+        w.submits++;
+        e.preventDefault();
+      });
+      document.querySelector("main")!.insertAdjacentHTML("afterbegin", markup);
+    }, render(Form({ id: "s5-auto", autosubmit: true, content: Input({ type: "date", id: "s5-date", name: "day" }) })));
+    await pause(50);
+    await p.$eval("#s5-auto", (el) => el.scrollIntoView({ block: "start", behavior: "instant" }));
+    await p.click("#s5-auto .datepicker__trigger");
+    await pause(300);
+    await p.click("#s5-auto .datepicker__panel button[data-day]:not([disabled])");
+    await pause(100);
+    const submits = await p.evaluate(() => (window as unknown as { submits: number }).submits);
+    check(submits === 1, `section 5: an autosubmit form did not submit once on a date pick (${submits})`);
+    // A floating picker rendered open (or swapped back in open by a
+    // server-mode month link) closes on an outside click like one opened
+    // by its trigger.
+    const { DatePicker } = await import("../../components/datepicker/datepicker.ts");
+    await p.evaluate((markup) => {
+      document.querySelector("main")!.insertAdjacentHTML("afterbegin", `<div class="cat-room--lg">${markup}</div>`);
+    }, render(DatePicker({ id: "s5-open", name: "when", open: true, today: "2026-12-03" })));
+    await pause(100);
+    await p.$eval("#s5-open", (el) => el.scrollIntoView({ block: "start", behavior: "instant" }));
+    const before = await p.$eval("#s5-open .datepicker__panel", (el) => !(el as HTMLElement).hidden);
+    await p.mouse.click(1250, 880);
+    await pause(400);
+    const after = await p.$eval("#s5-open .datepicker__panel", (el) => !(el as HTMLElement).hidden);
+    check(before && !after, `section 5: a date picker rendered open ignores an outside click (${before}, ${after})`);
+    await p.close();
+  }
+
+  if (group === groupOf("form")) {
+    const { Form } = await import("../../components/form/form.ts");
+    const { Input } = await import("../../components/input/input.ts");
+    // A refusal the server renders starts unsaved.
+    const refused = render(
+      Form({ guard: true, error: { message: "No.", fields: {} }, content: Input({ name: "x" }) }),
+    );
+    check(/data-dirty/.test(refused), "section 5: a guarded Form rendered with an error is not marked unsaved");
+    // A swapped save that fails puts the unsaved mark back.
+    const p = await open("form");
+    await p.evaluate(
+      (markup) => {
+        document.querySelector("main")!.insertAdjacentHTML("afterbegin", `<div id="s5-region">${markup}</div>`);
+        document.addEventListener("submit", (e) => e.preventDefault());
+      },
+      render(Form({
+        id: "s5-guard",
+        guard: true,
+        attrs: { "data-action": "?save", "data-target": "#s5-region" },
+        content: Input({ id: "s5-name", name: "name" }),
+      })),
+    );
+    await p.$eval("#s5-name", (el) => el.scrollIntoView({ block: "center", behavior: "instant" }));
+    await p.type("#s5-name", "Ada");
+    const states = await p.evaluate(() => {
+      const form = document.getElementById("s5-guard") as HTMLFormElement;
+      const typed = form.hasAttribute("data-dirty");
+      form.requestSubmit();
+      const sent = form.hasAttribute("data-dirty");
+      document.getElementById("s5-region")!.dispatchEvent(
+        new CustomEvent("rapid:error", { bubbles: true, detail: { status: 500, body: "" } }),
+      );
+      return { typed, sent, failed: form.hasAttribute("data-dirty") };
+    });
+    check(
+      states.typed && !states.sent && states.failed,
+      `section 5: a guarded form is not unsaved again after its swap failed (${JSON.stringify(states)})`,
+    );
+    // A save the runtime never sent (it drops a second POST to a target
+    // still busy, or the app cancelled it) leaves the edits unsaved; one it
+    // started (`rapid:request` on the target, same task) does not.
+    const dropped = await p.evaluate(async () => {
+      const form = document.getElementById("s5-guard") as HTMLFormElement;
+      const region = document.getElementById("s5-region")!;
+      const g = globalThis as unknown as { rapid?: unknown };
+      const had = "rapid" in g;
+      if (!had) g.rapid = {};
+      const wait = () => new Promise((r) => setTimeout(r, 30));
+      form.dataset.dirty = "";
+      form.requestSubmit();
+      await wait();
+      const notSent = form.hasAttribute("data-dirty");
+      form.dataset.dirty = "";
+      const start = () => region.dispatchEvent(new CustomEvent("rapid:request", { bubbles: true }));
+      document.addEventListener("submit", start, { once: true });
+      form.requestSubmit();
+      await wait();
+      const sent = !form.hasAttribute("data-dirty");
+      if (!had) delete g.rapid;
+      return { notSent, sent };
+    });
+    check(
+      dropped.notSent && dropped.sent,
+      `section 5: a guarded save the runtime dropped or started is marked wrongly (${JSON.stringify(dropped)})`,
+    );
+    // Anything that marks a guarded form unsaved (a Repeater's row change)
+    // arms the leave prompt, and clearing the mark disarms it.
+    const prompt = await p.evaluate(async () => {
+      const form = document.getElementById("s5-guard") as HTMLFormElement;
+      const ask = () => {
+        const event = new Event("beforeunload", { cancelable: true });
+        dispatchEvent(event);
+        return event.defaultPrevented;
+      };
+      const tick = () => new Promise((r) => setTimeout(r, 0));
+      form.removeAttribute("data-dirty");
+      await tick();
+      const clean = ask();
+      form.setAttribute("data-dirty", "");
+      await tick();
+      const dirty = ask();
+      form.removeAttribute("data-dirty");
+      await tick();
+      return { clean, dirty, after: ask() };
+    });
+    check(
+      !prompt.clean && prompt.dirty && !prompt.after,
+      `section 5: a guarded form marked unsaved from outside form.js does not arm the prompt (${
+        JSON.stringify(prompt)
+      })`,
+    );
+    // An exit animation is not ended by a transition that happens to end
+    // on the element (a hover colour), nor stood in for by one.
+    const exit = await p.evaluate(async () => {
+      const style = document.createElement("style");
+      style.textContent = `.s5-box { transition: color 40ms linear; }
+        .s5-box.is-closing { animation: s5-out 400ms linear forwards; }
+        @keyframes s5-out { to { opacity: 0; } }
+        .s5-plain { transition: color 300ms linear; }`;
+      document.head.append(style);
+      const ui = (window as unknown as {
+        uiMotion: { exit: (el: Element, done: () => void) => void };
+      }).uiMotion;
+      const box = document.createElement("div");
+      box.className = "s5-box";
+      box.textContent = "x";
+      document.body.append(box);
+      let doneAt = 0;
+      const start = performance.now();
+      ui.exit(box, () => (doneAt = performance.now() - start));
+      box.style.color = "red";
+      await new Promise((r) => setTimeout(r, 150));
+      const early = doneAt;
+      await new Promise((r) => setTimeout(r, 450));
+      const plain = document.createElement("div");
+      plain.className = "s5-plain";
+      document.body.append(plain);
+      let plainDone = false;
+      ui.exit(plain, () => (plainDone = true));
+      return { early, doneAt, plainDone };
+    });
+    check(
+      exit.early === 0 && exit.doneAt >= 380 && exit.plainDone,
+      `section 5: uiMotion.exit followed a transition instead of the exit animation (${JSON.stringify(exit)})`,
+    );
+    // Firefox's Space keyup click is swallowed after a keydown that acted.
+    const keys = await p.evaluate(() => {
+      const fire = () => {
+        const ev = new KeyboardEvent("keyup", { key: " ", bubbles: true, cancelable: true });
+        document.body.dispatchEvent(ev);
+        return ev.defaultPrevented;
+      };
+      (window as unknown as { uiKeys: { swallowSpaceUp: () => void } }).uiKeys.swallowSpaceUp();
+      return [fire(), fire()];
+    });
+    check(
+      keys[0] === true && keys[1] === false,
+      `section 5: uiKeys does not swallow exactly one Space keyup (${keys})`,
+    );
+    await p.close();
+  }
+
+  if (group === groupOf("popover")) {
+    // Two popovers rendered open are not nested: Escape closes the one
+    // holding focus, not whichever registered last.
+    const { Popover, PopoverTrigger } = await import("../../components/popover/popover.ts");
+    const p = await open("popover");
+    const pop = (n: number) =>
+      Popover({
+        id: `s5-pop-${n}`,
+        open: true,
+        trigger: PopoverTrigger({ controls: `s5-pop-${n}`, label: `Pop ${n}`, open: true }),
+        content: html`<button type="button" id="s5-pop-btn-${n}">Inside ${n}</button>`,
+      });
+    await p.evaluate((markup) => {
+      document.querySelector("main")!.insertAdjacentHTML("afterbegin", `<div class="cat-room--lg">${markup}</div>`);
+    }, render(html`${pop(1)}${pop(2)}`));
+    await pause(100);
+    await p.$eval("#s5-pop-btn-1", (el) => (el as HTMLElement).focus());
+    await p.keyboard.press("Escape");
+    await pause(400);
+    const shown = await p.evaluate(() => [1, 2].map((n) => !document.getElementById(`s5-pop-${n}`)!.hidden));
+    check(
+      !shown[0] && shown[1],
+      `section 5: Escape in one open popover closed the wrong one (open: ${JSON.stringify(shown)})`,
+    );
+    await p.close();
+  }
+
+  if (group === groupOf("sheet")) {
+    // A sheet plays its exit (on its panel, not the dialog) before closing.
+    const p = await open("sheet");
+    const opener = await p.$eval("[data-sheet-open]", (el) => {
+      el.scrollIntoView({ block: "center", behavior: "instant" });
+      return el.getAttribute("data-sheet-open")!;
+    });
+    await p.click(`[data-sheet-open="${opener}"]`);
+    await pause(500);
+    await p.keyboard.press("Escape");
+    const during = await p.$eval(opener, (d) => (d as HTMLDialogElement).open);
+    await pause(800);
+    const after = await p.$eval(opener, (d) => (d as HTMLDialogElement).open);
+    check(during && !after, `section 5: a sheet closes without its exit, or never (${during}, ${after})`);
+    await p.close();
+  }
+
+  if (group === groupOf("textarea")) {
+    // An autosize box rendered hidden is sized when it shows, not clipped.
+    const p = await open("textarea");
+    const heights = await p.evaluate(async () => {
+      const wrap = document.createElement("div");
+      wrap.hidden = true;
+      wrap.innerHTML = `<textarea class="textarea" data-autosize rows="2">${"line\n".repeat(12)}</textarea>`;
+      document.querySelector("main")!.prepend(wrap);
+      await new Promise((r) => setTimeout(r, 50));
+      const ta = wrap.querySelector("textarea")!;
+      const hidden = ta.style.height;
+      wrap.hidden = false;
+      // The resize lands a frame after the observer saw the box (a write
+      // inside the observer's own callback is the "loop" error WebKit reports).
+      await new Promise((r) => setTimeout(r, 150));
+      return { hidden, shown: ta.offsetHeight, content: ta.scrollHeight };
+    });
+    check(
+      heights.hidden !== "0px" && heights.shown >= heights.content - 2,
+      `section 5: an autosize textarea that was hidden stays clipped (${JSON.stringify(heights)})`,
+    );
+    await p.close();
+  }
+
+  if (group === groupOf("card-fields")) {
+    // A digit typed mid-number keeps the caret where it was typed.
+    const p = await open("card-fields");
+    const sel = 'input[name="card-number"]';
+    await p.$eval(sel, (el) => el.scrollIntoView({ block: "center", behavior: "instant" }));
+    await p.type(sel, "4242424242424242");
+    await p.$eval(sel, (el) => (el as HTMLInputElement).setSelectionRange(5, 5));
+    await p.keyboard.type("9");
+    const caret = await p.$eval(sel, (el) => {
+      const i = el as HTMLInputElement;
+      return { value: i.value, at: i.selectionStart };
+    });
+    check(
+      caret.at === 6 && caret.value.startsWith("4242 9"),
+      `section 5: a card number edited mid-way throws the caret to the end (${JSON.stringify(caret)})`,
+    );
+    await p.close();
+  }
+
+  if (group === groupOf("timepicker")) {
+    // Safari focuses no clicked button: a press on the picker's own toggle
+    // that leaves focus nowhere is not leaving the picker.
+    const p = await open("timepicker");
+    await p.$eval("#tp-basic", (el) => (el as HTMLElement).scrollIntoView({ block: "center", behavior: "instant" }));
+    await p.focus("#tp-basic");
+    await p.keyboard.down("Alt");
+    await p.keyboard.press("ArrowDown");
+    await p.keyboard.up("Alt");
+    await pause(200);
+    const stays = await p.$eval("#tp-basic", (hour) => {
+      const root = hour.closest("[data-timepicker]")!;
+      const toggle = root.querySelector("[data-timepicker-toggle]")!;
+      const was = root.classList.contains("timepicker--open");
+      toggle.dispatchEvent(new PointerEvent("pointerdown", { bubbles: true, pointerType: "mouse" }));
+      (document.activeElement as HTMLElement).blur();
+      return { was, now: root.classList.contains("timepicker--open") };
+    });
+    check(
+      stays.was && stays.now,
+      `section 5: a press on a time picker's toggle that leaves focus nowhere closes it (${JSON.stringify(stays)})`,
+    );
+    // An autosubmit form does not submit per keystroke of a typed time
+    // ("1" on the way to "14"), but once focus leaves the picker.
+    const { Form } = await import("../../components/form/form.ts");
+    const { TimePicker } = await import("../../components/timepicker/timepicker.ts");
+    const { Input } = await import("../../components/input/input.ts");
+    await p.evaluate(
+      (markup) => {
+        document.querySelector("main")!.insertAdjacentHTML("afterbegin", markup);
+        (globalThis as unknown as { s5Sent: number }).s5Sent = 0;
+        document.getElementById("s5-auto")!.addEventListener("submit", (e) => {
+          e.preventDefault();
+          (globalThis as unknown as { s5Sent: number }).s5Sent++;
+        });
+      },
+      render(Form({
+        id: "s5-auto",
+        autosubmit: true,
+        content: html`${TimePicker({ id: "s5-time", name: "at" })}${Input({ id: "s5-after", name: "after" })}`,
+      })),
+    );
+    await p.$eval("#s5-time", (el) => el.scrollIntoView({ block: "center", behavior: "instant" }));
+    await p.click("#s5-time");
+    await p.keyboard.type("1430");
+    await pause(100);
+    const typed = await p.evaluate(() => (globalThis as unknown as { s5Sent: number }).s5Sent);
+    await p.click("#s5-after");
+    await pause(100);
+    const left = await p.evaluate(() => ({
+      sent: (globalThis as unknown as { s5Sent: number }).s5Sent,
+      value: (document.querySelector("#s5-auto [data-timepicker-value]") as HTMLInputElement).value,
+    }));
+    check(
+      typed === 0 && left.sent === 1 && left.value === "14:30",
+      `section 5: a typed time autosubmits per keystroke, or not on leaving (${typed}, ${JSON.stringify(left)})`,
+    );
+    await p.close();
+  }
+
+  if (group === groupOf("reveal")) {
+    // Parallax measures the block without the offset it wrote last frame:
+    // repeated paints with no scroll in between keep the same offset.
+    const p = await open("reveal");
+    await p.$eval("#cat-parallax-medium", (el) => el.scrollIntoView({ block: "start", behavior: "instant" }));
+    await frames(p, 4);
+    const offsets: string[] = [];
+    for (let i = 0; i < 3; i++) {
+      await p.evaluate(() => dispatchEvent(new Event("scroll")));
+      await frames(p, 2);
+      offsets.push(await p.$eval("#cat-parallax-medium", (el) => (el as HTMLElement).style.transform));
+    }
+    check(
+      offsets[0] !== "" && offsets.every((o) => o === offsets[0]),
+      `section 5: a parallax block drifts with no scroll (${JSON.stringify(offsets)})`,
+    );
+    await p.close();
+  }
 }
 
 /**
@@ -10294,6 +10778,66 @@ async function formsBatch(group: string): Promise<void> {
       `repeater: the phone layout (${json(card)}, overflow ${await overflow(m)})`,
     );
     await m.close();
+
+    // uiInit: a row cloned in the browser sets up its date picker, time
+    // picker and slider like the rendered row (they used to stay inert).
+    const sp = await open("repeater");
+    const shifts = () =>
+      sp.evaluate(() =>
+        [...document.querySelectorAll("#cat-rp-shifts [data-repeater-row]")].map((row) => ({
+          day: (row.querySelector("input.datepicker__native") as HTMLInputElement | null)?.type ?? "missing",
+          dayInitial: row.querySelector("[data-datepicker-start]")?.hasAttribute("data-initial") ?? false,
+          time: (row.querySelector("[data-timepicker] input[name]") as HTMLInputElement | null)?.type ?? "missing",
+          slider: (row.querySelector("[data-slider]") as HTMLElement | null)?.style.getPropertyValue("--slider-pct") ??
+            "missing",
+        }))
+      );
+    const before = await shifts();
+    await sp.evaluate(() => (document.querySelector("#cat-rp-shifts [data-repeater-add]") as HTMLElement).click());
+    const after = await shifts();
+    const focus = await sp.evaluate(() => {
+      const a = document.activeElement as HTMLElement | null;
+      return a && a !== document.body && a.closest("#cat-rp-shifts [data-repeater-row]:last-of-type")
+        ? getComputedStyle(a).display !== "none" && (a as HTMLInputElement).type !== "hidden"
+        : false;
+    });
+    check(
+      after.length === 2 && after.every((r) => r.day === "hidden" && r.dayInitial && r.time === "hidden" && r.slider),
+      `repeater: a new row's pickers and slider set themselves up (before ${json(before)}, after ${json(after)})`,
+    );
+    check(focus, "repeater: focus lands on a visible field of the new row");
+    // A FormField label names, and focuses, the date picker's trigger (it
+    // points at the picker's root, which a label cannot reach by itself).
+    const labelled = await sp.evaluate(() =>
+      ["shifts-0-day", "shifts-1-day"].map((id) => {
+        const label = document.querySelector<HTMLLabelElement>(`label[for="${id}"]`)!;
+        const trigger = document.getElementById(`${id}-trigger`)!;
+        label.click();
+        return {
+          by: trigger.getAttribute("aria-labelledby"),
+          labelId: label.id,
+          focused: document.activeElement === trigger,
+        };
+      })
+    );
+    check(
+      labelled.every((l) =>
+        l.labelId && l.by === `${l.labelId} ${l.labelId.replace(/-label$/, "")}-trigger` && l.focused
+      ),
+      `label-control: a FormField label names and focuses a date picker's trigger (${json(labelled)})`,
+    );
+    // Markup any script inserts is set up too, not only a Repeater's rows.
+    const inserted = await sp.evaluate(async () => {
+      const box = document.createElement("div");
+      box.innerHTML = '<input type="checkbox" data-indeterminate id="uiinit-probe">';
+      document.body.append(box);
+      await new Promise((r) => setTimeout(r, 0));
+      const ok = (document.getElementById("uiinit-probe") as HTMLInputElement).indeterminate;
+      box.remove();
+      return ok;
+    });
+    check(inserted, "uiInit: a checkbox a script inserts gets its indeterminate state");
+    await sp.close();
   });
 
   /* ----------------------------------------------------------- FileInput */
@@ -13686,7 +14230,16 @@ await pool(entries.filter((entry) => wanted(entry.group)), async (entry, _i, wor
 
   await page.screenshot({ path: `${outDir}/${entry.name}-light.png` });
   await page.click("[data-theme-toggle]");
-  await pause(400);
+  // The end state, not a moment of the cross-fade: a lane tab that has not
+  // painted since the click starts the body's colour transition at the
+  // first style read, which then returns the light colour it starts from.
+  await page.waitForFunction(
+    () =>
+      document.documentElement.dataset.theme === "dark" &&
+      !document.documentElement.classList.contains("theme-changing"),
+    { timeout: 5000 },
+  ).catch(() => {});
+  await pause(100);
   const dark = await page.evaluate(() => ({
     theme: document.documentElement.dataset.theme,
     bg: getComputedStyle(document.body).backgroundColor,
@@ -13694,7 +14247,7 @@ await pool(entries.filter((entry) => wanted(entry.group)), async (entry, _i, wor
   }));
   check(
     dark.theme === "dark" && dark.bg !== onPage.bg,
-    `${file}: dark toggle did not change the canvas colour (${onPage.bg} → ${dark.bg})`,
+    `${file}: dark toggle did not change the canvas colour (theme ${dark.theme}; ${onPage.bg} → ${dark.bg})`,
   );
   check(dark.charts === onPage.chartEls, `${file}: ${onPage.chartEls - dark.charts} chart(s) lost on the theme switch`);
   await page.screenshot({ path: `${outDir}/${entry.name}-dark.png` });
@@ -14680,6 +15233,35 @@ for (const group of catalogueGroups) {
       toast.present && toast.visible && toast.text?.startsWith("Saved."),
       `feedback: Show toast shows a toast (${JSON.stringify(toast)})`,
     );
+    // The clock stops while the pointer is over the region and starts
+    // again (with at least 1.5 s) once it leaves.
+    await page.evaluate(() => {
+      const region = document.getElementById("toast-region")!;
+      region.querySelectorAll(".toast").forEach((t) => t.remove());
+      const t = document.createElement("div");
+      t.className = "toast";
+      t.id = "pause-probe";
+      t.setAttribute("data-toast-autodismiss", "400");
+      t.innerHTML = '<div class="toast__body">Paused while hovered</div>';
+      region.append(t);
+    });
+    await pause(50);
+    const box = await page.$eval("#pause-probe", (t) => {
+      const r = t.getBoundingClientRect();
+      return { x: r.left + r.width / 2, y: r.top + r.height / 2 };
+    });
+    await page.mouse.move(box.x, box.y);
+    await pause(900);
+    const held = await page.$("#pause-probe");
+    await page.mouse.move(5, 5);
+    await pause(600);
+    const justLeft = await page.$("#pause-probe");
+    await pause(1600);
+    const gone = !(await page.$("#pause-probe"));
+    check(
+      !!held && !!justLeft && gone,
+      `feedback: a toast pauses under the pointer (held ${!!held}, just after leaving ${!!justLeft}, later gone ${gone})`,
+    );
 
     await go(page, "modal");
     // A form in a modal: the select's tick follows a pick, and a floating
@@ -14945,6 +15527,7 @@ for (const group of catalogueGroups) {
   await labelsAndTemplates(group.id);
   await rtlFixes(group.id);
   await printLayer(group.id);
+  await sectionFiveFixes(group.id);
 }
 
 await browser.close();

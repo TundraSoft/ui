@@ -141,7 +141,7 @@
     const trigger = event.target.closest?.(".sidebar--collapsed .menu__link[data-toggle]");
     if (trigger) {
       const sidebar = trigger.closest(".sidebar");
-      const sublist = document.querySelector(trigger.getAttribute("data-toggle"));
+      const sublist = globalThis.uiFind(trigger.getAttribute("data-toggle"));
       if (!sublist || !sidebar) return;
       // Hover may already have opened the flyout, in which case toggle.js
       // has just hidden it again: a click on a rail parent always ends with
@@ -176,7 +176,11 @@
     document.querySelector(`[data-toggle="#${CSS.escape(open[0].id)}"]`)?.focus();
     event.preventDefault();
   });
-  addEventListener("scroll", closeFlyouts, { capture: true, passive: true });
+  // A flyout taller than the viewport scrolls itself: that scroll keeps it.
+  addEventListener("scroll", (event) => {
+    if (event.target instanceof Element && event.target.closest(`.${FLYOUT}`)) return;
+    closeFlyouts();
+  }, { capture: true, passive: true });
   addEventListener("resize", closeFlyouts, { passive: true });
 
   document.addEventListener("click", (event) => {
@@ -184,7 +188,7 @@
     if (!trigger) return;
     const selector = trigger.getAttribute("data-collapse");
     if (!selector || selector === "#") return;
-    const target = document.querySelector(selector);
+    const target = globalThis.uiFind(selector);
     if (!target) return;
 
     closeFlyouts();

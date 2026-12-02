@@ -172,6 +172,10 @@
     row.addEventListener("animationend", () => row.removeAttribute("data-repeater-new"), { once: true });
     box.append(row);
     renumber(root);
+    // Pickers, sliders and the rest set themselves up now, not when the task
+    // ends: a date field's native input turns hidden in setup, and focus
+    // must not land on it first.
+    globalThis.uiInit?.scan(row);
     (firstField(row) ?? button(row, "remove"))?.focus();
     changed(root, { type: "add", index, row });
   }
@@ -227,10 +231,5 @@
     else move(root, row, pressed.hasAttribute("data-repeater-up") ? -1 : 1);
   });
 
-  function initAll() {
-    document.querySelectorAll("[data-repeater]").forEach(bounds);
-  }
-  if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", initAll);
-  else initAll();
-  document.addEventListener("rapid:swapped", initAll);
+  globalThis.uiInit("[data-repeater]", bounds);
 })();

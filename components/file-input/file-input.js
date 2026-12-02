@@ -206,17 +206,14 @@
     }, 0);
   });
 
-  function initAll() {
-    document.querySelectorAll("[data-file-input]").forEach((root) => {
-      const input = inputOf(root);
-      if (!input) return;
-      validate(input);
-      paint(root);
-    });
-    // Previews whose field a swap took away.
+  globalThis.uiInit("[data-file-input]", (root) => {
+    const input = inputOf(root);
+    if (!input) return;
+    validate(input);
+    paint(root);
+  });
+  // Previews whose field a swap took away.
+  document.addEventListener("rapid:swapped", () => {
     for (const root of Array.from(urls.keys())) if (!root.isConnected) release(root);
-  }
-  if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", initAll);
-  else initAll();
-  document.addEventListener("rapid:swapped", initAll);
+  });
 })();

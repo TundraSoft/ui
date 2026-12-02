@@ -145,10 +145,6 @@
     });
   }
 
-  if (document.readyState === "loading") {
-    document.addEventListener("DOMContentLoaded", () => applyPreset(document));
-  } else {
-    applyPreset(document);
-  }
+  globalThis.uiInit.ready(() => applyPreset(document));
   document.addEventListener("rapid:swapped", (event) => applyPreset(event.target));
 })();

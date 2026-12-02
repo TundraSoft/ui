@@ -120,4 +120,4 @@ Classes defined by `components/live-status/live-status.css` — structural, toke
 
 Attributes it reads or writes: `data-label-lost`, `data-label-offline`, `data-label-restored`, `data-live-status`, `data-live-status-body`, `data-live-status-delay`, `data-live-status-linger`, `data-live-status-text`, `data-state`.
 
-Events: `live-status:change`, `rapid:live`, `rapid:swapped`.
+Events: `live-status:change`, `rapid:live`.

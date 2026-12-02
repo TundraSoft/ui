@@ -135,11 +135,13 @@ Plus one small unlayered block: the page-level `html` / `body` rules (font, line
 Anything you write _outside_ a layer wins over all of it regardless of specificity, which is how
 [themes](./UI-Theming.md) work with no `!important`.
 
-`ui.js` is the concatenation of one small IIFE per component that needs behaviour, plus the shared ones (`enhance` adds
-`html.js` for progressive enhancement, `toggle`, `dismiss`, `theme-toggle`, `collapse-sidebar`, `filter`, `view-switch`,
-`busy`, `motion`, `float`). Everything is delegated on `document` and keyed off `data-*` attributes or ARIA roles, so
-markup added later — by a rAPId swap or your own code — works without re-wiring. Scripts re-run their init on
-`rapid:swapped`.
+`ui.js` is the concatenation of one small IIFE per component that needs behaviour, plus the shared ones under
+`shared/js/` (`init` registers every script's setup, `enhance` adds `html.js` for progressive enhancement, `toggle`,
+`dismiss`, `theme-toggle`, `collapse-sidebar`, `filter`, `view-switch`, `busy`, and the helpers the components call:
+`motion`, `float`, `pointer`, `keys`, `layer`, `listbox`, `dialog`, `label-control`, `live`). Events are delegated on
+`document` and keyed off `data-*` attributes or ARIA roles, and per-element setup goes through `uiInit`, which watches
+the document: markup that arrives later — a rAPId swap, a Repeater row, a cloned `<template>`, your own code — is set up
+as it arrives, with no re-wiring.
 
 ### The grid and the utilities
 
@@ -184,6 +186,7 @@ then run it through PostCSS with `postcss-import`, `postcss-mixins` and `postcss
 /* my-ui.css — a custom build of @tundralibs/ui */
 @layer tokens, reset, base, layouts, components, utilities, print;
 
+@import "@tundralibs/ui/styles/mixins.css";
 @import "@tundralibs/ui/tokens/default.css" layer(tokens);
 @import "@tundralibs/ui/styles/reset.css" layer(reset);
 @import "@tundralibs/ui/styles/base.css" layer(base);
@@ -204,22 +207,29 @@ then run it through PostCSS with `postcss-import`, `postcss-mixins` and `postcss
 @import "@tundralibs/ui/styles/print.css" layer(print);
 ```
 
-Keep `tokens`, `reset`, `base` (all three files), `page.css` and `layouts/layout.css`; everything else is optional. Some
-components style their neighbours' hooks — `skeleton.css` paints the `[data-busy]` veil every swap wears, `form-field`
-holds the error slot `input`, `select` and the pickers report into, `combobox` is what `select` and `datepicker` render
-their lists with, `datepicker` is the trigger and panel `monthpicker` builds on — so take a component's dependencies
-with it (its stylesheet's class names say which). The `@supports` blocks around `color-mix()` and the `@layer` statement
-survive minification with esbuild; other minifiers may not keep either, so check the output for both.
+Keep `mixins.css` (first, and without a layer: it emits nothing, it defines the focus ring, control frame, panel surface
+and close button the stylesheets expand with `@mixin`), `tokens`, `reset`, `base` (all three files), `page.css` and
+`layouts/layout.css`; everything else is optional. Some components style their neighbours' hooks — `skeleton.css` paints
+the `[data-busy]` veil every swap wears, `form-field` holds the error slot `input`, `select` and the pickers report
+into, `combobox` is what `select` and `datepicker` render their lists with, `datepicker` is the trigger and panel
+`monthpicker` builds on — so take a component's dependencies with it (its stylesheet's class names say which). The
+`@supports` blocks around `color-mix()` and the `@layer` statement survive minification with esbuild; other minifiers
+may not keep either, so check the output for both.
 
-**JS.** Concatenate `shared/js/enhance.js`, `shared/js/motion.js`, `shared/js/float.js` and `shared/js/pointer.js` first
-(every script that shows or hides a panel calls `uiMotion` / `uiFloat`; Select, Dropdown and Tooltip ask `uiPointer`
-whether a click came from a finger; `live-feed`, `presence` and `load-more` also need `shared/js/live.js` for `uiLive`),
-then the shared behaviours you use (`toggle`, `dismiss`, `busy`, `theme-toggle`, …) and each chosen component's `.js`.
-Each file is an IIFE that reads nothing from another at load time, so order among components does not matter — the same
-rule `scripts/build-js.ts` relies on. Serve it `defer`.
+**JS.** Concatenate `shared/js/init.js` first — every component script registers its setup through `uiInit` and looks
+markup selectors up with `uiFind` — then the helpers the components call: `motion` (`uiMotion`, every script that hides
+something), `float` (`uiFloat`, positioned panels), `pointer` (`uiPointer`, "did a finger do this"), `keys` (`uiKeys`:
+Combobox, Menubar), `layer` (`uiLayer`, outside click and Escape for Dropdown, Popover, the date, time and colour
+pickers and the context menu), `listbox` (`uiListbox`: Combobox, Select, TagInput, the command palette, the time
+picker), `dialog` (`uiDialog`: Modal, Sheet, Lightbox), `label-control` (a field label naming a DatePicker or
+MonthPicker) and `live` (`uiLive`: `live-feed`, `presence`, `load-more`). The simplest correct build takes all of
+`shared/js/` with `init.js` first (about 8 KB gzipped once minified). Then add each chosen component's `.js`, after
+every helper: some components take a helper when they load (Lightbox and Sheet `uiDialog`, Combobox `uiListbox`), so a
+component placed before its helper fails to start. Among the components order does not matter, and setup runs in the
+order the scripts registered — the rules `scripts/build-js.ts` follows. Serve it `defer`.
 
 **rAPId apps** need no custom build to drop unused _templates_: those are tree-shaken by the import graph. A custom
-build only trims the shipped CSS and JS, so do it when the ~35 KB gzipped of styles and ~40 KB of scripts the full
+build only trims the shipped CSS and JS, so do it when the ~52 KB gzipped of styles and ~90 KB of scripts the full
 bundle costs matters for the page.
 
 ---

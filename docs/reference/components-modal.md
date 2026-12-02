@@ -216,5 +216,3 @@ Classes defined by `components/modal/modal.css` — structural, token-driven; ov
 `components/modal/modal.js` ships in `ui.js` (delegated on `document`, re-initialised after a rAPId swap).
 
 Attributes it reads or writes: `data-confirm`, `data-confirm-default`, `data-confirm-dialog`, `data-confirm-label`, `data-confirm-ok`, `data-confirm-text`, `data-confirm-title`, `data-confirm-title-default`, `data-confirm-tone`, `data-label-confirm`, `data-modal-autoopen`, `data-modal-autoopened`, `data-modal-close`, `data-modal-open`, `data-modal-reset-on-close`, `data-validate`.
-
-Events: `rapid:swapped`.

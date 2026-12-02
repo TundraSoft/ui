@@ -185,5 +185,3 @@ Classes defined by `components/sheet/sheet.css` — structural, token-driven; ov
 `components/sheet/sheet.js` ships in `ui.js` (delegated on `document`, re-initialised after a rAPId swap).
 
 Attributes it reads or writes: `data-sheet`, `data-sheet-autoopen`, `data-sheet-autoopened`, `data-sheet-close`, `data-sheet-open`.
-
-Events: `rapid:swapped`.

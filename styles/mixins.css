@@ -1,0 +1,53 @@
+/*
+ * Shared declaration groups, expanded by postcss-mixins at build time
+ * (`@mixin name args;` inside a rule). They emit nothing on their own, so
+ * this file carries no layer; it is imported first so every stylesheet
+ * after it can use them. A custom build that imports component
+ * stylesheets one by one imports this file before them.
+ *
+ * Each group is something that must look the same everywhere: change it
+ * here and every component follows.
+ */
+
+/* The keyboard focus ring. An outline, never a box-shadow: outlines
+   survive forced colours. `$offset` is how far outside the box it sits
+   (negative to draw it inside, for a control in a clipped container). */
+@define-mixin focus-ring $offset {
+  outline: var(--ring-width) solid var(--ring-color);
+  outline-offset: $offset;
+}
+
+/* The frame of a form control: an input, a select's field, a picker's
+   trigger, an OTP cell. */
+@define-mixin control-frame {
+  border: var(--border-width) solid var(--color-border-control);
+  border-radius: var(--radius-md);
+  background: var(--color-surface);
+}
+
+/* The ground of a floating panel (a dropdown, popover, picker, context
+   menu): the hairline top highlight lifts it off a dark page the way it
+   lifts a card. */
+@define-mixin float-surface {
+  border: var(--border-width) solid var(--color-border);
+  border-radius: var(--radius-md);
+  background: var(--color-surface);
+  box-shadow: var(--shadow-inset-top), var(--shadow-lg);
+}
+
+/* An icon-only close button: a 24px target (WCAG 2.5.8) around a smaller
+   glyph, the negative margin keeping the visual footprint compact. */
+@define-mixin close-button {
+  flex: 0 0 auto;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 24px;
+  min-height: 24px;
+  margin: -4px;
+  padding: 0;
+  border: none;
+  border-radius: var(--radius-sm);
+  background: none;
+  cursor: pointer;
+}

@@ -47,8 +47,7 @@
 }
 
 .menubar__button:focus-visible {
-  outline: var(--ring-width) solid var(--ring-color);
-  outline-offset: -2px;
+  @mixin focus-ring -2px;
 }
 
 .menubar__button--disabled {
@@ -71,10 +70,7 @@
   max-height: var(--dropdown-max-height);
   overflow-y: auto;
   padding: var(--space-2);
-  border: var(--border-width) solid var(--color-border);
-  border-radius: var(--radius-md);
-  background: var(--color-surface);
-  box-shadow: var(--shadow-inset-top), var(--shadow-lg);
+  @mixin float-surface;
   transform-origin: top left;
   animation: ui-float-in var(--duration-enter) var(--ease-out);
 }

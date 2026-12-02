@@ -56,8 +56,6 @@
     set(root, stored(root) ?? num(root, "data-split-initial", 50), false);
   }
 
-  const initAll = () => document.querySelectorAll(ROOT).forEach(init);
-
   const isVertical = (root) => root.classList.contains("split-pane--vertical");
 
   document.addEventListener("pointerdown", (event) => {
@@ -123,7 +121,5 @@
     set(root, next, true);
   });
 
-  document.addEventListener("rapid:swapped", initAll);
-  if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", initAll);
-  else initAll();
+  globalThis.uiInit(ROOT, init);
 })();

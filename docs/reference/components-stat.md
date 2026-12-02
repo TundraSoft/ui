@@ -170,5 +170,3 @@ Classes defined by `components/stat/stat.css` — structural, token-driven; over
 `components/stat/stat.js` ships in `ui.js` (delegated on `document`, re-initialised after a rAPId swap).
 
 Attributes it reads or writes: `data-tip`.
-
-Events: `rapid:swapped`.

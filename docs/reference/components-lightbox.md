@@ -132,7 +132,7 @@ html`
 
 Classes defined by `components/lightbox/lightbox.css` — structural, token-driven; override from an unlayered stylesheet (see [Theming](../UI-Theming.md)):
 
-`.lightbox`, `.lightbox-link`, `.lightbox__caption`, `.lightbox__chrome`, `.lightbox__close`, `.lightbox__counter`, `.lightbox__figure`, `.lightbox__image`, `.lightbox__nav`, `.lightbox__nav--next`, `.lightbox__nav--prev`
+`.lightbox`, `.lightbox--zoomed`, `.lightbox-link`, `.lightbox__caption`, `.lightbox__chrome`, `.lightbox__close`, `.lightbox__counter`, `.lightbox__figure`, `.lightbox__image`, `.lightbox__nav`, `.lightbox__nav--next`, `.lightbox__nav--prev`
 
 ## Behaviour
 

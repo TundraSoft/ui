@@ -22,7 +22,7 @@
     const trigger = event.target.closest?.("[data-toggle]");
     if (!trigger) return;
     const selector = trigger.getAttribute("data-toggle");
-    const target = selector && selector !== "#" && document.querySelector(selector);
+    const target = selector !== "#" && globalThis.uiFind(selector);
     if (!target) return;
 
     const wasExpanded = trigger.getAttribute("aria-expanded") === "true";
@@ -78,11 +78,11 @@
     const dismisser = event.target.closest?.("[data-toggle-close]");
     if (!dismisser) return;
     const selector = dismisser.getAttribute("data-toggle-close");
-    const target = selector ? document.querySelector(selector) : dismisser.closest("[data-toggle-panel]");
+    const target = selector ? globalThis.uiFind(selector) : dismisser.closest("[data-toggle-panel]");
     if (!target) return;
     const opener = target.contains(dismisser)
       ? [...document.querySelectorAll('[data-toggle][aria-expanded="true"]')].find((t) =>
-        document.querySelector(t.getAttribute("data-toggle") || "#") === target
+        globalThis.uiFind(t.getAttribute("data-toggle")) === target
       )
       : null;
     close(target);
@@ -94,7 +94,7 @@
   document.addEventListener("keydown", (event) => {
     if (event.key !== "Escape" || event.defaultPrevented) return;
     document.querySelectorAll("[data-toggle-class][aria-expanded='true']").forEach((trigger) => {
-      const target = document.querySelector(trigger.getAttribute("data-toggle") ?? "");
+      const target = globalThis.uiFind(trigger.getAttribute("data-toggle"));
       if (!target) return;
       close(target);
       trigger.focus();
@@ -106,7 +106,7 @@
     let hideIt = false;
     document.querySelectorAll(`[data-toggle][aria-expanded="true"]`).forEach((trigger) => {
       const sel = trigger.getAttribute("data-toggle");
-      if (sel && document.querySelector(sel) === target) {
+      if (globalThis.uiFind(sel) === target) {
         trigger.setAttribute("aria-expanded", "false");
         if (!classOnly(trigger)) hideIt = true;
       }
