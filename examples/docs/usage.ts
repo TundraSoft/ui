@@ -42,7 +42,7 @@ import { Otp } from "../../components/otp/otp.ts";
 import { PageHeader } from "../../components/page-header/page-header.ts";
 import { Pagination } from "../../components/pagination/pagination.ts";
 import { Popover, PopoverTrigger } from "../../components/popover/popover.ts";
-import { Progress, Spinner } from "../../components/progress/progress.ts";
+import { Meter, Progress, ProgressRing, Spinner } from "../../components/progress/progress.ts";
 import { Segmented } from "../../components/segmented/segmented.ts";
 import { Select } from "../../components/select/select.ts";
 import { Sidebar, SidebarToggle } from "../../components/sidebar/sidebar.ts";
@@ -1321,7 +1321,49 @@ const ownUsage: Record<string, UsageExample[]> = {
   "components/progress": [
     {
       title: "Storage used",
-      render: () => Progress({ value: 7.2, max: 10, attrs: { "aria-label": "Storage used, 7.2 of 10 GB" } }),
+      render: () => Progress({ value: 7.2, max: 10, ariaLabel: "Storage used, 7.2 of 10 GB" }),
+    },
+    {
+      title: "An import with its label and percentage",
+      note:
+        "A `label` or `showValue` wraps the bar in a `.progress-field`; `tone` colours the fill. The text is rendered here: re-render it (a swap) as the work moves on.",
+      render: () =>
+        Progress({ id: "import", value: 640, max: 1000, label: "Importing rows", showValue: true, tone: "accent" }),
+    },
+    {
+      title: "Work of unknown length",
+      note: "No `value`: the fill travels the track, and keeps moving slowly under reduced motion.",
+      render: () => Progress({ indeterminate: true, label: "Connecting to the registry" }),
+    },
+    {
+      title: "A ring with the value in its centre",
+      note: "`format` writes the centre text and the ring's `aria-valuetext`.",
+      render: () =>
+        ProgressRing({
+          value: 3,
+          max: 5,
+          size: "lg",
+          tone: "success",
+          showValue: true,
+          format: (value, max) => `${value}/${max}`,
+          label: "Setup steps",
+        }),
+    },
+    {
+      title: "Disk used, as a measurement",
+      note:
+        "A `Meter` is a reading within a range, not the progress of a task. With `optimum: 0` low is good: past `high` the fill turns to the danger colour. Colour is for the eye only, so `format` says it in words.",
+      render: () =>
+        Meter({
+          value: 91,
+          max: 100,
+          low: 60,
+          high: 85,
+          optimum: 0,
+          label: "Disk",
+          showValue: true,
+          format: (value, _min, max) => `${value} of ${max} GB, nearly full`,
+        }),
     },
     { title: "Something is loading", render: () => Spinner({ label: "Loading invoices" }) },
   ],
@@ -1499,6 +1541,26 @@ const ownUsage: Record<string, UsageExample[]> = {
           label: "Position size",
           id: "size",
           control: Slider({ id: "size", name: "size", showValue: true, min: 0, max: 500, step: 50, value: 150 }),
+        }),
+    },
+    {
+      title: "A price range",
+      note:
+        "`range: true` renders two native range inputs over one track. They post as `price` and `price_end`, stop `minGap` apart, and `labels` names each thumb.",
+      render: () =>
+        Slider({
+          id: "price",
+          name: "price",
+          label: "Price",
+          range: true,
+          min: 0,
+          max: 500,
+          step: 10,
+          value: 120,
+          valueEnd: 380,
+          minGap: 20,
+          unit: "USD",
+          labels: { from: "Lowest price", to: "Highest price" },
         }),
     },
   ],

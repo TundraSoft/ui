@@ -256,6 +256,19 @@ Slider({
 });
 Slider({ id: "tier", name: "tier", label: "Size", min: 0, max: 3, value: 1, scale: ["S", "M", "L", "XL"] });
 FormField({ label: "Position size", id: "size", control: Slider({ id: "size", name: "size", showValue: true }) });
+Slider({
+  id: "price",
+  name: "price", // posts price and price_end
+  label: "Price",
+  range: true,
+  max: 500,
+  step: 10,
+  value: 120,
+  valueEnd: 380,
+  minGap: 20,
+  unit: "USD",
+  labels: { from: "Lowest price", to: "Highest price" },
+});
 ```
 
 `Segmented` is a real radiogroup (it submits; a thumb glides to the checked option). It is as wide as its options and
@@ -265,6 +278,17 @@ data-action data-target method="get">`.
 `Slider` keeps a live `<output>` and paints its track from a custom property set by the script; its own `label` turns
 the output on, and inside a `FormField` (whose label already names it) `showValue: true` shows the value without a
 second label.
+
+`Slider({ range: true })` is two native range inputs over one track, so the keyboard, touch and the form post are the
+browser's own: `name` and `<name>_end` (the `DatePicker` range convention), ids `<id>` and `<id>-end`, values `value`
+and `valueEnd`. The script paints the span between them, shows both in the output (`labels.range`, default
+`"{from} – {to}"`) and keeps them `minGap` apart (0 lets them meet; they never cross, and a listener of yours never sees
+them crossed). `labels.from` / `labels.to` name the thumbs; `ariaLabel` names the pair when the slider has no `label`. A
+press on the track moves the nearer thumb, and when the two sit on one spot the direction of the drag picks which one
+leaves. `format` writes the first paint and each thumb's `aria-valuetext`; once a thumb moves the script writes the
+number with its `unit`, or the `scale` label, because a function cannot reach the page. Without the script the page
+shows two labelled native ranges and no painted track. Every change a person makes fires `slider:change` on the root
+(`detail: { value, valueEnd }`; a single slider sends `{ value }`).
 
 `Switch({ labels: { on, off } })` renders both words and CSS shows the one matching the checkbox, so the word is right
 at every moment without a script or a re-render. Alone, the word is the switch's label; beside a `label` it is a quiet
@@ -577,12 +601,37 @@ Empty({ variant: "inline", tone: "error", icon: "warning", title: "Couldn't load
 Skeleton({ variant: "title", width: "half" });
 SkeletonTable({ rows: 3 });
 SkeletonCard();
-Progress({ value: 60 });
+Progress({ value: 60, ariaLabel: "Import" });
+Progress({ value: 640, max: 1000, label: "Importing rows", showValue: true, tone: "accent", size: "lg" });
+Progress({ value: 7.2, max: 10, label: "Storage", showValue: true, format: (v, max) => `${v} of ${max} GB` });
+Progress({ indeterminate: true, label: "Connecting" }); // no value: the fill travels
+ProgressRing({ value: 62, size: "lg", tone: "success", showValue: true, label: "Storage" });
+ProgressRing({ indeterminate: true, size: "sm", ariaLabel: "Syncing" });
+Meter({ value: 91, low: 60, high: 85, optimum: 0, label: "Disk", showValue: true });
 Spinner({ label: "Loading rows" });
 ```
 
 Skeletons pair with `data-load` regions: render them as the placeholder, the lazy GET swaps the real content in. Widths
 are a step scale, never inline.
+
+`Progress` is a native `<progress>`. On its own it is the bare element (`ariaLabel` names it); a `label` or `showValue`
+wraps it in a `.progress-field` with the text above, or beside it with `inline: true`. `tone` is the status colour of
+the fill (`neutral`, `success`, `warning`, `danger`, `info`, `accent`; none is the primary colour), `size` its
+thickness, `striped` adds stripes, and `format` writes both the visible value and `aria-valuetext`. Without a `value`
+(or with `indeterminate`) a piece of the fill travels the track, and keeps travelling, slowly, under reduced motion.
+`ProgressRing` is the same reading as a circle: an SVG arc whose length is an attribute (`stroke-dasharray` against
+`pathLength="100"`, so no inline style), `role="progressbar"`, `showValue` in the centre, `label` beside it, `thickness`
+in hundredths of the diameter.
+
+`Meter` is a native `<meter>`: a measurement within a range (disk used, a score), not the progress of a task. `low`,
+`high` and `optimum` split the range and the browser colours the fill from the part the value is in: success in the good
+part, warning next to it, danger beyond (`optimum: 0` makes low readings the good ones).
+
+None of the three has a script. The value text is rendered on the server: re-render the component (a swap) as the work
+moves on, or have the script that moves the bar write the text as well. Chromium, WebKit and Firefox each draw
+`<progress>` and `<meter>` from pseudo-elements of their own; every one of them is styled, from the same tokens
+(`--progress-color`, `--progress-track`, `--progress-height`). Under forced colours every fill is the system highlight
+colour, so a tone or a meter's good/bad colour never carries meaning alone: say it in the label or in `format`.
 
 ### [DescriptionList](./reference/components-description-list.md), [Calendar](./reference/components-calendar.md)
 

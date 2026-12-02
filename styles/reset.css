@@ -127,4 +127,12 @@ dialog::backdrop {
     animation-duration: 1.5s !important;
     animation-iteration-count: infinite !important;
   }
+
+  /* The same for work of unknown length: an indeterminate Progress bar
+     or ProgressRing keeps moving, at the slow pace its stylesheet names. */
+  .progress:indeterminate,
+  .progress-ring--indeterminate .progress-ring__svg {
+    animation-duration: var(--progress-reduced-pace, 3s) !important;
+    animation-iteration-count: infinite !important;
+  }
 }

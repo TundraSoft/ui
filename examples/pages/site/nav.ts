@@ -76,7 +76,11 @@ export const COMPONENTS: Record<string, ComponentInfo> = {
     icon: "columns",
     blurb: "A radio group drawn as one control, with a thumb that slides to the checked option.",
   },
-  slider: { label: "Slider", icon: "minus", blurb: "A native range with a painted track, ticks and a live value." },
+  slider: {
+    label: "Slider",
+    icon: "minus",
+    blurb: "A native range with a painted track, ticks and a live value — one thumb, or two for a range.",
+  },
   rating: {
     label: "Rating",
     icon: "star",
@@ -151,7 +155,7 @@ export const COMPONENTS: Record<string, ComponentInfo> = {
   progress: {
     label: "Progress & spinner",
     icon: "refresh",
-    blurb: "Determinate bars and spinners for work in flight.",
+    blurb: "Bars and rings for work in flight, known or unknown in length, a meter for measurements, and a spinner.",
   },
   // Charts
   chart: {
