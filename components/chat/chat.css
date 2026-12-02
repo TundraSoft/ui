@@ -1,0 +1,474 @@
+/*
+ * Chat: a frame (.chat) around a message list, a typing line and a
+ * composer. Every piece also stands alone (a ChatMessage is a fragment a
+ * route returns), so the knobs are read where they are used, with their
+ * defaults there; set any of them on the frame or an ancestor:
+ *
+ *   --chat-height            the frame's tallest (the list scrolls inside)
+ *   --chat-list-max-height   a list used without the frame
+ *   --chat-bubble-max        the widest a bubble's column gets
+ *   --chat-avatar-size       the avatar slot (an Avatar size "sm")
+ *   --chat-input-max-height  how tall the field grows before it scrolls
+ *
+ * Layout is logical throughout: `dir="rtl"` mirrors sides, tails and the
+ * avatar's edge with no rule of its own.
+ */
+.chat {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  max-height: var(--chat-height, min(calc(var(--space-16) * 6), 80vh));
+  border: var(--border-width) solid var(--color-border);
+  border-radius: var(--radius-lg);
+  background: var(--color-surface);
+  color: var(--color-text);
+  box-shadow: var(--shadow-inset-top);
+}
+
+.chat--fill {
+  height: 100%;
+  max-height: none;
+}
+
+.chat__header {
+  display: flex;
+  flex: 0 0 auto;
+  align-items: center;
+  gap: var(--space-3);
+  min-width: 0;
+  padding: var(--space-3) var(--space-4);
+  border-block-end: var(--border-width) solid var(--color-border);
+}
+
+/* ------------------------------------------------------------- list */
+.chat__viewport {
+  position: relative;
+  display: flex;
+  flex: 1 1 auto;
+  flex-direction: column;
+  min-width: 0;
+  min-height: 0;
+}
+
+.chat__list {
+  display: flex;
+  flex: 1 1 auto;
+  flex-direction: column;
+  gap: var(--space-1);
+  min-height: 0;
+  max-height: var(--chat-list-max-height, none);
+  padding: var(--space-4);
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+
+.chat__list > * {
+  flex: 0 0 auto;
+}
+
+.chat__list:focus-visible {
+  outline: var(--ring-width) solid var(--ring-color);
+  outline-offset: calc(-1 * var(--ring-width));
+}
+
+/* A send through rAPId marks its target busy (shared/js/busy.js). A veil
+   over the whole conversation for one message is the wrong signal, and
+   the log has to stay scrollable and selectable while it is in flight. */
+.chat__list[data-busy] {
+  pointer-events: auto;
+}
+
+.chat__list[data-busy]::before,
+.chat__list[data-busy]::after {
+  content: none;
+}
+
+/* "New messages": over the foot of the list, never in its flow. Later in
+   the DOM than the list, so it paints above it with no z-index. */
+.chat__jump {
+  position: absolute;
+  inset-block-end: var(--space-3);
+  inset-inline: 0;
+  width: max-content;
+  max-width: calc(100% - 2 * var(--space-4));
+  margin-inline: auto;
+  border-radius: var(--radius-full);
+  box-shadow: var(--shadow-md);
+  animation: ui-rise-in var(--duration-enter) var(--ease-out);
+}
+
+.chat__jump.is-closing {
+  animation: ui-sink-out var(--duration-exit) var(--ease-in) forwards;
+}
+
+/* --------------------------------------------------------- messages */
+.chat__message {
+  --chat-bubble-ground: var(--color-surface-sunken);
+  --chat-bubble-ink: var(--color-text);
+  display: flex;
+  align-items: flex-start;
+  gap: var(--space-2);
+  min-width: 0;
+  margin-block-start: var(--space-3);
+}
+
+.chat__message:first-child,
+.chat__message--continued {
+  margin-block-start: 0;
+}
+
+/* The reader's own: the accent ground, from the end edge. */
+.chat__message--out {
+  --chat-bubble-ground: var(--color-accent, var(--color-primary));
+  --chat-bubble-ink: var(--color-accent-contrast, var(--color-primary-contrast));
+  flex-direction: row-reverse;
+}
+
+.chat__avatar {
+  display: inline-flex;
+  flex: 0 0 auto;
+  width: var(--chat-avatar-size, var(--space-6));
+}
+
+.chat__body {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: var(--space-1);
+  min-width: 0;
+  max-width: min(85%, var(--chat-bubble-max, calc(var(--layout-focus-width) * 0.8)));
+}
+
+.chat__message--out > .chat__body {
+  align-items: flex-end;
+}
+
+.chat__author {
+  margin: 0;
+  font-size: var(--font-size-xs);
+  font-weight: var(--font-weight-medium);
+  color: var(--color-text-muted);
+}
+
+/* The transparent border is the bubble's edge when forced colours take
+   the grounds away. Long words and URLs break anywhere rather than push
+   the bubble past its column. */
+.chat__bubble {
+  min-width: 0;
+  max-width: 100%;
+  padding: var(--space-2) var(--space-3);
+  border: var(--border-width) solid transparent;
+  border-radius: var(--radius-lg);
+  border-end-start-radius: var(--radius-sm);
+  background: var(--chat-bubble-ground);
+  color: var(--chat-bubble-ink);
+  font-size: var(--font-size-base);
+  line-height: var(--line-height-base);
+  overflow-wrap: anywhere;
+}
+
+.chat__message--continued > .chat__body > .chat__bubble {
+  border-start-start-radius: var(--radius-sm);
+}
+
+.chat__message--out > .chat__body > .chat__bubble {
+  /* What sits in the bubble reads the ink: a link in the accent would
+     vanish on the accent ground. */
+  --color-text: var(--chat-bubble-ink);
+  --color-text-muted: var(--chat-bubble-ink);
+  --color-accent: var(--chat-bubble-ink);
+  --color-accent-strong: var(--chat-bubble-ink);
+  border-end-start-radius: var(--radius-lg);
+  border-end-end-radius: var(--radius-sm);
+}
+
+.chat__message--out.chat__message--continued > .chat__body > .chat__bubble {
+  border-start-start-radius: var(--radius-lg);
+  border-start-end-radius: var(--radius-sm);
+}
+
+/* Plain text keeps the line breaks it was typed with. */
+.chat__text {
+  margin: 0;
+  white-space: pre-wrap;
+}
+
+.chat__attachments {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+  margin-block-start: var(--space-2);
+}
+
+.chat__attachments:first-child {
+  margin-block-start: 0;
+}
+
+.chat__attachments img,
+.chat__attachments video {
+  max-width: 100%;
+  height: auto;
+  border-radius: var(--radius-md);
+}
+
+.chat__meta {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0 var(--space-2);
+  margin: 0;
+  font-size: var(--font-size-2xs);
+  color: var(--color-text-subtle);
+  font-variant-numeric: tabular-nums;
+}
+
+/* A status is an icon and its word; the colours only add to them. */
+.chat__status {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1);
+}
+
+.chat__status--read {
+  color: var(--color-accent, var(--color-primary));
+}
+
+.chat__status--failed {
+  color: var(--color-danger);
+  font-weight: var(--font-weight-medium);
+}
+
+.chat__retry {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+}
+
+/* A day separator: its label between two hairlines. */
+.chat__day {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  margin-block: var(--space-4) var(--space-1);
+  font-size: var(--font-size-2xs);
+  font-weight: var(--font-weight-medium);
+  letter-spacing: var(--letter-spacing-caps);
+  text-transform: uppercase;
+  color: var(--color-text-subtle);
+}
+
+.chat__day:first-child {
+  margin-block-start: 0;
+}
+
+.chat__day::before,
+.chat__day::after {
+  content: "";
+  flex: 1 1 0;
+  border-block-start: var(--border-width) solid var(--color-border-subtle);
+}
+
+/* A system note: centred, quiet. */
+.chat__note {
+  align-self: center;
+  max-width: 100%;
+  margin: var(--space-3) 0 0;
+  padding: var(--space-1) var(--space-3);
+  border: var(--border-width) solid transparent;
+  border-radius: var(--radius-full);
+  background: var(--color-surface-sunken);
+  font-size: var(--font-size-xs);
+  color: var(--color-text-muted);
+  text-align: center;
+  overflow-wrap: anywhere;
+}
+
+/* ----------------------------------------------------------- typing */
+.chat__activity {
+  flex: 0 0 auto;
+  padding-inline: var(--space-4);
+}
+
+.chat__typing {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  margin-block-start: var(--space-3);
+}
+
+.chat__activity > .chat__typing {
+  margin-block: 0 var(--space-2);
+}
+
+.chat__typing-bubble {
+  display: inline-flex;
+  align-items: center;
+  min-height: var(--control-height-sm);
+  padding: var(--space-2) var(--space-3);
+  border: var(--border-width) solid transparent;
+  border-radius: var(--radius-lg);
+  border-end-start-radius: var(--radius-sm);
+  background: var(--color-surface-sunken);
+  font-size: var(--font-size-sm);
+  color: var(--color-text-muted);
+}
+
+.chat__typing-dots {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1);
+}
+
+.chat__typing-dots > span {
+  width: calc(var(--space-1) * 1.5);
+  height: calc(var(--space-1) * 1.5);
+  border-radius: var(--radius-full);
+  background: currentColor;
+  opacity: 0.35;
+  animation: chat-typing calc(var(--duration-slow) * 4) var(--ease-in-out) infinite;
+}
+
+.chat__typing-dots > span:nth-child(2) {
+  animation-delay: calc(var(--duration-slow) * 0.5);
+}
+
+.chat__typing-dots > span:nth-child(3) {
+  animation-delay: var(--duration-slow);
+}
+
+@keyframes chat-typing {
+  0%,
+  60%,
+  100% {
+    opacity: 0.35;
+    transform: none;
+  }
+
+  30% {
+    opacity: 1;
+    transform: translateY(calc(var(--space-1) * -0.75));
+  }
+}
+
+/* The words: for a screen reader while the dots move… */
+.chat__typing-label {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  margin: -1px;
+  overflow: hidden;
+  clip: rect(0, 0, 0, 0);
+  white-space: nowrap;
+}
+
+/* …and for everyone, still, when motion is reduced. */
+@media (prefers-reduced-motion: reduce) {
+  .chat__typing-dots {
+    display: none;
+  }
+
+  .chat__typing-label {
+    position: static;
+    width: auto;
+    height: auto;
+    margin: 0;
+    overflow: visible;
+    clip: auto;
+    white-space: normal;
+  }
+}
+
+/* --------------------------------------------------------- composer */
+.chat__composer {
+  display: flex;
+  flex: 0 0 auto;
+  flex-direction: column;
+  gap: var(--space-1);
+  min-width: 0;
+}
+
+.chat > .chat__composer {
+  padding: var(--space-3) var(--space-4);
+  border-block-start: var(--border-width) solid var(--color-border);
+}
+
+.chat__field {
+  display: flex;
+  align-items: flex-end;
+  gap: var(--space-2);
+  min-width: 0;
+}
+
+.chat__actions {
+  display: flex;
+  flex: 0 0 auto;
+  align-items: center;
+  gap: var(--space-1);
+  min-height: var(--control-height-md);
+}
+
+/* The field grows with its text: `field-sizing: content` where the
+   browser has it, and chat.js sets --chat-input-height (CSSOM) where it
+   does not. One line is exactly a control's height, so it lines up with
+   the send button; past the cap it scrolls. */
+.chat__input {
+  flex: 1 1 auto;
+  min-width: 0;
+  height: var(--chat-input-height, auto);
+  min-height: var(--control-height-md);
+  max-height: var(--chat-input-max-height, calc(var(--space-16) * 2));
+  padding-block: calc(
+    (var(--control-height-md) - 2 * var(--border-width) - var(--font-size-base) * var(--line-height-base)) / 2
+  );
+  line-height: var(--line-height-base);
+  resize: none;
+  overflow-y: auto;
+  field-sizing: content;
+}
+
+.chat__send {
+  flex: 0 0 auto;
+}
+
+/* On a phone the send button is its icon; the word stays its name. */
+@media screen and (max-width: 575.98px) {
+  .chat__send {
+    width: var(--control-height-md);
+    padding-inline: 0;
+  }
+
+  .chat__send-label {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    margin: -1px;
+    overflow: hidden;
+    clip: rect(0, 0, 0, 0);
+    white-space: nowrap;
+  }
+}
+
+.chat__hint {
+  margin: 0;
+  font-size: var(--font-size-2xs);
+  color: var(--color-text-subtle);
+}
+
+.chat__error {
+  margin: 0;
+  font-size: var(--font-size-sm);
+  font-weight: var(--font-weight-medium);
+  color: var(--color-danger);
+}
+
+/* Without their grounds an incoming and an outgoing bubble still differ:
+   the reader's own is edged in the highlight colour. */
+@media (forced-colors: active) {
+  .chat__message--out > .chat__body > .chat__bubble {
+    border-color: Highlight;
+  }
+
+  .chat__typing-dots > span {
+    background: CanvasText;
+  }
+}

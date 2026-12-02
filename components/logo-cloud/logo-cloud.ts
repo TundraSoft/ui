@@ -1,0 +1,136 @@
+import { type Html, html } from "@tundralibs/rapid/ui";
+import { type Attrs, classAttrs, mergeAttrs, renderAttrs } from "../../shared/attrs.ts";
+import { cx } from "../../shared/classnames.ts";
+
+/** Logos per row from 992px up (two below 576, three between). */
+export type LogoCloudColumns = "3" | "4" | "5" | "6";
+/** As supplied, or one quiet grey until a logo is hovered or focused. */
+export type LogoCloudTone = "default" | "muted";
+/** Where the title sits (and a short last row of the grid). */
+export type LogoCloudAlign = "start" | "center";
+
+export type LogoCloudLogo = {
+  /** Whose logo it is — the image's `alt`, and its link's name. */
+  alt: string;
+  /** The image file. Use one with a transparent ground. */
+  src?: string;
+  /**
+   * Inline SVG in place of `src`: already-rendered markup with a
+   * `viewBox`. Draw it in `currentColor` and it follows the text colour
+   * in both palettes. A marquee renders it three times, so it must declare no ids.
+   */
+  svg?: Html;
+  /** The artwork's own width, in px: with `height` it reserves the logo's box before it loads. */
+  width: number;
+  /** The artwork's own height, in px. */
+  height: number;
+  /** Makes the logo a link — a customer story, the customer's site. */
+  href?: string;
+};
+
+export type LogoCloudProps = {
+  /** With a `title`, the title's id is `<id>-title` and the list is labelled by it. */
+  id?: string;
+  /** The line over the logos — "Trusted by 4,000 teams". */
+  title?: string | Html;
+  /** The list's accessible name when there is no `title` (or no `id` to tie it to one). */
+  ariaLabel?: string;
+  logos: LogoCloudLogo[];
+  /** The grid's columns from 992px up. Not used by a marquee. @default "5" */
+  columns?: LogoCloudColumns;
+  /**
+   * One row that scrolls sideways without end, in CSS alone. The list is
+   * rendered with a copy either side of it (each hidden from assistive
+   * technology, its images without `alt`, its links out of the tab
+   * order); the edges fade; it holds still while the pointer is over it
+   * or focus is inside it, and the browser brings a focused logo into
+   * view. Under reduced motion it is a static wrapped row.
+   */
+  marquee?: boolean;
+  /**
+   * `muted` paints every logo one mid grey (`--logo-cloud-muted-filter`),
+   * legible on the light and the dark ground alike, until it is hovered
+   * or focused. @default "default"
+   */
+  tone?: LogoCloudTone;
+  /** @default "center" */
+  align?: LogoCloudAlign;
+  /** `eager` for a cloud in the first screen. @default "lazy" */
+  loading?: "lazy" | "eager";
+  attrs?: Attrs;
+};
+
+/**
+ * "Trusted by" logos: a titled set of images or inline SVGs as a
+ * responsive grid, or one endlessly scrolling row (`marquee`). Every logo
+ * is an image with its `alt` — optionally a link — at one height
+ * (`--logo-cloud-height`), whatever the artwork's proportions. There is no
+ * script: the marquee, its pause and its reduced-motion fallback are CSS.
+ */
+export function LogoCloud(props: LogoCloudProps): Html {
+  const titleId = props.title && props.id ? `${props.id}-title` : undefined;
+  const loading = props.loading ?? "lazy";
+
+  const logo = (l: LogoCloudLogo, copy: boolean) => {
+    // The copy is aria-hidden as a whole; its images carry no alt and its
+    // links leave the tab order, so nothing in it is reachable twice.
+    const picture = l.svg
+      ? html`
+        <span class="logo-cloud__image logo-cloud__image--svg" ${renderAttrs(
+          copy ? {} : { role: "img", "aria-label": l.alt },
+        )}>${l.svg}</span>
+      `
+      : html`
+        <img class="logo-cloud__image" src="${l.src ?? ""}" alt="${copy ? "" : l.alt}" width="${String(
+          l.width,
+        )}" height="${String(l.height)}"
+          loading="${loading}" decoding="async">
+      `;
+    return html`<li class="logo-cloud__item">${
+      l.href
+        ? html`
+          <a class="logo-cloud__link" href="${l.href}" ${renderAttrs({
+            tabindex: copy ? "-1" : undefined,
+          })}>${picture}</a>
+        `
+        : picture
+    }</li>`;
+  };
+
+  const list = (copy: boolean) =>
+    html`<ul${
+      classAttrs(
+        cx("logo-cloud__list", copy && "logo-cloud__list--copy"),
+        copy ? { "aria-hidden": "true" } : {
+          "aria-labelledby": titleId,
+          "aria-label": titleId
+            ? undefined
+            : props.ariaLabel ?? (typeof props.title === "string" ? props.title : undefined),
+        },
+      )
+    }>${props.logos.map((l) => logo(l, copy))}</ul>`;
+
+  const cls = cx(
+    "logo-cloud",
+    props.marquee ? "logo-cloud--marquee" : `logo-cloud--${props.columns ?? "5"}`,
+    props.tone === "muted" && "logo-cloud--muted",
+    props.align === "start" && "logo-cloud--start",
+  );
+  // A marquee slides by one list's width and starts over. The real list
+  // sits between two copies: it is then never left of the viewport's
+  // scroll origin, so the browser can scroll any focused logo into view,
+  // and wherever that leaves the viewport a copy fills what follows.
+  const body = props.marquee
+    ? html`
+      <div class="logo-cloud__viewport">
+        <div class="logo-cloud__track">${list(true)}${list(false)}${list(true)}</div>
+      </div>
+    `
+    : list(false);
+  return html`
+    <div${classAttrs(cls, mergeAttrs(props.attrs, { id: props.id }))}>${props.title &&
+      html`
+        <p class="logo-cloud__title" ${renderAttrs({ id: titleId })}>${props.title}</p>
+      `}${body}</div>
+  `;
+}

@@ -106,3 +106,9 @@
 @import "../components/fab/fab.css" layer(components);
 @import "../components/code/code.css" layer(components);
 @import "../components/diff/diff.css" layer(components);
+
+/* Section, CompareTable, LogoCloud, Chat */
+@import "../components/section/section.css" layer(components);
+@import "../components/compare-table/compare-table.css" layer(components);
+@import "../components/logo-cloud/logo-cloud.css" layer(components);
+@import "../components/chat/chat.css" layer(components);
