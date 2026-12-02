@@ -257,18 +257,21 @@ Components print a little text of their own: a "Close" button, "No matches.", "3
 
 ```ts
 import { DataTable } from "@tundralibs/ui/data-table";
+import { Pagination } from "@tundralibs/ui/pagination";
 import { withLabels } from "@tundralibs/ui/shared/labels";
 
 // At one call site:
 DataTable({ id: "invoices", labels: { clearSelection: "Auswahl aufheben" } /* … */ });
 
 // Once per language: the same component with different defaults.
-export const DataTableDe = withLabels(DataTable, { clearSelection: "Auswahl aufheben", empty: "Keine Einträge." });
+export const PaginationDe = withLabels(Pagination, { next: "Weiter", previous: "Zurück" });
 ```
 
 `withLabels` returns a plain function with the component's own props; a label passed at a call site still wins. Keep one
 wrapped set per language. Nothing is global, so two requests in different languages never meet. Counts and names are
-placeholders in braces (`{n}`, `{name}`); a plural is two keys (`one`, `other`).
+placeholders in braces (`{n}`, `{name}`); a plural is two keys (`countOne`, `countOther`). A component with a type
+parameter (`DataTable<T>`) loses it when wrapped, so pass `labels` at its call sites or wrap it in a function of your
+own.
 
 Older one-off props (`closeLabel`, `searchLabel`, `emptyText`, …) still work and win over `labels`; they are marked
 deprecated in the reference.
