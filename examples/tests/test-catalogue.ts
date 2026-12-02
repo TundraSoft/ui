@@ -6481,6 +6481,1031 @@ async function pickerAsks(group: string): Promise<void> {
 }
 
 /**
+ * DataTable's opt-in features (2026-12-02): expandable detail rows, the
+ * Columns menu and the filter row — each alone, together with selection,
+ * the bulk bar and row actions, at 375px, and with scripting off.
+ */
+async function tableFeatures(group: string): Promise<void> {
+  if (group !== "data") return;
+  type Options = { width?: number; js?: boolean; before?: () => void; reduced?: boolean };
+  type Probe = { submits: { form: string; fields: [string, string][] }[]; events: { type: string; detail: unknown }[] };
+  // Each tab gets a context of its own: the Columns menu keeps its choice
+  // in localStorage, and file:// pages otherwise share one.
+  const open = async (o: Options = {}) => {
+    const p = await isolatedPage(browser);
+    await p.emulateMediaFeatures([
+      { name: "prefers-color-scheme", value: "light" },
+      { name: "prefers-reduced-motion", value: o.reduced ? "reduce" : "no-preference" },
+    ]);
+    await p.setViewport({ width: o.width ?? 1280, height: 900 });
+    if (o.js === false) await p.setJavaScriptEnabled(false);
+    else {
+      p.on("pageerror", (e) => fail(`data-table (features): pageerror: ${e}`));
+      p.on("console", (m) => m.type() === "error" && !isNetworkNoise(m) && fail(`data-table (features): ${m.text()}`));
+    }
+    // What the page did: submits (never sent — the pages are static) and
+    // the component's own events.
+    await p.evaluateOnNewDocument(() => {
+      const probe: Probe = { submits: [], events: [] };
+      (window as unknown as { probe: Probe }).probe = probe;
+      // window, bubbling: after every script on document had its say.
+      addEventListener("submit", (event) => {
+        const form = event.target as HTMLFormElement;
+        if (event.defaultPrevented) return;
+        event.preventDefault();
+        const fields = [...new FormData(form, (event as SubmitEvent).submitter)].map(([k, v]) => [k, String(v)]);
+        probe.submits.push({ form: form.id, fields: fields as [string, string][] });
+        // busy.js veiled the region the swap would replace; no reply is coming.
+        document.querySelectorAll("[data-busy]").forEach((el) => {
+          el.removeAttribute("data-busy");
+          el.removeAttribute("aria-busy");
+        });
+      });
+      // The page as the server sent it, before any script's init ran.
+      document.addEventListener("readystatechange", () => {
+        if (document.readyState === "interactive") {
+          (window as unknown as { original: string }).original = document.documentElement.outerHTML;
+        }
+      });
+      for (const type of ["data-table:expand", "data-table:columns"]) {
+        addEventListener(type, (event) => probe.events.push({ type, detail: (event as CustomEvent).detail }));
+      }
+    });
+    if (o.before) await p.evaluateOnNewDocument(o.before);
+    await p.goto(`file://${root}/${fileOf("data-table")}`, { waitUntil: "networkidle0", timeout: 30000 });
+    return p;
+  };
+  const probeOf = (p: Page) => p.evaluate(() => (window as unknown as { probe: Probe }).probe);
+  const centre = (p: Page, selector: string) =>
+    p.$eval(selector, (el) => el.scrollIntoView({ block: "center", behavior: "instant" }));
+  const domClick = (p: Page, selector: string) => p.$eval(selector, (el) => (el as HTMLElement).click());
+  /** What a table shows: its visible rows, which details are open, and how its cells line up. */
+  const shape = (p: Page, id: string) =>
+    p.$eval(`#${id}`, (table) => {
+      const shown = (el: Element | null) => !!el && el.getClientRects().length > 0;
+      const grid = table.querySelector<HTMLTableElement>(".data-table__table")!;
+      const head = [...grid.tHead!.rows[0].cells];
+      const rows = [...grid.tBodies[0].rows];
+      return {
+        rows: rows.filter((r) => r.matches(".data-table__row") && shown(r)).map((r) => r.getAttribute("data-row-key")),
+        details: rows.filter((r) => r.matches(".data-table__detail") && shown(r)).map((r) =>
+          r.getAttribute("data-detail-for")
+        ),
+        columns: head.filter(shown).map((th) => th.getAttribute("data-col") ?? th.className),
+        // Every cell that spans the table spans exactly the columns that show.
+        spans: rows.filter((r) => r.cells.length === 1 && shown(r)).map((r) => r.cells[0].colSpan),
+        width: head.filter(shown).length,
+        // A body row's visible cells start where the header's do.
+        aligned: rows.filter((r) => r.matches(".data-table__row") && shown(r)).every((r) => {
+          const cells = [...r.cells].filter(shown);
+          const heads = head.filter(shown);
+          return cells.length === heads.length &&
+            cells.every((c, i) =>
+              Math.abs(c.getBoundingClientRect().left - heads[i].getBoundingClientRect().left) < 1.5
+            );
+        }),
+        overflow: document.documentElement.scrollWidth - innerWidth,
+        empty: shown(table.querySelector("[data-filter-empty]")),
+      };
+    });
+  const toggleOf = (id: string, key: string) => `#${id} [data-row-key="${key}"] [data-row-expand]`;
+
+  /* ------------------------------------------------------- detail rows */
+  {
+    const p = await open();
+    await centre(p, "#cat-dt-detail");
+    const first = await p.$eval("#cat-dt-detail", (table) => {
+      const toggle = (key: string) => table.querySelector<HTMLElement>(`[data-row-key="${key}"] [data-row-expand]`);
+      const a1 = toggle("a1")!;
+      const controlled = document.getElementById(a1.getAttribute("aria-controls")!) as HTMLTableRowElement | null;
+      return {
+        name: a1.getAttribute("aria-label"),
+        expanded: [toggle("a1"), toggle("a2")].map((t) => t!.getAttribute("aria-expanded")).join(),
+        controls: controlled?.matches("tr.data-table__detail[data-detail-for=a1]") ?? false,
+        size: Math.min(a1.getBoundingClientRect().width, a1.getBoundingClientRect().height),
+        noDetail: !toggle("a3") && !!table.querySelector('[data-row-key="a3"] > td.data-table__expand') &&
+          !table.querySelector('[data-detail-for="a3"]'),
+        // The detail is not a row of data: no row class, no key, no checkbox.
+        plain: !controlled?.matches(".data-table__row, [data-row-key]") && controlled?.cells.length === 1,
+      };
+    });
+    check(
+      first.name === "Details for Northwind" && first.expanded === "false,true" && first.controls && first.size >= 24 &&
+        first.noDetail && first.plain,
+      `data: the detail toggle (${JSON.stringify(first)})`,
+    );
+    const state = await shape(p, "cat-dt-detail");
+    check(
+      state.details.join() === "a2" && state.spans.every((s) => s === state.width),
+      `data: only the row rendered open shows its detail, spanning the table (${JSON.stringify(state)})`,
+    );
+
+    // Open: the detail shows, animated; the chevron turns; the event fires.
+    await p.click(toggleOf("cat-dt-detail", "a1"));
+    const opening = await p.$eval("#cat-dt-detail-detail-a1 .data-table__detail-wrap", (wrap) => ({
+      animation: getComputedStyle(wrap).animationName,
+      clip: getComputedStyle(wrap.firstElementChild!).overflowY,
+    }));
+    await pause(400);
+    const opened = await p.$eval("#cat-dt-detail", (table) => {
+      const toggle = table.querySelector<HTMLElement>('[data-row-key="a1"] [data-row-expand]')!;
+      const detail = document.getElementById("cat-dt-detail-detail-a1")!;
+      const wrap = detail.querySelector(".data-table__detail-wrap")!;
+      return {
+        expanded: toggle.getAttribute("aria-expanded"),
+        turn: getComputedStyle(toggle.querySelector("svg")!).rotate,
+        height: detail.getBoundingClientRect().height,
+        text: detail.textContent!.includes("Northwind"),
+        settled: getComputedStyle(wrap).animationName,
+        clip: getComputedStyle(wrap.firstElementChild!).overflowY,
+        under: Math.abs(
+          detail.getBoundingClientRect().top - toggle.closest("tr")!.getBoundingClientRect().bottom,
+        ),
+      };
+    });
+    check(
+      opening.animation === "data-table-detail-in" && opening.clip === "hidden",
+      `data: a detail does not animate open (${JSON.stringify(opening)})`,
+    );
+    check(
+      opened.expanded === "true" && opened.turn === "90deg" && opened.height > 40 && opened.text &&
+        opened.settled === "none" && opened.clip === "visible" && opened.under < 1,
+      `data: a detail does not open under its row (${JSON.stringify(opened)})`,
+    );
+    const seen = await probeOf(p);
+    check(
+      JSON.stringify(seen.events) ===
+        JSON.stringify([{ type: "data-table:expand", detail: { key: "a1", expanded: true } }]),
+      `data: data-table:expand on open (${JSON.stringify(seen.events)})`,
+    );
+
+    // Close with focus inside the detail: it goes to the toggle, never to <body>.
+    await p.focus("#cat-dt-detail-detail-a1 a");
+    await domClick(p, toggleOf("cat-dt-detail", "a1"));
+    const closing = await p.$eval(
+      "#cat-dt-detail-detail-a1 .data-table__detail-wrap",
+      (wrap) => getComputedStyle(wrap).animationName,
+    );
+    await pause(400);
+    const closed = await p.evaluate(() => ({
+      shown: document.getElementById("cat-dt-detail-detail-a1")!.getClientRects().length,
+      focus: document.activeElement?.matches('[data-row-key="a1"] [data-row-expand]') ?? false,
+      expanded: document.activeElement?.getAttribute("aria-expanded"),
+    }));
+    check(
+      closing === "data-table-detail-out" && closed.shown === 0 && closed.focus && closed.expanded === "false",
+      `data: closing a detail (${JSON.stringify({ closing, closed })})`,
+    );
+
+    // The keyboard: the toggle is a button.
+    await p.keyboard.press("Enter");
+    await pause(400);
+    const byEnter = (await shape(p, "cat-dt-detail")).details.join();
+    await p.keyboard.press("Space");
+    await pause(400);
+    const bySpace = (await shape(p, "cat-dt-detail")).details.join();
+    check(
+      byEnter === "a1,a2" && bySpace === "a2",
+      `data: Enter / Space on the detail toggle (${byEnter} | ${bySpace})`,
+    );
+    await closeIsolated(p);
+
+    // Reduced motion: no animation, and nothing waits for one.
+    const calm = await open({ reduced: true });
+    await centre(calm, "#cat-dt-detail");
+    await calm.click(toggleOf("cat-dt-detail", "a1"));
+    const still = await calm.$eval(
+      "#cat-dt-detail-detail-a1 .data-table__detail-wrap",
+      (wrap) => getComputedStyle(wrap).animationName,
+    );
+    await domClick(calm, toggleOf("cat-dt-detail", "a1"));
+    const gone = await calm.$eval("#cat-dt-detail-detail-a1", (el) => el.getClientRects().length);
+    check(still === "none" && gone === 0, `data: detail rows under reduced motion (${still}, ${gone})`);
+    await closeIsolated(calm);
+  }
+
+  /* --------------- details with selection, the bulk bar and row actions */
+  {
+    const p = await open();
+    await centre(p, "#cat-dt-detail-all");
+    const ground = (selector: string) => p.$eval(selector, (el) => getComputedStyle(el).backgroundColor);
+    const plainCell = (key: string) => `#cat-dt-detail-all [data-row-key="${key}"] > td:nth-child(4)`;
+    const detailCell = (key: string) => `#cat-dt-detail-all-detail-${key} > td`;
+    await p.click(toggleOf("cat-dt-detail-all", "a1"));
+    await pause(400);
+    const before = {
+      selectedRow: await ground(plainCell("a2")),
+      selectedDetail: await ground(detailCell("a2")),
+      otherDetail: await ground(detailCell("a1")),
+    };
+    check(
+      before.selectedDetail === before.selectedRow && before.otherDetail !== before.selectedRow,
+      `data: a selected row's detail does not take the selected ground (${JSON.stringify(before)})`,
+    );
+    await p.click('#cat-dt-detail-all [data-select-row][value="a1"]');
+    // Off the row: a hovered row paints its own ground.
+    await p.mouse.move(2, 2);
+    await pause(150);
+    const ticked = await p.$eval("#cat-dt-detail-all", (table) => ({
+      count: table.querySelector("[data-bulk-count]")!.textContent,
+      bar: table.querySelector("[data-bulk-bar]")!.getClientRects().length > 0,
+      boxes: table.querySelectorAll("[data-select-row]").length,
+      inDetails: table.querySelectorAll(".data-table__detail [data-select-row]").length,
+    }));
+    check(
+      ticked.count === "2 rows selected" && ticked.bar && ticked.boxes === 4 && ticked.inDetails === 0 &&
+        (await ground(detailCell("a1"))) === (await ground(plainCell("a1"))),
+      `data: selecting a row with an open detail (${JSON.stringify(ticked)})`,
+    );
+    await p.click("#cat-dt-detail-all [data-select-all]");
+    await pause(150);
+    const all = await p.$eval(
+      "#cat-dt-detail-all",
+      (table) => [...table.querySelectorAll<HTMLInputElement>("[data-select-row]")].filter((b) => b.checked).length,
+    );
+    check(all === 4, `data: select-all with detail rows ticked ${all} of 4 rows`);
+
+    // The bulk form posts the selection and nothing a detail or a row action holds.
+    await domClick(p, '#cat-dt-detail-all [data-bulk-bar] button[type="submit"]');
+    const bulk = (await probeOf(p)).submits.at(-1);
+    check(
+      bulk?.form === "cat-dt-detail-all-bulk" &&
+        bulk.fields.map(([k, v]) => `${k}=${v}`).sort().join("&") ===
+          "op=archive&selected=a1&selected=a2&selected=a3&selected=a4",
+      `data: the bulk form with detail rows posts ${JSON.stringify(bulk)}`,
+    );
+    await domClick(p, "#cat-dt-detail-all [data-bulk-clear]");
+
+    // A row's action strip is the row's height, not row + detail, and
+    // starts after the sticky cells (selection, toggle, pinned name).
+    await domClick(p, '[data-row-actions="#cat-dt-detail-all-row-a1-strip"]');
+    await pause(400);
+    const strip = await p.evaluate(() => {
+      const el = document.getElementById("cat-dt-detail-all-row-a1-strip")!;
+      const row = el.closest("tr")!;
+      const stuck = Math.max(
+        ...[...row.querySelectorAll("td.data-table__select, td.data-table__expand, td.data-table__cell--pinned")]
+          .map((td) => td.getBoundingClientRect().right),
+      );
+      const r = el.getBoundingClientRect();
+      return {
+        shown: !el.hidden,
+        height: Math.abs(r.height - row.cells[0].getBoundingClientRect().height),
+        clear: r.left - stuck,
+        detail: document.getElementById("cat-dt-detail-all-detail-a1")!.getClientRects().length > 0,
+      };
+    });
+    check(
+      strip.shown && strip.height < 1.5 && strip.clear > -1 && strip.detail,
+      `data: a row action strip beside an open detail (${JSON.stringify(strip)})`,
+    );
+    await p.keyboard.press("Escape");
+    await pause(400);
+
+    // Names for the view transition: one per row and one per detail, none twice.
+    const names = await p.$$eval(
+      "#cat-dt-detail-all tbody tr",
+      (rows) => rows.map((r) => (r as HTMLElement).style.viewTransitionName).filter(Boolean),
+    );
+    check(
+      names.length === 8 && new Set(names).size === 8,
+      `data: view-transition names of rows and details must all differ (${names})`,
+    );
+
+    // A sort swap re-renders the table (here: the server's markup again,
+    // rows reversed). What was open stays open, what was ticked stays ticked.
+    await p.click('#cat-dt-detail-all [data-select-row][value="a3"]');
+    await p.evaluate(() => {
+      const w = window as unknown as { original: string };
+      const table = document.getElementById("cat-dt-detail-all")!;
+      const next = new DOMParser().parseFromString(w.original, "text/html").getElementById("cat-dt-detail-all")!;
+      const body = next.querySelector("tbody")!;
+      const pairs = [...body.querySelectorAll("tr.data-table__row")].map((row) => [row, row.nextElementSibling!]);
+      body.replaceChildren(...pairs.reverse().flat());
+      table.replaceWith(next);
+      next.dispatchEvent(new CustomEvent("rapid:swapped", { bubbles: true, detail: { method: "GET" } }));
+    });
+    await pause(300);
+    const swapped = await p.$eval("#cat-dt-detail-all", (table) => ({
+      order: [...table.querySelectorAll("tr[data-row-key]")].map((r) => r.getAttribute("data-row-key")).join(),
+      open: [...table.querySelectorAll(".data-table__detail")].filter((r) => r.getClientRects().length).map((r) =>
+        r.getAttribute("data-detail-for")
+      ).sort().join(),
+      expanded: [...table.querySelectorAll('[data-row-expand][aria-expanded="true"]')].length,
+      checked: [...table.querySelectorAll<HTMLInputElement>("[data-select-row]")].filter((b) => b.checked).map((b) =>
+        b.value
+      ).join(),
+      names: new Set(
+        [...table.querySelectorAll<HTMLElement>("tbody tr")].map((r) => r.style.viewTransitionName).filter(Boolean),
+      ).size,
+    }));
+    check(
+      // The server's own tick (a2) stays; the remembered one (a3) is put back.
+      swapped.order === "a4,a2,a3,a1" && swapped.open === "a1,a2" && swapped.expanded === 2 &&
+        swapped.checked === "a2,a3" && swapped.names === 8,
+      `data: open details and names after a sort swap (${JSON.stringify(swapped)})`,
+    );
+    check(
+      (await p.evaluate(() => document.querySelectorAll("form form").length)) === 0,
+      "data: a form sits inside another form on the data-table page",
+    );
+    await closeIsolated(p);
+  }
+
+  /* -------------------------------- a wide table: sticky cells + detail */
+  {
+    const p = await open();
+    await centre(p, "#cat-dt-detail-wide");
+    await p.$eval("#cat-dt-detail-wide .data-table__scroll", (box) => {
+      box.scrollLeft = 320;
+    });
+    await pause(200);
+    const wide = await p.$eval("#cat-dt-detail-wide", (table) => {
+      const box = table.querySelector(".data-table__scroll")!;
+      const row = table.querySelector('[data-row-key="a1"]')!;
+      const edge = (selector: string) => row.querySelector(selector)!.getBoundingClientRect();
+      const wrap = table.querySelector("#cat-dt-detail-wide-detail-a1 .data-table__detail-wrap")!
+        .getBoundingClientRect();
+      const view = box.getBoundingClientRect();
+      return {
+        scrolled: box.scrollLeft,
+        select: Math.abs(edge("td.data-table__select").left - view.left),
+        toggle: Math.abs(edge("td.data-table__expand").left - edge("td.data-table__select").right),
+        pinned: Math.abs(edge("td.data-table__cell--pinned").left - edge("td.data-table__expand").right),
+        end: Math.abs(edge("td:last-child").right - view.right),
+        detailStart: Math.abs(wrap.left - view.left),
+        detailFits: wrap.width <= box.clientWidth + 1,
+        cell: table.querySelector<HTMLTableCellElement>("#cat-dt-detail-wide-detail-a1 > td")!.getBoundingClientRect()
+          .width > box.clientWidth + 100,
+      };
+    });
+    check(
+      wide.scrolled > 0 && wide.select < 2 && wide.toggle < 2 && wide.pinned < 2 && wide.end < 2,
+      `data: the selection, toggle, pinned and pinEnd cells do not stay put (${JSON.stringify(wide)})`,
+    );
+    check(
+      wide.cell && wide.detailStart < 2 && wide.detailFits,
+      `data: a wide table's detail scrolls out of view (${JSON.stringify(wide)})`,
+    );
+
+    // Right to left: the same cells stick to the right edge, the detail
+    // with them, and the chevron is mirrored (shut it points left, open down).
+    await centre(p, "#cat-dt-detail-rtl");
+    await p.$eval("#cat-dt-detail-rtl .data-table__scroll", (box) => {
+      box.scrollLeft = -260;
+    });
+    await pause(200);
+    const rtl = await p.$eval("#cat-dt-detail-rtl", (table) => {
+      const box = table.querySelector(".data-table__scroll")!;
+      const view = box.getBoundingClientRect();
+      const row = table.querySelector('[data-row-key="a2"]')!;
+      const edge = (selector: string) => row.querySelector(selector)!.getBoundingClientRect();
+      const chevron = (key: string) =>
+        getComputedStyle(table.querySelector(`[data-row-key="${key}"] [data-row-expand] svg`)!);
+      const wrap = table.querySelector("#cat-dt-detail-rtl-detail-a1 .data-table__detail-wrap")!
+        .getBoundingClientRect();
+      return {
+        scrolled: box.scrollLeft,
+        select: Math.abs(edge("td.data-table__select").right - view.right),
+        toggle: Math.abs(edge("td.data-table__expand").right - edge("td.data-table__select").left),
+        pinned: Math.abs(edge("td.data-table__cell--pinned").right - edge("td.data-table__expand").left),
+        shut: `${chevron("a2").scale} ${chevron("a2").rotate}`,
+        open: `${chevron("a1").scale} ${chevron("a1").rotate}`,
+        detail: Math.abs(wrap.right - view.right) < 2 && wrap.width <= box.clientWidth + 1,
+      };
+    });
+    check(
+      rtl.scrolled < 0 && rtl.select < 2 && rtl.toggle < 2 && rtl.pinned < 2 && rtl.shut === "-1 1 none" &&
+        rtl.open === "-1 1 -90deg" && rtl.detail,
+      `data: detail rows in a right-to-left table (${JSON.stringify(rtl)})`,
+    );
+    await closeIsolated(p);
+  }
+
+  /* ------------------------------------------------------ lazy details */
+  {
+    // No runtime on this page: the first open shows the link.
+    const p = await open();
+    await centre(p, "#cat-dt-lazy");
+    await p.click(toggleOf("cat-dt-lazy", "a1"));
+    await pause(400);
+    const inert = await p.$eval("#cat-dt-lazy-detail-a1", (detail) => {
+      const link = detail.querySelector<HTMLAnchorElement>(".data-table__detail-link")!;
+      return {
+        link: link.getClientRects().length > 0 && link.getAttribute("href"),
+        text: link.textContent,
+        skeleton: detail.querySelector(".data-table__detail-skeleton")!.getClientRects().length,
+        slot: detail.querySelector("[data-detail-load]")!.getAttribute("data-action"),
+      };
+    });
+    check(
+      inert.link === "?account=a1" && inert.text === "Open the account's details" && inert.skeleton === 0 &&
+        inert.slot === "?account=a1",
+      `data: a lazy detail without the runtime shows no link (${JSON.stringify(inert)})`,
+    );
+    await closeIsolated(p);
+
+    // With a runtime: fetched once, on first open, as an outer swap of the
+    // placeholder; a request that fails leaves the link. The placeholder is
+    // never marked `data-load` by the script: the runtime loads every
+    // [data-load] a swap brings in, and would fetch it a second time.
+    const q = await open({
+      before: () => {
+        const calls: { url: string; swap: unknown; marked: boolean; slot: boolean }[] = [];
+        const w = window as unknown as { rapid: unknown; calls: typeof calls };
+        w.calls = calls;
+        w.rapid = {
+          swap: (url: string, target: Element, opts: { swap?: string }) => {
+            calls.push({
+              url,
+              swap: opts?.swap,
+              marked: target.hasAttribute("data-load"),
+              slot: target.matches("[data-detail-load]"),
+            });
+            if (url.endsWith("a2")) {
+              target.dispatchEvent(
+                new CustomEvent("rapid:error", { bubbles: true, detail: { status: 500, body: "" } }),
+              );
+              return Promise.resolve(false);
+            }
+            const loaded = document.createElement("p");
+            loaded.setAttribute("data-loaded", url);
+            loaded.textContent = "Loaded";
+            target.replaceWith(loaded);
+            return Promise.resolve(true);
+          },
+        };
+      },
+    });
+    await centre(q, "#cat-dt-lazy");
+    const skeleton = await q.$eval("#cat-dt-lazy-detail-a1", (d) => !!d.querySelector(".skeleton"));
+    await q.click(toggleOf("cat-dt-lazy", "a1"));
+    await pause(400);
+    await q.click(toggleOf("cat-dt-lazy", "a1"));
+    await pause(400);
+    await q.click(toggleOf("cat-dt-lazy", "a1"));
+    await pause(400);
+    await q.click(toggleOf("cat-dt-lazy", "a2"));
+    await pause(400);
+    const lazy = await q.evaluate(() => ({
+      calls: (window as unknown as { calls: unknown[] }).calls,
+      loaded: document.querySelector("#cat-dt-lazy-detail-a1 [data-loaded]")?.getClientRects().length ?? 0,
+      failed: document.querySelector<HTMLElement>("#cat-dt-lazy-detail-a2 .data-table__detail-link")!.getClientRects()
+        .length,
+    }));
+    check(
+      skeleton && JSON.stringify(lazy.calls) === JSON.stringify([
+            { url: "?account=a1", swap: "outer", marked: false, slot: true },
+            { url: "?account=a2", swap: "outer", marked: false, slot: true },
+          ]) &&
+        lazy.loaded > 0 && lazy.failed > 0,
+      `data: a lazy detail through the runtime (${JSON.stringify(lazy)})`,
+    );
+    await closeIsolated(q);
+  }
+
+  /* --------------------------------------------------------- columns */
+  {
+    const p = await open();
+    await centre(p, "#cat-dt-cols");
+    const sheets = await p.evaluate(() => document.querySelectorAll("style").length);
+    const menu = () =>
+      p.$$eval(
+        "#cat-dt-cols [data-col-toggle]",
+        (boxes) =>
+          boxes.map((b) => `${b.getAttribute("data-col-toggle")}:${(b as HTMLInputElement).checked ? 1 : 0}`).join(),
+      );
+    let state = await shape(p, "cat-dt-cols");
+    check(
+      (await menu()) === "plan:1,owner:0,seats:1" &&
+        state.columns.join() === "data-table__select,data-table__expand,name,status,plan,seats" && state.aligned &&
+        state.spans.length === 2 && state.spans.every((s) => s === 6),
+      `data: columns as the server rendered them (${await menu()} ${JSON.stringify(state)})`,
+    );
+
+    // Tick Owner: its cells show in every row, and whatever spans the table grows.
+    await p.click("#cat-dt-cols-columns [data-toggle]");
+    await pause(300);
+    await p.click('#cat-dt-cols [data-col-toggle="owner"]');
+    const panelOpen = await p.$eval("#cat-dt-cols-columns-panel", (el) => el.getClientRects().length > 0);
+    await p.click(toggleOf("cat-dt-cols", "a1"));
+    await pause(400);
+    state = await shape(p, "cat-dt-cols");
+    check(
+      state.columns.join() === "data-table__select,data-table__expand,name,status,plan,owner,seats" && state.aligned &&
+        state.spans.length === 3 && state.spans.every((s) => s === 7) && state.overflow <= 0,
+      `data: showing a column (${JSON.stringify(state)})`,
+    );
+    check(panelOpen, "data: the Columns menu shuts when a box is ticked");
+
+    // Untick Plan: gone from the header, the body and the stored choice.
+    await p.click("#cat-dt-cols-columns [data-toggle]");
+    await pause(300);
+    await p.click('#cat-dt-cols [data-col-toggle="plan"]');
+    state = await shape(p, "cat-dt-cols");
+    const stored = await p.evaluate(() => localStorage.getItem("ui-data-table-columns:cat-dt-cols"));
+    let seen = await probeOf(p);
+    check(
+      state.columns.join() === "data-table__select,data-table__expand,name,status,owner,seats" && state.aligned &&
+        state.spans.every((s) => s === 6) && stored === '{"plan":false,"owner":true,"seats":true}',
+      `data: hiding a column (${JSON.stringify(state)} ${stored})`,
+    );
+    check(
+      JSON.stringify(seen.events.filter((e) => e.type === "data-table:columns").at(-1)?.detail) ===
+        '{"hidden":["plan"],"visible":["owner","seats"]}',
+      `data: data-table:columns (${JSON.stringify(seen.events)})`,
+    );
+    // Hidden with the attribute on each cell: no stylesheet is generated (CSP).
+    const how = await p.$eval("#cat-dt-cols", (table) => ({
+      attribute: [...table.querySelectorAll('[data-col="plan"]')].every((c) => (c as HTMLElement).hidden),
+      cells: table.querySelectorAll('[data-col="plan"]').length,
+      sheets: document.querySelectorAll("style").length,
+      inline: table.querySelectorAll("[data-col][style]").length,
+    }));
+    check(
+      how.attribute && how.cells === 5 && how.sheets === sheets && how.inline === 0,
+      `data: how a column is hidden (${JSON.stringify(how)})`,
+    );
+
+    // The search box and the selection work on what is left.
+    await p.type("#cat-dt-cols [data-table-search]", "lab");
+    state = await shape(p, "cat-dt-cols");
+    check(state.rows.join() === "a4", `data: search with a column hidden (${JSON.stringify(state.rows)})`);
+    await p.$eval("#cat-dt-cols [data-table-search]", (el) => {
+      (el as HTMLInputElement).value = "";
+      el.dispatchEvent(new Event("input", { bubbles: true }));
+    });
+
+    // After a swap the server's markup is back; the choice is applied again.
+    await p.evaluate(() => {
+      const w = window as unknown as { original: string };
+      const next = new DOMParser().parseFromString(w.original, "text/html").getElementById("cat-dt-cols")!;
+      document.getElementById("cat-dt-cols")!.replaceWith(next);
+      next.dispatchEvent(new CustomEvent("rapid:swapped", { bubbles: true, detail: { method: "GET" } }));
+    });
+    await pause(300);
+    state = await shape(p, "cat-dt-cols");
+    check(
+      (await menu()) === "plan:0,owner:1,seats:1" &&
+        state.columns.join() === "data-table__select,data-table__expand,name,status,owner,seats" &&
+        state.spans.every((s) => s === 6) && state.details.join() === "a1",
+      `data: the column choice after a swap (${await menu()} ${JSON.stringify(state)})`,
+    );
+
+    // And on the next visit.
+    await p.reload({ waitUntil: "networkidle0" });
+    state = await shape(p, "cat-dt-cols");
+    check(
+      (await menu()) === "plan:0,owner:1,seats:1" &&
+        state.columns.join() === "data-table__select,data-table__expand,name,status,owner,seats",
+      `data: the column choice on reload (${await menu()} ${JSON.stringify(state.columns)})`,
+    );
+
+    // The form never submits while the script runs (every tick has applied).
+    await p.$eval("#cat-dt-cols-columns-form", (form) => (form as HTMLFormElement).requestSubmit());
+    seen = await probeOf(p);
+    check(seen.submits.length === 0, `data: the Columns form submits with the script on (${JSON.stringify(seen)})`);
+
+    // Many columns: a search box in the menu; the first column and the one pinEnd pins are not offered.
+    await centre(p, "#cat-dt-cols-many");
+    await p.click("#cat-dt-cols-many-columns [data-toggle]");
+    await pause(300);
+    await p.keyboard.type("ren");
+    await pause(150);
+    const many = await p.$eval("#cat-dt-cols-many", (table) => {
+      const boxes = [...table.querySelectorAll<HTMLInputElement>("[data-col-toggle]")];
+      return {
+        offered: boxes.map((b) => b.getAttribute("data-col-toggle")).join(),
+        found: boxes.filter((b) => b.getClientRects().length > 0).map((b) => b.getAttribute("data-col-toggle")).join(),
+        search: document.activeElement?.matches("[data-dropdown-search]") ?? false,
+      };
+    });
+    check(
+      many.offered === "region,plan,owner,renewal,billing,usage,seats,invoices,tickets" && many.found === "renewal" &&
+        many.search,
+      `data: a long Columns menu (${JSON.stringify(many)})`,
+    );
+    await p.click('#cat-dt-cols-many [data-col-toggle="renewal"]');
+    await pause(200);
+    const pinned = await p.$eval("#cat-dt-cols-many", (table) => {
+      const box = table.querySelector(".data-table__scroll")!;
+      box.scrollLeft = 200;
+      const last = table.querySelector("thead th:last-child")!;
+      return {
+        scrolled: box.scrollLeft > 0,
+        last: last.getAttribute("data-col"),
+        stuck: Math.abs(last.getBoundingClientRect().right - box.getBoundingClientRect().right),
+        hidden: table.querySelector('th[data-col="renewal"]')!.getClientRects().length,
+      };
+    });
+    check(
+      pinned.scrolled && pinned.last === "notes" && pinned.stuck < 2 && pinned.hidden === 0,
+      `data: pinEnd with a column hidden (${JSON.stringify(pinned)})`,
+    );
+    await closeIsolated(p);
+  }
+
+  /* ----------------------------------------------- filters, client side */
+  {
+    const p = await open();
+    const type = async (selector: string, text: string) => {
+      await p.$eval(selector, (el) => {
+        (el as HTMLInputElement).value = "";
+        el.dispatchEvent(new Event("input", { bubbles: true }));
+      });
+      if (text) await p.type(selector, text);
+    };
+    /** Picks a filter select's option the way a person does: open the list, click the option. */
+    const pick = async (id: string, value: string) => {
+      await p.click(`#${id}`);
+      await pause(300);
+      await p.click(`#${id}-listbox [role="option"][data-value="${value}"]`);
+      await pause(300);
+    };
+    // One type each.
+    await centre(p, "#cat-dt-filter-text");
+    await type("#cat-dt-filter-text-filter-name", "LAB");
+    const text = (await shape(p, "cat-dt-filter-text")).rows.join();
+    await centre(p, "#cat-dt-filter-select");
+    const sticky = await p.$eval("#cat-dt-filter-select", (table) => {
+      const cell = table.querySelector(".data-table__filters > td")!;
+      const style = getComputedStyle(cell);
+      return { position: style.position, top: style.top, head: table.querySelector("thead th")!.clientHeight };
+    });
+    await pick("cat-dt-filter-select-filter-status", "Active");
+    const active = (await shape(p, "cat-dt-filter-select")).rows.join();
+    await pick("cat-dt-filter-select-filter-status", "Trial");
+    const trial = (await shape(p, "cat-dt-filter-select")).rows.join();
+    await pick("cat-dt-filter-select-filter-status", "");
+    const any = (await shape(p, "cat-dt-filter-select")).rows.join();
+    check(text === "a4", `data: a text column filter matches anywhere, any case (${text})`);
+    check(
+      active === "a1,a3" && trial === "a4" && any === "a1,a2,a3,a4",
+      `data: a select column filter matches whole words ("Active" must not keep "Inactive") (${active} | ${trial} | ${any})`,
+    );
+    check(
+      sticky.position === "sticky" && parseFloat(sticky.top) > 0 && Math.abs(parseFloat(sticky.top) - 34) < 1,
+      `data: the filter row is not sticky under the header (${JSON.stringify(sticky)})`,
+    );
+
+    // Everything at once: two text filters, two selects, the toolbar's
+    // search box, selection and details.
+    await centre(p, "#cat-dt-all");
+    await p.click(toggleOf("cat-dt-all", "a2"));
+    await p.click(toggleOf("cat-dt-all", "a4"));
+    await pause(400);
+    await type("#cat-dt-all-filter-name", "north");
+    let state = await shape(p, "cat-dt-all");
+    check(
+      state.rows.join() === "a1,a4" && state.details.join() === "a4" && !state.empty,
+      `data: a column filter hides a row and its open detail (${JSON.stringify(state)})`,
+    );
+    await pick("cat-dt-all-filter-plan", "Team");
+    await type("#cat-dt-all-filter-owner", "lovelace");
+    state = await shape(p, "cat-dt-all");
+    check(state.rows.join() === "a4", `data: column filters combine with AND (${JSON.stringify(state.rows)})`);
+    await type("#cat-dt-all-filter-owner", "");
+    await type("#cat-dt-all [data-table-search]:not([data-filter-col])", "24");
+    state = await shape(p, "cat-dt-all");
+    check(state.rows.join() === "a1", `data: column filters AND the search box (${JSON.stringify(state.rows)})`);
+    await type("#cat-dt-all [data-table-search]:not([data-filter-col])", "");
+
+    // A column filter looks at its own column: "Grace" owns a row, but is in no name.
+    await type("#cat-dt-all-filter-name", "grace");
+    state = await shape(p, "cat-dt-all");
+    check(
+      state.rows.length === 0 && state.details.length === 0 && state.empty,
+      `data: a column filter matched another column, or the empty note is missing (${JSON.stringify(state)})`,
+    );
+    await type("#cat-dt-all-filter-name", "");
+    await pick("cat-dt-all-filter-plan", "");
+    state = await shape(p, "cat-dt-all");
+    check(
+      state.rows.length === 4 && state.details.join() === "a2,a4" && !state.empty,
+      `data: clearing the filters brings rows and their open details back (${JSON.stringify(state)})`,
+    );
+    // A detail is never an item: words only a detail holds match no row,
+    // and a detail is never counted as a match.
+    await type("#cat-dt-all [data-table-search]:not([data-filter-col])", "owned by");
+    state = await shape(p, "cat-dt-all");
+    check(
+      state.rows.length === 0 && state.details.length === 0 && state.empty,
+      `data: a detail row is matched or counted by the filter (${JSON.stringify(state)})`,
+    );
+    await type("#cat-dt-all [data-table-search]:not([data-filter-col])", "");
+
+    // The clear button of a text filter, selection while filtered, and a
+    // hidden column taking its filter with it.
+    await type("#cat-dt-all-filter-name", "fab");
+    await p.click('#cat-dt-all [data-select-row][value="a3"]');
+    const bar = await p.$eval("#cat-dt-all [data-bulk-count]", (el) => el.getClientRects().length && el.textContent);
+    await domClick(p, "#cat-dt-all [data-bulk-clear]");
+    await p.click("#cat-dt-all .data-table__filter [data-input-clear-button]");
+    state = await shape(p, "cat-dt-all");
+    check(
+      bar === "1 row selected" && state.rows.length === 4,
+      `data: selecting a filtered row, then the filter's clear button (${bar} ${JSON.stringify(state.rows)})`,
+    );
+    await p.click("#cat-dt-all-columns [data-toggle]");
+    await pause(300);
+    await p.click('#cat-dt-all [data-col-toggle="owner"]');
+    const ownerFilter = await p.$eval("#cat-dt-all-filter-owner", (el) => el.getClientRects().length);
+    state = await shape(p, "cat-dt-all");
+    check(
+      ownerFilter === 0 && state.aligned && !state.columns.includes("owner"),
+      `data: a hidden column keeps its filter cell (${ownerFilter} ${JSON.stringify(state.columns)})`,
+    );
+    const names = await p.$$eval("#cat-dt-all [data-col-filter]", (els) =>
+      els.map((el) => {
+        const named = el.matches("select") ? document.getElementById(el.id.replace(/-native$/, ""))! : el;
+        return named.getAttribute("aria-label");
+      }).join());
+    check(
+      names === "Filter Name,Filter Status,Filter Plan,Filter by owner",
+      `data: filter controls are not named (${names})`,
+    );
+
+    // The orders table, as a static page has it: filtered here, every
+    // detail rendered with it. "Shipped" must not keep "Unshipped".
+    await centre(p, "#orders");
+    await pick("orders-filter-status", "Shipped");
+    const shipped = (await shape(p, "orders")).rows.join();
+    await type("#orders-filter-customer", "north");
+    await p.click(toggleOf("orders", "SO-1045"));
+    await pause(400);
+    const orders = await shape(p, "orders");
+    const detail = await p.$eval("#orders-detail-SO-1045", (el) => el.textContent!.includes("Northwind Foods"));
+    check(
+      shipped === "SO-1041,SO-1045,SO-1047" && orders.rows.join() === "SO-1041,SO-1045" &&
+        orders.details.join() === "SO-1045" && detail,
+      `data: the orders table on a static page (${shipped} ${JSON.stringify(orders)})`,
+    );
+    await closeIsolated(p);
+  }
+
+  /* --------------------------- filters, server side (the forms' wiring) */
+  {
+    const p = await open();
+    await centre(p, "#cat-dt-server");
+    const wiring = await p.$eval("#cat-dt-server", (table) => {
+      const form = (selector: string) => table.querySelector<HTMLInputElement>(selector)?.form?.id;
+      const filters = document.getElementById("cat-dt-server-filters")!;
+      return {
+        text: form("#cat-dt-server-filter-name"),
+        select: form("#cat-dt-server-filter-status-native"),
+        box: form("[data-select-row]"),
+        swap: ["data-action", "data-method", "data-target", "data-swap"].map((a) => filters.getAttribute(a)).join(),
+        push: filters.hasAttribute("data-push"),
+        apply: table.querySelector(".data-table__filter-apply")!.getClientRects().length,
+        columnsApply: table.querySelector(".data-table__columns-apply")!.getClientRects().length,
+        // The request's column choice: Owner was not in it.
+        columns: [...table.querySelectorAll("thead th[data-col]")].filter((th) => th.getClientRects().length).map((
+          th,
+        ) => th.getAttribute("data-col")).join(),
+        stored: localStorage.getItem("ui-data-table-columns:cat-dt-server"),
+        nested: document.querySelectorAll("form form").length,
+      };
+    });
+    check(
+      wiring.text === "cat-dt-server-filters" && wiring.select === "cat-dt-server-filters" &&
+        wiring.box === "cat-dt-server-bulk" && wiring.swap === "?filtered,get,#cat-dt-server,outer" && wiring.push &&
+        wiring.nested === 0,
+      `data: the filter form's wiring (${JSON.stringify(wiring)})`,
+    );
+    check(
+      wiring.apply === 0 && wiring.columnsApply === 0,
+      `data: an Apply button shows while the script runs (${JSON.stringify(wiring)})`,
+    );
+    check(
+      wiring.columns === "name,status,plan" && wiring.stored === '{"status":true,"plan":true,"owner":false}',
+      `data: a column choice from the request (${JSON.stringify(wiring)})`,
+    );
+
+    // Enter in a text filter submits the filter form: its fields, the
+    // hidden state, and nothing of the bulk form.
+    const sent = (fields: [string, string][]) => fields.map(([k, v]) => `${k}=${v}`).join("&");
+    await p.focus("#cat-dt-server-filter-name");
+    await p.keyboard.press("Enter");
+    let seen = await probeOf(p);
+    check(
+      seen.submits.length === 1 && seen.submits[0].form === "cat-dt-server-filters" &&
+        sent(seen.submits[0].fields) === "sort=name&dir=asc&cols=&cols=status&cols=plan&q=north&status=&plan=",
+      `data: Enter in a text filter (${JSON.stringify(seen.submits)})`,
+    );
+    // A pick in a select submits it too.
+    await p.click("#cat-dt-server-filter-status");
+    await pause(300);
+    await p.click('#cat-dt-server-filter-status-listbox [role="option"][data-value="Trial"]');
+    await pause(300);
+    seen = await probeOf(p);
+    check(
+      seen.submits.length === 2 && seen.submits[1].form === "cat-dt-server-filters" &&
+        sent(seen.submits[1].fields).endsWith("q=north&status=Trial&plan="),
+      `data: a pick in a select filter (${JSON.stringify(seen.submits)})`,
+    );
+    // The bulk form and a row action keep to themselves.
+    await p.click('#cat-dt-server [data-select-row][value="a1"]');
+    await domClick(p, '#cat-dt-server [data-bulk-bar] button[type="submit"]');
+    await domClick(p, '[data-row-actions="#cat-dt-server-row-a4-strip"]');
+    await pause(400);
+    await domClick(p, '#cat-dt-server-row-a4-strip form[action="?lock"] button');
+    seen = await probeOf(p);
+    check(
+      seen.submits.length === 4 && seen.submits[2].form === "cat-dt-server-bulk" &&
+        sent(seen.submits[2].fields) === "op=archive&selected=a1" &&
+        sent(seen.submits[3].fields) === "_csrf=demo-token&id=a4",
+      `data: the bulk form and a row action beside the filter form (${JSON.stringify(seen.submits.slice(2))})`,
+    );
+    await closeIsolated(p);
+  }
+
+  /* --------------------------------------------------- scripting off */
+  {
+    const p = await open({ js: false });
+    const plain = await p.evaluate(() => {
+      const shown = (el: Element | null) => !!el && el.getClientRects().length > 0;
+      const all = (selector: string) => [...document.querySelectorAll(selector)];
+      const columns = document.getElementById("cat-dt-server-columns")!;
+      const status = document.getElementById("cat-dt-server-filter-status-native") as HTMLSelectElement;
+      return {
+        // Every detail shows; there is nothing to toggle.
+        details: all("#cat-dt-detail .data-table__detail").filter(shown).length,
+        toggles: all("#cat-dt-detail [data-row-expand]").filter(shown).length,
+        // A lazy detail is its link.
+        links: all("#cat-dt-lazy .data-table__detail-link").filter(shown).map((a) => a.getAttribute("href")).join(),
+        skeletons: all("#cat-dt-lazy .data-table__detail-skeleton").filter(shown).length,
+        // The filter form's button, and a native select to choose with.
+        apply: shown(document.querySelector("#cat-dt-server .data-table__filter-apply")),
+        select: shown(status) && status.form?.id,
+        // Filters that only a script can run are not shown; the server's are.
+        clientFilters: shown(document.querySelector("#cat-dt-filter-text .data-table__filters")),
+        serverFilters: shown(document.querySelector("#cat-dt-server .data-table__filters")),
+        // The Columns menu is its form, in flow, with its button.
+        trigger: shown(columns.querySelector(".dropdown__trigger")),
+        panel: getComputedStyle(columns.querySelector(".dropdown__panel")!).position,
+        boxes: all("#cat-dt-server [data-col-toggle]").filter(shown).length,
+        columnsApply: shown(columns.querySelector(".data-table__columns-apply")),
+        overflow: document.documentElement.scrollWidth - innerWidth,
+      };
+    });
+    check(
+      plain.details === 3 && plain.toggles === 0,
+      `data: without the script a detail is hidden, or a dead toggle shows (${JSON.stringify(plain)})`,
+    );
+    check(
+      plain.links === "?account=a1,?account=a2,?account=a3" && plain.skeletons === 0,
+      `data: without the script a lazy detail has no link (${JSON.stringify(plain)})`,
+    );
+    check(
+      plain.apply && plain.select === "cat-dt-server-filters" && !plain.trigger && plain.panel === "static" &&
+        plain.boxes === 3 && plain.columnsApply && plain.overflow <= 0,
+      `data: the filter and Columns forms without the script (${JSON.stringify(plain)})`,
+    );
+    check(
+      !plain.clientFilters && plain.serverFilters,
+      `data: without the script, client-side filters are dead controls (${JSON.stringify(plain)})`,
+    );
+    // Apply: a GET with the filters and the kept state, nothing of the bulk form.
+    await p.select("#cat-dt-server-filter-status-native", "Active");
+    await Promise.all([
+      p.waitForNavigation({ waitUntil: "load" }),
+      p.click("#cat-dt-server .data-table__filter-apply"),
+    ]);
+    const filtered = new URL(p.url()).searchParams;
+    check(
+      filtered.get("q") === "north" && filtered.get("status") === "Active" && filtered.get("sort") === "name" &&
+        filtered.getAll("cols").join() === ",status,plan" && !filtered.has("selected") && !filtered.has("op") &&
+        !filtered.has("_csrf"),
+      `data: the filter form's GET without the script (${filtered})`,
+    );
+    // The Columns form: one entry per ticked box, plus the empty one.
+    await p.click('#cat-dt-server [data-col-toggle="plan"]');
+    await Promise.all([
+      p.waitForNavigation({ waitUntil: "load" }),
+      p.click("#cat-dt-server .data-table__columns-apply"),
+    ]);
+    const chosen = new URL(p.url()).searchParams;
+    check(
+      chosen.getAll("cols").join() === ",status" && chosen.get("sort") === "name" && !chosen.has("q"),
+      `data: the Columns form's GET without the script (${chosen})`,
+    );
+    await closeIsolated(p);
+  }
+
+  /* ------------------------------------------------------------ 375px */
+  {
+    const p = await open({ width: 375 });
+    // Cards: the toggle at the card's top end, the detail hanging under its card.
+    await centre(p, "#cat-dt-detail-cards");
+    const gap = await p.$eval("#cat-dt-detail-cards", (table) => {
+      const rows = [...table.querySelectorAll(".data-table__row")];
+      return rows[2].getBoundingClientRect().top - rows[1].getBoundingClientRect().bottom;
+    });
+    await p.click(toggleOf("cat-dt-detail-cards", "a2"));
+    await pause(400);
+    const card = await p.$eval("#cat-dt-detail-cards", (table) => {
+      const row = table.querySelector<HTMLElement>('[data-row-key="a2"]')!;
+      const detail = document.getElementById("cat-dt-detail-cards-detail-a2")!.querySelector("td")!;
+      const toggle = row.querySelector("[data-row-expand]")!.getBoundingClientRect();
+      const title = row.querySelector("td.data-table__expand + td")!;
+      const kebab = row.querySelector("[data-row-actions]")!.getBoundingClientRect();
+      const r = row.getBoundingClientRect();
+      const d = detail.getBoundingClientRect();
+      return {
+        joined: Math.abs(d.top - r.bottom) < 1.5 && Math.abs(d.left - r.left) < 1.5 &&
+          Math.abs(d.right - r.right) < 1.5,
+        square: getComputedStyle(row).borderEndEndRadius,
+        round: getComputedStyle(detail).borderEndEndRadius,
+        height: d.height,
+        // One line: checkbox, title, toggle, kebab.
+        line: Math.abs((toggle.top + toggle.bottom) / 2 - (kebab.top + kebab.bottom) / 2),
+        order: title.getBoundingClientRect().left < toggle.left && toggle.right <= kebab.left + 1,
+        title: title.textContent!.trim() + "/" + getComputedStyle(title).fontWeight,
+        overflow: document.documentElement.scrollWidth - innerWidth,
+      };
+    });
+    check(
+      Math.abs(gap - 12) < 1.5,
+      `data: cards with (shut) details between them lose their gap (${gap}px)`,
+    );
+    check(
+      card.joined && card.square === "0px" && card.round !== "0px" && card.height > 40 && card.line < 6 &&
+        card.order && card.title === "Contoso/600" && card.overflow <= 0,
+      `data: a detail under its card at 375 (${JSON.stringify(card)})`,
+    );
+
+    // Cards with filters: the header is hidden from sight, the filters are not;
+    // the value a filter was rendered with is applied on load.
+    await centre(p, "#cat-dt-filter-cards");
+    const cards = await p.$eval("#cat-dt-filter-cards", (table) => {
+      const name = document.getElementById("cat-dt-filter-cards-filter-name")!.getBoundingClientRect();
+      const status = document.getElementById("cat-dt-filter-cards-filter-status")!.getBoundingClientRect();
+      // The heading row is clipped to a pixel (still there for assistive technology).
+      const heading = table.querySelector("thead tr")!.getBoundingClientRect();
+      return {
+        name: name.width > 100 && name.right <= innerWidth,
+        status: status.width > 100 && status.right <= innerWidth,
+        heading: heading.width <= 1 && heading.height <= 1,
+        rows: [...table.querySelectorAll(".data-table__row")].filter((r) => r.getClientRects().length).map((r) =>
+          r.getAttribute("data-row-key")
+        ).join(),
+        overflow: document.documentElement.scrollWidth - innerWidth,
+      };
+    });
+    check(
+      cards.name && cards.status && cards.heading && cards.rows === "a1,a3" && cards.overflow <= 0,
+      `data: filters above the cards at 375 (${JSON.stringify(cards)})`,
+    );
+    await p.type("#cat-dt-filter-cards-filter-name", "fab");
+    const narrowed = (await shape(p, "cat-dt-filter-cards")).rows.join();
+    check(narrowed === "a3", `data: a card filter at 375 (${narrowed})`);
+
+    // The scrolling table, everything on: a detail stays in view, the
+    // Columns menu opens inside the viewport, the page does not scroll sideways.
+    await centre(p, "#cat-dt-all");
+    await p.click(toggleOf("cat-dt-all", "a1"));
+    await pause(400);
+    await p.click("#cat-dt-all-columns [data-toggle]");
+    await pause(400);
+    const phone = await p.$eval("#cat-dt-all", (table) => {
+      const box = table.querySelector(".data-table__scroll")!;
+      const wrap = table.querySelector("#cat-dt-all-detail-a1 .data-table__detail-wrap")!.getBoundingClientRect();
+      const panel = document.getElementById("cat-dt-all-columns-panel")!.getBoundingClientRect();
+      const toggle = table.querySelector("[data-row-expand]")!.getBoundingClientRect();
+      return {
+        scrolls: box.scrollWidth > box.clientWidth,
+        detail: wrap.width <= box.clientWidth + 1 && wrap.left >= box.getBoundingClientRect().left - 1,
+        panel: panel.width > 0 && panel.left >= 0 && panel.right <= innerWidth,
+        target: Math.min(toggle.width, toggle.height),
+        overflow: document.documentElement.scrollWidth - innerWidth,
+      };
+    });
+    check(
+      phone.scrolls && phone.detail && phone.panel && phone.target >= 24 && phone.overflow <= 0,
+      `data: details, filters and the Columns menu at 375 (${JSON.stringify(phone)})`,
+    );
+    await closeIsolated(p);
+
+    // Scripting off at 375: every card's detail shows, as a block under it.
+    const q = await open({ width: 375, js: false });
+    const off = await q.$eval("#cat-dt-detail-cards", (table) => ({
+      details: [...table.querySelectorAll(".data-table__detail")].filter((r) => r.getClientRects().length).length,
+      display: getComputedStyle(table.querySelector(".data-table__detail")!).display,
+      // Inside its table (the page itself is wider than a phone without its script).
+      overflow: Math.max(...[...table.querySelectorAll(".data-table__detail > td")].map((td) =>
+        td.getBoundingClientRect().right
+      )) -
+        table.getBoundingClientRect().right,
+    }));
+    check(
+      off.details === 3 && off.display === "block" && off.overflow <= 1,
+      `data: card details without the script at 375 (${JSON.stringify(off)})`,
+    );
+    await closeIsolated(q);
+  }
+}
+
+/**
  * The pieces added for the Brevily console (2026-10-04): column and cell
  * attributes, per-row selection, select-all, POST row actions, the
  * confirmation dialog, an open-on-arrival modal, a Select that never
@@ -11808,6 +12833,7 @@ for (const group of catalogueGroups) {
   await tokenFields(group.id);
   await sectionCompareLogoChat(group.id);
   await realtimeKit(group.id).catch((e) => fail(`${group.id}: the realtime checks threw: ${e}`));
+  await tableFeatures(group.id);
 }
 
 await browser.close();

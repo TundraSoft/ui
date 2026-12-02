@@ -2,7 +2,132 @@ import { type Html, html } from "@tundralibs/rapid/ui";
 import { type Attrs, classAttrs, mergeAttrs, renderAttrs } from "../../shared/attrs.ts";
 import { cx } from "../../shared/classnames.ts";
 import { Icon } from "../../shared/icons.ts";
+import { Checkbox } from "../choice/choice.ts";
 import { Dropdown } from "../dropdown/dropdown.ts";
+import { Input } from "../input/input.ts";
+import { Select } from "../select/select.ts";
+import { Skeleton } from "../skeleton/skeleton.ts";
+
+/** The control a column filter renders: a text box (matches anywhere) or a select (one of `options`). */
+export type DataTableFilterType = "text" | "select";
+
+/** One choice of a `select` column filter. */
+export type DataTableFilterOption = {
+  /**
+   * What is submitted (server mode) or compared with the cell's text
+   * (client mode, whole words: "Active" never keeps "Inactive").
+   */
+  value: string;
+  /** What the list shows. @default the value */
+  label?: string;
+};
+
+/**
+ * A filter control for one column, drawn in a second header row under the
+ * column's heading (sticky with it).
+ *
+ * - Without `DataTable.filterAction` it filters the rendered rows in the
+ *   browser (shared/js/filter.js): a `text` filter keeps rows whose cell
+ *   in this column contains what was typed, a `select` keeps rows whose
+ *   cell holds the chosen value as whole words (the cell's
+ *   `data-filter-value` attribute, from `cellAttrs`, is compared instead
+ *   of its text when set). Every filter, the toolbar's
+ *   `[data-table-search]` box and any other `[data-table-filter]` in the
+ *   table combine with AND.
+ * - With `filterAction` the control is a field of the table's filter form
+ *   (`<id>-filters`, a GET the runtime swaps into the table): Enter in a
+ *   text filter and a pick in a select submit it.
+ */
+export type DataTableFilter = {
+  type: DataTableFilterType;
+  /** `select`: the choices. A first "all" choice with an empty value is added for you. */
+  options?: DataTableFilterOption[];
+  /** The current value: what the request carried (server mode), or a filter applied on load (client mode). */
+  value?: string;
+  /** Field name. @default the column key */
+  name?: string;
+  /** `text`: the placeholder. `select`: the label of the empty "all" choice. */
+  placeholder?: string;
+  /** Accessible name of the control. @default "Filter <column label>" */
+  ariaLabel?: string;
+};
+
+/**
+ * Hidden fields a form of the table carries, by name. A list is one field
+ * per entry under the same name (the visible columns, `cols=a&cols=b`).
+ */
+export type DataTableFields = Readonly<Record<string, string | readonly string[]>>;
+
+/**
+ * The Columns menu (`DataTable.columnToggle`). Every field is optional:
+ * `columnToggle: true` is the menu with the defaults.
+ */
+export type DataTableColumnToggle = {
+  /**
+   * Where the menu's form GETs on a page without the script (its Apply
+   * button only shows there). @default the current URL
+   */
+  action?: string;
+  /** Field name of the checkboxes: one entry per visible column. @default "cols" */
+  name?: string;
+  /**
+   * The request's entries for `name` (`url.searchParams.getAll("cols")`),
+   * passed straight through. With any entry, a hideable column is visible
+   * only when its key is listed, and that choice replaces the one the
+   * browser stored; with none (or `undefined`) each column's own `hidden`
+   * decides. The form always sends one empty entry, so a submit with every
+   * box unticked still reads as a choice.
+   */
+  visible?: readonly string[];
+  /** Hidden fields the form carries: the sort, the filters, the page. */
+  fields?: DataTableFields;
+};
+
+/** Every piece of text the table writes for the detail rows, the Columns menu and the column filters. */
+export type DataTableLabels = {
+  /** Accessible name of a row's detail toggle; `{row}` is `rowLabel(row)`. */
+  expand: string;
+  /** The toggle column's heading, for assistive technology. */
+  expandColumn: string;
+  /** The link to a lazy detail (`rowDetailAction`) where nothing can fetch it: no script, or no rAPId runtime. */
+  detailLink: string;
+  /** The Columns menu's button. */
+  columns: string;
+  /** The Columns form's submit button (shown without the script). */
+  columnsApply: string;
+  /** Accessible name of the search box a Columns menu of more than eight columns gets. */
+  columnsSearch: string;
+  /** Accessible name of a column's filter; `{column}` is the column's label. */
+  filter: string;
+  /** A select filter's empty "all" choice. */
+  filterAny: string;
+  /** Accessible name of the search box a select filter of more than eight choices gets. */
+  filterSearch: string;
+  /** The filter form's submit button (shown without the script). */
+  filterApply: string;
+  /** Placeholder of those two search boxes. */
+  searchPlaceholder: string;
+  /** What they show when the search matches nothing. */
+  searchEmpty: string;
+  /** Client-side filters: what shows when no row matches. */
+  noMatches: string;
+};
+
+const DATA_TABLE_LABELS: DataTableLabels = {
+  expand: "Details for {row}",
+  expandColumn: "Details",
+  detailLink: "Open details",
+  columns: "Columns",
+  columnsApply: "Apply",
+  columnsSearch: "Search columns",
+  filter: "Filter {column}",
+  filterAny: "All",
+  filterSearch: "Search options",
+  filterApply: "Apply filters",
+  searchPlaceholder: "Search…",
+  searchEmpty: "No matches.",
+  noMatches: "No matching rows.",
+};
 
 export type DataTableColumn<T> = {
   key: string;
@@ -27,6 +152,19 @@ export type DataTableColumn<T> = {
    * table out at another width (cards on a phone) from CSS alone.
    */
   cellAttrs?: Attrs | ((row: T) => Attrs);
+  /**
+   * With `columnToggle`: whether the Columns menu lists this column.
+   * @default true, except for the first column (the row's identity) and
+   * the column `pinEnd` pins when there are no row actions
+   */
+  hideable?: boolean;
+  /**
+   * Render the column hidden (its cells carry the `hidden` attribute).
+   * With `columnToggle` this is the state the menu starts from.
+   */
+  hidden?: boolean;
+  /** A filter control under this column's heading — see {@link DataTableFilter}. */
+  filter?: DataTableFilter;
 };
 
 /**
@@ -145,6 +283,57 @@ export type DataTableProps<T> = {
   empty?: Html;
   /** Plain-text alternative to `empty`. @default "Nothing to show." */
   emptyMessage?: string;
+  /**
+   * A detail for a row, drawn in a row of its own under it and opened by a
+   * chevron button in a leading cell (`aria-expanded`, `aria-controls`).
+   * Return `undefined` for a row that has none: it keeps an empty cell, so
+   * the columns stay aligned. The detail row is
+   * `<tr class="data-table__detail" id="<id>-detail-<key>">` holding one
+   * cell that spans the table; it is no `data-table__row` and carries no
+   * `data-row-key`. On a page without the script every detail is shown.
+   */
+  rowDetail?: (row: T) => Html | undefined;
+  /**
+   * A detail the server renders when the row is first opened: the URL of
+   * its fragment. The detail holds a placeholder (`data-action`, a
+   * `Skeleton` inside) which the rAPId runtime replaces (`outer`) with the
+   * reply: data-table.js asks for it the first time the row opens, and a
+   * row rendered open (`expanded`) carries `data-load` as well, so the
+   * runtime fetches it on mount. With `rowDetail` too, that content is the
+   * placeholder instead of the skeleton. Where nothing can fetch it (no
+   * script, no runtime, a failed request) the placeholder shows a link to
+   * the URL, so answer a plain GET there with a page.
+   */
+  rowDetailAction?: (row: T) => string | undefined;
+  /** Rows the server renders with their detail open. */
+  expanded?: (row: T) => boolean;
+  /** What a row is called in accessible names (the detail toggle). @default the row key */
+  rowLabel?: (row: T) => string;
+  /**
+   * A "Columns" menu at the end of the toolbar listing every hideable
+   * column (`DataTableColumn.hideable`) as a checkbox. data-table.js hides
+   * a column by setting `hidden` on its cells (every cell carries
+   * `data-col="<key>"`), remembers the choice per table id in
+   * `localStorage`, re-applies it after a swap and fires
+   * `data-table:columns`. Without the script the menu is a small GET form
+   * (`<id>-columns-form`) with an Apply button: pass what it sent back as
+   * `visible` — see {@link DataTableColumnToggle}.
+   */
+  columnToggle?: boolean | DataTableColumnToggle;
+  /**
+   * Makes the column filters (`DataTableColumn.filter`) server-driven: the
+   * URL their form GETs. The form (`<id>-filters`) is a rAPId swap that
+   * replaces this table (`outer` into `#<id>`, history push) and the
+   * controls join it through their `form` attribute, so it wraps nothing
+   * and never nests in the bulk form. Enter in a text filter and a pick in
+   * a select submit it; without the script its Apply button shows.
+   * Without `filterAction` the filters work on the rendered rows instead.
+   */
+  filterAction?: string;
+  /** Hidden fields the filter form carries: the sort, the visible columns, anything the URL must keep. */
+  filterFields?: DataTableFields;
+  /** The text of the detail rows, the Columns menu and the column filters, for translation. */
+  labels?: Partial<DataTableLabels>;
   attrs?: Attrs;
 };
 
@@ -153,6 +342,7 @@ function header<T>(
   tableId: string,
   sort: DataTableProps<T>["sort"],
   buildSortHref: DataTableProps<T>["buildSortHref"],
+  colAttrs: Attrs = {},
 ): Html {
   const { class: extraClass, ...extra } = col.headAttrs ?? {};
   const cls = cx(col.pinned && "data-table__cell--pinned", col.numeric && "data-table__num", extraClass);
@@ -161,7 +351,7 @@ function header<T>(
 
   if (!col.sortable || !buildSortHref) {
     return html`
-      <th class="${cls}" ${renderAttrs(extra)}>${label}</th>
+      <th class="${cls}" ${renderAttrs(mergeAttrs(extra, colAttrs))}>${label}</th>
     `;
   }
 
@@ -170,10 +360,13 @@ function header<T>(
   const href = buildSortHref(col.key, next);
   return html`
     <th class="${cls}"
-      ${renderAttrs({
-        ...extra,
-        "aria-sort": active ? `${dir}ending` : undefined,
-      })}><a class="data-table__sort" href="${href}" data-action="${href}" data-target="#${tableId}" data-swap="outer" data-push>${label}${active
+      ${renderAttrs(mergeAttrs(
+        {
+          ...extra,
+          "aria-sort": active ? `${dir}ending` : undefined,
+        },
+        colAttrs,
+      ))}><a class="data-table__sort" href="${href}" data-action="${href}" data-target="#${tableId}" data-swap="outer" data-push>${label}${active
         ? Icon(dir === "asc" ? "chevronUp" : "chevronDown", { size: 11 })
         : ""}</a></th>
   `;
@@ -343,7 +536,12 @@ function cell(value: unknown): string {
 }
 
 /** A body cell's attributes: the column's own, with its class merged in. */
-function cellOf<T extends Record<string, unknown>>(col: DataTableColumn<T>, row: T, labelled: boolean): Html {
+function cellOf<T extends Record<string, unknown>>(
+  col: DataTableColumn<T>,
+  row: T,
+  labelled: boolean,
+  colAttrs: Attrs = {},
+): Html {
   const own = typeof col.cellAttrs === "function" ? col.cellAttrs(row) : col.cellAttrs ?? {};
   const { class: extraClass, ...extra } = own;
   return html`
@@ -352,7 +550,7 @@ function cellOf<T extends Record<string, unknown>>(col: DataTableColumn<T>, row:
       col.mono && "data-table__mono",
       col.numeric && "data-table__num",
       extraClass,
-    )}" ${renderAttrs({ "data-label": labelled ? col.label : undefined, ...extra })}>${col.render
+    )}" ${renderAttrs(mergeAttrs({ "data-label": labelled ? col.label : undefined, ...extra }, colAttrs))}>${col.render
       ? col.render(row)
       : cell(row[col.key])}</td>
   `;
@@ -360,6 +558,95 @@ function cellOf<T extends Record<string, unknown>>(col: DataTableColumn<T>, row:
 
 const fmtCount = (n: number) => n.toLocaleString("en-US");
 
+const hiddenFields = (fields: DataTableFields | undefined) =>
+  Object.entries(fields ?? {}).flatMap(([name, value]) =>
+    (typeof value === "string" ? [value] : value).map((one) =>
+      html`<input type="hidden" name="${name}" value="${one}">`
+    )
+  );
+
+type RowDetail = { content: Html | undefined; action: string | undefined; open: boolean };
+
+/**
+ * The leading cell of an expandable table: the detail's toggle, or an
+ * empty cell for a row that has none. The toggle is a script's control
+ * (`js-only`: without the script every detail is shown, so there is
+ * nothing to toggle); its chevron turns with `aria-expanded`.
+ */
+function expandToggle(detail?: { open: boolean; controls: string; label: string }): Html {
+  if (!detail) return html`<td class="data-table__expand"></td>`;
+  const attrs = renderAttrs({
+    "aria-expanded": detail.open ? "true" : "false",
+    "aria-controls": detail.controls,
+    "aria-label": detail.label,
+  });
+  const toggle = html`<button type="button" class="data-table__expand-toggle js-only" data-row-expand${attrs}>${
+    Icon("chevronRight", { size: 14 })
+  }</button>`;
+  return html`<td class="data-table__expand">${toggle}</td>`;
+}
+
+/**
+ * The row under a row that holds its detail: one cell spanning the table.
+ * `data-open` shows it (the script sets it; without the script every
+ * detail shows). The wrap is the one-row grid that animates open and
+ * shut, sticky at the scroll box's start and as wide as the box
+ * (data-table.js writes `--data-table-view-width`), so a wide table's
+ * detail stays in view while the columns scroll under it.
+ * `data-filter-follow` tells filter.js the row belongs to the one before.
+ *
+ * A lazy detail (`action`) holds a placeholder the rAPId runtime replaces
+ * (`outer`). On a row rendered open it carries `data-load`, so the runtime
+ * fetches it on mount; a closed row's is fetched by data-table.js
+ * (`window.rapid.swap`) the first time the row opens. The link inside is
+ * the fallback where
+ * nothing can fetch — it is a real link in an action container, which the
+ * runtime leaves alone.
+ */
+function detailRow(id: string, key: string, detail: RowDetail, span: number, labels: DataTableLabels): Html {
+  const content = detail.action === undefined
+    ? detail.content
+    : html`<div class="data-table__detail-load" data-detail-load${
+      renderAttrs({
+        "data-action": detail.action,
+        "data-swap": "outer",
+        "data-load": detail.open ? "" : undefined,
+      })
+    }>${
+      detail.content ??
+        html`
+          <div class="data-table__detail-skeleton">${Skeleton({ width: "lg" })}${Skeleton({ width: "xl" })}${Skeleton({
+            width: "md",
+          })}</div><a class="data-table__detail-link"
+            href="${detail.action}">${labels.detailLink}</a>
+        `
+    }</div>`;
+  return html`
+    <tr class="data-table__detail" id="${id}" data-detail-for="${key}" data-filter-follow${renderAttrs({
+      "data-open": detail.open ? "" : undefined,
+    })}>
+      <td class="data-table__detail-cell" colspan="${String(span)}">
+        <div class="data-table__detail-wrap">
+          <div class="data-table__detail-inner">
+            <div class="data-table__detail-body">${content}</div>
+          </div>
+        </div>
+      </td>
+    </tr>
+  `;
+}
+
+/**
+ * The one table: sticky header, pinned / mono / numeric columns, sort
+ * links that swap the table, selection with a bulk bar that posts, row
+ * actions, group headings, a card layout for phones, and — all opt-in —
+ * expandable detail rows (`rowDetail` / `rowDetailAction`), a Columns
+ * menu (`columnToggle`) and a filter row (`DataTableColumn.filter`,
+ * server-driven with `filterAction`). A table that uses none of the
+ * opt-in props renders exactly the markup it always did. It renders
+ * forms of its own (the bulk bar's, a posting row action's, the filter
+ * and Columns forms), so it must not itself sit inside a `<form>`.
+ */
 export function DataTable<T extends Record<string, unknown>>(
   props: DataTableProps<T>,
 ): Html {
@@ -375,17 +662,120 @@ export function DataTable<T extends Record<string, unknown>>(
 
   const selectName = props.selectName ?? "selected";
   const cards = props.responsive === "cards";
+  const L: DataTableLabels = { ...DATA_TABLE_LABELS, ...props.labels };
+
+  // Column visibility. The menu lists the hideable columns; a choice the
+  // request carried (`visible`) decides for those, a column's own `hidden`
+  // for the rest.
+  const toggle: DataTableColumnToggle | undefined = props.columnToggle
+    ? props.columnToggle === true ? {} : props.columnToggle
+    : undefined;
+  const lastPinned = Boolean(props.pinEnd) && !props.rowActions;
+  const hideable = (col: DataTableColumn<T>, i: number) =>
+    col.hideable ?? (i > 0 && !(lastPinned && i === props.columns.length - 1));
+  const chosen = toggle?.visible?.length ? new Set(toggle.visible) : undefined;
+  const isHidden = (col: DataTableColumn<T>, i: number) =>
+    chosen && hideable(col, i) ? !chosen.has(col.key) : Boolean(col.hidden);
+
+  // Column filters: one GET form the controls join by `form` (server), or
+  // filter.js on the rendered rows (client).
+  const hasFilters = props.columns.some((col) => col.filter);
+  const filterFormId = hasFilters && props.filterAction !== undefined ? `${props.id}-filters` : undefined;
+  const clientFilters = hasFilters && !filterFormId;
+
+  // Cells name their column only when something reads the name.
+  const keyed = Boolean(toggle) || hasFilters;
+  const colAttrs = props.columns.map((col, i): Attrs => ({
+    "data-col": keyed ? col.key : undefined,
+    hidden: isHidden(col, i) ? "" : undefined,
+  }));
+  const shown = colAttrs.filter((attrs) => attrs.hidden === undefined).length;
+
+  // Detail rows. A table none of whose rows has one draws no toggle column.
+  const detailId = (key: string) => `${props.id}-detail-${key.replace(/\s/g, "_")}`;
+  const details = props.rows.map((row) => {
+    const content = props.rowDetail?.(row);
+    const action = props.rowDetailAction?.(row) || undefined;
+    return content === undefined && action === undefined
+      ? undefined
+      : { content, action, open: Boolean(props.expanded?.(row)) };
+  });
+  const expandable = details.some(Boolean);
+  // A function replacer: a `$` in a row's name is text, not a pattern.
+  const rowLabel = (row: T, key: string) => L.expand.replace("{row}", () => props.rowLabel?.(row) ?? key);
+
   const head = html`<tr>${
     selectable
       ? html`<th class="data-table__select"><input type="checkbox" aria-label="Select all rows"${
         renderAttrs({ checked: allSelected ? "" : undefined })
       } data-select-all></th>`
       : ""
-  }${props.columns.map((c) => header(c, props.id, props.sort, props.buildSortHref))}${
-    props.rowActions ? html`<th class="data-table__actions"><span class="sr-only">Actions</span></th>` : ""
-  }</tr>`;
+  }${expandable ? html`<th class="data-table__expand"><span class="sr-only">${L.expandColumn}</span></th>` : ""}${
+    props.columns.map((c, i) => header(c, props.id, props.sort, props.buildSortHref, colAttrs[i]))
+  }${props.rowActions ? html`<th class="data-table__actions"><span class="sr-only">Actions</span></th>` : ""}</tr>`;
 
-  const span = props.columns.length + (selectable ? 1 : 0) + (props.rowActions ? 1 : 0);
+  const filterCell = (col: DataTableColumn<T>, i: number): Html => {
+    const cls = cx("data-table__filter", col.pinned && "data-table__cell--pinned");
+    const filter = col.filter;
+    // A column with no filter keeps a cell with nothing in it, not even
+    // whitespace (the card layout drops `:empty` cells).
+    const cell = (control: Html | string) => html`<td${classAttrs(cls, colAttrs[i])}>${control}</td>`;
+    if (!filter) return cell("");
+    const id = `${props.id}-filter-${col.key}`;
+    const name = filter.name ?? col.key;
+    const attrs: Attrs = {
+      "aria-label": filter.ariaLabel ?? L.filter.replace("{column}", () => col.label),
+      form: filterFormId,
+      "data-col-filter": col.key,
+      // filter.js: a text filter matches anywhere in the column's cell
+      // (`data-table-search`), a select value as whole words (`data-table-filter`).
+      [filter.type === "select" ? "data-table-filter" : "data-table-search"]: clientFilters ? "" : undefined,
+      "data-filter-col": clientFilters ? col.key : undefined,
+    };
+    if (filter.type !== "select") {
+      return cell(Input({
+        id,
+        name,
+        type: "search",
+        size: "sm",
+        value: filter.value,
+        placeholder: filter.placeholder,
+        // The clear button empties the box and fires `input`: that filters
+        // at once on the client, but a server filter waits for Enter, so
+        // there the button would look like it did nothing.
+        clearable: clientFilters,
+        attrs,
+      }));
+    }
+    const options = (filter.options ?? []).filter((o) => o.value !== "").map((o) => ({
+      value: o.value,
+      label: o.label ?? o.value,
+    }));
+    const any = filter.options?.find((o) => o.value === "");
+    return cell(Select({
+      id,
+      name,
+      size: "sm",
+      value: filter.value ?? "",
+      searchable: options.length > 8,
+      searchLabel: L.filterSearch,
+      searchPlaceholder: L.searchPlaceholder,
+      emptyText: L.searchEmpty,
+      options: [{ value: "", label: any?.label ?? filter.placeholder ?? L.filterAny }, ...options],
+      attrs,
+    }));
+  };
+  // A second header row, sticky under the first. Its leading and trailing
+  // cells keep the selection, toggle and actions columns aligned.
+  const filterRow = hasFilters
+    ? html`<tr class="${cx("data-table__filters", clientFilters && "data-table__filters--client")}">${
+      selectable ? html`<td class="data-table__select"></td>` : ""
+    }${expandable ? html`<td class="data-table__expand"></td>` : ""}${props.columns.map(filterCell)}${
+      props.rowActions ? html`<td class="data-table__actions"></td>` : ""
+    }</tr>`
+    : "";
+
+  const span = shown + (selectable ? 1 : 0) + (expandable ? 1 : 0) + (props.rowActions ? 1 : 0);
   let lastGroup: unknown;
   const body = props.rows.map((row, index) => {
     const group = props.rowGroup?.(row);
@@ -402,8 +792,23 @@ export function DataTable<T extends Record<string, unknown>>(
     const isSelected = selected.has(key) && canSelect(row);
     const own = props.rowAttrs?.(row) ?? {};
     const { class: rowClass, ...rowRest } = own;
+    const detail = details[index];
+    const rowCls = cx(
+      "data-table__row",
+      isSelected && "data-table__row--selected",
+      detail?.open && "data-table__row--expanded",
+      rowClass,
+    );
+    const expandCell = !expandable
+      ? ""
+      : expandToggle(detail && { open: detail.open, controls: detailId(key), label: rowLabel(row, key) });
+    const after = detail ? detailRow(detailId(key), key, detail, span, L) : "";
+    // The whitespace this template writes is part of what a table without
+    // the opt-in props has always rendered (downstream code reads the
+    // markup), so the formatter must not reflow it.
+    // deno-fmt-ignore
     return html`
-      ${heading}<tr class="${cx("data-table__row", isSelected && "data-table__row--selected", rowClass)}" ${renderAttrs(
+      ${heading}<tr class="${rowCls}" ${renderAttrs(
         { ...rowRest, "data-row-key": undefined },
       )} data-row-key="${key}">${!selectable ? "" : canSelect(row)
         ? html`
@@ -412,9 +817,9 @@ export function DataTable<T extends Record<string, unknown>>(
               { checked: isSelected ? "" : undefined, form: bulkFormId },
             )} data-select-row value="${key}"></td>
         `
-        : html`<td class="data-table__select"></td>`}${props.columns.map((col) =>
-          cellOf(col, row, cards)
-        )}${props.rowActions ? html`<td class="data-table__actions">${props.rowActions(row)}</td>` : ""}</tr>
+        : html`<td class="data-table__select"></td>`}${expandCell}${props.columns.map((col, i) =>
+          cellOf(col, row, cards, colAttrs[i])
+        )}${props.rowActions ? html`<td class="data-table__actions">${props.rowActions(row)}</td>` : ""}</tr>${after}
     `;
   });
 
@@ -468,6 +873,28 @@ export function DataTable<T extends Record<string, unknown>>(
     `
     : bulk;
 
+  // The filter form holds its hidden fields and the button a page without
+  // the script shows; the filter controls sit in the header row and join it
+  // by their `form` attribute. It is a GET, so the runtime turns the fields
+  // into the query string (the action's own query is replaced, as a native
+  // form does): state the URL must keep travels as `filterFields`.
+  const filterForm = filterFormId
+    ? html`
+      <form class="data-table__filter-form" id="${filterFormId}" method="get" action="${props
+        .filterAction!}" data-action="${props
+        .filterAction!}"
+        data-method="get" data-target="#${props.id}" data-swap="outer"
+        data-push>${hiddenFields(
+          props.filterFields,
+        )}<button type="submit" class="btn btn--sm data-table__filter-apply">${L.filterApply}</button></form>
+    `
+    : "";
+
+  // Client-side filters: what filter.js shows when no row is left.
+  const noMatches = clientFilters
+    ? html`<div class="data-table__empty" data-filter-empty hidden>${L.noMatches}</div>`
+    : "";
+
   // The bulk bar lives inside the scroll box, sticky over the header row,
   // so it never takes up flow space: rows stay put when a selection starts.
   // A capped box scrolls, so it is focusable: the keyboard can scroll it.
@@ -479,24 +906,69 @@ export function DataTable<T extends Record<string, unknown>>(
         tabindex: props.maxHeight || props.pinEnd ? "0" : undefined,
         role: props.pinEnd ? "group" : undefined,
         "aria-label": props.pinEnd ? props.scrollLabel ?? props.title ?? "Table" : undefined,
-      })}>${bulkForm}<table class="data-table__table"><thead>${head}</thead><tbody>${props.rows.length
+      })}>${filterForm}${bulkForm}<table class="data-table__table"><thead>${head}${filterRow}</thead><tbody>${props.rows
+          .length
         ? body
         : ""}</tbody></table>${props.rows.length
-        ? ""
+        ? noMatches
         : html`<div class="data-table__empty">${props.empty ?? props.emptyMessage ?? "Nothing to show."}</div>`}</div>
   `;
 
+  // The Columns menu: a Dropdown at the toolbar's end holding a GET form of
+  // checkboxes, one per hideable column, ticked while the column shows. The
+  // script applies a tick at once; without it the panel sits open in the
+  // toolbar (`data-noscript-open`) and Apply sends the choice to the server.
+  const hideableCount = props.columns.filter(hideable).length;
+  const columnsMenu = toggle
+    ? Dropdown({
+      id: `${props.id}-columns`,
+      trigger: html`${Icon("columns", { size: 14 })}${L.columns}${Icon("chevronDown", { size: 14 })}`,
+      triggerClass: "btn btn--outline btn--sm",
+      align: "end",
+      searchable: hideableCount > 8,
+      searchLabel: L.columnsSearch,
+      searchPlaceholder: L.searchPlaceholder,
+      emptyText: L.searchEmpty,
+      attrs: { class: "data-table__columns" },
+      panelAttrs: { "data-noscript-open": "" },
+      content: html`
+        <form class="data-table__columns-form" id="${props.id}-columns-form" method="get"
+          ${renderAttrs({
+            action: toggle.action,
+            "data-table-columns": `#${props.id}`,
+            "data-columns-chosen": chosen ? "" : undefined,
+          })}><input type="hidden" name="${toggle.name ?? "cols"}" value="">${hiddenFields(
+            toggle.fields,
+          )}<ul class="data-table__columns-list">${props.columns.map((col, i) =>
+            hideable(col, i)
+              ? html`<li data-dropdown-item>${
+                Checkbox({
+                  name: toggle.name ?? "cols",
+                  value: col.key,
+                  checked: !isHidden(col, i),
+                  label: col.label,
+                  attrs: { "data-col-toggle": col.key },
+                })
+              }</li>`
+              : ""
+          )}</ul><button type="submit" class="btn btn--sm data-table__columns-apply">${L.columnsApply}</button></form>
+      `,
+    })
+    : "";
+
   const rootAttrs = classAttrs(
     "data-table",
-    mergeAttrs(props.attrs, { id: props.id }),
+    mergeAttrs(props.attrs, { id: props.id, "data-filter-scope": clientFilters ? "" : undefined }),
     cards && "data-table--cards",
     props.pinEnd && "data-table--pin-end",
+    expandable && "data-table--expandable",
+    hasFilters && "data-table--filters",
   );
   return html`<div ${rootAttrs}>${
-    props.title || props.toolbar
+    props.title || props.toolbar || toggle
       ? html`<div class="data-table__toolbar">${
         props.title ? html`<span class="data-table__title">${props.title}</span>` : ""
-      }${props.toolbar ?? ""}</div>`
+      }${props.toolbar ?? ""}${columnsMenu}</div>`
       : ""
   }${region}${props.footer ? html`<div class="data-table__footer">${props.footer}</div>` : ""}</div>`;
 }

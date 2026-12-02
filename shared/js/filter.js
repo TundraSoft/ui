@@ -14,6 +14,19 @@
  * matches whole words only — "Active" must not keep an "Inactive" row —
  * and never across two elements (the end of one cell and the start of the
  * next).
+ *
+ * One column: a control that also carries `data-filter-col="<key>"` looks
+ * only at the item's `[data-col="<key>"]` cell — a `[data-table-search]`
+ * anywhere in that cell's text, a `[data-table-filter]` as whole words in
+ * it (or in the cell's `data-filter-value`, when it has one). An item with
+ * no such cell does not match. Column controls combine with the scope's
+ * search box, its other filters and each other with AND, and one that
+ * holds a value when the page loads (a server-rendered filter, a field the
+ * browser restored) is applied then.
+ *
+ * A row marked `data-filter-follow` belongs to the item before it (a
+ * DataTable's detail row): it is never matched or counted, nothing inside
+ * it is an item, and it is hidden whenever that item is.
  */
 (() => {
   // The item's text with element boundaries kept as line breaks, so
@@ -41,18 +54,48 @@
 
   function getItems(scope) {
     const table = scope.querySelector("table");
-    if (table) return [...table.querySelectorAll("tbody tr")];
+    if (table) return [...table.querySelectorAll("tbody tr")].filter((row) => !row.closest("[data-filter-follow]"));
     return [...scope.querySelectorAll("[data-filter-item]")];
   }
 
+  /** Radios and checkboxes count only while checked; an empty value filters nothing. */
+  const active = (el) => !(el.type === "radio" || el.type === "checkbox") || el.checked;
+
+  /** The column controls of a scope that hold a value: which cell, what to find, and how. */
+  function columnFilters(scope) {
+    return [...scope.querySelectorAll("[data-filter-col]")]
+      .filter((el) => el.matches("[data-table-search], [data-table-filter]") && active(el))
+      .map((el) => ({
+        col: el.getAttribute("data-filter-col"),
+        value: (el.value || "").trim().toLowerCase(),
+        whole: !el.matches("[data-table-search]"),
+      }))
+      .filter((f) => f.col && f.value);
+  }
+
+  /** The item's cell for a column: its own child first, so a cell's content never stands in for it. */
+  function cellOf(item, col) {
+    const sel = `[data-col="${CSS.escape(col)}"]`;
+    return item.querySelector(`:scope > ${sel}`) ?? item.querySelector(sel);
+  }
+
+  function matchesColumn(item, filter) {
+    const cell = cellOf(item, filter.col);
+    if (!cell) return false;
+    if (!filter.whole) return cell.textContent.toLowerCase().includes(filter.value);
+    const given = cell.getAttribute("data-filter-value");
+    return hasWhole(given === null ? wordsOf(cell) : given.toLowerCase(), filter.value);
+  }
+
   function applyFilters(scope) {
-    const searchInput = scope.querySelector("[data-table-search]");
+    const searchInput = scope.querySelector("[data-table-search]:not([data-filter-col])");
     const term = (searchInput?.value || "").trim().toLowerCase();
-    const filters = [...scope.querySelectorAll("[data-table-filter]")]
-      .filter((el) => !(el.type === "radio" || el.type === "checkbox") || el.checked)
+    const filters = [...scope.querySelectorAll("[data-table-filter]:not([data-filter-col])")]
+      .filter(active)
       .map((el) => el.value)
       .filter(Boolean)
       .map((v) => v.toLowerCase());
+    const columns = columnFilters(scope);
 
     let visible = 0;
     getItems(scope).forEach((item) => {
@@ -61,7 +104,16 @@
         const words = wordsOf(item);
         matches = filters.every((f) => hasWhole(words, f));
       }
+      if (matches && columns.length) matches = columns.every((f) => matchesColumn(item, f));
       item.hidden = !matches;
+      // What follows the item (its detail row) goes with it.
+      for (
+        let next = item.nextElementSibling;
+        next?.hasAttribute("data-filter-follow");
+        next = next.nextElementSibling
+      ) {
+        next.hidden = !matches;
+      }
       if (matches) visible++;
     });
 
@@ -80,4 +132,23 @@
     const scope = event.target.closest("[data-filter-scope]");
     if (scope) applyFilters(scope);
   });
+
+  // Column filters that already hold a value: on load, and in what a swap
+  // brought in. Scopes without one are left exactly as they were rendered.
+  function applyPreset(root) {
+    const scopes = new Set();
+    const from = root.nodeType === 1 || root.nodeType === 9 ? root : document;
+    if (from.matches?.("[data-filter-col]")) scopes.add(from.closest("[data-filter-scope]"));
+    from.querySelectorAll("[data-filter-col]").forEach((el) => scopes.add(el.closest("[data-filter-scope]")));
+    scopes.forEach((scope) => {
+      if (scope && columnFilters(scope).length) applyFilters(scope);
+    });
+  }
+
+  if (document.readyState === "loading") {
+    document.addEventListener("DOMContentLoaded", () => applyPreset(document));
+  } else {
+    applyPreset(document);
+  }
+  document.addEventListener("rapid:swapped", (event) => applyPreset(event.target));
 })();

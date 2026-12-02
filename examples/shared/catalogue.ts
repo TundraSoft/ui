@@ -22,6 +22,7 @@ import { ConsentBanner } from "../../components/consent/consent.ts";
 import { Command, CommandList } from "../../components/command/command.ts";
 import { CardFields } from "../../components/card-fields/card-fields.ts";
 import { DataTable, type DataTableColumn, type RowAction, RowActions } from "../../components/data-table/data-table.ts";
+import { cases as dataTableCases } from "./catalogue/data-table.ts";
 import { DatePicker, DatePickerPanel } from "../../components/datepicker/datepicker.ts";
 import { DateTimePicker, dateTimePresets } from "../../components/datetimepicker/datetimepicker.ts";
 import { Dropdown } from "../../components/dropdown/dropdown.ts";
@@ -116,6 +117,7 @@ import {
   type InvoiceEdits,
   invoicesTable,
   matches,
+  type OrdersState,
   periodPicker,
   type PeriodState,
   type ProjectsState,
@@ -132,6 +134,8 @@ export type CatalogueState = {
   /** What the app's bulk form has done to the invoices so far. */
   invoiceEdits?: InvoiceEdits;
   period?: PeriodState;
+  /** The orders table's sort, filters, columns and open details. */
+  orders?: OrdersState;
 };
 
 export type CatalogueCase = { label: string; html: Html };
@@ -2018,6 +2022,8 @@ function entries(routes: DemoRoutes, state: CatalogueState): Omit<CatalogueEntry
             empty: Empty({ variant: "inline", title: "No rows", icon: "table" }),
           }),
         ),
+        // Detail rows, the Columns menu and the filter row: ./catalogue/data-table.ts.
+        ...dataTableCases(routes, state),
       ],
     },
     {
