@@ -241,6 +241,37 @@ The one thing to allow if you use it: the chart engine (ApexCharts) is loaded fr
 
 ---
 
+## Translating the built-in text
+
+Components print a little text of their own: a "Close" button, "No matches.", "3 rows selected", a chart legend's
+"visible. Press Enter or Space to toggle.". Every such string can be replaced.
+
+- **`labels`** — a component that prints text takes `labels?: Partial<XLabels>`. The exported `XLabels` type lists every
+  string with its default; pass the ones you want to change.
+- **`label` and `ariaLabel`** are not part of that: `label` is the visible label of a control, `ariaLabel` is its
+  accessible name when nothing visible names it.
+- **Scripts hold no wording.** Text a script shows later ("Upload failed", "Copied") travels in the markup as
+  `data-label-*` attributes the template renders from `labels`, so a translation needs no script change. In plain HTML,
+  write those attributes yourself; without them the script falls back to English.
+
+```ts
+import { DataTable } from "@tundralibs/ui/data-table";
+import { withLabels } from "@tundralibs/ui/shared/labels";
+
+// At one call site:
+DataTable({ id: "invoices", labels: { clear: "Auswahl aufheben" } /* … */ });
+
+// Once per language: the same component with different defaults.
+export const DataTableDe = withLabels(DataTable, { clear: "Auswahl aufheben", selectAll: "Alle {n} auswählen" });
+```
+
+`withLabels` returns a plain function with the component's own props; a label passed at a call site still wins. Keep one
+wrapped set per language. Nothing is global, so two requests in different languages never meet. Counts and names are
+placeholders in braces (`{n}`, `{name}`); a plural is two keys (`one`, `other`).
+
+Older one-off props (`closeLabel`, `searchLabel`, `emptyText`, …) still work and win over `labels`; they are marked
+deprecated in the reference.
+
 ## Icons
 
 The library ships a small line-icon set (33 names, 24×24, `currentColor`, primitive shapes only). Three ways to use it:
