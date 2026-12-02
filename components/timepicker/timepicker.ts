@@ -2,17 +2,62 @@ import { type Html, html } from "@tundralibs/rapid/ui";
 import { type Attrs, classAttrs, mergeAttrs, renderAttrs } from "../../shared/attrs.ts";
 import { cx } from "../../shared/classnames.ts";
 import { Icon } from "../../shared/icons.ts";
+import { labelAttrs, resolveLabels } from "../../shared/labels.ts";
 
-/** Messages the picker reports (through the validator, or the browser's bubble) instead of its defaults. */
+/**
+ * What this one picker reports (through the validator, or the browser's
+ * bubble) instead of the defaults: the per-field wording, like
+ * `Input({ messages })` ("Enter the meeting's start."). The defaults
+ * themselves — the place to translate them once — are the same four keys
+ * of `TimePickerLabels`; a message given here wins.
+ */
 export type TimePickerMessages = {
-  /** `required` and nothing entered. Default "Enter a time." */
+  /** `required` and nothing entered. Default `labels.required`. */
   required?: string;
-  /** Hours without minutes, or the other way round. Default "Enter hours and minutes." */
+  /** Hours without minutes, or the other way round. Default `labels.incomplete`. */
   incomplete?: string;
-  /** Before `min`. Default "Pick {min} or later." */
+  /** Before `min`; `{min}` is filled. Default `labels.min`. */
   min?: string;
-  /** After `max`. Default "Pick {max} or earlier." */
+  /** After `max`; `{max}` is filled. Default `labels.max`. */
   max?: string;
+};
+
+/** The text `TimePicker` prints of its own. */
+export type TimePickerLabels = {
+  /** Accessible name of the hours segment. Default "Hours". */
+  hours: string;
+  /** Accessible name of the minutes segment. Default "Minutes". */
+  minutes: string;
+  /** Placeholder of an empty segment. Default "--". */
+  placeholder: string;
+  /** Accessible name of the button that opens the slot list. Default "Choose a time". */
+  toggle: string;
+  /** Accessible name of the slot list of a picker with no name of its own. Default "Times". */
+  list: string;
+  /** Accessible name of the slot list of a named picker; `{name}` is its `ariaLabel`. Default "{name}: times". */
+  listOf: string;
+  /** Reported (by timepicker.js) when `required` and nothing is entered. Default "Enter a time." */
+  required: string;
+  /** Reported for hours without minutes, or the other way round. Default "Enter hours and minutes." */
+  incomplete: string;
+  /** Reported for a time before `min`; `{min}` is filled. Default "Pick {min} or later." */
+  min: string;
+  /** Reported for a time after `max`; `{max}` is filled. Default "Pick {max} or earlier." */
+  max: string;
+};
+
+/** English defaults of `TimePickerLabels`. */
+export const TIME_PICKER_LABELS: TimePickerLabels = {
+  hours: "Hours",
+  minutes: "Minutes",
+  placeholder: "--",
+  toggle: "Choose a time",
+  list: "Times",
+  listOf: "{name}: times",
+  required: "Enter a time.",
+  incomplete: "Enter hours and minutes.",
+  min: "Pick {min} or later.",
+  max: "Pick {max} or earlier.",
 };
 
 export type TimePickerProps = {
@@ -46,10 +91,18 @@ export type TimePickerProps = {
   /** A chip after the value naming the zone the time is in (`"UTC"`). Text only — it converts nothing. */
   zone?: string;
   /** Accessible name for the whole control when no `<label for>` points at it. */
+  ariaLabel?: string;
+  /**
+   * Older name of `ariaLabel`: still honoured, and `ariaLabel` wins when both are set.
+   * @deprecated Use `ariaLabel`.
+   */
   label?: string;
   /** Which edge of the field the slot list aligns to. */
   align?: "start" | "end";
+  /** This field's own validation wording, over the defaults in `labels`; see `TimePickerMessages`. */
   messages?: TimePickerMessages;
+  /** Built-in text, validation defaults included; see `TimePickerLabels`. */
+  labels?: Partial<TimePickerLabels>;
   /** Extra attributes for the root (a caller's `class` is merged). */
   attrs?: Attrs;
 };
@@ -107,6 +160,8 @@ export function TimePicker(props: TimePickerProps): Html {
   const lo = timeToMinutes(props.min) ?? 0;
   const hi = timeToMinutes(props.max) ?? 1439;
   const msg = props.messages ?? {};
+  const l = resolveLabels(TIME_PICKER_LABELS, props.labels);
+  const name = props.ariaLabel ?? props.label;
 
   const slots = timeSlots(Math.max(MIN_SLOT_STEP, step)).map((slot) => {
     const t = timeToMinutes(slot)!;
@@ -140,10 +195,10 @@ export function TimePicker(props: TimePickerProps): Html {
         inputmode: "numeric",
         autocomplete: "off",
         maxlength: "2",
-        placeholder: "--",
+        placeholder: l.placeholder,
         value: segValue,
         role: "spinbutton",
-        "aria-label": part === "hour" ? "Hours" : "Minutes",
+        "aria-label": part === "hour" ? l.hours : l.minutes,
         "aria-valuemin": part === "hour" ? "0" : "0",
         "aria-valuemax": part === "hour" ? "23" : "59",
         "aria-valuenow": segValue ? String(Number(segValue)) : undefined,
@@ -158,6 +213,10 @@ export function TimePicker(props: TimePickerProps): Html {
         "data-msg-incomplete": part === "hour" ? msg.incomplete : undefined,
         "data-msg-min": part === "hour" ? msg.min : undefined,
         "data-msg-max": part === "hour" ? msg.max : undefined,
+        // The defaults timepicker.js reports when `messages` has no word.
+        ...(part === "hour"
+          ? labelAttrs({ required: l.required, incomplete: l.incomplete, min: l.min, max: l.max })
+          : {}),
       })}>
     `;
 
@@ -193,10 +252,10 @@ export function TimePicker(props: TimePickerProps): Html {
         required: props.required ? "" : undefined,
         disabled: props.disabled ? "" : undefined,
         "aria-invalid": props.invalid ? "true" : undefined,
-        "aria-label": props.label,
+        "aria-label": name,
         "data-timepicker-value": "",
       })}><div class="timepicker__field" role="group" ${renderAttrs({
-        "aria-label": props.label,
+        "aria-label": name,
       })}>
         <span class="timepicker__icon" aria-hidden="true">${Icon("clock", {
           size: 15,
@@ -213,7 +272,7 @@ export function TimePicker(props: TimePickerProps): Html {
           : ""}<button
           type="button"
           class="timepicker__toggle"
-          aria-label="Choose a time"
+          aria-label="${l.toggle}"
           aria-haspopup="listbox"
           aria-expanded="false"
           aria-controls="${listId}"
@@ -233,7 +292,7 @@ export function TimePicker(props: TimePickerProps): Html {
         id="${listId}"
         role="listbox"
         tabindex="-1"
-        aria-label="${props.label ? `${props.label}: times` : "Times"}"
+        aria-label="${name ? l.listOf.replace("{name}", () => name) : l.list}"
         data-step="${String(
           step,
         )}"

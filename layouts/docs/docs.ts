@@ -1,7 +1,22 @@
 import { type Html, html } from "@tundralibs/rapid/ui";
 import { type Attrs, classAttrs } from "../../shared/attrs.ts";
+import { resolveLabels } from "../../shared/labels.ts";
 import { SidebarToggle } from "../../components/sidebar/sidebar.ts";
 import { frameHeader } from "../header.ts";
+
+/** The text `DocsLayout` prints of its own. */
+export type DocsLayoutLabels = {
+  /**
+   * The table of contents: its nav's accessible name, its heading, and the
+   * button that unfolds it where it is a disclosure. Default "On this page".
+   */
+  toc: string;
+  /** Accessible name of the button that opens the nav drawer. Default "Open navigation". */
+  drawerToggle: string;
+};
+
+/** English defaults of `DocsLayoutLabels`. */
+export const DOCS_LAYOUT_LABELS: DocsLayoutLabels = { toc: "On this page", drawerToggle: "Open navigation" };
 
 export type DocsLayoutProps = {
   header?: Html;
@@ -20,17 +35,26 @@ export type DocsLayoutProps = {
   footer?: Html;
   stickyHeader?: boolean;
   contentId?: string;
+  /** Built-in text; see `DocsLayoutLabels`. */
+  labels?: Partial<DocsLayoutLabels>;
   attrs?: Attrs;
 };
 
 /** Nav · content · table of contents. */
 export function DocsLayout(props: DocsLayoutProps): Html {
+  const l = resolveLabels(DOCS_LAYOUT_LABELS, props.labels);
   const tocId = `${props.contentId ?? "main-content"}-toc`;
   return html`<div${
     classAttrs("layout layout--docs", props.attrs, props.stickyHeader === false && "layout--static-header")
   }>${
     frameHeader(
-      html`${SidebarToggle({ targetId: props.navId, attrs: { class: "layout__drawer-toggle" } })}${props.header ?? ""}`,
+      html`${
+        SidebarToggle({
+          targetId: props.navId,
+          labels: { name: l.drawerToggle },
+          attrs: { class: "layout__drawer-toggle" },
+        })
+      }${props.header ?? ""}`,
       props.subheader,
     )
   }<div class="layout__body">${props.nav}<div class="layout__backdrop" data-toggle-close="#${props.navId}"></div><main class="layout__content" id="${
@@ -39,7 +63,10 @@ export function DocsLayout(props: DocsLayoutProps): Html {
     props.toc &&
     html`
       <nav class="layout__toc"
-        aria-label="On this page"><button type="button" class="layout__toc-toggle js-only" data-toggle="#${tocId}" data-toggle-class aria-expanded="false" aria-controls="${tocId}">On this page</button><p class="layout__toc-title">On this page</p><div class="layout__toc-body" id="${tocId}" data-scrollspy>${props
+        aria-label="${l
+          .toc}"><button type="button" class="layout__toc-toggle js-only" data-toggle="#${tocId}" data-toggle-class aria-expanded="false" aria-controls="${tocId}">${l
+          .toc}</button><p class="layout__toc-title">${l
+          .toc}</p><div class="layout__toc-body" id="${tocId}" data-scrollspy>${props
           .toc}</div></nav>
     `
   }</main></div>${props.footer && html`<footer class="layout__footer">${props.footer}</footer>`}</div>`;

@@ -1,8 +1,32 @@
 import { type Html, html } from "@tundralibs/rapid/ui";
 import { type Attrs, classAttrs, mergeAttrs, renderAttrs } from "../../shared/attrs.ts";
 import { Icon } from "../../shared/icons.ts";
+import { resolveLabels } from "../../shared/labels.ts";
 
 export type RatingSize = "sm" | "md" | "lg";
+
+/** The text `Rating` prints of its own. */
+export type RatingLabels = {
+  /** Accessible name and tooltip of each star; `{n}` and `{max}` are filled. Default "{n} of {max} stars". */
+  star: string;
+  /** A name per star, first star first, over `star` ("Poor", "Fair", "Good" …). */
+  stars?: string[];
+  /** Accessible name of a read-only rating; `{label}`, `{value}` and `{max}` are filled. Default "{label}: {value} out of {max}". */
+  value: string;
+  /** The group's accessible name when neither `ariaLabel` nor `label` is given. Default "Rating". */
+  name: string;
+};
+
+/** English defaults of `RatingLabels`. */
+export const RATING_LABELS: RatingLabels = {
+  star: "{n} of {max} stars",
+  value: "{label}: {value} out of {max}",
+  name: "Rating",
+};
+
+/** Fill the `{name}` placeholders of a label. */
+const fill = (text: string, values: Record<string, string | number>): string =>
+  text.replace(/\{(\w+)\}/g, (match, key: string) => (Object.hasOwn(values, key) ? String(values[key]) : match));
 
 export type RatingProps = {
   id: string;
@@ -15,10 +39,18 @@ export type RatingProps = {
   /** Display only: no inputs, a `role="img"` with the value as its name. */
   readOnly?: boolean;
   size?: RatingSize;
-  /** The group's accessible name ("Your rating", "Average rating"). */
-  label: string;
-  /** Per-star accessible names; default "N of max stars". */
-  labels?: string[];
+  /** The group's accessible name ("Your rating", "Average rating"). @default `labels.name` ("Rating") */
+  ariaLabel?: string;
+  /**
+   * Older name of `ariaLabel`: still honoured, and `ariaLabel` wins when both are set.
+   * @deprecated Use `ariaLabel`.
+   */
+  label?: string;
+  /**
+   * Built-in text; see `RatingLabels`. An array is the older way to
+   * give `labels.stars` (one accessible name per star) and still works.
+   */
+  labels?: Partial<RatingLabels> | string[];
   /** Clicking the picked star again clears the rating (rating.js). */
   clearable?: boolean;
   disabled?: boolean;
@@ -34,6 +66,11 @@ export type RatingProps = {
  * needs the script.
  */
 export function Rating(props: RatingProps): Html {
+  const l = resolveLabels(
+    RATING_LABELS,
+    Array.isArray(props.labels) ? { stars: props.labels } : props.labels,
+    { name: props.ariaLabel ?? props.label },
+  );
   const max = props.max ?? 5;
   const size = props.size ?? "md";
   const value = Math.max(0, Math.min(max, props.value ?? 0));
@@ -64,7 +101,7 @@ export function Rating(props: RatingProps): Html {
         mergeAttrs(props.attrs, {
           id: props.id,
           role: "img",
-          "aria-label": `${props.label}: ${value} out of ${max}`,
+          "aria-label": fill(l.value, { label: l.name, value, max }),
         }),
         `rating--${size}`,
       )
@@ -75,7 +112,7 @@ export function Rating(props: RatingProps): Html {
   // (later siblings) are the stars *below* the pick — the ones that fill.
   const items = Array.from({ length: max }, (_, i) => max - i).map((n) => {
     const inputId = `${props.id}-${n}`;
-    const name = props.labels?.[n - 1] ?? `${n} of ${max} stars`;
+    const name = l.stars?.[n - 1] ?? fill(l.star, { n, max });
     return html`
       <input type="radio" class="rating__input sr-only" id="${inputId}" ${renderAttrs({
         name: props.name,
@@ -93,7 +130,7 @@ export function Rating(props: RatingProps): Html {
       mergeAttrs(props.attrs, {
         id: props.id,
         role: "radiogroup",
-        "aria-label": props.label,
+        "aria-label": l.name,
         "data-rating": "",
         "data-rating-clearable": props.clearable ? "" : undefined,
         disabled: props.disabled ? "" : undefined,
@@ -101,5 +138,5 @@ export function Rating(props: RatingProps): Html {
       `rating--${size}`,
       props.disabled && "rating--disabled",
     )
-  }><legend class="sr-only">${props.label}</legend>${items}</fieldset>`;
+  }><legend class="sr-only">${l.name}</legend>${items}</fieldset>`;
 }

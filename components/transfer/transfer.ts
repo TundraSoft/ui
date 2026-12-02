@@ -1,6 +1,56 @@
 import { type Html, html } from "@tundralibs/rapid/ui";
 import { type Attrs, classAttrs, mergeAttrs } from "../../shared/attrs.ts";
 import { Icon } from "../../shared/icons.ts";
+import { resolveLabels } from "../../shared/labels.ts";
+
+/** The text `Transfer` prints of its own. */
+export type TransferLabels = {
+  /** Heading of the available list when `sourceTitle` is not given. Default "Available". */
+  sourceTitle: string;
+  /** Heading of the chosen list, and the native select's name, when `targetTitle` is not given. Default "Chosen". */
+  targetTitle: string;
+  /** Placeholder of each list's search box. Default "Search". */
+  searchPlaceholder: string;
+  /**
+   * Accessible name of a list's search box: `{title}` is that list's
+   * heading as given, `{titleLower}` the same in lower case.
+   * Default "Search {titleLower}".
+   */
+  search: string;
+  /** Shown in a list with nothing in it (transfer.js reads `data-empty-text`). Default "Nothing here". */
+  empty: string;
+  /** Shown when a search matches nothing (`data-no-match-text`). Default "No matches". */
+  noMatch: string;
+  /** Accessible name of the group of move buttons. Default "Move items". */
+  controls: string;
+  /** Name and tooltip of the » button. Default "Move all to chosen". */
+  allToTarget: string;
+  /** Name and tooltip of the › button. Default "Move selected to chosen". */
+  toTarget: string;
+  /** Name and tooltip of the ‹ button. Default "Move selected to available". */
+  toSource: string;
+  /** Name and tooltip of the « button. Default "Move all to available". */
+  allToSource: string;
+};
+
+/** English defaults of `TransferLabels`. */
+export const TRANSFER_LABELS: TransferLabels = {
+  sourceTitle: "Available",
+  targetTitle: "Chosen",
+  searchPlaceholder: "Search",
+  search: "Search {titleLower}",
+  empty: "Nothing here",
+  noMatch: "No matches",
+  controls: "Move items",
+  allToTarget: "Move all to chosen",
+  toTarget: "Move selected to chosen",
+  toSource: "Move selected to available",
+  allToSource: "Move all to available",
+};
+
+/** Fill the `{name}` placeholders of a label. */
+const fill = (text: string, values: Record<string, string | number>): string =>
+  text.replace(/\{(\w+)\}/g, (match, key: string) => (Object.hasOwn(values, key) ? String(values[key]) : match));
 
 /** Height of each list: sm 12rem, md 16rem, lg 24rem. */
 export type TransferSize = "sm" | "md" | "lg";
@@ -21,12 +71,16 @@ export type TransferProps = {
   /** Posted once per chosen item (`<select multiple>`). */
   name: string;
   options: TransferOption[];
-  /** Heading of the available list. @default "Available" */
+  /** Heading of the available list. @default `labels.sourceTitle` ("Available") */
   sourceTitle?: string;
-  /** Heading of the chosen list. @default "Chosen" */
+  /** Heading of the chosen list. @default `labels.targetTitle` ("Chosen") */
   targetTitle?: string;
   /** A search box above each list that filters its items. @default true */
   searchable?: boolean;
+  /**
+   * Older form of `labels.searchPlaceholder`: still honoured, and wins over it when both are set.
+   * @deprecated Use `labels.searchPlaceholder`.
+   */
   searchPlaceholder?: string;
   /** @default "md" */
   size?: TransferSize;
@@ -34,19 +88,27 @@ export type TransferProps = {
   required?: boolean;
   /** Text for `required` (→ `data-msg-required` on the native select). */
   requiredMessage?: string;
-  /** Shown in a list with nothing in it. @default "Nothing here" */
+  /**
+   * Older form of `labels.empty`: still honoured, and wins over it when both are set.
+   * @deprecated Use `labels.empty`.
+   */
   emptyText?: string;
-  /** Shown when a search matches nothing. @default "No matches" */
+  /**
+   * Older form of `labels.noMatch`: still honoured, and wins over it when both are set.
+   * @deprecated Use `labels.noMatch`.
+   */
   noMatchText?: string;
   disabled?: boolean;
+  /** Built-in text; see `TransferLabels`. */
+  labels?: Partial<TransferLabels>;
   attrs?: Attrs;
 };
 
 const MOVES = [
-  { move: "all-to-target", icon: "chevronsRight", label: "Move all to chosen" },
-  { move: "to-target", icon: "chevronRight", label: "Move selected to chosen" },
-  { move: "to-source", icon: "chevronLeft", label: "Move selected to available" },
-  { move: "all-to-source", icon: "chevronsLeft", label: "Move all to available" },
+  { move: "all-to-target", icon: "chevronsRight", label: "allToTarget" },
+  { move: "to-target", icon: "chevronRight", label: "toTarget" },
+  { move: "to-source", icon: "chevronLeft", label: "toSource" },
+  { move: "all-to-source", icon: "chevronsLeft", label: "allToSource" },
 ] as const;
 
 /**
@@ -62,6 +124,13 @@ const MOVES = [
  * stack and the buttons turn into a row between them.
  */
 export function Transfer(props: TransferProps): Html {
+  const l = resolveLabels(TRANSFER_LABELS, props.labels, {
+    sourceTitle: props.sourceTitle,
+    targetTitle: props.targetTitle,
+    searchPlaceholder: props.searchPlaceholder,
+    empty: props.emptyText,
+    noMatch: props.noMatchText,
+  });
   const id = props.id;
   const size = props.size ?? "md";
   const searchable = props.searchable !== false;
@@ -84,7 +153,7 @@ export function Transfer(props: TransferProps): Html {
       disabled: props.disabled ? "" : undefined,
       "data-msg-required": props.requiredMessage,
       "data-validate-proxy": `#${id}-target`,
-      "aria-label": props.targetTitle ?? "Chosen",
+      "aria-label": l.targetTitle,
     })
   }>${
     props.options.map((o) =>
@@ -95,7 +164,7 @@ export function Transfer(props: TransferProps): Html {
   }</select>`;
 
   const list = (side: "source" | "target") => {
-    const title = side === "source" ? props.sourceTitle ?? "Available" : props.targetTitle ?? "Chosen";
+    const title = side === "source" ? l.sourceTitle : l.targetTitle;
     const items = props.options.filter((o) => Boolean(o.selected) === (side === "target"));
     const search = searchable
       ? html`<input type="search" ${
@@ -103,8 +172,8 @@ export function Transfer(props: TransferProps): Html {
           "data-transfer-search": "",
           "data-validate-skip": "",
           form: `${id}-search-scope`,
-          placeholder: props.searchPlaceholder ?? "Search",
-          "aria-label": `Search ${title.toLowerCase()}`,
+          placeholder: l.searchPlaceholder,
+          "aria-label": fill(l.search, { title, titleLower: title.toLowerCase() }),
           autocomplete: "off",
         })
       }>`
@@ -140,21 +209,19 @@ export function Transfer(props: TransferProps): Html {
         `
       )
     }</ul>
-      <p class="transfer__empty" data-transfer-empty data-empty-text="${
-      props.emptyText ?? "Nothing here"
-    }" data-no-match-text="${props.noMatchText ?? "No matches"}" ${items.length ? "hidden" : ""}>${
-      props.emptyText ?? "Nothing here"
-    }</p>
+      <p class="transfer__empty" data-transfer-empty data-empty-text="${l.empty}" data-no-match-text="${l.noMatch}" ${
+      items.length ? "hidden" : ""
+    }>${l.empty}</p>
     </div>`;
   };
 
-  const controls = html`<div class="transfer__controls" role="group" aria-label="Move items">${
+  const controls = html`<div class="transfer__controls" role="group" aria-label="${l.controls}">${
     MOVES.map((m) =>
       html`<button type="button" ${
         classAttrs("btn btn--outline btn--sm btn--icon transfer__move", {
           "data-transfer-move": m.move,
-          "aria-label": m.label,
-          title: m.label,
+          "aria-label": l[m.label],
+          title: l[m.label],
           disabled: props.disabled ? "" : undefined,
         })
       }>${Icon(m.icon, { size: 16 })}</button>`

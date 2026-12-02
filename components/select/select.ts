@@ -2,8 +2,29 @@ import { type Html, html } from "@tundralibs/rapid/ui";
 import { type Attrs, classAttrs, mergeAttrs, renderAttrs } from "../../shared/attrs.ts";
 import { cx } from "../../shared/classnames.ts";
 import { Icon } from "../../shared/icons.ts";
+import { resolveLabels } from "../../shared/labels.ts";
 import { ComboboxList } from "../combobox/combobox.ts";
 import type { InputSize } from "../input/input.ts";
+
+/**
+ * The text `Select` prints of its own. The keyboard-hint bar under the
+ * list ("navigate", "select", "12 matches") is the Combobox's.
+ */
+export type SelectLabels = {
+  /** Placeholder of the search box at the top of the list. Default "Search…". */
+  searchPlaceholder: string;
+  /** Accessible name of the search box. Default "Search options". */
+  search: string;
+  /** Shown in the list when the search matches nothing. Default "No matches.". */
+  empty: string;
+};
+
+/** English defaults of `SelectLabels`. */
+export const SELECT_LABELS: SelectLabels = {
+  searchPlaceholder: "Search…",
+  search: "Search options",
+  empty: "No matches.",
+};
 
 export type SelectOption = {
   value: string;
@@ -24,6 +45,11 @@ export type SelectProps = {
   value?: string;
   placeholder?: string;
   options: SelectOption[];
+  /**
+   * Accessible name when no `<label for>` points at the control — a
+   * toolbar filter. It names the visible button and the native select.
+   */
+  ariaLabel?: string;
   disabled?: boolean;
   required?: boolean;
   /**
@@ -43,12 +69,23 @@ export type SelectProps = {
    * Enter in a sibling field from submitting. @default true
    */
   searchable?: boolean;
-  /** Placeholder of the search box. @default "Search…" */
+  /**
+   * Older form of `labels.searchPlaceholder`: still honoured, and wins over it when both are set.
+   * @deprecated Use `labels.searchPlaceholder`.
+   */
   searchPlaceholder?: string;
-  /** Accessible name of the search box. @default "Search options" */
+  /**
+   * Older form of `labels.search`: still honoured, and wins over it when both are set.
+   * @deprecated Use `labels.search`.
+   */
   searchLabel?: string;
-  /** Shown when nothing matches the search. @default "No matches." */
+  /**
+   * Older form of `labels.empty`: still honoured, and wins over it when both are set.
+   * @deprecated Use `labels.empty`.
+   */
   emptyText?: string;
+  /** Built-in text; see `SelectLabels`. */
+  labels?: Partial<SelectLabels>;
   extraClass?: string;
   attrs?: Attrs;
 };
@@ -66,6 +103,14 @@ export type SelectProps = {
  * unless `searchable: false`.
  */
 export function Select(props: SelectProps): Html {
+  const l = resolveLabels(SELECT_LABELS, props.labels, {
+    searchPlaceholder: props.searchPlaceholder,
+    search: props.searchLabel,
+    empty: props.emptyText,
+  });
+  // combobox.js reads the "no matches" wording from the listbox, and only
+  // an override needs to travel: its own fallback is the default.
+  const emptyOverride = props.emptyText ?? props.labels?.empty;
   const base = props.id ?? (props.name ? `select-${props.name}` : "select");
   // `<base>-list` is the popup (what opens and closes), `<base>-listbox`
   // the scrolling listbox inside it, under the search box.
@@ -94,6 +139,7 @@ export function Select(props: SelectProps): Html {
     "data-msg-required": props.requiredMessage,
     // Hidden behind the UI, so its errors are reported on the button.
     "data-validate-proxy": `#${base}`,
+    "aria-label": props.ariaLabel,
   });
 
   const placeholderOption = props.placeholder
@@ -129,9 +175,9 @@ export function Select(props: SelectProps): Html {
       <div
         class="combobox__search">${Icon("search", {
           size: 14,
-        })}<input type="search" class="combobox__search-input" id="${base}-search" form="${base}-search-scope" placeholder="${props
-          .searchPlaceholder ?? "Search…"}" aria-label="${props.searchLabel ??
-          "Search options"}" aria-controls="${listboxId}" autocomplete="off" spellcheck="false" data-combobox-search data-validate-skip></div>
+        })}<input type="search" class="combobox__search-input" id="${base}-search" form="${base}-search-scope" placeholder="${l
+          .searchPlaceholder}" aria-label="${l
+          .search}" aria-controls="${listboxId}" autocomplete="off" spellcheck="false" data-combobox-search data-validate-skip></div>
     `
     : "";
 
@@ -154,7 +200,7 @@ export function Select(props: SelectProps): Html {
             "aria-invalid": props.invalid ? "true" : undefined,
             "aria-required": props.required ? "true" : undefined,
             // A label given through attrs names the visible control too.
-            "aria-label": props.attrs?.["aria-label"],
+            "aria-label": props.ariaLabel ?? props.attrs?.["aria-label"],
             "aria-labelledby": props.attrs?.["aria-labelledby"],
             "data-placeholder": props.placeholder,
           },
@@ -162,12 +208,12 @@ export function Select(props: SelectProps): Html {
         ?.label ?? props.placeholder ?? ""}</span></button><span class="combobox__caret">${Icon("chevronDown", {
           size: 15,
         })}</span></div><div class="combobox__list combobox__list--popup" id="${listId}" hidden>${search}<div class="combobox__options" id="${listboxId}" role="listbox"${renderAttrs(
-          { "data-combobox-empty": props.emptyText },
+          { "data-combobox-empty": emptyOverride },
         )}>${ComboboxList({
           id: base,
           options: props.options,
           selected: current?.value,
-          emptyText: props.emptyText,
+          emptyText: l.empty,
         })}</div></div></div></div></div>
   `;
 }

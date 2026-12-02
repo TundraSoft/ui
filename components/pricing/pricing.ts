@@ -1,7 +1,23 @@
 import { type Html, html } from "@tundralibs/rapid/ui";
-import { type Attrs, classAttrs, mergeAttrs } from "../../shared/attrs.ts";
+import { type Attrs, classAttrs, mergeAttrs, renderAttrs } from "../../shared/attrs.ts";
 import { cx } from "../../shared/classnames.ts";
 import { Icon } from "../../shared/icons.ts";
+import { labelAttrs, resolveLabels } from "../../shared/labels.ts";
+
+/** The text `PricingTable` prints of its own. */
+export type PricingLabels = {
+  /** Accessible name of the monthly / yearly switch. Default "Billing period". */
+  billingPeriod: string;
+  /**
+   * Printed after a yearly price on a page without the script, where both
+   * prices show (pricing.css reads it from `data-label-yearly-suffix`).
+   * Default " / yr".
+   */
+  yearlySuffix: string;
+};
+
+/** English defaults of `PricingLabels`. */
+export const PRICING_LABELS: PricingLabels = { billingPeriod: "Billing period", yearlySuffix: " / yr" };
 
 /** Plans per row from 768px up (they stack below). */
 export type PricingColumns = "2" | "3" | "4";
@@ -52,6 +68,8 @@ export type PricingTableProps = {
    * price. Without JS both prices show, labelled.
    */
   toggle?: PricingToggle;
+  /** Built-in text; see `PricingLabels`. */
+  labels?: Partial<PricingLabels>;
   attrs?: Attrs;
 };
 
@@ -64,10 +82,12 @@ function feature(f: PricingFeature): Html {
   `;
 }
 
-function plan(p: PricingPlan, yearly: boolean): Html {
+function plan(p: PricingPlan, yearly: boolean, l: PricingLabels): Html {
   const prices = yearly && p.priceYearly !== undefined
     ? html`
-      <span class="pricing__price" data-period="monthly">${p.price}</span><span class="pricing__price"
+      <span class="pricing__price" data-period="monthly">${p.price}</span><span${renderAttrs(
+        labelAttrs({ yearlySuffix: l.yearlySuffix }),
+      )} class="pricing__price"
         data-period="yearly">${p.priceYearly}</span>
     `
     : html`<span class="pricing__price">${p.price}</span>`;
@@ -87,6 +107,7 @@ function plan(p: PricingPlan, yearly: boolean): Html {
  * counts. A `toggle` adds the monthly/yearly switch.
  */
 export function PricingTable(props: PricingTableProps): Html {
+  const l = resolveLabels(PRICING_LABELS, props.labels);
   const yearly = Boolean(props.toggle);
   const name = props.toggle?.name ?? "billing";
   const attrs = mergeAttrs(props.attrs, {
@@ -95,7 +116,7 @@ export function PricingTable(props: PricingTableProps): Html {
   });
   const toggle = props.toggle &&
     html`
-      <div class="pricing__toggle" role="radiogroup" aria-label="Billing period"><label
+      <div class="pricing__toggle" role="radiogroup" aria-label="${l.billingPeriod}"><label
           class="pricing__toggle-option"><input class="pricing__toggle-input" type="radio" name="${name}"
             value="monthly" checked data-pricing-period><span class="pricing__toggle-label">${props.toggle
               .monthly}</span></label><label class="pricing__toggle-option"><input class="pricing__toggle-input"
@@ -105,6 +126,6 @@ export function PricingTable(props: PricingTableProps): Html {
     `;
   return html`
     <div${classAttrs(cx("pricing", `pricing--${props.columns ?? "3"}`), attrs)}>${toggle}<div
-        class="pricing__plans">${props.plans.map((p) => plan(p, yearly))}</div></div>
+        class="pricing__plans">${props.plans.map((p) => plan(p, yearly, l))}</div></div>
   `;
 }

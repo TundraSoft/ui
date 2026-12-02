@@ -26,6 +26,12 @@ export type SegmentedProps = {
   value?: string;
   size?: "sm" | "md";
   block?: boolean;
+  /** The group's accessible name when no visible label names it. */
+  ariaLabel?: string;
+  /**
+   * Older name of `ariaLabel`: still honoured, and `ariaLabel` wins when both are set.
+   * @deprecated Use `ariaLabel`.
+   */
   legend?: string;
   /** Extra attributes on every radio, e.g. `data-table-filter` for filter.js
    * or `data-view-target` for view-switch.js. */
@@ -51,7 +57,9 @@ export function Segmented(props: SegmentedProps): Html {
       props.size === "sm" && "segmented--sm",
       iconOnly && "segmented--icon",
       props.block && "segmented--block",
-    )} role="radiogroup" id="${props.id}" data-segmented ${renderAttrs({ "aria-label": props.legend })}>${props.options
+    )} role="radiogroup" id="${props.id}" data-segmented ${renderAttrs({
+      "aria-label": props.ariaLabel ?? props.legend,
+    })}>${props.options
       .map(
         (opt, i) => {
           const optId = `${props.id}-${i}`;

@@ -1,6 +1,7 @@
 import { type Html, html, raw, render } from "@tundralibs/rapid/ui";
 import { type Attrs, classAttrs, mergeAttrs, renderAttrs } from "../../shared/attrs.ts";
 import { cx } from "../../shared/classnames.ts";
+import { resolveLabels } from "../../shared/labels.ts";
 
 /** How a revealed block arrives: fade in place, rise from below, grow from 96%, or sharpen from a blur. */
 export type RevealEffect = "fade" | "rise" | "scale" | "blur";
@@ -276,6 +277,15 @@ export type ScrollStep = {
   media?: Html;
 };
 
+/** The text `ScrollSteps` prints of its own. */
+export type ScrollStepsLabels = {
+  /** The step list's accessible name when `ariaLabel` is not given. Default "Steps". */
+  name: string;
+};
+
+/** English defaults of `ScrollStepsLabels`. */
+export const SCROLL_STEPS_LABELS: ScrollStepsLabels = { name: "Steps" };
+
 export type ScrollStepsProps = {
   /** Required: the step ids derive from it. */
   id: string;
@@ -284,8 +294,15 @@ export type ScrollStepsProps = {
   height?: ScrollStepsHeight;
   /** Which side the stage sits on at ≥ 768. @default "end" */
   stage?: "start" | "end";
-  /** Accessible name of the step list. @default "Steps" */
+  /** Accessible name of the step list. @default `labels.name` ("Steps") */
+  ariaLabel?: string;
+  /**
+   * Older name of `ariaLabel`: still honoured, and `ariaLabel` wins when both are set.
+   * @deprecated Use `ariaLabel`.
+   */
   label?: string;
+  /** Built-in text; see `ScrollStepsLabels`. */
+  labels?: Partial<ScrollStepsLabels>;
   /**
    * Mute the text of the steps that are not current. `false` keeps every
    * step at full text colour — only the stage's picture changes. @default true
@@ -353,6 +370,7 @@ function withIdPrefix(media: Html, prefix: string): Html {
  * focus inside a picture moves to the new picture as the step changes.
  */
 export function ScrollSteps(props: ScrollStepsProps): Html {
+  const l = resolveLabels(SCROLL_STEPS_LABELS, props.labels, { name: props.ariaLabel ?? props.label });
   const attrs = mergeAttrs(props.attrs, { id: props.id, "data-scroll-steps": "" });
   const cls = cx(
     "scroll-steps",
@@ -383,7 +401,7 @@ export function ScrollSteps(props: ScrollStepsProps): Html {
   );
   return html`
     <section${classAttrs(cls, attrs)}>
-      <ol class="scroll-steps__list" aria-label="${props.label ?? "Steps"}">${steps}</ol>
+      <ol class="scroll-steps__list" aria-label="${l.name}">${steps}</ol>
       <div class="scroll-steps__stage">${media}</div>
       </section>
   `;

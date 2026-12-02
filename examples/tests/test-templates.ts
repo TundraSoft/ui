@@ -645,6 +645,475 @@ if (await pathExists("dist/ui.js") && await pathExists("dist/ui.css")) {
       "Dropdown emptyText over labels.empty",
       Dropdown({ id: "d", trigger: "1", content: html``, emptyText: "prop", labels: { empty: "label" } }),
       ">prop<",
+/* ---------------- built-in text: components m–z, the layouts, the templates */
+// Every string a component prints of its own is a key of its `XLabels`:
+// rendered with each key replaced by a marker, every marker shows and no
+// English is left; a `data-label-*` attribute has a script (or stylesheet)
+// that reads it; older props for the same text and name still work.
+{
+  const { withLabels } = await import("../../shared/labels.ts");
+  const { Menubar, MENUBAR_LABELS } = await import("../../components/menubar/menubar.ts");
+  const { ConfirmModal, CONFIRM_MODAL_LABELS, Modal, MODAL_LABELS } = await import("../../components/modal/modal.ts");
+  const { NUMBER_INPUT_LABELS, NumberInput } = await import("../../components/number-input/number-input.ts");
+  const { Otp, OTP_LABELS } = await import("../../components/otp/otp.ts");
+  const { Pagination, PAGINATION_LABELS } = await import("../../components/pagination/pagination.ts");
+  const { Popover } = await import("../../components/popover/popover.ts");
+  const { PRICING_LABELS, PricingTable } = await import("../../components/pricing/pricing.ts");
+  const { Rating, RATING_LABELS } = await import("../../components/rating/rating.ts");
+  const { SCROLL_STEPS_LABELS, ScrollSteps } = await import("../../components/reveal/reveal.ts");
+  const { ScrollArea } = await import("../../components/scroll-area/scroll-area.ts");
+  const { SCROLL_SPY_LABELS, ScrollSpy } = await import("../../components/scrollspy/scrollspy.ts");
+  const { Segmented } = await import("../../components/segmented/segmented.ts");
+  const { Select, SELECT_LABELS } = await import("../../components/select/select.ts");
+  const { Sheet, SHEET_LABELS } = await import("../../components/sheet/sheet.ts");
+  const side = await import("../../components/sidebar/sidebar.ts");
+  const { SPLIT_PANE_LABELS, SplitPane } = await import("../../components/split-pane/split-pane.ts");
+  const { Stat, STAT_LABELS } = await import("../../components/stat/stat.ts");
+  const toggles = await import("../../components/switch/switch.ts");
+  const { Testimonial, TESTIMONIAL_LABELS, TestimonialGrid } = await import(
+    "../../components/testimonial/testimonial.ts"
+  );
+  const time = await import("../../components/timepicker/timepicker.ts");
+  const { Toast, TOAST_LABELS } = await import("../../components/toast/toast.ts");
+  const { ToggleGroup } = await import("../../components/toggle/toggle.ts");
+  const { Tour, TOUR_LABELS } = await import("../../components/tour/tour.ts");
+  const { Transfer, TRANSFER_LABELS } = await import("../../components/transfer/transfer.ts");
+  const { Wizard, WIZARD_LABELS } = await import("../../components/wizard/wizard.ts");
+  const { DOCS_LAYOUT_LABELS, DocsLayout } = await import("../../layouts/docs/docs.ts");
+  const { RAIL_LAYOUT_LABELS, RailLayout } = await import("../../layouts/rail/rail.ts");
+  const { SIDEBAR_LAYOUT_LABELS, SidebarLayout } = await import("../../layouts/sidebar/sidebar.ts");
+  const { createErrorTemplate, createErrorTemplates, ERROR_LABELS, ErrorTemplate } = await import(
+    "../../templates/errors.ts"
+  );
+  const { createLayoutTemplate } = await import("../../templates/layout.ts");
+  const { SiteFooter: Footer } = await import("../../components/site-footer/site-footer.ts");
+
+  type Labels = Record<string, string>;
+  type LabelCase = {
+    name: string;
+    defaults: Record<string, unknown>;
+    render: (labels?: Labels) => Html;
+    /** The files that read the `data-label-*` attributes this template emits. */
+    readers: string[];
+    /** Markup a component outside this set prints inside this one, cut before looking for English. */
+    foreign?: RegExp;
+    /** Only this component's own defaults are looked for, not every English word. */
+    loose?: boolean;
+  };
+  const cases: LabelCase[] = [];
+  const labelled = <L extends Record<string, unknown>>(
+    name: string,
+    defaults: L,
+    render: (labels?: Partial<L>) => Html,
+    more: Partial<Pick<LabelCase, "readers" | "foreign" | "loose">> = {},
+  ) => cases.push({ name, defaults, render: render as LabelCase["render"], readers: [], ...more });
+
+  /** `«key»` for every key, keeping the default's `{placeholders}` so what they fill still shows. */
+  const marked = (defaults: Record<string, unknown>): Labels =>
+    Object.fromEntries(
+      Object.entries(defaults).map(([key, value]) => [
+        key,
+        [`«${key}»`, ...(typeof value === "string" ? value.match(/\{\w+\}/g) ?? [] : [])].join(" "),
+      ]),
+    );
+  /** What a person reads or hears in markup: its text nodes and its naming attributes. */
+  const NAMING =
+    /\s(?:aria-label|aria-description|aria-valuetext|title|placeholder|alt|data-msg-[a-z-]+|data-[a-z-]*(?:label|text|template|tip|empty|placeholder)[a-z-]*)="([^"]*)"/g;
+  const readable = (markup: string): string =>
+    [...Array.from(markup.matchAll(NAMING), (m) => m[1]), markup.replace(/<[^>]*>/g, "\n")].join("\n")
+      .replace(/&#39;/g, "'").replace(/&[#\w]+;/g, " ");
+  /** The fixed words of a default: `"Digit {n} of {total}"` → `["Digit"]` (short joiners say too little). */
+  const fixedWords = (value: string): string[] =>
+    value.split(/\{\w+\}/).map((part) => part.trim()).filter((part) => /[A-Za-z]{3}/.test(part));
+  const view = { requestId: "1", runtimePath: "/__rapid/ui.js", path: "/", asset: (p: string) => p, query: {} };
+  const links = [{ label: "1", href: "#1" }];
+  const one = html`<p>1</p>`;
+
+  labelled("Menubar", MENUBAR_LABELS, (labels) => Menubar({ id: "mb", items: [{ label: "1", items: links }], labels }));
+  labelled("Modal", MODAL_LABELS, (labels) => Modal({ id: "md", title: "1", body: "2", labels }));
+  labelled("ConfirmModal", CONFIRM_MODAL_LABELS, (labels) => ConfirmModal({ labels }), {
+    readers: ["components/modal/modal.js"],
+  });
+  labelled(
+    "NumberInput",
+    NUMBER_INPUT_LABELS,
+    (labels) => NumberInput({ id: "n", name: "n", labels }),
+  );
+  labelled("Otp", OTP_LABELS, (labels) => Otp({ id: "o", name: "o", length: 2, labels }));
+  labelled(
+    "Pagination",
+    PAGINATION_LABELS,
+    (labels) => Pagination({ page: 2, totalPages: 3, buildHref: (p) => `?p=${p}`, labels }),
+  );
+  labelled("PricingTable", PRICING_LABELS, (labels) =>
+    PricingTable({
+      toggle: { monthly: "1", yearly: "2" },
+      plans: [{ name: "1", price: "2", priceYearly: "3", features: [], action: html`<a href="#">4</a>` }],
+      labels,
+    }), { readers: ["components/pricing/pricing.css"] });
+  labelled(
+    "Rating",
+    RATING_LABELS,
+    (labels) =>
+      html`${Rating({ id: "r1", max: 2, labels })}${Rating({ id: "r2", max: 2, value: 1.5, readOnly: true, labels })}`,
+  );
+  labelled("ScrollSteps", SCROLL_STEPS_LABELS, (labels) =>
+    ScrollSteps({
+      id: "ss",
+      steps: [{
+        content: one,
+      }],
+      labels,
+    }));
+  labelled("ScrollSpy", SCROLL_SPY_LABELS, (labels) => ScrollSpy({ id: "sp", items: links, labels }));
+  labelled("Select", SELECT_LABELS, (labels) => Select({ id: "se", name: "se", options: [], labels }), {
+    // The keyboard-hint bar is ComboboxList's ("navigate", "select", "0 matches").
+    foreign: /<div\s+class="combobox__hints">[\s\S]*?<\/div>/g,
+  });
+  labelled("Sheet", SHEET_LABELS, (labels) => Sheet({ id: "sh", title: "1", body: "2", labels }));
+  labelled(
+    "Sidebar",
+    side.SIDEBAR_LABELS,
+    (labels) => side.Sidebar({ id: "sb", items: links, collapsible: true, labels }),
+  );
+  labelled(
+    "SidebarToggle",
+    side.SIDEBAR_TOGGLE_LABELS,
+    (labels) => side.SidebarToggle({ targetId: "sb", labels }),
+  );
+  labelled("SplitPane", SPLIT_PANE_LABELS, (labels) =>
+    SplitPane({
+      id: "pl",
+      start: one,
+      end: one,
+      labels,
+    }));
+  labelled("Stat", STAT_LABELS, (labels) => Stat({ label: "1", value: "2", sparkline: [1, 2], labels }));
+  labelled(
+    "Testimonial",
+    TESTIMONIAL_LABELS,
+    (labels) => html`${Testimonial({ quote: "1", name: "2", rating: 4, labels })}`,
+  );
+  labelled(
+    "TimePicker",
+    time.TIME_PICKER_LABELS,
+    (labels) =>
+      html`${time.TimePicker({ id: "t1", name: "t1", labels })}${
+        time.TimePicker({ id: "t2", name: "t2", ariaLabel: "№", labels })
+      }`,
+    { readers: ["components/timepicker/timepicker.js"] },
+  );
+  labelled("Toast", TOAST_LABELS, (labels) => Toast({ body: "1", labels }));
+  labelled("Tour", TOUR_LABELS, (labels) => Tour({ id: "tr", steps: [{ title: "1", body: "2" }], labels }));
+  labelled(
+    "Transfer",
+    TRANSFER_LABELS,
+    (labels) => Transfer({ id: "tf", name: "tf", options: [{ value: "1", label: "1" }], labels }),
+  );
+  labelled("Wizard", WIZARD_LABELS, (labels) => Wizard({ steps: [{ label: "1", status: "done" }], labels }));
+  labelled("DocsLayout", DOCS_LAYOUT_LABELS, (labels) =>
+    DocsLayout({
+      nav: side.Sidebar({ id: "nav", items: links, labels: marked(side.SIDEBAR_LABELS) }),
+      navId: "nav",
+      content: one,
+      toc: html`<a href="#1">1</a>`,
+      labels,
+    }));
+  labelled("RailLayout", RAIL_LAYOUT_LABELS, (labels) =>
+    RailLayout({
+      items: [],
+      content: one,
+      labels,
+    }));
+  labelled("SidebarLayout", SIDEBAR_LAYOUT_LABELS, (labels) =>
+    SidebarLayout({
+      sidebar: html`<aside id="sb"></aside>`,
+      sidebarId: "sb",
+      content: one,
+      labels,
+    }));
+  labelled("ErrorTemplate", ERROR_LABELS, (labels) => {
+    const page = createErrorTemplate({ labels });
+    return html`${[404, 500, 400].map((status) => page.render({ status, requestId: "7" }, view) as Html)}`;
+  });
+  labelled(
+    "createLayoutTemplate",
+    { ...side.SIDEBAR_LABELS, ...SIDEBAR_LAYOUT_LABELS },
+    (labels) =>
+      createLayoutTemplate({ sidebarItems: links, labels }).render({
+        body: one,
+      }, view) as Html,
+    // Its Navbar is outside this set and prints wording of its own.
+    { loose: true },
+  );
+
+  for (const c of cases) {
+    const markers = marked(c.defaults);
+    const plain = out(c.render());
+    const text = out(c.render(markers));
+    const said = readable(plain);
+    for (const [key, value] of Object.entries(c.defaults)) {
+      check(text.includes(`«${key}»`), `${c.name}: labels.${key} is declared but never printed`);
+      if (typeof value !== "string") continue;
+      check(
+        fixedWords(value).every((part) => said.includes(part)),
+        `${c.name}: the default of labels.${key} ("${value}") is not what the component prints`,
+      );
+    }
+    // Without the markers themselves (`«requestId»` holds "request") and the placeholders left to a script.
+    const read = readable(c.foreign ? text.replace(c.foreign, "") : text).replace(/«\w+»|\{\w+\}/g, " ");
+    for (const [key, value] of Object.entries(c.defaults)) {
+      const kept = typeof value === "string" ? fixedWords(value).filter((part) => read.includes(part)) : [];
+      check(
+        kept.length === 0,
+        `${c.name}: "${kept.join('", "')}" (labels.${key}) is printed with every label replaced`,
+      );
+    }
+    if (!c.loose) {
+      const english = read.match(/[A-Za-z][A-Za-z']+/g) ?? [];
+      check(
+        english.length === 0,
+        `${c.name}: English left with every label replaced: ${[...new Set(english)].join(", ")}`,
+      );
+    }
+    const emitted = new Set(Array.from(`${plain}${text}`.matchAll(/\s(data-label-[a-z-]+)=/g), (m) => m[1]));
+    if (emitted.size === 0) continue;
+    const sources: string[] = [];
+    for (const file of c.readers) sources.push(await readTextFile(file));
+    for (const attr of emitted) {
+      check(
+        sources.some((source) => source.includes(attr)),
+        `${c.name}: ${attr} is emitted, and ${c.readers.join(", ") || "no script"} never reads it`,
+      );
+    }
+  }
+
+  // The script-side fallbacks are the same English as the templates' defaults.
+  {
+    const script = await readTextFile("components/timepicker/timepicker.js");
+    for (const key of ["required", "incomplete", "min", "max"] as const) {
+      check(
+        script.includes(`"${time.TIME_PICKER_LABELS[key]}"`),
+        `timepicker.js: the fallback for ${key} is not labels.${key}'s default`,
+      );
+    }
+    check(
+      (await readTextFile("components/modal/modal.js")).includes(`"${CONFIRM_MODAL_LABELS.confirm}"`),
+      "modal.js: the OK button's fallback is not ConfirmModal's labels.confirm default",
+    );
+    check(
+      (await readTextFile("components/pricing/pricing.css")).includes(`content: "${PRICING_LABELS.yearlySuffix}"`),
+      "pricing.css: the yearly suffix's fallback is not PricingTable's labels.yearlySuffix default",
+    );
+    const tour = await readTextFile("components/tour/tour.js");
+    const transfer = await readTextFile("components/transfer/transfer.js");
+    for (const attr of ["data-next-label", "data-done-label", "data-template"]) {
+      check(tour.includes(attr), `tour.js no longer reads ${attr}, where Tour's labels travel`);
+    }
+    for (const attr of ["data-empty-text", "data-no-match-text"]) {
+      check(transfer.includes(attr), `transfer.js no longer reads ${attr}, where Transfer's labels travel`);
+    }
+  }
+
+  // withLabels: a new default, and a call-site label still wins.
+  {
+    const base = { page: 1, totalPages: 3, buildHref: (p: number) => `?p=${p}` };
+    const Paging = withLabels(Pagination, { next: "Weiter", previous: "Zurück" });
+    const translated = out(Paging(base));
+    check(
+      translated.includes('aria-label="Weiter"') && translated.includes('aria-label="Zurück"') &&
+        !translated.includes("Next page") && translated.includes('aria-label="Pagination"'),
+      `withLabels(Pagination) does not replace the defaults it was given, and only those (${translated})`,
+    );
+    const local = out(Paging({ ...base, labels: { next: "Suivant" } }));
+    check(
+      local.includes('aria-label="Suivant"') && !local.includes("Weiter") && local.includes('aria-label="Zurück"'),
+      "withLabels(Pagination): a label passed at the call site must win, the rest staying translated",
+    );
+    const Errors = createErrorTemplates({ labels: { notFound: "Nicht gefunden" } });
+    check(
+      out(Errors["4xx"].render({ status: 404 }, view) as Html).includes("<h1>Nicht gefunden</h1>") &&
+        out(ErrorTemplate.render({ status: 404 }, view) as Html).includes("<h1>Not found</h1>"),
+      "createErrorTemplates({ labels }) does not translate the page, or changed the English one",
+    );
+  }
+
+  // `ariaLabel` is the accessible name everywhere; the older spelling still names, and loses to it.
+  {
+    type Named = { ariaLabel?: string; old?: string };
+    const named: [string, (p: Named) => Html][] = [
+      ["Menubar.label", (p) => Menubar({ id: "m", items: [], ariaLabel: p.ariaLabel, label: p.old })],
+      ["Modal.label", (p) => Modal({ id: "m", body: "1", ariaLabel: p.ariaLabel, label: p.old })],
+      [
+        "Popover.label",
+        (p) => Popover({ id: "p", trigger: html`<button></button>`, ariaLabel: p.ariaLabel, label: p.old }),
+      ],
+      ["Rating.label", (p) => Rating({ id: "r", ariaLabel: p.ariaLabel, label: p.old })],
+      ["ScrollArea.label", (p) => ScrollArea({ content: html`<p></p>`, ariaLabel: p.ariaLabel, label: p.old })],
+      ["ScrollSpy.label", (p) => ScrollSpy({ id: "s", items: [], ariaLabel: p.ariaLabel, label: p.old })],
+      ["ScrollSteps.label", (p) => ScrollSteps({ id: "s", steps: [], ariaLabel: p.ariaLabel, label: p.old })],
+      [
+        "Segmented.legend",
+        (p) => Segmented({ id: "s", name: "s", options: [], ariaLabel: p.ariaLabel, legend: p.old }),
+      ],
+      ["Sheet.label", (p) => Sheet({ id: "s", body: "1", ariaLabel: p.ariaLabel, label: p.old })],
+      ["TimePicker.label", (p) => time.TimePicker({ id: "t", name: "t", ariaLabel: p.ariaLabel, label: p.old })],
+      ["ToggleGroup.label", (p) => ToggleGroup({ id: "t", items: [], ariaLabel: p.ariaLabel, label: p.old })],
+      ["Tour.label", (p) => Tour({ id: "t", steps: [], ariaLabel: p.ariaLabel, label: p.old })],
+      ["Wizard.label", (p) => Wizard({ steps: [], ariaLabel: p.ariaLabel, label: p.old })],
+      [
+        "SiteFooterSocial.label",
+        (p) =>
+          Footer({ columns: [], social: [{ href: "#", icon: html`<i></i>`, ariaLabel: p.ariaLabel, label: p.old }] }),
+      ],
+      [
+        "RailItem.label",
+        (p) =>
+          RailLayout({
+            content: one,
+            items: [{ href: "#", icon: html`<i></i>`, ariaLabel: p.ariaLabel, label: p.old }],
+          }),
+      ],
+    ];
+    for (const [name, render] of named) {
+      check(
+        out(render({ old: "«old»" })).includes('aria-label="«old»'),
+        `${name}: the deprecated prop no longer names the control`,
+      );
+      const both = out(render({ ariaLabel: "«new»", old: "«old»" }));
+      check(
+        both.includes('aria-label="«new»') && !both.includes("«old»"),
+        `${name}: ariaLabel must win over the deprecated prop (${both.slice(0, 200)})`,
+      );
+    }
+    const fresh: [string, Html][] = [
+      ["Otp", Otp({ id: "o", name: "o", label: html`<b>1</b>`, ariaLabel: "«new»" })],
+      ["Pagination", Pagination({ page: 1, totalPages: 1, buildHref: () => "#", ariaLabel: "«new»" })],
+      ["SidebarToggle", side.SidebarToggle({ targetId: "s", ariaLabel: "«new»" })],
+    ];
+    for (const [name, markup] of fresh) {
+      check(out(markup).includes('aria-label="«new»"'), `${name}: ariaLabel does not name the control`);
+    }
+    const select = out(Select({ id: "s", name: "s", options: [], ariaLabel: "«new»" }));
+    check(
+      /<select[^>]*aria-label="«new»"/.test(select) &&
+        /<button[^>]*role="combobox"[^>]*aria-label="«new»"/.test(select),
+      "Select: ariaLabel must name both the visible button and the native select",
+    );
+  }
+
+  // One-off text props from before `labels`: still honoured, and an explicit prop beats `labels`.
+  {
+    const step = [{ label: "1", status: "done" as const }];
+    const option = [{ value: "1", label: "1" }];
+    const older: [string, Html][] = [
+      ["Sidebar.navLabel", side.Sidebar({ id: "s", navLabel: "«prop»", labels: { nav: "«label»" } })],
+      ["Sidebar.closeLabel", side.Sidebar({ id: "s", closeLabel: "«prop»", labels: { close: "«label»" } })],
+      [
+        "Select.searchPlaceholder",
+        Select({ id: "s", options: [], searchPlaceholder: "«prop»", labels: { searchPlaceholder: "«label»" } }),
+      ],
+      ["Select.searchLabel", Select({ id: "s", options: [], searchLabel: "«prop»", labels: { search: "«label»" } })],
+      ["Select.emptyText", Select({ id: "s", options: [], emptyText: "«prop»", labels: { empty: "«label»" } })],
+      [
+        "SplitPane.label",
+        SplitPane({
+          id: "s",
+          start: html`<p></p>`,
+          end: html`<p></p>`,
+          label: "«prop»",
+          labels: { separator: "«label»" },
+        }),
+      ],
+      ["Tour.progress", Tour({ id: "t", steps: [], progress: "«prop»", labels: { progress: "«label»" } })],
+      [
+        "Transfer.searchPlaceholder",
+        Transfer({
+          id: "t",
+          name: "t",
+          options: option,
+          searchPlaceholder: "«prop»",
+          labels: { searchPlaceholder: "«label»" },
+        }),
+      ],
+      [
+        "Transfer.emptyText",
+        Transfer({ id: "t", name: "t", options: option, emptyText: "«prop»", labels: { empty: "«label»" } }),
+      ],
+      [
+        "Transfer.noMatchText",
+        Transfer({ id: "t", name: "t", options: option, noMatchText: "«prop»", labels: { noMatch: "«label»" } }),
+      ],
+      [
+        "Transfer.sourceTitle",
+        Transfer({ id: "t", name: "t", options: option, sourceTitle: "«prop»", labels: { sourceTitle: "«label»" } }),
+      ],
+      [
+        "Transfer.targetTitle",
+        Transfer({ id: "t", name: "t", options: option, targetTitle: "«prop»", labels: { targetTitle: "«label»" } }),
+      ],
+      ["Wizard.doneLabel", Wizard({ steps: step, doneLabel: "«prop»", labels: { done: "«label»" } })],
+      ["ConfirmModal.title", ConfirmModal({ title: "«prop»", labels: { title: "«label»" } })],
+      ["ConfirmModal.confirmLabel", ConfirmModal({ confirmLabel: "«prop»", labels: { confirm: "«label»" } })],
+      ["ConfirmModal.cancelLabel", ConfirmModal({ cancelLabel: "«prop»", labels: { cancel: "«label»" } })],
+    ];
+    for (const [name, markup] of older) {
+      const text = out(markup);
+      check(text.includes("«prop»") && !text.includes("«label»"), `${name}: the prop is dropped, or loses to labels`);
+    }
+    check(
+      out(Select({ id: "s", options: [], labels: { empty: "«label»" } })).includes('data-combobox-empty="«label»"'),
+      "Select: labels.empty does not reach combobox.js (data-combobox-empty)",
+    );
+    check(
+      !out(Select({ id: "s", options: [] })).includes("data-combobox-empty"),
+      "Select: data-combobox-empty is written without an override",
+    );
+    const confirm = out(ConfirmModal({ confirmLabel: "«prop»" }));
+    check(
+      confirm.includes('data-confirm-default="«prop»"') && confirm.includes('data-label-confirm="«prop»"'),
+      "ConfirmModal: confirmLabel must still reach modal.js",
+    );
+  }
+
+  // `labels` shapes that predate the contract.
+  {
+    const stars = out(Rating({ id: "r", label: "1", max: 2, labels: ["«one»", "«two»"] }));
+    check(
+      stars.includes('title="«one»"') && stars.includes('title="«two»"') && !stars.includes("of 2 stars"),
+      "Rating: labels as an array of star names stopped working",
+    );
+    const named = out(Rating({ id: "r", max: 2, labels: { stars: ["«one»"] } }));
+    check(
+      named.includes('title="«one»"') && named.includes('title="2 of 2 stars"') &&
+        named.includes('aria-label="Rating"'),
+      "Rating: labels.stars names a star and the rest keep the pattern",
+    );
+    const steps = out(NumberInput({ id: "n", name: "n", labels: { increment: "«up»" } }));
+    check(
+      steps.includes('aria-label="«up»"') && steps.includes('aria-label="Decrease"'),
+      "NumberInput: a partial labels object must keep the other default",
+    );
+    const tour = out(Tour({ id: "t", steps: [], labels: { done: "«done»" } }));
+    check(
+      tour.includes('data-done-label="«done»"') && tour.includes('data-next-label="Next"'),
+      "Tour: a partial labels object must keep the other defaults",
+    );
+    const Stated = withLabels(toggles.Switch, { on: "«on»", off: "«off»" });
+    const sw = out(Stated({ label: "1" }));
+    check(
+      sw.includes("«on»") && sw.includes("«off»"),
+      "Switch: labels { on, off } stopped rendering through withLabels",
+    );
+    const grid = out(TestimonialGrid({ items: [{ quote: "1", name: "2", rating: 3 }], labels: { rating: "«stars»" } }));
+    check(grid.includes('aria-label="«stars»"'), "TestimonialGrid: labels do not reach its items");
+    const timed = out(
+      time.TimePicker({ id: "t", name: "t", messages: { required: "«msg»" }, labels: { required: "«label»" } }),
+    );
+    check(
+      timed.includes('data-msg-required="«msg»"') && timed.includes('data-label-required="«label»"') &&
+        !/data-msg-(incomplete|min|max)=/.test(timed),
+      "TimePicker: messages must still travel as data-msg-*, beside the labels' data-label-*",
     );
   }
 }

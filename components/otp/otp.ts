@@ -1,5 +1,21 @@
 import { type Html, html } from "@tundralibs/rapid/ui";
 import { type Attrs, classAttrs, renderAttrs } from "../../shared/attrs.ts";
+import { resolveLabels } from "../../shared/labels.ts";
+
+/** The text `Otp` prints of its own. */
+export type OtpLabels = {
+  /** Accessible name of each cell; `{n}` and `{total}` are filled. Default "Digit {n} of {total}". */
+  cell: string;
+  /** The cell group's accessible name when neither `ariaLabel` nor a text `label` gives one. Default "One-time code". */
+  name: string;
+};
+
+/** English defaults of `OtpLabels`. */
+export const OTP_LABELS: OtpLabels = { cell: "Digit {n} of {total}", name: "One-time code" };
+
+/** Fill the `{name}` placeholders of a label. */
+const fill = (text: string, values: Record<string, string | number>): string =>
+  text.replace(/\{(\w+)\}/g, (match, key: string) => (Object.hasOwn(values, key) ? String(values[key]) : match));
 
 export type OtpProps = {
   /** Required: cells are `<id>-1 … <id>-N`, the label targets the first. */
@@ -11,6 +27,11 @@ export type OtpProps = {
   /** Prefilled code (e.g. re-rendered after a failed attempt). */
   value?: string;
   label?: string | Html;
+  /**
+   * Accessible name of the cell group when there is no visible `label`
+   * (or the label is markup). @default the text `label`, else `labels.name`
+   */
+  ariaLabel?: string;
   hint?: string | Html;
   /** Set from `RapidFormError.fields[name]` (§6). */
   error?: string;
@@ -22,6 +43,8 @@ export type OtpProps = {
   disabled?: boolean;
   /** Submit the surrounding form as soon as every cell is filled. */
   autoSubmit?: boolean;
+  /** Built-in text; see `OtpLabels`. */
+  labels?: Partial<OtpLabels>;
   attrs?: Attrs;
 };
 
@@ -34,6 +57,9 @@ export type OtpProps = {
  * field, `name`, whichever way it was entered.
  */
 export function Otp(props: OtpProps): Html {
+  const l = resolveLabels(OTP_LABELS, props.labels, {
+    name: props.ariaLabel ?? (typeof props.label === "string" ? props.label : undefined),
+  });
   const length = Math.max(1, props.length ?? 6);
   const value = (props.value ?? "").slice(0, length);
   const numeric = props.mode !== "alphanumeric";
@@ -46,7 +72,10 @@ export function Otp(props: OtpProps): Html {
     }
     cells.push(html`
       <input class="otp__cell" id="${props.id}-${i + 1}" type="text" value="${value[i] ?? ""}"
-        aria-label="Digit ${i + 1} of ${length}" autocapitalize="off" autocorrect="off" spellcheck="false" tabindex="-1"
+        aria-label="${fill(l.cell, {
+          n: i + 1,
+          total: length,
+        })}" autocapitalize="off" autocorrect="off" spellcheck="false" tabindex="-1"
         ${renderAttrs({
           inputmode: numeric ? "numeric" : "text",
           pattern: numeric ? "[0-9]*" : undefined,
@@ -77,9 +106,7 @@ export function Otp(props: OtpProps): Html {
             "aria-invalid": props.error ? "true" : undefined,
             "aria-describedby": describedBy,
           },
-        )}><div class="otp__cells" role="group" aria-label="${typeof props.label === "string"
-        ? props.label
-        : "One-time code"}">${cells}</div>${props.error
+        )}><div class="otp__cells" role="group" aria-label="${l.name}">${cells}</div>${props.error
         ? html`<p class="form-field__error" id="${props.id}-error" role="alert">${props.error}</p>`
         : props.hint && html`<p class="form-field__help" id="${props.id}-hint">${props.hint}</p>`}</div>
   `;

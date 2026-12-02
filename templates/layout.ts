@@ -1,9 +1,9 @@
 import { type Html, html, type RapidLayoutData, type RapidTemplate, template } from "@tundralibs/rapid/ui";
 import { Breadcrumb, type BreadcrumbItem } from "../components/breadcrumb/breadcrumb.ts";
 import { Navbar, type NavbarLink } from "../components/navbar/navbar.ts";
-import { Sidebar } from "../components/sidebar/sidebar.ts";
+import { Sidebar, type SidebarLabels } from "../components/sidebar/sidebar.ts";
 import type { MenuItem } from "../components/menu/menu.ts";
-import { SidebarLayout } from "../layouts/sidebar/sidebar.ts";
+import { SidebarLayout, type SidebarLayoutLabels } from "../layouts/sidebar/sidebar.ts";
 import { StackedLayout } from "../layouts/stacked/stacked.ts";
 
 /**
@@ -56,11 +56,20 @@ export function PageCrumbs(page?: LayoutPage): Html {
   return items?.length ? html`<div class="layout__crumbs">${Breadcrumb({ items, collapse: true })}</div>` : html``;
 }
 
+/**
+ * The text the frame of `createLayoutTemplate` prints of its own: its
+ * `Sidebar`'s (`nav`, `close`, `collapse`, `collapseText`) and its
+ * `SidebarLayout`'s (`drawerToggle`).
+ */
+export type LayoutLabels = SidebarLabels & SidebarLayoutLabels;
+
 export type LayoutConfig = {
   brand?: Html;
   navLinks?: NavbarLink[];
   navActions?: Html;
   sidebarItems?: MenuItem[];
+  /** Built-in text of the frame; see `LayoutLabels`. */
+  labels?: Partial<LayoutLabels>;
 };
 
 /**
@@ -83,8 +92,14 @@ export function createLayoutTemplate(config: LayoutConfig = {}): RapidTemplate<R
     );
   }
 
-  const sidebar = Sidebar({ id: sidebarId, items: config.sidebarItems, collapsible: true });
+  const sidebar = Sidebar({ id: sidebarId, items: config.sidebarItems, collapsible: true, labels: config.labels });
   return asRapidLayout((body, data) =>
-    SidebarLayout({ header: navbar, sidebar, sidebarId, content: html`${PageCrumbs(data.page)}${body}` })
+    SidebarLayout({
+      header: navbar,
+      sidebar,
+      sidebarId,
+      labels: config.labels,
+      content: html`${PageCrumbs(data.page)}${body}`,
+    })
   );
 }

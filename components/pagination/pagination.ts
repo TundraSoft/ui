@@ -1,6 +1,34 @@
 import { type Html, html } from "@tundralibs/rapid/ui";
 import { type Attrs, classAttrs, mergeAttrs } from "../../shared/attrs.ts";
 import { cx } from "../../shared/classnames.ts";
+import { resolveLabels } from "../../shared/labels.ts";
+
+/** The text `Pagination` prints of its own. */
+export type PaginationLabels = {
+  /** The nav's accessible name when `ariaLabel` is not given. Default "Pagination". */
+  name: string;
+  /** Accessible name of a page link; `{n}` is the page. Default "Page {n}". */
+  page: string;
+  /** The line a phone shows in place of the page numbers; `{page}` and `{total}` are filled. Default "Page {page} of {total}". */
+  status: string;
+  /** Accessible name of the ‹ link. Default "Previous page". */
+  previous: string;
+  /** Accessible name of the › link. Default "Next page". */
+  next: string;
+};
+
+/** English defaults of `PaginationLabels`. */
+export const PAGINATION_LABELS: PaginationLabels = {
+  name: "Pagination",
+  page: "Page {n}",
+  status: "Page {page} of {total}",
+  previous: "Previous page",
+  next: "Next page",
+};
+
+/** Fill the `{name}` placeholders of a label. */
+const fill = (text: string, values: Record<string, string | number>): string =>
+  text.replace(/\{(\w+)\}/g, (match, key: string) => (Object.hasOwn(values, key) ? String(values[key]) : match));
 
 export type PaginationProps = {
   id?: string;
@@ -20,6 +48,10 @@ export type PaginationProps = {
   target?: string;
   /** @deprecated use `target` — kept so older callers still type-check. */
   swappable?: boolean;
+  /** The nav's accessible name — distinct per nav when a page has several. @default `labels.name` ("Pagination") */
+  ariaLabel?: string;
+  /** Built-in text; see `PaginationLabels`. */
+  labels?: Partial<PaginationLabels>;
   linkAttrs?: Attrs;
   attrs?: Attrs;
 };
@@ -40,6 +72,7 @@ function pageRange(current: number, total: number, siblings: number): (number | 
 
 export function Pagination(props: PaginationProps): Html {
   const { page, totalPages, buildHref, siblingCount = 1 } = props;
+  const l = resolveLabels(PAGINATION_LABELS, props.labels, { name: props.ariaLabel });
   const target = props.target ?? (props.swappable && props.id ? `#${props.id}` : undefined);
 
   // Every item carries its kind on the <li>, so a phone can fold the row
@@ -103,41 +136,44 @@ export function Pagination(props: PaginationProps): Html {
             <span class="pagination__ellipsis" aria-hidden="true">&hellip;</span>
           `,
         )
-        : link(entry, String(entry), `Page ${entry}`)
+        : link(entry, String(entry), fill(l.page, { n: entry }))
     );
   const status = html`
-    <li class="pagination__status" aria-hidden="true">Page ${String(page)} of ${String(Math.max(totalPages, 1))}</li>
+    <li class="pagination__status" aria-hidden="true">${fill(l.status, {
+      page,
+      total: Math.max(totalPages, 1),
+    })}</li>
   `;
 
   return html`
-    <nav aria-label="Pagination" ${classAttrs(undefined, mergeAttrs(props.attrs, { id: props.id }))}>
+    <nav aria-label="${l.name}" ${classAttrs(undefined, mergeAttrs(props.attrs, { id: props.id }))}>
       <ul class="pagination">${page <= 1
         ? disabled(
           html`
             &#8249;
           `,
-          "Previous page",
+          l.previous,
         )
         : link(
           page - 1,
           html`
             &#8249;
           `,
-          "Previous page",
+          l.previous,
           "nav",
         )}${pages}${status}${page >= totalPages
         ? disabled(
           html`
             &#8250;
           `,
-          "Next page",
+          l.next,
         )
         : link(
           page + 1,
           html`
             &#8250;
           `,
-          "Next page",
+          l.next,
           "nav",
         )}</ul>
     </nav>
