@@ -162,7 +162,7 @@
 }
 
 .transfer__item[aria-disabled="true"] {
-  color: var(--color-text-disabled, var(--color-text-muted));
+  color: var(--color-disabled-text);
   cursor: not-allowed;
 }
 

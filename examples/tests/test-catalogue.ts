@@ -2722,21 +2722,27 @@ async function reviewFixes(group: string): Promise<void> {
     await probe.close();
     const tabs = await open("tabs", { hash: `#${ids[1]}` });
     await pause(400);
+    // The page holds more than one Tabs with these item ids; the deep link
+    // (and so this check) is about the first.
     const selected = () =>
-      tabs.$$eval(
-        ids.map((id) => `#${id}`).join(","),
-        (els) => els.filter((el) => el.getAttribute("aria-selected") === "true").map((el) => el.id).join(),
-      );
+      tabs.evaluate((id) => {
+        const tabsRoot = document.querySelector(`.tabs__tab#${id}`)!.closest(".tabs")!;
+        return tabsRoot.querySelector(':scope > .tabs__list > .tabs__tab[aria-selected="true"]')?.id ?? null;
+      }, ids[1]);
     const linked = await selected();
-    await tabs.$eval(`#${ids[0]}`, (el) => (el as HTMLElement).click());
+    await tabs.evaluate((id) => (document.querySelector(`.tabs__tab#${id}`) as HTMLElement).click(), ids[0]);
+    // A swap somewhere else on the page (rAPId dispatches on the swapped node).
     await tabs.evaluate(() =>
-      document.body.dispatchEvent(new CustomEvent("rapid:swapped", { bubbles: true, detail: {} }))
+      document.querySelector("h1")!.dispatchEvent(new CustomEvent("rapid:swapped", { bubbles: true, detail: {} }))
     );
     await pause();
     const afterSwap = await selected();
-    await tabs.$eval(
-      `#${ids[0]}`,
-      (el) => el.closest(".tabs")!.dispatchEvent(new CustomEvent("rapid:swapped", { bubbles: true, detail: {} })),
+    await tabs.evaluate(
+      (id) =>
+        document.querySelector(`.tabs__tab#${id}`)!.closest(".tabs")!.dispatchEvent(
+          new CustomEvent("rapid:swapped", { bubbles: true, detail: {} }),
+        ),
+      ids[0],
     );
     await pause();
     const afterOwnSwap = await selected();
@@ -4814,7 +4820,10 @@ for (const group of catalogueGroups) {
         target: form?.getAttribute("data-target"),
         inForm: buttons.every((b) => b.closest("form") === form),
         submits: buttons.filter((b) => b.type === "submit").map((b) => `${b.name}=${b.value}`),
-        rowsInForm: !!document.querySelector("#invoices form [data-select-row][name=selected]"),
+        // The checkboxes join the form through their `form` attribute; the
+        // rows themselves are outside it (no form inside a form).
+        rowsInForm: [...document.querySelectorAll<HTMLInputElement>("#invoices [data-select-row][name=selected]")]
+          .every((box) => box.form === form) && !document.querySelector("#invoices form.data-table__form tbody"),
         toolbarInForm: !!document.querySelector("#invoices form .data-table__toolbar"),
       };
     });

@@ -445,7 +445,9 @@ for (const name of pages) {
         ops: buttons.map((b) => b.value).join(","),
         inForm: buttons.every((b) => b.closest("form") === form),
         toolbarOutside: !form?.querySelector(".data-table__toolbar"),
-        rowsInside: !!form?.querySelector("[data-select-row][name=selected]"),
+        // Joined through the `form` attribute; the rows are outside the form.
+        rowsInside: [...document.querySelectorAll<HTMLInputElement>(`${scope} [data-select-row][name=selected]`)]
+          .every((box) => box.form === form),
       };
     }, scope);
     if (!/^(paid,export,refund|role,export,deactivate)$/.test(bulkForm.ops) || !bulkForm.inForm || !bulkForm.action) {
