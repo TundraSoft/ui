@@ -64,7 +64,12 @@ export function Toggle(props: ToggleProps): Html {
 export type ToggleGroupProps = {
   id: string;
   /** Accessible name of the group. */
-  label: string;
+  ariaLabel?: string;
+  /**
+   * Older name of `ariaLabel`: still honoured, and `ariaLabel` wins when both are set.
+   * @deprecated Use `ariaLabel`.
+   */
+  label?: string;
   items: ToggleProps[];
   /** Radio-like: pressing one unpresses the others. */
   exclusive?: boolean;
@@ -86,7 +91,7 @@ export function ToggleGroup(props: ToggleGroupProps): Html {
       mergeAttrs(props.attrs, {
         id: props.id,
         role: "group",
-        "aria-label": props.label,
+        "aria-label": props.ariaLabel ?? props.label,
         "data-toggle-group": "",
         "data-toggle-exclusive": props.exclusive ? "" : undefined,
       }),

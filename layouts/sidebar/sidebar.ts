@@ -1,7 +1,17 @@
 import { type Html, html } from "@tundralibs/rapid/ui";
 import { type Attrs, classAttrs } from "../../shared/attrs.ts";
+import { resolveLabels } from "../../shared/labels.ts";
 import { SidebarToggle } from "../../components/sidebar/sidebar.ts";
 import { frameHeader } from "../header.ts";
+
+/** The text `SidebarLayout` prints of its own. */
+export type SidebarLayoutLabels = {
+  /** Accessible name of the button that opens the sidebar drawer. Default "Open navigation". */
+  drawerToggle: string;
+};
+
+/** English defaults of `SidebarLayoutLabels`. */
+export const SIDEBAR_LAYOUT_LABELS: SidebarLayoutLabels = { drawerToggle: "Open navigation" };
 
 export type SidebarLayoutProps = {
   /** Usually a `Navbar`. The drawer toggle is added in front of it. */
@@ -25,14 +35,19 @@ export type SidebarLayoutProps = {
   /** Set false if the header already contains its own `SidebarToggle`. */
   drawerToggle?: boolean;
   contentId?: string;
+  /** Built-in text; see `SidebarLayoutLabels`. */
+  labels?: Partial<SidebarLayoutLabels>;
   attrs?: Attrs;
 };
 
 /** Header + side navigation + content. The app frame. */
 export function SidebarLayout(props: SidebarLayoutProps): Html {
-  const toggle = props.drawerToggle === false
-    ? ""
-    : SidebarToggle({ targetId: props.sidebarId, attrs: { class: "layout__drawer-toggle" } });
+  const l = resolveLabels(SIDEBAR_LAYOUT_LABELS, props.labels);
+  const toggle = props.drawerToggle === false ? "" : SidebarToggle({
+    targetId: props.sidebarId,
+    labels: { name: l.drawerToggle },
+    attrs: { class: "layout__drawer-toggle" },
+  });
 
   return html`<div${
     classAttrs(

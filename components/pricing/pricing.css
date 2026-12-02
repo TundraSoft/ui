@@ -164,6 +164,12 @@ html:not(.js) .pricing__price[data-period="yearly"]::after {
   color: var(--color-text-muted);
 }
 
+/* PricingTable's `labels.yearlySuffix`; hand-written markup without the
+   attribute keeps the English above. */
+html:not(.js) .pricing__price[data-period="yearly"][data-label-yearly-suffix]::after {
+  content: attr(data-label-yearly-suffix);
+}
+
 .pricing__features {
   display: flex;
   flex-direction: column;

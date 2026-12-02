@@ -13,6 +13,11 @@ export type PopoverProps = {
   /** Lazy-load the panel body on mount (rAPId `data-action` + `data-load`, GET only). */
   loadFrom?: string;
   /** Accessible name for the dialog panel. */
+  ariaLabel?: string;
+  /**
+   * Older name of `ariaLabel`: still honoured, and `ariaLabel` wins when both are set.
+   * @deprecated Use `ariaLabel`.
+   */
   label?: string;
 };
 
@@ -24,7 +29,7 @@ export function Popover(props: PopoverProps): Html {
       props.align === "end" && "popover--end",
     )}" data-popover>
       ${props.trigger}<div class="popover__panel" id="${props.id}" role="dialog" ${renderAttrs({
-        "aria-label": props.label,
+        "aria-label": props.ariaLabel ?? props.label,
         hidden: props.open ? undefined : "",
         // rAPId reads the URL from data-action; data-load is only the marker.
         "data-action": props.loadFrom,

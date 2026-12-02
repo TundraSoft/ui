@@ -22,6 +22,11 @@ export type ScrollAreaProps = {
    * keyboard-scrollable (`tabindex="0"`) — needed when the content holds
    * nothing focusable, or a keyboard user could never scroll it.
    */
+  ariaLabel?: string;
+  /**
+   * Older name of `ariaLabel`: still honoured, and `ariaLabel` wins when both are set.
+   * @deprecated Use `ariaLabel`.
+   */
   label?: string;
   attrs?: Attrs;
 };
@@ -29,19 +34,20 @@ export type ScrollAreaProps = {
 /**
  * A scroll container with a styled scrollbar (thin, token colours, on
  * every engine) and edge shadows that appear only where there is more to
- * scroll — pure CSS (`background-attachment: local`), no script. Give it a
- * `label` when its content has no focusable children, so the keyboard can
- * reach and scroll it.
+ * scroll — pure CSS (`background-attachment: local`), no script. Give it an
+ * `ariaLabel` when its content has no focusable children, so the keyboard
+ * can reach and scroll it.
  */
 export function ScrollArea(props: ScrollAreaProps): Html {
   const axis = props.axis ?? "y";
+  const name = props.ariaLabel ?? props.label;
   return html`<div${
     classAttrs(
       "scroll-area",
       mergeAttrs(props.attrs, {
-        role: props.label ? "region" : undefined,
-        "aria-label": props.label,
-        tabindex: props.label ? "0" : undefined,
+        role: name ? "region" : undefined,
+        "aria-label": name,
+        tabindex: name ? "0" : undefined,
       }),
       `scroll-area--${axis}`,
       props.maxHeight && `scroll-area--${props.maxHeight}`,

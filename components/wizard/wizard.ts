@@ -1,6 +1,16 @@
 import { type Html, html } from "@tundralibs/rapid/ui";
 import { type Attrs, classAttrs, mergeAttrs, renderAttrs } from "../../shared/attrs.ts";
 import { cx } from "../../shared/classnames.ts";
+import { resolveLabels } from "../../shared/labels.ts";
+
+/** The text `Wizard` prints of its own. */
+export type WizardLabels = {
+  /** Read before a done step's label by screen readers (the visible mark is a check). Default "Done". */
+  done: string;
+};
+
+/** English defaults of `WizardLabels`. */
+export const WIZARD_LABELS: WizardLabels = { done: "Done" };
 
 export type WizardStepStatus = "pending" | "active" | "done";
 
@@ -18,15 +28,26 @@ export type WizardProps = {
    */
   content?: Html;
   /** The step list's accessible name ("Import steps"). */
+  ariaLabel?: string;
+  /**
+   * Older name of `ariaLabel`: still honoured, and `ariaLabel` wins when both are set.
+   * @deprecated Use `ariaLabel`.
+   */
   label?: string;
-  /** Read before a done step's label by screen readers (the visible mark is a check). @default "Done" */
+  /**
+   * Older form of `labels.done`: still honoured, and wins over it when both are set.
+   * @deprecated Use `labels.done`.
+   */
   doneLabel?: string;
+  /** Built-in text; see `WizardLabels`. */
+  labels?: Partial<WizardLabels>;
   /** Attributes on the `<ol>` itself (a class merges). */
   listAttrs?: Attrs;
   attrs?: Attrs;
 };
 
 export function Wizard(props: WizardProps): Html {
+  const l = resolveLabels(WIZARD_LABELS, props.labels, { done: props.doneLabel });
   const items = props.steps.map((step, index) => {
     const status = step.status ?? "pending";
     const className = cx(
@@ -43,7 +64,7 @@ export function Wizard(props: WizardProps): Html {
             "done"
           ? html`&#10003;`
           : String(index + 1)}</span><span class="wizard__step-label">${status === "done"
-          ? html`<span class="sr-only">${props.doneLabel ?? "Done"}: </span>`
+          ? html`<span class="sr-only">${l.done}: </span>`
           : ""}${step.label}</span></li>
     `;
   });
@@ -54,7 +75,10 @@ export function Wizard(props: WizardProps): Html {
       mergeAttrs(props.attrs, { id: props.id }),
       props.content === undefined && "wizard--steps-only",
     )}>
-      <ol ${classAttrs("wizard__steps", mergeAttrs(props.listAttrs, { "aria-label": props.label }))}>${items}</ol>
+      <ol ${classAttrs(
+        "wizard__steps",
+        mergeAttrs(props.listAttrs, { "aria-label": props.ariaLabel ?? props.label }),
+      )}>${items}</ol>
       ${props.content === undefined ? "" : html`<div class="wizard__content">${props.content}</div>`}
     </div>
   `;

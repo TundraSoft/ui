@@ -1,6 +1,16 @@
 import { type Html, html } from "@tundralibs/rapid/ui";
 import { type Attrs, classAttrs, mergeAttrs, renderAttrs } from "../../shared/attrs.ts";
 import { Icon } from "../../shared/icons.ts";
+import { resolveLabels } from "../../shared/labels.ts";
+
+/** The text `SplitPane` prints of its own. */
+export type SplitPaneLabels = {
+  /** Accessible name of the divider between the panes. Default "Resize panes". */
+  separator: string;
+};
+
+/** English defaults of `SplitPaneLabels`. */
+export const SPLIT_PANE_LABELS: SplitPaneLabels = { separator: "Resize panes" };
 
 /** Side by side (`horizontal`, the divider is vertical) or stacked (`vertical`). */
 export type SplitPaneOrientation = "horizontal" | "vertical";
@@ -22,8 +32,13 @@ export type SplitPaneProps = {
   max?: number;
   /** Persist the position in localStorage under this key. */
   storageKey?: string;
-  /** The separator's accessible name. @default "Resize panes" */
+  /**
+   * Older form of `labels.separator`: still honoured, and wins over it when both are set.
+   * @deprecated Use `labels.separator`.
+   */
   label?: string;
+  /** Built-in text; see `SplitPaneLabels`. */
+  labels?: Partial<SplitPaneLabels>;
   /** Keep the panes side by side on a phone (by default they stack below 768px). */
   keep?: boolean;
   /** Pad both panes (content that is not already a card or a list). */
@@ -42,6 +57,7 @@ export type SplitPaneProps = {
  * `initial`.
  */
 export function SplitPane(props: SplitPaneProps): Html {
+  const l = resolveLabels(SPLIT_PANE_LABELS, props.labels, { separator: props.label });
   const orientation = props.orientation ?? "horizontal";
   const initial = props.initial ?? 50;
   const min = props.min ?? 20;
@@ -65,7 +81,7 @@ export function SplitPane(props: SplitPaneProps): Html {
         role: "separator",
         tabindex: "0",
         "aria-orientation": orientation === "horizontal" ? "vertical" : "horizontal",
-        "aria-label": props.label ?? "Resize panes",
+        "aria-label": l.separator,
         "aria-controls": `${props.id}-start`,
         "aria-valuenow": String(initial),
         "aria-valuemin": String(min),

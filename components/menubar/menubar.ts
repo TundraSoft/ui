@@ -1,5 +1,6 @@
 import { type Html, html } from "@tundralibs/rapid/ui";
 import { type Attrs, classAttrs, mergeAttrs, renderAttrs } from "../../shared/attrs.ts";
+import { resolveLabels } from "../../shared/labels.ts";
 import { Menu, type MenuItem } from "../menu/menu.ts";
 
 /** One top-level menu of the bar: a button and the panel it opens. */
@@ -12,12 +13,28 @@ export type MenubarItem = {
   attrs?: Attrs;
 };
 
+/** The text `Menubar` prints of its own. */
+export type MenubarLabels = {
+  /** The bar's accessible name when `ariaLabel` is not given. Default "Application". */
+  name: string;
+};
+
+/** English defaults of `MenubarLabels`. */
+export const MENUBAR_LABELS: MenubarLabels = { name: "Application" };
+
 export type MenubarProps = {
   /** Required: panel ids derive from it. */
   id: string;
-  /** Accessible name of the bar. @default "Application" */
+  /** Accessible name of the bar. @default `labels.name` ("Application") */
+  ariaLabel?: string;
+  /**
+   * Older name of `ariaLabel`: still honoured, and `ariaLabel` wins when both are set.
+   * @deprecated Use `ariaLabel`.
+   */
   label?: string;
   items: MenubarItem[];
+  /** Built-in text; see `MenubarLabels`. */
+  labels?: Partial<MenubarLabels>;
   attrs?: Attrs;
 };
 
@@ -32,9 +49,10 @@ export type MenubarProps = {
  * its links still work.
  */
 export function Menubar(props: MenubarProps): Html {
-  return html`<div${
-    classAttrs("menubar", mergeAttrs(props.attrs, { id: props.id, "aria-label": props.label ?? "Application" }))
-  }${renderAttrs({ role: "menubar", "data-menubar": "" })}>${
+  const l = resolveLabels(MENUBAR_LABELS, props.labels, { name: props.ariaLabel ?? props.label });
+  return html`<div${classAttrs("menubar", mergeAttrs(props.attrs, { id: props.id, "aria-label": l.name }))}${
+    renderAttrs({ role: "menubar", "data-menubar": "" })
+  }>${
     props.items.map((item, i) => {
       const panelId = `${props.id}-menu-${i}`;
       return html`
