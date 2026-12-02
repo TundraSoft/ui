@@ -2,6 +2,7 @@ import { type Html, html } from "@tundralibs/rapid/ui";
 import { type Attrs, classAttrs, mergeAttrs, renderAttrs } from "../../shared/attrs.ts";
 import { Icon } from "../../shared/icons.ts";
 import { inline } from "../../shared/inline.ts";
+import { labelAttrs, resolveLabels } from "../../shared/labels.ts";
 
 /**
  * How the items flow, which decides how a drag is read: `vertical` (a
@@ -18,25 +19,32 @@ export type SortableOrientation = "vertical" | "horizontal" | "grid";
  * `{total}` the number of items.
  */
 export type SortableLabels = {
-  /** Accessible name of an item's drag handle. */
+  /** Accessible name of an item's drag handle. @default "Reorder {item}" */
   handle: string;
-  /** Read as the handle's description: how the keyboard reorders. */
+  /**
+   * Read as the handle's description: how the keyboard reorders (sortable.js).
+   * @default "Press Space or Enter to lift, the arrow keys to move, Space or Enter to drop, Escape to cancel."
+   */
   instructions: string;
-  /** Announced when Space or Enter lifts an item. */
+  /** Announced when Space or Enter lifts an item. @default "{item} lifted. Position {position} of {total}." */
   lifted: string;
-  /** Announced after each arrow-key move. */
+  /** Announced after each arrow-key move. @default "{item} moved to position {position} of {total}." */
   moved: string;
-  /** Announced when Space or Enter drops the item. */
+  /** Announced when Space or Enter drops the item. @default "{item} dropped at position {position} of {total}." */
   dropped: string;
-  /** Announced when Escape (or focus leaving) puts the item back. */
+  /**
+   * Announced when Escape (or focus leaving) puts the item back.
+   * @default "Reorder cancelled. {item} is back at position {position} of {total}."
+   */
   cancelled: string;
-  /** Accessible name of the no-script "move up" submit button. */
+  /** Accessible name of the no-script "move up" submit button. @default "Move {item} up" */
   moveUp: string;
-  /** Accessible name of the no-script "move down" submit button. */
+  /** Accessible name of the no-script "move down" submit button. @default "Move {item} down" */
   moveDown: string;
 };
 
-const SORTABLE_LABELS: SortableLabels = {
+/** English defaults of {@link SortableLabels}. */
+export const SORTABLE_LABELS: SortableLabels = {
   handle: "Reorder {item}",
   instructions: "Press Space or Enter to lift, the arrow keys to move, Space or Enter to drop, Escape to cancel.",
   lifted: "{item} lifted. Position {position} of {total}.",
@@ -57,7 +65,7 @@ export type SortableOptions = {
   autosubmit?: boolean;
   /** Nothing drags and no key lifts. */
   disabled?: boolean;
-  /** Wording of the announcements and instructions. */
+  /** Wording of the announcements and instructions, any subset replaced (see {@link SortableLabels}). */
   labels?: Partial<SortableLabels>;
 };
 
@@ -69,17 +77,19 @@ export type SortableOptions = {
  * `data-label-*` wording from here.
  */
 export function sortableAttrs(options: SortableOptions = {}): Attrs {
-  const labels = { ...SORTABLE_LABELS, ...options.labels };
+  const labels = resolveLabels(SORTABLE_LABELS, options.labels);
   return {
     "data-sortable": "",
     "data-sortable-orientation": options.orientation ?? "vertical",
     "data-sortable-autosubmit": options.autosubmit ? "" : undefined,
     "data-sortable-disabled": options.disabled ? "" : undefined,
-    "data-label-instructions": labels.instructions,
-    "data-label-lifted": labels.lifted,
-    "data-label-moved": labels.moved,
-    "data-label-dropped": labels.dropped,
-    "data-label-cancelled": labels.cancelled,
+    ...labelAttrs({
+      instructions: labels.instructions,
+      lifted: labels.lifted,
+      moved: labels.moved,
+      dropped: labels.dropped,
+      cancelled: labels.cancelled,
+    }),
   };
 }
 
@@ -109,7 +119,7 @@ export type SortableHandleProps = {
   form?: string;
   /** The handle cannot be pressed or focused (its container is `disabled`). */
   disabled?: boolean;
-  /** Wording of the handle's accessible name. */
+  /** Wording of the handle's accessible name (see {@link SortableLabels}). */
   labels?: Partial<Pick<SortableLabels, "handle">>;
   /** Extra attributes on the button. */
   attrs?: Attrs;
@@ -123,7 +133,7 @@ export type SortableHandleProps = {
  * anywhere else on the row still scrolls the page.
  */
 export function SortableHandle(props: SortableHandleProps): Html {
-  const labels = { ...SORTABLE_LABELS, ...props.labels };
+  const labels = resolveLabels(SORTABLE_LABELS, props.labels);
   const button = html`<button type="button" ${
     classAttrs(
       "sortable__handle js-only",
@@ -191,7 +201,7 @@ export type SortableListProps = {
   ariaLabel?: string;
   /** Id of the element that labels the list. */
   labelledBy?: string;
-  /** Wording of handles, announcements and the fallback buttons. */
+  /** Wording of handles, announcements and the fallback buttons, any subset replaced (see {@link SortableLabels}). */
   labels?: Partial<SortableLabels>;
   /** Extra attributes on the `<ol>`. */
   attrs?: Attrs;
@@ -220,7 +230,7 @@ export type SortableListProps = {
  * {@link sortableItemAttrs} and {@link SortableHandle}.
  */
 export function SortableList(props: SortableListProps): Html {
-  const labels = { ...SORTABLE_LABELS, ...props.labels };
+  const labels = resolveLabels(SORTABLE_LABELS, props.labels);
   const orientation = props.orientation ?? "vertical";
   const name = props.name ?? "order";
   const withHandle = props.handle !== false;

@@ -36,7 +36,10 @@
  * Value: single-select writes the picked option's `data-value` into the
  * hidden `[data-combobox-value]` input and its label into the visible
  * one; typing clears the hidden value until a new pick. Multi-select adds
- * a token (label + hidden input named after `data-combobox-name`);
+ * a token (label + hidden input named after `data-combobox-name`) — a
+ * clone of the empty token in the root's `<template data-combobox-token>`,
+ * so a token is drawn in one place, the template; a field written by hand
+ * without it gets the same structure built here.
  * [data-combobox-remove] drops it again, as do Backspace and Delete on a
  * token's button. The arrows walk from the text box to the tokens and
  * back, changes are announced in `[data-combobox-status]` and summed up
@@ -90,6 +93,15 @@
  * by form.js in a validated form and by the browser otherwise. A
  * duplicate is dropped, its token outlined for a moment and named in the
  * live region.
+ *
+ * Wording (Combobox({ labels }), Select({ labels }), TagInput({ labels })):
+ * the templates write only what differs from the English here.
+ * On the root, for tokens: data-label-remove ({label}), data-label-added,
+ * data-label-added-many ({count}), data-label-removed,
+ * data-label-duplicate and data-label-selected ({count}, {list}). On the
+ * count in the hint bar: data-label-match-one and data-label-match-other
+ * ({n}). On the create row: data-label-create ({value}). On the listbox:
+ * data-combobox-empty and data-combobox-selected-text, the two notes.
  */
 (() => {
   // The "no matches" note is a disabled option (a listbox must own one), never a pick.
@@ -100,18 +112,19 @@
   const ENTRY = "input[role='combobox'], input[data-combobox-entry]";
   const ACTIVE = "data-active";
   const TUCKED = "data-combobox-tucked";
+  // The remove button's icon, for a token built here (hand-written markup
+  // with no <template data-combobox-token> to clone).
   const X_ICON =
     '<svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>';
-  // What the templates render unless told otherwise (they only write the
-  // `data-label-*` that differ).
+  // The token wording: the root's attribute, and what the templates render
+  // unless told otherwise (they only write the `data-label-*` that differ).
   const LABELS = {
-    remove: "Remove {label}",
-    added: "{label} added.",
-    addedMany: "{count} added.",
-    removed: "{label} removed.",
-    duplicate: "{label} is already added.",
-    selected: "{count} selected: {list}.",
-    create: 'Create "{value}"',
+    remove: ["data-label-remove", "Remove {label}"],
+    added: ["data-label-added", "{label} added."],
+    addedMany: ["data-label-added-many", "{count} added."],
+    removed: ["data-label-removed", "{label} removed."],
+    duplicate: ["data-label-duplicate", "{label} is already added."],
+    selected: ["data-label-selected", "{count} selected: {list}."],
   };
 
   const fill = (text, vars) => text.replace(/\{(\w+)\}/g, (whole, key) => (key in vars ? String(vars[key]) : whole));
@@ -120,8 +133,7 @@
     const s = String(text ?? "");
     return (typeof s.normalize === "function" ? s.normalize("NFC") : s).trim().toLowerCase();
   };
-  const labelOf = (root, key) =>
-    root.getAttribute(`data-label-${key.replace(/[A-Z]/g, (c) => `-${c.toLowerCase()}`)}`) ?? LABELS[key];
+  const labelOf = (root, key) => root.getAttribute(LABELS[key][0]) ?? LABELS[key][1];
 
   const inputOf = (root) => root.querySelector("[role='combobox'], [data-combobox-entry]");
   const searchOf = (root) => root.querySelector("[data-combobox-search]");
@@ -406,7 +418,7 @@
     row.hidden = false;
     row.setAttribute("data-value", text);
     const label = row.querySelector(".combobox__option-label");
-    if (label) label.textContent = fill(row.getAttribute("data-label-create") ?? LABELS.create, { value: text });
+    if (label) label.textContent = fill(row.getAttribute("data-label-create") ?? 'Create "{value}"', { value: text });
   }
 
   /**
@@ -455,7 +467,12 @@
     // A server count of the whole result set (ComboboxList({ total })) stays.
     const count = root.querySelector(".combobox__count");
     if (count && !count.hasAttribute("data-combobox-total")) {
-      count.textContent = visible === 1 ? "1 match" : `${visible} matches`;
+      count.textContent = fill(
+        visible === 1
+          ? count.getAttribute("data-label-match-one") ?? "{n} match"
+          : count.getAttribute("data-label-match-other") ?? "{n} matches",
+        { n: visible },
+      );
     }
 
     const note = (selector, attr, fallback) => {
@@ -558,35 +575,54 @@
   }
 
   /* -------------------------------------------------------------- tokens */
-  /** A token: its text, its remove button, its hidden value — and, created in a Combobox, the `-new` twin. */
-  function makeToken(root, value, label, created) {
-    const name = root.getAttribute("data-combobox-name") ?? "";
-    const off = !!inputOf(root)?.disabled;
+  /** An empty token's structure, for a field written by hand without the template. */
+  function bareToken() {
     const token = document.createElement("span");
     token.className = "combobox__token";
-    token.append(label);
     const remove = document.createElement("button");
     remove.type = "button";
     remove.className = "combobox__token-remove";
-    remove.setAttribute("aria-label", fill(labelOf(root, "remove"), { label }));
-    remove.setAttribute("data-combobox-remove", value);
-    remove.disabled = off;
+    remove.setAttribute("data-combobox-remove", "");
     remove.innerHTML = X_ICON; // constant markup, no data
     const hidden = document.createElement("input");
     hidden.type = "hidden";
-    hidden.name = name;
-    hidden.value = value;
-    hidden.disabled = off;
-    token.append(remove, hidden);
-    if (created && !isTags(root)) {
-      const twin = document.createElement("input");
-      twin.type = "hidden";
+    const twin = hidden.cloneNode();
+    twin.setAttribute("data-combobox-new", "");
+    token.append(remove, hidden, twin);
+    return token;
+  }
+
+  /**
+   * A token: its text, its remove button, its hidden value — and, created
+   * in a Combobox, the `-new` twin. It is a clone of the empty token the
+   * template rendered into the root's <template data-combobox-token> (so
+   * a token is drawn in one place), filled in here.
+   */
+  function makeToken(root, value, label, created) {
+    const name = root.getAttribute("data-combobox-name") ?? "";
+    const off = !!inputOf(root)?.disabled;
+    const made = root.querySelector("template[data-combobox-token]")?.content?.querySelector(".combobox__token");
+    const token = made ? made.cloneNode(true) : bareToken();
+    const remove = token.querySelector("[data-combobox-remove]");
+    const hidden = token.querySelector("input[type='hidden']:not([data-combobox-new])");
+    const twin = token.querySelector("input[data-combobox-new]");
+    // The text comes first: tokenLabel() reads it, and the button follows it.
+    token.insertBefore(document.createTextNode(label), token.firstChild);
+    if (remove) {
+      remove.setAttribute("aria-label", fill(labelOf(root, "remove"), { label }));
+      remove.setAttribute("data-combobox-remove", value);
+      remove.disabled = off;
+    }
+    if (hidden) {
+      hidden.name = name;
+      hidden.value = value;
+      hidden.disabled = off;
+    }
+    if (twin && created && !isTags(root)) {
       twin.name = `${name}-new`;
       twin.value = value;
-      twin.setAttribute("data-combobox-new", "");
       twin.disabled = off;
-      token.append(twin);
-    }
+    } else twin?.remove();
     return token;
   }
 

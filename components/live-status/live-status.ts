@@ -1,21 +1,23 @@
 import { type Html, html } from "@tundralibs/rapid/ui";
 import { type Attrs, classAttrs, mergeAttrs } from "../../shared/attrs.ts";
 import { inline } from "../../shared/inline.ts";
+import { labelAttrs, resolveLabels } from "../../shared/labels.ts";
 
 /** A full-width bar for the top of the page, or a dot and a few words for a navbar. */
 export type LiveStatusVariant = "bar" | "inline";
 
-/** Every piece of text the indicator can show. */
+/** Every piece of text the indicator can show (live-status.js writes each as the state changes). */
 export type LiveStatusLabels = {
-  /** rAPId's live connection dropped and the bridge is retrying. */
+  /** rAPId's live connection dropped and the bridge is retrying. @default "Connection lost. Reconnecting…" */
   lost: string;
-  /** The browser itself reports no network. */
+  /** The browser itself reports no network. @default "You are offline." */
   offline: string;
-  /** Shown for a moment once the connection is back. */
+  /** Shown for a moment once the connection is back. @default "Back online" */
   restored: string;
 };
 
-const LABELS: LiveStatusLabels = {
+/** English defaults of {@link LiveStatusLabels}. */
+export const LIVE_STATUS_LABELS: LiveStatusLabels = {
   lost: "Connection lost. Reconnecting…",
   offline: "You are offline.",
   restored: "Back online",
@@ -34,7 +36,7 @@ export type LiveStatusProps = {
   delay?: number;
   /** How long "Back online" stays before the indicator leaves, in ms. @default 2500 */
   linger?: number;
-  /** The words shown, each optional. */
+  /** The words shown, any subset replaced (see {@link LiveStatusLabels}). */
   labels?: Partial<LiveStatusLabels>;
   /** Extra attributes on the root (a `class` is merged). */
   attrs?: Attrs;
@@ -62,7 +64,7 @@ export type LiveStatusProps = {
  */
 export function LiveStatus(props: LiveStatusProps = {}): Html {
   const variant = props.variant ?? "bar";
-  const labels = { ...LABELS, ...props.labels };
+  const labels = resolveLabels(LIVE_STATUS_LABELS, props.labels);
   const attrs = mergeAttrs(props.attrs, {
     id: props.id ?? "live-status",
     role: "status",
@@ -71,9 +73,7 @@ export function LiveStatus(props: LiveStatusProps = {}): Html {
     "data-live-status": "",
     "data-live-status-delay": String(props.delay ?? 1500),
     "data-live-status-linger": String(props.linger ?? 2500),
-    "data-label-lost": labels.lost,
-    "data-label-offline": labels.offline,
-    "data-label-restored": labels.restored,
+    ...labelAttrs({ lost: labels.lost, offline: labels.offline, restored: labels.restored }),
   });
   const dot = html`<span class="live-status__dot" aria-hidden="true"></span>`;
   const text = html`<span class="live-status__text" data-live-status-text></span>`;

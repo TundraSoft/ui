@@ -1,6 +1,7 @@
 import { type Html, html } from "@tundralibs/rapid/ui";
 import { type Attrs, classAttrs, mergeAttrs, renderAttrs } from "../../shared/attrs.ts";
 import { Icon } from "../../shared/icons.ts";
+import { labelAttrs, resolveLabels } from "../../shared/labels.ts";
 
 export type FileInputSize = "sm" | "md" | "lg";
 
@@ -12,27 +13,34 @@ export type FileInputPreview = "image" | "avatar";
 
 /** Every built-in piece of text. `{n}`, `{name}`, `{max}` and `{size}` are filled in by the script. */
 export type FileInputLabels = {
-  /** The button while nothing is chosen. */
+  /** The button while nothing is chosen. @default "Choose file" */
   choose: string;
-  /** The button once there is a file. */
+  /** The button once there is a file. @default "Change" */
   change: string;
-  /** The clear button (its accessible name; the visible text of an avatar's). */
+  /** The clear button (its accessible name; the visible text of an avatar's). @default "Remove" */
   remove: string;
-  /** Beside the button while nothing is chosen. */
+  /** Beside the button while nothing is chosen (file-input.js writes it back after a clear). @default "No file chosen" */
   empty: string;
-  /** Beside the button for several files: `{n}` is their number. */
+  /** Beside the button for several files (file-input.js): `{n}` is their number. @default "{n} files" */
   files: string;
-  /** No-script only: the checkbox that removes the existing file. `{name}` is its name. */
+  /** No-script only: the checkbox that removes the existing file. `{name}` is its name. @default "Remove {name}" */
   removeCurrent: string;
-  /** Validation: nothing chosen in a required field. Empty: the browser's own wording. */
+  /** Validation: nothing chosen in a required field. Empty: the browser's own wording. @default "" */
   required: string;
-  /** Validation: a file over `maxSize`. `{name}`, `{size}`, `{max}`. */
+  /** Validation: a file over `maxSize`. `{name}`, `{size}`, `{max}`. @default "{name} is larger than {max}." */
   tooLarge: string;
-  /** Validation: a file `accept` does not list. `{name}`. */
+  /** Validation: a file `accept` does not list. `{name}`. @default "{name} is not an accepted file type." */
   wrongType: string;
+  /** A size under 1 KB, as `{size}` and `{max}` word it (file-input.js); `{n}` is the number. @default "{n} B" */
+  sizeBytes: string;
+  /** A size under 1 MB. @default "{n} KB" */
+  sizeKb: string;
+  /** A larger size, one decimal at most. @default "{n} MB" */
+  sizeMb: string;
 };
 
-const LABELS: FileInputLabels = {
+/** English defaults of {@link FileInputLabels}. */
+export const FILE_INPUT_LABELS: FileInputLabels = {
   choose: "Choose file",
   change: "Change",
   remove: "Remove",
@@ -42,6 +50,9 @@ const LABELS: FileInputLabels = {
   required: "",
   tooLarge: "{name} is larger than {max}.",
   wrongType: "{name} is not an accepted file type.",
+  sizeBytes: "{n} B",
+  sizeKb: "{n} KB",
+  sizeMb: "{n} MB",
 };
 
 export type FileInputProps = {
@@ -83,7 +94,7 @@ export type FileInputProps = {
   ariaLabel?: string;
   /** Ids for the input's `aria-describedby` (a FormField's hint or error). */
   describedBy?: string;
-  /** Any of the built-in texts, and the two validation messages. */
+  /** Built-in text, the validation messages included; any subset replaced (see {@link FileInputLabels}). */
   labels?: Partial<FileInputLabels>;
   /** Extra attributes on the root; a `class` merges. */
   attrs?: Attrs;
@@ -101,7 +112,7 @@ export type FileInputProps = {
  * `Dropzone`.
  */
 export function FileInput(props: FileInputProps): Html {
-  const labels = { ...LABELS, ...props.labels };
+  const labels = resolveLabels(FILE_INPUT_LABELS, props.labels);
   const size = props.size ?? "md";
   const avatar = props.preview === "avatar";
   const stored = props.value;
@@ -128,8 +139,14 @@ export function FileInput(props: FileInputProps): Html {
     "data-file-input": "",
     "data-filled": stored ? "" : undefined,
     "data-file-stored": stored?.name,
-    "data-label-empty": labels.empty,
-    "data-label-files": labels.files,
+    ...labelAttrs({
+      empty: labels.empty,
+      files: labels.files,
+      // How the too-large message words a size: only a field with a limit says one.
+      sizeBytes: props.maxSize === undefined ? undefined : labels.sizeBytes,
+      sizeKb: props.maxSize === undefined ? undefined : labels.sizeKb,
+      sizeMb: props.maxSize === undefined ? undefined : labels.sizeMb,
+    }),
   });
   const glyph = Icon(avatar ? "user" : "image", { size: avatar ? 24 : 18 });
   const image = stored?.url ? html`<img class="file-input__image" src="${stored.url}" alt="">` : "";
@@ -154,7 +171,7 @@ export function FileInput(props: FileInputProps): Html {
         ${state}>${Icon("x", { size: 15 })}</button>
     `;
   const off = renderAttrs({ disabled: props.disabled ? "" : undefined });
-  const flagText = stored ? labels.removeCurrent.replace("{name}", stored.name) : "";
+  const flagText = stored ? labels.removeCurrent.replace("{name}", () => stored.name) : "";
   const flag = stored
     ? html`<label class="file-input__flag"><input type="checkbox" name="${props.name}-remove" value="1"
       data-file-remove data-validate-skip${off}><span>${flagText}</span></label>`

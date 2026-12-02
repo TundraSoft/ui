@@ -1,5 +1,6 @@
 import { type Html, html } from "@tundralibs/rapid/ui";
 import { type Attrs, classAttrs, mergeAttrs, renderAttrs } from "../../shared/attrs.ts";
+import { labelAttrs, resolveLabels } from "../../shared/labels.ts";
 import { Avatar, AvatarGroup, type AvatarSize } from "../avatar/avatar.ts";
 
 /** One person: what the server renders, and what a push carries. */
@@ -14,23 +15,24 @@ export type PresenceUser = {
   initials?: string;
 };
 
-/** Presence's own words; `{n}` is a count, `{name}` a person. */
+/** Presence's own words; `{n}` is a count, `{name}` a person. presence.js rewrites each as people come and go. */
 export type PresenceLabels = {
-  /** The screen-reader summary for two or more. */
+  /** The screen-reader summary for two or more. @default "{n} people here" */
   count: string;
-  /** The summary for exactly one. */
+  /** The summary for exactly one. @default "1 person here" */
   one: string;
-  /** Shown, and the summary, when nobody is there. */
+  /** Shown, and the summary, when nobody is there. @default "Nobody else is here" */
   none: string;
-  /** What the "+N" chip says to a screen reader, before the names it stands for. */
+  /** What the "+N" chip says to a screen reader, before the names it stands for. @default "and {n} more" */
   more: string;
-  /** Announced when a `join` push adds someone. */
+  /** Announced when a `join` push adds someone. @default "{name} joined" */
   joined: string;
-  /** Announced when a `leave` push removes someone. */
+  /** Announced when a `leave` push removes someone. @default "{name} left" */
   left: string;
 };
 
-const LABELS: PresenceLabels = {
+/** English defaults of {@link PresenceLabels}. */
+export const PRESENCE_LABELS: PresenceLabels = {
   count: "{n} people here",
   one: "1 person here",
   none: "Nobody else is here",
@@ -54,7 +56,7 @@ export type PresenceProps = {
   ariaLabel?: string;
   /** Say joins and leaves to a screen reader. @default true */
   announce?: boolean;
-  /** The words used, each optional. */
+  /** The words used, any subset replaced (see {@link PresenceLabels}). */
   labels?: Partial<PresenceLabels>;
   /** Extra attributes on the root (a `class` is merged). */
   attrs?: Attrs;
@@ -95,7 +97,7 @@ const summary = (n: number, labels: PresenceLabels): string =>
  * rendered.
  */
 export function Presence(props: PresenceProps): Html {
-  const labels = { ...LABELS, ...props.labels };
+  const labels = resolveLabels(PRESENCE_LABELS, props.labels);
   const users = props.users ?? [];
   const max = Math.max(1, Math.floor(props.max ?? 5));
   const size = props.size ?? "md";
@@ -144,12 +146,14 @@ export function Presence(props: PresenceProps): Html {
     "data-presence-channel": props.channel,
     "data-presence-max": String(max),
     "data-presence-quiet": props.announce === false ? "" : undefined,
-    "data-label-count": labels.count,
-    "data-label-one": labels.one,
-    "data-label-none": labels.none,
-    "data-label-more": labels.more,
-    "data-label-joined": labels.joined,
-    "data-label-left": labels.left,
+    ...labelAttrs({
+      count: labels.count,
+      one: labels.one,
+      none: labels.none,
+      more: labels.more,
+      joined: labels.joined,
+      left: labels.left,
+    }),
   });
   const count = html`<span class="sr-only" id="${props.id}-count" data-presence-count>${
     summary(users.length, labels)

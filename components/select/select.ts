@@ -3,12 +3,13 @@ import { type Attrs, classAttrs, mergeAttrs, renderAttrs } from "../../shared/at
 import { cx } from "../../shared/classnames.ts";
 import { Icon } from "../../shared/icons.ts";
 import { resolveLabels } from "../../shared/labels.ts";
-import { ComboboxList } from "../combobox/combobox.ts";
+import { COMBOBOX_LABELS, ComboboxList } from "../combobox/combobox.ts";
 import type { InputSize } from "../input/input.ts";
 
 /**
- * The text `Select` prints of its own. The keyboard-hint bar under the
- * list ("navigate", "select", "12 matches") is the Combobox's.
+ * The text `Select` prints: its search box, and the words of the list it
+ * shares with the Combobox (the note for no match and the keyboard-hint
+ * bar), which it passes on to the `ComboboxList` it renders.
  */
 export type SelectLabels = {
   /** Placeholder of the search box at the top of the list. Default "Search…". */
@@ -17,13 +18,25 @@ export type SelectLabels = {
   search: string;
   /** Shown in the list when the search matches nothing. Default "No matches.". */
   empty: string;
+  /** The hint bar under the list: what the arrow keys do. Default "navigate". */
+  navigate: string;
+  /** The hint bar: what Enter does. Default "select". */
+  select: string;
+  /** The hint bar's count when one option matches; `{n}` is the number. Default "{n} match". */
+  matchOne: string;
+  /** The hint bar's count otherwise. Default "{n} matches". */
+  matchOther: string;
 };
 
-/** English defaults of `SelectLabels`. */
+/** English defaults of `SelectLabels` (the list's words are the Combobox's). */
 export const SELECT_LABELS: SelectLabels = {
   searchPlaceholder: "Search…",
   search: "Search options",
-  empty: "No matches.",
+  empty: COMBOBOX_LABELS.empty,
+  navigate: COMBOBOX_LABELS.navigate,
+  select: COMBOBOX_LABELS.select,
+  matchOne: COMBOBOX_LABELS.matchOne,
+  matchOther: COMBOBOX_LABELS.matchOther,
 };
 
 export type SelectOption = {
@@ -213,7 +226,7 @@ export function Select(props: SelectProps): Html {
           id: base,
           options: props.options,
           selected: current?.value,
-          emptyText: l.empty,
+          labels: l,
         })}</div></div></div></div></div>
   `;
 }

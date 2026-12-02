@@ -91,7 +91,7 @@
     if (flight.focused && (!active || active === document.body || !active.isConnected)) {
       focusOn(items[0] || (flight.before && flight.before.parentNode === list ? flight.before : null) || list);
     }
-    const text = items.length ? (flight.loaded || "").replace("{n}", String(items.length)) : flight.end;
+    const text = items.length ? (flight.loaded || "").replace("{n}", () => String(items.length)) : flight.end;
     if (text) globalThis.uiLive?.announce(text);
     list.dispatchEvent(
       new CustomEvent("load-more:loaded", { bubbles: true, detail: { count: items.length, end: !next } }),
@@ -107,8 +107,9 @@
       before: root.previousElementSibling,
       after: root.nextElementSibling,
       focused: root.contains(document.activeElement),
-      loaded: root.getAttribute("data-label-loaded"),
-      end: root.getAttribute("data-label-end"),
+      // The English is only for hand-written markup that left a label out.
+      loaded: root.getAttribute("data-label-loaded") || "{n} more loaded",
+      end: root.getAttribute("data-label-end") || "No more to load",
     });
     const error = root.querySelector("[data-load-more-error]");
     if (error) error.hidden = true;

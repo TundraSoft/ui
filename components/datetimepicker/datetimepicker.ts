@@ -2,7 +2,7 @@ import { type Html, html } from "@tundralibs/rapid/ui";
 import { type Attrs, classAttrs, mergeAttrs, renderAttrs } from "../../shared/attrs.ts";
 import { cx } from "../../shared/classnames.ts";
 import { labelAttrs, resolveLabels } from "../../shared/labels.ts";
-import { DatePicker } from "../datepicker/datepicker.ts";
+import { DatePicker, type DatePickerLabels } from "../datepicker/datepicker.ts";
 import { TimePicker, type TimePickerLabels, type TimePickerMessages } from "../timepicker/timepicker.ts";
 
 /** A one-click value: `value` is an ISO instant (`2026-10-01T09:00:00Z`). See `dateTimePresets()`. */
@@ -88,6 +88,8 @@ export type DateTimePickerProps = {
   clearLabel?: string;
   /** Built-in text, any subset replaced (see {@link DateTimePickerLabels}). */
   labels?: Partial<DateTimePickerLabels>;
+  /** The date part's own text (its trigger, the calendar's buttons, month and weekday names): see `DatePickerLabels`. */
+  dateLabels?: Partial<DatePickerLabels>;
   /** The time part's own text (segment names, the slot list, its validation wording): see `TimePickerLabels`. */
   timeLabels?: Partial<TimePickerLabels>;
   messages?: DateTimePickerMessages;
@@ -218,6 +220,7 @@ export function DateTimePicker(props: DateTimePickerProps): Html {
         today: props.today,
         align: props.align,
         disabled: props.disabled,
+        labels: props.dateLabels,
       })}${TimePicker({
         id: `${props.id}-time`,
         name: `${props.name}-time`,

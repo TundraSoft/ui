@@ -26,29 +26,109 @@
  * before or after when they run out.
  *
  * A repaint replaces the day buttons; the one that had focus gets it
- * back, so focus is never left on a node that is gone.
+ * back, so focus is never left on a node that is gone. Each new cell is
+ * a clone of the empty one the template rendered into the panel's
+ * <template data-datepicker-day> (week mode: the row, with its number
+ * cell, from <template data-datepicker-week>), so a cell is drawn in one
+ * place; the few lines that build one here are for hand-written markup
+ * that has no template.
+ *
+ * Words come from the root's data-label-* (DatePicker({ labels })):
+ * data-label-placeholder, data-label-start / data-label-end (a range's
+ * trigger), data-label-incomplete (a required range without its end),
+ * data-label-week and data-label-week-day (week mode), the month names
+ * data-label-months / data-label-months-short ("January|February|…") and
+ * the word order data-label-date (the trigger: {day} {month} {year},
+ * short month), data-label-day (a day's accessible name, full month) and
+ * data-label-heading ({month} {year}). The names the template rendered
+ * are what is shown — except while they are the untouched English ones
+ * (no data-datepicker-fixed-names, no word order set) on a page that
+ * declares another language: then dates, the heading and the weekday
+ * initials are written by Intl in that language, on load and from then
+ * on. Markup with no names at all gets Intl's English ones.
  */
 (() => {
-  const MONTHS = [
-    "January",
-    "February",
-    "March",
-    "April",
-    "May",
-    "June",
-    "July",
-    "August",
-    "September",
-    "October",
-    "November",
-    "December",
-  ];
-  const SHORT = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
   const pad = (n) => String(n).padStart(2, "0");
   const iso = (y, m, d) => `${y}-${pad(m + 1)}-${pad(d)}`;
-  const fmt = (v) => {
+  const fill = (text, values) =>
+    text.replace(/\{(\w+)\}/g, (all, key) => (Object.hasOwn(values, key) ? String(values[key]) : all));
+  /** A label the template rendered on the picker; the English is for markup that left it out. */
+  const label = (dp, name, fallback) => dp.getAttribute(name) || fallback;
+
+  /* ------------------------------------------------------------ words */
+  const ENGLISH = /^en(-|$)/i;
+  const formats = new Map();
+  /** Intl's way of writing dates in a language, or null (no Intl, not a language tag). */
+  function intlFor(lang) {
+    if (!formats.has(lang)) {
+      let made = null;
+      try {
+        const at = (y, m, d) => {
+          const t = new Date(Date.UTC(2000, m, d));
+          t.setUTCFullYear(Number(y));
+          return t;
+        };
+        const format = (options) => {
+          const f = new Intl.DateTimeFormat(lang, { timeZone: "UTC", ...options });
+          return (y, m, d = 15) => f.format(at(y, m, d));
+        };
+        const month = (width) => {
+          const name = format({ month: width });
+          return Array.from({ length: 12 }, (_, m) => name(2001, m));
+        };
+        const weekday = format({ weekday: "narrow" });
+        made = {
+          date: format({ day: "numeric", month: "short", year: "numeric" }),
+          day: format({ day: "numeric", month: "long", year: "numeric" }),
+          heading: format({ month: "long", year: "numeric" }),
+          // 1 January 2001 was a Monday.
+          weekdays: Array.from({ length: 7 }, (_, i) => weekday(2001, 0, 1 + i)),
+          names: { long: month("long"), short: month("short") },
+        };
+      } catch {
+        // The words the template rendered stay.
+      }
+      formats.set(lang, made);
+    }
+    return formats.get(lang);
+  }
+
+  const WORD_ORDER = ["data-label-date", "data-label-day", "data-label-heading"];
+  const list = (dp, name) => {
+    const text = dp.getAttribute(name);
+    return text ? text.split("|") : null;
+  };
+  /**
+   * How this picker writes a date on the trigger (`date`), a day's
+   * accessible name (`day`) and the heading: with the names and word order
+   * the template rendered, or — those untouched, the page in another
+   * language — as Intl does (`weekdays` is then its initials, Monday first).
+   */
+  function wordsFor(dp) {
+    const long = list(dp, "data-label-months");
+    const short = list(dp, "data-label-months-short");
+    const lang = dp.closest("[lang]")?.getAttribute("lang") || "";
+    const set = dp.hasAttribute("data-datepicker-fixed-names") || WORD_ORDER.some((name) => dp.hasAttribute(name));
+    const intl = !set && lang && !ENGLISH.test(lang) ? intlFor(lang) : null;
+    if (intl) return intl;
+    // Hand-written markup may carry no names: Intl's English ones, else the month's number.
+    const names = long || short ? { long: long ?? short, short: short ?? long } : intlFor("en")?.names;
+    const name = (width, m) => names?.[width][m] ?? pad(m + 1);
+    const date = label(dp, "data-label-date", "{day} {month} {year}");
+    const day = label(dp, "data-label-day", "{day} {month} {year}");
+    const heading = label(dp, "data-label-heading", "{month} {year}");
+    return {
+      date: (y, m, d) => fill(date, { day: d, month: name("short", m), year: y }),
+      day: (y, m, d) => fill(day, { day: d, month: name("long", m), year: y }),
+      heading: (y, m) => fill(heading, { month: name("long", m), year: y }),
+      weekdays: null,
+    };
+  }
+
+  /** "2026-09-14" as the trigger writes it ("14 Sep 2026"); "" for anything else. */
+  const fmt = (dp, v) => {
     const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(v ?? "");
-    return m ? `${Number(m[3])} ${SHORT[Number(m[2]) - 1]} ${m[1]}` : "";
+    return m ? wordsFor(dp).date(m[1], Number(m[2]) - 1, Number(m[3])) : "";
   };
   const todayIso = () => {
     const t = new Date();
@@ -125,14 +205,41 @@
     };
   }
 
+  /** An empty day cell: the one the template rendered, else built here (hand-written markup). */
+  function blankDay(dp) {
+    const made = dp.querySelector("template[data-datepicker-day]")?.content?.querySelector("[data-day]");
+    if (made) return made.cloneNode(true);
+    const btn = document.createElement("button");
+    btn.type = "button";
+    btn.className = "datepicker__day";
+    return btn;
+  }
+
+  /** An empty week row, its number cell first: the template's, else built here. */
+  function blankWeek(dp) {
+    const made = dp.querySelector("template[data-datepicker-week]")?.content?.querySelector("[data-week]");
+    if (made) return made.cloneNode(true);
+    const row = document.createElement("div");
+    row.className = "datepicker__week";
+    const number = document.createElement("span");
+    number.className = "datepicker__weeknumber";
+    number.setAttribute("aria-hidden", "true");
+    row.append(number);
+    return row;
+  }
+
   function renderDays(dp, year, month) {
     const s = state(dp);
     const days = dp.querySelector(".datepicker__days");
     const heading = dp.querySelector(".datepicker__month");
     if (!days) return;
     const focused = days.contains(document.activeElement) ? document.activeElement.getAttribute("data-day") : null;
+    const words = wordsFor(dp);
+    const cell = blankDay(dp);
+    const weekRow = s.week ? blankWeek(dp) : null;
+    const inWeek = label(dp, "data-label-week-day", "{day}, {week}");
     days.replaceChildren();
-    if (heading) heading.textContent = `${MONTHS[month]} ${year}`;
+    if (heading) heading.textContent = words.heading(year, month);
     dp.setAttribute("data-datepicker-view", `${year}-${month}`);
 
     const len = new Date(year, month + 1, 0).getDate();
@@ -160,9 +267,7 @@
         }
       }
       const key = iso(y, m, d);
-      const btn = document.createElement("button");
-      btn.type = "button";
-      btn.className = "datepicker__day";
+      const btn = cell.cloneNode(true);
       if (offset < 1 || offset > len) btn.classList.add("datepicker__day--outside");
       if (key === s.today) {
         btn.classList.add("datepicker__day--today");
@@ -174,16 +279,12 @@
         const week = weekOf(key);
         const off = Boolean((s.min && week < s.min) || (s.max && week > s.max));
         if (i % 7 === 0) {
-          row = document.createElement("div");
-          row.className = "datepicker__week";
+          row = weekRow.cloneNode(true);
           row.classList.toggle("datepicker__week--selected", week === s.start);
           row.classList.toggle("datepicker__week--disabled", off);
           row.setAttribute("data-week", week);
-          const number = document.createElement("span");
-          number.className = "datepicker__weeknumber";
-          number.setAttribute("aria-hidden", "true");
-          number.textContent = String(Number(week.slice(6)));
-          row.append(number);
+          const number = row.querySelector(".datepicker__weeknumber");
+          if (number) number.textContent = String(Number(week.slice(6)));
           days.append(row);
         }
         if (week === s.start) {
@@ -192,7 +293,7 @@
         }
         if (off) btn.disabled = true;
         btn.setAttribute("data-day", key);
-        btn.setAttribute("aria-label", `${d} ${MONTHS[m]} ${y}, ${fmtWeek(dp, week)}`);
+        btn.setAttribute("aria-label", fill(inWeek, { day: words.day(y, m, d), week: fmtWeek(dp, week) }));
         btn.textContent = String(d);
         row.append(btn);
         continue;
@@ -203,7 +304,7 @@
       if (key === s.start || key === s.end) btn.setAttribute("aria-pressed", "true");
       if ((s.min && key < s.min) || (s.max && key > s.max)) btn.disabled = true;
       btn.setAttribute("data-day", key);
-      btn.setAttribute("aria-label", `${d} ${MONTHS[m]} ${y}`);
+      btn.setAttribute("aria-label", words.day(y, m, d));
       btn.textContent = String(d);
       days.append(btn);
     }
@@ -250,14 +351,36 @@
     const end = dp.querySelector("[data-datepicker-end]");
     if (!input || !end || typeof input.setCustomValidity !== "function") return;
     const half = Boolean(input.value) && !end.value;
-    input.setCustomValidity(half ? input.getAttribute("data-msg-incomplete") || "Pick an end date." : "");
+    input.setCustomValidity(
+      half
+        ? input.getAttribute("data-msg-incomplete") || dp.getAttribute("data-label-incomplete") || "Pick an end date."
+        : "",
+    );
+  }
+
+  /** The trigger says what is picked — or, with nothing picked, the placeholder, which is then its name too. */
+  function relabel(dp) {
+    const s = state(dp);
+    const text = dp.querySelector("[data-datepicker-label]");
+    const trigger = dp.querySelector("[data-datepicker-trigger]");
+    const placeholder = label(dp, "data-label-placeholder", s.week ? "Pick a week" : "Pick a date");
+    let shown = "";
+    if (s.week) shown = fmtWeek(dp, s.start);
+    else if (s.range) {
+      shown = `${fmt(dp, s.start) || label(dp, "data-label-start", "Start date")} – ${
+        fmt(dp, s.end) || label(dp, "data-label-end", "End date")
+      }`;
+    } else shown = fmt(dp, s.start);
+    if (text) text.textContent = shown || placeholder;
+    if (!trigger) return;
+    if (shown) trigger.removeAttribute("aria-label");
+    else trigger.setAttribute("aria-label", placeholder);
   }
 
   function pick(dp, key) {
     const s = state(dp);
     const startInput = dp.querySelector("[data-datepicker-start]");
     const endInput = dp.querySelector("[data-datepicker-end]");
-    const label = dp.querySelector("[data-datepicker-label]");
     let start = key, end = "";
     if (s.week) start = weekOf(key);
     else if (s.range) {
@@ -268,13 +391,7 @@
     }
     if (startInput) startInput.value = start;
     if (endInput) endInput.value = end;
-    if (label) {
-      label.textContent = s.week
-        ? fmtWeek(dp, start)
-        : s.range
-        ? `${fmt(start) || "Start date"} – ${fmt(end) || "End date"}`
-        : fmt(start);
-    }
+    relabel(dp);
     completeness(dp);
     startInput?.dispatchEvent(new Event("change", { bubbles: true }));
     const [y, m] = currentView(dp);
@@ -334,19 +451,54 @@
     const value = event.detail?.value;
     if (typeof value === "string") {
       const startInput = dp.querySelector("[data-datepicker-start]");
-      const label = dp.querySelector("[data-datepicker-label]");
       if (startInput) startInput.value = value;
-      if (label) {
-        label.textContent = dp.hasAttribute("data-datepicker-week")
-          ? fmtWeek(dp, value) || dp.getAttribute("data-label-placeholder") || ""
-          : fmt(value) || "Pick a date";
-      }
       dp.removeAttribute("data-datepicker-view");
     }
     const [y, m] = currentView(dp);
+    headWeekdays(dp);
     renderDays(dp, y, m);
     retarget(dp, y, m);
+    relabel(dp);
   });
+
+  /* The month the panel shows before anything was turned: the one the nav buttons step away from. */
+  function shownView(dp) {
+    const next = dp.getAttribute("data-datepicker-view")
+      ? null
+      : dp.querySelector('button[data-nav="next"][data-month]')?.getAttribute("data-month");
+    if (!next) return currentView(dp);
+    const [y, m] = next.split("-").map(Number);
+    return m === 0 ? [y - 1, 11] : [y, m - 1];
+  }
+
+  /* The weekday initials as Intl writes them, where this picker's words are Intl's. */
+  function headWeekdays(dp) {
+    const initials = wordsFor(dp).weekdays;
+    if (!initials) return false;
+    // (Week mode's first heading is the week-number column's.)
+    Array.from(dp.querySelectorAll(".datepicker__weekdays > *")).slice(-7).forEach((head, i) => {
+      head.textContent = initials[i];
+    });
+    return true;
+  }
+
+  // A page in another language, the template's names untouched: what the
+  // server wrote in English is written again the way Intl writes it — the
+  // weekday initials, the month shown, the trigger. Once per picker, on
+  // load; `datepicker:refresh` does it again for a page whose language
+  // changed later.
+  const localised = new WeakSet();
+  function localise(dp) {
+    if (localised.has(dp)) return;
+    localised.add(dp);
+    if (!headWeekdays(dp)) return;
+    const turned = dp.hasAttribute("data-datepicker-view");
+    const [y, m] = shownView(dp);
+    renderDays(dp, y, m);
+    // Nothing was turned: the month shown still follows the pick, as before.
+    if (!turned) dp.removeAttribute("data-datepicker-view");
+    relabel(dp);
+  }
 
   // Client mode renders native date fields (the no-JS control); from here
   // on the calendar sets them, so they become hidden inputs — a hidden
@@ -364,6 +516,7 @@
       },
     );
     document.querySelectorAll("[data-datepicker][data-datepicker-range]").forEach(completeness);
+    document.querySelectorAll("[data-datepicker]:not([data-datepicker-server])").forEach(localise);
   }
   if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", initAll);
   else initAll();

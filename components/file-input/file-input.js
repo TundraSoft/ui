@@ -14,8 +14,10 @@
  * Validation: a file larger than data-max-size (bytes) or one the
  * `accept` attribute does not list sets a custom validity on the input
  * (data-msg-max-size, data-msg-accept; {name}, {size} and {max} are
- * filled in), so form.js reports it like any other rule and a plain form
- * will not submit it. The check runs in the capture phase: the validity is
+ * filled in, a size worded by the root's data-label-size-bytes, -kb and
+ * -mb), so form.js reports it like any other rule and a plain form
+ * will not submit it. The English in this file is only for hand-written
+ * markup that left a label out. The check runs in the capture phase: the validity is
  * fresh when form.js reads it on the same event.
  *
  * Clearing empties the input, moves focus to it (the button that was
@@ -35,10 +37,15 @@
 
   const fill = (pattern, values) => pattern.replace(/\{(\w+)\}/g, (all, key) => values[key] ?? all);
 
-  const bytes = (n) => {
-    if (n < 1024) return `${n} B`;
-    if (n < 1024 * 1024) return `${Math.round(n / 1024)} KB`;
-    return `${(n / (1024 * 1024)).toFixed(1).replace(/\.0$/, "")} MB`;
+  /** A size as the root's labels word it (data-label-size-bytes, -kb, -mb; `{n}` is the number). */
+  const bytes = (root, n) => {
+    if (n < 1024) return fill(root?.getAttribute("data-label-size-bytes") || "{n} B", { n: String(n) });
+    if (n < 1024 * 1024) {
+      return fill(root?.getAttribute("data-label-size-kb") || "{n} KB", { n: String(Math.round(n / 1024)) });
+    }
+    return fill(root?.getAttribute("data-label-size-mb") || "{n} MB", {
+      n: (n / (1024 * 1024)).toFixed(1).replace(/\.0$/, ""),
+    });
   };
 
   /** The native `accept` rule, applied to a file that got past the picker (a drop, "All files"). */
@@ -68,10 +75,11 @@
         name: wrong.name,
       });
     } else if (big) {
+      const root = input.closest("[data-file-input]");
       message = fill(input.getAttribute("data-msg-max-size") || "{name} is larger than {max}.", {
         name: big.name,
-        size: bytes(big.size),
-        max: bytes(max),
+        size: bytes(root, big.size),
+        max: bytes(root, max),
       });
     }
     input.setCustomValidity(message);
@@ -125,7 +133,7 @@
         name.textContent = fill(root.getAttribute("data-label-files") || "{n} files", { n: String(files.length) });
       } else if (files.length === 1) name.textContent = files[0].name;
       else if (stored) name.textContent = root.getAttribute("data-file-stored");
-      else name.textContent = root.getAttribute("data-label-empty") || "";
+      else name.textContent = root.getAttribute("data-label-empty") || "No file chosen";
     }
     const filled = files.length > 0 || stored;
     root.toggleAttribute("data-filled", filled);

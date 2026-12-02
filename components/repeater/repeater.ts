@@ -1,6 +1,7 @@
 import { type Html, html } from "@tundralibs/rapid/ui";
 import { type Attrs, classAttrs, mergeAttrs, renderAttrs } from "../../shared/attrs.ts";
 import { Icon, type IconName } from "../../shared/icons.ts";
+import { labelAttrs, resolveLabels } from "../../shared/labels.ts";
 import { Button } from "../button/button.ts";
 
 /**
@@ -9,27 +10,28 @@ import { Button } from "../button/button.ts";
  * the list holds: `{ add: "Add line", row: "Line {n}", … }`.
  */
 export type RepeaterLabels = {
-  /** The Add button. */
+  /** The Add button. @default "Add row" */
   add: string;
-  /** A row's accessible name. */
+  /** A row's accessible name. @default "Row {n}" */
   row: string;
-  /** A row's Remove button (its accessible name). */
+  /** A row's Remove button (its accessible name). @default "Remove row {n}" */
   remove: string;
-  /** A row's move-up button (its accessible name). */
+  /** A row's move-up button (its accessible name). @default "Move row {n} up" */
   up: string;
-  /** A row's move-down button (its accessible name). */
+  /** A row's move-down button (its accessible name). @default "Move row {n} down" */
   down: string;
-  /** Announced after a removal. */
+  /** Announced after a removal (repeater.js). @default "Row {n} removed" */
   removed: string;
-  /** Announced after a move. */
+  /** Announced after a move (repeater.js). @default "Row {n} moved to position {to}" */
   moved: string;
-  /** Why Remove is unavailable at `min`. */
+  /** Why Remove is unavailable at `min`. @default "No fewer than {min}." */
   min: string;
-  /** Why Add is unavailable at `max`; shown beside it. */
+  /** Why Add is unavailable at `max`; shown beside it. @default "No more than {max}." */
   max: string;
 };
 
-const LABELS: RepeaterLabels = {
+/** English defaults of {@link RepeaterLabels}. */
+export const REPEATER_LABELS: RepeaterLabels = {
   add: "Add row",
   row: "Row {n}",
   remove: "Remove row {n}",
@@ -94,7 +96,7 @@ export type RepeaterProps<T = Record<string, string>> = {
    * button of its own before the Repeater. @default true
    */
   defaultSubmit?: boolean;
-  /** Any of the built-in texts: name the thing the rows hold. */
+  /** Built-in text, any subset replaced: name the thing the rows hold (see {@link RepeaterLabels}). */
   labels?: Partial<RepeaterLabels>;
   /** Extra attributes on the root; a `class` merges. */
   attrs?: Attrs;
@@ -131,7 +133,7 @@ export function RepeaterNumber(index: number | string): Html {
  * and so `Input({ type: "date" })`, TimePicker, Slider) is not.
  */
 export function Repeater<T = Record<string, string>>(props: RepeaterProps<T>): Html {
-  const labels = { ...LABELS, ...props.labels };
+  const labels = resolveLabels(REPEATER_LABELS, props.labels);
   const min = Math.max(0, props.min ?? 0);
   const max = props.max;
   const values = props.rows ?? [];
@@ -188,12 +190,14 @@ export function Repeater<T = Record<string, string>>(props: RepeaterProps<T>): H
     "data-repeater-min": String(min),
     "data-repeater-max": max === undefined ? undefined : String(max),
     "data-repeater-placeholder": placeholder,
-    "data-label-row": labels.row,
-    "data-label-remove": labels.remove,
-    "data-label-up": labels.up,
-    "data-label-down": labels.down,
-    "data-label-removed": labels.removed,
-    "data-label-moved": labels.moved,
+    ...labelAttrs({
+      row: labels.row,
+      remove: labels.remove,
+      up: labels.up,
+      down: labels.down,
+      removed: labels.removed,
+      moved: labels.moved,
+    }),
   });
   const add = Button({
     type: "submit",

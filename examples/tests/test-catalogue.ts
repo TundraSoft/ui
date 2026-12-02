@@ -7357,6 +7357,293 @@ async function pickerAsks(group: string): Promise<void> {
 }
 
 /**
+ * Built-in text as labels, and markup that is drawn once (2026-12-02).
+ * What a script writes it words from the markup: a date picker's month
+ * names, word order and placeholders, a combobox's token wording and
+ * match count, a counter. A day cell and a token are clones of the empty
+ * one the template rendered into a `<template>`. Month names follow the
+ * page's language only while they are the untouched English ones on a
+ * page that declares another language.
+ */
+async function labelsAndTemplates(group: string): Promise<void> {
+  if (group !== "forms") return;
+  const open = async (name: string, before?: () => void) => {
+    const p = await browser.newPage();
+    await p.emulateMediaFeatures([{ name: "prefers-color-scheme", value: "light" }]);
+    await p.setViewport({ width: 1280, height: 900 });
+    p.on("pageerror", (e) => fail(`${fileOf(name)} (labels): pageerror: ${e}`));
+    if (before) await p.evaluateOnNewDocument(before);
+    await p.goto(`file://${root}/${fileOf(name)}`, { waitUntil: "networkidle0", timeout: 30000 });
+    return p;
+  };
+  const say = (value: unknown) => JSON.stringify(value);
+
+  /* ------------------------------------------------------ DatePicker */
+  const dp = await open("datepicker");
+  // A month the script draws is made of clones of the template's cell.
+  const drawn = await dp.evaluate(() => {
+    const picker = document.getElementById("cat-dp-1")!;
+    const blank = picker.querySelector<HTMLTemplateElement>("template[data-datepicker-day]")?.content
+      .querySelector("[data-day]");
+    blank?.setAttribute("data-probe", "");
+    picker.querySelector<HTMLElement>('[data-nav="next"]')!.click();
+    const cells = [...picker.querySelectorAll<HTMLButtonElement>(".datepicker__days > [data-day]")];
+    return {
+      template: !!blank,
+      cells: cells.length,
+      cloned: cells.filter((c) => c.hasAttribute("data-probe") && c.type === "button" && c.matches(".datepicker__day"))
+        .length,
+      heading: picker.querySelector(".datepicker__month")!.textContent,
+      first: picker.querySelector('[data-day="2026-10-01"]')?.getAttribute("aria-label"),
+      outside: picker.querySelectorAll(".datepicker__day--outside").length,
+    };
+  });
+  check(
+    drawn.template && drawn.cells === 35 && drawn.cloned === 35 && drawn.heading === "October 2026" &&
+      drawn.first === "1 October 2026" && drawn.outside === 4,
+    `forms: DatePicker must draw a month from the template's day cell (${say(drawn)})`,
+  );
+  // The names, the word order and the placeholder are the root's labels.
+  const worded = await dp.evaluate(() => {
+    const picker = document.getElementById("cat-dp-1")!;
+    const list = (prefix: string) => Array.from({ length: 12 }, (_, i) => `${prefix}${i + 1}`).join("|");
+    picker.setAttribute("data-datepicker-fixed-names", "");
+    picker.setAttribute("data-label-months", list("M"));
+    picker.setAttribute("data-label-months-short", list("m"));
+    picker.setAttribute("data-label-day", "{month}/{day}/{year}");
+    picker.setAttribute("data-label-date", "{year} {month} {day}");
+    picker.setAttribute("data-label-heading", "{year}: {month}");
+    picker.setAttribute("data-label-placeholder", "Choisir");
+    picker.querySelector<HTMLElement>('[data-nav="next"]')!.click();
+    const heading = picker.querySelector(".datepicker__month")!.textContent;
+    const day = picker.querySelector<HTMLElement>('[data-day="2026-11-05"]')!;
+    const name = day.getAttribute("aria-label");
+    day.click();
+    const trigger = picker.querySelector<HTMLElement>("[data-datepicker-trigger]")!;
+    const text = () => picker.querySelector("[data-datepicker-label]")!.textContent;
+    const picked = { text: text(), name: trigger.getAttribute("aria-label") };
+    picker.dispatchEvent(new CustomEvent("datepicker:refresh", { bubbles: true, detail: { value: "" } }));
+    return { heading, name, picked, cleared: { text: text(), name: trigger.getAttribute("aria-label") } };
+  });
+  check(
+    worded.heading === "2026: M11" && worded.name === "M11/5/2026" && worded.picked.text === "2026 m11 5" &&
+      worded.picked.name === null && worded.cleared.text === "Choisir" && worded.cleared.name === "Choisir",
+    `forms: DatePicker must word what it writes from its data-label-* (${say(worded)})`,
+  );
+  const ranged = await dp.evaluate(() => {
+    const picker = document.getElementById("cat-dp-2")!;
+    picker.setAttribute("data-label-end", "Fin");
+    picker.querySelector<HTMLElement>('[data-day="2026-09-10"]')!.click();
+    return picker.querySelector("[data-datepicker-label]")!.textContent;
+  });
+  check(ranged === "10 Sep 2026 – Fin", `forms: a range's trigger must use data-label-end (${ranged})`);
+  // Week mode: the row is a clone too, its number cell first.
+  const weekly = await dp.evaluate(() => {
+    const picker = document.getElementById("cat-dp-week")!;
+    picker.querySelector<HTMLTemplateElement>("template[data-datepicker-week]")?.content.querySelector("[data-week]")
+      ?.setAttribute("data-probe", "");
+    picker.querySelector<HTMLElement>('[data-nav="next"]')!.click();
+    const rows = [...picker.querySelectorAll<HTMLElement>(".datepicker__days > [data-week]")];
+    return {
+      rows: rows.length,
+      cloned: rows.filter((r) => r.hasAttribute("data-probe")).length,
+      shape: rows.every((r) =>
+        r.firstElementChild?.matches(".datepicker__weeknumber[aria-hidden]") &&
+        r.querySelectorAll("button[data-day]").length === 7 && /^\d+$/.test(r.firstElementChild.textContent ?? "")
+      ),
+      name: picker.querySelector('[data-day="2027-01-01"]')?.getAttribute("aria-label"),
+    };
+  });
+  check(
+    weekly.rows === 5 && weekly.cloned === 5 && weekly.shape && weekly.name === "1 January 2027, Week 53, 2026",
+    `forms: week mode must draw its rows from the template's row (${say(weekly)})`,
+  );
+  await dp.close();
+
+  // A page in another language: the untouched names follow it (Intl), on
+  // load and from then on; names that were set stay. An English page keeps
+  // the template's names whatever Intl would say ("Sep", not en-GB's "Sept").
+  const asFrench = () => {
+    new MutationObserver((_, observer) => {
+      if (!document.documentElement) return;
+      document.documentElement.lang = "fr";
+      observer.disconnect();
+    }).observe(document, { childList: true });
+  };
+  const fr = await open("datepicker", asFrench);
+  const french = await fr.evaluate(() => {
+    const format = (options: Intl.DateTimeFormatOptions, at: number) =>
+      new Intl.DateTimeFormat("fr", { timeZone: "UTC", ...options }).format(at);
+    const picker = document.getElementById("cat-dp-1")!;
+    const read = () => ({
+      heading: picker.querySelector(".datepicker__month")!.textContent,
+      trigger: picker.querySelector("[data-datepicker-label]")!.textContent,
+      day: picker.querySelector('[data-day="2026-09-14"]')?.getAttribute("aria-label"),
+      weekdays: [...picker.querySelectorAll(".datepicker__weekday")].map((el) => el.textContent).join(""),
+    });
+    const loaded = read();
+    // Names set by the template are kept whatever the language.
+    picker.setAttribute("data-datepicker-fixed-names", "");
+    picker.querySelector<HTMLElement>('[data-nav="next"]')!.click();
+    const fixed = picker.querySelector(".datepicker__month")!.textContent;
+    return {
+      lang: document.documentElement.lang,
+      loaded,
+      fixed,
+      expected: {
+        heading: format({ month: "long", year: "numeric" }, Date.UTC(2026, 8, 15)),
+        trigger: format({ day: "numeric", month: "short", year: "numeric" }, Date.UTC(2026, 8, 14)),
+        day: format({ day: "numeric", month: "long", year: "numeric" }, Date.UTC(2026, 8, 14)),
+        weekdays: Array.from({ length: 7 }, (_, i) => format({ weekday: "narrow" }, Date.UTC(2001, 0, 1 + i))).join(""),
+      },
+    };
+  });
+  check(
+    french.lang === "fr" && french.expected.heading !== "September 2026" &&
+      say(french.loaded) === say(french.expected) && french.fixed === "October 2026",
+    `forms: DatePicker names must follow the page's language until they are set (${say(french)})`,
+  );
+  await fr.close();
+  const gb = await open("datepicker", () => {
+    new MutationObserver((_, observer) => {
+      if (!document.documentElement) return;
+      document.documentElement.lang = "en-GB";
+      observer.disconnect();
+    }).observe(document, { childList: true });
+  });
+  const british = await gb.evaluate(() => {
+    const picker = document.getElementById("cat-dp-1")!;
+    const before = picker.querySelector("[data-datepicker-label]")!.textContent;
+    picker.querySelector<HTMLElement>('[data-day="2026-09-20"]')!.click();
+    return {
+      lang: document.documentElement.lang,
+      before,
+      after: picker.querySelector("[data-datepicker-label]")!.textContent,
+      heading: picker.querySelector(".datepicker__month")!.textContent,
+    };
+  });
+  check(
+    british.lang === "en-GB" && british.before === "14 Sep 2026" && british.after === "20 Sep 2026" &&
+      british.heading === "September 2026",
+    `forms: an English page keeps the template's month names (${say(british)})`,
+  );
+  await gb.close();
+
+  /* ------------------------------------------------ Combobox, TagInput */
+  const cb = await open("combobox");
+  const token = await cb.evaluate(async () => {
+    const field = document.getElementById("cat-cb-3")!.closest<HTMLElement>("[data-combobox]")!;
+    const input = field.querySelector<HTMLInputElement>("[role=combobox]")!;
+    const blank = field.querySelector<HTMLTemplateElement>("template[data-combobox-token]")?.content
+      .querySelector(".combobox__token");
+    blank?.setAttribute("data-probe", "");
+    const before = field.querySelectorAll(".combobox__field .combobox__token").length;
+    const rendered = field.querySelector(".combobox__field .combobox__token");
+    field.setAttribute("data-label-remove", "Retirer {label}");
+    input.focus();
+    await new Promise((r) => setTimeout(r, 300));
+    const option = [...field.querySelectorAll<HTMLElement>('[role="option"]')].find((o) =>
+      o.getAttribute("aria-selected") === "false" && !o.hidden && o.getAttribute("aria-disabled") !== "true"
+    )!;
+    const label = option.querySelector(".combobox__option-label")!.textContent!.trim();
+    const value = option.getAttribute("data-value");
+    option.click();
+    const tokens = [...field.querySelectorAll<HTMLElement>(".combobox__field .combobox__token")];
+    const made = tokens[tokens.length - 1];
+    const shape = (el: Element | null | undefined) =>
+      el ? [...el.children].map((c) => `${c.tagName}.${c.className}:${c.getAttribute("type") ?? ""}`).join(" ") : "";
+    return {
+      template: !!blank,
+      added: tokens.length - before,
+      cloned: made.hasAttribute("data-probe"),
+      text: made.textContent!.trim() === label,
+      remove: made.querySelector("button")?.getAttribute("aria-label") === `Retirer ${label}`,
+      icon: !!made.querySelector("button > svg"),
+      posts: made.querySelector<HTMLInputElement>("input[type=hidden]")?.value === value &&
+        made.querySelector<HTMLInputElement>("input[type=hidden]")?.name === "three",
+      twin: made.querySelectorAll("input").length,
+      same: shape(made) === shape(rendered),
+    };
+  });
+  check(
+    token.template && token.added === 1 && token.cloned && token.text && token.remove && token.icon && token.posts &&
+      token.twin === 1 && token.same,
+    `forms: a picked token must be a clone of the template's, worded by data-label-remove (${say(token)})`,
+  );
+  // The hint bar's count is worded by the count's own labels.
+  const counted = await cb.evaluate(async () => {
+    const field = document.getElementById("cat-cb-1")!.closest<HTMLElement>("[data-combobox]")!;
+    const input = field.querySelector<HTMLInputElement>("[role=combobox]")!;
+    const count = field.querySelector<HTMLElement>(".combobox__count")!;
+    const first = field.querySelector('[role="option"] .combobox__option-label')!.textContent!.trim();
+    count.setAttribute("data-label-match-one", "{n} résultat");
+    count.setAttribute("data-label-match-other", "{n} résultats");
+    const type = async (text: string) => {
+      input.focus();
+      input.value = text;
+      input.dispatchEvent(new Event("input", { bubbles: true }));
+      await new Promise((r) => setTimeout(r, 400));
+      return count.textContent;
+    };
+    return { none: await type("zzzz"), one: await type(first) };
+  });
+  check(
+    counted.none === "0 résultats" && counted.one === "1 résultat",
+    `forms: the combobox count must use data-label-match-one / -other (${say(counted)})`,
+  );
+  const tag = await cb.evaluate(async () => {
+    const field = document.getElementById("cat-tags")!.closest<HTMLElement>("[data-combobox]")!;
+    const input = field.querySelector<HTMLInputElement>("[data-combobox-entry]")!;
+    const blank = field.querySelector<HTMLTemplateElement>("template[data-combobox-token]")?.content
+      .querySelector(".combobox__token");
+    blank?.setAttribute("data-probe", "");
+    const before = field.querySelectorAll(".combobox__field .combobox__token").length;
+    input.focus();
+    input.value = "labelled";
+    input.dispatchEvent(new Event("input", { bubbles: true }));
+    input.dispatchEvent(new KeyboardEvent("keydown", { key: "Enter", bubbles: true, cancelable: true }));
+    await new Promise((r) => setTimeout(r, 200));
+    const tokens = [...field.querySelectorAll<HTMLElement>(".combobox__field .combobox__token")];
+    const made = tokens[tokens.length - 1];
+    return {
+      template: !!blank,
+      added: tokens.length - before,
+      cloned: !!made?.hasAttribute("data-probe"),
+      text: made?.textContent?.trim(),
+      remove: made?.querySelector("button")?.getAttribute("aria-label"),
+      inputs: made?.querySelectorAll("input").length,
+      value: made?.querySelector<HTMLInputElement>("input[type=hidden]")?.value,
+    };
+  });
+  check(
+    tag.template && tag.added === 1 && tag.cloned && tag.text === "labelled" && tag.remove === "Remove labelled" &&
+      tag.inputs === 1 && tag.value === "labelled",
+    `forms: a typed tag must be a clone of the template's token (${say(tag)})`,
+  );
+  await cb.close();
+
+  /* ----------------------------------------------------------- Input */
+  const field = await open("input");
+  const counter = await field.evaluate(() => {
+    const control = document.getElementById("cat-cnt-1") as HTMLInputElement;
+    const live = document.querySelector<HTMLElement>('[data-counter-for="cat-cnt-1"]')!;
+    const type = (text: string) => {
+      control.value = text;
+      control.dispatchEvent(new Event("input", { bubbles: true }));
+      return live.textContent;
+    };
+    const plain = type("abc");
+    live.setAttribute("data-label-counter", "{n} sur {max}");
+    return { plain, worded: type("abcd") };
+  });
+  check(
+    counter.plain === "3 / 40" && counter.worded === "4 sur 40",
+    `forms: the counter must be worded by data-label-counter (${say(counter)})`,
+  );
+  await field.close();
+}
+
+/**
  * DataTable's opt-in features (2026-12-02): expandable detail rows, the
  * Columns menu and the filter row — each alone, together with selection,
  * the bulk bar and row actions, at 375px, and with scripting off.
@@ -13711,6 +13998,7 @@ for (const group of catalogueGroups) {
   await sectionCompareLogoChat(group.id);
   await realtimeKit(group.id).catch((e) => fail(`${group.id}: the realtime checks threw: ${e}`));
   await tableFeatures(group.id);
+  await labelsAndTemplates(group.id);
 }
 
 await browser.close();

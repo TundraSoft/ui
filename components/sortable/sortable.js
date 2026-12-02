@@ -21,7 +21,8 @@
  * focus leaving puts it back. A click on a handle lifts and drops too. Each step is written to a polite live region
  * from the container's `data-label-lifted|moved|dropped|cancelled`
  * ({item}, {position}, {total}); `data-label-instructions` describes the
- * handle.
+ * handle. The English in this file is only for a hand-written container
+ * that left one out.
  *
  * After a drop that changed the order: `sortable:change` on the container
  * (`detail: { ids, id, from, to }`); with `data-sortable-autosubmit` the
@@ -97,9 +98,21 @@
     return holder;
   }
 
+  // The wording the template rendered on the container, and what stands in for it.
+  const LABELS = {
+    instructions: [
+      "data-label-instructions",
+      "Press Space or Enter to lift, the arrow keys to move, Space or Enter to drop, Escape to cancel.",
+    ],
+    lifted: ["data-label-lifted", "{item} lifted. Position {position} of {total}."],
+    moved: ["data-label-moved", "{item} moved to position {position} of {total}."],
+    dropped: ["data-label-dropped", "{item} dropped at position {position} of {total}."],
+    cancelled: ["data-label-cancelled", "Reorder cancelled. {item} is back at position {position} of {total}."],
+  };
+  const labelFor = (root, key) => root.getAttribute(LABELS[key][0]) || LABELS[key][1];
+
   function announce(root, key, item) {
-    const template = root.getAttribute(`data-label-${key}`);
-    if (!template) return;
+    const template = labelFor(root, key);
     const all = itemsOf(item);
     const values = { item: labelOf(item), position: String(all.indexOf(item) + 1), total: String(all.length) };
     holderOf(root).querySelector("[data-sortable-status]").textContent = template.replace(
@@ -110,8 +123,7 @@
 
   /** The id of the element that holds the container's instructions (created once). */
   function helpOf(root) {
-    const text = root.getAttribute("data-label-instructions");
-    if (!text) return null;
+    const text = labelFor(root, "instructions");
     let id = root.getAttribute("data-sortable-help");
     if (!id) {
       id = root.id ? `${root.id}-sortable-help` : `sortable-help-${++helps}`;

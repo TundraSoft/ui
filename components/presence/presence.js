@@ -36,9 +36,20 @@
     );
   }
 
+  // The words the template rendered on the root; the English is only for
+  // hand-written markup that left them out.
+  const LABELS = {
+    count: ["data-label-count", "{n} people here"],
+    one: ["data-label-one", "1 person here"],
+    none: ["data-label-none", "Nobody else is here"],
+    more: ["data-label-more", "and {n} more"],
+    joined: ["data-label-joined", "{name} joined"],
+    left: ["data-label-left", "{name} left"],
+  };
+
   /** A label with `{n}` / `{name}` filled in (never as a replacement pattern). */
   function label(root, name, values) {
-    let text = root.getAttribute("data-label-" + name) || "";
+    let text = root.getAttribute(LABELS[name][0]) || LABELS[name][1];
     for (const key in values) text = text.replace("{" + key + "}", () => String(values[key]));
     return text;
   }

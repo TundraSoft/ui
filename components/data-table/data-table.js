@@ -16,8 +16,14 @@
  * ticked, [data-bulk-select-all] shows; picking it sets the hidden
  * [data-bulk-all] to "1" (the server then acts on its whole match) and
  * the count reads the total. Unticking a row, Clear, or the same button
- * again returns to the ticked rows. The count's wording comes from
- * `data-one` / `data-other` on [data-bulk-count] (`{n}` = the number).
+ * again returns to the ticked rows.
+ *
+ * Wording is the template's (`DataTable({ labels })`): the count's comes
+ * from `data-one` / `data-other` on [data-bulk-count] (`{n}` = the
+ * number), which the template writes whenever they are not the English
+ * kept here for hand-written markup; the offer's from `data-label`,
+ * `data-selected` and `data-clear` on its button. Nothing else here
+ * writes text.
  *
  * `DataTable.pinEnd`: see fitPinned.
  *

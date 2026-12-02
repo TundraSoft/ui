@@ -66,3 +66,40 @@ export function withLabels<P extends { labels?: object }, R>(
 ): (props: P) => R {
   return (props) => component({ ...props, labels: { ...labels, ...props.labels } });
 }
+
+/**
+ * The English month names, January first: the one list behind the default
+ * `months` of every component that prints a month (`DatePicker`,
+ * `MonthPicker`, `Calendar`). A component's own `labels.months` replaces
+ * it; scripts hold no copy (they read the names from the markup).
+ */
+export const MONTH_NAMES: string[] = [
+  "January",
+  "February",
+  "March",
+  "April",
+  "May",
+  "June",
+  "July",
+  "August",
+  "September",
+  "October",
+  "November",
+  "December",
+];
+
+/** The English short month names, January first: the default `monthsShort` of `DatePicker` and `MonthPicker`. */
+export const MONTH_NAMES_SHORT: string[] = [
+  "Jan",
+  "Feb",
+  "Mar",
+  "Apr",
+  "May",
+  "Jun",
+  "Jul",
+  "Aug",
+  "Sep",
+  "Oct",
+  "Nov",
+  "Dec",
+];

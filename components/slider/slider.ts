@@ -1,18 +1,26 @@
 import { type Html, html } from "@tundralibs/rapid/ui";
 import { type Attrs, classAttrs, mergeAttrs, renderAttrs } from "../../shared/attrs.ts";
 import { cx } from "../../shared/classnames.ts";
+import { labelAttrs, resolveLabels } from "../../shared/labels.ts";
 
-/** The text a range slider carries besides its own label. */
+/**
+ * The text a range slider carries besides its own label. (A single slider
+ * prints none: its readout is the number, `format`'s words or `unit`.)
+ */
 export type SliderLabels = {
-  /** Name of the lower thumb, and its visible label on a page without the script. */
+  /** Name of the lower thumb, and its visible label on a page without the script. @default "From" */
   from: string;
-  /** Name of the upper thumb, and its visible label on a page without the script. */
+  /** Name of the upper thumb, and its visible label on a page without the script. @default "To" */
   to: string;
-  /** The live value of a range: `{from}` and `{to}` are replaced with the two values. */
+  /**
+   * The live value of a range, here and as slider.js rewrites it:
+   * `{from}` and `{to}` are replaced with the two values. @default "{from} – {to}"
+   */
   range: string;
 };
 
-const SLIDER_LABELS: SliderLabels = { from: "From", to: "To", range: "{from} – {to}" };
+/** English defaults of {@link SliderLabels}. */
+export const SLIDER_LABELS: SliderLabels = { from: "From", to: "To", range: "{from} – {to}" };
 
 export type SliderProps = {
   /** Id of the range input; a range slider's second input is `<id>-end`. */
@@ -56,7 +64,7 @@ export type SliderProps = {
    * At 0 they can meet; they never cross. @default 0
    */
   minGap?: number;
-  /** Names of a range's two thumbs and the shape of its live value. */
+  /** Built-in text of a range, any subset replaced — see {@link SliderLabels}. */
   labels?: Partial<SliderLabels>;
   /**
    * `(v) => "12 workers"`. Pluralise here, not in the template. On a
@@ -173,7 +181,7 @@ export function Slider(props: SliderProps): Html {
 
 /** The two-thumb form of {@link Slider}. */
 function rangeSlider(props: SliderProps): Html {
-  const labels = { ...SLIDER_LABELS, ...props.labels };
+  const labels = resolveLabels(SLIDER_LABELS, props.labels);
   const min = props.min ?? 0;
   const max = props.max ?? 100;
   const step = props.step ?? 1;
@@ -222,7 +230,7 @@ function rangeSlider(props: SliderProps): Html {
         "data-slider-unit": props.unit,
         "data-slider-unit-one": props.unitOne,
         "data-slider-labels": stepped ? JSON.stringify(props.scale) : undefined,
-        "data-label-range": labels.range,
+        ...labelAttrs({ range: labels.range }),
       }),
       stepped && "slider--stepped",
       !props.label && props.showValue && "slider--value-only",

@@ -2,6 +2,7 @@ import { type Html, html } from "@tundralibs/rapid/ui";
 import { type Attrs, classAttrs, mergeAttrs } from "../../shared/attrs.ts";
 import { Icon } from "../../shared/icons.ts";
 import { inline } from "../../shared/inline.ts";
+import { labelAttrs, resolveLabels } from "../../shared/labels.ts";
 import { CsrfField } from "../form/form.ts";
 
 /** Text and control size: `sm` for a table cell, `md` for body text, `lg` reads as a title. */
@@ -17,17 +18,18 @@ export type InlineEditBlur = "save" | "cancel" | "keep";
 
 /** Every piece of built-in text, for translation. `{label}` is the field's `label` / `ariaLabel`. */
 export type InlineEditLabels = {
-  /** Screen-reader text before the value on the text button. */
+  /** Screen-reader text before the value on the text button. @default "Edit {label}" */
   edit: string;
-  /** The Save button (its accessible name with `icons`). */
+  /** The Save button (its accessible name with `icons`). @default "Save" */
   save: string;
-  /** The Cancel button (its accessible name with `icons`). */
+  /** The Cancel button (its accessible name with `icons`). @default "Cancel" */
   cancel: string;
-  /** Shown in the error slot when the request fails (`rapid:error`). */
+  /** Shown in the error slot when the request fails (`rapid:error`, inline-edit.js). @default "Could not save. Try again." */
   failed: string;
 };
 
-const INLINE_EDIT_LABELS: InlineEditLabels = {
+/** English defaults of {@link InlineEditLabels}. */
+export const INLINE_EDIT_LABELS: InlineEditLabels = {
   edit: "Edit {label}",
   save: "Save",
   cancel: "Cancel",
@@ -101,7 +103,10 @@ export type InlineEditProps = {
   csrfField?: string;
   /** Read-only: the text is shown, the button and the field are disabled. */
   disabled?: boolean;
-  /** Wording of the buttons, the text button's screen-reader prefix and the failed-save message. */
+  /**
+   * Wording of the buttons, the text button's screen-reader prefix and the
+   * failed-save message, any subset replaced (see {@link InlineEditLabels}).
+   */
   labels?: Partial<InlineEditLabels>;
   /**
    * Root attributes. For an in-place save with rAPId put `data-action`,
@@ -139,7 +144,7 @@ export type InlineEditProps = {
  */
 export function InlineEdit(props: InlineEditProps): Html {
   const id = props.id;
-  const labels = { ...INLINE_EDIT_LABELS, ...props.labels };
+  const labels = resolveLabels(INLINE_EDIT_LABELS, props.labels);
   const size = props.size ?? "md";
   const sizes = CONTROL_SIZE[size];
   const value = props.value ?? "";
@@ -150,7 +155,7 @@ export function InlineEdit(props: InlineEditProps): Html {
   const off = props.disabled ? "" : undefined;
   // A field is never left without a name: its `name` is the last resort.
   const fieldName = props.label ?? props.ariaLabel ?? props.name;
-  const editLabel = labels.edit.replace("{label}", fieldName).trim();
+  const editLabel = labels.edit.replace("{label}", () => fieldName).trim();
 
   const control = classAttrs(
     props.multiline ? "input input--multiline inline-edit__input" : "input inline-edit__input",
@@ -240,7 +245,7 @@ export function InlineEdit(props: InlineEditProps): Html {
       "data-inline-edit-saved": props.savedValue,
       "data-validate": ownForm ? "" : undefined,
       "data-editing": editing ? "" : undefined,
-      "data-label-failed": labels.failed,
+      ...labelAttrs({ failed: labels.failed }),
     }),
     `inline-edit--${size}`,
     props.multiline && "inline-edit--multiline",

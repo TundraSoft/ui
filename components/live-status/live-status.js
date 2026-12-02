@@ -13,13 +13,21 @@
  * `data-live-status-linger` ms, then the body leaves through
  * uiMotion.exit. A connection that comes back inside the delay shows
  * nothing at all. `live-status:change` (`detail: { state }`) bubbles from
- * the root on every change; `idle` is the hidden state.
+ * the root on every change; `idle` is the hidden state. The English
+ * below is only for hand-written markup that left a label out.
  */
 (() => {
   const ROOT = "[data-live-status]";
   const states = new WeakMap();
   let liveDown = false;
   let netDown = typeof navigator !== "undefined" && navigator.onLine === false;
+
+  // The words the template rendered on the root, and what stands in for them.
+  const LABELS = {
+    lost: ["data-label-lost", "Connection lost. Reconnecting…"],
+    offline: ["data-label-offline", "You are offline."],
+    restored: ["data-label-restored", "Back online"],
+  };
 
   const down = () => liveDown || netDown;
   const reason = () => (netDown ? "offline" : "lost");
@@ -52,7 +60,7 @@
     st.linger = 0;
     globalThis.uiMotion?.cancelExit(body);
     st.shown = state;
-    text.textContent = root.getAttribute("data-label-" + state) || "";
+    text.textContent = root.getAttribute(LABELS[state][0]) || LABELS[state][1];
     root.setAttribute("data-state", state);
     body.hidden = false;
     emit(root, state);

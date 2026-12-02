@@ -1,5 +1,6 @@
 import { type Html, html } from "@tundralibs/rapid/ui";
 import { type Attrs, classAttrs, mergeAttrs, renderAttrs } from "../../shared/attrs.ts";
+import { labelAttrs, resolveLabels } from "../../shared/labels.ts";
 import { Button } from "../button/button.ts";
 
 /**
@@ -14,15 +15,19 @@ export type LiveFeedInsert = "prepend" | "append";
 
 /** The feed's own words; `{n}` is replaced by a count. */
 export type LiveFeedLabels = {
-  /** The button that reveals the items that are waiting. */
+  /** The button that reveals the items that are waiting (live-feed.js). @default "Show {n} new" */
   show: string;
-  /** What a screen reader hears while items collect behind the button. */
+  /** What a screen reader hears while items collect behind the button (live-feed.js). @default "New items waiting: {n}" */
   pending: string;
+  /** The log's accessible name when neither `ariaLabel` nor `labelledBy` gives one. @default "Live updates" */
+  name: string;
 };
 
-const LABELS: LiveFeedLabels = {
+/** English defaults of {@link LiveFeedLabels}. */
+export const LIVE_FEED_LABELS: LiveFeedLabels = {
   show: "Show {n} new",
   pending: "New items waiting: {n}",
+  name: "Live updates",
 };
 
 /** Which key of a push's data fills each part of a `LiveFeedItem` used as a template. */
@@ -113,7 +118,7 @@ export type LiveFeedProps = {
   id: string;
   /** The rAPId channel (`app.channel(name)`) whose pushes become items. */
   channel: string;
-  /** Names the feed for assistive technology. @default "Live updates" */
+  /** Names the feed for assistive technology. @default `labels.name` ("Live updates") */
   ariaLabel?: string;
   /** The id of a visible heading that names the feed, instead of `ariaLabel`. */
   labelledBy?: string;
@@ -144,7 +149,7 @@ export type LiveFeedProps = {
   empty?: Html;
   /** Cap the feed's height (`--live-feed-max-height`) and scroll the items inside it. */
   scroll?: boolean;
-  /** The button and announcement text, each optional. */
+  /** The button and announcement text and the default name, any subset replaced (see {@link LiveFeedLabels}). */
   labels?: Partial<LiveFeedLabels>;
   /** Extra attributes on the root (a `class` is merged). */
   attrs?: Attrs;
@@ -176,7 +181,7 @@ export type LiveFeedProps = {
  * rendered.
  */
 export function LiveFeed(props: LiveFeedProps): Html {
-  const labels = { ...LABELS, ...props.labels };
+  const labels = resolveLabels(LIVE_FEED_LABELS, props.labels, { name: props.ariaLabel });
   const insert = props.insert ?? "prepend";
   const items = props.items ?? [];
   const attrs = mergeAttrs(props.attrs, {
@@ -187,8 +192,7 @@ export function LiveFeed(props: LiveFeedProps): Html {
     "data-live-feed-insert": insert,
     "data-live-feed-max": props.max ? String(props.max) : undefined,
     "data-live-feed-action": props.action,
-    "data-label-show": labels.show,
-    "data-label-pending": labels.pending,
+    ...labelAttrs({ show: labels.show, pending: labels.pending }),
   });
   // Rendered hidden: only live-feed.js has anything to show in it.
   const slot = html`<div class="live-feed__slot">${
@@ -204,7 +208,7 @@ export function LiveFeed(props: LiveFeedProps): Html {
     <div class="live-feed__list" ${renderAttrs({
       id: `${props.id}-list`,
       role: "log",
-      "aria-label": props.labelledBy ? undefined : props.ariaLabel ?? "Live updates",
+      "aria-label": props.labelledBy ? undefined : labels.name,
       "aria-labelledby": props.labelledBy,
       "aria-relevant": "additions",
       "data-live-feed-list": "",
