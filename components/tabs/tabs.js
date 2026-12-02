@@ -1,29 +1,50 @@
 /*
- * Tabs: click or arrow-key (Left/Right/Home/End) selection with a roving
- * tabindex, and a `#tab-<id>` deep link honoured on load, on hashchange
- * and after a rAPId swap.
+ * Tabs: click or arrow-key selection with a roving tabindex, and a
+ * `#tab-<id>` deep link honoured on load, on hashchange and after a rAPId
+ * swap. The arrow keys follow the list as it is laid out: Left / Right
+ * along a horizontal strip, Up / Down along a vertical list (from 768px
+ * with `orientation: "vertical"`; `aria-orientation` is kept in step),
+ * Home / End either way. A tab with `aria-disabled="true"` is skipped by
+ * the keys and ignored by clicks and deep links. Choosing a tab dispatches
+ * `tabs:change` on it (`detail: { tab, panel }`).
  */
 (() => {
+  const disabled = (tab) => tab.getAttribute("aria-disabled") === "true";
+  // The stylesheet decides (a vertical list is a row again on a phone).
+  const vertical = (list) => getComputedStyle(list).flexDirection.startsWith("column");
+  const selectedOf = (list) =>
+    list.querySelector(':scope > .tabs__tab[aria-selected="true"], :scope > .tabs__tab[aria-current="page"]');
+
   document.addEventListener("click", (event) => {
     const tab = event.target.closest?.(".tabs__tab");
     // TabLinks are plain links to other pages: nothing to activate here.
-    if (tab && tab.tagName !== "A") activate(tab);
+    if (tab && tab.tagName !== "A" && !disabled(tab)) activate(tab);
   });
 
   document.addEventListener("keydown", (event) => {
-    const keys = ["ArrowRight", "ArrowLeft", "Home", "End"];
-    if (!keys.includes(event.key)) return;
     const tab = event.target.closest?.(".tabs__tab");
     if (!tab || tab.tagName === "A") return;
-    const list = [...tab.parentElement.querySelectorAll(".tabs__tab")];
-    const index = list.indexOf(tab);
+    const [back, forward] = vertical(tab.parentElement) ? ["ArrowUp", "ArrowDown"] : ["ArrowLeft", "ArrowRight"];
+    if (![back, forward, "Home", "End"].includes(event.key)) return;
+    const all = [...tab.parentElement.querySelectorAll(".tabs__tab")];
+    const usable = all.filter((candidate) => !disabled(candidate));
+    if (!usable.length) return;
     let next;
-    if (event.key === "Home") next = list[0];
-    else if (event.key === "End") next = list[list.length - 1];
-    else if (event.key === "ArrowRight") next = list[(index + 1) % list.length];
-    else next = list[(index - 1 + list.length) % list.length];
+    if (event.key === "Home") next = usable[0];
+    else if (event.key === "End") next = usable[usable.length - 1];
+    else {
+      // From where focus is (possibly a disabled tab a click focused) to
+      // the nearest tab that can be chosen, wrapping at the ends.
+      const step = event.key === forward ? 1 : -1;
+      let index = all.indexOf(tab);
+      do {
+        index = (index + step + all.length) % all.length;
+      } while (disabled(all[index]));
+      next = all[index];
+    }
     event.preventDefault();
-    next.focus();
+    // preventScroll: activate() scrolls the strip itself; the page stays put.
+    next.focus({ preventScroll: true });
     activate(next);
   });
 
@@ -33,7 +54,7 @@
   function deepLink(within) {
     if (location.hash.length < 2) return;
     const target = document.querySelector(`.tabs__tab#${CSS.escape(location.hash.slice(1))}`);
-    if (!target) return;
+    if (!target || disabled(target)) return;
     if (within && !(within instanceof Element && within.contains(target))) return;
     activate(target);
     // Fragment navigation focuses the target element, and since that is
@@ -56,28 +77,41 @@
   function activate(tab) {
     const tabs = tab.closest(".tabs");
     if (!tabs) return;
+    const changed = tab.getAttribute("aria-selected") !== "true";
     tabs.querySelectorAll(":scope > .tabs__list > .tabs__tab").forEach((candidate) => {
       const selected = candidate === tab;
       candidate.setAttribute("aria-selected", String(selected));
       candidate.setAttribute("tabindex", selected ? "0" : "-1");
     });
+    let shown = null;
     tabs.querySelectorAll(":scope > .tabs__panel").forEach((panel) => {
-      panel.toggleAttribute("hidden", panel.id !== tab.getAttribute("aria-controls"));
+      const mine = panel.id === tab.getAttribute("aria-controls");
+      panel.toggleAttribute("hidden", !mine);
+      if (mine) shown = panel;
     });
+    reveal(tab.parentElement);
     place(tab.parentElement);
+    if (changed) tab.dispatchEvent(new CustomEvent("tabs:change", { bubbles: true, detail: { tab, panel: shown } }));
   }
 
   /* ------------------------------------------------ sliding indicator */
-  // The selected tab's position and width go onto the list as custom
-  // properties (CSSOM, CSP-clean); tabs.css paints the bar from them.
-  // Measured in the list's content box, so a scrolled strip still lines up.
+  // The selected tab's box goes onto the list as custom properties (CSSOM,
+  // CSP-clean): --tabs-x / --tabs-w along the strip, --tabs-y / --tabs-h
+  // down a vertical list (the pills thumb uses all four). tabs.css paints
+  // the bar or the thumb from them. Measured in the list's content, so a
+  // scrolled strip still lines up.
   function place(list) {
     if (!list?.classList.contains("tabs__list")) return;
-    const tab = list.querySelector(
-      ':scope > .tabs__tab[aria-selected="true"], :scope > .tabs__tab[aria-current="page"]',
-    );
+    // A list rendered vertical says so in aria-orientation; where the
+    // stylesheet lays it out as a row (below 768px) the attribute, and with
+    // it the keys a screen reader announces, follows the layout.
+    if (list.hasAttribute("aria-orientation")) {
+      list.setAttribute("aria-orientation", vertical(list) ? "vertical" : "horizontal");
+    }
+    const tab = selectedOf(list);
     if (!tab) {
       list.style.setProperty("--tabs-w", "0px");
+      list.style.setProperty("--tabs-h", "0px");
       return;
     }
     const l = list.getBoundingClientRect();
@@ -86,24 +120,42 @@
     const x = rtl ? l.right - t.right - list.scrollLeft : t.left - l.left + list.scrollLeft;
     list.style.setProperty("--tabs-x", `${rtl ? -x : x}px`);
     list.style.setProperty("--tabs-w", `${t.width}px`);
+    list.style.setProperty("--tabs-y", `${t.top - l.top + list.scrollTop}px`);
+    list.style.setProperty("--tabs-h", `${t.height}px`);
     list.setAttribute("data-tabs-ready", "");
+  }
+
+  /** Scroll a strip longer than its box — the strip only, never the page — so the selected tab shows. */
+  function reveal(list) {
+    if (!list?.classList.contains("tabs__list") || list.scrollWidth <= list.clientWidth) return;
+    const tab = selectedOf(list);
+    if (!tab) return;
+    const l = list.getBoundingClientRect();
+    const t = tab.getBoundingClientRect();
+    const pad = 8;
+    if (t.left < l.left + pad) list.scrollLeft -= l.left + pad - t.left;
+    else if (t.right > l.right - pad) list.scrollLeft += t.right - (l.right - pad);
   }
 
   const watched = new WeakSet();
   const observer = typeof ResizeObserver === "function"
     ? new ResizeObserver((entries) => entries.forEach((e) => place(e.target)))
     : null;
-  const placeAll = () =>
+  // `within`: after a swap every list is measured again (the layout may
+  // have moved), but only a strip that arrived with the swap is scrolled
+  // to its selected tab — one the person has scrolled since stays put.
+  const placeAll = (within) =>
     document.querySelectorAll(".tabs__list").forEach((list) => {
+      if (!within || (within instanceof Element && within.contains(list))) reveal(list);
       place(list);
       if (observer && !watched.has(list)) {
         watched.add(list);
         observer.observe(list);
       }
     });
-  if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", placeAll);
+  if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", () => placeAll());
   else placeAll();
-  addEventListener("load", placeAll);
-  addEventListener("resize", placeAll, { passive: true });
-  document.addEventListener("rapid:swapped", placeAll);
+  addEventListener("load", () => placeAll());
+  addEventListener("resize", () => placeAll(), { passive: true });
+  document.addEventListener("rapid:swapped", (event) => placeAll(event.target));
 })();

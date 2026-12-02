@@ -711,6 +711,27 @@ lands on it (and Chromium opens a closed row for a fragment inside it, even with
 naming a row (or anything inside one) opens it on arrival — before first paint, with no transition — and on hashchange,
 closing the rest of its accordion.
 
+```ts
+Tabs({
+  id: "account",
+  orientation: "vertical", // the list beside the panels from 768px
+  variant: "pills", // a filled thumb instead of the underline
+  ariaLabel: "Account",
+  items: [{ id: "profile", label: "Profile", content }, { id: "sso", label: "SSO", content, disabled: true }],
+});
+TabLinks({ label: "Account", orientation: "vertical", items: [{ label: "Profile", href: "/account", current: true }] });
+```
+
+`orientation: "vertical"` puts the tab list beside the panels from 768px — below that it is the horizontal strip again —
+and the arrow keys follow the layout (Up / Down when vertical, Left / Right otherwise; `aria-orientation` is kept in
+step). The indicator then runs along the list's inline-end edge, which is the left in a right-to-left page.
+`variant: "pills"` replaces the underline with a filled thumb that glides behind the selected tab, in either orientation
+(`--tabs-pill-bg`, `--tabs-pill-color` and `--tabs-pill-radius` retune it). A `disabled` tab is shown (`aria-disabled`)
+but skipped by the arrow keys and ignored by clicks and `#tab-<id>` links; if `active` names one, the first tab that can
+be chosen is selected instead. A strip longer than its box scrolls sideways with no scrollbar drawn, and the script
+scrolls the strip — never the page — to keep the selected tab in view. Choosing a tab dispatches `tabs:change`
+(`detail: { tab, panel }`). `TabLinks`, the tabs that are links to pages, takes the same `orientation` and `variant`.
+
 ### [Prose](./reference/components-prose.md)
 
 ```ts
@@ -799,6 +820,39 @@ Breadcrumb({ items: [{ label: "Home", href: "/" }, { label: "Settings", href: "/
 A `MenuItem.badge` (a count, a short status, or any `Html`) sits after the label, outside `.menu__link-label`, so the
 collapsed sidebar's tooltips and flyout titles read the label alone. The rail hides badges; a `danger` one (or
 `alert: true`) leaves a dot on the item's icon.
+
+```ts
+Navbar({
+  id: "site",
+  brand: "Acme",
+  hover: true, // panels also open under a resting mouse
+  links: [
+    // `mega`: a panel as wide as the bar — titled columns of links and a featured slot.
+    { label: "Product", mega: [{ title: "Build", items: [{ href: "/links", label: "Short links" }] }], featured },
+    // `items`: a dropdown. With an `href` the parent stays a link and gets a disclosure button.
+    { href: "/docs", label: "Docs", items: [{ href: "/docs/api", label: "API", description: "Every endpoint." }] },
+    { href: "/pricing", label: "Pricing" },
+  ],
+});
+```
+
+A navbar link with `items` opens a dropdown of links (each takes a `description` and an `icon`); one with `mega` opens a
+panel as wide as the bar, from `NavbarMegaColumn[]` (titled columns of links) or markup of your own, with an optional
+`featured` slot. This is the disclosure-navigation pattern, not a menu: the parent is a
+`<button aria-expanded aria-controls>` — or, when it has an `href`, a link followed by a small disclosure button — and
+the panel is a plain list of links that Tab walks in order. A click opens and closes, Escape closes and returns focus to
+the button, opening one panel closes the others, and a press or focus landing outside closes it; `hover: true` adds a
+resting mouse (a short intent delay, a grace period on leaving, and a click pins the panel), never as the only way in.
+Panels are shifted to stay inside the viewport and capped to the room below the bar. In the phone menu they are
+collapsible sections in flow, independent of each other. A link `active` inside a panel marks its parent as the current
+section. `labels` rewords the toggle and the disclosure button (`{label}` is the parent's label), and `navbar:open` /
+`navbar:close` fire on the button.
+
+**Without the script** nothing can open a panel, so under `@media (scripting: none)` every panel sits in flow beneath
+its parent and all its links stay reachable. That is keyed off the media feature rather than `html:not(.js)`: the `.js`
+class arrives with the deferred bundle, so a rule waiting for it would flash every panel open on each page load.
+Browsers that predate the feature (before Chrome 120, Firefox 113, Safari 17) keep the panels shut with scripting off,
+so give a parent an `href` to its section's index page wherever one exists.
 
 The navbar collapses to a toggle on phones, and links stay on one line (`white-space: nowrap`) while the bar is
 horizontal. `actions` never wrap or shrink, so a long set overflows a phone: move the extras into `menuActions` (shown

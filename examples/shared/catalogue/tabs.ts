@@ -1,0 +1,126 @@
+/**
+ * Catalogue cases for components/tabs: vertical, pills, disabled tabs, a
+ * strip that scrolls and right-to-left. Spread into the `tabs` entry of
+ * examples/shared/catalogue.ts after the cases that were already there.
+ */
+import { type Html, html } from "@tundralibs/rapid/ui";
+import { type TabItem, TabLinks, Tabs } from "../../../components/tabs/tabs.ts";
+import { Icon } from "../../../shared/icons.ts";
+import { caseOf, type CatalogueCase } from "../catalogue.ts";
+
+const panel = (text: string): Html =>
+  html`
+    <p>${text}</p>
+  `;
+
+/** Tabs whose ids start with `prefix`, so no two cases on the page share one. */
+const settings = (prefix: string, disabled: string[] = []): TabItem[] =>
+  [
+    { id: "general", label: "General", text: "Company name, timezone and language." },
+    { id: "billing", label: "Billing", text: "The plan, the card on file and past invoices." },
+    { id: "team", label: "Team members", text: "Who can sign in, and what each of them may change." },
+    { id: "audit", label: "Audit log", text: "Every change to the workspace, newest first." },
+  ].map(({ id, label, text }) => ({
+    id: `${prefix}-${id}`,
+    label,
+    content: panel(text),
+    disabled: disabled.includes(id),
+  }));
+
+const months = ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October"];
+
+export function cases(): CatalogueCase[] {
+  return [
+    caseOf(
+      'orientation "vertical" — the list beside the panels from 768px (a strip again below), ↑ ↓ move, the bar runs along the list\'s end edge (#cat-tabs-v)',
+      Tabs({
+        id: "cat-tabs-v",
+        orientation: "vertical",
+        ariaLabel: "Workspace settings",
+        active: "v-billing",
+        items: settings("v"),
+      }),
+    ),
+    caseOf(
+      'variant "pills" — a filled thumb glides behind the selected tab (#cat-tabs-pills)',
+      Tabs({ id: "cat-tabs-pills", variant: "pills", ariaLabel: "Workspace settings", items: settings("p") }),
+    ),
+    caseOf(
+      "pills, vertical (#cat-tabs-vp)",
+      Tabs({
+        id: "cat-tabs-vp",
+        variant: "pills",
+        orientation: "vertical",
+        ariaLabel: "Workspace settings",
+        items: settings("vp"),
+      }),
+    ),
+    caseOf(
+      "disabled tabs — Billing and Audit log: skipped by the arrow keys, dead to a click and to a #tab- link (#cat-tabs-dis)",
+      Tabs({ id: "cat-tabs-dis", ariaLabel: "Workspace settings", items: settings("d", ["billing", "audit"]) }),
+    ),
+    caseOf(
+      'a strip longer than its box — orientation "horizontal", variant "underline" spelled out; it scrolls with no scrollbar and shows the selected tab (#cat-tabs-long)',
+      html`
+        <div class="cat-narrow">${Tabs({
+          id: "cat-tabs-long",
+          orientation: "horizontal",
+          variant: "underline",
+          ariaLabel: "Month",
+          active: "m-august",
+          items: months.map((month) => ({
+            id: `m-${month.toLowerCase()}`,
+            label: month,
+            content: panel(`${month}'s report.`),
+          })),
+        })}</div>
+      `,
+    ),
+    caseOf(
+      'right to left — dir="rtl": the vertical rail is on the left, the pill thumb follows from the right (#cat-tabs-rtl, #cat-tabs-rtl-pills)',
+      html`
+        <div class="stack">${Tabs({
+          id: "cat-tabs-rtl",
+          orientation: "vertical",
+          ariaLabel: "Workspace settings",
+          attrs: { dir: "rtl" },
+          active: "r-team",
+          items: settings("r"),
+        })}${Tabs({
+          id: "cat-tabs-rtl-pills",
+          variant: "pills",
+          ariaLabel: "Workspace settings",
+          attrs: { dir: "rtl" },
+          active: "rp-billing",
+          items: settings("rp"),
+        })}</div>
+      `,
+    ),
+    caseOf(
+      "TabLinks, pills (#cat-tablinks-pills)",
+      TabLinks({
+        id: "cat-tablinks-pills",
+        label: "Reports",
+        variant: "pills",
+        items: [
+          { label: "Overview", href: "#cat-tablinks-pills" },
+          { label: "Clicks", href: "#cat-tablinks-pills", current: true, count: 12 },
+          { label: "Conversions", href: "#cat-tablinks-pills" },
+        ],
+      }),
+    ),
+    caseOf(
+      "TabLinks, vertical — a section nav for the page beside it (#cat-tablinks-v)",
+      TabLinks({
+        id: "cat-tablinks-v",
+        label: "Account",
+        orientation: "vertical",
+        items: [
+          { label: "Profile", href: "#cat-tablinks-v", icon: Icon("user", { size: 15 }) },
+          { label: "Security", href: "#cat-tablinks-v", current: true, icon: Icon("lock", { size: 15 }) },
+          { label: "Notifications", href: "#cat-tablinks-v", icon: Icon("bell", { size: 15 }) },
+        ],
+      }),
+    ),
+  ];
+}
