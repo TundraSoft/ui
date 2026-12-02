@@ -19,7 +19,26 @@ import { prettyHtml } from "../examples/docs/pretty-html.ts";
 import { usageSnippets } from "../examples/docs/snippets.ts";
 
 type TsType = { repr?: string; kind?: string; value?: unknown };
-type JsDoc = { doc?: string };
+type JsDocTag = { kind: string; doc?: string; value?: string };
+type JsDoc = { doc?: string; tags?: JsDocTag[] };
+
+/**
+ * A declaration's JSDoc as one line of prose: its text, then what the tags
+ * say. `deno doc` moves `@deprecated` and a `@default` on a line of its own
+ * out of the text, and a reference that drops them hides exactly what a
+ * reader needs ("use `labels.close` instead", "defaults to 15").
+ */
+function docText(jsDoc?: JsDoc): string {
+  const parts = [jsDoc?.doc?.trim() ?? ""];
+  for (const tag of jsDoc?.tags ?? []) {
+    if (tag.kind === "deprecated") parts.push(`**Deprecated.** ${tag.doc?.trim() ?? ""}`.trim());
+    else if (tag.kind === "default" && tag.value) parts.push(`Default: ${tag.value.trim()}.`);
+    else if (tag.kind === "unsupported" && tag.value?.startsWith("@default")) {
+      parts.push(`Default: ${tag.value.slice("@default".length).trim()}.`);
+    }
+  }
+  return parts.filter(Boolean).join(" ");
+}
 type Prop = { name: string; optional?: boolean; tsType?: TsType; jsDoc?: JsDoc };
 type Param = { kind: string; name?: string; optional?: boolean; tsType?: TsType; left?: Param };
 type Decl = {
@@ -107,7 +126,7 @@ function signature(name: string, d: Decl): string {
 
 function propsTable(props: Prop[]): string {
   const rows = props.map((p) =>
-    `| ${code(p.name)} | ${code(typeRepr(p.tsType))} | ${p.optional ? "" : "yes"} | ${esc(p.jsDoc?.doc ?? "")} |`
+    `| ${code(p.name)} | ${code(typeRepr(p.tsType))} | ${p.optional ? "" : "yes"} | ${esc(docText(p.jsDoc))} |`
   );
   return ["| Prop | Type | Required | Description |", "| --- | --- | --- | --- |", ...rows].join("\n");
 }
@@ -130,7 +149,8 @@ async function jsHooks(path: string): Promise<{ attrs: string[]; events: string[
   const attrs = new Set<string>();
   for (const m of js.matchAll(/data-[a-z][a-z0-9-]*/g)) attrs.add(m[0]);
   const events = new Set<string>();
-  for (const m of js.matchAll(/["'`]([a-z]+:[a-z-]+)["'`]/g)) events.add(m[1]);
+  // `file-input:change`, `data-table:columns`: the component's name may hold a hyphen.
+  for (const m of js.matchAll(/["'`]([a-z][a-z-]*:[a-z-]+)["'`]/g)) events.add(m[1]);
   return { attrs: [...attrs].sort(), events: [...events].sort() };
 }
 
@@ -214,7 +234,7 @@ for (const m of modules) {
     L.push("## Functions", "");
     for (const f of fns) {
       L.push(`### \`${f.name}\``, "", "```ts", signature(f.name, f.decl), "```", "");
-      if (f.decl.jsDoc?.doc) L.push(f.decl.jsDoc.doc.trim(), "");
+      if (docText(f.decl.jsDoc)) L.push(docText(f.decl.jsDoc), "");
     }
   }
   if (types.length) {
@@ -222,7 +242,7 @@ for (const m of modules) {
     for (const t of types) {
       const tt = t.decl.def?.tsType;
       L.push(`### \`${t.name}\``, "");
-      if (t.decl.jsDoc?.doc) L.push(t.decl.jsDoc.doc.trim(), "");
+      if (docText(t.decl.jsDoc)) L.push(docText(t.decl.jsDoc), "");
       const { props, extends: ext } = propsOf(tt);
       if (ext.length) L.push(`Extends ${ext.map(code).join(", ")}.`, "");
       if (props.length) L.push(propsTable(props), "");
@@ -235,7 +255,7 @@ for (const m of modules) {
     for (const v of vars) {
       L.push(
         `- ${code(v.name)}: ${code(typeRepr(v.decl.def?.tsType))}${
-          v.decl.jsDoc?.doc ? ` — ${esc(v.decl.jsDoc.doc)}` : ""
+          docText(v.decl.jsDoc) ? ` — ${esc(docText(v.decl.jsDoc))}` : ""
         }`,
       );
     }
