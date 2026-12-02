@@ -363,7 +363,6 @@ export const COMPONENT_TREE: readonly {
     sections: [
       { label: "Tables", items: ["data-table", "pagination"] },
       { label: "Editing", items: ["sortable", "inline-edit"] },
-      { label: "Display", items: ["badge", "avatar", "stat", "description-list", "timeline", "calendar"] },
       { label: "Display", items: ["badge", "avatar", "stat", "description-list", "timeline", "calendar", "chat"] },
       { label: "Loading & empty", items: ["empty", "skeleton", "progress"] },
     ],
