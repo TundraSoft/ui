@@ -128,6 +128,17 @@ export const COMPONENTS: Record<string, ComponentInfo> = {
     icon: "chevronsRight",
     blurb: "Page links that fold on a phone; works as plain links or as swaps.",
   },
+  sortable: {
+    label: "Sortable",
+    icon: "grip",
+    blurb:
+      "Drag to reorder a list or the rows of a table, by pointer, touch or keyboard; the order posts as form fields.",
+  },
+  "inline-edit": {
+    label: "Inline edit",
+    icon: "edit",
+    blurb: "Click-to-edit text that is a small form underneath: saves in place, cancels with Escape.",
+  },
   badge: { label: "Badge & chip", icon: "tag", blurb: "Status labels, dots, counts and removable chips." },
   avatar: { label: "Avatar", icon: "user", blurb: "Pictures or initials, in sizes, stacks and with a presence dot." },
   stat: {
@@ -308,6 +319,7 @@ export const COMPONENT_TREE: readonly {
     blurb: "Tables, figures and the states between them.",
     sections: [
       { label: "Tables", items: ["data-table", "pagination"] },
+      { label: "Editing", items: ["sortable", "inline-edit"] },
       { label: "Display", items: ["badge", "avatar", "stat", "description-list", "timeline", "calendar"] },
       { label: "Loading & empty", items: ["empty", "skeleton", "progress"] },
     ],

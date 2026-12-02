@@ -101,6 +101,8 @@ import { usage as tourUsage } from "./usage/tour.ts";
 import { usage as fabUsage } from "./usage/fab.ts";
 import { usage as codeUsage } from "./usage/code.ts";
 import { usage as diffUsage } from "./usage/diff.ts";
+import { usage as sortableUsage } from "./usage/sortable.ts";
+import { usage as inlineEditUsage } from "./usage/inline-edit.ts";
 
 export type UsageExample = {
   title: string;
@@ -149,6 +151,8 @@ const splitUsage: Record<string, UsageExample[]>[] = [
   fabUsage,
   codeUsage,
   diffUsage,
+  sortableUsage,
+  inlineEditUsage,
 ];
 
 type Invoice = { id: string; client: string; total: string };

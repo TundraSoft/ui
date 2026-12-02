@@ -535,6 +535,99 @@ Pagination({
 
 Disabled prev/next are spans, not dead links. With `target` the links are swaps (outer, pushed).
 
+### [Sortable](./reference/components-sortable.md)
+
+```ts
+// A list: every item carries a hidden `order` input, so the form posts the ids in DOM order.
+SortableList({
+  id: "checklist",
+  ariaLabel: "Launch checklist",
+  form: "checklist-form", // or put the list inside the form
+  fallback: true, // Move up / Move down submit buttons for a page without the script
+  items: [{ id: "brief", label: "Write the brief" }, { id: "review", label: "Design review" }],
+});
+
+// Table rows: three helpers, no change to the table.
+DataTable<Step>({
+  id: "steps",
+  attrs: sortableAttrs({ autosubmit: true }),
+  rowAttrs: (row) => sortableItemAttrs({ id: row.id, label: row.name }),
+  columns: [
+    {
+      key: "order",
+      label: "Order",
+      render: (row) => SortableHandle({ label: row.name, value: row.id, form: "steps-form" }),
+    },
+    { key: "name", label: "Step" },
+  ],
+  rows,
+  rowKey: (row) => row.id,
+});
+
+// In the handler: the posted order, a no-script Move up / Move down press applied.
+const ids = sortableOrder(ctx.payload); // ["review", "brief"]
+```
+
+Drag to reorder, by pointer events rather than HTML5 drag and drop, so it works by touch. The handle is a real
+`<button>` and the only element with `touch-action: none`: a finger anywhere else still scrolls the page (with
+`handle: false` the whole item drags — by mouse at once, by touch after a short press-and-hold). A press becomes a drag
+after a few pixels, so a click still clicks; the dragged item follows the pointer, the others slide out of its way (not
+under reduced motion), the nearest scroll box and the page scroll when the pointer nears an edge, items may differ in
+height, and the drop is real DOM order. `orientation` is `vertical` (default), `horizontal` (a row that scrolls inside
+itself, mirrored under `dir="rtl"`) or `grid` (wrapping tiles of similar size).
+
+From the keyboard: focus a handle, Space or Enter lifts, the arrow keys move (Home / End jump), Space or Enter drops,
+Escape or leaving the handle puts the item back. A click on a handle lifts and drops the same way (voice control and a
+screen reader's virtual cursor press a button with a click). Every step is announced through a polite live region; the
+wording, the handle names and the instructions are `labels` (`{item}`, `{position}`, `{total}`).
+
+The script builds no request. The hidden inputs travel with their items, so the order is whatever the form posts;
+`sortable:change` (`detail: { ids, id, from, to }`) fires on the container after a drop that changed the order, and
+`autosubmit` then calls `requestSubmit()` on the form — with `data-action` on it, a rAPId swap. A list that a swap
+replaced is wired again on `rapid:swapped`; a drag that is abandoned (Escape, `pointercancel`, the window losing focus,
+the list swapped away) restores the order and never leaves the page unselectable. For rows, `sortableAttrs()` goes on
+the container (a `<tbody>`, a `<table>`, a `DataTable`'s `attrs`), `sortableItemAttrs()` on each row and a
+`SortableHandle` in a cell; the items must be siblings under one parent.
+
+### [InlineEdit](./reference/components-inline-edit.md)
+
+```ts
+InlineEdit({
+  id: "project-title",
+  name: "title",
+  value: project.title,
+  ariaLabel: "Project title",
+  size: "lg",
+  required: true,
+  maxLength: 60,
+  action: `/projects/${project.id}/title`,
+  csrfToken: view.csrfToken,
+  // Save in place: rAPId swaps the reply (this component, re-rendered) over it.
+  attrs: { "data-action": `/projects/${project.id}/title`, "data-target": "#project-title", "data-swap": "outer" },
+});
+InlineEdit({ id: "notes", name: "notes", label: "Notes", multiline: true, placeholder: "Add a note", blur: "save" });
+// The server said no: render it open, with the message, and what Cancel goes back to.
+InlineEdit({ id: "slug", name: "slug", ariaLabel: "Slug", value: sent, savedValue: stored, error: "No spaces." });
+// Inside another form: no form of its own.
+InlineEdit({ id: "display-name", name: "display-name", label: "Display name", value: user.name, form: false });
+```
+
+Click-to-edit text for a title, a description or a table cell (`size: "sm"`, `icons: true`). The markup is a small
+`<form method="post">` with the value's field and a Save button — what a page without the script shows and posts. With
+the script it reads as text: the text is a button with a pencil that swaps to the field with Save and Cancel. Enter
+saves (Ctrl/Cmd+Enter in a `multiline` field), Escape restores the value, `blur` is `"keep"` (default), `"save"` or
+`"cancel"`, and focus returns to the text afterwards.
+
+Saving is the form submitting; the component fetches nothing. With the rAPId attributes in `attrs` the reply swaps in
+place, a pending state shows from `rapid:request` until `rapid:swapped` or `rapid:error`, and a failed request leaves
+the editor open with `labels.failed`. `required`, `maxLength` and anything in `inputAttrs` (`type`, `pattern`,
+`data-msg-*`) are native constraints reported in the field's error slot by form.js, as in `Form({ validate })`; the
+server's own verdict is `error`. Validate on the server regardless.
+
+**It renders a `<form>`, so it cannot sit inside another form** — the parser drops a nested one. Inside a form pass
+`form: false`: the field and its buttons alone, posted by the form around them (a constraint that fails while the editor
+is shut is reported on the text).
+
 ### [Badge](./reference/components-badge.md), [Avatar](./reference/components-avatar.md), [Stat](./reference/components-stat.md)
 
 ```ts

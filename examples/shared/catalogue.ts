@@ -92,6 +92,8 @@ import { entry as tourEntry } from "./catalogue/tour.ts";
 import { entry as fabEntry } from "./catalogue/fab.ts";
 import { entry as codeEntry } from "./catalogue/code.ts";
 import { entry as diffEntry } from "./catalogue/diff.ts";
+import { entry as sortableEntry } from "./catalogue/sortable.ts";
+import { entry as inlineEditEntry } from "./catalogue/inline-edit.ts";
 import {
   commandItems,
   type DemoRoutes,
@@ -270,6 +272,8 @@ const GROUP_OF: Record<string, CatalogueGroup> = {
   "fab": "actions",
   "code": "cards",
   "diff": "cards",
+  "sortable": "data",
+  "inline-edit": "data",
 };
 
 /**
@@ -313,6 +317,8 @@ const splitEntries: ((routes: DemoRoutes, state: CatalogueState) => CatalogueEnt
   fabEntry,
   codeEntry,
   diffEntry,
+  sortableEntry,
+  inlineEditEntry,
 ];
 
 const c = (label: string, html: Html): CatalogueCase => ({ label, html });

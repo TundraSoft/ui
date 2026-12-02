@@ -106,3 +106,7 @@
 @import "../components/fab/fab.css" layer(components);
 @import "../components/code/code.css" layer(components);
 @import "../components/diff/diff.css" layer(components);
+
+/* v3.3 additions (2026-12-02) */
+@import "../components/sortable/sortable.css" layer(components);
+@import "../components/inline-edit/inline-edit.css" layer(components);
