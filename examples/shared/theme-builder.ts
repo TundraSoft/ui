@@ -305,7 +305,7 @@ export const themeBuilderJs = `/* Theme builder (examples/shared/theme-builder.t
     mono: '"JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, Consolas, monospace',
   };
   const DARK_MEDIA = ':root:not([data-theme="light"]):not([data-theme-default="light"])';
-  const DARK_ATTR = ':root[data-theme="dark"],\\n:root[data-theme-default="dark"]:not([data-theme="light"])';
+  const DARK_ATTR = '  :root[data-theme="dark"],\\n  :root[data-theme-default="dark"]:not([data-theme="light"])';
   const RANGES = {
     "tb-radius": { token: "--radius-md", unit: "px", derive: (v) => ({ "--radius-sm": Math.round(v * 0.55) + "px", "--radius-lg": Math.round(v * 1.55) + "px" }) },
     "tb-control": { token: "--control-height-md", unit: "px", derive: (v) => ({ "--control-height-sm": (v - 6) + "px", "--control-height-lg": (v + 8) + "px" }) },
@@ -412,8 +412,10 @@ export const themeBuilderJs = `/* Theme builder (examples/shared/theme-builder.t
     if (Object.keys(light).length) parts.push(":root {\\n" + Object.entries(light).map(line).join("\\n") + "\\n}");
     if (Object.keys(state.dark).length) {
       const body = Object.entries(state.dark).map(line).join("\\n");
-      parts.push("@media (prefers-color-scheme: dark) {\\n  " + DARK_MEDIA + " {\\n" + body.replace(/^/gm, "  ") + "\\n  }\\n}");
-      parts.push(DARK_ATTR + " {\\n" + body + "\\n}");
+      // Dark is screen-only, like the base: paper gets the light palette.
+      const nested = body.replace(/^/gm, "  ");
+      parts.push("@media screen and (prefers-color-scheme: dark) {\\n  " + DARK_MEDIA + " {\\n" + nested + "\\n  }\\n}");
+      parts.push("@media screen {\\n" + DARK_ATTR + " {\\n" + nested + "\\n  }\\n}");
     }
     const out = document.getElementById("tb-css");
     out.value = parts.length ? "/* theme.css — load after dist/ui.css */\\n" + parts.join("\\n\\n") + "\\n" : "/* Nothing changed yet. */\\n";

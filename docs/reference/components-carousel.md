@@ -305,7 +305,7 @@ Carousel({
 
 Classes defined by `components/carousel/carousel.css` — structural, token-driven; override from an unlayered stylesheet (see [Theming](../UI-Theming.md)):
 
-`.carousel`, `.carousel--gap-lg`, `.carousel--gap-sm`, `.carousel--page`, `.carousel--peek`, `.carousel--per-2`, `.carousel--per-3`, `.carousel--per-auto`, `.carousel--stack-lg`, `.carousel--stack-md`, `.carousel--stack-noscript`, `.carousel--stack-reduced`, `.carousel--stack-sm`, `.carousel__bar`, `.carousel__controls`, `.carousel__controls--sides`, `.carousel__dot`, `.carousel__dots`, `.carousel__frame`, `.carousel__pin`, `.carousel__side`, `.carousel__side--next`, `.carousel__side--prev`, `.carousel__slide`, `.carousel__track`, `.js`, `.sr-only`
+`.carousel`, `.carousel--gap-lg`, `.carousel--gap-sm`, `.carousel--page`, `.carousel--peek`, `.carousel--per-2`, `.carousel--per-3`, `.carousel--per-auto`, `.carousel--stack-lg`, `.carousel--stack-md`, `.carousel--stack-noscript`, `.carousel--stack-reduced`, `.carousel--stack-sm`, `.carousel__bar`, `.carousel__button`, `.carousel__controls`, `.carousel__controls--sides`, `.carousel__dot`, `.carousel__dots`, `.carousel__frame`, `.carousel__pin`, `.carousel__side`, `.carousel__side--next`, `.carousel__side--prev`, `.carousel__slide`, `.carousel__track`, `.js`, `.sr-only`
 
 ## Behaviour
 

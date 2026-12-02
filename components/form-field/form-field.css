@@ -12,7 +12,7 @@
 
 .form-field__required {
   color: var(--color-danger);
-  margin-left: var(--space-1);
+  margin-inline-start: var(--space-1);
 }
 
 .form-field__help {

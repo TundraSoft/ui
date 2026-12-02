@@ -537,17 +537,19 @@ export function themingPage(page: SitePage): Html {
         ${CodeBlock({
           title: "A theme's two dark blocks",
           language: "css",
-          code: `:root { --color-canvas: #fafaf7; /* light */ }
+          code: `:root { --color-canvas: #fafaf7; /* light, and paper */ }
 
-@media (prefers-color-scheme: dark) {
+@media screen and (prefers-color-scheme: dark) {
   :root:not([data-theme="light"]):not([data-theme-default="light"]) {
     --color-canvas: #141311;
   }
 }
 
-:root[data-theme="dark"],
-:root[data-theme-default="dark"]:not([data-theme="light"]) {
-  --color-canvas: #141311;
+@media screen {
+  :root[data-theme="dark"],
+  :root[data-theme-default="dark"]:not([data-theme="light"]) {
+    --color-canvas: #141311;
+  }
 }`,
         })}
       `,

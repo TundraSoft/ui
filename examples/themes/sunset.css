@@ -37,7 +37,7 @@
 /* Same rule as tokens/default.css: a theme's own unlayered overrides beat
    the base's layered dark-mode block regardless of data-theme, so the
    theme must carry its own dark values too — see CLAUDE.md. */
-@media (prefers-color-scheme: dark) {
+@media screen and (prefers-color-scheme: dark) {
   :root:not([data-theme="light"]):not([data-theme-default="light"]) {
     --color-primary: #fb923c;
     --color-primary-strong: #fdba74;
@@ -69,33 +69,35 @@
   }
 }
 
-:root[data-theme="dark"],
-:root[data-theme-default="dark"]:not([data-theme="light"]) {
-  --color-primary: #fb923c;
-  --color-primary-strong: #fdba74;
-  --color-primary-contrast: #1f1410;
-  --color-accent: #fb923c;
-  --color-accent-strong: #fdba74;
-  --color-accent-contrast: #1f1410;
-  --color-accent-inverse: #ea580c;
-  --color-secondary: #d2a480;
-  --color-secondary-strong: #e2bc9c;
-  --color-secondary-contrast: #1f1410;
-  --color-border-control: #8a6a52;
+@media screen {
+  :root[data-theme="dark"],
+  :root[data-theme-default="dark"]:not([data-theme="light"]) {
+    --color-primary: #fb923c;
+    --color-primary-strong: #fdba74;
+    --color-primary-contrast: #1f1410;
+    --color-accent: #fb923c;
+    --color-accent-strong: #fdba74;
+    --color-accent-contrast: #1f1410;
+    --color-accent-inverse: #ea580c;
+    --color-secondary: #d2a480;
+    --color-secondary-strong: #e2bc9c;
+    --color-secondary-contrast: #1f1410;
+    --color-border-control: #8a6a52;
 
-  --color-canvas: #170e0a;
-  --color-surface: #1f1410;
-  --color-surface-alt: #2b1c14;
-  --color-surface-sunken: #2b1c14;
-  --color-surface-inverse: #fde8d7;
-  --color-border-subtle: #3a2519;
-  --color-border: #4a3021;
-  --color-border-strong: #6b4530;
-  --color-text: #fde8d7;
-  --color-text-muted: #d2a480;
-  --color-text-subtle: #d2a480;
-  --color-text-inverse: #1f1410;
+    --color-canvas: #170e0a;
+    --color-surface: #1f1410;
+    --color-surface-alt: #2b1c14;
+    --color-surface-sunken: #2b1c14;
+    --color-surface-inverse: #fde8d7;
+    --color-border-subtle: #3a2519;
+    --color-border: #4a3021;
+    --color-border-strong: #6b4530;
+    --color-text: #fde8d7;
+    --color-text-muted: #d2a480;
+    --color-text-subtle: #d2a480;
+    --color-text-inverse: #1f1410;
 
-  --shadow-color: 0 0 0;
-  --shadow-md: 0 10px 25px rgb(0 0 0 / 0.5);
+    --shadow-color: 0 0 0;
+    --shadow-md: 0 10px 25px rgb(0 0 0 / 0.5);
+  }
 }

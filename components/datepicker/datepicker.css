@@ -358,3 +358,10 @@ html:not(.js) .datepicker--client .datepicker__panel {
   font-weight: var(--font-weight-medium);
   cursor: pointer;
 }
+
+/* Right to left the header runs the other way, so "previous" sits at the
+   right: its chevrons point there too (the month and year pickers share the
+   nav buttons). */
+[dir="rtl"] .datepicker__nav > svg {
+  transform: scaleX(-1);
+}

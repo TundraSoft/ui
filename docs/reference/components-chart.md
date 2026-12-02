@@ -234,7 +234,7 @@ Chart({
 
 Classes defined by `components/chart/chart.css` — structural, token-driven; override from an unlayered stylesheet (see [Theming](../UI-Theming.md)):
 
-`.apexcharts-menu`, `.apexcharts-menu-item`, `.apexcharts-tooltip`, `.apexcharts-tooltip-title`, `.apexcharts-xaxistooltip`, `.apexcharts-yaxistooltip`, `.chart`, `.chart__reserve`
+`.apexcharts-datalabels-group`, `.apexcharts-grid-borders`, `.apexcharts-gridline`, `.apexcharts-legend-text`, `.apexcharts-menu`, `.apexcharts-menu-item`, `.apexcharts-pie`, `.apexcharts-radar-series`, `.apexcharts-subtitle-text`, `.apexcharts-title-text`, `.apexcharts-tooltip`, `.apexcharts-tooltip-title`, `.apexcharts-waterfall-connector`, `.apexcharts-xaxis-label`, `.apexcharts-xaxis-tick`, `.apexcharts-xaxis-title-text`, `.apexcharts-xaxistooltip`, `.apexcharts-yaxis`, `.apexcharts-yaxis-label`, `.apexcharts-yaxis-title-text`, `.apexcharts-yaxistooltip`, `.chart`, `.chart__reserve`
 
 ## Behaviour
 

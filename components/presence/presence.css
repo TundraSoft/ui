@@ -18,7 +18,6 @@
 }
 
 .presence__stack .avatar {
-  margin-left: 0;
   margin-inline-start: calc(var(--presence-overlap) * -1);
 }
 

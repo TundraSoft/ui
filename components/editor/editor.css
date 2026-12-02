@@ -404,3 +404,14 @@ html:not(.js) .editor__table-tools {
   font-family: var(--font-family-mono);
   font-size: var(--font-size-sm);
 }
+
+/* Forced colours drop the pressed tool's raised ground, so the Visual / HTML
+   switch and the active formats read as unpressed. */
+@media (forced-colors: active) {
+  .editor__tool[aria-pressed="true"],
+  .editor__view[aria-pressed="true"] {
+    forced-color-adjust: none;
+    background: Highlight;
+    color: HighlightText;
+  }
+}

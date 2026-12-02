@@ -38,20 +38,23 @@ body {
    (:where), so a theme without dark blocks keeps its light page under a
    dark OS with one plain `:root { color-scheme: light }`, and a host that
    insists on light wins too. A choice made on <html> (data-theme,
-   data-theme-default) outranks both. */
+   data-theme-default) outranks both. Dark is screen-only, like the
+   token blocks: paper is light. */
 :where(:root) {
   color-scheme: light;
 }
 
-@media (prefers-color-scheme: dark) {
+@media screen and (prefers-color-scheme: dark) {
   :where(:root:not([data-theme="light"]):not([data-theme-default="light"])) {
     color-scheme: dark;
   }
 }
 
-:root[data-theme="dark"],
-:root[data-theme-default="dark"]:not([data-theme="light"]) {
-  color-scheme: dark;
+@media screen {
+  :root[data-theme="dark"],
+  :root[data-theme-default="dark"]:not([data-theme="light"]) {
+    color-scheme: dark;
+  }
 }
 
 :root[data-theme="light"],

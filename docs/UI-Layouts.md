@@ -129,10 +129,9 @@ height in a theme.
 
 A `SidebarLayout`'s sidebar is sticky and one viewport tall, which is invisible in use but shows in a full-page capture:
 a screenshot tool that stitches the page under a fixed viewport (Puppeteer's `fullPage`, Playwright's `fullPage`) draws
-the sidebar once, then canvas beneath it. Print and PDF are handled — under `@media print` the sidebar is an ordinary
-column the page's height. For a full-page screenshot, size the viewport to the page first
-(`setViewport({ height:
-document.documentElement.scrollHeight })`) or capture with print media emulated.
+the sidebar once, then canvas beneath it. Print and PDF leave the sidebar off altogether, like the rest of the chrome
+(see [Printing](./UI-Getting-Started.md#printing)). For a full-page screenshot that keeps it, size the viewport to the
+page first (`setViewport({ height: document.documentElement.scrollHeight })`).
 
 ---
 

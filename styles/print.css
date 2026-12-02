@@ -1,0 +1,103 @@
+/*
+ * Print: what reaches paper (and "Save as PDF").
+ *
+ * - The palette: the dark token blocks are screen-only (tokens/default.css),
+ *   so paper always gets the light one. Printers drop backgrounds, and a
+ *   dark page used to print as pale text on white.
+ * - The chrome: navigation, floating controls and passing notices are left
+ *   off, so the content takes the page's width.
+ * - Breaks: a table row, a card, a figure, an alert or a code sample is
+ *   kept on one page where it fits, and a heading stays with what follows.
+ * - Caps: a scroll box that holds its content to a height (a capped table,
+ *   a scroll area, a code sample, a diff, a chat) grows on paper, where
+ *   nothing can be scrolled to.
+ *
+ * `data-print="hide"` leaves out anything else: an app's own toolbar, a
+ * custom partial's chrome.
+ *
+ * Its own cascade layer, the last one: it outranks every component and
+ * utility rule without !important, and a theme's unlayered CSS still
+ * outranks it.
+ */
+@media print {
+  .skip-link,
+  .sidebar,
+  .layout__drawer-toggle,
+  .layout__backdrop,
+  .layout__rail,
+  .layout__toc,
+  .navbar__nav,
+  .navbar__actions,
+  .navbar__menu-actions,
+  .navbar__toggle,
+  .menubar,
+  .back-to-top,
+  .fab,
+  .toast-region,
+  .consent,
+  .loading-bar,
+  .live-status--bar,
+  .scroll-progress,
+  .tour,
+  .tooltip__content,
+  .popover__panel,
+  .dropdown__panel,
+  .context-menu {
+    display: none;
+  }
+
+  /* !important so a component's own display rule, a utility class or a
+     theme cannot bring back what the page asked to leave off. */
+  [data-print="hide"] {
+    display: none !important;
+  }
+
+  /* A sticky header is printed once, where it is, not over the content. */
+  .layout__header {
+    position: static;
+  }
+
+  tr,
+  .card,
+  figure,
+  .alert,
+  .code,
+  .diff,
+  pre,
+  blockquote,
+  .stat,
+  .timeline__item,
+  .list-group__item,
+  .testimonial,
+  .chart {
+    break-inside: avoid;
+  }
+
+  h1,
+  h2,
+  h3,
+  h4,
+  h5,
+  h6 {
+    break-after: avoid;
+  }
+
+  .data-table__scroll,
+  .scroll-area,
+  .code__pre,
+  .diff__scroll,
+  .live-feed--scroll .live-feed__list,
+  .chat {
+    max-height: none;
+    overflow: visible;
+  }
+
+  /* A block reveal.js has not reached yet would print invisible or
+     offset: on paper every block is where it ends up. */
+  .reveal {
+    opacity: 1;
+    transform: none;
+    filter: none;
+    transition: none;
+  }
+}

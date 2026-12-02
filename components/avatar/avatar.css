@@ -30,7 +30,7 @@
 
 .avatar__status {
   position: absolute;
-  right: 0;
+  inset-inline-end: 0;
   bottom: 0;
   /* Above the next avatar in a group (they overlap). */
   z-index: 1;
@@ -71,11 +71,38 @@
   display: flex;
 }
 
+/* Logical, so right to left the first pair overlaps too (with margin-left
+   the first avatar's 0 sat between it and the second, and the last one hung
+   out of the group). */
 .avatar-group .avatar {
-  margin-left: -0.5rem;
+  margin-inline-start: -0.5rem;
   border: 2px solid var(--color-surface);
 }
 
 .avatar-group .avatar:first-child {
-  margin-left: 0;
+  margin-inline-start: 0;
+}
+
+/* Forced colours replace the presence dot's colour with Canvas and drop its
+   ring, so every status vanished. The colours are the meaning (as an icon's
+   would be): the dot opts out and keeps them, ringed in Canvas; offline is
+   the system grey. */
+@media (forced-colors: active) {
+  .avatar__status {
+    forced-color-adjust: none;
+    background: GrayText;
+    box-shadow: 0 0 0 var(--border-width-thick) Canvas;
+  }
+
+  .avatar__status--online {
+    background: var(--color-success);
+  }
+
+  .avatar__status--away {
+    background: var(--color-warning);
+  }
+
+  .avatar__status--busy {
+    background: var(--color-danger);
+  }
 }

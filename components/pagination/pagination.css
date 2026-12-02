@@ -64,3 +64,12 @@
     display: block;
   }
 }
+
+/* Forced colours drop the current page's fill: name it in system colours. */
+@media (forced-colors: active) {
+  .pagination__link[aria-current="page"] {
+    forced-color-adjust: none;
+    background: Highlight;
+    color: HighlightText;
+  }
+}

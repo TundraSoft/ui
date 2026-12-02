@@ -315,3 +315,26 @@
     transition: none;
   }
 }
+
+/* In forced colours the colours ARE the content: the browser would replace
+   the swatch, the square, the tracks and every preset with Canvas. They opt
+   out; the chosen preset is marked with an outline in a system colour, which
+   forced colours keep. */
+@media (forced-colors: active) {
+  .color-picker__swatch,
+  .color-picker__area,
+  .color-picker__hue,
+  .color-picker__alpha,
+  .color-picker__preset {
+    forced-color-adjust: none;
+  }
+
+  .color-picker__preset[aria-pressed="true"] {
+    outline: var(--ring-width) solid CanvasText;
+    outline-offset: var(--ring-offset);
+  }
+
+  .color-picker__preset:focus-visible {
+    outline-color: Highlight;
+  }
+}

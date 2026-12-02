@@ -209,11 +209,12 @@ HTML for `style="` and fail on any.
 a single "behaviors" file — it was split on purpose.
 
 **`examples/themes/{console,ledger,portal}.css`** came with the revamp (`sunset.css` is the older test theme; all four
-are on every catalogue page's switcher): Console is dark-first (`:root, :root[data-theme="dark"]` share the dark
-palette; only `[data-theme="light"]` differs — so its first toggle from unset→dark is a legitimate no-op, which
-`test-catalogue.ts` accounts for), Ledger swaps `--font-family-display` to a serif and squares every radius, Portal
-raises `--control-height-*` and radii. Each ships custom partials (`.console-rail*`, `.ledger-masthead*`,
-`.portal-split*`) outside any layer, the §"custom partials" pattern in practice.
+are on every catalogue page's switcher): Console is dark-first (since section 4: the light palette on plain `:root`, the
+dark one in `@media screen { :root:not([data-theme="light"]) }`, which outranks it on screen — so its first toggle from
+unset→dark is a legitimate no-op, which `test-catalogue.ts` accounts for, and paper is light), Ledger swaps
+`--font-family-display` to a serif and squares every radius, Portal raises `--control-height-*` and radii. Each ships
+custom partials (`.console-rail*`, `.ledger-masthead*`, `.portal-split*`) outside any layer, the §"custom partials"
+pattern in practice.
 
 The v2 components are catalogued like everything else (see "The catalogue"); `deno task test:catalogue` drives their
 behaviour (slider sync, combobox keyboard, inline date picker, OTP, dropzone, data-table selection/bulk bar, command
@@ -329,8 +330,8 @@ FCP/DCL/load, CSS/JS coverage, running animations). What changed, and the rules 
 - **Known, deliberately not fixed**: toasts render under an open `<dialog>` (top layer beats any z-index — needs the
   Popover API, not 2022-baseline); `theme-toggle.js` runs after first paint so a stored dark preference flashes light
   for a frame (the CSP-clean fix is a server-set `data-theme` from a cookie, which is a rAPId app's job); RTL is
-  converted for sidebar/menu/select/tables/dropdown but not every v1 file; no print stylesheet; demo pages keep a
-  `<style>` block for harness-only layout.
+  converted for sidebar/menu/select/tables/dropdown but not every v1 file (section 4 measured and fixed the rest that
+  showed); no print stylesheet (section 4 added one); demo pages keep a `<style>` block for harness-only layout.
 
 Library changes that pass forced: `.card` no longer sets `overflow: hidden` (it clipped any popover/date picker/combobox
 list near a card edge — the media/first-child corners are rounded individually instead); `Card` merges `attrs.class`
@@ -872,7 +873,8 @@ on 0.19.0 and re-checked against 0.20.0 (none had been fixed). What changed, and
   neither is used.
 - **Slider `showValue`** renders the `<output>` without a label (for a FormField); **Navbar `menuActions`** go into the
   phone menu (hidden ≥ 768) and pair with **`.hide-md`** (< 768) on the twin in `actions`; the menu toggle renders for
-  `menuActions` alone. **SidebarLayout** prints its sidebar static, full height; full-page screenshots are a docs note.
+  `menuActions` alone. **SidebarLayout** printed its sidebar static, full height (superseded in section 4: print leaves
+  the sidebar off); full-page screenshots are a docs note.
 - **`Switch({ labels: { on, off } })`**: both words rendered, `.switch__input:checked ~ * .switch__state--off` /
   `:not(:checked) ~ * …--on` hide the other — no script. Alone the word is the label; beside `label` it is an
   `aria-hidden` echo.
@@ -1369,6 +1371,52 @@ html; the sidebar's `width` animation dropped no frame at 4× CPU throttle; the 
 `perfFixes()` in `test-catalogue.ts` pins all three (tooltip opacity per scroll step, no restart or early end from a
 mid-fade `fit()`, no element inside any tick, will-change released and a fixed probe at 0,0); each fails against the
 previous bundle.
+
+**Section 4 of the review: browsers, high contrast, right to left, paper (2026-12-03).** Measured in Chrome with forced
+colours emulated, `dir="rtl"` set on every component page, and A4 PDFs; what came out of it:
+
+- **The browser statement** lives in README "Browsers" and Getting Started "Browsers": the floor (`BROWSER_TARGET`), a
+  table of the newer features used and what a browser in the range without them loses (`:has()` in Firefox 108–120, the
+  Popover API, container queries, `grid-template-rows` animation, `@media (scripting)`, `color-mix()`/`svh`), and that
+  every suite runs in Chrome only. Keep the table in step with the floor and with any new `:has()` rule.
+- **Forced colours** (a Windows contrast theme) drop every background and shadow and force borders to one colour, so a
+  state drawn with a fill alone disappeared: Switch (track and thumb gone), Segmented's checked option, a pressed Toggle
+  or editor tool, Pagination's current page, the Pricing period, Carousel dots, Color picker presets, the avatar status
+  dot, the dropzone bar, skeletons, the reading-progress bar, a Modal's and a Tooltip's edge. Each component now ends
+  with an `@media (forced-colors: active)` block in system colours (`Canvas`, `CanvasText`, `Highlight`,
+  `HighlightText`, `ButtonText`, `GrayText`); a selected fill takes `forced-color-adjust: none` so its text gets no
+  Canvas plate behind it. Outlines survive forced colours and box-shadows do not: **a focus ring is an outline**, never
+  a shadow. `forcedColours()` in `test-catalogue.ts` runs on every component page: it flips each stateful element
+  (`aria-current|selected|pressed|checked`, checked inputs) and compares screenshots normal and forced, fails anything
+  that paints in normal colours and is one flat colour forced, and fails a focus ring drawn normally but not forced.
+  Harness lessons: Puppeteer's `clip` is in page coordinates (add `scrollX`/`scrollY`); `captureBeyondViewport: true`
+  drops the `forced-colors` emulation, so clip inside the viewport; a side-by-side lane is a background tab and needs
+  CDP `Emulation.setFocusEmulationEnabled` before `:focus-visible` matches (`focus({ focusVisible: true })` after a key
+  press); a control inside an InputGroup shows focus as the group's ring, so the focus clip takes the group.
+- **Right to left**: the library writes `[dir="rtl"] .x` (not `:dir()`, which needs Chrome 120 and Safari 16.4), mirrors
+  a directional SVG with `transform: scaleX(-1)` (text glyphs like ‹ › mirror by themselves), uses logical properties
+  (`inset-inline-end`, `margin-inline-start`, `padding-inline`, `text-align: start`) and gives a shadow, which has no
+  logical form, its own `[dir="rtl"]` rule. Fixed: Switch thumb travel, Carousel, DatePicker (and MonthPicker), Lightbox
+  and Tree arrows, avatar status dot and AvatarGroup overlap, the bulk bar's room for the select column, the Command
+  item's text, the active ListGroup edge, the required mark's gap. `rtlFixes()` measures each on its page with
+  `dir="rtl"` set after load.
+- **Paper**: both dark token blocks (and page.css's dark `color-scheme`) are inside `@media screen`, so a page printed
+  in dark mode gets the light palette (printers drop backgrounds: dark mode printed pale grey text). **A theme's dark
+  blocks need the same condition** — its unlayered CSS outranks anything the base could do in print; the sample themes,
+  the theme builder's export and the Theming guide all carry it. `styles/print.css` is a new last cascade layer,
+  `print`: chrome off (sidebar, navbar links/actions/toggle, rail, docs TOC, menubar, toasts, floating panels,
+  back-to-top, FAB, consent, loading/progress bars, tour), sticky header static, `break-inside: avoid` on rows, cards,
+  figures, alerts, code, charts…, headings `break-after: avoid`, capped scroll boxes uncapped, reveal blocks shown;
+  `[data-print="hide"]` (with `!important`, so a utility's display cannot bring it back) for anything else. Charts keep
+  the colours they read when they drew (the engine writes SVG attributes), so `chart.css` restates the axis, title and
+  donut label fills, grid strokes and the legend colour in print — a CSS fill outranks a presentation attribute, an
+  inline style only `!important` does. The SidebarLayout's own print rule (static, full-height sidebar) went: the
+  sidebar is off paper now. The admin invoice marks its action buttons `data-print="hide"`. `printLayer()` checks a dark
+  page's text and `color-scheme` on paper, the sidebar gone and content full width, the hook beating `.d-flex`, a capped
+  table uncapped, dark-drawn chart labels in the light text colour, and every sample theme printing dark text.
+- **Not taken** (the user's call): the focus that is invisible in both modes on the FAB, the Stat label link and the
+  Breadcrumb's folded-menu links — not a forced-colours problem; the forced-colours check only fails what normal colours
+  show and forced colours lose.
 
 ## Layouts (`layouts/`, 2026-09-15)
 

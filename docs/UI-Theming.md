@@ -34,16 +34,20 @@ partials). No base file is ever edited.
 }
 
 /* Dark mode: both blocks, identical values — the system preference and an
-   explicit choice must each win in their own direction. */
-@media (prefers-color-scheme: dark) {
-  :root:not([data-theme="light"]) {
+   explicit choice must each win in their own direction. Screen only:
+   paper gets the light palette. */
+@media screen and (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]):not([data-theme-default="light"]) {
     --color-accent: #60a5fa;
     --color-accent-contrast: #0b1220;
   }
 }
-:root[data-theme="dark"] {
-  --color-accent: #60a5fa;
-  --color-accent-contrast: #0b1220;
+@media screen {
+  :root[data-theme="dark"],
+  :root[data-theme-default="dark"]:not([data-theme="light"]) {
+    --color-accent: #60a5fa;
+    --color-accent-contrast: #0b1220;
+  }
 }
 ```
 
@@ -109,10 +113,10 @@ scroll classes).
 
 ## Why it works: cascade layers
 
-`ui.css` declares `@layer tokens, reset, base, layouts, components;` and keeps every rule inside those layers. CSS
-written outside any layer beats every layered rule regardless of selector specificity. So a theme's plain `:root { … }`
-overrides tokens, and a theme's `.card { … }` — should it ever want to go beyond tokens — overrides the base's `.card`
-too, with no `!important`.
+`ui.css` declares `@layer tokens, reset, base, layouts, components, utilities, print;` and keeps every rule inside those
+layers. CSS written outside any layer beats every layered rule regardless of selector specificity. So a theme's plain
+`:root { … }` overrides tokens, and a theme's `.card { … }` — should it ever want to go beyond tokens — overrides the
+base's `.card` too, with no `!important`.
 
 If your theme itself wants layers, declare them after the bundle's; an unlayered rule still wins over both.
 
@@ -158,27 +162,36 @@ with no script and no flash, and the toggle reads the same order, so its first c
 default is never stored. `createCoreTemplate({ htmlAttrs: { "data-theme-default": "dark" } })` renders it in a rAPId
 app. `color-scheme` follows too, so native controls and scrollbars match the palette.
 
-A theme that wants dark mode adds its two dark blocks with the same selectors as `tokens/default.css`:
+A theme that wants dark mode adds its two dark blocks with the same selectors as `tokens/default.css`, and the same
+`screen` condition:
 
 ```css
-@media (prefers-color-scheme: dark) {
+@media screen and (prefers-color-scheme: dark) {
   :root:not([data-theme="light"]):not([data-theme-default="light"]) {
     /* dark palette */
   }
 }
-:root[data-theme="dark"],
-:root[data-theme-default="dark"]:not([data-theme="light"]) {
-  /* the same dark palette */
+@media screen {
+  :root[data-theme="dark"],
+  :root[data-theme-default="dark"]:not([data-theme="light"]) {
+    /* the same dark palette */
+  }
 }
 ```
+
+The `screen` condition is what keeps a printout readable. Printers drop backgrounds, so a dark page printed as pale text
+on white paper; with both blocks screen-only, paper always gets the light palette, whatever the person picked on screen.
+A theme whose dark blocks lack it prints them anyway, and the base's own print rules cannot undo that, because a theme's
+unlayered CSS outranks them. See [Printing](./UI-Getting-Started.md#printing).
 
 A theme with no dark blocks is light-only; add `:root { color-scheme: light }` to it so native controls and scrollbars
 stay light when the visitor's system is dark (the library's own system-preference rule has no specificity, so that one
 line wins).
 
-A dark-first theme (Console) can make `:root` _and_ `[data-theme="dark"]` the dark palette and only
-`[data-theme="light"]` different. Render `data-theme-default="dark"` with it: without it the toggle reads the system's
-light preference and its first click is a no-op.
+A dark-first theme (Console) puts its light palette on plain `:root` and its dark palette in
+`@media screen { :root:not([data-theme="light"]) { … } }`, which outranks `:root` on screen by specificity: dark unless
+someone picks light, and light on paper. Render `data-theme-default="dark"` with it: without it the toggle reads the
+system's light preference and its first click is a no-op.
 
 ---
 

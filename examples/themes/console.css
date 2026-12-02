@@ -9,79 +9,82 @@
  * this theme's own job; the base ships no fixed layouts.
  */
 /* Dark-first: pages using this theme render `data-theme-default="dark"`
-   on <html> so the toggle knows the default; the palette needs no
-   selector for it, since `:root` already is the dark one. */
-:root,
-:root[data-theme="dark"] {
-  color-scheme: dark;
-  --color-primary: #7ee0c0;
-  --color-primary-strong: #96e8cd;
-  --color-primary-contrast: #0f1115;
-  --color-accent: #7ee0c0;
-  --color-accent-strong: #96e8cd;
-  --color-accent-contrast: #0f1115;
-  --color-accent-inverse: #0f6b52;
-  --color-secondary: #8b93a1;
-  --color-secondary-strong: #a7aeba;
-  --color-secondary-contrast: #0f1115;
-  --color-border-control: #4d5566;
+   on <html> so the toggle knows the default. The dark palette applies on
+   screen to every page that has not chosen light; the light block below
+   is the plain :root, which is also what paper gets (a dark page prints
+   pale text, since printers drop backgrounds). */
+@media screen {
+  :root:not([data-theme="light"]) {
+    color-scheme: dark;
+    --color-primary: #7ee0c0;
+    --color-primary-strong: #96e8cd;
+    --color-primary-contrast: #0f1115;
+    --color-accent: #7ee0c0;
+    --color-accent-strong: #96e8cd;
+    --color-accent-contrast: #0f1115;
+    --color-accent-inverse: #0f6b52;
+    --color-secondary: #8b93a1;
+    --color-secondary-strong: #a7aeba;
+    --color-secondary-contrast: #0f1115;
+    --color-border-control: #4d5566;
 
-  --color-canvas: #0f1115;
-  --color-surface: #16191f;
-  --color-surface-alt: #0f1115;
-  --color-surface-sunken: #1d2128;
-  --color-surface-inverse: #e6e9ef;
-  --color-overlay: rgb(4 6 9 / 0.7);
+    --color-canvas: #0f1115;
+    --color-surface: #16191f;
+    --color-surface-alt: #0f1115;
+    --color-surface-sunken: #1d2128;
+    --color-surface-inverse: #e6e9ef;
+    --color-overlay: rgb(4 6 9 / 0.7);
 
-  --color-border-subtle: #1d2128;
-  --color-border: #262b34;
-  --color-border-strong: #323844;
+    --color-border-subtle: #1d2128;
+    --color-border: #262b34;
+    --color-border-strong: #323844;
 
-  --color-text: #e6e9ef;
-  --color-text-muted: #a7aeba;
-  --color-text-subtle: #8b93a1;
-  --color-text-inverse: #0f1115;
-  --color-disabled: #1d2128;
-  --color-disabled-text: #6d7583;
+    --color-text: #e6e9ef;
+    --color-text-muted: #a7aeba;
+    --color-text-subtle: #8b93a1;
+    --color-text-inverse: #0f1115;
+    --color-disabled: #1d2128;
+    --color-disabled-text: #6d7583;
 
-  /* Every status token is set here, not inherited: the base's light
-     values would otherwise leak in whenever the OS says "light" and no
-     data-theme is set, and the *-contrast pairs must be dark on these
-     light fills. */
-  --color-success: #4eae76;
-  --color-success-contrast: #0f1115;
-  --color-success-soft: #16302a;
-  --color-success-soft-text: #8fd4a8;
-  --color-warning: #c99a3e;
-  --color-warning-contrast: #0f1115;
-  --color-warning-soft: #33260d;
-  --color-warning-soft-text: #e5bf78;
-  --color-danger: #d1655a;
-  --color-danger-contrast: #0f1115;
-  --color-danger-soft: #351a16;
-  --color-danger-soft-text: #f0a49b;
-  --color-info: #5aa2c4;
-  --color-info-contrast: #0f1115;
-  --color-info-soft: #122a33;
-  --color-info-soft-text: #9fcde0;
+    /* Every status token is set here, not inherited: the base's light
+       values would otherwise leak in whenever the OS says "light" and no
+       data-theme is set, and the *-contrast pairs must be dark on these
+       light fills. */
+    --color-success: #4eae76;
+    --color-success-contrast: #0f1115;
+    --color-success-soft: #16302a;
+    --color-success-soft-text: #8fd4a8;
+    --color-warning: #c99a3e;
+    --color-warning-contrast: #0f1115;
+    --color-warning-soft: #33260d;
+    --color-warning-soft-text: #e5bf78;
+    --color-danger: #d1655a;
+    --color-danger-contrast: #0f1115;
+    --color-danger-soft: #351a16;
+    --color-danger-soft-text: #f0a49b;
+    --color-info: #5aa2c4;
+    --color-info-contrast: #0f1115;
+    --color-info-soft: #122a33;
+    --color-info-soft-text: #9fcde0;
 
-  --radius-sm: 5px;
-  --radius-md: 7px;
-  --radius-lg: 10px;
-
-  --shadow-color: 0 0 0;
-  --shadow-inset-top: inset 0 1px 0 rgb(255 255 255 / 0.05);
+    --shadow-color: 0 0 0;
+    --shadow-inset-top: inset 0 1px 0 rgb(255 255 255 / 0.05);
+  }
 }
 
 /*
  * Console is dark in both modes: an ops console on a wall display should
- * not flip to a light palette because someone's OS says so. The light
- * block is therefore a deliberate near-copy, not an oversight — and
- * [data-theme="light"] still gets a real (if dim) light variant so the
- * theme toggle is not a dead control.
+ * not flip to a light palette because someone's OS says so. Light is what
+ * [data-theme="light"] picks (so the theme toggle is not a dead control)
+ * and what paper gets. The dark block above outranks this one on screen
+ * by specificity, whatever the order.
  */
-:root[data-theme="light"] {
+:root {
   color-scheme: light;
+  --radius-sm: 5px;
+  --radius-md: 7px;
+  --radius-lg: 10px;
+
   --color-primary: #0f6b52;
   --color-primary-strong: #0b573f;
   --color-primary-contrast: #f4fbf8;

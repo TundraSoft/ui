@@ -254,3 +254,10 @@
     display: block;
   }
 }
+
+/* Forced colours drop the bar's accent ground: a system colour instead. */
+@media (forced-colors: active) {
+  .scroll-progress__bar {
+    background: Highlight;
+  }
+}

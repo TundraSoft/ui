@@ -63,3 +63,35 @@
 .chart .apexcharts-menu-item:hover {
   background: var(--color-surface-sunken);
 }
+
+/* Paper. The engine writes the colours it read into the SVG as it draws,
+   so a chart drawn in dark mode kept its pale labels and grid lines in
+   print, where the page itself is light (the dark palette is screen-only).
+   A CSS fill or stroke outranks a presentation attribute; the legend's
+   colour is an inline style, which only !important outranks. Only what
+   carries --apx-fore or --apx-grid is named: a label on a slice or a bar
+   keeps the colour that contrasts with its series. */
+@media print {
+  .chart .apexcharts-xaxis-label,
+  .chart .apexcharts-yaxis-label,
+  .chart .apexcharts-radar-series .apexcharts-yaxis text,
+  .chart .apexcharts-pie > g:not([class]) > text,
+  .chart .apexcharts-xaxis-title-text,
+  .chart .apexcharts-yaxis-title-text,
+  .chart .apexcharts-title-text,
+  .chart .apexcharts-subtitle-text,
+  .chart .apexcharts-datalabels-group text {
+    fill: var(--color-text);
+  }
+
+  .chart .apexcharts-gridline,
+  .chart .apexcharts-xaxis-tick,
+  .chart .apexcharts-grid-borders line,
+  .chart .apexcharts-waterfall-connector {
+    stroke: var(--color-border);
+  }
+
+  .chart .apexcharts-legend-text {
+    color: var(--color-text) !important;
+  }
+}

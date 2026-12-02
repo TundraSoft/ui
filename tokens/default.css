@@ -224,11 +224,15 @@
  * and an explicit `data-theme` still beats it. theme-toggle.js reads the
  * same order, so its first click always flips what is on screen.
  *
+ * Both blocks are screen-only. Printers drop backgrounds, so a dark page
+ * reached paper as pale text on white; paper always gets the light
+ * palette. A theme's own dark blocks need the same `screen` condition.
+ *
  * Note --color-primary inverts to near-white: a primary button in dark
  * mode is light-on-ink, not ink-on-ink. Accent lightens so it keeps
  * 4.5:1 as text on the dark surface.
  */
-@media (prefers-color-scheme: dark) {
+@media screen and (prefers-color-scheme: dark) {
   :root:not([data-theme="light"]):not([data-theme-default="light"]) {
     --color-primary: #f2efe9;
     --color-primary-strong: #ffffff;
@@ -287,56 +291,58 @@
   }
 }
 
-:root[data-theme="dark"],
-:root[data-theme-default="dark"]:not([data-theme="light"]) {
-  --color-primary: #f2efe9;
-  --color-primary-strong: #ffffff;
-  --color-primary-contrast: #14130f;
-  --color-accent: #e8a87c;
-  --color-accent-strong: #f0bd9b;
-  --color-accent-contrast: #1c1b17;
-  --color-accent-inverse: #a8521f;
-  --color-secondary: #8b857c;
-  --color-secondary-strong: #a9a29a;
-  --color-secondary-contrast: #14130f;
-  --color-border-control: #6b665f;
+@media screen {
+  :root[data-theme="dark"],
+  :root[data-theme-default="dark"]:not([data-theme="light"]) {
+    --color-primary: #f2efe9;
+    --color-primary-strong: #ffffff;
+    --color-primary-contrast: #14130f;
+    --color-accent: #e8a87c;
+    --color-accent-strong: #f0bd9b;
+    --color-accent-contrast: #1c1b17;
+    --color-accent-inverse: #a8521f;
+    --color-secondary: #8b857c;
+    --color-secondary-strong: #a9a29a;
+    --color-secondary-contrast: #14130f;
+    --color-border-control: #6b665f;
 
-  --color-canvas: #14130f;
-  --color-surface: #1c1b17;
-  --color-surface-alt: #232118;
-  --color-surface-sunken: #232118;
-  --color-surface-inverse: #f2efe9;
-  --color-overlay: rgb(0 0 0 / 0.6);
+    --color-canvas: #14130f;
+    --color-surface: #1c1b17;
+    --color-surface-alt: #232118;
+    --color-surface-sunken: #232118;
+    --color-surface-inverse: #f2efe9;
+    --color-overlay: rgb(0 0 0 / 0.6);
 
-  --color-border-subtle: #262420;
-  --color-border: #302d27;
-  --color-border-strong: #413d36;
+    --color-border-subtle: #262420;
+    --color-border: #302d27;
+    --color-border-strong: #413d36;
 
-  --color-text: #f2efe9;
-  --color-text-muted: #a9a29a;
-  --color-text-subtle: #969088;
-  --color-text-inverse: #14130f;
-  --color-disabled: #232118;
-  --color-disabled-text: #969088;
+    --color-text: #f2efe9;
+    --color-text-muted: #a9a29a;
+    --color-text-subtle: #969088;
+    --color-text-inverse: #14130f;
+    --color-disabled: #232118;
+    --color-disabled-text: #969088;
 
-  --color-success: #4eae76;
-  --color-success-contrast: #1c1b17;
-  --color-warning: #c99a3e;
-  --color-warning-contrast: #1c1b17;
-  --color-danger: #d1655a;
-  --color-danger-contrast: #1c1b17;
-  --color-info: #5aa2c4;
-  --color-info-contrast: #1c1b17;
+    --color-success: #4eae76;
+    --color-success-contrast: #1c1b17;
+    --color-warning: #c99a3e;
+    --color-warning-contrast: #1c1b17;
+    --color-danger: #d1655a;
+    --color-danger-contrast: #1c1b17;
+    --color-info: #5aa2c4;
+    --color-info-contrast: #1c1b17;
 
-  --color-success-soft: #16321f;
-  --color-success-soft-text: #8fd4a8;
-  --color-warning-soft: #33260d;
-  --color-warning-soft-text: #e5bf78;
-  --color-danger-soft: #351a16;
-  --color-danger-soft-text: #f0a49b;
-  --color-info-soft: #122a33;
-  --color-info-soft-text: #8fc6d8;
+    --color-success-soft: #16321f;
+    --color-success-soft-text: #8fd4a8;
+    --color-warning-soft: #33260d;
+    --color-warning-soft-text: #e5bf78;
+    --color-danger-soft: #351a16;
+    --color-danger-soft-text: #f0a49b;
+    --color-info-soft: #122a33;
+    --color-info-soft-text: #8fc6d8;
 
-  --shadow-color: 0 0 0;
-  --shadow-inset-top: inset 0 1px 0 rgb(255 255 255 / 0.08);
+    --shadow-color: 0 0 0;
+    --shadow-inset-top: inset 0 1px 0 rgb(255 255 255 / 0.08);
+  }
 }

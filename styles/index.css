@@ -1,4 +1,4 @@
-@layer tokens, reset, base, layouts, components, utilities;
+@layer tokens, reset, base, layouts, components, utilities, print;
 
 @import "../tokens/default.css" layer(tokens);
 @import "./reset.css" layer(reset);
@@ -7,6 +7,7 @@
 @import "./motion.css" layer(base);
 @import "./page.css";
 @import "./utilities.css" layer(utilities);
+@import "./print.css" layer(print);
 
 @import "../layouts/layout.css" layer(layouts);
 @import "../layouts/stacked/stacked.css" layer(layouts);

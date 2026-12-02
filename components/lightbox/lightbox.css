@@ -174,3 +174,8 @@
     max-height: calc(100vh - 2 * var(--space-12));
   }
 }
+
+/* Right to left "previous" sits at the right: the arrows turn with it. */
+[dir="rtl"] .lightbox__nav > svg {
+  transform: scaleX(-1);
+}

@@ -155,3 +155,24 @@
   background: var(--color-danger-soft);
   color: var(--color-danger-soft-text);
 }
+
+/* Forced colours drop the thumb and the checked label's ground, so every
+   option looked alike. The checked label carries the system highlight itself
+   (opting out, as the browser would otherwise paint a Canvas plate behind
+   its text) and the thumb stands down. */
+@media (forced-colors: active) {
+  .js .segmented::before {
+    display: none;
+  }
+
+  .segmented__input:checked + .segmented__label,
+  .js .segmented[data-segmented-ready] .segmented__input:checked + .segmented__label {
+    forced-color-adjust: none;
+    background: Highlight;
+    color: HighlightText;
+  }
+
+  .segmented__input:disabled + .segmented__label {
+    color: GrayText;
+  }
+}
