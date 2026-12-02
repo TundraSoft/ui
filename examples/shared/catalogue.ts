@@ -98,6 +98,10 @@ import { entry as sortableEntry } from "./catalogue/sortable.ts";
 import { entry as inlineEditEntry } from "./catalogue/inline-edit.ts";
 import { entry as sliderEntry } from "./catalogue/slider.ts";
 import { entry as progressEntry } from "./catalogue/progress.ts";
+import { entry as sectionEntry } from "./catalogue/section.ts";
+import { entry as compareTableEntry } from "./catalogue/compare-table.ts";
+import { entry as logoCloudEntry } from "./catalogue/logo-cloud.ts";
+import { entry as chatEntry } from "./catalogue/chat.ts";
 import {
   commandItems,
   type DemoRoutes,
@@ -282,6 +286,10 @@ const GROUP_OF: Record<string, CatalogueGroup> = {
   "choice-card": "forms",
   "sortable": "data",
   "inline-edit": "data",
+  "section": "marketing",
+  "compare-table": "marketing",
+  "logo-cloud": "marketing",
+  "chat": "data",
 };
 
 /**
@@ -332,6 +340,10 @@ const splitEntries: ((routes: DemoRoutes, state: CatalogueState) => CatalogueEnt
   inlineEditEntry,
   sliderEntry,
   progressEntry,
+  sectionEntry,
+  compareTableEntry,
+  logoCloudEntry,
+  chatEntry,
 ];
 
 const c = (label: string, html: Html): CatalogueCase => ({ label, html });

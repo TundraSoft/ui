@@ -1,0 +1,499 @@
+/*
+ * Plans against features. A real table, laid out `fixed` so every plan
+ * column is the same width, with `border-collapse: separate` because a
+ * collapsed border does not travel with a sticky cell.
+ *
+ *   --compare-table-sticky-top    where the plan header (and the phone's
+ *                                 plan tabs) pins: under the page header
+ *   --compare-table-ground        what the pinned cells paint, so rows do
+ *                                 not show through: the ground the table
+ *                                 sits on (a Section sets the canvas to
+ *                                 its own; in a Card pass --color-surface)
+ *   --compare-table-tint          the recommended column
+ *   --compare-table-feature-width the first column, where the table fits
+ *   --compare-table-feature-min / --compare-table-plan-min
+ *                                 column widths where it scrolls sideways
+ *
+ * The pinned cells stack just under a dropdown (`--z-dropdown`), so a
+ * menu that hangs over the table is never cut by its header, and above
+ * the rows' own positioned content.
+ */
+.compare-table {
+  --compare-table-sticky-top: var(--scroll-padding-top, 0px);
+  --compare-table-sticky-z: calc(var(--z-dropdown) - 10);
+  --compare-table-ground: var(--color-canvas);
+  --compare-table-tint: var(--color-surface-sunken);
+  --compare-table-feature-width: 38%;
+  --compare-table-feature-min: calc(var(--space-16) * 2);
+  --compare-table-plan-min: calc(var(--space-16) * 1.5);
+  --compare-table-cell-padding: var(--space-2);
+  --compare-table-mark-size: var(--space-5);
+  /* The recommended column's ribbon: one line of the smallest type. */
+  --compare-table-ribbon: calc(var(--font-size-2xs) * var(--line-height-tight) + 2 * var(--space-1));
+  --compare-table-plans: 3;
+  position: relative;
+  color: var(--color-text);
+}
+
+@supports (color: color-mix(in srgb, red, blue)) {
+  .compare-table {
+    --compare-table-tint: color-mix(
+      in oklab,
+      var(--color-accent, var(--color-primary)) 7%,
+      var(--compare-table-ground)
+    );
+  }
+}
+
+@media screen and (min-width: 576px) {
+  .compare-table {
+    --compare-table-feature-width: 30%;
+    --compare-table-cell-padding: var(--space-4);
+  }
+
+  /* Tracked caps once a column has the room for them. */
+  .compare-table__badge {
+    letter-spacing: var(--letter-spacing-caps);
+  }
+}
+
+.compare-table--plans-1 {
+  --compare-table-plans: 1;
+}
+
+.compare-table--plans-2 {
+  --compare-table-plans: 2;
+}
+
+.compare-table--plans-4 {
+  --compare-table-plans: 4;
+}
+
+.compare-table--plans-5 {
+  --compare-table-plans: 5;
+}
+
+.compare-table--plans-6 {
+  --compare-table-plans: 6;
+}
+
+/* Positioned, so a visually hidden label far along a wide table (the
+   words behind a tick) is clipped with it and cannot widen the page. */
+.compare-table__scroll {
+  position: relative;
+  min-width: 0;
+}
+
+.compare-table__scroll:focus-visible {
+  outline: var(--ring-width) solid var(--ring-color);
+  outline-offset: var(--ring-offset);
+}
+
+.compare-table__table {
+  width: 100%;
+  table-layout: fixed;
+  border-collapse: separate;
+  border-spacing: 0;
+  font-size: var(--font-size-sm);
+  line-height: var(--line-height-base);
+}
+
+.compare-table__table th,
+.compare-table__table td {
+  padding: var(--space-3) var(--compare-table-cell-padding);
+  border-block-end: var(--border-width) solid var(--color-border-subtle);
+  text-align: start;
+  vertical-align: middle;
+  overflow-wrap: break-word;
+}
+
+/* ------------------------------------------------------ plan header */
+.compare-table__head th {
+  position: sticky;
+  top: var(--compare-table-sticky-top);
+  z-index: var(--compare-table-sticky-z);
+  border-block-end-color: var(--color-border);
+  background: var(--compare-table-ground);
+  vertical-align: bottom;
+}
+
+/* Not pinned: still positioned, for the ribbon. */
+.compare-table--static .compare-table__head th {
+  position: relative;
+  top: auto;
+  z-index: auto;
+}
+
+.compare-table__corner {
+  width: var(--compare-table-feature-width);
+  font-family: var(--font-family-mono);
+  font-size: var(--font-size-2xs);
+  font-weight: var(--font-weight-medium);
+  letter-spacing: var(--letter-spacing-caps);
+  text-transform: uppercase;
+  color: var(--color-text-subtle);
+}
+
+.compare-table__table .compare-table__plan,
+.compare-table__table .compare-table__cell {
+  text-align: center;
+}
+
+.compare-table__plan {
+  font-weight: var(--font-weight-normal);
+}
+
+/* The recommended column: tinted from its ribbon down. The ribbon's word
+   says so, so the column never rests on colour alone. */
+.compare-table__table .compare-table__plan--recommended,
+.compare-table__table .compare-table__cell--recommended {
+  background: var(--compare-table-tint);
+}
+
+.compare-table__table .compare-table__plan--recommended {
+  padding-block-start: calc(var(--space-3) + var(--compare-table-ribbon));
+}
+
+/* A ribbon across the column's top edge, as wide as the column: on a
+   narrow column a long word is cut with an ellipsis, never broken. */
+.compare-table__badge {
+  position: absolute;
+  inset-block-start: 0;
+  inset-inline: 0;
+  height: var(--compare-table-ribbon);
+  padding: var(--space-1) 0;
+  border-block-end: var(--border-width) solid transparent;
+  background: var(--color-accent, var(--color-primary));
+  color: var(--color-accent-contrast, var(--color-primary-contrast));
+  font-size: var(--font-size-2xs);
+  font-weight: var(--font-weight-semibold);
+  line-height: var(--line-height-tight);
+  text-align: center;
+  text-transform: uppercase;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+/* A plan's name is its column's title: display family, above the rows. */
+.compare-table__name {
+  font-family: var(--font-family-display);
+  font-size: var(--font-size-lg);
+  font-weight: var(--font-weight-semibold);
+  letter-spacing: var(--letter-spacing-tight);
+  line-height: var(--line-height-tight);
+  color: var(--color-text);
+}
+
+.compare-table__amount {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: center;
+  gap: 0 var(--space-1);
+  margin-block-start: var(--space-1);
+}
+
+.compare-table__price {
+  font-family: var(--font-family-display);
+  font-size: var(--font-size-xl);
+  font-weight: var(--font-weight-bold);
+  letter-spacing: var(--letter-spacing-tight);
+  font-variant-numeric: tabular-nums;
+  color: var(--color-text);
+}
+
+.compare-table__period {
+  font-size: var(--font-size-xs);
+  color: var(--color-text-muted);
+}
+
+.compare-table__action {
+  margin-block-start: var(--space-3);
+}
+
+/* The call to action fills its column, and its label may wrap: a plan
+   column on a tablet is narrower than "Start 14-day trial" on one line. */
+.compare-table__action > .btn {
+  width: 100%;
+  height: auto;
+  min-height: var(--control-height-md);
+  padding: var(--space-1) var(--space-2);
+  white-space: normal;
+  line-height: var(--line-height-tight);
+}
+
+.compare-table__action > .btn--sm {
+  min-height: var(--control-height-sm);
+}
+
+/* ------------------------------------------------------------- rows */
+/* A group's heading reads as a title: display family, a step above the
+   rows it heads. It sits in the feature column; the cells beside it are
+   empty, and carry the recommended column's tint through the row. */
+.compare-table__table .compare-table__group > * {
+  padding-block: var(--space-6) var(--space-2);
+  border-block-end-color: var(--color-border);
+}
+
+.compare-table__group-title {
+  font-family: var(--font-family-display);
+  font-size: var(--font-size-lg);
+  font-weight: var(--font-weight-semibold);
+  letter-spacing: var(--letter-spacing-tight);
+  line-height: var(--line-height-tight);
+  color: var(--color-text);
+}
+
+.compare-table__feature {
+  font-weight: var(--font-weight-medium);
+  color: var(--color-text);
+  hyphens: auto;
+}
+
+.compare-table__link {
+  color: inherit;
+  text-decoration: underline;
+  text-decoration-color: var(--color-border-strong);
+  text-underline-offset: 0.2em;
+}
+
+.compare-table__link:hover {
+  color: var(--color-accent, var(--color-primary));
+  text-decoration-color: currentColor;
+}
+
+.compare-table__link:focus-visible {
+  outline: var(--ring-width) solid var(--ring-color);
+  outline-offset: var(--ring-offset);
+}
+
+/* The help button: a 24px target around a small icon. */
+.compare-table__hint {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: var(--space-5);
+  height: var(--space-5);
+  margin-inline-start: var(--space-1);
+  padding: 0;
+  border: 0;
+  border-radius: var(--radius-full);
+  background: transparent;
+  color: var(--color-text-subtle);
+  vertical-align: middle;
+  cursor: help;
+  transition: color var(--transition-fast), background var(--transition-fast);
+}
+
+.compare-table__hint:hover {
+  background: var(--color-surface-sunken);
+  color: var(--color-text);
+}
+
+.compare-table__hint:focus-visible {
+  outline: var(--ring-width) solid var(--ring-color);
+  outline-offset: var(--ring-offset);
+}
+
+.compare-table__cell {
+  color: var(--color-text);
+  font-variant-numeric: tabular-nums;
+}
+
+/* Tick and cross differ by shape; the colours only reinforce it. The
+   transparent border is their edge under forced colours. */
+.compare-table__mark {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: var(--compare-table-mark-size);
+  height: var(--compare-table-mark-size);
+  border: var(--border-width) solid transparent;
+  border-radius: var(--radius-full);
+  vertical-align: middle;
+}
+
+.compare-table__mark--yes {
+  background: var(--color-success-soft);
+  color: var(--color-success-soft-text, var(--color-success));
+}
+
+.compare-table__mark--no {
+  background: var(--color-surface-sunken);
+  color: var(--color-text-subtle);
+}
+
+/* ---------------------------------------------------- plan switcher */
+/* Hidden where every column fits; the switched rules below show them. */
+.compare-table__pick,
+.compare-table__tab {
+  display: none;
+}
+
+/*
+ * One plan at a time. Each radio is followed by its tab (a label), and
+ * both are siblings of the table, so `:checked ~` picks the column and
+ * `:checked +` marks the tab — no script, no :has(). The tabs pin under
+ * the page header in place of the plan header: tapping one flips the rows
+ * in view to another plan. A radio is a zero-size sticky item beside its
+ * tab, not an off-screen one, so focusing it (a tap on its label does)
+ * never scrolls the page back to the top of the table.
+ */
+@define-mixin compare-table-switched {
+  display: flex;
+  flex-wrap: wrap;
+
+  & > .compare-table__pick {
+    display: block;
+    position: sticky;
+    top: var(--compare-table-sticky-top);
+    flex: 0 0 0;
+    width: 0;
+    height: 0;
+    margin: 0;
+    padding: 0;
+    border: 0;
+    opacity: 0;
+    appearance: none;
+    pointer-events: none;
+  }
+
+  & > .compare-table__tab {
+    position: sticky;
+    top: var(--compare-table-sticky-top);
+    z-index: var(--compare-table-sticky-z);
+    display: flex;
+    /* The tabs' bases fill the line but for a hairline each, so the table
+       (a full line of its own) wraps under them; they grow into the rest. */
+    flex: 1 1 calc(100% / var(--compare-table-plans) - var(--border-width));
+    min-width: 0;
+    min-height: var(--control-height-lg);
+    border-block-end: var(--border-width) solid var(--color-border);
+    background: var(--compare-table-ground);
+    cursor: pointer;
+  }
+
+  & > .compare-table__scroll {
+    flex: 0 0 100%;
+  }
+
+  & .compare-table__head th {
+    position: relative;
+    top: auto;
+    z-index: auto;
+  }
+
+  & .compare-table__corner {
+    width: 50%;
+  }
+
+  & [data-plan] {
+    display: none;
+  }
+
+  & > .compare-table__pick:nth-of-type(1):checked ~ .compare-table__scroll [data-plan="1"],
+  & > .compare-table__pick:nth-of-type(2):checked ~ .compare-table__scroll [data-plan="2"],
+  & > .compare-table__pick:nth-of-type(3):checked ~ .compare-table__scroll [data-plan="3"],
+  & > .compare-table__pick:nth-of-type(4):checked ~ .compare-table__scroll [data-plan="4"],
+  & > .compare-table__pick:nth-of-type(5):checked ~ .compare-table__scroll [data-plan="5"],
+  & > .compare-table__pick:nth-of-type(6):checked ~ .compare-table__scroll [data-plan="6"] {
+    display: table-cell;
+  }
+}
+
+.compare-table__tab-label {
+  flex: 1 1 auto;
+  align-self: stretch;
+  min-width: 0;
+  padding: var(--space-3) var(--space-2);
+  border-block-end: var(--border-width-thick) solid transparent;
+  line-height: var(--line-height-base);
+  text-align: center;
+  font-size: var(--font-size-sm);
+  font-weight: var(--font-weight-medium);
+  color: var(--color-text-muted);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  transition: color var(--transition-fast), border-color var(--transition-fast);
+}
+
+/* The shown plan: an accent underline and a heavier weight. */
+.compare-table__pick:checked + .compare-table__tab > .compare-table__tab-label {
+  border-block-end-color: var(--color-accent, var(--color-primary));
+  font-weight: var(--font-weight-semibold);
+  color: var(--color-text);
+}
+
+.compare-table__pick:focus-visible + .compare-table__tab > .compare-table__tab-label {
+  outline: var(--ring-width) solid var(--ring-color);
+  outline-offset: calc(-1 * var(--ring-width));
+}
+
+@media screen and (max-width: 767.98px) {
+  .compare-table--switch {
+    @mixin compare-table-switched;
+  }
+}
+
+/* Five or six plans are too narrow on a tablet too. */
+@media screen and (min-width: 768px) and (max-width: 991.98px) {
+  .compare-table--switch.compare-table--many {
+    @mixin compare-table-switched;
+  }
+}
+
+/* ---------------------------------------------------- sideways scroll */
+/* Every column stays; the box scrolls and the feature column is pinned
+   to its start edge. An overflow box captures the plan header's
+   `position: sticky`, so it does not pin here — the reason `switch` is
+   the default. */
+@media screen and (max-width: 991.98px) {
+  .compare-table--scroll > .compare-table__scroll {
+    overflow-x: auto;
+    overscroll-behavior-x: contain;
+  }
+
+  .compare-table--scroll .compare-table__table {
+    min-width: calc(var(--compare-table-feature-min) + var(--compare-table-plans) * var(--compare-table-plan-min));
+  }
+
+  /* Under the pinned corner, not over it. */
+  .compare-table--scroll .compare-table__head .compare-table__plan {
+    position: relative;
+    top: auto;
+    z-index: auto;
+  }
+
+  .compare-table--scroll .compare-table__corner {
+    width: var(--compare-table-feature-min);
+  }
+
+  .compare-table--scroll .compare-table__corner,
+  .compare-table--scroll .compare-table__feature,
+  .compare-table--scroll .compare-table__group-title {
+    position: sticky;
+    top: auto;
+    inset-inline-start: 0;
+    background: var(--compare-table-ground);
+  }
+
+  .compare-table--scroll .compare-table__corner,
+  .compare-table--scroll .compare-table__feature,
+  .compare-table--scroll .compare-table__group-title {
+    border-inline-end: var(--border-width) solid var(--color-border);
+  }
+}
+
+/* Without their grounds the recommended column and the shown plan's tab
+   keep an edge in the system's own colours. */
+@media (forced-colors: active) {
+  .compare-table__badge {
+    border-block-end-color: Highlight;
+  }
+
+  .compare-table__pick:checked + .compare-table__tab > .compare-table__tab-label {
+    border-block-end-color: Highlight;
+  }
+}

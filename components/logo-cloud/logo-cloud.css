@@ -1,0 +1,228 @@
+/*
+ * "Trusted by" logos. Every logo is drawn at one height, its width
+ * following the artwork (the width/height attributes reserve the box).
+ *
+ *   --logo-cloud-height        the logos' height
+ *   --logo-cloud-gap           between logos
+ *   --logo-cloud-duration      one full pass of the marquee
+ *   --logo-cloud-fade          how far the marquee's edges fade
+ *   --logo-cloud-muted-filter  what the muted tone does to a logo
+ */
+.logo-cloud {
+  --logo-cloud-height: var(--space-6);
+  --logo-cloud-gap: var(--space-8);
+  --logo-cloud-duration: calc(var(--duration-slow) * 100);
+  --logo-cloud-fade: var(--space-10);
+  /* Every pixel to one mid grey, a touch under half: it clears 3:1 on the
+     light canvas and on the dark one, so one rule serves both palettes
+     with no dark-mode selector to keep in step with a theme. */
+  --logo-cloud-muted-filter: contrast(0) brightness(0.9);
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-5);
+  min-width: 0;
+  color: var(--color-text);
+}
+
+.logo-cloud__title {
+  margin: 0;
+  font-size: var(--font-size-sm);
+  font-weight: var(--font-weight-medium);
+  color: var(--color-text-muted);
+  text-align: center;
+  text-wrap: balance;
+}
+
+.logo-cloud--start .logo-cloud__title {
+  text-align: start;
+}
+
+/* The grid: two across on a phone, three from 576px, `columns` from 992px. */
+.logo-cloud__list {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  align-items: center;
+  justify-items: center;
+  gap: var(--space-6) var(--logo-cloud-gap);
+  margin: 0;
+}
+
+.logo-cloud--start .logo-cloud__list {
+  justify-items: start;
+}
+
+.logo-cloud__item {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 0;
+  max-width: 100%;
+}
+
+.logo-cloud__link {
+  display: inline-flex;
+  max-width: 100%;
+  border-radius: var(--radius-sm);
+  color: inherit;
+}
+
+.logo-cloud__link:focus-visible {
+  outline: var(--ring-width) solid var(--ring-color);
+  outline-offset: var(--ring-offset);
+}
+
+.logo-cloud__image {
+  display: block;
+  width: auto;
+  max-width: 100%;
+  height: var(--logo-cloud-height);
+  object-fit: contain;
+}
+
+.logo-cloud__image--svg > svg {
+  width: auto;
+  height: 100%;
+}
+
+/* Muted: one grey until the logo is hovered or focused. */
+.logo-cloud--muted .logo-cloud__image {
+  filter: var(--logo-cloud-muted-filter);
+  transition: filter var(--transition-base);
+}
+
+.logo-cloud--muted .logo-cloud__item:hover .logo-cloud__image,
+.logo-cloud--muted .logo-cloud__link:focus-visible .logo-cloud__image {
+  filter: none;
+}
+
+@media screen and (min-width: 576px) {
+  .logo-cloud__list {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+}
+
+@media screen and (min-width: 992px) {
+  .logo-cloud--4 .logo-cloud__list {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+  }
+
+  .logo-cloud--5 .logo-cloud__list {
+    grid-template-columns: repeat(5, minmax(0, 1fr));
+  }
+
+  .logo-cloud--6 .logo-cloud__list {
+    grid-template-columns: repeat(6, minmax(0, 1fr));
+  }
+}
+
+/* ---------------------------------------------------------- marquee */
+/*
+ * The track holds the list three times — a copy, the list, a copy — and
+ * slides by one list's width (a third of its own), so what leaves at one
+ * end has already arrived at the other. Each list is at least as wide as
+ * the viewport (the track is at least 300% of it, shared equally): a
+ * short set of logos spreads out instead of leaving a blank stretch.
+ *
+ * Why three, and why the viewport is `overflow: hidden` rather than
+ * `clip`: a hidden box can still be scrolled by the browser, which is how
+ * a logo that takes keyboard focus is brought into view. The real list
+ * sits in the middle, so it is never left of the scroll origin (always
+ * reachable), and the row repeats every list-width, so wherever focus
+ * leaves the viewport scrolled, the loop carries on without a gap.
+ * Nothing about the layout changes on focus or hover — only the animation
+ * pauses — so a click never has its target move from under the pointer.
+ *
+ * The edge fade is a mask (its opaque stop is any solid colour);
+ * scroll-padding keeps a focused logo clear of it.
+ */
+.logo-cloud__viewport {
+  overflow: hidden;
+  scroll-padding-inline: var(--logo-cloud-fade);
+  -webkit-mask-image: linear-gradient(
+    to right,
+    transparent,
+    var(--color-text) var(--logo-cloud-fade),
+    var(--color-text) calc(100% - var(--logo-cloud-fade)),
+    transparent
+  );
+  mask-image: linear-gradient(
+    to right,
+    transparent,
+    var(--color-text) var(--logo-cloud-fade),
+    var(--color-text) calc(100% - var(--logo-cloud-fade)),
+    transparent
+  );
+}
+
+.logo-cloud__track {
+  display: flex;
+  width: max-content;
+  min-width: 300%;
+  animation: logo-cloud-marquee var(--logo-cloud-duration) linear infinite;
+}
+
+[dir="rtl"] .logo-cloud__track {
+  animation-name: logo-cloud-marquee-rtl;
+}
+
+.logo-cloud--marquee .logo-cloud__list {
+  display: flex;
+  flex: 1 0 auto;
+  align-items: center;
+  justify-content: space-around;
+  gap: var(--logo-cloud-gap);
+  padding-inline-end: var(--logo-cloud-gap);
+}
+
+.logo-cloud--marquee .logo-cloud__item {
+  flex: 0 0 auto;
+}
+
+/* Held still under the pointer, and while focus is inside. */
+.logo-cloud__viewport:hover > .logo-cloud__track,
+.logo-cloud__viewport:focus-within > .logo-cloud__track {
+  animation-play-state: paused;
+}
+
+@keyframes logo-cloud-marquee {
+  to {
+    transform: translateX(calc(-100% / 3));
+  }
+}
+
+@keyframes logo-cloud-marquee-rtl {
+  to {
+    transform: translateX(calc(100% / 3));
+  }
+}
+
+/* Reduced motion: no marquee at all — one static, wrapped, centred row. */
+@media (prefers-reduced-motion: reduce) {
+  .logo-cloud__viewport {
+    overflow: visible;
+    -webkit-mask-image: none;
+    mask-image: none;
+  }
+
+  .logo-cloud__track {
+    width: auto;
+    min-width: 0;
+    animation: none;
+  }
+
+  .logo-cloud--marquee .logo-cloud__list {
+    flex: 1 1 auto;
+    flex-wrap: wrap;
+    justify-content: center;
+    row-gap: var(--space-6);
+    padding-inline-end: 0;
+  }
+
+  .logo-cloud--marquee.logo-cloud--start .logo-cloud__list {
+    justify-content: flex-start;
+  }
+
+  .logo-cloud--marquee .logo-cloud__list--copy {
+    display: none;
+  }
+}

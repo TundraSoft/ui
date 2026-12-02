@@ -995,6 +995,53 @@ emphasises it, `tok-quiet` quietens it, and `--code-mark` / `--code-quiet` retun
 rows (`add`, `remove`, `context`, `meta`) — `diffLines(before, after)` computes them for short texts — as a unified or
 split table with number gutters, markers drawn by CSS and `+N −M` stats.
 
+### [Chat](./reference/components-chat.md)
+
+```ts
+Chat({
+  id: "support",
+  list: ChatList({
+    id: "support-log",
+    ariaLabel: "Conversation with Ana Lima",
+    entries: [
+      { day: "Today", datetime: "2026-12-01" },
+      {
+        author: "Ana Lima",
+        avatar: Avatar({ initials: "AL", size: "sm" }),
+        content: "What can I help with?",
+        time: "09:41",
+      },
+      { direction: "out", content: "Invoice INV-2041 shows as unpaid.", time: "09:43", status: "read" },
+      { note: "Ana assigned this conversation to Billing" },
+    ],
+  }),
+  typing: ChatTyping({ label: "Ana is typing…" }),
+  composer: ChatComposer({ id: "support-composer", action: "/support/42/messages", target: "#support-log" }),
+});
+// What the route answers a send with: the new message, alone.
+ChatMessage({ direction: "out", content: text, time: "09:44", datetime: sentAt, status: "sent", continued: true });
+```
+
+A message list and a composer for support chat or an assistant. `ChatList` is a `role="log"` region, announced politely,
+that scrolls inside the `Chat` frame (`--chat-height`, or `fill` to take its parent's). Its `entries` are messages —
+incoming or `direction: "out"`, with an author, an `Avatar`, a `<time datetime>`, an `attachments` slot and a delivery
+`status` (`sending`, `sent`, `delivered`, `read`, `failed` with a `retry` slot; an icon and its word, never colour
+alone) — day separators (`day`) and system notes (`note`); consecutive messages from one author are grouped. Text
+content keeps its line breaks, and long words and URLs wrap inside the bubble; sides, tails and the avatar's edge mirror
+under `dir="rtl"`. `ChatTyping` is three pulsing dots with the words for a screen reader, and the words alone, still,
+under reduced motion.
+
+`ChatComposer` is a form with a field that grows with its text. With `chat.js`, Enter sends and Shift+Enter breaks a
+line (never during an IME composition), an empty message is not sent, and the list starts at its newest message and
+stays pinned to it only while the reader is at the bottom — scrolled up, they are left where they are and a "New
+messages" button jumps down. The script never builds a message: new ones are fragments the server rendered, appended by
+rAPId or by the page's own code, and one `MutationObserver` on the list sees them arrive. `action` + `target` wire the
+form for rAPId (`data-action`, `data-target`, `data-swap="append"`): the field empties once the request is on its way, a
+second send waits for the first, and a failed one puts the text back under an error line. For a page that delivers the
+text itself (an assistant streaming its answer), `mode: "event"` never submits the form: the composer dispatches
+`chat:send` (`detail: { text, list }`) and clones its `echo` — the sender's message as the server rendered it, kept in a
+`<template>` — into the log with the text. Without script the composer is a form that posts.
+
 ---
 
 ## Cards & structure
@@ -1476,6 +1523,97 @@ The hero's `tone` paints it on the surface, inverse (ink) or an accent wash; `pa
 strip (facts, logos) inside it. A plan's name is the card's title (`--pricing-name-size`, default `--font-size-2xl`).
 The pricing toggle is a real radio group that `pricing.js` mirrors onto `data-billing`; without the script both prices
 show.
+
+### [Section](./reference/components-section.md)
+
+```ts
+Section({
+  id: "features",
+  eyebrow: "Why teams switch",
+  title: "Everything between the invoice and the money",
+  lead: "Three things every finance team does by hand, done for you.",
+  actions: Button({ label: "See every feature", variant: "outline", href: "/features" }),
+  content: FeatureGrid({ items }),
+});
+Section({
+  id: "start",
+  title: "Send your first invoice today",
+  actions: html`${Button({ label: "Start free", size: "lg" })}${
+    Button({ label: "See a demo", variant: "outline", size: "lg" })
+  }`,
+  ground: "inverse",
+  align: "center",
+  spacing: "lg",
+});
+Section({
+  title: "How reminders are timed",
+  titleId: "reminders",
+  level: 3,
+  width: "narrow",
+  ground: "sunken",
+  content,
+});
+```
+
+One band of a page: an optional header (eyebrow, title, lead, actions) over its content. `spacing` is the block padding
+(`sm`, `md`, `lg`; fluid between a phone and a desktop), `width` the container (`default`, a `narrow` reading measure,
+`wide`, or `bleed` — the content runs edge to edge and the header keeps the page column), `ground` what it paints
+(`default` none, `sunken`, an `accent` wash, or `inverse`) and `divider` a hairline along its top. The `id` is the
+anchor and names the title (`<id>-title`), which labels the `<section>`; `level` (1–4, default 2) picks the heading and
+its size, a scale that keeps each level above the next and a level-2 title above any card or plan title set inside it
+(`--section-title-size-1…4`). Inside an `inverse` section the text, surface, border, primary, accent and focus-ring
+tokens are re-mapped (and the `-inverse` ones turned back), so a `Button`, a `Card`, an `Input`, a link or a tooltip
+placed there needs no variant of its own; status colours are left alone. Anchors land under the sticky header through
+the page's own `scroll-padding-top` — `--section-scroll-margin` adds to it where the scroller is not the page.
+
+### [CompareTable](./reference/components-compare-table.md), [LogoCloud](./reference/components-logo-cloud.md)
+
+```ts
+CompareTable({
+  id: "plans",
+  caption: "What each plan includes",
+  plans: [
+    { name: "Free", price: "$0", action: Button({ label: "Start free", variant: "outline", href: "/signup" }) },
+    { name: "Team", price: "$24", period: "per seat / month", action: Button({ label: "Start trial" }), recommended: true },
+    { name: "Business", price: "$59", period: "per seat / month", action: Button({ label: "Talk to sales", variant: "outline" }) },
+  ],
+  groups: [{
+    title: "Links",
+    features: [
+      { label: "Short links", values: ["50 a month", "Unlimited", "Unlimited"] },
+      { label: "Custom domains", hint: "Your own domain in front of every link.", values: [false, "5", "Unlimited"] },
+      { label: "Single sign-on", href: "/features/sso", values: [false, false, true] },
+    ],
+  }],
+});
+LogoCloud({
+  id: "customers",
+  title: "Trusted by finance teams at",
+  logos: [{ alt: "Northwind", src: "/img/logos/northwind.svg", width: 168, height: 40, href: "/customers/northwind" }, …],
+  columns: "5",
+});
+LogoCloud({ ariaLabel: "Our customers", logos, marquee: true, tone: "muted" });
+```
+
+A compare table is a real `<table>`: plan columns (`scope="col"`) with a name, a price and a call to action, feature
+rows (`scope="row"`) under group headings (`scope="rowgroup"`, a `<tbody>` each), and cells that are a tick (`true`), a
+cross (`false`) — different shapes, each with its words for a screen reader — text or markup. A feature's `hint` is a
+`Tooltip` on a help button; the `recommended` plan gets a tinted column under a ribbon that says so. The plan header
+pins under the sticky page header (`--compare-table-sticky-top`). More than two plans cannot fit a phone, and `narrow`
+decides what happens below 768px (below 992px from five plans). The default, `"switch"`, shows one plan at a time behind
+a row of plan tabs — radios and sibling selectors, so it works with no script — because a table scrolled sideways shows
+a phone one and a bit plans, loses its pinned plan header (an overflow box captures `position: sticky`) and makes every
+row a scrub; the tabs stay pinned instead, so a tap flips the rows in view to another plan. `"scroll"` keeps every
+column and scrolls sideways with the feature column pinned, for a spec sheet whose plans must stay side by side. Sitting
+on a ground of its own (a card), give the pinned cells that ground: `--compare-table-ground`.
+
+A logo cloud draws every logo at one height (`--logo-cloud-height`), from an image (`src`, `alt`, and the artwork's own
+`width` / `height`, so its box is reserved; `loading="lazy" decoding="async"`) or an inline `svg`, optionally linked. It
+is a grid (`columns`: two on a phone, three from 576px, `columns` from 992px) or, with `marquee`, one endlessly
+scrolling row in CSS alone: the list between two `aria-hidden` copies whose links leave the tab order, edges faded, held
+still under the pointer and while focus is inside (the browser scrolls a focused logo into view), and a static wrapped
+row under reduced motion. `tone: "muted"` paints every logo one mid grey that reads on the light and the dark ground
+(`--logo-cloud-muted-filter`) until it is hovered or focused; use artwork with a transparent ground.
 
 ### [Testimonial](./reference/components-testimonial.md), [SiteFooter](./reference/components-site-footer.md)
 

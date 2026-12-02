@@ -115,3 +115,9 @@
 /* v3.3 additions (2026-12-02) */
 @import "../components/sortable/sortable.css" layer(components);
 @import "../components/inline-edit/inline-edit.css" layer(components);
+
+/* Section, CompareTable, LogoCloud, Chat */
+@import "../components/section/section.css" layer(components);
+@import "../components/compare-table/compare-table.css" layer(components);
+@import "../components/logo-cloud/logo-cloud.css" layer(components);
+@import "../components/chat/chat.css" layer(components);

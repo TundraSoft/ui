@@ -106,6 +106,10 @@ import { usage as fileInputUsage } from "./usage/file-input.ts";
 import { usage as choiceCardUsage } from "./usage/choice-card.ts";
 import { usage as sortableUsage } from "./usage/sortable.ts";
 import { usage as inlineEditUsage } from "./usage/inline-edit.ts";
+import { usage as sectionUsage } from "./usage/section.ts";
+import { usage as compareTableUsage } from "./usage/compare-table.ts";
+import { usage as logoCloudUsage } from "./usage/logo-cloud.ts";
+import { usage as chatUsage } from "./usage/chat.ts";
 
 export type UsageExample = {
   title: string;
@@ -159,6 +163,10 @@ const splitUsage: Record<string, UsageExample[]>[] = [
   choiceCardUsage,
   sortableUsage,
   inlineEditUsage,
+  sectionUsage,
+  compareTableUsage,
+  logoCloudUsage,
+  chatUsage,
 ];
 
 type Invoice = { id: string; client: string; total: string };

@@ -173,6 +173,11 @@ export const COMPONENTS: Record<string, ComponentInfo> = {
   },
   timeline: { label: "Timeline", icon: "listChecks", blurb: "Events in order, with status, tone and icons." },
   calendar: { label: "Calendar", icon: "calendar", blurb: "A month grid with events, for schedules and bookings." },
+  chat: {
+    label: "Chat",
+    icon: "send",
+    blurb: "A message list and composer for support chat or an assistant: bubbles, statuses, typing, new-message jump.",
+  },
   empty: {
     label: "Empty state",
     icon: "folder",
@@ -292,6 +297,21 @@ export const COMPONENTS: Record<string, ComponentInfo> = {
   tour: { label: "Tour", icon: "play", blurb: "A guided walk through the page, one spotlighted element at a time." },
   // Marketing & media
   hero: { label: "Hero", icon: "star", blurb: "The opening section of a landing page." },
+  section: {
+    label: "Section",
+    icon: "columns",
+    blurb: "One band of a page: a titled header over its content, with the spacing, container and ground.",
+  },
+  "compare-table": {
+    label: "Compare table",
+    icon: "table",
+    blurb: "Plans against features, with a recommended column and a plan switcher on phones.",
+  },
+  "logo-cloud": {
+    label: "Logo cloud",
+    icon: "shield",
+    blurb: "Trusted-by logos as a grid or a CSS marquee, muted until hovered.",
+  },
   "feature-grid": { label: "Feature grid", icon: "dashboard", blurb: "Features in a grid, with icons and links." },
   pricing: { label: "Pricing", icon: "coin", blurb: "Plans side by side, with a highlighted one." },
   testimonial: { label: "Testimonial", icon: "quote", blurb: "A quote with its author." },
@@ -344,6 +364,7 @@ export const COMPONENT_TREE: readonly {
       { label: "Tables", items: ["data-table", "pagination"] },
       { label: "Editing", items: ["sortable", "inline-edit"] },
       { label: "Display", items: ["badge", "avatar", "stat", "description-list", "timeline", "calendar"] },
+      { label: "Display", items: ["badge", "avatar", "stat", "description-list", "timeline", "calendar", "chat"] },
       { label: "Loading & empty", items: ["empty", "skeleton", "progress"] },
     ],
   },
@@ -401,7 +422,19 @@ export const COMPONENT_TREE: readonly {
     icon: "star",
     blurb: "Landing-page sections, media and scroll effects.",
     sections: [
-      { label: "Sections", items: ["hero", "feature-grid", "pricing", "testimonial", "site-footer"] },
+      {
+        label: "Sections",
+        items: [
+          "hero",
+          "section",
+          "feature-grid",
+          "pricing",
+          "compare-table",
+          "logo-cloud",
+          "testimonial",
+          "site-footer",
+        ],
+      },
       { label: "Media & motion", items: ["carousel", "lightbox", "reveal"] },
     ],
   },
