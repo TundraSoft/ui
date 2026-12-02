@@ -1,5 +1,6 @@
 import { type Html, html } from "@tundralibs/rapid/ui";
 import { type Attrs, classAttrs, mergeAttrs, renderAttrs } from "../../shared/attrs.ts";
+import { labelAttrs, resolveLabels } from "../../shared/labels.ts";
 import { Button, type ButtonSize, type ButtonVariant } from "../button/button.ts";
 import { Spinner } from "../progress/progress.ts";
 
@@ -8,19 +9,20 @@ export type LoadMoreTag = "div" | "li" | "tr";
 
 /** LoadMore's own words; `{n}` is how many items a load brought. */
 export type LoadMoreLabels = {
-  /** The link's text. */
+  /** The link's text. @default "Load more" */
   more: string;
-  /** The spinner's accessible name while a load is in flight. */
+  /** The spinner's accessible name while a load is in flight. @default "Loading more" */
   loading: string;
-  /** Announced when a load brings items. */
+  /** Announced when a load brings items (load-more.js). @default "{n} more loaded" */
   loaded: string;
-  /** Announced when a load brings nothing: the list has ended. */
+  /** Announced when a load brings nothing: the list has ended (load-more.js). @default "No more to load" */
   end: string;
-  /** Shown and announced when a load fails; the link stays to try again. */
+  /** Shown and announced when a load fails; the link stays to try again. @default "Could not load more. Try again." */
   failed: string;
 };
 
-const LABELS: LoadMoreLabels = {
+/** English defaults of {@link LoadMoreLabels}. */
+export const LOAD_MORE_LABELS: LoadMoreLabels = {
   more: "Load more",
   loading: "Loading more",
   loaded: "{n} more loaded",
@@ -60,7 +62,7 @@ export type LoadMoreProps = {
   variant?: ButtonVariant;
   /** The link's button size. @default "md" */
   size?: ButtonSize;
-  /** The words used, each optional. */
+  /** The words used, any subset replaced (see {@link LoadMoreLabels}). */
   labels?: Partial<LoadMoreLabels>;
   /** Extra attributes on the root (a `class` is merged). */
   attrs?: Attrs;
@@ -89,15 +91,14 @@ export type LoadMoreProps = {
  * one's id after a swap, which would put focus on the next LoadMore.
  */
 export function LoadMore(props: LoadMoreProps): Html {
-  const labels = { ...LABELS, ...props.labels };
+  const labels = resolveLabels(LOAD_MORE_LABELS, props.labels);
   const as = props.as ?? "div";
   const attrs = mergeAttrs(props.attrs, {
     id: props.id,
     "data-load-more": "",
     "data-load-more-auto": props.auto ? "" : undefined,
     "data-load-more-limit": props.auto ? String(Math.max(0, Math.floor(props.autoLimit ?? 3))) : undefined,
-    "data-label-loaded": labels.loaded,
-    "data-label-end": labels.end,
+    ...labelAttrs({ loaded: labels.loaded, end: labels.end }),
   });
   const link = Button({
     label: props.label ?? labels.more,

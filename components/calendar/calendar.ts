@@ -2,7 +2,7 @@ import { type Html, html } from "@tundralibs/rapid/ui";
 import { type Attrs, classAttrs, mergeAttrs, renderAttrs } from "../../shared/attrs.ts";
 import { cx } from "../../shared/classnames.ts";
 import { Icon } from "../../shared/icons.ts";
-import { resolveLabels } from "../../shared/labels.ts";
+import { MONTH_NAMES, resolveLabels } from "../../shared/labels.ts";
 
 export type CalendarTone = "neutral" | "accent" | "success" | "warning" | "danger" | "info";
 
@@ -50,20 +50,7 @@ export const CALENDAR_LABELS: CalendarLabels = {
   more: "+{n} more",
   prev: "Previous month",
   next: "Next month",
-  months: [
-    "January",
-    "February",
-    "March",
-    "April",
-    "May",
-    "June",
-    "July",
-    "August",
-    "September",
-    "October",
-    "November",
-    "December",
-  ],
+  months: MONTH_NAMES,
   weekdays: ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"],
   title: "{month} {year}",
   day: "{day} {month} {year}",

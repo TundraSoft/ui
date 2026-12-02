@@ -1,12 +1,38 @@
 import { type Html, html } from "@tundralibs/rapid/ui";
 import { type Attrs, classAttrs, mergeAttrs, renderAttrs } from "../../shared/attrs.ts";
 import { inline } from "../../shared/inline.ts";
+import { resolveLabels } from "../../shared/labels.ts";
 
 /** Status colour of a Progress bar or ring; without one the fill is the primary colour. */
 export type ProgressTone = "neutral" | "success" | "warning" | "danger" | "info" | "accent";
 
 /** Thickness of a bar or a Meter, diameter of a ring. */
 export type ProgressSize = "sm" | "md" | "lg";
+
+/**
+ * The text `Progress` and `ProgressRing` print of their own: the value,
+ * where `format` gives no words for it. (`Meter` prints its number bare.)
+ */
+export type ProgressLabels = {
+  /**
+   * The value as a percentage — beside the bar or in the ring's centre
+   * with `showValue`, and inside `<progress>` for a browser that does not
+   * draw it; `{n}` is the rounded number. @default "{n}%"
+   */
+  percent: string;
+};
+
+/** English defaults of {@link ProgressLabels}. */
+export const PROGRESS_LABELS: ProgressLabels = { percent: "{n}%" };
+
+/** The text `Spinner` carries of its own. */
+export type SpinnerLabels = {
+  /** The spinner's accessible name when `ariaLabel` gives none. @default "Loading" */
+  loading: string;
+};
+
+/** English defaults of {@link SpinnerLabels}. */
+export const SPINNER_LABELS: SpinnerLabels = { loading: "Loading" };
 
 export type ProgressProps = {
   /** How far along, from 0 to `max`. Leave it out for an indeterminate bar. */
@@ -40,6 +66,8 @@ export type ProgressProps = {
   striped?: boolean;
   /** Id of the `<progress>` element. */
   id?: string;
+  /** Built-in text — see {@link ProgressLabels}. */
+  labels?: Partial<ProgressLabels>;
   /**
    * Attributes for the root element: the `<progress>` itself, or the
    * wrapper once a `label` or `showValue` adds one. `class` merges.
@@ -50,6 +78,9 @@ export type ProgressProps = {
 /** `value` as a share of `max`, 0–100, to one decimal (the arc's length; the text rounds it). */
 const percent = (value: number, max: number) =>
   max > 0 ? Math.min(100, Math.max(0, Math.round((value / max) * 1000) / 10)) : 0;
+
+/** A share as the words `labels.percent` gives it: 62.4 → "62%". */
+const percentText = (pct: number, l: ProgressLabels) => l.percent.replace("{n}", String(Math.round(pct)));
 
 /** `[label] [value]` over a bar, or label · bar · value on one line. */
 function field(
@@ -76,13 +107,14 @@ function field(
  * updates `.progress-field__value` too, or swaps the component in again.
  */
 export function Progress(props: ProgressProps): Html {
+  const l = resolveLabels(PROGRESS_LABELS, props.labels);
   const max = props.max ?? 100;
   const busy = props.indeterminate || props.value === undefined;
   const value = busy ? undefined : props.value;
   const words = value !== undefined && props.format ? props.format(value, max) : undefined;
   // The value as text: beside the bar with `showValue`, and always inside
   // the element, where a browser that does not draw <progress> shows it.
-  const reading = value === undefined ? "" : words ?? `${Math.round(percent(value, max))}%`;
+  const reading = value === undefined ? "" : words ?? percentText(percent(value, max), l);
   const text = value !== undefined && props.showValue ? reading : undefined;
   const wrapped = Boolean(props.label) || text !== undefined;
   const own: Attrs = {
@@ -130,6 +162,8 @@ export type ProgressRingProps = {
   thickness?: number;
   /** Id of the element that carries `role="progressbar"`. */
   id?: string;
+  /** Built-in text — see {@link ProgressLabels}. */
+  labels?: Partial<ProgressLabels>;
   /** Attributes for the root element; `class` merges. */
   attrs?: Attrs;
 };
@@ -142,6 +176,7 @@ export type ProgressRingProps = {
  * arc's `stroke-dasharray` (`"<percent> 100"`) together, or swap it in again.
  */
 export function ProgressRing(props: ProgressRingProps): Html {
+  const l = resolveLabels(PROGRESS_LABELS, props.labels);
   const max = props.max ?? 100;
   const busy = props.indeterminate || props.value === undefined;
   const value = busy ? undefined : Math.min(max, Math.max(0, props.value!));
@@ -172,7 +207,7 @@ export function ProgressRing(props: ProgressRingProps): Html {
     focusable: "false",
   });
   const centre = value !== undefined && props.showValue
-    ? html`<span class="progress-ring__value" aria-hidden="true">${words ?? `${Math.round(pct)}%`}</span>`
+    ? html`<span class="progress-ring__value" aria-hidden="true">${words ?? percentText(pct, l)}</span>`
     : "";
   const dial = html`<svg${svgAttrs}><circle${trackAttrs} />${arc}</svg>${centre}`;
   // The label's words are the ring's accessible name too, so the visible copy stays out of the tree.
@@ -276,8 +311,15 @@ export function Meter(props: MeterProps): Html {
 }
 
 export type SpinnerProps = {
-  /** The spinner's accessible name (it has no visible text). @default "Loading" */
+  /** The spinner's accessible name (it has no visible text) — say what is loading. @default `labels.loading` */
+  ariaLabel?: string;
+  /**
+   * Older name of `ariaLabel` (it was never visible text): still honoured, and `ariaLabel` wins when both are set.
+   * @deprecated Use `ariaLabel`.
+   */
   label?: string;
+  /** Built-in text — see {@link SpinnerLabels}. */
+  labels?: Partial<SpinnerLabels>;
   /** Attributes for the element; `class` merges. */
   attrs?: Attrs;
 };
@@ -287,9 +329,10 @@ export type SpinnerProps = {
  * keeps turning, slowly, under reduced motion.
  */
 export function Spinner(props: SpinnerProps = {}): Html {
+  const l = resolveLabels(SPINNER_LABELS, props.labels);
   const attrs: Attrs = mergeAttrs(props.attrs, {
     role: "status",
-    "aria-label": props.label ?? "Loading",
+    "aria-label": props.ariaLabel ?? props.label ?? l.loading,
   });
   return inline(html`
     <span ${classAttrs("spinner", attrs)}></span>

@@ -21,10 +21,17 @@
  *   repainted in place, never replaced, so focus is never left on a node
  *   that is gone; after a pick it is on the trigger (a floating panel
  *   closes) or on the picked cell.
- * - Month names come from Intl in the page's language. The names the
- *   server rendered stay where there is no Intl, where no language is
- *   declared, or where the template set them
- *   (data-monthpicker-fixed-names).
+ * - Month names are labels: the template renders them in the cells
+ *   (short as text, full in the accessible name) and that is what later
+ *   pages of the grid and the trigger are written with — in the order
+ *   data-label-month gives ("{month} {year}"). Only while they are the
+ *   untouched English ones (no data-monthpicker-fixed-names) on a page
+ *   that declares another language are they taken from Intl in that
+ *   language instead. The rendered names stay where there is no Intl.
+ * - The rest of the wording is the root's data-label-placeholder,
+ *   data-label-start and data-label-end (a range's trigger), and the
+ *   field's data-msg-incomplete (a required range without its end); the
+ *   English here is for hand-written markup that left them out.
  * - The native field (the no-JS control) becomes a hidden input here —
  *   except a required picker's, which stays in the page (hidden by CSS)
  *   so the browser still checks it; the validator reports on the trigger
@@ -90,12 +97,27 @@
   /* ------------------------------------------------------------ names */
   // What the server rendered, kept from before the first repaint.
   const rendered = new WeakMap();
+  const fill = (text, values) =>
+    text.replace(/\{(\w+)\}/g, (all, key) => (Object.hasOwn(values, key) ? String(values[key]) : all));
+  /** How a month is written with its year: the template's order, else the English one. */
+  const orderOf = (root) => root.getAttribute("data-label-month") || "{month} {year}";
   function remember(root) {
     if (rendered.has(root) || unitOf(root) !== "month") return;
     const cells = parts(root).cells;
+    // A cell's name is the month in that order: what is left of it without the year is the month's name.
+    const shape = new RegExp(
+      `^${
+        orderOf(root).split(/(\{month\}|\{year\})/).map((part) =>
+          part === "{month}" ? "(.*?)" : part === "{year}" ? "\\d+" : part.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")
+        ).join("")
+      }$`,
+    );
     rendered.set(root, {
       short: cells.map((cell) => cell.textContent.trim()),
-      long: cells.map((cell) => (cell.getAttribute("aria-label") || cell.textContent).replace(/\s*\d+$/, "").trim()),
+      long: cells.map((cell) => {
+        const name = (cell.getAttribute("aria-label") || cell.textContent).trim();
+        return (shape.exec(name)?.[1] ?? name).trim();
+      }),
     });
   }
 
@@ -123,14 +145,16 @@
     const lang = root.hasAttribute("data-monthpicker-fixed-names")
       ? ""
       : root.closest("[lang]")?.getAttribute("lang") || "";
-    const intl = lang ? formatsFor(lang) : null;
+    // The untouched names are English: on an English page they are the names.
+    const intl = lang && !/^en(-|$)/i.test(lang) ? formatsFor(lang) : null;
     const own = rendered.get(root) ?? { short: [], long: [] };
     const date = (n) => {
       const at = new Date(Date.UTC(2000, n % 12, 15));
       at.setUTCFullYear(Math.floor(n / 12));
       return at;
     };
-    const plain = (list, n) => `${list[n % 12] ?? pad((n % 12) + 1)} ${Math.floor(n / 12)}`;
+    const order = orderOf(root);
+    const plain = (list, n) => fill(order, { month: list[n % 12] ?? pad((n % 12) + 1), year: Math.floor(n / 12) });
     return {
       text: (n) => (intl ? intl.text.format(date(n)) : own.short[n % 12] ?? pad((n % 12) + 1)),
       long: (n) => (intl ? intl.long.format(date(n)) : plain(own.long, n)),
@@ -153,13 +177,13 @@
     else {
       const names = namesFor(root);
       if (s.range) {
-        const from = s.start === null ? root.getAttribute("data-label-start") || "" : names.short(s.start);
-        const to = s.end === null ? root.getAttribute("data-label-end") || "" : names.short(s.end);
+        const from = s.start === null ? root.getAttribute("data-label-start") || "Start month" : names.short(s.start);
+        const to = s.end === null ? root.getAttribute("data-label-end") || "End month" : names.short(s.end);
         text = `${from} – ${to}`;
       } else if (s.start !== null) text = names.long(s.start);
     }
-    text = text || root.getAttribute("data-label-placeholder") || "";
-    if (text) s.p.label.textContent = text;
+    text = text || root.getAttribute("data-label-placeholder") || (s.unit === "year" ? "Pick a year" : "Pick a month");
+    s.p.label.textContent = text;
   }
 
   /**
@@ -262,9 +286,7 @@
     if (!start || !end || !start.hasAttribute("data-validate-proxy")) return;
     if (typeof start.setCustomValidity !== "function") return;
     const half = Boolean(start.value) && !end.value;
-    start.setCustomValidity(
-      half ? start.getAttribute("data-msg-incomplete") || root.getAttribute("data-label-end") || "…" : "",
-    );
+    start.setCustomValidity(half ? start.getAttribute("data-msg-incomplete") || "Pick an end month." : "");
   }
 
   function pick(root, n) {

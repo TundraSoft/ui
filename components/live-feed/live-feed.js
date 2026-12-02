@@ -44,7 +44,14 @@
 
   const listOf = (root) => root.querySelector("[data-live-feed-list]");
   const prepends = (root) => root.getAttribute("data-live-feed-insert") !== "append";
-  const label = (root, name, n) => (root.getAttribute("data-label-" + name) || "{n}").replace("{n}", String(n));
+  // The words the template rendered on the root; the English is only for
+  // hand-written markup that left them out.
+  const LABELS = {
+    show: ["data-label-show", "Show {n} new"],
+    pending: ["data-label-pending", "New items waiting: {n}"],
+  };
+  const label = (root, name, n) =>
+    (root.getAttribute(LABELS[name][0]) || LABELS[name][1]).replace("{n}", () => String(n));
 
   function maxOf(root) {
     const n = Number(root.getAttribute("data-live-feed-max"));

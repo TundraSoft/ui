@@ -1,6 +1,7 @@
 import { type Html, html } from "@tundralibs/rapid/ui";
 import { type Attrs, classAttrs, mergeAttrs, renderAttrs } from "../../shared/attrs.ts";
 import { Icon } from "../../shared/icons.ts";
+import { labelAttrs, resolveLabels } from "../../shared/labels.ts";
 
 export type ComboboxOption = {
   /** What is submitted when the option is picked. */
@@ -21,9 +22,14 @@ export type ComboboxOption = {
 export type ComboboxOpenOn = "focus" | "type";
 
 /**
- * The text around a multi field's tokens. `{label}` is a token's text,
- * `{count}` and `{list}` describe all of them. combobox.js reads the ones
- * that differ from these defaults off `data-label-*` on the root.
+ * Every piece of text a `Combobox` prints of its own: the list's notes
+ * and hint bar, the wording of a missing pick, and the text around a
+ * multi field's tokens. `{label}` is a token's text, `{count}` and
+ * `{list}` describe all of them, `{value}` is what was typed, `{n}` a
+ * count. What combobox.js writes later travels in the markup, and only
+ * where it differs from these defaults (the script knows them):
+ * `data-label-*` on the root for the tokens, on the count for the
+ * matches, on the create row for its text.
  */
 export type ComboboxLabels = {
   /** Accessible name of a token's remove button. @default "Remove {label}" */
@@ -38,18 +44,53 @@ export type ComboboxLabels = {
   duplicate: string;
   /** What the field is described by while it holds tokens. @default "{count} selected: {list}." */
   selected: string;
+  /** The create row's text (`creatable`); `{value}` is what was typed. @default 'Create "{value}"' */
+  create: string;
+  /** Shown in the list when nothing matches. @default "No matches." */
+  empty: string;
+  /** Shown when a search matches only options that are already picked (`multi`). @default "Already selected." */
+  alreadySelected: string;
+  /** The note under a capped list (`total`); `{shown}` and `{total}` are filled in. @default "Showing {shown} of {total}. Keep typing to narrow." */
+  more: string;
+  /** The hint bar: what the arrow keys do. @default "navigate" */
+  navigate: string;
+  /** The hint bar: what Enter does. @default "select" */
+  select: string;
+  /** The hint bar's count when one option matches. @default "{n} match" */
+  matchOne: string;
+  /** The hint bar's count otherwise. @default "{n} matches" */
+  matchOther: string;
+  /** Reported while a required field has no pick, unless `requiredMessage` words it. @default "Please select an item in the list." */
+  required: string;
+  /** The same for a required `multi` field with no token. @default "Please select at least one item." */
+  requiredMulti: string;
 };
 
-const COMBOBOX_LABELS: ComboboxLabels = {
+/** English defaults of {@link ComboboxLabels}. */
+export const COMBOBOX_LABELS: ComboboxLabels = {
   remove: "Remove {label}",
   added: "{label} added.",
   addedMany: "{count} added.",
   removed: "{label} removed.",
   duplicate: "{label} is already added.",
   selected: "{count} selected: {list}.",
+  create: 'Create "{value}"',
+  empty: "No matches.",
+  alreadySelected: "Already selected.",
+  more: "Showing {shown} of {total}. Keep typing to narrow.",
+  navigate: "navigate",
+  select: "select",
+  matchOne: "{n} match",
+  matchOther: "{n} matches",
+  required: "Please select an item in the list.",
+  requiredMulti: "Please select at least one item.",
 };
 
-const CREATE_LABEL = 'Create "{value}"';
+/** The part of {@link ComboboxLabels} a `ComboboxList` prints: what a route passes with the fragment it answers. */
+export type ComboboxListLabels = Pick<
+  ComboboxLabels,
+  "create" | "empty" | "more" | "navigate" | "select" | "matchOne" | "matchOther"
+>;
 
 export type ComboboxProps = {
   /** Required: the listbox is a swap target and needs a stable id. */
@@ -112,7 +153,10 @@ export type ComboboxProps = {
    * query as `ComboboxList({ create })` when the text names nothing yet.
    */
   creatable?: boolean;
-  /** The create row's text; `{value}` is what was typed. @default 'Create "{value}"' */
+  /**
+   * Older form of `labels.create`: still honoured, and wins over it when both are set.
+   * @deprecated Use `labels.create`.
+   */
   createLabel?: string;
   /**
    * A pick is required: one option (single) or at least one token
@@ -122,10 +166,7 @@ export type ComboboxProps = {
    * reports it like any rule. The server must check it too.
    */
   required?: boolean;
-  /**
-   * The message while nothing is picked.
-   * @default "Please select an item in the list." / "Please select at least one item."
-   */
+  /** This field's wording while nothing is picked. @default `labels.required` / `labels.requiredMulti` */
   requiredMessage?: string;
   /** Nothing can be typed, picked or removed, and nothing is submitted. */
   disabled?: boolean;
@@ -172,7 +213,10 @@ export type ComboboxProps = {
    * @default true
    */
   hideSelected?: boolean;
-  /** Shown when a search matches only options that are already picked. @default "Already selected." */
+  /**
+   * Older form of `labels.alreadySelected`: still honoured, and wins over it when both are set.
+   * @deprecated Use `labels.alreadySelected`.
+   */
   selectedText?: string;
   /**
    * How many options match in all, when `options` is one page of them
@@ -181,11 +225,14 @@ export type ComboboxProps = {
    */
   total?: number;
   /**
-   * The note under a capped list; `{shown}` and `{total}` are filled in.
-   * @default "Showing {shown} of {total}. Keep typing to narrow."
+   * Older form of `labels.more`: still honoured, and wins over it when both are set.
+   * @deprecated Use `labels.more`.
    */
   moreText?: string;
-  /** Shown when nothing matches. @default "No matches." */
+  /**
+   * Older form of `labels.empty`: still honoured, and wins over it when both are set.
+   * @deprecated Use `labels.empty`.
+   */
   emptyText?: string;
   /** Help text under the field. */
   hint?: string;
@@ -195,7 +242,7 @@ export type ComboboxProps = {
    * search. @default true
    */
   hints?: boolean;
-  /** The text around tokens (`multi`): the remove button's name and what is announced. */
+  /** Built-in text, any subset replaced (see {@link ComboboxLabels}). */
   labels?: Partial<ComboboxLabels>;
   /** Extra attributes for the root element; `class` merges. */
   attrs?: Attrs;
@@ -209,15 +256,22 @@ const fill = (text: string, vars: Record<string, string | number>): string =>
 const fold = (text: string): string => text.normalize("NFC").trim().toLowerCase();
 const same = (a: string, b: string): boolean => fold(a) === fold(b);
 
-/** The labels that differ from what combobox.js already knows, as `data-label-*`. */
-function labelAttrs(labels: Partial<Record<string, string>> | undefined): Attrs {
-  const out: Attrs = {};
-  for (const [key, text] of Object.entries(labels ?? {})) {
-    if (text === undefined || text === (COMBOBOX_LABELS as Record<string, string>)[key]) continue;
-    out[`data-label-${key.replace(/[A-Z]/g, (c) => `-${c.toLowerCase()}`)}`] = text;
-  }
-  return out;
-}
+/** A label, when it is not the one combobox.js already knows: only those travel in the markup. */
+const changed = (text: string, key: keyof ComboboxLabels): string | undefined =>
+  text === COMBOBOX_LABELS[key] ? undefined : text;
+
+/** The token wording combobox.js writes with, as `data-label-*` for the root (the ones that differ). */
+const tokenLabelAttrs = (
+  l: Pick<ComboboxLabels, "remove" | "added" | "addedMany" | "removed" | "duplicate" | "selected">,
+): Attrs =>
+  labelAttrs({
+    remove: changed(l.remove, "remove"),
+    added: changed(l.added, "added"),
+    addedMany: changed(l.addedMany, "addedMany"),
+    removed: changed(l.removed, "removed"),
+    duplicate: changed(l.duplicate, "duplicate"),
+    selected: changed(l.selected, "selected"),
+  });
 
 /**
  * Wraps the matched substring in <mark>-equivalent markup. The query is
@@ -241,15 +295,15 @@ const toSet = (selected?: string | string[]) =>
  * and a click take it) whose value is the text itself. combobox.js clones
  * it from the root's <template> when it filters on the page.
  */
-function createOption(id: string, text: string, label: string | undefined): Html {
+function createOption(id: string, text: string, label: string): Html {
   return html`
     <div class="combobox__option combobox__option--create" role="option" id="${id}-opt-create" aria-selected="false"
       data-combobox-create data-value="${text}"
       ${renderAttrs({
-        "data-label-create": label === CREATE_LABEL ? undefined : label,
+        "data-label-create": changed(label, "create"),
       })}><span class="combobox__option-lead" aria-hidden="true">${Icon("plus", {
         size: 15,
-      })}</span><span class="combobox__option-label">${fill(label ?? CREATE_LABEL, { value: text })}</span></div>
+      })}</span><span class="combobox__option-label">${fill(label, { value: text })}</span></div>
   `;
 }
 
@@ -266,6 +320,13 @@ export type ComboboxListProps =
      * server-searched list the page cannot. Empty or absent: no row.
      */
     create?: string;
+    /**
+     * The list's own text, any subset replaced (see
+     * {@link ComboboxListLabels}): pass what the `Combobox` (or `Select`,
+     * or `TagInput`) around it was given, so a swapped-in list reads the
+     * same.
+     */
+    labels?: Partial<ComboboxListLabels>;
   };
 
 const count = (n: number) => n.toLocaleString("en");
@@ -275,6 +336,11 @@ const count = (n: number) => n.toLocaleString("en");
  * (§3: every swap target needs a self-contained partial).
  */
 export function ComboboxList(props: ComboboxListProps): Html {
+  const l = resolveLabels(COMBOBOX_LABELS, props.labels, {
+    empty: props.emptyText,
+    more: props.moreText,
+    create: props.createLabel,
+  });
   const selected = toSet(props.selected);
   let lastGroup: string | undefined;
   const rows = props.options.flatMap((opt, i) => {
@@ -306,29 +372,76 @@ export function ComboboxList(props: ComboboxListProps): Html {
 
   const shown = props.options.length;
   const total = props.total !== undefined && props.total > shown ? props.total : undefined;
-  const more = total === undefined ? "" : html`<div class="combobox__more" role="presentation">${
-    (props.moreText ??
-      "Showing {shown} of {total}. Keep typing to narrow.").replace("{shown}", count(shown)).replace(
-        "{total}",
-        count(total),
-      )
-  }</div>`;
+  const more = total === undefined
+    ? ""
+    : html`<div class="combobox__more" role="presentation">${
+      l.more.replace("{shown}", count(shown)).replace("{total}", count(total))
+    }</div>`;
   const matches = total ?? shown;
   // The create row stands in for "No matches.": there is something to do.
-  const create = props.create?.trim() ? createOption(props.id, props.create.trim(), props.createLabel) : "";
+  const create = props.create?.trim() ? createOption(props.id, props.create.trim(), l.create) : "";
 
   return html`
     ${rows.length
       ? rows
       : create
       ? ""
-      : html`<div class="combobox__empty" role="option" aria-disabled="true">${
-        props.emptyText ?? "No matches."
-      }</div>`}${create}${more}<div
-      class="combobox__hints"><span>&uarr;&darr; navigate</span><span>&crarr; select</span><span class="combobox__count"${renderAttrs(
-        { "data-combobox-total": total === undefined ? undefined : String(total) },
-      )}>${matches === 1 ? "1 match" : `${count(matches)} matches`}</span></div>
+      : html`<div class="combobox__empty" role="option" aria-disabled="true">${l.empty}</div>`}${create}${more}<div
+      class="combobox__hints"><span>&uarr;&darr; ${l.navigate}</span><span>&crarr; ${l
+        .select}</span><span class="combobox__count"${renderAttrs(
+          {
+            "data-combobox-total": total === undefined ? undefined : String(total),
+            // What combobox.js rewrites the count with as the list is filtered.
+            ...labelAttrs({
+              matchOne: changed(l.matchOne, "matchOne"),
+              matchOther: changed(l.matchOther, "matchOther"),
+            }),
+          },
+        )}>${fill(matches === 1 ? l.matchOne : l.matchOther, { n: count(matches) })}</span></div>
   `;
+}
+
+/**
+ * A multi field's tokens, each with its remove button and the hidden input
+ * that posts it — and, last, one empty token: the one combobox.js clones
+ * when a token is added on the page (`<template data-combobox-token>`), so
+ * a token is drawn in one place. Its remove button is named by the
+ * unfilled pattern.
+ */
+function drawTokens(o: {
+  multi: boolean;
+  values: string[];
+  known: ComboboxOption[];
+  name: string;
+  /** The name created values are repeated under (a creatable Combobox). */
+  newName?: string;
+  disabled?: string;
+  /** `labels.remove`. */
+  remove: string;
+}): { tokens: Html[]; labels: string[]; blank: Html | undefined } {
+  const labels: string[] = [];
+  const { newName, disabled } = o;
+  const tokens = o.multi
+    ? [...o.values, undefined].map((value) => {
+      const v = value ?? "";
+      const opt = value === undefined ? undefined : o.known.find((x) => x.value === v);
+      const label = value === undefined ? "" : opt?.label ?? v;
+      if (value !== undefined) labels.push(label);
+      return html`
+        <span
+          class="combobox__token">${label}<button type="button" class="combobox__token-remove" aria-label="${fill(
+            o.remove,
+            { label: value === undefined ? "{label}" : label },
+          )}" data-combobox-remove="${v}"${renderAttrs({ disabled })}>${Icon("x", {
+            size: 11,
+          })}</button><input type="hidden" name="${o
+            .name}" value="${v}"${renderAttrs({ disabled })}>${newName && !opt
+            ? html`<input type="hidden" name="${newName}" value="${v}" data-combobox-new${renderAttrs({ disabled })}>`
+            : ""}</span>
+      `;
+    })
+    : [];
+  return { blank: tokens.pop(), tokens, labels };
 }
 
 /** The token summary the input is described by, and the polite live region changes are announced in. */
@@ -362,7 +475,12 @@ export function Combobox(props: ComboboxProps): Html {
   const listId = `${props.id}-list`;
   const selected = toSet(props.selected);
   const known = [...props.options, ...(props.selectedOptions ?? [])];
-  const labels = { ...COMBOBOX_LABELS, ...props.labels };
+  const labels = resolveLabels(COMBOBOX_LABELS, props.labels, {
+    create: props.createLabel,
+    empty: props.emptyText,
+    alreadySelected: props.selectedText,
+    more: props.moreText,
+  });
   const creatable = Boolean(props.creatable);
   const newName = creatable ? `${props.name}-new` : undefined;
   const disabled = props.disabled ? "" : undefined;
@@ -377,26 +495,15 @@ export function Combobox(props: ComboboxProps): Html {
   const labelledBy = props.labelledBy ?? labelId;
   const ariaLabel = labelledBy ? undefined : props.ariaLabel;
 
-  const tokenLabels: string[] = [];
-  const tokens = props.multi
-    ? [...selected].map((v) => {
-      const opt = known.find((o) => o.value === v);
-      const label = opt?.label ?? v;
-      tokenLabels.push(label);
-      return html`
-        <span
-          class="combobox__token">${label}<button type="button" class="combobox__token-remove" aria-label="${fill(
-            labels.remove,
-            { label },
-          )}" data-combobox-remove="${v}"${renderAttrs({ disabled })}>${Icon("x", {
-            size: 11,
-          })}</button><input type="hidden" name="${props
-            .name}" value="${v}"${renderAttrs({ disabled })}>${newName && !opt
-            ? html`<input type="hidden" name="${newName}" value="${v}" data-combobox-new${renderAttrs({ disabled })}>`
-            : ""}</span>
-      `;
-    })
-    : [];
+  const { tokens, labels: tokenLabels, blank: blankToken } = drawTokens({
+    multi: Boolean(props.multi),
+    values: [...selected],
+    known,
+    name: props.name,
+    newName,
+    disabled,
+    remove: labels.remove,
+  });
 
   // The *value* travels in a hidden input; the visible text input is
   // unnamed so the form never submits a display label by mistake. A
@@ -421,7 +528,7 @@ export function Combobox(props: ComboboxProps): Html {
     "data-combobox-name": props.multi ? props.name : undefined,
     "data-combobox-hide-selected": props.multi && props.hideSelected !== false ? "" : undefined,
     "data-combobox-creatable": creatable ? "" : undefined,
-    ...labelAttrs(props.labels),
+    ...tokenLabelAttrs(labels),
   });
 
   return html`
@@ -459,8 +566,7 @@ export function Combobox(props: ComboboxProps): Html {
           "data-combobox-target": props.action ? `#${listId}` : undefined,
           "aria-required": props.required ? "true" : undefined,
           "data-combobox-required": props.required
-            ? props.requiredMessage ??
-              (props.multi ? "Please select at least one item." : "Please select an item in the list.")
+            ? props.requiredMessage ?? (props.multi ? labels.requiredMulti : labels.required)
             : undefined,
         })}>${(props.caret ?? !typeOnly)
         ? html`<span class="combobox__caret">${Icon("chevronDown", { size: 15 })}</span>`
@@ -468,17 +574,20 @@ export function Combobox(props: ComboboxProps): Html {
           "aria-label": ariaLabel,
           "aria-labelledby": labelledBy,
           "aria-multiselectable": props.multi ? "true" : undefined,
-          "data-combobox-empty": props.emptyText,
-          "data-combobox-selected-text": props.multi ? props.selectedText : undefined,
+          // The notes combobox.js writes when it filters the list itself.
+          "data-combobox-empty": props.emptyText ?? changed(labels.empty, "empty"),
+          "data-combobox-selected-text": props.multi
+            ? props.selectedText ?? changed(labels.alreadySelected, "alreadySelected")
+            : undefined,
         })}${props.open ? "" : html`
         hidden
-      `}>${ComboboxList({ ...props, create: offer ? query : undefined })}</div></div>${props.multi
+      `}>${ComboboxList({ ...props, labels, create: offer ? query : undefined })}</div></div>${props.multi
         ? tokenStatus(
           props.id,
           tokenLabels.length ? fill(labels.selected, { count: tokenLabels.length, list: tokenLabels.join(", ") }) : "",
         )
-        : ""}${creatable
-        ? html`<template data-combobox-create-template>${createOption(props.id, "", props.createLabel)}</template>`
+        : ""}${props.multi ? html`<template data-combobox-token>${blankToken}</template>` : ""}${creatable
+        ? html`<template data-combobox-create-template>${createOption(props.id, "", labels.create)}</template>`
         : ""}${fieldNotes(props.id, props.error, props.hint)}</div>
   `;
 }
@@ -503,6 +612,18 @@ export type TagInputLabels = {
   selected: string;
   /** The row of a suggestion list that adds the text as typed. @default 'Add "{value}"' */
   create: string;
+  /** A suggestion list (`action`) that holds nothing. @default "No matches." */
+  empty: string;
+  /** A search that finds only suggestions that are tokens already. @default "Already selected." */
+  alreadySelected: string;
+  /** The suggestion list's hint bar: what the arrow keys do. @default "navigate" */
+  navigate: string;
+  /** The hint bar: what Enter does. @default "select" */
+  select: string;
+  /** The hint bar's count when one suggestion matches. @default "{n} match" */
+  matchOne: string;
+  /** The hint bar's count otherwise. @default "{n} matches" */
+  matchOther: string;
   /** `required` with no token. @default "Add at least one tag." */
   required: string;
   /** A token `pattern` does not match. @default "“{value}” is not a valid tag." */
@@ -513,10 +634,21 @@ export type TagInputLabels = {
   max: string;
 };
 
-const TAG_INPUT_LABELS: TagInputLabels = {
-  ...COMBOBOX_LABELS,
+/** English defaults of {@link TagInputLabels}: the Combobox's, with a tag field's own wording. */
+export const TAG_INPUT_LABELS: TagInputLabels = {
+  remove: COMBOBOX_LABELS.remove,
+  added: COMBOBOX_LABELS.added,
+  addedMany: COMBOBOX_LABELS.addedMany,
+  removed: COMBOBOX_LABELS.removed,
+  duplicate: COMBOBOX_LABELS.duplicate,
   selected: "{count} added: {list}.",
   create: 'Add "{value}"',
+  empty: COMBOBOX_LABELS.empty,
+  alreadySelected: COMBOBOX_LABELS.alreadySelected,
+  navigate: COMBOBOX_LABELS.navigate,
+  select: COMBOBOX_LABELS.select,
+  matchOne: COMBOBOX_LABELS.matchOne,
+  matchOther: COMBOBOX_LABELS.matchOther,
   required: "Add at least one tag.",
   pattern: "“{value}” is not a valid tag.",
   maxLength: "A tag can be at most {max} characters long.",
@@ -596,7 +728,7 @@ export type TagInputProps = {
    * always does when the form is submitted). @default true
    */
   addOnBlur?: boolean;
-  /** Any of the built-in text, replaced. */
+  /** Built-in text, any subset replaced (see {@link TagInputLabels}). */
   labels?: Partial<TagInputLabels>;
   /** Extra attributes for the root element; `class` merges. */
   attrs?: Attrs;
@@ -613,7 +745,7 @@ export type TagInputProps = {
  * `combobox:change` (`detail.values`) whenever the set changes.
  */
 export function TagInput(props: TagInputProps): Html {
-  const labels = { ...TAG_INPUT_LABELS, ...props.labels };
+  const labels = resolveLabels(TAG_INPUT_LABELS, props.labels);
   const given = (props.separators ?? []).filter((s) => s !== "");
   const separators = given.length ? given : [","];
   const joiner = separators[0].trim() === "" ? separators[0] : `${separators[0]} `;
@@ -642,14 +774,7 @@ export function TagInput(props: TagInputProps): Html {
     "data-tag-max-length": limit(props.maxLength),
     "data-tag-pattern": props.pattern,
     "data-tag-blur": props.addOnBlur === false ? "false" : undefined,
-    ...labelAttrs({
-      remove: labels.remove,
-      added: labels.added,
-      addedMany: labels.addedMany,
-      removed: labels.removed,
-      duplicate: labels.duplicate,
-      selected: labels.selected,
-    }),
+    ...tokenLabelAttrs(labels),
   });
 
   const list = hasList
@@ -657,15 +782,27 @@ export function TagInput(props: TagInputProps): Html {
       <div class="combobox__list" id="${listId}" role="listbox" aria-multiselectable="true" ${renderAttrs({
         "aria-label": ariaLabel,
         "aria-labelledby": labelledBy,
+        // The notes combobox.js writes when it filters the list itself.
+        "data-combobox-empty": changed(labels.empty, "empty"),
+        "data-combobox-selected-text": changed(labels.alreadySelected, "alreadySelected"),
       })}
         hidden>${ComboboxList({
           id: props.id,
           options: (props.suggestions ?? []).map((tag) => ({ value: tag, label: tag })),
           selected: tags,
-          createLabel: labels.create,
+          labels,
         })}</div>
     `
     : "";
+  // No token is drawn here (the script makes them from the text box): only the empty one it clones.
+  const { blank: blankToken } = drawTokens({
+    multi: true,
+    values: [],
+    known: [],
+    name: props.name,
+    disabled,
+    remove: labels.remove,
+  });
 
   return html`
     <div${classAttrs(
@@ -709,7 +846,10 @@ export function TagInput(props: TagInputProps): Html {
           "data-msg-pattern": props.pattern ? labels.pattern : undefined,
           "data-msg-max-length": limit(props.maxLength) ? labels.maxLength : undefined,
           "data-msg-max": limit(props.max) ? labels.max : undefined,
-        })}></div>${list}</div>${tokenStatus(props.id, "")}${hasList
+        })}></div>${list}</div>${tokenStatus(
+          props.id,
+          "",
+        )}<template data-combobox-token>${blankToken}</template>${hasList
         ? html`<template data-combobox-create-template>${createOption(props.id, "", labels.create)}</template>`
         : ""}${fieldNotes(props.id, props.error, props.hint, hintId)}</div>
   `;

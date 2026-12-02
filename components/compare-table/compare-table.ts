@@ -2,6 +2,7 @@ import { type Html, html } from "@tundralibs/rapid/ui";
 import { type Attrs, classAttrs, mergeAttrs, renderAttrs } from "../../shared/attrs.ts";
 import { cx } from "../../shared/classnames.ts";
 import { Icon } from "../../shared/icons.ts";
+import { resolveLabels } from "../../shared/labels.ts";
 import { Tooltip } from "../tooltip/tooltip.ts";
 
 /**
@@ -55,21 +56,22 @@ export type CompareGroup = {
 
 /** The component's built-in text. */
 export type CompareTableLabels = {
-  /** The first column's header. */
+  /** The first column's header. @default "Features" */
   features: string;
-  /** What a screen reader hears for a tick. */
+  /** What a screen reader hears for a tick. @default "Included" */
   included: string;
-  /** What a screen reader hears for a cross. */
+  /** What a screen reader hears for a cross. @default "Not included" */
   excluded: string;
-  /** The ribbon on a recommended plan. */
+  /** The ribbon on a recommended plan. @default "Recommended" */
   recommended: string;
-  /** The name of a plan's tab in the phone switcher; `{plan}` is the plan's name. */
+  /** The name of a plan's tab in the phone switcher; `{plan}` is the plan's name. @default "Show the {plan} plan" */
   show: string;
-  /** The name of a feature's help button; `{feature}` is the feature's label. */
+  /** The name of a feature's help button; `{feature}` is the feature's label. @default "About {feature}" */
   hint: string;
 };
 
-const LABELS: CompareTableLabels = {
+/** English defaults of {@link CompareTableLabels}. */
+export const COMPARE_TABLE_LABELS: CompareTableLabels = {
   features: "Features",
   included: "Included",
   excluded: "Not included",
@@ -106,6 +108,7 @@ export type CompareTableProps = {
    * `--scroll-padding-top` by default. @default true
    */
   stickyHeader?: boolean;
+  /** Built-in text, any subset replaced (see {@link CompareTableLabels}). */
   labels?: Partial<CompareTableLabels>;
   attrs?: Attrs;
 };
@@ -139,7 +142,7 @@ function mark(value: CompareValue | undefined, labels: CompareTableLabels): Html
  * (`narrow: "scroll"`). There is no script either way.
  */
 export function CompareTable(props: CompareTableProps): Html {
-  const labels = { ...LABELS, ...props.labels };
+  const labels = resolveLabels(COMPARE_TABLE_LABELS, props.labels);
   const plans = props.plans;
   const narrow = props.narrow ?? "switch";
   // Two plans fit as they are. The switcher's sibling selectors cover six

@@ -1,11 +1,23 @@
 import { type Html, html } from "@tundralibs/rapid/ui";
 import { type Attrs, classAttrs, mergeAttrs } from "../../shared/attrs.ts";
+import { resolveLabels } from "../../shared/labels.ts";
+
+/** The text a `LoadingBar` carries of its own. */
+export type LoadingBarLabels = {
+  /** What a screen reader calls the bar while it shows, when `ariaLabel` gives no name. @default "Loading" */
+  name: string;
+};
+
+/** English defaults of {@link LoadingBarLabels}. */
+export const LOADING_BAR_LABELS: LoadingBarLabels = { name: "Loading" };
 
 export type LoadingBarProps = {
   /** @default "loading-bar" */
   id?: string;
-  /** What a screen reader calls the bar while it shows. @default "Loading" */
+  /** What a screen reader calls the bar while it shows. @default `labels.name` ("Loading") */
   ariaLabel?: string;
+  /** Built-in text (see {@link LoadingBarLabels}): the place to translate the default name once. */
+  labels?: Partial<LoadingBarLabels>;
   /**
    * How long a request must be in flight before the bar shows, in ms — a
    * quick swap shows nothing. @default 120
@@ -33,10 +45,11 @@ export type LoadingBarProps = {
  * hidden.
  */
 export function LoadingBar(props: LoadingBarProps = {}): Html {
+  const labels = resolveLabels(LOADING_BAR_LABELS, props.labels, { name: props.ariaLabel });
   const attrs = mergeAttrs(props.attrs, {
     id: props.id ?? "loading-bar",
     role: "progressbar",
-    "aria-label": props.ariaLabel ?? "Loading",
+    "aria-label": labels.name,
     "data-loading-bar": "",
     "data-loading-bar-delay": String(props.delay ?? 120),
     hidden: "",

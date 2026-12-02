@@ -2,6 +2,7 @@ import { type Html, html } from "@tundralibs/rapid/ui";
 import { type Attrs, classAttrs, mergeAttrs, renderAttrs } from "../../shared/attrs.ts";
 import { cx } from "../../shared/classnames.ts";
 import { Icon, type IconName } from "../../shared/icons.ts";
+import { resolveLabels } from "../../shared/labels.ts";
 import { Button } from "../button/button.ts";
 import { CsrfField } from "../form/form.ts";
 
@@ -23,35 +24,36 @@ export type ChatComposerMode = "form" | "event";
 
 /** The component's built-in text. */
 export type ChatLabels = {
-  /** The author of an outgoing message, for a screen reader. */
+  /** The author of an outgoing message, for a screen reader. @default "You" */
   you: string;
-  /** The `sending` status, as shown beside the time: on its way, not yet accepted. */
+  /** The `sending` status, as shown beside the time: on its way, not yet accepted. @default "Sending…" */
   sending: string;
-  /** The `sent` status: accepted by the server. */
+  /** The `sent` status: accepted by the server. @default "Sent" */
   sent: string;
-  /** The `delivered` status: it reached the other side. */
+  /** The `delivered` status: it reached the other side. @default "Delivered" */
   delivered: string;
-  /** The `read` status: the other side has seen it. */
+  /** The `read` status: the other side has seen it. @default "Read" */
   read: string;
-  /** The `failed` status: it did not go; a `retry` slot sits under it. */
+  /** The `failed` status: it did not go; a `retry` slot sits under it. @default "Not sent" */
   failed: string;
-  /** `ChatTyping`: read by a screen reader, and shown in place of the dots under reduced motion. */
+  /** `ChatTyping`: read by a screen reader, and shown in place of the dots under reduced motion. @default "Typing…" */
   typing: string;
-  /** The button that appears when messages arrive while the reader is scrolled up. */
+  /** The button that appears when messages arrive while the reader is scrolled up. @default "New messages" */
   newMessages: string;
-  /** The composer field's label (visually hidden). */
+  /** The composer field's label (visually hidden). @default "Message" */
   message: string;
-  /** The composer field's placeholder. */
+  /** The composer field's placeholder. @default "Write a message…" */
   placeholder: string;
-  /** The send button. */
+  /** The send button. @default "Send" */
   send: string;
-  /** The line under the field, shown only when the script runs. */
+  /** The line under the field, shown only when the script runs. @default "Enter to send, Shift+Enter for a new line" */
   keys: string;
-  /** Shown when a send fails. */
+  /** Shown when a send fails. @default "Your message was not sent. Try again." */
   error: string;
 };
 
-const LABELS: ChatLabels = {
+/** English defaults of {@link ChatLabels}. */
+export const CHAT_LABELS: ChatLabels = {
   you: "You",
   sending: "Sending…",
   sent: "Sent",
@@ -106,6 +108,7 @@ export type ChatMessageProps = {
    * later.
    */
   continued?: boolean;
+  /** Built-in text (the author of an outgoing message, the status words), any subset replaced; see {@link ChatLabels}. */
   labels?: Partial<ChatLabels>;
   attrs?: Attrs;
 };
@@ -116,7 +119,7 @@ export type ChatMessageProps = {
  * for rAPId to append to the `ChatList` (`data-swap="append"`).
  */
 export function ChatMessage(props: ChatMessageProps): Html {
-  const labels = { ...LABELS, ...props.labels };
+  const labels = resolveLabels(CHAT_LABELS, props.labels);
   const out = props.direction === "out";
   const failed = props.status === "failed";
   const cls = cx(
@@ -209,6 +212,7 @@ export type ChatListProps = {
   entries?: ChatEntry[];
   /** Rendered after `entries`: hand-built `ChatMessage`s, a `ChatTyping`. */
   content?: Html;
+  /** Built-in text for the list and every message in it, any subset replaced; see {@link ChatLabels}. */
   labels?: Partial<ChatLabels>;
   attrs?: Attrs;
 };
@@ -222,7 +226,7 @@ export type ChatListProps = {
  * appended by rAPId or by the page's own code.
  */
 export function ChatList(props: ChatListProps): Html {
-  const labels = { ...LABELS, ...props.labels };
+  const labels = resolveLabels(CHAT_LABELS, props.labels);
   let previous: ChatMessageProps | undefined;
   const entries = (props.entries ?? []).map((entry) => {
     if ("day" in entry) {
@@ -262,6 +266,7 @@ export type ChatTypingProps = {
   label?: string;
   /** An `Avatar(...)` beside the dots. */
   avatar?: Html;
+  /** Built-in text (`typing`); see {@link ChatLabels}. */
   labels?: Partial<ChatLabels>;
   attrs?: Attrs;
 };
@@ -273,7 +278,7 @@ export type ChatTypingProps = {
  * region) or last in the `ChatList`.
  */
 export function ChatTyping(props: ChatTypingProps = {}): Html {
-  const labels = { ...LABELS, ...props.labels };
+  const labels = resolveLabels(CHAT_LABELS, props.labels);
   return html`
     <div${classAttrs(
       "chat__typing",
@@ -328,6 +333,7 @@ export type ChatComposerProps = {
   csrfToken?: string;
   /** The hidden field's name. @default "_csrf" */
   csrfField?: string;
+  /** Built-in text (the field's label and placeholder, Send, the keys line, the error), any subset replaced; see {@link ChatLabels}. */
   labels?: Partial<ChatLabels>;
   attrs?: Attrs;
 };
@@ -345,7 +351,7 @@ export type ChatComposerProps = {
  * (`detail: { text, list }`); cancel it to deliver the text yourself.
  */
 export function ChatComposer(props: ChatComposerProps): Html {
-  const labels = { ...LABELS, ...props.labels };
+  const labels = resolveLabels(CHAT_LABELS, props.labels);
   const inputId = `${props.id}-input`;
   const event = props.mode === "event";
   const swap = !event && props.action !== undefined && props.target !== undefined;

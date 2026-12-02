@@ -2,69 +2,66 @@ import { type Html, html } from "@tundralibs/rapid/ui";
 import { type Attrs, classAttrs, mergeAttrs, renderAttrs } from "../../shared/attrs.ts";
 import { cx } from "../../shared/classnames.ts";
 import { Icon } from "../../shared/icons.ts";
-
-const MONTHS = [
-  "January",
-  "February",
-  "March",
-  "April",
-  "May",
-  "June",
-  "July",
-  "August",
-  "September",
-  "October",
-  "November",
-  "December",
-];
-const SHORT = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
+import { labelAttrs, resolveLabels } from "../../shared/labels.ts";
+import { DATE_PICKER_LABELS } from "../datepicker/datepicker.ts";
 
 /** Every piece of text a `MonthPicker` renders. */
 export type MonthPickerLabels = {
-  /** The trigger's text while nothing is picked. */
+  /** The trigger's text while nothing is picked. @default "Pick a month" */
   placeholder: string;
-  /** A range: the trigger's text for a start that is not picked yet, and the name of the first no-script field. */
+  /** A range: the trigger's text for a start that is not picked yet, and the name of the first no-script field. @default "Start month" */
   start: string;
-  /** A range: the same for the end. */
+  /** A range: the same for the end. @default "End month" */
   end: string;
-  /** Accessible name of the field a page without the script shows (when `ariaLabel` is not set). */
+  /** Accessible name of the field a page without the script shows (when `ariaLabel` is not set). @default "Month" */
   field: string;
-  /** Accessible name of the panel. */
+  /** Accessible name of the panel. @default "Months" */
   panel: string;
-  /** The previous-year button. */
+  /** The previous-year button. @default "Previous year" */
   previous: string;
-  /** The next-year button. */
+  /** The next-year button. @default "Next year" */
   next: string;
-  /** The hint inside the no-script field — a text box where the browser has no month input. */
+  /** The hint inside the no-script field — a text box where the browser has no month input. @default "YYYY-MM" */
   format: string;
   /**
-   * Twelve month names, January first: the cells' accessible names and
-   * the trigger's text. Set them (or `monthsShort`) and the script keeps
-   * them; left alone, it takes the names from `Intl` in the page's
-   * language and these English ones are what a page without `Intl` shows.
+   * Reported (by monthpicker.js) for a required range with a start and no
+   * end, unless `incompleteMessage` words it for this field.
+   * @default "Pick an end month."
+   */
+  incomplete: string;
+  /**
+   * Twelve month names, January first (the `DatePicker`'s by default):
+   * the cells' accessible names and the trigger's text. Set them (or
+   * `monthsShort`) and the script keeps them; left alone, it takes the
+   * names from `Intl` when the page declares a language other than
+   * English, and these are what an English page, or one without `Intl`,
+   * shows.
    */
   months: string[];
   /** Twelve short names, January first: the cells' text, and a range's trigger. */
   monthsShort: string[];
+  /** A month with its year — a cell's accessible name, the trigger's text. @default "{month} {year}" */
+  month: string;
 };
 
 /** Every piece of text a `YearPicker` renders. */
 export type YearPickerLabels = {
-  /** The trigger's text while nothing is picked. */
+  /** The trigger's text while nothing is picked. @default "Pick a year" */
   placeholder: string;
-  /** Accessible name of the field a page without the script shows (when `ariaLabel` is not set). */
+  /** Accessible name of the field a page without the script shows (when `ariaLabel` is not set). @default "Year" */
   field: string;
-  /** Accessible name of the panel. */
+  /** Accessible name of the panel. @default "Years" */
   panel: string;
-  /** The button that pages twelve years back. */
+  /** The button that pages twelve years back. @default "Previous 12 years" */
   previous: string;
-  /** The button that pages twelve years on. */
+  /** The button that pages twelve years on. @default "Next 12 years" */
   next: string;
-  /** The hint inside the no-script field. */
+  /** The hint inside the no-script field. @default "YYYY" */
   format: string;
 };
 
-const MONTH_LABELS: MonthPickerLabels = {
+/** English defaults of {@link MonthPickerLabels}; the month names are `DATE_PICKER_LABELS`'. */
+export const MONTH_PICKER_LABELS: MonthPickerLabels = {
   placeholder: "Pick a month",
   start: "Start month",
   end: "End month",
@@ -73,11 +70,14 @@ const MONTH_LABELS: MonthPickerLabels = {
   previous: "Previous year",
   next: "Next year",
   format: "YYYY-MM",
-  months: MONTHS,
-  monthsShort: SHORT,
+  incomplete: "Pick an end month.",
+  months: DATE_PICKER_LABELS.months,
+  monthsShort: DATE_PICKER_LABELS.monthsShort,
+  month: "{month} {year}",
 };
 
-const YEAR_LABELS: YearPickerLabels = {
+/** English defaults of {@link YearPickerLabels}. */
+export const YEAR_PICKER_LABELS: YearPickerLabels = {
   placeholder: "Pick a year",
   field: "Year",
   panel: "Years",
@@ -151,9 +151,13 @@ export type MonthPickerProps = PeriodPickerProps & {
   today?: string;
   /** The year shown; defaults to the value's, else today's. */
   year?: number;
-  /** A required range with a start and no end. @default "Pick an end month." */
+  /** This field's wording for a required range with a start and no end. @default `labels.incomplete` */
   incompleteMessage?: string;
-  /** The picker's text, for translation; `months` / `monthsShort` also stop the script from localising the names. */
+  /**
+   * Built-in text, any subset replaced (see {@link MonthPickerLabels});
+   * `months` / `monthsShort` / `month` also stop the script from
+   * localising the names.
+   */
   labels?: Partial<MonthPickerLabels>;
 };
 
@@ -168,11 +172,14 @@ export type YearPickerProps = PeriodPickerProps & {
   today?: string | number;
   /** A year on the page of twelve that is shown; defaults to the value, else today. */
   year?: number;
-  /** The picker's text, for translation. */
+  /** Built-in text, any subset replaced (see {@link YearPickerLabels}). */
   labels?: Partial<YearPickerLabels>;
 };
 
 const pad = (n: number, length = 2) => String(n).padStart(length, "0");
+/** `{name}` placeholders in a label, filled in. Unknown names are left as written. */
+const fill = (text: string, vars: Record<string, string | number>): string =>
+  text.replace(/\{(\w+)\}/g, (whole, key: string) => (key in vars ? String(vars[key]) : whole));
 const MONTH_RE = /^(\d{4})-(0[1-9]|1[0-2])$/;
 /** `"2026-09"` (or a longer ISO date) → `"2026-09"`; anything else → undefined. */
 const monthOf = (value?: string) => (value && MONTH_RE.test(value.slice(0, 7)) ? value.slice(0, 7) : undefined);
@@ -182,10 +189,18 @@ const yearOf = (value?: string | number) => {
   return /^\d{1,4}$/.test(text) && Number(text) >= 1 ? pad(Number(text), 4) : undefined;
 };
 
-/** `"2026-09"` → `"September 2026"` (pass `names` for another language, or the short names); `""` for anything else. */
-export function formatMonth(value?: string, names: string[] = MONTHS): string {
+/**
+ * `"2026-09"` → `"September 2026"` (pass `names` for another language, or
+ * the short names, and `pattern` — `labels.month` — for another order);
+ * `""` for anything else.
+ */
+export function formatMonth(
+  value?: string,
+  names: string[] = MONTH_PICKER_LABELS.months,
+  pattern: string = MONTH_PICKER_LABELS.month,
+): string {
   const m = value ? MONTH_RE.exec(value) : null;
-  return m ? `${names[Number(m[2]) - 1] ?? "?"} ${m[1]}` : "";
+  return m ? fill(pattern, { month: names[Number(m[2]) - 1] ?? "?", year: m[1] }) : "";
 }
 
 type Cell = {
@@ -364,7 +379,10 @@ function field(props: PeriodPickerProps, own: Attrs, reports: boolean): Html {
  * `change` on the field.
  */
 export function MonthPicker(props: MonthPickerProps): Html {
-  const L = { ...MONTH_LABELS, ...props.labels };
+  const L = resolveLabels(MONTH_PICKER_LABELS, props.labels);
+  // Names or their order were set: monthpicker.js keeps them whatever the page's language.
+  const fixedNames = L.months !== MONTH_PICKER_LABELS.months || L.monthsShort !== MONTH_PICKER_LABELS.monthsShort ||
+    L.month !== MONTH_PICKER_LABELS.month;
   const range = Boolean(props.range);
   const start = monthOf(props.value);
   const end = range ? monthOf(props.end) : undefined;
@@ -382,7 +400,7 @@ export function MonthPicker(props: MonthPickerProps): Html {
     return {
       value,
       text,
-      label: `${L.months[m] ?? text} ${year}`,
+      label: fill(L.month, { month: L.months[m] ?? text, year }),
       selected: value === start || value === end,
       between: Boolean(start && end && value > start && value < end),
       current: value === today,
@@ -399,7 +417,7 @@ export function MonthPicker(props: MonthPickerProps): Html {
       name: props.name,
       value: start ?? "",
       "aria-label": props.ariaLabel ?? (range ? L.start : L.field),
-      "data-msg-incomplete": props.required && range ? props.incompleteMessage ?? "Pick an end month." : undefined,
+      "data-msg-incomplete": props.required && range ? props.incompleteMessage ?? L.incomplete : undefined,
       "data-monthpicker-value": "",
     }, true)
   }${
@@ -421,8 +439,10 @@ export function MonthPicker(props: MonthPickerProps): Html {
     view: year,
     heading: pad(year, 4),
     triggerText: range
-      ? `${formatMonth(start, L.monthsShort) || L.start} – ${formatMonth(end, L.monthsShort) || L.end}`
-      : formatMonth(start, L.months),
+      ? `${formatMonth(start, L.monthsShort, L.month) || L.start} – ${
+        formatMonth(end, L.monthsShort, L.month) || L.end
+      }`
+      : formatMonth(start, L.months, L.month),
     labels: L,
     noPrevious: !within(`${pad(year - 1, 4)}-12`) || year <= 1,
     noNext: !within(`${pad(year + 1, 4)}-01`) || year >= 9999,
@@ -432,9 +452,13 @@ export function MonthPicker(props: MonthPickerProps): Html {
       "data-monthpicker-min": min,
       "data-monthpicker-max": max,
       "data-monthpicker-today": monthOf(props.today),
-      "data-monthpicker-fixed-names": props.labels?.months || props.labels?.monthsShort ? "" : undefined,
-      "data-label-start": range ? L.start : undefined,
-      "data-label-end": range ? L.end : undefined,
+      "data-monthpicker-fixed-names": fixedNames ? "" : undefined,
+      ...labelAttrs({
+        start: range ? L.start : undefined,
+        end: range ? L.end : undefined,
+        // The order travels only where it differs from monthpicker.js's own.
+        month: L.month === MONTH_PICKER_LABELS.month ? undefined : L.month,
+      }),
     },
     multi: range,
   });
@@ -455,7 +479,7 @@ export function MonthPicker(props: MonthPickerProps): Html {
  * root, and `change` on the field.
  */
 export function YearPicker(props: YearPickerProps): Html {
-  const L = { ...YEAR_LABELS, ...props.labels };
+  const L = resolveLabels(YEAR_PICKER_LABELS, props.labels);
   const value = yearOf(props.value);
   const min = yearOf(props.min);
   const max = yearOf(props.max);

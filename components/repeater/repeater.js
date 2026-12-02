@@ -22,7 +22,9 @@
  * gives the reason. Focus goes to the first control of a new row; after a
  * removal to the next row's first control, else to Add. Removals and moves
  * are announced in [data-repeater-status] (data-label-removed,
- * data-label-moved). `repeater:change` ({ type: "add" | "remove" | "move",
+ * data-label-moved; a row and its buttons are named by data-label-row,
+ * -remove, -up and -down, `{n}` being the position — the English below is
+ * only for hand-written markup that left them out). `repeater:change` ({ type: "add" | "remove" | "move",
  * index, count, row }) bubbles from the root, and a form[data-guard]
  * around it is marked data-dirty.
  */
@@ -33,6 +35,16 @@
     "input:not([type=hidden]):not(:disabled), select:not(:disabled), textarea:not(:disabled), button:not(:disabled), [tabindex]:not([tabindex='-1'])";
 
   const fill = (pattern, values) => (pattern || "").replace(/\{(\w+)\}/g, (all, key) => values[key] ?? all);
+  // The wording the template rendered on the root, and what stands in for it.
+  const LABELS = {
+    row: ["data-label-row", "Row {n}"],
+    remove: ["data-label-remove", "Remove row {n}"],
+    up: ["data-label-up", "Move row {n} up"],
+    down: ["data-label-down", "Move row {n} down"],
+    removed: ["data-label-removed", "Row {n} removed"],
+    moved: ["data-label-moved", "Row {n} moved to position {to}"],
+  };
+  const label = (root, key, values) => fill(root.getAttribute(LABELS[key][0]) || LABELS[key][1], values);
   const escape = (text) => text.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
   const own = (root, selector) => root.querySelector(`:scope > ${selector}`);
   const rowsBox = (root) => own(root, "[data-repeater-rows]");
@@ -75,12 +87,12 @@
   function frame(root, row, index) {
     const n = String(index + 1);
     row.setAttribute("data-repeater-index", String(index));
-    row.setAttribute("aria-label", fill(root.getAttribute("data-label-row"), { n }));
+    row.setAttribute("aria-label", label(root, "row", { n }));
     for (const kind of ["remove", "up", "down"]) {
       const el = button(row, kind);
       if (!el) continue;
       el.value = `${kind}:${index}`;
-      el.setAttribute("aria-label", fill(root.getAttribute(`data-label-${kind}`), { n }));
+      el.setAttribute("aria-label", label(root, kind, { n }));
     }
     row.querySelectorAll("[data-repeater-number]").forEach((el) => {
       if (el.closest(ROW) === row) el.textContent = n;
@@ -178,7 +190,7 @@
       row.remove();
       renumber(root);
       if (lost) (firstField(next) ?? root.querySelector(":scope > * > [data-repeater-add]"))?.focus();
-      announce(root, fill(root.getAttribute("data-label-removed"), { n: String(position) }));
+      announce(root, label(root, "removed", { n: String(position) }));
       changed(root, { type: "remove", index: position - 1, row });
     };
     if (globalThis.uiMotion?.exit) globalThis.uiMotion.exit(row, done);
@@ -194,7 +206,7 @@
     if (by < 0) row.after(other);
     else row.before(other);
     renumber(root);
-    announce(root, fill(root.getAttribute("data-label-moved"), { n: String(from + 1), to: String(from + by + 1) }));
+    announce(root, label(root, "moved", { n: String(from + 1), to: String(from + by + 1) }));
     changed(root, { type: "move", index: from + by, from, row });
   }
 

@@ -17,7 +17,8 @@
  * carries `data-saving` + `aria-busy` until `rapid:swapped` (the reply
  * usually replaces the component; focus goes to the new text, or to the
  * new field when it came back open with an error) or `rapid:error` (the
- * editor stays open and shows `data-label-failed`).
+ * editor stays open and shows `data-label-failed`, or its English
+ * default where hand-written markup left the label out).
  *
  * Validation is form.js's: the constraints are native attributes on the
  * field and the form carries `data-validate`. While the editor is shut the
@@ -268,16 +269,15 @@
     for (const root of settled(event)) {
       unlock(root);
       const input = part(root, "input");
-      const text = root.getAttribute("data-label-failed");
+      // The English is only for hand-written markup that left the label out.
+      const text = root.getAttribute("data-label-failed") || "Could not save. Try again.";
       if (!root.isConnected || !input) continue;
-      if (text) {
-        // Through form.js's own report (it re-checks a touched field on
-        // `change`); the validity is cleared at once so a retry is not blocked.
-        input.dataset.touched = "";
-        input.setCustomValidity(text);
-        input.dispatchEvent(new Event("change", { bubbles: true }));
-        input.setCustomValidity("");
-      }
+      // Through form.js's own report (it re-checks a touched field on
+      // `change`); the validity is cleared at once so a retry is not blocked.
+      input.dataset.touched = "";
+      input.setCustomValidity(text);
+      input.dispatchEvent(new Event("change", { bubbles: true }));
+      input.setCustomValidity("");
       input.focus();
     }
   });

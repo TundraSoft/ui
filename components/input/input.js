@@ -23,6 +23,14 @@
  * fires `input` so filters follow. Autosize ([data-autosize]): where
  * `field-sizing: content` is unsupported, the height follows scrollHeight
  * through the CSSOM.
+ *
+ * Wording comes from the markup (Input({ labels, passwordLabels })); the
+ * English here is for hand-written markup that left it out: the toggle's
+ * data-label-show / data-label-hide, the strength levels' data-levels,
+ * data-label-too-weak on a password input with a floor (a field's own
+ * data-msg-strength wins), data-label-mask on a date or time mask (a
+ * field's own data-msg-mask wins) and data-label-counter on the counter
+ * ("{n} / {max}").
  */
 (() => {
   /* ----------------------------------------------------- password */
@@ -92,7 +100,12 @@
     const floor = Number(input.getAttribute("data-strength-min"));
     if (floor) {
       const weak = level > 0 && level < floor;
-      input.setCustomValidity(weak ? input.getAttribute("data-msg-strength") || "Choose a stronger password" : "");
+      input.setCustomValidity(
+        weak
+          ? input.getAttribute("data-msg-strength") || input.getAttribute("data-label-too-weak") ||
+            "Choose a stronger password"
+          : "",
+      );
     }
   }
 
@@ -144,7 +157,11 @@
     if (!counter) return;
     const max = Number(control.getAttribute("maxlength")) || 0;
     const length = control.value.length;
-    counter.textContent = `${length} / ${max}`;
+    const values = { n: length, max };
+    counter.textContent = (counter.getAttribute("data-label-counter") || "{n} / {max}").replace(
+      /\{(\w+)\}/g,
+      (all, key) => (Object.hasOwn(values, key) ? String(values[key]) : all),
+    );
     counter.classList.toggle("input__counter--near", max > 0 && length >= max * 0.9);
   }
   document.addEventListener("input", (event) => {
@@ -312,7 +329,7 @@
 
   function checkMask(input, text) {
     const kind = input.getAttribute("data-mask");
-    const msg = input.getAttribute("data-msg-mask");
+    const msg = input.getAttribute("data-msg-mask") || input.getAttribute("data-label-mask");
     let bad = false;
     if (kind === "date" && text.length === (input.getAttribute("data-mask-pattern") || "").length) {
       const order = input.getAttribute("data-mask-order") || "mdy";

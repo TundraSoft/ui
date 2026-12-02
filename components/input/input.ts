@@ -1,11 +1,12 @@
 import { type Html, html } from "@tundralibs/rapid/ui";
 import { type Attrs, classAttrs, mergeAttrs, renderAttrs } from "../../shared/attrs.ts";
 import { cx } from "../../shared/classnames.ts";
-import { DatePicker } from "../datepicker/datepicker.ts";
-import { MonthPicker } from "../monthpicker/monthpicker.ts";
-import { TimePicker } from "../timepicker/timepicker.ts";
-import { Select } from "../select/select.ts";
+import { DatePicker, type DatePickerLabels } from "../datepicker/datepicker.ts";
+import { MonthPicker, type MonthPickerLabels } from "../monthpicker/monthpicker.ts";
+import { TimePicker, type TimePickerLabels } from "../timepicker/timepicker.ts";
+import { Select, type SelectLabels } from "../select/select.ts";
 import { Icon } from "../../shared/icons.ts";
+import { resolveLabels } from "../../shared/labels.ts";
 
 export type InputSize = "sm" | "md" | "lg";
 
@@ -31,6 +32,39 @@ export type CountryCode = { code: string; label?: string; flag?: Html };
  * `custom` follows `maskPattern`.
  */
 export type InputMask = "phone" | "date" | "time" | "currency" | "card" | "postcode" | "custom";
+
+/** The text an `Input` prints of its own (a password field's is `PasswordLabels`, a picker's its picker's). */
+export type InputLabels = {
+  /** Accessible name of a search field's clear button. @default "Clear" */
+  clear: string;
+  /** The live counter under a field with `counter`: `{n}` characters typed, `{max}` allowed. @default "{n} / {max}" */
+  counter: string;
+  /** Accessible name of the domain select of an email field with `domains`. @default "Email domain" */
+  emailDomain: string;
+  /** Accessible name of the country-code select of a tel field with `countries`. @default "Country code" */
+  countryCode: string;
+  /** Reported (by input.js) for an impossible date in a `date` mask, unless `messages.mask` words it. @default "Enter a real date" */
+  maskDate: string;
+  /** The same for a `time` mask. @default "Enter a time between 00:00 and 23:59" */
+  maskTime: string;
+};
+
+/** English defaults of {@link InputLabels}. */
+export const INPUT_LABELS: InputLabels = {
+  clear: "Clear",
+  counter: "{n} / {max}",
+  emailDomain: "Email domain",
+  countryCode: "Country code",
+  maskDate: "Enter a real date",
+  maskTime: "Enter a time between 00:00 and 23:59",
+};
+
+/**
+ * The labels of the picker an `Input` renders in place of the native
+ * control: `DatePickerLabels` for `type: "date"` and `"week"`,
+ * `MonthPickerLabels` for `"month"`, `TimePickerLabels` for `"time"`.
+ */
+export type InputPickerLabels = Partial<DatePickerLabels> | Partial<MonthPickerLabels> | Partial<TimePickerLabels>;
 
 export type InputProps = {
   id?: string;
@@ -127,8 +161,21 @@ export type InputProps = {
    * offer to reveal the value.
    */
   reveal?: boolean;
-  /** `type: "password"` only: the toggle's, strength levels' and Caps Lock notice's text, for translation. */
+  /** `type: "password"` only: the toggle's, strength levels' and Caps Lock notice's text (see {@link PasswordLabels}). */
   passwordLabels?: Partial<PasswordLabels>;
+  /** Built-in text of the field itself, any subset replaced (see {@link InputLabels}). */
+  labels?: Partial<InputLabels>;
+  /**
+   * `type: "date"`, `"week"`, `"month"` or `"time"`: the text of the
+   * picker that is rendered, passed on as its `labels` (see
+   * {@link InputPickerLabels}).
+   */
+  pickerLabels?: InputPickerLabels;
+  /**
+   * `domains` / `countries`: the text of the select in the field (its
+   * search box, the list's notes), passed on as its `labels`.
+   */
+  selectLabels?: Partial<SelectLabels>;
   /**
    * Format the value as it is typed — see {@link InputMask}. The control
    * stays a plain text input: without the script whatever was typed is
@@ -210,20 +257,33 @@ export type PasswordStrength = 1 | 2 | 3 | 4;
 
 /** Text of the password field's toggle, strength levels and Caps Lock notice, for translation (`passwordLabels`). */
 export type PasswordLabels = {
+  /** The reveal toggle's name while the value is hidden. @default "Show" */
   show: string;
+  /** The toggle's name while the value is shown. @default "Hide" */
   hide: string;
+  /** What the strength level is announced as the level of. @default "Password strength" */
   strength: string;
+  /** The four strength levels, weakest first. @default "Too weak", "Weak", "Good", "Strong" */
   levels: readonly [string, string, string, string];
+  /** The notice shown while Caps Lock is on. @default "Caps Lock is on" */
   capsLock: string;
+  /** Reported (by input.js) for a password under `strengthMin`, unless `messages.strength` words it. @default "Choose a stronger password" */
+  tooWeak: string;
 };
 
-const PASSWORD_LABELS: PasswordLabels = {
+/** English defaults of {@link PasswordLabels}. */
+export const PASSWORD_LABELS: PasswordLabels = {
   show: "Show",
   hide: "Hide",
   strength: "Password strength",
   levels: ["Too weak", "Weak", "Good", "Strong"],
   capsLock: "Caps Lock is on",
+  tooWeak: "Choose a stronger password",
 };
+
+/** `{name}` placeholders in a label, filled in. Unknown names are left as written. */
+const fill = (text: string, vars: Record<string, string | number>): string =>
+  text.replace(/\{(\w+)\}/g, (whole, key: string) => (key in vars ? String(vars[key]) : whole));
 
 /** The `<input>` itself, with every native attribute — what every variant below wraps. */
 function nativeInput(props: InputProps, over: Partial<InputProps> = {}, extraAttrs: Attrs = {}): Html {
@@ -262,23 +322,31 @@ function nativeInput(props: InputProps, over: Partial<InputProps> = {}, extraAtt
   return html`<input type="${p.type ?? "text"}" ${classAttrs(className, attrs)}>`;
 }
 
-/** The live counter under a control with `counter` + `maxLength` (input.js keeps it current). */
-export function Counter(forId: string, max: number, length = 0): Html {
-  return html`<span class="input__counter js-only" data-counter-for="${forId}" aria-live="polite">${String(length)} / ${
-    String(max)
-  }</span>`;
+/**
+ * The live counter under a control with `counter` + `maxLength` (input.js
+ * keeps it current). `pattern` is `labels.counter` — `{n}` typed, `{max}`
+ * allowed — and travels to the script only where it is not the default.
+ */
+export function Counter(forId: string, max: number, length = 0, pattern: string = INPUT_LABELS.counter): Html {
+  const attrs = renderAttrs({
+    class: "input__counter js-only",
+    "data-counter-for": forId,
+    "aria-live": "polite",
+    "data-label-counter": pattern === INPUT_LABELS.counter ? undefined : pattern,
+  });
+  return html`<span${attrs}>${fill(pattern, { n: length, max })}</span>`;
 }
 
 const groupControl = (props: InputProps): string =>
   props.extraClass ? `input-group__control ${props.extraClass}` : "input-group__control";
 
 /** Wrap a control with the search clear button (`type: "search"`). */
-function ClearableField(control: Html, id: string | undefined): Html {
+function ClearableField(control: Html, id: string | undefined, label: string): Html {
   return html`
     <span class="input-clear"
       data-input-clear>${control}<button type="button" class="input-clear__button js-only" data-input-clear-button${renderAttrs(
         { "aria-controls": id },
-      )} aria-label="Clear" hidden>&times;</button></span>
+      )} aria-label="${label}" hidden>&times;</button></span>
   `;
 }
 
@@ -292,7 +360,7 @@ function ClearableField(control: Html, id: string | undefined): Html {
  */
 function PasswordField(props: InputProps): Html {
   const id = props.id ?? props.name ?? "password";
-  const labels = { ...PASSWORD_LABELS, ...props.passwordLabels };
+  const labels = resolveLabels(PASSWORD_LABELS, props.passwordLabels);
   const control = nativeInput(props, {
     id,
     name: props.name ?? id,
@@ -302,6 +370,7 @@ function PasswordField(props: InputProps): Html {
   }, {
     "data-strength-min": props.strength && props.strengthMin ? String(props.strengthMin) : undefined,
     "data-msg-strength": props.messages?.strength,
+    "data-label-too-weak": props.strength && props.strengthMin ? labels.tooWeak : undefined,
   });
   const reveal = html`
     <button type="button" class="password__reveal js-only" data-password-reveal aria-controls="${id}"
@@ -352,6 +421,7 @@ function DateInput(props: InputProps): Html {
     requiredMessage: props.messages?.required,
     invalid: props.invalid,
     describedBy: props.attrs?.["aria-describedby"],
+    labels: props.pickerLabels as Partial<DatePickerLabels> | undefined,
   });
 }
 
@@ -373,6 +443,7 @@ function MonthInput(props: InputProps): Html {
     requiredMessage: props.messages?.required,
     invalid: props.invalid,
     describedBy: props.attrs?.["aria-describedby"],
+    labels: props.pickerLabels as Partial<MonthPickerLabels> | undefined,
   });
 }
 
@@ -395,6 +466,7 @@ function WeekInput(props: InputProps): Html {
     requiredMessage: props.messages?.required,
     invalid: props.invalid,
     describedBy: props.attrs?.["aria-describedby"],
+    labels: props.pickerLabels as Partial<DatePickerLabels> | undefined,
   });
 }
 
@@ -421,6 +493,7 @@ function TimeInput(props: InputProps): Html {
     messages: props.messages
       ? { required: props.messages.required, min: props.messages.min, max: props.messages.max }
       : undefined,
+    labels: props.pickerLabels as Partial<TimePickerLabels> | undefined,
   });
 }
 
@@ -452,7 +525,8 @@ function EmailDomainsField(props: InputProps, domains: string[]): Html {
         options: domains.map((d) => ({ value: d, label: d })),
         disabled: props.disabled,
         size: props.size,
-        attrs: { "aria-label": "Email domain" },
+        attrs: { "aria-label": resolveLabels(INPUT_LABELS, props.labels).emailDomain },
+        labels: props.selectLabels,
       })
     }</span>`;
   return html`
@@ -489,7 +563,11 @@ function TelCountriesField(props: InputProps, countries: CountryCode[]): Html {
         })),
         disabled: props.disabled,
         size: props.size,
-        attrs: { "aria-label": "Country code", autocomplete: "tel-country-code" },
+        attrs: {
+          "aria-label": resolveLabels(INPUT_LABELS, props.labels).countryCode,
+          autocomplete: "tel-country-code",
+        },
+        labels: props.selectLabels,
       })}</span>${control}</div>
   `;
 }
@@ -560,6 +638,7 @@ function maskPattern(props: InputProps): string | undefined {
  */
 function MaskedField(props: InputProps): Html {
   const mask = props.mask!;
+  const l = resolveLabels(INPUT_LABELS, props.labels);
   const locale = props.maskLocale ?? "en-US";
   const pattern = maskPattern(props);
   const raw = props.maskRaw ?? mask === "currency";
@@ -582,6 +661,8 @@ function MaskedField(props: InputProps): Html {
       "data-mask-currency": mask === "currency" ? props.maskCurrency ?? "USD" : undefined,
       "data-mask-raw": raw ? "" : undefined,
       "data-mask-placeholder": props.maskPlaceholderChar,
+      // What input.js reports for an impossible value when `messages.mask` has no word.
+      "data-label-mask": mask === "date" ? l.maskDate : mask === "time" ? l.maskTime : undefined,
     });
   if (mask === "currency") {
     return InputGroup({
@@ -597,7 +678,17 @@ function MaskedField(props: InputProps): Html {
   return control();
 }
 
+/**
+ * A text field: the native `<input>` with every constraint as an
+ * attribute, and — by `type` or prop — the richer control over the same
+ * native field (a picker for `date` / `week` / `month` / `time`, the
+ * password toggle, a mask, the composite email / tel / url fields, a
+ * prefix or suffix, a search field's clear button, a counter). Its own
+ * words are `labels`; a picker's are `pickerLabels`, a password's
+ * `passwordLabels`, a composite field's select's `selectLabels`.
+ */
 export function Input(props: InputProps): Html {
+  const l = resolveLabels(INPUT_LABELS, props.labels);
   if (props.mask) return MaskedField(props);
   if (props.type === "date") return DateInput(props);
   if (props.type === "month") return MonthInput(props);
@@ -624,12 +715,12 @@ export function Input(props: InputProps): Html {
     // for `aria-controls`. With none given there is none to invent — a
     // made-up "search" id would repeat on a page with two search boxes.
     const id = props.id ?? props.attrs?.id ?? props.name;
-    control = ClearableField(id ? nativeInput(props, { id }) : nativeInput(props), id);
+    control = ClearableField(id ? nativeInput(props, { id }) : nativeInput(props), id, l.clear);
   } else control = nativeInput(props);
 
   if (props.counter && props.maxLength) {
     const id = props.id ?? props.name ?? "";
-    return html`${control}${Counter(id, props.maxLength, props.value?.length ?? 0)}`;
+    return html`${control}${Counter(id, props.maxLength, props.value?.length ?? 0, l.counter)}`;
   }
   return control;
 }

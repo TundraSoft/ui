@@ -35,6 +35,12 @@ const check = (cond: unknown, message: string) => {
 const out = (markup: Html) => render(markup);
 const count = (text: string, needle: string | RegExp) =>
   typeof needle === "string" ? text.split(needle).length - 1 : (text.match(needle) ?? []).length;
+/**
+ * Markup without its `<template>`s: what is on the page before a script
+ * runs. (A template holds the one empty token, day cell or row a script
+ * clones; it is not a token, a day or a row of the page.)
+ */
+const live = (markup: string) => markup.replace(/<template\b[^>]*>[\s\S]*?<\/template>/g, "");
 
 /** `<form>` start tags that open while another form is still open (the parser drops them). */
 export function nestedForms(markup: string): number {
@@ -296,7 +302,7 @@ function doubledAttributes(markup: string, name: string): string[] {
     `DatePicker week: the pattern must take YYYY-Www and nothing else (${weekPattern})`,
   );
   check(
-    count(week, "data-week=") === 5 && count(week, 'aria-pressed="true"') === 7 &&
+    count(live(week), "data-week=") === 5 && count(week, 'aria-pressed="true"') === 7 &&
       week.includes(">December 2026<") && /data-week="2026-W53"/.test(week) &&
       /data-day="2027-01-03"[^>]*aria-label="3 January 2027, Week 53, 2026"[^>]*aria-pressed="true"/.test(week) &&
       week.includes('<span class="datepicker__weekday">Wk</span>'),
@@ -579,7 +585,7 @@ function doubledAttributes(markup: string, name: string): string[] {
     }),
   );
   check(
-    count(tokens, 'name="stops-new"') === 2 &&
+    count(live(tokens), 'name="stops-new"') === 2 &&
       tokens.includes('<input type="hidden" name="stops-new" value="Zanzibar" data-combobox-new>') &&
       !tokens.includes('name="stops-new" value="accra"') && !/\srequired/.test(entry(tokens)),
     `Combobox creatable multi: only a created token has a <name>-new twin (${tokens.slice(0, 700)})`,
@@ -671,8 +677,8 @@ function doubledAttributes(markup: string, name: string): string[] {
     }),
   );
   check(
-    /\sdisabled=""/.test(entry(off)) && count(off, /<input type="hidden"[^>]*disabled=""/g) === 3 &&
-      count(off, /<button type="button" class="combobox__token-remove"[^>]*disabled=""/g) === 2 &&
+    /\sdisabled=""/.test(entry(off)) && count(live(off), /<input type="hidden"[^>]*disabled=""/g) === 3 &&
+      count(live(off), /<button type="button" class="combobox__token-remove"[^>]*disabled=""/g) === 2 &&
       tag(off, /<div class="combobox[^>]*>/).includes("combobox--disabled"),
     `Combobox disabled: something can still be posted or removed (${off.slice(0, 600)})`,
   );
@@ -691,10 +697,11 @@ function doubledAttributes(markup: string, name: string): string[] {
     TagInput({ id: "t", name: "tags", label: "Tags", value: [" design ", "ops", "Design", ""], required: true }),
   );
   check(
-    count(tags, "<input") === 1 && entry(tags).includes('name="tags"') && entry(tags).includes('value="design, ops"') &&
+    count(live(tags), "<input") === 1 && entry(tags).includes('name="tags"') &&
+      entry(tags).includes('value="design, ops"') &&
       /\srequired=""/.test(entry(tags)) && entry(tags).includes('data-combobox-required="Add at least one tag."') &&
-      !tags.includes("combobox__token") && !entry(tags).includes("role=") && !tags.includes("combobox__list") &&
-      !tags.includes("<template"),
+      !live(tags).includes("combobox__token") && !entry(tags).includes("role=") && !tags.includes("combobox__list") &&
+      !tags.includes("data-combobox-create-template"),
     `TagInput: the markup is not one named text box holding the list (${tags})`,
   );
   check(
@@ -1291,7 +1298,11 @@ if (await pathExists("dist/ui.js") && await pathExists("dist/ui.css")) {
     })),
     // It holds a DatePicker and a TimePicker, whose words are their own.
     {
-      script: ["components/datetimepicker/datetimepicker.js", "components/timepicker/timepicker.js"],
+      script: [
+        "components/datetimepicker/datetimepicker.js",
+        "components/datepicker/datepicker.js",
+        "components/timepicker/timepicker.js",
+      ],
       own: false,
     },
   );
@@ -1360,6 +1371,870 @@ if (await pathExists("dist/ui.js") && await pathExists("dist/ui.css")) {
       script.includes("template[data-dropzone-row]") && script.includes("cloneNode(true)"),
       "dropzone.js does not clone the template's row",
     );
+  }
+
+  // DatePicker, MonthPicker and YearPicker, Combobox and TagInput, Input
+  // (its own words, a password's, and what it passes to a picker or a
+  // select), Textarea's counter — and the markup that is drawn once: a
+  // token and a day cell are rendered into a <template> the script clones.
+  {
+    const dates = await import("../../components/datepicker/datepicker.ts");
+    const months = await import("../../components/monthpicker/monthpicker.ts");
+    const combo = await import("../../components/combobox/combobox.ts");
+    const input = await import("../../components/input/input.ts");
+    const { Textarea } = await import("../../components/textarea/textarea.ts");
+    const { TIME_PICKER_LABELS } = await import("../../components/timepicker/timepicker.ts");
+    const { SELECT_LABELS: LIST_LABELS } = await import("../../components/select/select.ts");
+    const { DATE_PICKER_LABELS, DatePicker, DatePickerPanel } = dates;
+    const { COMBOBOX_LABELS, Combobox, ComboboxList, TAG_INPUT_LABELS, TagInput } = combo;
+    const { Input, INPUT_LABELS, PASSWORD_LABELS } = input;
+
+    const datepickerJs = "components/datepicker/datepicker.js";
+    const comboboxJs = "components/combobox/combobox.js";
+    const today = "2026-12-02";
+    /** The text of the one tag that carries `needle`. */
+    const tagWith = (markup: string, needle: string) => markup.match(new RegExp(`<[^<>]*${needle}[^<>]*>`))?.[0] ?? "";
+    /** The content of the `<template>` marked `name`. */
+    const templateOf = (markup: string, name: string) =>
+      markup.match(new RegExp(`<template ${name}>([\\s\\S]*?)</template>`))?.[1] ?? "";
+
+    /* ----------------------------------------------------- DatePicker */
+    {
+      const l = marked(DATE_PICKER_LABELS);
+      const all = out(
+        html`${DatePicker({ id: "a", name: "a", today, labels: l })}${
+          DatePicker({ id: "b", name: "b", today, start: "2026-09-14", labels: l })
+        }${
+          DatePicker({
+            id: "c",
+            name: "c",
+            today,
+            range: true,
+            required: true,
+            presets: [{ label: "1", href: "?p=1" }],
+            labels: l,
+          })
+        }${DatePicker({ id: "d", name: "d", today, week: true, labels: l })}${
+          DatePicker({ id: "e", name: "e", today, week: true, start: "2026-W49", labels: l })
+        }${DatePicker({ id: "f", name: "f", today, buildDayHref: (d) => `?d=${d}`, labels: l })}`,
+      );
+      await translated("DatePicker", DATE_PICKER_LABELS, all, { script: datepickerJs });
+
+      // The names travel once, on a client-mode root; set, they are marked as the caller's.
+      const plain = out(DatePicker({ id: "p", name: "p", today, start: "2026-09-14" }));
+      const root = tagWith(plain, 'id="p"');
+      check(
+        root.includes(`data-label-months="${DATE_PICKER_LABELS.months.join("|")}"`) &&
+          root.includes(`data-label-months-short="${DATE_PICKER_LABELS.monthsShort.join("|")}"`) &&
+          root.includes('data-label-placeholder="Pick a date"') && !root.includes("data-datepicker-fixed-names") &&
+          !/data-label-(date|day|heading|start|end|incomplete)=/.test(root) && plain.includes(">14 Sep 2026</span>"),
+        `DatePicker: the root does not carry the names and placeholder its script writes with (${root})`,
+      );
+      const french = out(DatePicker({
+        id: "p",
+        name: "p",
+        today,
+        start: "2026-12-02",
+        labels: {
+          months: DATE_PICKER_LABELS.months.map((m) => `${m}-fr`),
+          date: "{month} {day}, {year}",
+          day: "{year}/{month}/{day}",
+          heading: "{year} {month}",
+        },
+      }));
+      const frenchRoot = tagWith(french, 'id="p"');
+      check(
+        frenchRoot.includes("data-datepicker-fixed-names") &&
+          frenchRoot.includes('data-label-date="{month} {day}, {year}"') &&
+          frenchRoot.includes('data-label-day="{year}/{month}/{day}"') &&
+          frenchRoot.includes('data-label-heading="{year} {month}"') && french.includes(">Dec 2, 2026</span>") &&
+          french.includes(">2026 December-fr</span>") && french.includes('aria-label="2026/December-fr/2"'),
+        `DatePicker: set names and word order are not rendered and passed to the script (${frenchRoot})`,
+      );
+      const served = out(DatePicker({ id: "s", name: "s", today, buildDayHref: (d) => `?d=${d}` }));
+      check(
+        !/data-label-|<template/.test(served),
+        "DatePicker: a server-mode picker's links re-render it — it needs no script wording and no cell template",
+      );
+      check(
+        dates.formatDate("2026-09-14") === "14 Sep 2026" &&
+          dates.formatDate("2026-09-14", {
+              date: "{month} {day}",
+              monthsShort: ["", "", "", "", "", "", "", "", "sept."],
+            }) ===
+            "sept. 14" &&
+          dates.formatDate("nope") === "",
+        "formatDate: the default wording changed, or labels do not word it",
+      );
+
+      // One day cell, drawn once: the panel ends with an empty one in a
+      // <template>, and datepicker.js clones it for every month it draws.
+      const cell = templateOf(plain, "data-datepicker-day");
+      const first = live(plain).match(/<button type="button" class="datepicker__day[^>]*>/)?.[0] ?? "";
+      check(
+        /^\s*<button type="button" class="datepicker__day" data-day=""\s*><\/button>\s*$/.test(cell) &&
+          first.startsWith('<button type="button" class="datepicker__day') && count(plain, "<template") === 1 &&
+          count(live(plain), "data-day=") % 7 === 0,
+        `DatePicker: no empty day cell in a <template data-datepicker-day> (${cell})`,
+      );
+      const weekly = out(DatePicker({ id: "w", name: "w", today, week: true }));
+      const row = templateOf(weekly, "data-datepicker-week");
+      check(
+        /^\s*<div class="datepicker__week"\s+data-week=""><span class="datepicker__weeknumber" aria-hidden="true"><\/span><\/div>\s*$/
+          .test(row) &&
+          templateOf(weekly, "data-datepicker-day").includes('data-day=""') &&
+          count(live(weekly), "data-week=") === 5,
+        `DatePicker week: no empty week row in a <template data-datepicker-week> (${row})`,
+      );
+      check(
+        out(DatePickerPanel({ id: "s", name: "s", today, buildMonthHref: (y, m) => `?m=${y}-${m}` })).includes(
+          "<template",
+        ) ===
+          false,
+        "DatePickerPanel: a server-mode panel (a swap fragment) carries no template",
+      );
+      const script = await readTextFile(datepickerJs);
+      check(
+        script.includes("template[data-datepicker-day]") && script.includes("template[data-datepicker-week]") &&
+          count(script, "cloneNode(true)") >= 4 && !/"January"|"Jan"|"Sep"/.test(script),
+        "datepicker.js does not clone the template's cells, or still holds a list of month names",
+      );
+
+      const DatePickerFr = withLabels(DatePicker, { placeholder: "Choisir", panel: "Calendrier" });
+      const fr = out(DatePickerFr({ id: "x", name: "x", today }));
+      const site = out(DatePickerFr({ id: "x", name: "x", today, labels: { placeholder: "Date ?" } }));
+      check(
+        fr.includes(">Choisir</span>") && fr.includes('aria-label="Calendrier"') && !fr.includes("Pick a date") &&
+          fr.includes('aria-label="Next month"') && site.includes(">Date ?</span>") && !site.includes("Choisir") &&
+          site.includes('aria-label="Calendrier"'),
+        "withLabels(DatePicker): the new defaults, and a call-site label on top of them",
+      );
+    }
+
+    /* ------------------------------------------- MonthPicker, YearPicker */
+    {
+      const l = marked(months.MONTH_PICKER_LABELS);
+      const all = out(
+        html`${months.MonthPicker({ id: "a", name: "a", today: "2026-09", labels: l })}${
+          months.MonthPicker({ id: "b", name: "b", today: "2026-09", value: "2026-03", labels: l })
+        }${months.MonthPicker({ id: "c", name: "c", today: "2026-09", range: true, required: true, labels: l })}`,
+      );
+      await translated("MonthPicker", months.MONTH_PICKER_LABELS, all, {
+        script: "components/monthpicker/monthpicker.js",
+      });
+      const y = marked(months.YEAR_PICKER_LABELS);
+      await translated(
+        "YearPicker",
+        months.YEAR_PICKER_LABELS,
+        out(html`${months.YearPicker({ id: "y", name: "y", today: 2026, labels: y })}`),
+        { script: "components/monthpicker/monthpicker.js" },
+      );
+      // One list of month names for the whole library (shared/labels.ts), and none in a script.
+      const { MONTH_NAMES, MONTH_NAMES_SHORT } = await import("../../shared/labels.ts");
+      check(
+        DATE_PICKER_LABELS.months === MONTH_NAMES && DATE_PICKER_LABELS.monthsShort === MONTH_NAMES_SHORT &&
+          months.MONTH_PICKER_LABELS.months === MONTH_NAMES &&
+          months.MONTH_PICKER_LABELS.monthsShort === MONTH_NAMES_SHORT &&
+          CALENDAR_LABELS.months === MONTH_NAMES &&
+          !/"January"|"Jan"/.test(await readTextFile("components/monthpicker/monthpicker.js")),
+        "DatePicker, MonthPicker and Calendar must share the one list of month names",
+      );
+      const ordered = out(months.MonthPicker({
+        id: "o",
+        name: "o",
+        today: "2026-09",
+        value: "2026-03",
+        labels: { month: "{year}-{month}" },
+      }));
+      check(
+        tagWith(ordered, 'id="o"').includes('data-label-month="{year}-{month}"') &&
+          tagWith(ordered, 'id="o"').includes("data-monthpicker-fixed-names") &&
+          ordered.includes(">2026-March</span>") &&
+          ordered.includes('aria-label="2026-March"') &&
+          !tagWith(out(months.MonthPicker({ id: "o", name: "o", today: "2026-09" })), 'id="o"').includes(
+            "data-label-month=",
+          ),
+        "MonthPicker: labels.month does not word a month with its year, here and for the script",
+      );
+      check(
+        months.formatMonth("2026-09") === "September 2026" &&
+          months.formatMonth("2026-09", ["a"], "{year}/{month}") === "2026/?",
+        "formatMonth: the default wording changed, or the pattern is not used",
+      );
+    }
+
+    /* --------------------------------------------- Combobox, TagInput */
+    const cities = [{ value: "1", label: "1" }, { value: "2", label: "2" }];
+    {
+      const l = marked(COMBOBOX_LABELS);
+      const all = out(html`${
+        Combobox({
+          id: "a",
+          name: "a",
+          options: cities,
+          multi: true,
+          creatable: true,
+          required: true,
+          selected: ["1"],
+          query: "3",
+          total: 40,
+          labels: l,
+        })
+      }${Combobox({ id: "b", name: "b", options: [cities[0]], required: true, labels: l })}${
+        Combobox({ id: "c", name: "c", options: [], labels: l })
+      }`);
+      await translated("Combobox", COMBOBOX_LABELS, all, { script: comboboxJs });
+
+      // The list alone — a route's swap fragment — takes the same labels.
+      const part = out(
+        ComboboxList({ id: "l", options: [], labels: { empty: "«e»", navigate: "«n»", matchOther: "«{n}»" } }),
+      );
+      check(
+        part.includes(">«e»</div>") && part.includes("«n»</span>") && part.includes(">«0»</span>") &&
+          part.includes('data-label-match-other="«{n}»"') && !/data-label-match-one|No matches|navigate/.test(part),
+        `ComboboxList: labels are not rendered, or not passed on to the script (${part})`,
+      );
+      const plainList = out(ComboboxList({ id: "l", options: cities }));
+      check(
+        !plainList.includes("data-label-") && plainList.includes("navigate</span>") &&
+          plainList.includes(">2 matches</span>") &&
+          out(ComboboxList({ id: "l", options: [cities[0]] })).includes(">1 match</span>"),
+        "ComboboxList: the default wording must not travel (combobox.js holds it), and must read as before",
+      );
+
+      // One token, drawn once: a multi field carries an empty one in a
+      // <template>, and combobox.js clones it for every token it adds.
+      const multi = out(
+        Combobox({ id: "m", name: "m", options: cities, multi: true, creatable: true, selected: ["1"] }),
+      );
+      const blank = templateOf(multi, "data-combobox-token");
+      const drawn = live(multi).match(/<span\s+class="combobox__token">[\s\S]*?<\/span>/)?.[0] ?? "";
+      const shape = (token: string) =>
+        token.replace(/\s+/g, " ").replace(/>1</, "><").replace(/="[^"]*"/g, '=""').replace(/<svg[\s\S]*?<\/svg>/, "")
+          .trim();
+      check(
+        blank.includes('aria-label="Remove {label}"') && blank.includes('data-combobox-remove=""') &&
+          blank.includes('<input type="hidden" name="m" value="">') &&
+          blank.includes('<input type="hidden" name="m-new" value="" data-combobox-new>') &&
+          shape(blank).replace(/<input type="" name="" value="" data-combobox-new>/, "") === shape(drawn),
+        `Combobox: the <template data-combobox-token> does not hold a token like the ones rendered (${blank} / ${drawn})`,
+      );
+      const tagged = out(TagInput({ id: "t", name: "t" }));
+      check(
+        templateOf(tagged, "data-combobox-token").includes('<input type="hidden" name="t" value="">') &&
+          !templateOf(tagged, "data-combobox-token").includes("data-combobox-new") &&
+          !live(tagged).includes("combobox__token") &&
+          !out(Combobox({ id: "s", name: "s", options: cities })).includes("data-combobox-token"),
+        "TagInput: no empty token for the script to clone (or a single Combobox carries one it never needs)",
+      );
+      const script = await readTextFile(comboboxJs);
+      check(
+        script.includes("template[data-combobox-token]") && script.includes("cloneNode(true)"),
+        "combobox.js does not clone the template's token",
+      );
+
+      // The older one-off props are the last word.
+      const old = out(Combobox({
+        id: "o",
+        name: "o",
+        options: [],
+        multi: true,
+        emptyText: "old empty",
+        selectedText: "old picked",
+        createLabel: "old {value}",
+        creatable: true,
+        labels: { empty: "new empty", alreadySelected: "new picked", create: "new {value}" },
+      }));
+      check(
+        old.includes(">old empty</div>") && old.includes('data-combobox-empty="old empty"') &&
+          old.includes('data-combobox-selected-text="old picked"') && old.includes('data-label-create="old {value}"') &&
+          !old.includes("new "),
+        "Combobox: emptyText, selectedText and createLabel must still work, and win over labels",
+      );
+      const capped = out(ComboboxList({ id: "l", options: cities, total: 9, moreText: "old {shown}/{total}" }));
+      check(capped.includes(">old 2/9</div>"), "ComboboxList: moreText must still word the note under a capped list");
+      const needed = out(
+        html`${Combobox({ id: "r", name: "r", options: cities, required: true })}${
+          Combobox({ id: "q", name: "q", options: cities, required: true, multi: true, requiredMessage: "old" })
+        }`,
+      );
+      check(
+        needed.includes('data-combobox-required="Please select an item in the list."') &&
+          needed.includes('data-combobox-required="old"'),
+        "Combobox: the required wording changed, or requiredMessage no longer words one field",
+      );
+    }
+    {
+      const l = marked(TAG_INPUT_LABELS);
+      const all = out(html`${
+        TagInput({
+          id: "a",
+          name: "a",
+          required: true,
+          pattern: "[a-z]+",
+          max: 3,
+          maxLength: 9,
+          suggestions: ["1", "2"],
+          labels: l,
+        })
+      }${TagInput({ id: "b", name: "b", suggestions: ["1"], labels: l })}${
+        TagInput({ id: "c", name: "c", action: "/tags", labels: l })
+      }`);
+      await translated("TagInput", TAG_INPUT_LABELS, all, { script: comboboxJs });
+    }
+
+    /* ------------------------------------------------ Input, Textarea */
+    {
+      const l = marked(INPUT_LABELS);
+      const all = out(
+        html`${Input({ type: "search", name: "q", labels: l })}${
+          Input({ name: "n", maxLength: 9, counter: true, labels: l })
+        }${
+          Input({
+            type: "email",
+            name: "e",
+            domains: ["1.example", "2.example"],
+            labels: l,
+            selectLabels: marked(LIST_LABELS),
+          })
+        }${
+          Input({ type: "tel", name: "p", countries: [{ code: "+1" }], labels: l, selectLabels: marked(LIST_LABELS) })
+        }${Input({ name: "d", mask: "date", labels: l })}${Input({ name: "t", mask: "time", labels: l })}`,
+      );
+      await translated("Input", INPUT_LABELS, all, {
+        // The two selects are Selects: their list is combobox.js's.
+        script: ["components/input/input.js", comboboxJs],
+        // The domains are the caller's.
+        allow: ["example"],
+      });
+      const p = marked(PASSWORD_LABELS);
+      await translated(
+        "Input (password)",
+        PASSWORD_LABELS,
+        out(Input({ type: "password", name: "p", strength: true, strengthMin: 3, passwordLabels: p })),
+        { script: "components/input/input.js" },
+      );
+      const plain = out(
+        html`${Input({ name: "n", maxLength: 9, counter: true, value: "abc" })}${
+          Textarea({ name: "m", maxLength: 9, counter: true })
+        }`,
+      );
+      check(
+        plain.includes('aria-live="polite">3 / 9</span>') && plain.includes('aria-live="polite">0 / 9</span>') &&
+          !plain.includes("data-label-counter"),
+        `Input / Textarea: the counter's default wording changed, or travels when it need not (${plain})`,
+      );
+      const counted = out(
+        Textarea({ name: "m", maxLength: 9, counter: true, value: "ab", labels: { counter: "{n} de {max}" } }),
+      );
+      check(
+        counted.includes('data-label-counter="{n} de {max}">2 de 9</span>'),
+        "Textarea: labels.counter does not word the counter, here and for the script",
+      );
+
+      // A picker's own labels go through `pickerLabels`, whichever picker the type renders.
+      const dateMarks = marked(DATE_PICKER_LABELS);
+      const picked = {
+        date: out(Input({ type: "date", name: "d", pickerLabels: dateMarks })),
+        week: out(Input({ type: "week", name: "w", pickerLabels: dateMarks })),
+        month: out(Input({ type: "month", name: "m", pickerLabels: marked(months.MONTH_PICKER_LABELS) })),
+        time: out(Input({ type: "time", name: "t", pickerLabels: marked(TIME_PICKER_LABELS) })),
+      };
+      const reaches = (markup: string, defaults: Dict, key: string) =>
+        markup.includes(`«#${names(defaults).indexOf(key)}»`);
+      check(
+        reaches(picked.date, DATE_PICKER_LABELS, "placeholder") && reaches(picked.date, DATE_PICKER_LABELS, "panel") &&
+          !picked.date.includes("Pick a date") && reaches(picked.week, DATE_PICKER_LABELS, "weekPlaceholder") &&
+          reaches(picked.week, DATE_PICKER_LABELS, "weekColumn") &&
+          reaches(picked.month, months.MONTH_PICKER_LABELS, "placeholder") &&
+          reaches(picked.month, months.MONTH_PICKER_LABELS, "previous") &&
+          reaches(picked.time, TIME_PICKER_LABELS, "hours") && reaches(picked.time, TIME_PICKER_LABELS, "toggle"),
+        "Input: pickerLabels does not reach the DatePicker (date, week), MonthPicker (month) or TimePicker (time)",
+      );
+    }
+
+    // Select passes its labels on to the list it renders; DateTimePicker its dateLabels to the date part.
+    {
+      const { Select } = await import("../../components/select/select.ts");
+      const { DateTimePicker: Both } = await import("../../components/datetimepicker/datetimepicker.ts");
+      const list = out(Select({
+        id: "s",
+        name: "s",
+        options: cities,
+        labels: { navigate: "«n»", select: "«s»", matchOther: "«{n}»", empty: "«e»" },
+      }));
+      check(
+        list.includes("«n»</span>") && list.includes("«s»</span>") && list.includes(">«2»</span>") &&
+          list.includes('data-label-match-other="«{n}»"') && list.includes('data-combobox-empty="«e»"') &&
+          !/navigate|matches/.test(list),
+        `Select: labels do not reach the hint bar and the notes of its list (${list.slice(-600)})`,
+      );
+      const both = out(Both({
+        id: "d",
+        name: "d",
+        today,
+        dateLabels: { placeholder: "«date»", panel: "«cal»" },
+        timeLabels: { hours: "«h»" },
+      }));
+      check(
+        both.includes(">«date»</span>") && both.includes('aria-label="«cal»"') && both.includes('aria-label="«h»"') &&
+          !both.includes(">Pick a date<"),
+        "DateTimePicker: dateLabels must reach its DatePicker, beside timeLabels",
+      );
+    }
+  }
+  // DataTable and RowActions, Slider, Progress and Spinner, and the document
+  // shell (createCoreTemplate). Choice prints no text of its own.
+  {
+    const table = await import("../../components/data-table/data-table.ts");
+    const { DATA_TABLE_LABELS, ROW_ACTIONS_LABELS } = table;
+    const { DROPDOWN_LABELS: MENU_LABELS } = await import("../../components/dropdown/dropdown.ts");
+    const { SLIDER_LABELS, Slider } = await import("../../components/slider/slider.ts");
+    const { PROGRESS_LABELS, Progress, ProgressRing, Spinner, SPINNER_LABELS } = await import(
+      "../../components/progress/progress.ts"
+    );
+    const { CORE_LABELS, createCoreTemplate } = await import("../../templates/core.ts");
+    const { CONFIRM_MODAL_LABELS: ASK_LABELS } = await import("../../components/modal/modal.ts");
+
+    type Row = { id: string; a: string };
+    const rows: Row[] = [{ id: "1", a: "2" }, { id: "3", a: "4" }];
+    const rowKey = (row: Row) => row.id;
+    const column = { key: "a", label: "5" };
+    const many = Array.from({ length: 10 }, (_, i) => String(i));
+    const bulk = html`<button type="submit">6</button>`;
+
+    {
+      const l = marked(DATA_TABLE_LABELS);
+      // A select filter is a Select and a text filter an Input: the hint bar
+      // under the list and the search box's clear button are worded through
+      // `selectLabels` and `inputLabels`.
+      const hints = { navigate: "«n»", select: "«s»", matchOne: "«m» {n}", matchOther: "«m» {n}" };
+      // Every opt-in at once: selection with the "select all" offer, row
+      // actions, detail rows (one of them lazy), a Columns menu long enough
+      // to get its search box, and server-driven column filters.
+      const full = table.DataTable<Row>({
+        id: "t",
+        columns: [
+          column,
+          { key: "b", label: "7", filter: { type: "text" } },
+          { key: "c", label: "8", filter: { type: "select", options: many.map((value) => ({ value })) } },
+          ...many.map((key) => ({ key: `k${key}`, label: key })),
+        ],
+        rows,
+        rowKey,
+        selectable: true,
+        selected: ["1"],
+        bulkAction: "/bulk",
+        bulkActions: bulk,
+        selectAll: { total: 40 },
+        rowActions: () => html`9`,
+        pinEnd: true,
+        rowDetail: (row) => (row.id === "1" ? html`0` : undefined),
+        rowDetailAction: (row) => (row.id === "3" ? "/detail" : undefined),
+        columnToggle: true,
+        filterAction: "/filter",
+        labels: l,
+        selectLabels: hints,
+      });
+      // The other branches: filters that run on the page, and no rows at all.
+      const client = table.DataTable<Row>({
+        id: "c",
+        columns: [{ ...column, filter: { type: "text" } }],
+        rows,
+        rowKey,
+        labels: l,
+        inputLabels: { clear: "«c»" },
+      });
+      const none = table.DataTable<Row>({ id: "e", columns: [column], rows: [], rowKey, labels: l });
+      await translated("DataTable", DATA_TABLE_LABELS, out(html`${full}${client}${none}`), {
+        // Whatever `data-label-*` its filter controls and menu carry is read by their own scripts.
+        script: [
+          "components/data-table/data-table.js",
+          "components/combobox/combobox.js",
+          "components/select/select.js",
+          "components/dropdown/dropdown.js",
+          "components/input/input.js",
+        ],
+      });
+    }
+    {
+      const l = marked(ROW_ACTIONS_LABELS);
+      const items = [{ label: "1", href: "#" }, { label: "2", post: "/x", danger: true }];
+      await translated(
+        "RowActions",
+        ROW_ACTIONS_LABELS,
+        out(
+          html`${table.RowActions({ id: "r", items, labels: l })}${
+            table.RowActions({ id: "m", display: "menu", items, labels: l, dropdownLabels: marked(MENU_LABELS) })
+          }`,
+        ),
+      );
+    }
+    await translated(
+      "Slider",
+      SLIDER_LABELS,
+      out(Slider({ id: "s", name: "s", label: "1", range: true, labels: marked(SLIDER_LABELS) })),
+      { script: "components/slider/slider.js" },
+    );
+    {
+      const l = marked(PROGRESS_LABELS);
+      await translated(
+        "Progress",
+        PROGRESS_LABELS,
+        out(
+          html`${Progress({ value: 40, showValue: true, labels: l })}${
+            ProgressRing({ value: 40, showValue: true, labels: l })
+          }`,
+        ),
+      );
+      const bare = out(
+        html`${Progress({ value: 40, labels: l })}${ProgressRing({ value: 40, showValue: true, labels: l })}`,
+      );
+      check(
+        count(bare, "«#0»40") === 2 && !bare.includes("40%"),
+        `Progress / ProgressRing: labels.percent must word the value everywhere it is printed (${bare})`,
+      );
+    }
+    await translated("Spinner", SPINNER_LABELS, out(Spinner({ labels: marked(SPINNER_LABELS) })));
+
+    const view = { requestId: "1", runtimePath: "/__rapid/ui.js", path: "/", asset: (p: string) => p, query: {} };
+    const page = (options: Parameters<typeof createCoreTemplate>[0]) =>
+      out(createCoreTemplate(options).render({ body: html`1`, title: "2" }, view) as Html);
+    // The shell's own text; the parts it renders are checked just below.
+    await translated(
+      "createCoreTemplate",
+      CORE_LABELS,
+      page({ labels: marked(CORE_LABELS), confirmDialog: false, toastRegion: false }),
+    );
+    {
+      // The page's ConfirmModal and LoadingBar take their props through the shell.
+      const asked = page({ confirmDialog: { labels: marked(ASK_LABELS) }, loadingBar: { ariaLabel: "«bar»" } });
+      const left = Object.values(ASK_LABELS).filter((text) => asked.includes(String(text)));
+      check(
+        Object.keys(ASK_LABELS).every((_, i) => asked.includes(`«#${i}»`)) && left.length === 0,
+        `createCoreTemplate({ confirmDialog: { labels } }) does not reach the ConfirmModal (${left.join(" | ")})`,
+      );
+      check(
+        asked.includes('aria-label="«bar»"') && asked.includes("data-loading-bar"),
+        "createCoreTemplate({ loadingBar: { ariaLabel } }) does not reach the LoadingBar",
+      );
+      const plain = page({ confirmDialog: true, loadingBar: true });
+      check(
+        plain === page({ loadingBar: true }) && plain.includes(">Are you sure?<") &&
+          plain.includes("data-loading-bar") &&
+          plain.includes(">Skip to content</a>") && !page({ confirmDialog: false }).includes("data-confirm-dialog"),
+        "createCoreTemplate: `true` / `false` for confirmDialog and loadingBar stopped meaning what they did",
+      );
+    }
+
+    // A language is translated once; a label at the call site still wins.
+    {
+      const TableDe = withLabels(table.DataTable, { empty: "Nichts", selectAllRows: "Alle Zeilen" });
+      const props = { id: "w", columns: [column], rowKey, selectable: true };
+      const de = out(html`${TableDe({ ...props, rows })}${TableDe({ ...props, rows: [] })}`);
+      check(
+        de.includes('aria-label="Alle Zeilen"') && de.includes(">Nichts</div>") && !de.includes("Nothing to show.") &&
+          de.includes('aria-label="Select row 1"'),
+        `withLabels(DataTable) does not replace the defaults it was given, and only those (${de})`,
+      );
+      const site = out(TableDe({ ...props, rows: [], labels: { empty: "Leer" } }));
+      check(
+        site.includes(">Leer</div>") && !site.includes("Nichts") && site.includes('aria-label="Alle Zeilen"'),
+        "withLabels(DataTable): a label passed at the call site must win, and the others stay",
+      );
+    }
+
+    // The older props still work and are the last word; `ariaLabel` wins over the spelling it replaces.
+    {
+      const shows = (name: string, markup: Html, ...needles: string[]) => {
+        const text = out(markup);
+        for (const needle of needles) check(text.includes(needle), `${name} is ignored (${needle} not in the markup)`);
+        return text;
+      };
+      const base = { id: "a", columns: [column], rows, rowKey };
+      const picked = { ...base, selectable: true, selected: ["1"], bulkActions: bulk };
+
+      const counted = shows(
+        "DataTable countLabels",
+        table.DataTable<Row>({
+          ...picked,
+          countLabels: { one: "old one", other: "old {n}" },
+          labels: { countOne: "new one", countOther: "new {n}" },
+        }),
+        ">old one</span>",
+        'data-one="old one"',
+        'data-other="old {n}"',
+      );
+      check(!counted.includes("new "), "DataTable: countLabels must win over labels.countOne / countOther");
+      shows(
+        "DataTable labels.countOne / countOther",
+        table.DataTable<Row>({
+          ...picked,
+          selected: ["1", "3"],
+          labels: { countOne: "new one", countOther: "new {n}" },
+        }),
+        ">new 2</span>",
+        'data-one="new one"',
+        'data-other="new {n}"',
+      );
+      check(
+        !/data-(one|other)=/.test(out(table.DataTable<Row>(picked))),
+        "DataTable: the default count wording must not travel (data-table.js holds it)",
+      );
+
+      const offered = shows(
+        "DataTable selectAll.label / selectedLabel / clearLabel",
+        table.DataTable<Row>({
+          ...picked,
+          selectAll: { total: 1234, label: "old all", selectedLabel: "old taken", clearLabel: "old clear" },
+          labels: { selectAll: "new {n}", allSelected: "new taken {n}", clearSelection: "new clear" },
+        }),
+        'data-label="old all"',
+        ">old all</button>",
+        'data-selected="old taken"',
+        'data-clear="old clear"',
+      );
+      check(!offered.includes("new "), "DataTable: selectAll's own labels must win over labels.selectAll and the rest");
+      shows(
+        "DataTable labels.selectAll / allSelected / clearSelection",
+        table.DataTable<Row>({
+          ...picked,
+          selectAll: { total: 1234 },
+          labels: { selectAll: "every {n}", allSelected: "all {n} in", clearSelection: "undo" },
+        }),
+        'data-label="every 1,234"',
+        ">every 1,234</button>",
+        'data-selected="all 1,234 in"',
+        'data-clear="undo"',
+      );
+
+      const empty = shows(
+        "DataTable emptyMessage",
+        table.DataTable<Row>({ ...base, rows: [], emptyMessage: "old", labels: { empty: "new" } }),
+        ">old</div>",
+      );
+      check(!empty.includes("new"), "DataTable: emptyMessage must win over labels.empty");
+
+      const pinned = { ...base, pinEnd: true };
+      shows(
+        "DataTable scrollLabel",
+        table.DataTable<Row>({ ...pinned, title: "5", scrollLabel: "old" }),
+        'aria-label="old"',
+      );
+      shows(
+        "DataTable ariaLabel",
+        table.DataTable<Row>({ ...pinned, title: "5", scrollLabel: "old", ariaLabel: "new" }),
+        'aria-label="new"',
+      );
+      // The title names a titled table: the label is only what an untitled one falls back to.
+      shows(
+        "DataTable title as the scroll box's name",
+        table.DataTable<Row>({ ...pinned, title: "5", labels: { scroll: "label" } }),
+        'role="group" aria-label="5"',
+      );
+      shows(
+        "DataTable labels.scroll",
+        table.DataTable<Row>({ ...pinned, labels: { scroll: "label" } }),
+        'role="group" aria-label="label"',
+      );
+
+      const item = [{ label: "1", href: "#" }];
+      for (const display of ["strip", "menu"] as const) {
+        shows(
+          `RowActions label (${display})`,
+          table.RowActions({ id: "r", display, label: "old", items: item }),
+          '<span class="sr-only">old</span>',
+          'role="group" aria-label="old"',
+        );
+        const named = shows(
+          `RowActions ariaLabel (${display})`,
+          table.RowActions({ id: "r", display, label: "old", ariaLabel: "new", items: item }),
+          '<span class="sr-only">new</span>',
+          'role="group" aria-label="new"',
+        );
+        check(!named.includes("old"), `RowActions (${display}): ariaLabel must win over label`);
+      }
+
+      shows("Spinner label", Spinner({ label: "old" }), 'aria-label="old"');
+      shows(
+        "Spinner ariaLabel",
+        Spinner({ label: "old", ariaLabel: "new", labels: { loading: "least" } }),
+        'aria-label="new"',
+      );
+    }
+  }
+  // The components added last (ChoiceCard, Section and LogoCloud print no word of their own).
+  {
+    const { FILE_INPUT_LABELS, FileInput } = await import("../../components/file-input/file-input.ts");
+    const { Repeater, REPEATER_LABELS } = await import("../../components/repeater/repeater.ts");
+    const { SORTABLE_LABELS, SortableList } = await import("../../components/sortable/sortable.ts");
+    const { INLINE_EDIT_LABELS, InlineEdit } = await import("../../components/inline-edit/inline-edit.ts");
+    const { COMPARE_TABLE_LABELS, CompareTable } = await import("../../components/compare-table/compare-table.ts");
+    const { CHAT_LABELS, ChatComposer, ChatList, ChatTyping } = await import("../../components/chat/chat.ts");
+    const { LIVE_STATUS_LABELS, LiveStatus } = await import("../../components/live-status/live-status.ts");
+    const { LIVE_FEED_LABELS, LiveFeed } = await import("../../components/live-feed/live-feed.ts");
+    const { Presence, PRESENCE_LABELS } = await import("../../components/presence/presence.ts");
+    const { LOADING_BAR_LABELS, LoadingBar } = await import("../../components/loading-bar/loading-bar.ts");
+    const { LOAD_MORE_LABELS, LoadMore } = await import("../../components/load-more/load-more.ts");
+
+    await translated(
+      "FileInput",
+      FILE_INPUT_LABELS,
+      // A stored file brings the no-script "Remove {name}" flag, a size limit the words a size is said in.
+      out(FileInput({ id: "f", name: "f", maxSize: 1, value: { name: "1" }, labels: marked(FILE_INPUT_LABELS) })),
+      { script: "components/file-input/file-input.js" },
+    );
+    await translated(
+      "Repeater",
+      REPEATER_LABELS,
+      out(Repeater({
+        id: "r",
+        name: "r",
+        row: () => html``,
+        rows: [{}],
+        min: 1,
+        max: 2,
+        reorder: true,
+        labels: marked(REPEATER_LABELS),
+      })),
+      { script: "components/repeater/repeater.js" },
+    );
+    await translated(
+      "SortableList",
+      SORTABLE_LABELS,
+      out(SortableList({
+        id: "s",
+        items: [{ id: "a", label: "1" }, { id: "b", label: "2" }],
+        fallback: true,
+        labels: marked(SORTABLE_LABELS),
+      })),
+      { script: "components/sortable/sortable.js" },
+    );
+    await translated(
+      "InlineEdit",
+      INLINE_EDIT_LABELS,
+      out(InlineEdit({ id: "e", name: "e", ariaLabel: "1", labels: marked(INLINE_EDIT_LABELS) })),
+      { script: "components/inline-edit/inline-edit.js" },
+    );
+    await translated(
+      "CompareTable",
+      COMPARE_TABLE_LABELS,
+      out(CompareTable({
+        id: "c",
+        caption: "1",
+        plans: [{ name: "2", recommended: true }, { name: "3" }, { name: "4" }],
+        groups: [{ features: [{ label: "5", hint: "6", values: [true, false, "7"] }] }],
+        labels: marked(COMPARE_TABLE_LABELS),
+      })),
+    );
+    {
+      const l = marked(CHAT_LABELS);
+      const statuses = ["sending", "sent", "delivered", "read", "failed"] as const;
+      await translated(
+        "Chat",
+        CHAT_LABELS,
+        out(html`${
+          ChatList({
+            id: "l",
+            ariaLabel: "1",
+            entries: statuses.map((status) => ({ direction: "out" as const, content: "2", status })),
+            labels: l,
+          })
+        }${ChatTyping({ labels: l })}${ChatComposer({ id: "c", labels: l })}`),
+      );
+    }
+    await translated(
+      "LiveStatus",
+      LIVE_STATUS_LABELS,
+      out(LiveStatus({ labels: marked(LIVE_STATUS_LABELS) })),
+      { script: "components/live-status/live-status.js" },
+    );
+    await translated(
+      "LiveFeed",
+      LIVE_FEED_LABELS,
+      out(LiveFeed({ id: "f", channel: "c", labels: marked(LIVE_FEED_LABELS) })),
+      { script: "components/live-feed/live-feed.js" },
+    );
+    await translated(
+      "Presence",
+      PRESENCE_LABELS,
+      out(Presence({
+        id: "p",
+        channel: "c",
+        users: [{ id: "a", name: "1" }, { id: "b", name: "2" }, { id: "c", name: "3" }],
+        max: 1,
+        labels: marked(PRESENCE_LABELS),
+      })),
+      { script: "components/presence/presence.js" },
+    );
+    await translated("LoadingBar", LOADING_BAR_LABELS, out(LoadingBar({ labels: marked(LOADING_BAR_LABELS) })));
+    await translated(
+      "LoadMore",
+      LOAD_MORE_LABELS,
+      out(LoadMore({ id: "m", href: "#", labels: marked(LOAD_MORE_LABELS) })),
+      { script: "components/load-more/load-more.js" },
+    );
+
+    // Each script keeps the English only as a fallback for hand-written markup: beside the attribute it reads.
+    for (
+      const [file, attr, english] of [
+        ["file-input", "data-label-empty", "No file chosen"],
+        ["repeater", "data-label-removed", "Row {n} removed"],
+        ["sortable", "data-label-lifted", "{item} lifted. Position {position} of {total}."],
+        ["inline-edit", "data-label-failed", "Could not save. Try again."],
+        ["live-status", "data-label-offline", "You are offline."],
+        ["live-feed", "data-label-show", "Show {n} new"],
+        ["presence", "data-label-joined", "{name} joined"],
+        ["load-more", "data-label-end", "No more to load"],
+      ]
+    ) {
+      const script = await readTextFile(`components/${file}/${file}.js`);
+      check(
+        script.includes(`"${attr}"`) && script.includes(`"${english}"`),
+        `${file}.js: ${attr} needs its English fallback for hand-written markup`,
+      );
+    }
+
+    // The name a caller gives (`ariaLabel`) wins over the default name in `labels`; the default is translatable.
+    {
+      const feed = (props: Record<string, unknown>) => out(LiveFeed({ id: "f", channel: "c", ...props }));
+      check(
+        feed({}).includes('aria-label="Live updates"') &&
+          feed({ labels: { name: "«name»" } }).includes('aria-label="«name»"') &&
+          feed({ ariaLabel: "«own»", labels: { name: "«name»" } }).includes('aria-label="«own»"') &&
+          !feed({ labelledBy: "h", labels: { name: "«name»" } }).includes("«name»"),
+        "LiveFeed: ariaLabel must win over labels.name, and labelledBy over both",
+      );
+      check(
+        out(LoadingBar()).includes('aria-label="Loading"') &&
+          out(LoadingBar({ labels: { name: "«name»" } })).includes('aria-label="«name»"') &&
+          out(LoadingBar({ ariaLabel: "«own»", labels: { name: "«name»" } })).includes('aria-label="«own»"'),
+        "LoadingBar: ariaLabel must win over labels.name",
+      );
+      // The size words travel only with a size limit: a field without one renders as it did.
+      check(
+        !out(FileInput({ id: "f", name: "f" })).includes("data-label-size") &&
+          out(FileInput({ id: "f", name: "f", maxSize: 1 })).includes('data-label-size-kb="{n} KB"'),
+        "FileInput: the size labels belong to a field with maxSize, and only to it",
+      );
+    }
+
+    // withLabels: a language's defaults once; a call-site label still wins, the rest stay.
+    {
+      const PresenceDe = withLabels(Presence, { none: "Niemand sonst ist hier", joined: "{name} ist da" });
+      const de = out(PresenceDe({ id: "p", channel: "c" }));
+      check(
+        de.includes(">Niemand sonst ist hier</span>") && de.includes('data-label-joined="{name} ist da"') &&
+          !de.includes("Nobody else is here") && de.includes('data-label-left="{name} left"'),
+        `withLabels(Presence) does not replace the defaults it was given, and only those (${de})`,
+      );
+      const site = out(PresenceDe({ id: "p", channel: "c", labels: { none: "Keiner da" } }));
+      check(
+        site.includes(">Keiner da</span>") && !site.includes("Niemand sonst") &&
+          site.includes('data-label-joined="{name} ist da"'),
+        "withLabels(Presence): a label passed at the call site must win, the rest staying translated",
+      );
+    }
   }
 
   // A language is translated once, not at every call site; a call site still wins.
@@ -1585,10 +2460,16 @@ if (await pathExists("dist/ui.js") && await pathExists("dist/ui.css")) {
       labels,
     }));
   labelled("ScrollSpy", SCROLL_SPY_LABELS, (labels) => ScrollSpy({ id: "sp", items: links, labels }));
-  labelled("Select", SELECT_LABELS, (labels) => Select({ id: "se", name: "se", options: [], labels }), {
-    // The keyboard-hint bar is ComboboxList's ("navigate", "select", "0 matches").
-    foreign: /<div\s+class="combobox__hints">[\s\S]*?<\/div>/g,
-  });
+  // Two lists, for both counts of the hint bar ("0 matches", "1 match"); the list is combobox.js's.
+  labelled(
+    "Select",
+    SELECT_LABELS,
+    (labels) =>
+      html`${Select({ id: "se", name: "se", options: [], labels })}${
+        Select({ id: "s1", name: "s1", options: [{ value: "1", label: "1" }], labels })
+      }`,
+    { readers: ["components/combobox/combobox.js"] },
+  );
   labelled("Sheet", SHEET_LABELS, (labels) => Sheet({ id: "sh", title: "1", body: "2", labels }));
   labelled(
     "Sidebar",
