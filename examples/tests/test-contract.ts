@@ -71,12 +71,13 @@ const live: Expectation[] = [
   // LiveStatus: both states of the connection.
   { needle: "{ connected: true }", usedBy: "live-status.js: back online" },
   { needle: "{ connected: false }", usedBy: "live-status.js: lost (on every close, a failed retry included)" },
+  { needle: "paused: true", usedBy: "live-status.js: a hidden tab's paused socket (pauseHidden) is not an outage" },
   // LiveFeed and Presence: the push's shape, and the call that asks for a channel.
   {
     needle: "{ channel: frame.channel, data: frame.data }",
     usedBy: "live-feed.js, presence.js: detail.channel picks the component, detail.data is the payload",
   },
-  { needle: "connect(list)", usedBy: "shared/js/live.js: window.rapid.live.connect(channels)" },
+  { needle: "connect(list", usedBy: "shared/js/live.js: window.rapid.live.connect(channels)" },
 ];
 
 const missing: string[] = [];

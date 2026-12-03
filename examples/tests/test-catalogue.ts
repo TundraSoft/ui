@@ -12829,6 +12829,27 @@ async function realtimeKit(group: string): Promise<void> {
       await p.close();
     }
     {
+      // rAPId 0.17 `pauseHidden`: a hidden tab's socket closed on purpose
+      // is not a lost connection — no "Connection lost", and no "Back
+      // online" when the tab is shown again and the socket reopens.
+      const p = await open("live-status");
+      await record(p, "live-status:change");
+      await send(p, "rapid:live", { connected: false, paused: true });
+      await pause(150);
+      const paused = await status(p, "cat-live-bar");
+      await send(p, "rapid:live", { connected: true });
+      await pause(150);
+      const resumed = await status(p, "cat-live-bar");
+      const changes = (await seen(p, "live-status:change")).filter((c) => c.id === "cat-live-bar");
+      check(
+        !paused.shown && !resumed.shown && changes.length === 0,
+        `feedback: LiveStatus treats a paused socket as lost (${
+          JSON.stringify({ paused: paused.state, resumed: resumed.state, changes })
+        })`,
+      );
+      await p.close();
+    }
+    {
       const p = await open("live-status", { js: false });
       const plain = await status(p, "cat-live-bar");
       check(
