@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.34.0](https://github.com/TundraSoft/ui/compare/v0.33.0...v0.34.0) (2026-12-03)
+
+
+### Features
+
+* **deps:** require rAPId ^0.17.0 ([#137](https://github.com/TundraSoft/ui/issues/137)) ([d7b2b49](https://github.com/TundraSoft/ui/commit/d7b2b4943bd0916908f0182d2aa1af0e18481976)), closes [#136](https://github.com/TundraSoft/ui/issues/136)
+
 ## [0.33.0](https://github.com/TundraSoft/ui/compare/v0.32.1...v0.33.0) (2026-12-02)
 
 
