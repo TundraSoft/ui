@@ -6,7 +6,7 @@
       "name": "@tundralibs/ui",
       "devDependencies": {
         "@tundralibs/compat": "npm:@jsr/tundralibs__compat@^2.7.2",
-        "@tundralibs/rapid": "npm:@jsr/tundralibs__rapid@^0.16.0",
+        "@tundralibs/rapid": "npm:@jsr/tundralibs__rapid@^0.17.0",
         "axe-core": "4.10.2",
         "esbuild": "0.25.12",
         "playwright-core": "1.65.2",
@@ -160,7 +160,7 @@
 
     "@tundralibs/compat": ["@jsr/tundralibs__compat@2.8.3", "https://npm.jsr.io/~/11/@jsr/tundralibs__compat/2.8.3.tgz", { "dependencies": { "@jsr/std__media-types": "^1.1.0", "@jsr/std__path": "^1.1.6", "@jsr/std__testing": "^1.0.21", "ws": "^8.21.0" } }, "sha512-3pdwj92aUUq9XHgWpojK0yWjyLwG0GHrzXU6cyauDS5bpyNkfyBignb3e76FFsjECbRllncKL9xQ0+TSk4ziGQ=="],
 
-    "@tundralibs/rapid": ["@jsr/tundralibs__rapid@0.16.0", "https://npm.jsr.io/~/11/@jsr/tundralibs__rapid/0.16.0.tgz", { "dependencies": { "@jsr/tundralibs__ambient": "^0.2.9", "@jsr/tundralibs__compat": "^2.8.3", "@jsr/tundralibs__cronus": "^1.2.0", "@jsr/tundralibs__crypt": "^1.6.0", "@jsr/tundralibs__doctor": "^1.5.3", "@jsr/tundralibs__id": "^1.1.4", "@jsr/tundralibs__metro-man": "^1.0.8", "@jsr/tundralibs__norm": "^1.14.0", "@jsr/tundralibs__pact": "^0.15.0", "@jsr/tundralibs__radrouter": "^1.3.2", "@jsr/tundralibs__rpc": "^1.3.0", "@jsr/tundralibs__slogger": "^1.2.4", "@jsr/tundralibs__tracer": "^0.6.4", "@jsr/tundralibs__utils": "^1.8.1" } }, "sha512-Y8/GzzsqSp4ORY1uixneBdE/ynxX3LoWOyPJO6DyN45HXSoD7qiPbrQUGNcAwDQcGrXe/QHhGydKqbeuZjCd9g=="],
+    "@tundralibs/rapid": ["@jsr/tundralibs__rapid@0.17.0", "https://npm.jsr.io/~/11/@jsr/tundralibs__rapid/0.17.0.tgz", { "dependencies": { "@jsr/tundralibs__ambient": "^0.2.9", "@jsr/tundralibs__compat": "^2.8.3", "@jsr/tundralibs__cronus": "^1.2.0", "@jsr/tundralibs__crypt": "^1.6.0", "@jsr/tundralibs__doctor": "^1.5.3", "@jsr/tundralibs__id": "^1.1.4", "@jsr/tundralibs__metro-man": "^1.0.8", "@jsr/tundralibs__norm": "^1.14.0", "@jsr/tundralibs__pact": "^0.15.0", "@jsr/tundralibs__radrouter": "^1.3.2", "@jsr/tundralibs__rpc": "^1.3.0", "@jsr/tundralibs__slogger": "^1.2.4", "@jsr/tundralibs__tracer": "^0.6.4", "@jsr/tundralibs__utils": "^1.8.1" } }, "sha512-Q05lntFeB1JkTmc1BXOO2aZODoJQkeN0Yt9aDxZDV/wv8XWB/zZt94wMoPYt3rw+FplZvj0xL6Nr+b3xRGqKUg=="],
 
     "@types/geojson": ["@types/geojson@7946.0.16", "", {}, "sha512-6C8nqWur3j98U6+lXDfTUWIfgvZU+EumvpHKcYjujKH7woYyLj2sUmff0tRhrqM7BohUw7Pz3ZB1jj2gW9Fvmg=="],
 

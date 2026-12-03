@@ -116,6 +116,10 @@
   document.addEventListener("rapid:live", (event) => {
     const connected = event.detail && event.detail.connected;
     if (typeof connected !== "boolean") return;
+    // `rapid.live.connect(channels, { pauseHidden })` closes a hidden tab's
+    // socket on purpose (`{ connected: false, paused: true }`) and reopens
+    // it when the tab is shown: not an outage, so nothing to say either way.
+    if (event.detail.paused === true) return;
     liveDown = !connected;
     syncAll();
   });

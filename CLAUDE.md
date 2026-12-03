@@ -1202,8 +1202,11 @@ on the combined branch (96 components, 631 catalogue cases, 135 pages).
   (`uiLive`) is their shared helper: channel subscription, text-only template fill, one polite announcer. Learned from
   the runtime: an `outer` swap accepts a multi-node fragment and fires `rapid:swapped` on the first new element; a
   superseded or redirected request ends with **no** event, so the bar tracks requests per target instead of counting;
-  `rapid:live { connected: false }` repeats on every failed retry. The example app runs with `ui.live` on and
-  `test-app.ts` drives all five over the real socket; `test-contract.ts` checks 35 hooks.
+  `rapid:live { connected: false }` repeats on every failed retry. Since rAPId 0.17,
+  `rapid.live.connect(channels, { pauseHidden })` closes a hidden tab's socket on purpose and says
+  `{ connected: false, paused: true }`; LiveStatus ignores that event (a pause is not an outage, and the reopen is not
+  "Back online"), and `test-contract.ts` checks `paused: true` is still in `UI_LIVE`. The example app runs with
+  `ui.live` on and `test-app.ts` drives all five over the real socket; `test-contract.ts` checks 35 hooks.
 - **Forms**: `repeater` (rows named `<name>-<index>-<field>` plus `<name>-count` / `<name>-op`, because rAPId keeps form
   keys flat and `keptValues()` returns only top-level primitives; `rowsFrom` / `rowOpFrom` / `applyRowOp` in
   `shared/compose`; Add and Remove are real submit buttons without the script), `file-input` (the one-line file field,
