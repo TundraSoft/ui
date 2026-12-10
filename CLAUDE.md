@@ -1300,6 +1300,18 @@ it was built:
   second `=`.
 - **`Select({ searchable: 12 })`** (#125): a number is a threshold on the option count; booleans behave as before.
 
+**`uiFloat` and the containing block (#142, 2026-12-10, asked by the Brevily side).** `place()` wrote `left`/`top` in
+viewport coordinates, but a `position: fixed` panel counts from its containing block, which an ancestor's `transform`,
+`filter`, `perspective`, layout or paint containment or `will-change` of those moves off the viewport: a list floated
+out of a bar that slides in with a transform landed offset by the bar's position (345px in the check). `place()` now
+measures the block's origin with an empty fixed probe inserted beside the panel (so the panel's own transform, its enter
+animation or a `translate`, never enters the sum) and subtracts it; a panel in the top layer (`:popover-open`, `:modal`)
+always counts from the viewport. Measuring beats inferring from styles: whether `container-type` makes a containing
+block has changed between spec drafts. `follow()` also re-places when the panel or the anchor changes size (a
+`ResizeObserver`, writing one frame later so a moved shrink-to-fit panel cannot loop) and on any `transitionend` /
+`animationend` (the bar came to rest). `issueAsks()` checks a panel under a transformed `[data-dropdown-clip]` bar,
+above its anchor after shrinking, and after the bar drops its transform.
+
 **The build, hardened (2026-12-02, section 2 of the review).** With one bundle kept on purpose, the work went into
 making that one file hard to break and the same on every runtime:
 
