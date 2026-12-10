@@ -4275,10 +4275,20 @@ async function rangeAndProgress(group: string): Promise<void> {
       });
     /** The viewport point of a value on a slider's track. */
     const pointAt = (id: string, value: number, on: Page = p) =>
-      on.$eval(`#${id}`, (from, value) => {
+      on.$eval(`#${id}`, async (from, value) => {
         const input = from as HTMLInputElement;
         const track = input.parentElement!;
-        track.scrollIntoView({ block: "center", behavior: "instant" });
+        // Measure once the page has stopped moving. A focus() earlier in the
+        // block starts a smooth scroll (the reset's html:focus-within), and an
+        // instant scrollIntoView does not stop it: the press then landed where
+        // the thumb had been (Chrome 159 on Linux, every run). Timers, not
+        // frames: a page behind another tab gets no frames.
+        for (let i = 0, last = NaN; i < 60; i++) {
+          track.scrollIntoView({ block: "center", behavior: "instant" });
+          await new Promise((done) => setTimeout(done, 32));
+          if (scrollY === last) break;
+          last = scrollY;
+        }
         const box = track.getBoundingClientRect();
         let part = (value - Number(input.min)) / (Number(input.max) - Number(input.min));
         if (getComputedStyle(input).direction === "rtl") part = 1 - part;
