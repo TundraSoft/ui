@@ -38,10 +38,23 @@ export type FormProps = {
    * Submit on every change of a choice — a select, a radio, a checkbox, a
    * combobox pick — but not on typing: Enter still submits a search box
    * (shared/js/autosubmit.js). For a filter bar: give it
-   * `method: "get"` and, for an in-place swap, `attrs` with `data-action`
-   * / `data-target` / `data-swap` / `data-push`.
+   * `method: "get"`, `layout: false` with the bar's own row class in
+   * `attrs` (the kit's layout is a column), and, for an in-place swap,
+   * `data-action` / `data-target` / `data-swap` / `data-push` in `attrs`.
    */
   autosubmit?: boolean;
+  /**
+   * The kit's form layout: the `.form` class, a column of fields with a gap
+   * between them. `false` renders no class of the kit's own, so the
+   * `<form>` takes the layout of whatever class `attrs` gives it, or none:
+   * a filter bar laid out as a row, a one-button form in a table row, a
+   * menu or a sentence (sign out, pause, delete), where a flex column
+   * would stretch the button to the form's width. Everything else stays as
+   * it is with the layout: the CSRF field, the error banner, and the
+   * `data-validate` / `data-guard` / `data-dirty` / `data-autosubmit`
+   * hooks the scripts read. @default true
+   */
+  layout?: boolean;
   /**
    * `view.csrfToken`: rendered as the hidden field rAPId's `csrf()`
    * middleware checks when a POST arrives without the header (a no-JS
@@ -57,9 +70,12 @@ export type FormProps = {
 };
 
 /**
- * The hidden CSRF field for a form the `Form` template does not build (a
- * one-button form, a form in a modal). rAPId's `csrf()` middleware reads
- * it when the `x-csrf-token` header is absent — a submit without JS.
+ * The hidden CSRF field for a form the `Form` template does not build: a
+ * `<form>` written by hand, or markup that already sits inside a form.
+ * `Form({ csrfToken })` renders it for you, and `Form({ layout: false })`
+ * covers a one-button form without the kit's column layout. rAPId's
+ * `csrf()` middleware reads it when the `x-csrf-token` header is absent —
+ * a submit without JS.
  */
 export function CsrfField(props: { token?: string; name?: string }): Html {
   return props.token === undefined
@@ -82,7 +98,10 @@ export function Form(props: FormProps): Html {
   });
 
   return html`
-    <form ${classAttrs("form", attrs)}>${CsrfField({ token: props.csrfToken, name: props.csrfField })}${props
+    <form ${classAttrs(props.layout !== false && "form", attrs)}>${CsrfField({
+      token: props.csrfToken,
+      name: props.csrfField,
+    })}${props
       .error && FormErrorAlert(props.error)}${props.content}</form>
   `;
 }

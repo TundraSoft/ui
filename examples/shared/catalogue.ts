@@ -2676,6 +2676,43 @@ function entries(routes: DemoRoutes, state: CatalogueState): Omit<CatalogueEntry
           }),
         ),
         c(
+          "layout: false — no .form column: a filter row laid out by its own class, a one-button POST beside text",
+          html`
+            ${Form({
+              id: "cat-form-bare-bar",
+              action: "?filter",
+              method: "get",
+              layout: false,
+              attrs: { class: "d-flex gap-2 align-items-center" },
+              content: html`${
+                Input({
+                  type: "search",
+                  name: "q",
+                  placeholder: "Search",
+                  size: "sm",
+                  attrs: { "aria-label": "Search links" },
+                })
+              }${
+                Select({
+                  id: "cat-form-bare-status",
+                  name: "status",
+                  size: "sm",
+                  options: [{ value: "", label: "All" }, { value: "active", label: "Active" }],
+                  attrs: { "aria-label": "Link status" },
+                })
+              }${Button({ label: "Filter", size: "sm", variant: "outline", type: "submit" })}`,
+            })}
+            <div class="mt-2">Signed in as Ada. ${Form({
+              id: "cat-form-bare-out",
+              action: "?signout",
+              csrfToken: "demo-token",
+              layout: false,
+              attrs: { class: "d-inline" },
+              content: Button({ label: "Sign out", size: "sm", variant: "outline", type: "submit" }),
+            })}</div>
+          `,
+        ),
+        c(
           "method get + error banner",
           Form({
             id: "cat-form-2",

@@ -1300,6 +1300,14 @@ it was built:
   second `=`.
 - **`Select({ searchable: 12 })`** (#125): a number is a threshold on the option count; booleans behave as before.
 
+**`Form({ layout: false })` (#140, 2026-12-10, asked by the Brevily side).** `Form` always wrote `class="form"`, a flex
+column, so a filter bar laid out by its own class turned into a column (an app class that sets `display: flex` but not
+`flex-direction` keeps the column) and a one-button POST's button stretched to the form's width. `layout: false` renders
+no class of the kit's own; the CSRF field, error banner and `data-validate|guard|dirty|autosubmit` hooks are unchanged,
+and the default is unchanged. Chosen over a `variant` union because there is one layout to opt out of; a second one
+would come as `attrs.class`. `test-templates.ts` checks the markup, `issueAsks()` that the bar stays one row and the
+inline button keeps its width.
+
 **The build, hardened (2026-12-02, section 2 of the review).** With one bundle kept on purpose, the work went into
 making that one file hard to break and the same on every runtime:
 
