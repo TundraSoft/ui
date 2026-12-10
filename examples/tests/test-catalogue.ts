@@ -4275,10 +4275,20 @@ async function rangeAndProgress(group: string): Promise<void> {
       });
     /** The viewport point of a value on a slider's track. */
     const pointAt = (id: string, value: number, on: Page = p) =>
-      on.$eval(`#${id}`, (from, value) => {
+      on.$eval(`#${id}`, async (from, value) => {
         const input = from as HTMLInputElement;
         const track = input.parentElement!;
-        track.scrollIntoView({ block: "center", behavior: "instant" });
+        // Measure once the page has stopped moving. A focus() earlier in the
+        // block starts a smooth scroll (the reset's html:focus-within), and an
+        // instant scrollIntoView does not stop it: the press then landed where
+        // the thumb had been (Chrome 159 on Linux, every run). Timers, not
+        // frames: a page behind another tab gets no frames.
+        for (let i = 0, last = NaN; i < 60; i++) {
+          track.scrollIntoView({ block: "center", behavior: "instant" });
+          await new Promise((done) => setTimeout(done, 32));
+          if (scrollY === last) break;
+          last = scrollY;
+        }
         const box = track.getBoundingClientRect();
         let part = (value - Number(input.min)) / (Number(input.max) - Number(input.min));
         if (getComputedStyle(input).direction === "rtl") part = 1 - part;
@@ -14284,17 +14294,19 @@ await pool(entries.filter((entry) => wanted(entry.group)), async (entry, _i, wor
   await axePass(page, file);
 
   await page.screenshot({ path: `${outDir}/${entry.name}-light.png` });
+  // The palette once the page's colour transitions have run. The click
+  // starts them on the body and on hundreds of other elements (reduced
+  // motion shortens each to 0.01ms; it does not remove them), and a
+  // running transition reads its start colour until the animation clock
+  // ticks, which a lane tab does when it gets to it (#139). Polled on an
+  // interval: `raf` polling waits on the same clock.
+  await page.emulateMediaFeatures([
+    { name: "prefers-color-scheme", value: "light" },
+    { name: "prefers-reduced-motion", value: "reduce" },
+  ]);
   await page.click("[data-theme-toggle]");
-  // The end state, not a moment of the cross-fade: a lane tab that has not
-  // painted since the click starts the body's colour transition at the
-  // first style read, which then returns the light colour it starts from.
-  await page.waitForFunction(
-    () =>
-      document.documentElement.dataset.theme === "dark" &&
-      !document.documentElement.classList.contains("theme-changing"),
-    { timeout: 5000 },
-  ).catch(() => {});
-  await pause(100);
+  await page.waitForFunction(() => document.body.getAnimations().length === 0, { polling: 50, timeout: 5000 })
+    .catch(() => {});
   const dark = await page.evaluate(() => ({
     theme: document.documentElement.dataset.theme,
     bg: getComputedStyle(document.body).backgroundColor,
@@ -14306,6 +14318,7 @@ await pool(entries.filter((entry) => wanted(entry.group)), async (entry, _i, wor
   );
   check(dark.charts === onPage.chartEls, `${file}: ${onPage.chartEls - dark.charts} chart(s) lost on the theme switch`);
   await page.screenshot({ path: `${outDir}/${entry.name}-dark.png` });
+  await page.emulateMediaFeatures([{ name: "prefers-color-scheme", value: "light" }]);
 });
 for (const lane of lanes) await closeIsolated(lane);
 await forcedColours(entries.filter((entry) => wanted(entry.group)));
