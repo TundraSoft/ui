@@ -1569,17 +1569,20 @@ if (await pathExists("dist/ui.js") && await pathExists("dist/ui.css")) {
   );
   {
     const l = marked(EDITOR_LABELS);
+    // Its two dropdowns are Selects: their list's words travel as `selectLabels`.
+    const { SELECT_LABELS } = await import("../../components/select/select.ts");
+    const sl = marked(SELECT_LABELS);
     await translated(
       "Editor",
       EDITOR_LABELS,
       out(
-        html`${Editor({ id: "m", name: "m", labels: l })}${
-          Editor({ id: "h", name: "h", mode: "html", sourceView: true, labels: l })
+        html`${Editor({ id: "m", name: "m", labels: l, selectLabels: sl })}${
+          Editor({ id: "h", name: "h", mode: "html", sourceView: true, labels: l, selectLabels: sl })
         }`,
       ),
       // The code-block form's language options are identifiers, not words.
       {
-        script: "components/editor/editor.js",
+        script: ["components/editor/editor.js", "components/combobox/combobox.js"],
         allow: ["js", "ts", "html", "css", "json", "bash", "sql", "python"],
       },
     );

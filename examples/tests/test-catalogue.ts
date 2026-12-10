@@ -14618,6 +14618,66 @@ for (const group of catalogueGroups) {
     first = await page.$eval("#note", (el) => (el as HTMLTextAreaElement).value.split("\n")[0]);
     check(!first.startsWith("## "), `forms: markdown heading did not toggle off (${first})`);
 
+    // The editor's dropdowns are the kit's Select. Block style: a pick in its list formats the
+    // block, and the closed field follows the caret when a tool changes the block (select:refresh).
+    {
+      const label = (value: string) =>
+        page.$eval(`#bio-level-list [data-value="${value}"] .combobox__option-label`, (el) => el.textContent!.trim());
+      const shown = () => page.$eval("#bio-level [data-select-text]", (el) => el.textContent!.trim());
+      await page.click("#bio-editor [data-editor-surface]");
+      await page.keyboard.press("End");
+      await pause();
+      const atStart = await shown();
+      await page.click("#bio-level");
+      await pause();
+      await page.click('#bio-level-list [role="option"][data-value="h3"]');
+      await pause();
+      const picked = await page.$eval("#bio", (el) => (el as HTMLTextAreaElement).value);
+      const afterPick = await shown();
+      await page.click('#bio-editor [data-editor-cmd="heading"]');
+      await pause();
+      const afterTool = await shown();
+      await page.click('#bio-editor [data-editor-cmd="heading"]');
+      await pause();
+      const back = await shown();
+      check(
+        atStart === await label("p") && /<h3>/.test(picked) && afterPick === await label("h3") &&
+          afterTool === await label("h2") && back === await label("p"),
+        `forms: editor block style through the kit Select (${
+          JSON.stringify({ atStart, picked, afterPick, afterTool, back })
+        })`,
+      );
+
+      // Code block language: the dialog focuses the Select's button, Escape closes an open list
+      // before the dialog, and the pick lands on the inserted block.
+      await page.click('#bio-editor [data-editor-cmd="codeblock"]');
+      await pause();
+      const focused = await page.evaluate(() => document.activeElement?.id);
+      await page.click("#bio-lang");
+      await pause();
+      await page.keyboard.press("Escape");
+      await pause();
+      const afterEscape = await page.evaluate(() => ({
+        list: !document.querySelector("#bio-lang-list")!.hasAttribute("hidden"),
+        dialog: !document.querySelector("#bio-editor [data-editor-popover]")!.hasAttribute("hidden"),
+      }));
+      await page.click("#bio-lang");
+      await pause();
+      await page.click('#bio-lang-list [role="option"][data-value="ts"]');
+      await pause();
+      const dialogOpen = await page.$eval("#bio-editor [data-editor-popover]", (el) => !el.hasAttribute("hidden"));
+      await page.click("#bio-editor [data-editor-dialog-ok]");
+      await pause();
+      const code = await page.$eval("#bio", (el) => (el as HTMLTextAreaElement).value);
+      check(
+        focused === "bio-lang" && !afterEscape.list && afterEscape.dialog && dialogOpen &&
+          /language-ts/.test(code),
+        `forms: editor code language through the kit Select (${
+          JSON.stringify({ focused, afterEscape, dialogOpen, code })
+        })`,
+      );
+    }
+
     await go(page, "dropzone");
     // dropzone progress is a native <progress>
     const progressVal = await page.$eval("progress.dropzone__bar", (el) => (el as HTMLProgressElement).value);

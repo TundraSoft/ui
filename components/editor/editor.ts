@@ -2,6 +2,7 @@ import { type Html, html } from "@tundralibs/rapid/ui";
 import { type Attrs, classAttrs, mergeAttrs, renderAttrs } from "../../shared/attrs.ts";
 import { Icon, type IconName } from "../../shared/icons.ts";
 import { labelAttrs, resolveLabels } from "../../shared/labels.ts";
+import { Select, type SelectLabels } from "../select/select.ts";
 import { Textarea } from "../textarea/textarea.ts";
 
 /**
@@ -282,6 +283,12 @@ export type EditorProps = {
   label?: string;
   /** Built-in text, any subset replaced (see {@link EditorLabels}). */
   labels?: Partial<EditorLabels>;
+  /**
+   * The text of the two kit `Select`s inside the editor (the toolbar's
+   * block style, the code block's language): the list's notes and hint
+   * bar, passed on as their `labels`.
+   */
+  selectLabels?: Partial<SelectLabels>;
   rows?: number;
   disabled?: boolean;
   required?: boolean;
@@ -445,11 +452,20 @@ export function Editor(props: EditorProps): Html {
     if (!tools.length) continue;
     if (toolbar.length) toolbar.push(html`<span class="editor__sep" aria-hidden="true"></span>`);
     if (g === "block" && preset === "full") {
-      toolbar.push(html`
-        <select class="editor__select" data-editor-level aria-label="${l.blockStyle}" ${renderAttrs({
-          disabled: props.disabled ? "" : undefined,
-        })}>${LEVELS.map((level) => html`<option value="${level.value}">${l[level.label]}</option>`)}</select>
-      `);
+      // The kit's Select, like every other dropdown: its native control
+      // carries `data-editor-level` and fires `change` on a pick.
+      toolbar.push(Select({
+        id: `${props.id}-level`,
+        size: "sm",
+        searchable: false,
+        value: "p",
+        disabled: props.disabled,
+        ariaLabel: l.blockStyle,
+        options: LEVELS.map((level) => ({ value: level.value, label: l[level.label] })),
+        extraClass: "editor__select",
+        attrs: { "data-editor-level": "" },
+        labels: props.selectLabels,
+      }));
     }
     toolbar.push(...tools.map((t) => tool(t, props.disabled, l)));
   }
@@ -527,12 +543,16 @@ export function Editor(props: EditorProps): Html {
             data-editor-dialog-label="text">${l
               .text}</span><input class="input input--sm" type="text" data-editor-field="text"
             autocomplete="off"></label>
-        <label class="editor__dialog-field" data-editor-field-wrap="lang" hidden><span
-            class="editor__dialog-label">${l
-              .language}</span><select class="input input--sm" data-editor-field="lang">${LANGUAGES
-              .map((lang) =>
-                html`<option value="${lang}">${lang === "plain" ? l.languagePlain : lang}</option>`
-              )}</select></label>
+        <div class="editor__dialog-field" data-editor-field-wrap="lang" hidden><label class="editor__dialog-label"
+            for="${props.id}-lang">${l.language}</label>${Select({
+              id: `${props.id}-lang`,
+              size: "sm",
+              searchable: false,
+              value: "plain",
+              options: LANGUAGES.map((lang) => ({ value: lang, label: lang === "plain" ? l.languagePlain : lang })),
+              attrs: { "data-editor-field": "lang" },
+              labels: props.selectLabels,
+            })}</div>
         <div class="editor__dialog-actions">
           <button type="button" class="btn btn--ghost btn--sm" data-editor-dialog-cancel>${l.cancel}</button>
           <button type="button" class="btn btn--sm" data-editor-dialog-ok>${l.insert}</button>
@@ -572,7 +592,7 @@ export function Editor(props: EditorProps): Html {
       `editor--${mode}`,
       props.invalid && "editor--invalid",
       props.disabled && "editor--disabled",
-    )} data-editor data-editor-mode="${mode}"
+    )} data-editor data-editor-mode="${mode}" data-dropdown-clip
       ${renderAttrs({
         "data-editor-preview": mode === "markdown" ? props.previewAction : undefined,
         "data-editor-source": sourceView ? "" : undefined,
