@@ -5415,6 +5415,40 @@ async function tokenFields(group: string): Promise<void> {
     `forms: a TagInput inserted after load is not set up as it arrives (${j({ lateBefore, late })})`,
   );
 
+  /* ------------------------------- #143: Enter takes the match typing left */
+  // Typing highlights a match (the APG's automatic selection), so Enter
+  // picks it — it used to pick nothing and let a form around submit. The
+  // arrows still move the highlight; an emptied text highlights nothing.
+  await into(p, "cat-req-cb-one", "Add");
+  await pause();
+  const oneMatch = await state(p, "cat-req-cb-one");
+  await p.keyboard.press("Enter");
+  await pause();
+  const onePicked = await state(p, "cat-req-cb-one");
+  await clear(p, "cat-req-cb-one");
+  await p.keyboard.type("an");
+  await pause();
+  const twoMatches = await state(p, "cat-req-cb-one");
+  await p.keyboard.press("ArrowDown");
+  const moved = await state(p, "cat-req-cb-one");
+  await p.keyboard.press("Enter");
+  await pause();
+  const secondPicked = await state(p, "cat-req-cb-one");
+  await clear(p, "cat-req-cb-one");
+  await pause();
+  const emptied = await state(p, "cat-req-cb-one");
+  await p.keyboard.press("Escape");
+  check(
+    oneMatch.rows.join() === "addis-ababa" && oneMatch.active === "addis-ababa" &&
+      onePicked.posted.includes("owner=addis-ababa") && onePicked.text === "Addis Ababa" && !onePicked.open &&
+      twoMatches.rows.join() === "anchorage,auckland" && twoMatches.active === "anchorage" &&
+      moved.active === "auckland" && secondPicked.posted.includes("owner=auckland") &&
+      emptied.active === null,
+    `forms: Combobox Enter on the match typing leaves (#143) (${
+      j({ oneMatch, onePicked, twoMatches, moved, secondPicked, emptied })
+    })`,
+  );
+
   /* ------------------------------------------------ creatable Combobox */
   // Single. Text no option has is offered as the last row — highlighted
   // when it is the only one —, an option's own label is not, and taking
@@ -5446,7 +5480,7 @@ async function tokenFields(group: string): Promise<void> {
   const newEvents = await events(p);
   check(
     newFocus.open && newFocus.rows.length === 6 && newPartial.rows.join() === 'accra,+Create "Acc"' &&
-      newPartial.active === null && newExact.rows.join() === "accra" &&
+      newPartial.active === null && newExact.rows.join() === "accra" && newExact.active === "accra" &&
       newOffer.rows.join() === '+Create "Zanzibar"' && newOffer.active === "Zanzibar" && newOffer.notes.length === 0 &&
       createRow.role === "option" && createRow.owner === createRow.id && createRow.ground !== createRow.plain &&
       !newMade.open && newMade.text === "Zanzibar" && newMade.posted.join() === "city=Zanzibar,city-new=Zanzibar" &&

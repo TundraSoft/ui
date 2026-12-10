@@ -1300,6 +1300,14 @@ it was built:
   second `=`.
 - **`Select({ searchable: 12 })`** (#125): a number is a threshold on the option count; booleans behave as before.
 
+**Combobox Enter takes the match typing left (#143, 2026-12-10, asked by the Brevily side).** Typing filtered the list
+and highlighted nothing, so Enter picked nothing while one match sat in the list under its "↵ select" hint, and a form
+around the field submitted. `leadWithMatch()` (combobox.js, after every local filter and every server reply) is the
+APG's automatic selection: the option whose label is the text, else the first pickable one; a visible "Create …" row
+beside matches leaves nothing highlighted (two choices: Enter creates, as before), the create row alone is highlighted.
+The Select's search box goes through the same rule now (it had its own first-match line). `tokenFields()` in
+`test-catalogue.ts` checks one match, two matches plus ArrowDown, and an emptied text.
+
 **The build, hardened (2026-12-02, section 2 of the review).** With one bundle kept on purpose, the work went into
 making that one file hard to break and the same on every runtime:
 

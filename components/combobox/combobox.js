@@ -291,7 +291,6 @@
 
   /* ---------------------------------------------------------------- list */
   /** The first option a search lands on: the first visible, pickable one. */
-  const firstPickable = (root) => options(root).findIndex((o) => o.getAttribute("aria-disabled") !== "true");
 
   function open(root, on, { focusSearch = true } = {}) {
     const list = root.querySelector(".combobox__list");
@@ -358,7 +357,7 @@
     if (hidesPicks(root)) tuckPicks(root);
     offerCreate(root);
     refresh(root);
-    leadWithCreate(root);
+    leadWithMatch(root);
   }
 
   /** Tuck every picked option away — or bring it back once un-picked. */
@@ -413,10 +412,29 @@
     row.hidden = !text || !creatable(root) || !!optionFor(root, text) || (isMulti(root) && !!tokenFor(root, text));
   }
 
-  /** Only the create row is left: highlight it, so Enter takes it. */
-  function leadWithCreate(root) {
+  /**
+   * What Enter takes once typing has filtered the list — the APG's list
+   * autocomplete with automatic selection: the option whose label is the
+   * text, else the first pickable one, highlighted (the arrows still move
+   * it). Without this Enter picked nothing while one match sat in the list
+   * with its "select" hint, and a form around the field submitted (#143).
+   * A "Create …" row beside matches makes two choices, so nothing is
+   * highlighted there and Enter creates, as before; the create row alone
+   * is highlighted, so Enter takes it. An empty text highlights nothing.
+   */
+  function leadWithMatch(root) {
     const opts = options(root);
-    if (opts.length === 1 && opts[0].matches(CREATE)) setActive(root, 0);
+    if (opts.some((o) => o.matches(CREATE))) {
+      if (opts.length === 1) setActive(root, 0);
+      return;
+    }
+    const entry = searchOf(root) ?? inputOf(root);
+    const text = entry && !selectOnly(entry) ? fold(entry.value) : "";
+    if (!text) return;
+    const pickable = (o) => o.getAttribute("aria-disabled") !== "true";
+    const exact = opts.findIndex((o) => pickable(o) && fold(optionLabel(o)) === text);
+    const index = exact >= 0 ? exact : opts.findIndex(pickable);
+    if (index >= 0) setActive(root, index);
   }
 
   /** Groups, count and the empty / "already selected" notes, from what is shown. */
@@ -500,7 +518,7 @@
         if (hidesPicks(root)) tuckPicks(root);
         vetCreate(root);
         refresh(root);
-        leadWithCreate(root);
+        leadWithMatch(root);
         if (reveal && document.activeElement === input && mayOpen(root)) open(root, true);
       });
       return;
@@ -932,10 +950,10 @@
     const root = event.target.closest?.("[data-combobox]");
     if (!root) return;
     if (event.target.matches("[data-combobox-search]")) {
-      // Filters only — the picked value stays until a new pick.
+      // Filters only — the picked value stays until a new pick. The match
+      // is highlighted by filterLocal (leadWithMatch), so Enter picks it.
       filterLocal(root);
-      if (event.target.value.trim()) setActive(root, firstPickable(root));
-      else scrollerOf(root).scrollTop = 0;
+      if (!event.target.value.trim()) scrollerOf(root).scrollTop = 0;
       return;
     }
     if (!event.target.matches(ENTRY)) return;
