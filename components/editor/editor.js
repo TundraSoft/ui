@@ -292,6 +292,7 @@
         tool.disabled = tool.hasAttribute("data-editor-was-disabled");
         tool.removeAttribute("data-editor-was-disabled");
       }
+      if (tool.matches(".select__native")) tool.dispatchEvent(new CustomEvent("select:refresh", { bubbles: true }));
     });
   }
 
@@ -614,6 +615,20 @@
     reflect(root);
   }
 
+  /**
+   * A kit Select's value set by the script (the caret moved, the dialog
+   * opened): no `change`, since nothing was picked, but `select:refresh`
+   * so its visible button follows (select.js).
+   */
+  function setChoice(native, value) {
+    if (!native || native.value === value) return;
+    native.value = value;
+    native.dispatchEvent(new CustomEvent("select:refresh", { bubbles: true }));
+  }
+
+  /** What takes focus for a field: a kit Select's visible button, not its hidden native control. */
+  const focusTarget = (field) => field?.closest("[data-select]")?.querySelector("[role='combobox']") ?? field;
+
   /** Toolbar state for the selection. */
   function reflect(root) {
     const press = (cmd, on) => {
@@ -637,7 +652,7 @@
       press("heading", block === "h2");
       press("quote", block === "blockquote");
       press("code", block === "pre");
-      if (level) level.value = /^h[1-3]$/.test(block) ? block : "p";
+      setChoice(level, /^h[1-3]$/.test(block) ? block : "p");
       const tools = root.querySelector("[data-editor-table-tools]");
       if (tools) tools.hidden = !within(root, "td, th");
       return;
@@ -651,7 +666,7 @@
     press("task", /^[-*+] \[[ xX]\] /.test(line));
     press("ul", /^[-*+] (?!\[)/.test(line));
     press("ol", /^\d+\. /.test(line));
-    if (level) level.value = h && h[1].length <= 3 ? `h${h[1].length}` : "p";
+    setChoice(level, h && h[1].length <= 3 ? `h${h[1].length}` : "p");
   }
 
   /* --------------------------------------------------- popover form */
@@ -702,7 +717,7 @@
       fields.url.value = /^https?:\/\//.test(picked) ? picked : "";
       fields.text.value = fields.url.value ? "" : picked;
     }
-    if (fields.lang) fields.lang.value = "plain";
+    setChoice(fields.lang, "plain");
     root._edDialog = state;
 
     // Under the toolbar, starting at the tool that opened it (CSSOM, no inline style attribute).
@@ -713,7 +728,7 @@
     const x = Math.max(8, Math.min(tb.left - rb.left, root.clientWidth - pop.offsetWidth - 8));
     pop.style.setProperty("--editor-popover-x", `${Math.round(x)}px`);
     pop.style.setProperty("--editor-popover-top", `${(toolbar?.offsetHeight ?? 36) + 4}px`);
-    (cmd === "codeblock" ? fields.lang : fields.url)?.focus();
+    focusTarget(cmd === "codeblock" ? fields.lang : fields.url)?.focus();
   }
 
   function closeDialog(root, refocus) {
@@ -1109,6 +1124,8 @@
     const root = rootOf(target);
     if (!root) return;
 
+    // An open Select list in the toolbar or the dialog took the key first (it closed, or it picked).
+    if ((ev.key === "Escape" || ev.key === "Enter") && ev.defaultPrevented) return;
     if (ev.key === "Escape") {
       if (root._edDialog) {
         ev.preventDefault();

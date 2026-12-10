@@ -1300,6 +1300,17 @@ it was built:
   second `=`.
 - **`Select({ searchable: 12 })`** (#125): a number is a threshold on the option count; booleans behave as before.
 
+**Every dropdown is the kit's `Select` (2026-12-10, the user's rule).** The Editor's block-style picker and its code
+block's language were the last native `<select>`s anyone saw; both are `Select({ searchable: false, size: "sm" })` now,
+their words travelling as `Editor({ selectLabels })` like `Input`'s. The native control behind each still carries the
+hook (`data-editor-level`, `data-editor-field="lang"`) and fires `change` on a pick, so editor.js reads it as before;
+what changed is writing to it: a script that sets a Select's native `value` or `disabled` itself dispatches
+**`select:refresh`** on it and select.js repaints the button (no `change`, because nothing was picked). Focus goes to
+the Select's button, not its hidden control. `.editor` carries `data-dropdown-clip` (it is `overflow: hidden`, which
+clipped an absolute list), and editor.js leaves Enter and Escape alone when an open list already took them.
+`test-all-pages.ts` fails any page with a native `<select>` on show once the bundle ran (the hidden one behind a Select
+or Transfer, and the no-JS fallback, are fine).
+
 **`Form({ layout: false })` (#140, 2026-12-10, asked by the Brevily side).** `Form` always wrote `class="form"`, a flex
 column, so a filter bar laid out by its own class turned into a column (an app class that sets `display: flex` but not
 `flex-direction` keeps the column) and a one-button POST's button stretched to the form's width. `layout: false` renders

@@ -140,6 +140,17 @@ await pool(pages, async (path) => {
   if (/ style="/.test(html)) fail(path, "csp", "markup contains an inline style attribute (§9)");
   const overflow = await page.evaluate(() => document.documentElement.scrollWidth - innerWidth);
   if (overflow > 0) fail(path, "overflow", `page overflows horizontally by ${overflow}px`);
+  // Every dropdown is the kit's Select: once the bundle has run, a native
+  // <select> is only ever the hidden control behind one (or behind a
+  // Transfer), never something a person sees and opens.
+  const nativeSelects = await page.evaluate(() =>
+    [...document.querySelectorAll("select")]
+      .filter((el) => el.getClientRects().length > 0)
+      .map((el) => el.id || el.getAttribute("name") || el.className || "select")
+  );
+  if (nativeSelects.length) {
+    fail(path, "native-select", `a native <select> is on show: ${nativeSelects.join(", ")}`);
+  }
   if (sitePages.has(path)) await siteChrome(page, path);
 
   const fileSlug = path.replace(/\//g, "_").replace(".html", "");
