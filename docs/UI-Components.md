@@ -143,8 +143,10 @@ Free text + a listbox. With `action`, every keystroke asks the server for a new 
 `ComboboxList({ id, options,
 query, selected })`; without it the rendered options filter client-side. The value travels
 in a hidden input (single) or one hidden input per token (multi; Backspace on an empty field pops the last). Keyboard:
-open on focus, arrows, Enter, Escape (only claimed while open). `required` asks for a pick — one option, or at least one
-token with `multi`; typed text that picks nothing does not count — reported by the browser in a plain form and inline by
+open on focus, arrows, Enter, Escape (only claimed while open). Typing highlights the option whose label is the text,
+else the first match, so Enter takes it (arrows move the highlight); a creatable list showing its "Create …" row beside
+matches highlights nothing, so Enter creates. `required` asks for a pick — one option, or at least one token with
+`multi`; typed text that picks nothing does not count — reported by the browser in a plain form and inline by
 `Form({ validate: true })`, worded by `requiredMessage`.
 
 A multi combobox leaves its picks out of the list each time it opens or is searched (`hideSelected: false` keeps them,
