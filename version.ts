@@ -26,7 +26,7 @@ export const UI_CSS: UiAsset = {
 export const UI_JS: UiAsset = {
   file: "ui.js",
   url: "https://cdn.jsdelivr.net/npm/@tundralibs/ui@0.34.0/dist/ui.js", // x-release-please-version
-  integrity: "sha384-y7BMq/xMBc75e11VD6t6SfhffqLb66cna7/h4f9fvvRTiLst85uj2QYRYRX1pPlC",
+  integrity: "sha384-UDTpNHLSoq4ooZ3LM2dcJOthv5Tm42zfGq3Nx1VAwxNYjhQu17Pm5/ZxJbq6b9GX",
 };
 
 /** The icon set as an SVG sprite (`<use href="…/icons.svg#icon-<name>">`, same-origin only). */

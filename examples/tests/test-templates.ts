@@ -446,6 +446,25 @@ function doubledAttributes(markup: string, name: string): string[] {
   );
 }
 
+/* ---------------------------------- #140: Form({ layout: false }) */
+{
+  const tag = (markup: string) => markup.match(/<form\b[^>]*>/)?.[0] ?? "";
+  const full = { action: "/x", csrfToken: "t", validate: true, guard: true, autosubmit: true };
+  const kept = tag(out(Form({ ...full, content: html`<button>Go</button>` })));
+  const bare = out(Form({ ...full, layout: false, content: html`<button>Go</button>` }));
+  const bareTag = tag(bare);
+  const own = tag(out(Form({ layout: false, attrs: { class: "toolbar" }, content: html`<button>Go</button>` })));
+  const none = tag(out(Form({ layout: false, content: html`<button>Go</button>` })));
+  check(/class="form"/.test(kept), `Form lost its .form layout by default (${kept})`);
+  check(!/\bclass=/.test(none), `Form({ layout: false }) still writes a class (${none})`);
+  check(/ class="toolbar"/.test(own), `Form({ layout: false }) does not leave the class to attrs (${own})`);
+  check(
+    ["data-validate", "data-guard", "data-autosubmit", "data-label-mismatch", 'method="post"', 'action="/x"']
+      .every((a) => bareTag.includes(a)) && /<input type="hidden" name="_csrf" value="t">/.test(bare),
+    `Form({ layout: false }) dropped more than the layout class (${bare})`,
+  );
+}
+
 /* ----------------------------------------------------- one class per tag */
 {
   const sw = out(Switch({ label: "x", attrs: { class: "own" } }));
