@@ -143,8 +143,10 @@ Free text + a listbox. With `action`, every keystroke asks the server for a new 
 `ComboboxList({ id, options,
 query, selected })`; without it the rendered options filter client-side. The value travels
 in a hidden input (single) or one hidden input per token (multi; Backspace on an empty field pops the last). Keyboard:
-open on focus, arrows, Enter, Escape (only claimed while open). `required` asks for a pick — one option, or at least one
-token with `multi`; typed text that picks nothing does not count — reported by the browser in a plain form and inline by
+open on focus, arrows, Enter, Escape (only claimed while open). Typing highlights the option whose label is the text,
+else the first match, so Enter takes it (arrows move the highlight); a creatable list showing its "Create …" row beside
+matches highlights nothing, so Enter creates. `required` asks for a pick — one option, or at least one token with
+`multi`; typed text that picks nothing does not count — reported by the browser in a plain form and inline by
 `Form({ validate: true })`, worded by `requiredMessage`.
 
 A multi combobox leaves its picks out of the list each time it opens or is searched (`hideSelected: false` keeps them,
@@ -665,6 +667,20 @@ the browser validates natively, and the server validates regardless — the clie
 `Form({ error })` renders rAPId's `RapidFormError` as a banner (`FormErrorAlert`), `FormField({ error })` wires
 `aria-describedby` and `aria-invalid` through the `control` callback, `FormGrid` is a 12-column field grid,
 `FormActions` the button row.
+
+`Form` lays its children out as a column of fields (`.form`). A form that is not a column turns that off with
+`layout: false` and brings its own class in `attrs`: a filter bar (`attrs: { class: "d-flex gap-2" }`, or your toolbar's
+class), or a one-button POST in a table row, a menu or a sentence, whose button would otherwise stretch to the form's
+width. Everything else stays: the CSRF field, the error banner, `validate`, `guard` and `autosubmit`.
+
+```ts
+Form({
+  action: "/session/end",
+  csrfToken: view.csrfToken,
+  layout: false,
+  content: Button({ label: "Sign out", type: "submit" }),
+});
+```
 
 ### [Repeater](./reference/components-repeater.md)
 

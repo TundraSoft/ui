@@ -371,4 +371,4 @@ Classes defined by `components/select/select.css` — structural, token-driven; 
 
 Attributes it reads or writes: `data-combobox-search`, `data-combobox-value`, `data-placeholder`, `data-select`, `data-select-lead`, `data-select-text`, `data-select-ui`, `data-value`.
 
-Events: `combobox:pick`.
+Events: `combobox:pick`, `select:refresh`.

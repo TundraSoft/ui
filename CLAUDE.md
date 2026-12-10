@@ -1300,6 +1300,45 @@ it was built:
   second `=`.
 - **`Select({ searchable: 12 })`** (#125): a number is a threshold on the option count; booleans behave as before.
 
+**Every dropdown is the kit's `Select` (2026-12-10, the user's rule).** The Editor's block-style picker and its code
+block's language were the last native `<select>`s anyone saw; both are `Select({ searchable: false, size: "sm" })` now,
+their words travelling as `Editor({ selectLabels })` like `Input`'s. The native control behind each still carries the
+hook (`data-editor-level`, `data-editor-field="lang"`) and fires `change` on a pick, so editor.js reads it as before;
+what changed is writing to it: a script that sets a Select's native `value` or `disabled` itself dispatches
+**`select:refresh`** on it and select.js repaints the button (no `change`, because nothing was picked). Focus goes to
+the Select's button, not its hidden control. `.editor` carries `data-dropdown-clip` (it is `overflow: hidden`, which
+clipped an absolute list), and editor.js leaves Enter and Escape alone when an open list already took them.
+`test-all-pages.ts` fails any page with a native `<select>` on show once the bundle ran (the hidden one behind a Select
+or Transfer, and the no-JS fallback, are fine).
+
+**`Form({ layout: false })` (#140, 2026-12-10, asked by the Brevily side).** `Form` always wrote `class="form"`, a flex
+column, so a filter bar laid out by its own class turned into a column (an app class that sets `display: flex` but not
+`flex-direction` keeps the column) and a one-button POST's button stretched to the form's width. `layout: false` renders
+no class of the kit's own; the CSRF field, error banner and `data-validate|guard|dirty|autosubmit` hooks are unchanged,
+and the default is unchanged. Chosen over a `variant` union because there is one layout to opt out of; a second one
+would come as `attrs.class`. `test-templates.ts` checks the markup, `issueAsks()` that the bar stays one row and the
+inline button keeps its width.
+
+**`uiFloat` and the containing block (#142, 2026-12-10, asked by the Brevily side).** `place()` wrote `left`/`top` in
+viewport coordinates, but a `position: fixed` panel counts from its containing block, which an ancestor's `transform`,
+`filter`, `perspective`, layout or paint containment or `will-change` of those moves off the viewport: a list floated
+out of a bar that slides in with a transform landed offset by the bar's position (345px in the check). `place()` now
+measures the block's origin with an empty fixed probe inserted beside the panel (so the panel's own transform, its enter
+animation or a `translate`, never enters the sum) and subtracts it; a panel in the top layer (`:popover-open`, `:modal`)
+always counts from the viewport. Measuring beats inferring from styles: whether `container-type` makes a containing
+block has changed between spec drafts. `follow()` also re-places when the panel or the anchor changes size (a
+`ResizeObserver`, writing one frame later so a moved shrink-to-fit panel cannot loop) and on any `transitionend` /
+`animationend` (the bar came to rest). `issueAsks()` checks a panel under a transformed `[data-dropdown-clip]` bar,
+above its anchor after shrinking, and after the bar drops its transform.
+
+**Combobox Enter takes the match typing left (#143, 2026-12-10, asked by the Brevily side).** Typing filtered the list
+and highlighted nothing, so Enter picked nothing while one match sat in the list under its "↵ select" hint, and a form
+around the field submitted. `leadWithMatch()` (combobox.js, after every local filter and every server reply) is the
+APG's automatic selection: the option whose label is the text, else the first pickable one; a visible "Create …" row
+beside matches leaves nothing highlighted (two choices: Enter creates, as before), the create row alone is highlighted.
+The Select's search box goes through the same rule now (it had its own first-match line). `tokenFields()` in
+`test-catalogue.ts` checks one match, two matches plus ArrowDown, and an emptied text.
+
 **`Explorer` (2026-12-10, a file explorer mock that Brevily's Links explorer reviewed).** The user asked for a file /
 folder explorer; the first mock was an admin demo page, and the Brevily-side session ("New session") said the shape fit
 its Links explorer but needed a generic, server-driven kit component. `components/explorer/` is that:

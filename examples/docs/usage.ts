@@ -31,7 +31,7 @@ import { Dropdown } from "../../components/dropdown/dropdown.ts";
 import { Dropzone } from "../../components/dropzone/dropzone.ts";
 import { Editor } from "../../components/editor/editor.ts";
 import { Empty } from "../../components/empty/empty.ts";
-import { CsrfField, Form } from "../../components/form/form.ts";
+import { Form } from "../../components/form/form.ts";
 import { FormActions, FormField, FormGrid } from "../../components/form-field/form-field.ts";
 import { Grid, GridCol } from "../../components/grid/grid.ts";
 import { FloatingInput, Input, InputGroup, InputIcon } from "../../components/input/input.ts";
@@ -979,7 +979,7 @@ const ownUsage: Record<string, UsageExample[]> = {
     {
       title: "A filter bar that submits itself, and a POST with its CSRF field",
       note:
-        "`autosubmit` submits on a pick or a radio, never on typing (Enter does that); with `data-action` the list swaps in place. `csrfToken` (`view.csrfToken`) renders the `_csrf` field a no-JS POST needs; `CsrfField` does the same for a form you build by hand.",
+        "`autosubmit` submits on a pick or a radio, never on typing (Enter does that); with `data-action` the list swaps in place. `layout: false` drops the kit's column so the bar is the row its own class makes it, and a one-button form keeps its button's width. `csrfToken` (`view.csrfToken`) renders the `_csrf` field a no-JS POST needs; `CsrfField` does the same inside a `<form>` you write by hand.",
       render: () =>
         html`
           ${Form({
@@ -987,7 +987,14 @@ const ownUsage: Record<string, UsageExample[]> = {
             action: "/links",
             method: "get",
             autosubmit: true,
-            attrs: { "data-action": "/links", "data-target": "#links", "data-swap": "outer", "data-push": "" },
+            layout: false,
+            attrs: {
+              class: "d-flex gap-2",
+              "data-action": "/links",
+              "data-target": "#links",
+              "data-swap": "outer",
+              "data-push": "",
+            },
             content: html`
               ${Input({ type: "search", name: "q", attrs: { "aria-label": "Search links" } })}${Select({
                 name: "status",
@@ -995,12 +1002,17 @@ const ownUsage: Record<string, UsageExample[]> = {
                 attrs: { "aria-label": "Status" },
               })}
             `,
-          })}<form method="post" action="/keys/revoke">${CsrfField({ token: "masked-token" })}${Button({
-            label: "Revoke",
-            variant: "danger",
-            type: "submit",
-            attrs: { "data-confirm": "Revoke this key?" },
-          })}</form>
+          })}${Form({
+            action: "/keys/revoke",
+            csrfToken: "masked-token",
+            layout: false,
+            content: Button({
+              label: "Revoke",
+              variant: "danger",
+              type: "submit",
+              attrs: { "data-confirm": "Revoke this key?" },
+            }),
+          })}
         `,
     },
     {

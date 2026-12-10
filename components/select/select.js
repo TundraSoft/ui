@@ -8,7 +8,12 @@
  * it jumps to the first option starting with those letters instead, like
  * a native select does. An option's `lead` (a flag,
  * an avatar) is cloned from the list into the closed field so the field
- * shows what the list showed. */
+ * shows what the list showed.
+ *
+ * A script that sets the native control's `value` or `disabled` itself
+ * (no `change`, because nothing was picked) dispatches `select:refresh`
+ * on it, and the UI follows both — the editor's block-style picker does
+ * this as the caret moves between paragraphs and headings. */
 (() => {
   function ui(select) {
     const root = select.querySelector("[data-select-ui]");
@@ -57,8 +62,15 @@
       slot.replaceChildren(...(lead ? [...lead.cloneNode(true).childNodes] : []));
     }
     u.options.forEach((o) => o.setAttribute("aria-selected", String(o === picked)));
+    if (u.input && u.input.disabled !== native.disabled) {
+      u.input.disabled = native.disabled;
+      select.classList.toggle("select--disabled", native.disabled);
+    }
   }
   document.addEventListener("change", (event) => {
+    if (event.target.matches?.(".select__native")) mirror(event.target);
+  });
+  document.addEventListener("select:refresh", (event) => {
     if (event.target.matches?.(".select__native")) mirror(event.target);
   });
   // A form reset puts the native control back without a `change`.

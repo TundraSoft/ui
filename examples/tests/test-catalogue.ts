@@ -3761,6 +3761,62 @@ async function issueAsks(group: string): Promise<void> {
   }
 
   if (group === "forms") {
+    // #142 — uiFloat places a fixed panel against its containing block (a transformed bar makes itself
+    // one), and follow() re-places it when the panel's own size changes or the bar comes to rest.
+    const fl = await open("combobox");
+    const floated = await fl.evaluate(async () => {
+      const float = (globalThis as unknown as {
+        uiFloat: {
+          place: (a: Element, p: Element, o: object) => string;
+          follow: (a: Element, p: Element, o: object) => () => void;
+        };
+      }).uiFloat;
+      const settle = () => new Promise((done) => setTimeout(done, 150));
+      const bar = document.createElement("div");
+      bar.setAttribute("data-dropdown-clip", "");
+      for (
+        const [k, v] of [["position", "fixed"], ["left", "200px"], ["top", "300px"], ["width", "400px"], [
+          "transform",
+          "translate(30px, 40px)",
+        ]]
+      ) bar.style.setProperty(k, v);
+      const anchor = document.createElement("button");
+      anchor.textContent = "Anchor";
+      const panel = document.createElement("div");
+      for (const [k, v] of [["position", "fixed"], ["width", "120px"], ["height", "80px"]]) {
+        panel.style.setProperty(k, v);
+      }
+      bar.append(anchor, panel);
+      document.body.append(bar);
+      const gap = (side: string) => {
+        const a = anchor.getBoundingClientRect();
+        const r = panel.getBoundingClientRect();
+        return side === "top"
+          ? { x: Math.round(r.left - a.left), y: Math.round(a.top - r.bottom) }
+          : { x: Math.round(r.left - a.left), y: Math.round(r.top - a.bottom) };
+      };
+      float.place(anchor, panel, { side: "bottom", align: "start", offset: 4 });
+      const placed = gap("bottom");
+      const stop = float.follow(anchor, panel, { side: "top", align: "start", offset: 4 });
+      const above = gap("top");
+      panel.style.setProperty("height", "30px"); // results narrowed the list
+      await settle();
+      const shrunk = gap("top");
+      bar.style.setProperty("transform", "none"); // the bar came to rest without one
+      bar.dispatchEvent(new Event("transitionend", { bubbles: true }));
+      await settle();
+      const rested = gap("top");
+      stop();
+      bar.remove();
+      return { placed, above, shrunk, rested };
+    });
+    const at = (g: { x: number; y: number }) => Math.abs(g.x) <= 1 && Math.abs(g.y - 4) <= 1;
+    check(
+      at(floated.placed) && at(floated.above) && at(floated.shrunk) && at(floated.rested),
+      `forms: uiFloat under a transformed bar, and follow() on a size change (#142) (${JSON.stringify(floated)})`,
+    );
+    await fl.close();
+
     // #125 — searchable as a threshold.
     const sel = await open("select");
     const boxes = await sel.evaluate(() => ({
@@ -3914,6 +3970,40 @@ async function issueAsks(group: string): Promise<void> {
       `forms: editor paste (rich ${rich}, plain ${plain}, after a stale Shift+V ${stale})`,
     );
     await ed.close();
+
+    // #140 — Form({ layout: false }) leaves the <form> to its own class: a filter bar stays a row, a
+    // one-button form sits inline and its button keeps its own width (a .form column stretched it).
+    const fm = await open("form");
+    const bare = await fm.evaluate(() => {
+      const bar = document.querySelector<HTMLFormElement>("#cat-form-bare-bar")!;
+      const out = document.querySelector<HTMLFormElement>("#cat-form-bare-out")!;
+      const plain = document.querySelector<HTMLFormElement>("#cat-form-1")!;
+      const button = out.querySelector<HTMLElement>("button")!;
+      return {
+        barClass: bar.className,
+        barDirection: getComputedStyle(bar).flexDirection,
+        barTall: bar.getBoundingClientRect().height,
+        controlHeight: bar.querySelector<HTMLElement>("input")!.getBoundingClientRect().height,
+        // One row: the bar's three controls (search, select, button) side by side, tops level.
+        tops: [...bar.children].filter((el) => el.getClientRects().length > 0)
+          .map((el) => Math.round(el.getBoundingClientRect().top)),
+        outClass: out.className,
+        outDisplay: getComputedStyle(out).display,
+        buttonWidth: button.getBoundingClientRect().width,
+        parentWidth: out.parentElement!.getBoundingClientRect().width,
+        csrf: !!out.querySelector('input[type="hidden"][name="_csrf"]'),
+        plainClass: plain.className,
+      };
+    });
+    check(
+      bare.barClass === "d-flex gap-2 align-items-center" && bare.barDirection === "row" &&
+        bare.barTall < bare.controlHeight * 2 && bare.tops.length === 3 &&
+        bare.tops.every((top) => Math.abs(top - bare.tops[0]) <= 2) &&
+        bare.outClass === "d-inline" && bare.outDisplay === "inline" && bare.buttonWidth < bare.parentWidth / 2 &&
+        bare.csrf && bare.plainClass === "form",
+      `forms: Form({ layout: false }) (${JSON.stringify(bare)})`,
+    );
+    await fm.close();
   }
 }
 
@@ -4413,10 +4503,20 @@ async function rangeAndProgress(group: string): Promise<void> {
       });
     /** The viewport point of a value on a slider's track. */
     const pointAt = (id: string, value: number, on: Page = p) =>
-      on.$eval(`#${id}`, (from, value) => {
+      on.$eval(`#${id}`, async (from, value) => {
         const input = from as HTMLInputElement;
         const track = input.parentElement!;
-        track.scrollIntoView({ block: "center", behavior: "instant" });
+        // Measure once the page has stopped moving. A focus() earlier in the
+        // block starts a smooth scroll (the reset's html:focus-within), and an
+        // instant scrollIntoView does not stop it: the press then landed where
+        // the thumb had been (Chrome 159 on Linux, every run). Timers, not
+        // frames: a page behind another tab gets no frames.
+        for (let i = 0, last = NaN; i < 60; i++) {
+          track.scrollIntoView({ block: "center", behavior: "instant" });
+          await new Promise((done) => setTimeout(done, 32));
+          if (scrollY === last) break;
+          last = scrollY;
+        }
         const box = track.getBoundingClientRect();
         let part = (value - Number(input.min)) / (Number(input.max) - Number(input.min));
         if (getComputedStyle(input).direction === "rtl") part = 1 - part;
@@ -5553,6 +5653,40 @@ async function tokenFields(group: string): Promise<void> {
     `forms: a TagInput inserted after load is not set up as it arrives (${j({ lateBefore, late })})`,
   );
 
+  /* ------------------------------- #143: Enter takes the match typing left */
+  // Typing highlights a match (the APG's automatic selection), so Enter
+  // picks it — it used to pick nothing and let a form around submit. The
+  // arrows still move the highlight; an emptied text highlights nothing.
+  await into(p, "cat-req-cb-one", "Add");
+  await pause();
+  const oneMatch = await state(p, "cat-req-cb-one");
+  await p.keyboard.press("Enter");
+  await pause();
+  const onePicked = await state(p, "cat-req-cb-one");
+  await clear(p, "cat-req-cb-one");
+  await p.keyboard.type("an");
+  await pause();
+  const twoMatches = await state(p, "cat-req-cb-one");
+  await p.keyboard.press("ArrowDown");
+  const moved = await state(p, "cat-req-cb-one");
+  await p.keyboard.press("Enter");
+  await pause();
+  const secondPicked = await state(p, "cat-req-cb-one");
+  await clear(p, "cat-req-cb-one");
+  await pause();
+  const emptied = await state(p, "cat-req-cb-one");
+  await p.keyboard.press("Escape");
+  check(
+    oneMatch.rows.join() === "addis-ababa" && oneMatch.active === "addis-ababa" &&
+      onePicked.posted.includes("owner=addis-ababa") && onePicked.text === "Addis Ababa" && !onePicked.open &&
+      twoMatches.rows.join() === "anchorage,auckland" && twoMatches.active === "anchorage" &&
+      moved.active === "auckland" && secondPicked.posted.includes("owner=auckland") &&
+      emptied.active === null,
+    `forms: Combobox Enter on the match typing leaves (#143) (${
+      j({ oneMatch, onePicked, twoMatches, moved, secondPicked, emptied })
+    })`,
+  );
+
   /* ------------------------------------------------ creatable Combobox */
   // Single. Text no option has is offered as the last row — highlighted
   // when it is the only one —, an option's own label is not, and taking
@@ -5584,7 +5718,7 @@ async function tokenFields(group: string): Promise<void> {
   const newEvents = await events(p);
   check(
     newFocus.open && newFocus.rows.length === 6 && newPartial.rows.join() === 'accra,+Create "Acc"' &&
-      newPartial.active === null && newExact.rows.join() === "accra" &&
+      newPartial.active === null && newExact.rows.join() === "accra" && newExact.active === "accra" &&
       newOffer.rows.join() === '+Create "Zanzibar"' && newOffer.active === "Zanzibar" && newOffer.notes.length === 0 &&
       createRow.role === "option" && createRow.owner === createRow.id && createRow.ground !== createRow.plain &&
       !newMade.open && newMade.text === "Zanzibar" && newMade.posted.join() === "city=Zanzibar,city-new=Zanzibar" &&
@@ -14388,17 +14522,19 @@ await pool(entries.filter((entry) => wanted(entry.group)), async (entry, _i, wor
   await axePass(page, file);
 
   await page.screenshot({ path: `${outDir}/${entry.name}-light.png` });
+  // The palette once the page's colour transitions have run. The click
+  // starts them on the body and on hundreds of other elements (reduced
+  // motion shortens each to 0.01ms; it does not remove them), and a
+  // running transition reads its start colour until the animation clock
+  // ticks, which a lane tab does when it gets to it (#139). Polled on an
+  // interval: `raf` polling waits on the same clock.
+  await page.emulateMediaFeatures([
+    { name: "prefers-color-scheme", value: "light" },
+    { name: "prefers-reduced-motion", value: "reduce" },
+  ]);
   await page.click("[data-theme-toggle]");
-  // The end state, not a moment of the cross-fade: a lane tab that has not
-  // painted since the click starts the body's colour transition at the
-  // first style read, which then returns the light colour it starts from.
-  await page.waitForFunction(
-    () =>
-      document.documentElement.dataset.theme === "dark" &&
-      !document.documentElement.classList.contains("theme-changing"),
-    { timeout: 5000 },
-  ).catch(() => {});
-  await pause(100);
+  await page.waitForFunction(() => document.body.getAnimations().length === 0, { polling: 50, timeout: 5000 })
+    .catch(() => {});
   const dark = await page.evaluate(() => ({
     theme: document.documentElement.dataset.theme,
     bg: getComputedStyle(document.body).backgroundColor,
@@ -14410,6 +14546,7 @@ await pool(entries.filter((entry) => wanted(entry.group)), async (entry, _i, wor
   );
   check(dark.charts === onPage.chartEls, `${file}: ${onPage.chartEls - dark.charts} chart(s) lost on the theme switch`);
   await page.screenshot({ path: `${outDir}/${entry.name}-dark.png` });
+  await page.emulateMediaFeatures([{ name: "prefers-color-scheme", value: "light" }]);
 });
 for (const lane of lanes) await closeIsolated(lane);
 await forcedColours(entries.filter((entry) => wanted(entry.group)));
@@ -14755,6 +14892,66 @@ for (const group of catalogueGroups) {
     await page.click('#note-editor [data-editor-cmd="heading"]');
     first = await page.$eval("#note", (el) => (el as HTMLTextAreaElement).value.split("\n")[0]);
     check(!first.startsWith("## "), `forms: markdown heading did not toggle off (${first})`);
+
+    // The editor's dropdowns are the kit's Select. Block style: a pick in its list formats the
+    // block, and the closed field follows the caret when a tool changes the block (select:refresh).
+    {
+      const label = (value: string) =>
+        page.$eval(`#bio-level-list [data-value="${value}"] .combobox__option-label`, (el) => el.textContent!.trim());
+      const shown = () => page.$eval("#bio-level [data-select-text]", (el) => el.textContent!.trim());
+      await page.click("#bio-editor [data-editor-surface]");
+      await page.keyboard.press("End");
+      await pause();
+      const atStart = await shown();
+      await page.click("#bio-level");
+      await pause();
+      await page.click('#bio-level-list [role="option"][data-value="h3"]');
+      await pause();
+      const picked = await page.$eval("#bio", (el) => (el as HTMLTextAreaElement).value);
+      const afterPick = await shown();
+      await page.click('#bio-editor [data-editor-cmd="heading"]');
+      await pause();
+      const afterTool = await shown();
+      await page.click('#bio-editor [data-editor-cmd="heading"]');
+      await pause();
+      const back = await shown();
+      check(
+        atStart === await label("p") && /<h3>/.test(picked) && afterPick === await label("h3") &&
+          afterTool === await label("h2") && back === await label("p"),
+        `forms: editor block style through the kit Select (${
+          JSON.stringify({ atStart, picked, afterPick, afterTool, back })
+        })`,
+      );
+
+      // Code block language: the dialog focuses the Select's button, Escape closes an open list
+      // before the dialog, and the pick lands on the inserted block.
+      await page.click('#bio-editor [data-editor-cmd="codeblock"]');
+      await pause();
+      const focused = await page.evaluate(() => document.activeElement?.id);
+      await page.click("#bio-lang");
+      await pause();
+      await page.keyboard.press("Escape");
+      await pause();
+      const afterEscape = await page.evaluate(() => ({
+        list: !document.querySelector("#bio-lang-list")!.hasAttribute("hidden"),
+        dialog: !document.querySelector("#bio-editor [data-editor-popover]")!.hasAttribute("hidden"),
+      }));
+      await page.click("#bio-lang");
+      await pause();
+      await page.click('#bio-lang-list [role="option"][data-value="ts"]');
+      await pause();
+      const dialogOpen = await page.$eval("#bio-editor [data-editor-popover]", (el) => !el.hasAttribute("hidden"));
+      await page.click("#bio-editor [data-editor-dialog-ok]");
+      await pause();
+      const code = await page.$eval("#bio", (el) => (el as HTMLTextAreaElement).value);
+      check(
+        focused === "bio-lang" && !afterEscape.list && afterEscape.dialog && dialogOpen &&
+          /language-ts/.test(code),
+        `forms: editor code language through the kit Select (${
+          JSON.stringify({ focused, afterEscape, dialogOpen, code })
+        })`,
+      );
+    }
 
     await go(page, "dropzone");
     // dropzone progress is a native <progress>

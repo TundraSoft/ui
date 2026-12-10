@@ -95,28 +95,39 @@
   font-weight: var(--font-weight-medium);
 }
 
-/* The block-style picker: a native select dressed as a toolbar control. */
+/* The block-style picker: the kit's Select, like every dropdown in the kit,
+   its field dressed as a toolbar control until it is focused or open (then
+   the combobox's own ring and open frame take over). */
 .editor__select {
+  --select-min-width: 6.5rem;
+  flex: none;
+  width: auto;
+}
+
+.editor__select .combobox__field {
   height: 28px;
-  padding-inline: var(--space-2) var(--space-5);
-  border: var(--border-width) solid transparent;
-  border-radius: var(--radius-sm);
+}
+
+.editor__select .combobox:not(.combobox--open) .combobox__field:not(:focus-within) {
+  border-color: transparent;
   background: transparent;
-  color: var(--color-text-muted);
-  font: inherit;
-  font-size: var(--font-size-sm);
-  cursor: pointer;
 }
 
-.editor__select:hover,
-.editor__select:focus-visible {
+.editor__select .combobox:not(.combobox--open) .combobox__field:not(:focus-within):hover {
   background: var(--color-surface);
-  color: var(--color-text);
-  outline: none;
 }
 
-.editor__select:focus-visible {
-  border-color: var(--ring-color);
+.editor__select .select__text {
+  color: var(--color-text-muted);
+}
+
+.editor__select .combobox__field:is(:hover, :focus-within) .select__text {
+  color: var(--color-text);
+}
+
+/* The code block's language, in the dialog's own column. */
+.editor__dialog-field .select {
+  --select-min-width: 0;
 }
 
 /* The fullscreen toggle shows one of its two icons. */
