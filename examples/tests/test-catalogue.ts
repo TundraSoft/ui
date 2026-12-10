@@ -14250,17 +14250,16 @@ await pool(entries.filter((entry) => wanted(entry.group)), async (entry, _i, wor
   await axePass(page, file);
 
   await page.screenshot({ path: `${outDir}/${entry.name}-light.png` });
+  // The palette, not the cross-fade: a lane tab in the background paints no
+  // frames, so a colour transition started by any style read can sit at
+  // the light colour it starts from for as long as the tab stays hidden
+  // (#139: waiting for `theme-changing` to clear was not enough). Under
+  // reduced motion theme-toggle.js adds no transition at all.
+  await page.emulateMediaFeatures([
+    { name: "prefers-color-scheme", value: "light" },
+    { name: "prefers-reduced-motion", value: "reduce" },
+  ]);
   await page.click("[data-theme-toggle]");
-  // The end state, not a moment of the cross-fade: a lane tab that has not
-  // painted since the click starts the body's colour transition at the
-  // first style read, which then returns the light colour it starts from.
-  await page.waitForFunction(
-    () =>
-      document.documentElement.dataset.theme === "dark" &&
-      !document.documentElement.classList.contains("theme-changing"),
-    { timeout: 5000 },
-  ).catch(() => {});
-  await pause(100);
   const dark = await page.evaluate(() => ({
     theme: document.documentElement.dataset.theme,
     bg: getComputedStyle(document.body).backgroundColor,
@@ -14272,6 +14271,7 @@ await pool(entries.filter((entry) => wanted(entry.group)), async (entry, _i, wor
   );
   check(dark.charts === onPage.chartEls, `${file}: ${onPage.chartEls - dark.charts} chart(s) lost on the theme switch`);
   await page.screenshot({ path: `${outDir}/${entry.name}-dark.png` });
+  await page.emulateMediaFeatures([{ name: "prefers-color-scheme", value: "light" }]);
 });
 for (const lane of lanes) await closeIsolated(lane);
 await forcedColours(entries.filter((entry) => wanted(entry.group)));
