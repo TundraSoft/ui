@@ -1,5 +1,21 @@
 # Changelog
 
+## [0.35.0](https://github.com/TundraSoft/ui/compare/v0.34.0...v0.35.0) (2026-12-10)
+
+
+### Features
+
+* **deps:** require rAPId ^0.18.0 ([#149](https://github.com/TundraSoft/ui/issues/149)) ([b79d510](https://github.com/TundraSoft/ui/commit/b79d510f54ef4ef27b6fbd1b233ddde98330ab4d))
+* **editor:** the block-style and code-language pickers are the kit's Select ([#147](https://github.com/TundraSoft/ui/issues/147)) ([f2afccf](https://github.com/TundraSoft/ui/commit/f2afccf7bd9d878b605496c3f0f73e87505ddc15))
+* **explorer:** a generic folder explorer for files, links and media ([#148](https://github.com/TundraSoft/ui/issues/148)) ([d85ebd0](https://github.com/TundraSoft/ui/commit/d85ebd03add8a5fd16f578d59a3614a2cf8de967))
+* **form:** layout: false leaves out the kit's column layout ([#146](https://github.com/TundraSoft/ui/issues/146)) ([a38b680](https://github.com/TundraSoft/ui/commit/a38b6801b4f4fa812530f07cb45dd56975eae415))
+
+
+### Bug Fixes
+
+* **combobox:** Enter takes the match typing leaves ([#144](https://github.com/TundraSoft/ui/issues/144)) ([08b64ef](https://github.com/TundraSoft/ui/commit/08b64efe946237b945531c656d47bac16e927d56)), closes [#143](https://github.com/TundraSoft/ui/issues/143)
+* **float:** place fixed panels against their containing block, follow size changes ([#145](https://github.com/TundraSoft/ui/issues/145)) ([8aa176c](https://github.com/TundraSoft/ui/commit/8aa176c0de47ab16ef09b7d7ce5c0d06d06e12de)), closes [#142](https://github.com/TundraSoft/ui/issues/142)
+
 ## [0.34.0](https://github.com/TundraSoft/ui/compare/v0.33.0...v0.34.0) (2026-12-03)
 
 
