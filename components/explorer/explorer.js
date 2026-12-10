@@ -1,0 +1,67 @@
+/*
+ * Explorer (components/explorer): small enhancements; everything else is
+ * links, forms, a native <details> and the DataTable's own script.
+ *
+ * - `[data-explorer-view]` buttons (the switch without `viewHref`) set
+ *   `data-view` on their explorer and mark the pressed one. With `viewHref`
+ *   the switch is links and rAPId swaps the explorer instead.
+ * - In an explorer marked `data-explorer-context`, right-clicking a row, or
+ *   Shift+F10 / the context-menu key inside it, opens that row's ⋮ menu
+ *   (`[data-row-actions]`) — the same items, so there is one menu to keep
+ *   right. Text fields keep the browser's own menu.
+ */
+(() => {
+  document.addEventListener("click", (event) => {
+    const button = event.target.closest?.("[data-explorer-view]");
+    const root = button?.closest("[data-explorer]");
+    if (!root) return;
+    root.setAttribute("data-view", button.getAttribute("data-explorer-view"));
+    for (const other of root.querySelectorAll("[data-explorer-view]")) {
+      if (other.closest("[data-explorer]") === root) other.setAttribute("aria-pressed", String(other === button));
+    }
+  });
+
+  /** The explorer row `target` is in, when that explorer opens menus on a right-click. */
+  function rowOf(target) {
+    const row = target.closest?.("tr[data-row-key]");
+    const root = row?.closest("[data-explorer]");
+    return root?.hasAttribute("data-explorer-context") ? row : null;
+  }
+
+  function openMenu(row) {
+    const trigger = row.querySelector("[data-row-actions]");
+    if (!trigger) return false;
+    if (trigger.getAttribute("aria-expanded") === "true") trigger.focus();
+    else trigger.click();
+    return true;
+  }
+
+  document.addEventListener("contextmenu", (event) => {
+    if (event.target.closest?.("input, textarea, select, [contenteditable]")) return;
+    const row = rowOf(event.target);
+    if (row && openMenu(row)) event.preventDefault();
+  });
+
+  // The phone folder picker is a native <details>; the script only closes
+  // it on a click outside or on Escape (focus back on its summary).
+  document.addEventListener("click", (event) => {
+    for (const picker of document.querySelectorAll(".explorer__picker[open]")) {
+      if (!picker.contains(event.target)) picker.removeAttribute("open");
+    }
+  });
+
+  document.addEventListener("keydown", (event) => {
+    if (event.key !== "Escape") return;
+    const picker = event.target.closest?.(".explorer__picker[open]");
+    if (!picker) return;
+    picker.removeAttribute("open");
+    picker.querySelector("summary")?.focus();
+    event.preventDefault();
+  });
+
+  document.addEventListener("keydown", (event) => {
+    if (event.key !== "ContextMenu" && !(event.key === "F10" && event.shiftKey)) return;
+    const row = rowOf(event.target);
+    if (row && openMenu(row)) event.preventDefault();
+  });
+})();

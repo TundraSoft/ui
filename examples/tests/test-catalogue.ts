@@ -3505,6 +3505,144 @@ async function perfFixes(group: string): Promise<void> {
  * Visual / HTML source view with its sanitise step, and Select's
  * `searchable` threshold.
  */
+/** Explorer: the client switch, search on the page, right-click / Shift+F10 opening the row's menu, tiles on a phone. */
+async function explorerChecks(group: string): Promise<void> {
+  if (group !== "data") return;
+  const p = await browser.newPage();
+  await p.emulateMediaFeatures([{ name: "prefers-color-scheme", value: "light" }]);
+  await p.setViewport({ width: 1280, height: 900 });
+  p.on("pageerror", (e) => fail(`${fileOf("explorer")} (explorer): pageerror: ${e}`));
+  await p.goto(`file://${root}/${fileOf("explorer")}`, { waitUntil: "networkidle0", timeout: 30000 });
+  const root_ = "#cat-explorer-files";
+  const visibleRows = () =>
+    p.$$eval(`${root_} tbody tr[data-row-key]`, (rows) => rows.filter((r) => (r as HTMLElement).offsetParent).length);
+
+  const quickShown = () =>
+    p.$eval(`${root_} tr[data-row-key="budget"] .explorer__quick`, (el) => getComputedStyle(el).display !== "none");
+  check(await quickShown(), "explorer: quick actions show on a list row at 1280");
+
+  await p.$eval(`${root_} [data-explorer-view="grid"]`, (el) => (el as HTMLElement).click());
+  const grid = await p.$eval(root_, (el) => ({
+    view: el.getAttribute("data-view"),
+    pressed: el.querySelector('[data-explorer-view="grid"]')?.getAttribute("aria-pressed"),
+    body: getComputedStyle(el.querySelector("tbody")!).display,
+    head: el.querySelector("thead")!.getBoundingClientRect().height,
+  }));
+  check(
+    grid.view === "grid" && grid.pressed === "true" && grid.body === "grid" && grid.head <= 1,
+    `explorer: the switch lays the rows out as tiles (${JSON.stringify(grid)})`,
+  );
+  check(!(await quickShown()), "explorer: quick actions leave a tile (the ⋮ menu holds them)");
+
+  await p.type(`${root_} input[data-table-search]`, "pdf");
+  await pause(300);
+  check((await visibleRows()) === 1, `explorer: search filters the tiles (${await visibleRows()} visible)`);
+  await p.$eval(`${root_} input[data-table-search]`, (el) => {
+    (el as HTMLInputElement).value = "";
+    el.dispatchEvent(new Event("input", { bubbles: true }));
+  });
+  await pause(200);
+  await p.$eval(`${root_} [data-explorer-view="list"]`, (el) => (el as HTMLElement).click());
+
+  // Right-click opens the row's own ⋮ menu, with the quick action at its top.
+  const row = await p.$(`${root_} tr[data-row-key="budget"]`);
+  await row!.evaluate((el) => el.scrollIntoView({ block: "center", behavior: "instant" }));
+  const box = await row!.boundingBox();
+  await p.mouse.click(box!.x + 300, box!.y + box!.height / 2, { button: "right" });
+  await pause(300);
+  const menu = await p.$eval(`${root_} tr[data-row-key="budget"] [data-row-actions]`, (trigger) => {
+    const panel = document.querySelector(trigger.getAttribute("data-row-actions")!) as HTMLElement;
+    return {
+      expanded: trigger.getAttribute("aria-expanded"),
+      items: [...panel.querySelectorAll("a, button")].map((el) => el.textContent!.trim()),
+    };
+  });
+  check(
+    menu.expanded === "true" && menu.items[0] === "Download" && menu.items.includes("Delete"),
+    `explorer: a right-click opens the row's ⋮ menu, quick actions first (${JSON.stringify(menu)})`,
+  );
+  await p.keyboard.press("Escape");
+  await pause(300);
+
+  // Shift+F10 on a focused name does the same from the keyboard.
+  await p.focus(`${root_} tr[data-row-key="brand"] .explorer__open`);
+  await p.keyboard.down("Shift");
+  await p.keyboard.press("F10");
+  await p.keyboard.up("Shift");
+  await pause(300);
+  check(
+    await p.$eval(`${root_} tr[data-row-key="brand"] [data-row-actions]`, (el) => el.getAttribute("aria-expanded")) ===
+      "true",
+    "explorer: Shift+F10 in a row opens its ⋮ menu",
+  );
+  await p.keyboard.press("Escape");
+
+  // The server-driven case: the switch is links and the search a GET form.
+  const server = await p.$eval("#cat-explorer-links", (el) => ({
+    links: [...el.querySelectorAll("a.explorer__view")].map((a) => a.getAttribute("href")),
+    form: el.querySelector("form.explorer__search")?.getAttribute("method"),
+  }));
+  check(
+    server.links.join() === "?show=list,?show=grid" && server.form === "get",
+    `explorer: viewHref renders links, a server search a GET form (${JSON.stringify(server)})`,
+  );
+
+  check(
+    await p.$eval(`${root_} .explorer__picker`, (el) => getComputedStyle(el).display === "none"),
+    "explorer: the phone folder picker is hidden beside a folder panel",
+  );
+
+  // A phone: no folder panel, a folder picker of links instead, two tiles across.
+  await p.setViewport({ width: 390, height: 844 });
+  await p.$eval(`${root_} .explorer__picker-trigger`, (el) => {
+    el.scrollIntoView({ block: "start", behavior: "instant" });
+    (el as HTMLElement).click();
+  });
+  await pause(200);
+  const pick = await p.$eval(root_, (el) => {
+    const picker = el.querySelector(".explorer__picker") as HTMLDetailsElement;
+    const links = [...picker.querySelectorAll("a.explorer__pick-link")] as HTMLElement[];
+    const current = picker.querySelector('[aria-current="page"]') as HTMLElement;
+    const berlin = links.find((a) => a.textContent!.includes("Berlin"))!;
+    const pad = (a: HTMLElement) => parseFloat(getComputedStyle(a).paddingInlineStart);
+    return {
+      shown: getComputedStyle(picker).display !== "none",
+      open: picker.open,
+      links: links.length,
+      current: current?.textContent?.trim(),
+      indent: pad(berlin) > pad(links[0]),
+    };
+  });
+  check(
+    pick.shown && pick.open && pick.links === 10 && pick.current?.startsWith("Campaigns 2026") && pick.indent,
+    `explorer: on a phone the folder panel is a picker of links, current marked, nesting indented (${
+      JSON.stringify(pick)
+    })`,
+  );
+  await p.mouse.click(5, 5);
+  await pause(100);
+  check(
+    !(await p.$eval(`${root_} .explorer__picker`, (el) => (el as HTMLDetailsElement).open)),
+    "explorer: a click outside closes the folder picker",
+  );
+  check(!(await p.$("#cat-explorer-grid .explorer__picker")), "explorer: tree.phone: hidden renders no folder picker");
+  await p.$eval(`${root_} [data-explorer-view="grid"]`, (el) => (el as HTMLElement).click());
+  await pause(200);
+  const phone = await p.$eval(root_, (el) => {
+    const tiles = [...el.querySelectorAll("tbody tr[data-row-key]")].map((r) => r.getBoundingClientRect());
+    return {
+      nav: getComputedStyle(el.querySelector(".split-pane__pane--start")!).display,
+      sameRow: Math.abs(tiles[0].top - tiles[1].top) < 2,
+      overflow: document.documentElement.scrollWidth - innerWidth,
+    };
+  });
+  check(
+    phone.nav === "none" && phone.sameRow && phone.overflow <= 0,
+    `explorer: a phone hides the folder panel and shows two tiles across (${JSON.stringify(phone)})`,
+  );
+  await p.close();
+}
+
 async function issueAsks(group: string): Promise<void> {
   const open = async (name: string) => {
     const p = await browser.newPage();
@@ -15536,6 +15674,7 @@ for (const group of catalogueGroups) {
   await navTabs(group.id);
   await reviewFixes(group.id);
   await issueAsks(group.id);
+  await explorerChecks(group.id);
   await detailWidthAfterShrink(group.id);
   await perfFixes(group.id);
   await formsBatch(group.id);

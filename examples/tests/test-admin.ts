@@ -22,6 +22,7 @@ const base = `file://${await realPath("demo/admin")}`;
 const pages = [
   "dashboard",
   "projects",
+  "files",
   "team",
   "profile",
   "invoice",
@@ -356,7 +357,7 @@ for (const name of pages) {
     if (countText !== "2 results") fail("palette-filter", `count reads "${countText}"`);
     await page.keyboard.press("Escape"); // clears the query first…
     await pause();
-    if ((await visibleCount("#global-command", "[role=option]")) !== 9) {
+    if ((await visibleCount("#global-command", "[role=option]")) !== 10) {
       fail("palette-filter", "Escape did not restore the full list");
     }
     await page.keyboard.press("Escape"); // …then closes
@@ -779,6 +780,32 @@ for (const name of pages) {
     }
     await page.click("#create-project-modal [data-modal-close]");
     await pause();
+  }
+
+  if (name === "files") {
+    // Three Explorers in tabs: a file opens its sheet, the tabs carry different options.
+    await page.click('#files-mine button[data-sheet-open="#file-brief"]');
+    await pause(400);
+    if (!(await page.$eval("#file-brief", (el) => (el as HTMLDialogElement).open))) {
+      fail("explorer", "a file's name did not open its details sheet");
+    }
+    await page.keyboard.press("Escape");
+    await pause(400);
+    await page.click("#tab-shared");
+    await pause();
+    const shared = await page.$eval("#files-shared", (el) => ({
+      view: el.getAttribute("data-view"),
+      flat: el.classList.contains("explorer--flat"),
+      search: Boolean(el.querySelector("[data-table-search]")),
+    }));
+    if (shared.view !== "grid" || !shared.flat || shared.search) {
+      fail("explorer", `Shared with me should be a flat grid with no search: ${JSON.stringify(shared)}`);
+    }
+    await page.click("#files-shared [data-explorer-view='list']");
+    await pause();
+    if ((await page.$eval("#files-shared", (el) => el.getAttribute("data-view"))) !== "list") {
+      fail("explorer", "the view switch did not change Shared with me to a list");
+    }
   }
 
   if (name === "invoice") {

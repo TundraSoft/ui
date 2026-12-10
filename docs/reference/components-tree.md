@@ -33,6 +33,7 @@ index path — stable across renders and swaps.
 | `children` | `TreeNode[]` |  |  |
 | `expanded` | `boolean` |  | Render this parent open. Without JS every parent is open. |
 | `selected` | `boolean` |  | The current item (`aria-selected`, `aria-current` on a link). |
+| `badge` | `string | number | Html` |  | At the row's end: a count, a lock, a status (`12`, `Icon("lock")`). |
 | `attrs` | `Attrs` |  | Extra attributes on the `<li>`; a `class` merges. |
 
 ### `TreeProps`
@@ -134,7 +135,7 @@ Tree({
 
 Classes defined by `components/tree/tree.css` — structural, token-driven; override from an unlayered stylesheet (see [Theming](../UI-Theming.md)):
 
-`.js`, `.tree`, `.tree__group`, `.tree__icon`, `.tree__item`, `.tree__item--parent`, `.tree__item--selected`, `.tree__label`, `.tree__link`, `.tree__row`, `.tree__spacer`, `.tree__text`, `.tree__toggle`
+`.js`, `.tree`, `.tree__badge`, `.tree__group`, `.tree__icon`, `.tree__item`, `.tree__item--parent`, `.tree__item--selected`, `.tree__label`, `.tree__link`, `.tree__row`, `.tree__spacer`, `.tree__text`, `.tree__toggle`
 
 ## Behaviour
 

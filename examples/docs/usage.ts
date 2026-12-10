@@ -95,6 +95,7 @@ import { usage as backToTopUsage } from "./usage/back-to-top.ts";
 import { usage as contextMenuUsage } from "./usage/context-menu.ts";
 import { usage as menubarUsage } from "./usage/menubar.ts";
 import { usage as splitPaneUsage } from "./usage/split-pane.ts";
+import { usage as explorerUsage } from "./usage/explorer.ts";
 import { usage as scrollAreaUsage } from "./usage/scroll-area.ts";
 import { usage as transferUsage } from "./usage/transfer.ts";
 import { usage as colorPickerUsage } from "./usage/color-picker.ts";
@@ -158,6 +159,7 @@ const splitUsage: Record<string, UsageExample[]>[] = [
   contextMenuUsage,
   menubarUsage,
   splitPaneUsage,
+  explorerUsage,
   scrollAreaUsage,
   transferUsage,
   colorPickerUsage,

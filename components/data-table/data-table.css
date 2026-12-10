@@ -765,6 +765,17 @@ th[aria-sort] .data-table__sort {
     text-align: end;
   }
 
+  /* A value that is an element (a badge, a link) keeps its own width
+     instead of stretching across the card. */
+  .data-table--cards .data-table__table td:not(.data-table__num) {
+    justify-items: start;
+  }
+
+  /* The number goes right; its label stays with the other labels. */
+  .data-table--cards .data-table__table td.data-table__num::before {
+    text-align: start;
+  }
+
   /* The first column titles the card: no label, bigger, beside the
      checkbox (column 1) and before the actions (column 3). */
   .data-table--cards .data-table__row > td:first-child:not(.data-table__select),

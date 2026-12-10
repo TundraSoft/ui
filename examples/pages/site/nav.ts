@@ -149,6 +149,12 @@ export const COMPONENTS: Record<string, ComponentInfo> = {
     icon: "table",
     blurb: "Dense tables with sticky headers, sorting, selection with a bulk bar, row actions and grouping.",
   },
+  explorer: {
+    label: "Explorer",
+    icon: "folder",
+    blurb:
+      "Folders of things — files, links, media — as a list or tiles, with a folder panel, search and bulk actions.",
+  },
   pagination: {
     label: "Pagination",
     icon: "chevronsRight",
@@ -400,7 +406,7 @@ export const COMPONENT_TREE: readonly {
     icon: "table",
     blurb: "Tables, figures and the states between them.",
     sections: [
-      { label: "Tables", items: ["data-table", "pagination"] },
+      { label: "Tables", items: ["data-table", "explorer", "pagination"] },
       { label: "Editing", items: ["sortable", "inline-edit"] },
       { label: "Display", items: ["badge", "avatar", "stat", "description-list", "timeline", "calendar", "chat"] },
       { label: "Loading & empty", items: ["empty", "skeleton", "progress"] },
@@ -566,6 +572,7 @@ export const RAPID_PAGES: readonly SitePage[] = [
 export const ADMIN_PAGES: readonly { file: string; label: string; icon: IconName }[] = [
   { file: "dashboard", label: "Dashboard", icon: "dashboard" },
   { file: "projects", label: "Projects", icon: "folder" },
+  { file: "files", label: "Files", icon: "file" },
   { file: "team", label: "Team", icon: "users" },
   { file: "profile", label: "Profile", icon: "user" },
   { file: "invoice", label: "Invoice", icon: "invoice" },
