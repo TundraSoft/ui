@@ -668,6 +668,20 @@ the browser validates natively, and the server validates regardless — the clie
 `aria-describedby` and `aria-invalid` through the `control` callback, `FormGrid` is a 12-column field grid,
 `FormActions` the button row.
 
+`Form` lays its children out as a column of fields (`.form`). A form that is not a column turns that off with
+`layout: false` and brings its own class in `attrs`: a filter bar (`attrs: { class: "d-flex gap-2" }`, or your toolbar's
+class), or a one-button POST in a table row, a menu or a sentence, whose button would otherwise stretch to the form's
+width. Everything else stays: the CSRF field, the error banner, `validate`, `guard` and `autosubmit`.
+
+```ts
+Form({
+  action: "/session/end",
+  csrfToken: view.csrfToken,
+  layout: false,
+  content: Button({ label: "Sign out", type: "submit" }),
+});
+```
+
 ### [Repeater](./reference/components-repeater.md)
 
 ```ts

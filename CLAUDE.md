@@ -1300,6 +1300,14 @@ it was built:
   second `=`.
 - **`Select({ searchable: 12 })`** (#125): a number is a threshold on the option count; booleans behave as before.
 
+**`Form({ layout: false })` (#140, 2026-12-10, asked by the Brevily side).** `Form` always wrote `class="form"`, a flex
+column, so a filter bar laid out by its own class turned into a column (an app class that sets `display: flex` but not
+`flex-direction` keeps the column) and a one-button POST's button stretched to the form's width. `layout: false` renders
+no class of the kit's own; the CSRF field, error banner and `data-validate|guard|dirty|autosubmit` hooks are unchanged,
+and the default is unchanged. Chosen over a `variant` union because there is one layout to opt out of; a second one
+would come as `attrs.class`. `test-templates.ts` checks the markup, `issueAsks()` that the bar stays one row and the
+inline button keeps its width.
+
 **`uiFloat` and the containing block (#142, 2026-12-10, asked by the Brevily side).** `place()` wrote `left`/`top` in
 viewport coordinates, but a `position: fixed` panel counts from its containing block, which an ancestor's `transform`,
 `filter`, `perspective`, layout or paint containment or `will-change` of those moves off the viewport: a list floated

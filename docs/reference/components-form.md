@@ -14,9 +14,12 @@ Shown on its demo page (`deno task build:demos`, then `demo/components/form.html
 CsrfField(props: { token?: string; name?: string }): Html
 ```
 
-The hidden CSRF field for a form the `Form` template does not build (a
-one-button form, a form in a modal). rAPId's `csrf()` middleware reads
-it when the `x-csrf-token` header is absent — a submit without JS.
+The hidden CSRF field for a form the `Form` template does not build: a
+`<form>` written by hand, or markup that already sits inside a form.
+`Form({ csrfToken })` renders it for you, and `Form({ layout: false })`
+covers a one-button form without the kit's column layout. rAPId's
+`csrf()` middleware reads it when the `x-csrf-token` header is absent —
+a submit without JS.
 
 ### `Form`
 
@@ -44,7 +47,8 @@ The words a validated `Form` prints of its own (form.js; every other message is 
 | `error` | `{ message: string; fields: Readonly }` |  | rAPId's `RapidFormError` (§6) — rendered as a banner above `content`. |
 | `validate` | `boolean` |  | Client-side validation (form.js): the browser's own constraint checks (`required`, `type`, `minLength`, `pattern`, `min`/`max`, `match`) are shown inline in each field's error slot on blur and on submit, with the submit blocked and the first invalid field focused. Without JS the browser validates natively; the server must validate regardless. |
 | `guard` | `boolean` |  | Warn before leaving the page with unsaved edits (form.js): once any field changes, navigating away asks for confirmation until the form submits (or is swapped out by its own reply). A guarded form rendered with an `error` starts unsaved, and a swap that fails (`rapid:error`) puts the mark back. |
-| `autosubmit` | `boolean` |  | Submit on every change of a choice — a select, a radio, a checkbox, a combobox pick — but not on typing: Enter still submits a search box (shared/js/autosubmit.js). For a filter bar: give it `method: "get"` and, for an in-place swap, `attrs` with `data-action` / `data-target` / `data-swap` / `data-push`. |
+| `autosubmit` | `boolean` |  | Submit on every change of a choice — a select, a radio, a checkbox, a combobox pick — but not on typing: Enter still submits a search box (shared/js/autosubmit.js). For a filter bar: give it `method: "get"`, `layout: false` with the bar's own row class in `attrs` (the kit's layout is a column), and, for an in-place swap, `data-action` / `data-target` / `data-swap` / `data-push` in `attrs`. |
+| `layout` | `boolean` |  | The kit's form layout: the `.form` class, a column of fields with a gap between them. `false` renders no class of the kit's own, so the `<form>` takes the layout of whatever class `attrs` gives it, or none: a filter bar laid out as a row, a one-button form in a table row, a menu or a sentence (sign out, pause, delete), where a flex column would stretch the button to the form's width. Everything else stays as it is with the layout: the CSRF field, the error banner, and the `data-validate` / `data-guard` / `data-dirty` / `data-autosubmit` hooks the scripts read. @default true |
 | `csrfToken` | `string` |  | `view.csrfToken`: rendered as the hidden field rAPId's `csrf()` middleware checks when a POST arrives without the header (a no-JS submit). Pass it on every POST form. |
 | `csrfField` | `string` |  | The field's name. @default "_csrf" |
 | `labels` | `Partial` |  | Built-in text, any subset replaced (see {@link FormLabels}); read by form.js, so it matters with `validate`. |
@@ -61,7 +65,7 @@ Each example as the rAPId call and the HTML it renders — the markup a plain pa
 
 ### A filter bar that submits itself, and a POST with its CSRF field
 
-`autosubmit` submits on a pick or a radio, never on typing (Enter does that); with `data-action` the list swaps in place. `csrfToken` (`view.csrfToken`) renders the `_csrf` field a no-JS POST needs; `CsrfField` does the same for a form you build by hand.
+`autosubmit` submits on a pick or a radio, never on typing (Enter does that); with `data-action` the list swaps in place. `layout: false` drops the kit's column so the bar is the row its own class makes it, and a one-button form keeps its button's width. `csrfToken` (`view.csrfToken`) renders the `_csrf` field a no-JS POST needs; `CsrfField` does the same inside a `<form>` you write by hand.
 
 ```ts
 html`
@@ -70,7 +74,14 @@ html`
     action: "/links",
     method: "get",
     autosubmit: true,
-    attrs: { "data-action": "/links", "data-target": "#links", "data-swap": "outer", "data-push": "" },
+    layout: false,
+    attrs: {
+      class: "d-flex gap-2",
+      "data-action": "/links",
+      "data-target": "#links",
+      "data-swap": "outer",
+      "data-push": "",
+    },
     content: html`
       ${Input({ type: "search", name: "q", attrs: { "aria-label": "Search links" } })}${Select({
         name: "status",
@@ -78,17 +89,22 @@ html`
         attrs: { "aria-label": "Status" },
       })}
     `,
-  })}<form method="post" action="/keys/revoke">${CsrfField({ token: "masked-token" })}${Button({
-    label: "Revoke",
-    variant: "danger",
-    type: "submit",
-    attrs: { "data-confirm": "Revoke this key?" },
-  })}</form>
+  })}${Form({
+    action: "/keys/revoke",
+    csrfToken: "masked-token",
+    layout: false,
+    content: Button({
+      label: "Revoke",
+      variant: "danger",
+      type: "submit",
+      attrs: { "data-confirm": "Revoke this key?" },
+    }),
+  })}
 `
 ```
 
 ```html
-<form class="form" data-action="/links" data-target="#links" data-swap="outer" data-push="" id="filters" action="/links" method="get" data-autosubmit="">
+<form class="d-flex gap-2" data-action="/links" data-target="#links" data-swap="outer" data-push="" id="filters" action="/links" method="get" data-autosubmit="">
   <span class="input-clear" data-input-clear>
     <input type="search" class="input" aria-label="Search links" id="q" name="q">
     <button type="button" class="input-clear__button js-only" data-input-clear-button aria-controls="q" aria-label="Clear" hidden>&times;</button>
@@ -134,7 +150,7 @@ html`
     </div>
   </div>
 </form>
-<form method="post" action="/keys/revoke">
+<form action="/keys/revoke" method="post">
   <input type="hidden" name="_csrf" value="masked-token">
   <button type="submit" class="btn btn--danger" data-confirm="Revoke this key?">Revoke</button>
 </form>

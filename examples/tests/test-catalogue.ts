@@ -3832,6 +3832,40 @@ async function issueAsks(group: string): Promise<void> {
       `forms: editor paste (rich ${rich}, plain ${plain}, after a stale Shift+V ${stale})`,
     );
     await ed.close();
+
+    // #140 — Form({ layout: false }) leaves the <form> to its own class: a filter bar stays a row, a
+    // one-button form sits inline and its button keeps its own width (a .form column stretched it).
+    const fm = await open("form");
+    const bare = await fm.evaluate(() => {
+      const bar = document.querySelector<HTMLFormElement>("#cat-form-bare-bar")!;
+      const out = document.querySelector<HTMLFormElement>("#cat-form-bare-out")!;
+      const plain = document.querySelector<HTMLFormElement>("#cat-form-1")!;
+      const button = out.querySelector<HTMLElement>("button")!;
+      return {
+        barClass: bar.className,
+        barDirection: getComputedStyle(bar).flexDirection,
+        barTall: bar.getBoundingClientRect().height,
+        controlHeight: bar.querySelector<HTMLElement>("input")!.getBoundingClientRect().height,
+        // One row: the bar's three controls (search, select, button) side by side, tops level.
+        tops: [...bar.children].filter((el) => el.getClientRects().length > 0)
+          .map((el) => Math.round(el.getBoundingClientRect().top)),
+        outClass: out.className,
+        outDisplay: getComputedStyle(out).display,
+        buttonWidth: button.getBoundingClientRect().width,
+        parentWidth: out.parentElement!.getBoundingClientRect().width,
+        csrf: !!out.querySelector('input[type="hidden"][name="_csrf"]'),
+        plainClass: plain.className,
+      };
+    });
+    check(
+      bare.barClass === "d-flex gap-2 align-items-center" && bare.barDirection === "row" &&
+        bare.barTall < bare.controlHeight * 2 && bare.tops.length === 3 &&
+        bare.tops.every((top) => Math.abs(top - bare.tops[0]) <= 2) &&
+        bare.outClass === "d-inline" && bare.outDisplay === "inline" && bare.buttonWidth < bare.parentWidth / 2 &&
+        bare.csrf && bare.plainClass === "form",
+      `forms: Form({ layout: false }) (${JSON.stringify(bare)})`,
+    );
+    await fm.close();
   }
 }
 
