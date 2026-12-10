@@ -76,7 +76,7 @@ html`
     autosubmit: true,
     layout: false,
     attrs: {
-      class: "cluster",
+      class: "d-flex gap-2",
       "data-action": "/links",
       "data-target": "#links",
       "data-swap": "outer",
@@ -104,7 +104,7 @@ html`
 ```
 
 ```html
-<form class="cluster" data-action="/links" data-target="#links" data-swap="outer" data-push="" id="filters" action="/links" method="get" data-autosubmit="">
+<form class="d-flex gap-2" data-action="/links" data-target="#links" data-swap="outer" data-push="" id="filters" action="/links" method="get" data-autosubmit="">
   <span class="input-clear" data-input-clear>
     <input type="search" class="input" aria-label="Search links" id="q" name="q">
     <button type="button" class="input-clear__button js-only" data-input-clear-button aria-controls="q" aria-label="Clear" hidden>&times;</button>
