@@ -3623,6 +3623,62 @@ async function issueAsks(group: string): Promise<void> {
   }
 
   if (group === "forms") {
+    // #142 — uiFloat places a fixed panel against its containing block (a transformed bar makes itself
+    // one), and follow() re-places it when the panel's own size changes or the bar comes to rest.
+    const fl = await open("combobox");
+    const floated = await fl.evaluate(async () => {
+      const float = (globalThis as unknown as {
+        uiFloat: {
+          place: (a: Element, p: Element, o: object) => string;
+          follow: (a: Element, p: Element, o: object) => () => void;
+        };
+      }).uiFloat;
+      const settle = () => new Promise((done) => setTimeout(done, 150));
+      const bar = document.createElement("div");
+      bar.setAttribute("data-dropdown-clip", "");
+      for (
+        const [k, v] of [["position", "fixed"], ["left", "200px"], ["top", "300px"], ["width", "400px"], [
+          "transform",
+          "translate(30px, 40px)",
+        ]]
+      ) bar.style.setProperty(k, v);
+      const anchor = document.createElement("button");
+      anchor.textContent = "Anchor";
+      const panel = document.createElement("div");
+      for (const [k, v] of [["position", "fixed"], ["width", "120px"], ["height", "80px"]]) {
+        panel.style.setProperty(k, v);
+      }
+      bar.append(anchor, panel);
+      document.body.append(bar);
+      const gap = (side: string) => {
+        const a = anchor.getBoundingClientRect();
+        const r = panel.getBoundingClientRect();
+        return side === "top"
+          ? { x: Math.round(r.left - a.left), y: Math.round(a.top - r.bottom) }
+          : { x: Math.round(r.left - a.left), y: Math.round(r.top - a.bottom) };
+      };
+      float.place(anchor, panel, { side: "bottom", align: "start", offset: 4 });
+      const placed = gap("bottom");
+      const stop = float.follow(anchor, panel, { side: "top", align: "start", offset: 4 });
+      const above = gap("top");
+      panel.style.setProperty("height", "30px"); // results narrowed the list
+      await settle();
+      const shrunk = gap("top");
+      bar.style.setProperty("transform", "none"); // the bar came to rest without one
+      bar.dispatchEvent(new Event("transitionend", { bubbles: true }));
+      await settle();
+      const rested = gap("top");
+      stop();
+      bar.remove();
+      return { placed, above, shrunk, rested };
+    });
+    const at = (g: { x: number; y: number }) => Math.abs(g.x) <= 1 && Math.abs(g.y - 4) <= 1;
+    check(
+      at(floated.placed) && at(floated.above) && at(floated.shrunk) && at(floated.rested),
+      `forms: uiFloat under a transformed bar, and follow() on a size change (#142) (${JSON.stringify(floated)})`,
+    );
+    await fl.close();
+
     // #125 — searchable as a threshold.
     const sel = await open("select");
     const boxes = await sel.evaluate(() => ({

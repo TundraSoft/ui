@@ -16,8 +16,17 @@
  * start|center|end, `offset` px away; flips to the opposite side when
  * there is no room, shifts along the other axis to stay `gutter` px
  * inside the viewport, and sets `data-side` on the panel for an arrow.
- * `uiFloat.follow(anchor, panel, opts)` keeps placing it on scroll and
- * resize until the returned stop function is called.
+ * `uiFloat.follow(anchor, panel, opts)` keeps placing it — on scroll and
+ * resize, when the panel or the anchor changes size (results landing in
+ * a list), and when a transition or animation ends (a sliding bar coming
+ * to rest) — until the returned stop function is called.
+ *
+ * A fixed panel is placed against its containing block, which is the
+ * viewport unless an ancestor makes itself one (a transform, a filter, a
+ * perspective, layout or paint containment, `will-change` of those):
+ * `place()` measures that block's origin and writes `left`/`top` from it,
+ * so the panel lands by its anchor under a transformed bar too. A panel
+ * in the top layer (an open popover, a modal) is always on the viewport.
  */
 (() => {
   const GUTTER = 8;
@@ -69,6 +78,39 @@
     return { shift, below };
   }
 
+  /** In the top layer, a fixed element's containing block is the viewport whatever its ancestors do. */
+  function topLayer(el) {
+    try {
+      return el.matches(":popover-open, :modal");
+    } catch {
+      return false; // a browser without either selector has no top layer to be in
+    }
+  }
+
+  /**
+   * Where `left: 0; top: 0` puts a fixed panel, in viewport coordinates:
+   * (0, 0) on the viewport, the block's corner under a transformed (or
+   * filtered, contained…) ancestor. Measured with an empty probe beside
+   * the panel, so the panel's own transform (its enter animation, a
+   * `translate` shift) never enters the sum.
+   */
+  function frameOrigin(panel) {
+    const parent = panel.parentElement;
+    if (!parent || topLayer(panel)) return { x: 0, y: 0 };
+    const probe = document.createElement("span");
+    probe.setAttribute("aria-hidden", "true");
+    for (
+      const [k, v] of [["position", "fixed"], ["left", "0"], ["top", "0"], ["width", "0"], ["height", "0"], [
+        "visibility",
+        "hidden",
+      ]]
+    ) probe.style.setProperty(k, v);
+    parent.insertBefore(probe, panel);
+    const r = probe.getBoundingClientRect();
+    probe.remove();
+    return { x: r.left, y: r.top };
+  }
+
   function place(anchor, panel, { side = "bottom", align = "center", offset = 8, gutter = GUTTER } = {}) {
     if (!anchor || !panel) return;
     const a = anchor.getBoundingClientRect();
@@ -77,7 +119,8 @@
     // Layout sizes: a transform (the enter animation's scale) never changes them.
     const w = panel.offsetWidth;
     const h = panel.offsetHeight;
-    const rtl = getComputedStyle(panel).direction === "rtl";
+    const style = getComputedStyle(panel);
+    const rtl = style.direction === "rtl";
     const vertical = side === "top" || side === "bottom";
 
     let s = side;
@@ -99,8 +142,10 @@
       top = align === "start" ? a.top : align === "end" ? a.bottom - h : a.top + a.height / 2 - h / 2;
       top = Math.max(gutter, Math.min(top, vh - gutter - h));
     }
-    panel.style.left = `${Math.round(left)}px`;
-    panel.style.top = `${Math.round(top)}px`;
+    // left/top count from the panel's containing block, not the viewport.
+    const origin = style.position === "fixed" ? frameOrigin(panel) : { x: 0, y: 0 };
+    panel.style.left = `${Math.round(left - origin.x)}px`;
+    panel.style.top = `${Math.round(top - origin.y)}px`;
     panel.setAttribute("data-side", s);
     // Where the anchor's centre falls along the panel, for an arrow.
     const centre = vertical ? a.left + a.width / 2 - left : a.top + a.height / 2 - top;
@@ -110,12 +155,36 @@
 
   function follow(anchor, panel, opts) {
     const update = () => place(anchor, panel, opts);
+    // A size change is placed on the next frame, never inside the
+    // observer's own delivery: moving a shrink-to-fit fixed panel can
+    // change its width, which WebKit reports as a ResizeObserver loop.
+    let frame = 0;
+    const later = () => {
+      if (!frame) {
+        frame = requestAnimationFrame(() => {
+          frame = 0;
+          update();
+        });
+      }
+    };
     update();
     addEventListener("scroll", update, { capture: true, passive: true });
     addEventListener("resize", update, { passive: true });
+    // A bar that slid in with a transform has come to rest (or dropped the
+    // transform, and with it the containing block the panel was placed in).
+    addEventListener("transitionend", later, { capture: true, passive: true });
+    addEventListener("animationend", later, { capture: true, passive: true });
+    const observer = typeof ResizeObserver === "function" ? new ResizeObserver(later) : null;
+    observer?.observe(panel);
+    if (anchor) observer?.observe(anchor);
     return () => {
       removeEventListener("scroll", update, { capture: true });
       removeEventListener("resize", update);
+      removeEventListener("transitionend", later, { capture: true });
+      removeEventListener("animationend", later, { capture: true });
+      observer?.disconnect();
+      cancelAnimationFrame(frame);
+      frame = 0;
     };
   }
 
