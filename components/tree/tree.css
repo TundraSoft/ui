@@ -121,6 +121,18 @@
   white-space: nowrap;
 }
 
+.tree__badge {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1);
+  flex: none;
+  margin-inline-start: auto;
+  padding-inline-start: var(--space-2);
+  font-size: var(--font-size-xs);
+  font-variant-numeric: tabular-nums;
+  color: var(--color-text-subtle);
+}
+
 /* Without the script every branch stays open and the chevrons are inert. */
 html:not(.js) .tree__toggle {
   display: none;

@@ -38,6 +38,7 @@ Every exported function, type and constant, one page per module. Guides: [Gettin
 - [dropzone](reference/components-dropzone.md) — `Dropzone`
 - [editor](reference/components-editor.md) — `Editor`
 - [empty](reference/components-empty.md) — `Empty`
+- [explorer](reference/components-explorer.md) — `ExplorerIcon`, `Explorer`
 - [fab](reference/components-fab.md) — `Fab`
 - [feature-grid](reference/components-feature-grid.md) — `FeatureGrid`
 - [figure](reference/components-figure.md) — `Figure`

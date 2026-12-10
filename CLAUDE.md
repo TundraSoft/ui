@@ -159,9 +159,9 @@ card, button, switch, choice (checkbox/radio), input (+ floating-label and prefi
 sidebar (+ optional desktop "collapse to icons" mini-sidebar mode, see below), app-shell, auth-layout, grid (12-col,
 collapses to 1 col below md), tabs, collapsible/accordion, dropdown, wizard, pagination, modal (native `<dialog>`),
 toast, badge/chip, avatar, breadcrumb, tooltip (CSS-only), progress/spinner, timepicker, datetimepicker, chart
-(ApexCharts only — see "Charts" below), consent (analytics consent banner, 2026-10-19). Added 2026-12-02 (see "Additions
-round"): live-status, live-feed, presence, loading-bar, load-more, repeater, file-input, choice-card, monthpicker,
-sortable, inline-edit, chat, section, compare-table, logo-cloud.
+(ApexCharts only — see "Charts" below), consent (analytics consent banner, 2026-10-19), explorer (2026-12-10). Added
+2026-12-02 (see "Additions round"): live-status, live-feed, presence, loading-bar, load-more, repeater, file-input,
+choice-card, monthpicker, sortable, inline-edit, chat, section, compare-table, logo-cloud.
 
 **v2 additions (2026-09-14, migrated from a design-agent revamp):** data-table (dense, sticky header, selection + bulk
 bar, pinned/numeric/ mono columns), combobox (single/multi, server-swapped listbox, keyboard nav), datepicker
@@ -1338,6 +1338,34 @@ APG's automatic selection: the option whose label is the text, else the first pi
 beside matches leaves nothing highlighted (two choices: Enter creates, as before), the create row alone is highlighted.
 The Select's search box goes through the same rule now (it had its own first-match line). `tokenFields()` in
 `test-catalogue.ts` checks one match, two matches plus ArrowDown, and an emptied text.
+
+**`Explorer` (2026-12-10, a file explorer mock that Brevily's Links explorer reviewed).** The user asked for a file /
+folder explorer; the first mock was an admin demo page, and the Brevily-side session ("New session") said the shape fit
+its Links explorer but needed a generic, server-driven kit component. `components/explorer/` is that:
+`Explorer<T extends ExplorerItem>` where a row is
+`{ kind: "folder" | "item", id, label, href?, sheet?, icon?, tone?,
+sub?, marks? }` plus whatever the caller's columns
+read. **The listing is one `DataTable` in both views**: grid (`data-view="grid"` on the root) re-lays the same rows out
+as tiles in CSS, so selection, the bulk bar, sorting, the ⋮ menu and right-click behave the same in each; a column
+marked `tile` shows under the name on a tile. Its grid rules carry `.data-table` in the selector because the table's
+phone card rules (same layer, specificity 0,4,1) otherwise win inside a tile. Everything around the listing is optional:
+`tree` (a `SplitPane` + `Tree` + a `footer` slot; below 768 a folder picker instead, see below), `path` (a collapsing
+`Breadcrumb` in the table's toolbar), `search` (`true` = filter.js on the page, the root becomes the
+`data-filter-scope`; an object = a GET form with `data-method="get"` that rAPId swaps `#<id>` with and pushes), the
+switch (`viewHref` makes it links that swap the explorer, otherwise `[data-explorer-view]` buttons that are `js-only`),
+`toolbar` and `above` slots, `pagination`. `actions(row)` returns `{ quick, menu }`: quick actions are icon buttons on
+the row (list view from 768px) **and** the top of the ⋮ menu, so a tile, a phone and the right-click menu still have
+them; explorer.js opens the row's own `[data-row-actions]` menu on `contextmenu` or Shift+F10 / the menu key — one menu,
+not a second `ContextMenu` to keep in step. `Tree` nodes gained `badge` (a count, a lock). Two DataTable card-layout
+fixes fell out: a number's label is start-aligned with the others (it followed the value right), and an element value (a
+badge) keeps its width instead of stretching across the card. The admin demo's Files page is three Explorers in tabs
+(everything; no tree or search, opening in grid; no tree or breadcrumb); the catalogue adds a server-driven links case
+shaped like Brevily's. The phone picker (`tree.phone: "picker"`, the default; asked for by the owner through Brevily's
+Issue solver session for five-level folders) is a `<details>` of links, not a `<select>`: a select needs script to
+navigate, a link list does not. Every node is listed in document order, indented by depth (`.explorer__pick--l0..l5`,
+deeper stays at five), the selected node `aria-current="page"`, a node without `href` a muted group heading; explorer.js
+only closes it on an outside click or Escape. Not taken from the review: a `bulkAllMax` cap (the caller passes the
+capped total and label to `selectAll`), drag-and-drop moving (not wanted).
 
 **The build, hardened (2026-12-02, section 2 of the review).** With one bundle kept on purpose, the work went into
 making that one file hard to break and the same on every runtime:

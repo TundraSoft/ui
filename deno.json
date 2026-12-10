@@ -36,6 +36,7 @@
     "./dropzone": "./components/dropzone/dropzone.ts",
     "./editor": "./components/editor/editor.ts",
     "./empty": "./components/empty/empty.ts",
+    "./explorer": "./components/explorer/explorer.ts",
     "./fab": "./components/fab/fab.ts",
     "./feature-grid": "./components/feature-grid/feature-grid.ts",
     "./figure": "./components/figure/figure.ts",

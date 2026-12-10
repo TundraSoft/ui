@@ -2440,6 +2440,25 @@ if (await pathExists("dist/ui.js") && await pathExists("dist/ui.css")) {
       { script: "components/load-more/load-more.js" },
     );
 
+    {
+      const { EXPLORER_LABELS, Explorer } = await import("../../components/explorer/explorer.ts");
+      const row = { kind: "folder" as const, id: "a", label: "A", href: "#" };
+      await translated(
+        "Explorer",
+        EXPLORER_LABELS,
+        out(Explorer({
+          id: "x",
+          ariaLabel: "X",
+          items: [row],
+          tree: { nodes: [{ label: "A" }] },
+          search: true,
+          actions: () => ({ menu: [{ label: "B", href: "#" }] }),
+          labels: marked(EXPLORER_LABELS),
+        })),
+        { own: false },
+      );
+    }
+
     // Each script keeps the English only as a fallback for hand-written markup: beside the attribute it reads.
     for (
       const [file, attr, english] of [
@@ -2482,6 +2501,100 @@ if (await pathExists("dist/ui.js") && await pathExists("dist/ui.css")) {
           out(FileInput({ id: "f", name: "f", maxSize: 1 })).includes('data-label-size-kb="{n} KB"'),
         "FileInput: the size labels belong to a field with maxSize, and only to it",
       );
+    }
+
+    // Explorer: server-driven parts are links and a GET form that rAPId swaps in place; the client parts say so.
+    {
+      const { Explorer } = await import("../../components/explorer/explorer.ts");
+      type Row = { kind: "folder" | "item"; id: string; label: string; href?: string; sheet?: string; clicks: number };
+      const items: Row[] = [
+        { kind: "folder", id: "f", label: "Folder", href: "/f", clicks: 3 },
+        { kind: "item", id: "i", label: "Item", sheet: "sheet-i", clicks: 7 },
+      ];
+      const server = out(Explorer<Row>({
+        id: "ex",
+        ariaLabel: "Things",
+        items,
+        columns: [{ key: "clicks", label: "Clicks", numeric: true, tile: true }],
+        view: "grid",
+        viewHref: (view) => `/things?show=${view}`,
+        search: { action: "/things", value: "pri", fields: { show: "grid" } },
+        actions: (row) => ({ quick: [{ label: "Copy", icon: "copy", copy: `/s/${row.id}` }], menu: [] }),
+      }));
+      const client = out(Explorer<Row>({ id: "ex", ariaLabel: "Things", items, search: true }));
+      const bare = out(Explorer<Row>({ id: "ex", ariaLabel: "Things", items, switcher: false }));
+      check(
+        server.includes('data-view="grid"') && server.includes('href="/things?show=list"') &&
+          server.includes('data-target="#ex"') && server.includes('data-swap="outer"') &&
+          server.includes('aria-current="true"') && !server.includes("explorer__views js-only"),
+        "Explorer: viewHref renders the switch as swapping links with the current view marked",
+      );
+      check(
+        /<form[^>]*method="get"[^>]*action="\/things"[^>]*data-method="get"/.test(server) &&
+          server.includes('name="show" value="grid"') && server.includes('value="pri"') &&
+          !server.includes("data-filter-scope"),
+        "Explorer: a server search is a GET form that keeps the other fields and is not filtered on the page",
+      );
+      check(
+        server.includes('data-copy="/s/i"') && (server.match(/data-copy="\/s\/i"/g) ?? []).length === 2,
+        "Explorer: a quick action is on the row and in its ⋮ menu",
+      );
+      check(
+        server.includes('href="/f"') && server.includes('data-sheet-open="#sheet-i"') &&
+          server.includes("explorer__cell--tile") && server.includes("data-explorer-context"),
+        "Explorer: a folder links, an item opens its sheet, a tile column is marked, right-click is on with actions",
+      );
+      check(
+        client.includes("data-filter-scope") && client.includes("data-table-search") &&
+          client.includes("explorer__views js-only") && client.includes('data-explorer-view="grid"') &&
+          client.includes("data-filter-empty") && client.includes("explorer--flat") &&
+          !client.includes("data-explorer-context"),
+        "Explorer: search: true filters on the page, the client switch is buttons hidden without script",
+      );
+      check(
+        !bare.includes("explorer__views") && !bare.includes("data-table__toolbar"),
+        "Explorer: switcher: false with nothing else draws no top row",
+      );
+      const deep = (phone?: "picker" | "hidden") =>
+        out(Explorer<Row>({
+          id: "ex",
+          ariaLabel: "Things",
+          items,
+          tree: {
+            phone,
+            nodes: [{
+              label: "A",
+              children: [{
+                label: "B",
+                href: "/b",
+                badge: 4,
+                children: [{
+                  label: "C",
+                  href: "/c",
+                  children: [{
+                    label: "D",
+                    href: "/d",
+                    children: [{
+                      label: "E",
+                      href: "/e",
+                      children: [{ label: "F", href: "/f", children: [{ label: "B", href: "/g", selected: true }] }],
+                    }],
+                  }],
+                }],
+              }],
+            }],
+          },
+        }));
+      const picker = deep();
+      check(
+        picker.includes('<details class="explorer__picker">') &&
+          picker.includes('<span class="explorer__pick-link explorer__pick-link--group">') &&
+          picker.includes('href="/b"') && picker.includes('class="explorer__pick-badge">4<') &&
+          /explorer__pick--l5"><a class="explorer__pick-link" href="\/g" aria-current="page"/.test(picker) &&
+          !picker.includes("explorer__pick--l6") && /explorer__picker-current">B</.test(picker),
+        "Explorer: the phone picker lists every folder as a link, indented to five levels, the current one marked",
+      );
+      check(!deep("hidden").includes("explorer__picker"), "Explorer: tree.phone: hidden renders no picker");
     }
 
     // withLabels: a language's defaults once; a call-site label still wins, the rest stay.

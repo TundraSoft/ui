@@ -325,3 +325,36 @@
 #forms-density[data-view="comfortable"] {
   --density: 1;
 }
+
+/* Files (an Explorer): the owner cell and the details sheet. */
+.file-owner {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+  white-space: nowrap;
+}
+
+.file-preview {
+  display: flex;
+  justify-content: center;
+  padding: var(--space-6);
+  margin-bottom: var(--space-4);
+  border-radius: var(--radius-md);
+  background: var(--color-surface-sunken);
+}
+
+.file-preview > .explorer__icon {
+  width: 5rem;
+  height: 5rem;
+  border-radius: var(--radius-lg);
+}
+
+.file-preview > .explorer__icon > svg {
+  width: 45%;
+  height: 45%;
+}
+
+.file-sheet__heading {
+  margin: var(--space-5) 0 var(--space-2);
+  font-size: var(--font-size-sm);
+}

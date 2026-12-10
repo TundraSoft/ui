@@ -49,6 +49,18 @@ import { Popover, PopoverTrigger } from "../../components/popover/popover.ts";
 import { Timeline } from "../../components/timeline/timeline.ts";
 import { Empty } from "../../components/empty/empty.ts";
 import { SkeletonTable } from "../../components/skeleton/skeleton.ts";
+import type { TreeNode } from "../../components/tree/tree.ts";
+import {
+  Explorer,
+  type ExplorerActions,
+  type ExplorerColumn,
+  ExplorerIcon,
+  type ExplorerItem,
+  type ExplorerTone,
+} from "../../components/explorer/explorer.ts";
+import { Sheet } from "../../components/sheet/sheet.ts";
+import { DescriptionList } from "../../components/description-list/description-list.ts";
+import { Meter } from "../../components/progress/progress.ts";
 import { ErrorTemplate } from "../../templates/errors.ts";
 import { Icon, type IconName } from "../../shared/icons.ts";
 
@@ -109,6 +121,7 @@ const initials = (name: string) => name.split(" ").map((w) => w[0]).join("");
 const NAV_ITEMS: MenuItem[] = [
   { label: "Dashboard", href: "dashboard.html", icon: Icon("dashboard", { size: 18 }) },
   { label: "Projects", href: "projects.html", icon: Icon("folder", { size: 18 }) },
+  { label: "Files", href: "files.html", icon: Icon("file", { size: 18 }) },
   { label: "Team", href: "team.html", icon: Icon("users", { size: 18 }) },
   { label: "Profile", href: "profile.html", icon: Icon("user", { size: 18 }) },
   { label: "Invoice", href: "invoice.html", icon: Icon("invoice", { size: 18 }) },
@@ -151,6 +164,7 @@ const globalCommand = Command({
   items: [
     { label: "Dashboard", group: "Pages", icon: "dashboard", href: "dashboard.html" },
     { label: "Projects", group: "Pages", icon: "folder", href: "projects.html" },
+    { label: "Files", group: "Pages", icon: "file", href: "files.html" },
     { label: "Team", group: "Pages", icon: "users", href: "team.html" },
     { label: "Tables", group: "Pages", icon: "table", href: "tables.html" },
     { label: "Settings", group: "Pages", icon: "settings", href: "settings.html" },
@@ -1510,6 +1524,324 @@ const projectsContent = html`
   </div>${createProjectModal}
 `;
 
+/* ---------------------------------------------------------------- Files */
+
+/** What a file is, as the explorer shows it: an icon, a tint, a word. */
+type FileKind = "folder" | "doc" | "pdf" | "image" | "sheet" | "video" | "code" | "archive";
+
+const FILE_KINDS: Record<FileKind, { icon: IconName; label: string; tone: ExplorerTone }> = {
+  folder: { icon: "folder", label: "Folder", tone: "accent" },
+  doc: { icon: "file", label: "Document", tone: "info" },
+  pdf: { icon: "file", label: "PDF", tone: "danger" },
+  image: { icon: "image", label: "Image", tone: "warning" },
+  sheet: { icon: "table", label: "Spreadsheet", tone: "success" },
+  video: { icon: "play", label: "Video", tone: "warning" },
+  code: { icon: "code", label: "Code", tone: "info" },
+  archive: { icon: "tag", label: "Archive", tone: "neutral" },
+};
+
+type FileEntry = ExplorerItem & {
+  type: FileKind;
+  owner: string;
+  modified: string;
+  size: string;
+  /** Folders: how many items they hold. */
+  items?: number;
+  shared?: boolean;
+  starred?: boolean;
+};
+
+const mark = (icon: IconName, label: string) =>
+  html`<span title="${label}">${Icon(icon, { size: 13 })}<span class="sr-only">${label}</span></span>`;
+
+const file = (
+  id: string,
+  label: string,
+  type: FileKind,
+  owner: string,
+  modified: string,
+  size: string,
+  extra: Partial<FileEntry> = {},
+): FileEntry => {
+  const folder = type === "folder";
+  return {
+    kind: folder ? "folder" : "item",
+    id,
+    label,
+    type,
+    owner,
+    modified,
+    size,
+    href: folder ? "#" : undefined,
+    sheet: folder ? undefined : `file-${id}`,
+    icon: Icon(FILE_KINDS[type].icon, { size: 18 }),
+    tone: FILE_KINDS[type].tone,
+    ...extra,
+    marks: html`${extra.starred ? mark("star", "Starred") : ""}${extra.shared ? mark("users", "Shared") : ""}`,
+  };
+};
+
+// Folders first, then files by name: what an explorer shows on open.
+const campaignFiles: FileEntry[] = [
+  file("brand", "Brand assets", "folder", "Priya N.", "Dec 8, 2026", "—", { items: 24, shared: true }),
+  file("social", "Social posts", "folder", "Jamie Sun", "Dec 6, 2026", "—", { items: 12 }),
+  file("budget", "Budget 2026.xlsx", "sheet", "Marcus T.", "Dec 9, 2026", "96 KB", { shared: true }),
+  file("hero", "Hero banner.png", "image", "Jamie Sun", "Dec 9, 2026", "3.1 MB", { starred: true }),
+  file("landing", "landing-page.tsx", "code", "Priya N.", "Dec 7, 2026", "12 KB"),
+  file("plan", "Launch plan.docx", "doc", "Jamie Sun", "Dec 5, 2026", "184 KB", { shared: true }),
+  file("press", "Press kit.zip", "archive", "Robin D.", "Nov 28, 2026", "42 MB"),
+  file("brief", "Q1 campaign brief.pdf", "pdf", "Jamie Sun", "Dec 10, 2026", "2.4 MB", { starred: true }),
+  file("teaser", "Teaser cut v3.mp4", "video", "Alex R.", "Dec 2, 2026", "148 MB"),
+];
+
+const brandFiles: FileEntry[] = [
+  file("logos", "Logos", "folder", "Priya N.", "Nov 30, 2026", "—", { items: 9 }),
+  file("guidelines", "Brand guidelines.pdf", "pdf", "Priya N.", "Dec 1, 2026", "8.6 MB", { shared: true }),
+  file("palette", "Colour palette.png", "image", "Robin D.", "Nov 21, 2026", "740 KB"),
+  file("deck", "Pitch deck template.pptx", "doc", "Marcus T.", "Nov 19, 2026", "5.2 MB"),
+  file("icons", "Icon set.zip", "archive", "Priya N.", "Nov 12, 2026", "18 MB"),
+  file("photo", "Office photo.jpg", "image", "Alex R.", "Oct 30, 2026", "4.4 MB", { starred: true }),
+];
+
+const recentFiles: FileEntry[] = [
+  campaignFiles[7],
+  campaignFiles[2],
+  campaignFiles[3],
+  brandFiles[1],
+  campaignFiles[4],
+];
+
+const fileColumns: ExplorerColumn<FileEntry>[] = [
+  {
+    key: "owner",
+    label: "Owner",
+    cell: (entry) =>
+      html`<span class="file-owner">${Avatar({ initials: initials(entry.owner), size: "sm" })}${entry.owner}</span>`,
+  },
+  { key: "modified", label: "Modified", sortable: true },
+  { key: "type", label: "Kind", cell: (entry) => FILE_KINDS[entry.type].label },
+  {
+    key: "size",
+    label: "Size",
+    numeric: true,
+    sortable: true,
+    tile: true,
+    cell: (entry) => entry.type === "folder" ? `${entry.items} items` : entry.size,
+  },
+];
+
+const fileActions = (entry: FileEntry): ExplorerActions => ({
+  quick: entry.kind === "folder" ? [] : [
+    { label: "Download", icon: "download", href: "#" },
+    { label: "Copy link", icon: "link", copy: `https://files.acme.test/${entry.id}` },
+  ],
+  menu: [
+    entry.kind === "folder"
+      ? { label: "Open", href: "#" }
+      : { label: "Details", attrs: { "data-sheet-open": `#file-${entry.id}` } },
+    { label: "Rename", href: "#" },
+    { label: "Share", href: "#" },
+    { label: "Move to…", href: "#" },
+    { label: "Delete", href: "#", danger: true },
+  ],
+});
+
+const fileSelection = {
+  action: "?bulk",
+  actions: html`
+    ${bulkButton("Download", "download")}${bulkButton("Move", "move")}${bulkButton("Delete", "delete", "danger")}
+  `,
+};
+
+const fileSummary = (files: FileEntry[]) => {
+  const folders = files.filter((entry) => entry.kind === "folder").length;
+  const rest = files.length - folders;
+  return [folders && `${folders} ${folders === 1 ? "folder" : "folders"}`, `${rest} ${rest === 1 ? "file" : "files"}`]
+    .filter(Boolean).join(" · ");
+};
+
+const storage = html`<div class="explorer__storage">${
+  Meter({
+    value: 12.4,
+    max: 20,
+    high: 16,
+    size: "sm",
+    label: "Storage",
+    showValue: true,
+    format: (value, _min, max) => `${value} GB of ${max} GB`,
+  })
+}</div>`;
+
+const folderTree: TreeNode[] = [
+  {
+    label: "Workspace",
+    icon: Icon("home", { size: 16 }),
+    expanded: true,
+    children: [
+      { label: "Brand assets", href: "#", icon: Icon("folder", { size: 16 }), badge: 24 },
+      {
+        label: "Engineering",
+        icon: Icon("folder", { size: 16 }),
+        children: [
+          { label: "Architecture", href: "#", icon: Icon("folder", { size: 16 }) },
+          { label: "Runbooks", href: "#", icon: Icon("folder", { size: 16 }) },
+        ],
+      },
+      {
+        label: "Finance",
+        href: "#",
+        icon: Icon("folder", { size: 16 }),
+        badge: html`${Icon("lock", { size: 12 })}<span class="sr-only">Restricted</span>`,
+      },
+      {
+        label: "Marketing",
+        icon: Icon("folder", { size: 16 }),
+        expanded: true,
+        children: [
+          { label: "Campaigns 2026", href: "#", icon: Icon("folder", { size: 16 }), selected: true, badge: 9 },
+          { label: "Events", href: "#", icon: Icon("folder", { size: 16 }) },
+        ],
+      },
+      { label: "Product", href: "#", icon: Icon("folder", { size: 16 }) },
+    ],
+  },
+  { label: "Shared with me", href: "#", icon: Icon("users", { size: 16 }) },
+  { label: "Starred", href: "#", icon: Icon("star", { size: 16 }) },
+  { label: "Recent", href: "#", icon: Icon("clock", { size: 16 }) },
+  { label: "Trash", href: "#", icon: Icon("trash", { size: 16 }), badge: 3 },
+];
+
+const allFiles = [...new Map([...campaignFiles, ...brandFiles].map((entry) => [entry.id, entry])).values()];
+
+const fileSheets = allFiles.filter((entry) => entry.kind !== "folder").map((entry) =>
+  Sheet({
+    id: `file-${entry.id}`,
+    title: entry.label,
+    side: "end",
+    body: html`
+      <div class="file-preview">${ExplorerIcon(
+        FILE_KINDS[entry.type].icon,
+        FILE_KINDS[entry.type].tone,
+      )}</div>${DescriptionList({
+        layout: "inline",
+        divided: true,
+        items: [
+          { term: "Kind", description: FILE_KINDS[entry.type].label },
+          { term: "Size", description: entry.size },
+          { term: "Owner", description: entry.owner },
+          { term: "Modified", description: entry.modified },
+        ],
+      })}<h3 class="file-sheet__heading">Shared with</h3>${entry.shared
+        ? AvatarGroup({ avatars: ["PN", "MT", "JS"].map((i) => Avatar({ initials: i, size: "sm" })) })
+        : html`<p class="text-muted text-sm">Only you and ${entry.owner}.</p>`}<h3
+        class="file-sheet__heading">Activity</h3>${Timeline({
+          items: [
+            { title: `${entry.owner} edited`, meta: entry.modified, status: "current" },
+            { title: "Jamie Sun shared with Marketing", meta: "Nov 30, 2026", status: "done" },
+            { title: `${entry.owner} uploaded`, meta: "Nov 18, 2026", status: "done" },
+          ],
+        })}
+    `,
+    footer: html`
+      ${Button({ label: "Close", variant: "ghost", attrs: { "data-sheet-close": "" } })}${Button({
+        label: "Download",
+        iconStart: Icon("download", { size: 15 }),
+      })}
+    `,
+  })
+);
+
+const newFolderModal = Modal({
+  id: "new-folder-modal",
+  title: "New folder",
+  body: Form({
+    content: FormField({
+      id: "folder-name",
+      label: "Name",
+      control: Input({ id: "folder-name", name: "name", placeholder: "Untitled folder", required: true }),
+      help: "Created in Campaigns 2026.",
+    }),
+  }),
+  footer: html`
+    ${Button({ label: "Cancel", variant: "ghost", attrs: { "data-modal-close": "" } })}${Button({ label: "Create" })}
+  `,
+});
+
+const uploadModal = Modal({
+  id: "upload-modal",
+  title: "Upload to Campaigns 2026",
+  body: Dropzone({
+    id: "files-upload",
+    name: "files",
+    multiple: true,
+    hint: "Any file type · up to 2 GB each",
+    files: [
+      { name: "Storyboard final.pdf", kind: "pdf", size: "6.2 MB", progress: 64 },
+      { name: "Thumbnail.png", size: "420 KB" },
+    ],
+  }),
+  footer: html`
+    ${Button({ label: "Cancel", variant: "ghost", attrs: { "data-modal-close": "" } })}${Button({ label: "Done" })}
+  `,
+});
+
+// Three explorers, three sets of options: everything; no folder panel and
+// no search, opening in grid; no folder panel and no breadcrumb.
+const filesContent = html`
+  ${Tabs({
+    id: "files-tabs",
+    items: [
+      {
+        id: "mine",
+        label: "My files",
+        content: Explorer<FileEntry>({
+          id: "files-mine",
+          ariaLabel: "Files in Campaigns 2026",
+          items: campaignFiles,
+          columns: fileColumns,
+          name: { sortable: true },
+          sort: { key: "name", dir: "asc" },
+          buildSortHref: (key, dir) => `?sort=${key}&dir=${dir}`,
+          tree: { nodes: folderTree, footer: storage, storageKey: "admin-files-split" },
+          path: [{ label: "Workspace", href: "#" }, { label: "Marketing", href: "#" }, { label: "Campaigns 2026" }],
+          search: true,
+          selection: fileSelection,
+          actions: fileActions,
+          footer: `${fileSummary(campaignFiles)} · 196 MB`,
+        }),
+      },
+      {
+        id: "shared",
+        label: "Shared with me",
+        content: Explorer<FileEntry>({
+          id: "files-shared",
+          ariaLabel: "Files in Brand assets",
+          items: brandFiles,
+          columns: fileColumns,
+          path: [{ label: "Shared with me", href: "#" }, { label: "Brand assets" }],
+          view: "grid",
+          selection: fileSelection,
+          actions: fileActions,
+          footer: fileSummary(brandFiles),
+        }),
+      },
+      {
+        id: "recent",
+        label: "Recent",
+        content: Explorer<FileEntry>({
+          id: "files-recent",
+          ariaLabel: "Recent files",
+          items: recentFiles,
+          columns: fileColumns,
+          search: true,
+          actions: fileActions,
+          footer: fileSummary(recentFiles),
+        }),
+      },
+    ],
+  })}${fileSheets}${newFolderModal}${uploadModal}
+`;
+
 /* ----------------------------------------------------------------- Team */
 
 const teamContent = html`
@@ -1922,6 +2254,30 @@ await write(
   }),
 );
 await write(
+  "files",
+  adminPage({
+    title: "Files",
+    activeHref: "files.html",
+
+    content: filesContent,
+    actions: html`
+      ${Button({
+        label: "New folder",
+        variant: "outline",
+        size: "sm",
+        iconStart: Icon("plus", { size: 14 }),
+        attrs: { "data-modal-open": "#new-folder-modal" },
+      })}${Button({
+        label: "Upload",
+        size: "sm",
+        iconStart: Icon("upload", { size: 14 }),
+        attrs: { "data-modal-open": "#upload-modal" },
+      })}
+    `,
+    toasts: [Toast({ variant: "ink", body: "3 files moved to Brand assets", action: { label: "Undo" } })],
+  }),
+);
+await write(
   "team",
   adminPage({
     title: "Team",
@@ -1975,5 +2331,5 @@ await write("lock-screen", lockScreenPage);
 await write("404", notFoundPage);
 
 console.log(
-  "Built demo/admin/{dashboard,projects,team,profile,invoice,tables,forms,settings,lock-screen,404}.html",
+  "Built demo/admin/{dashboard,projects,files,team,profile,invoice,tables,forms,settings,lock-screen,404}.html",
 );

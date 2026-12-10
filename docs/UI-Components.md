@@ -967,6 +967,55 @@ a select submit it. A GET form's fields replace the action's query string, which
 
 `labels` translates every piece of text these three write (`DataTableLabels`).
 
+### [Explorer](./reference/components-explorer.md)
+
+```ts
+type Link = ExplorerItem & { clicks: number };
+
+Explorer<Link>({
+  id: "links",
+  ariaLabel: "Links in Spring launch",
+  items, // folders and links: { kind: "folder" | "item", id, label, href, sub?, marks?, icon?, tone? }
+  name: { label: "Link", sortable: true },
+  columns: [{ key: "clicks", label: "Clicks", numeric: true, sortable: true, tile: true }],
+  sort: { key: "clicks", dir: "desc" },
+  buildSortHref: (key, dir) => withQuery("/links", view.query, { sort: `${key}:${dir}` }),
+  tree: { nodes: folders, footer: newFolderLink }, // optional folder panel
+  path: [{ label: "Links", href: "/links" }, { label: "Spring launch" }], // optional breadcrumb
+  search: { action: "/links", value: view.query.q, fields: { show: view.query.show } }, // or true, or leave out
+  view: view.query.show === "grid" ? "grid" : "list",
+  viewHref: (show) => withQuery("/links", view.query, { show }),
+  toolbar: statusLinks, // more controls in the top row
+  above: presetStrip, // a full-width strip above the rows
+  selection: { action: "/links/bulk", actions: bulkButtons, selectAll: { total, fields: filters } },
+  actions: (row) => ({
+    quick: [{ label: "Copy short link", icon: "copy", copy: row.short }, {
+      label: "Open",
+      icon: "externalLink",
+      href: row.href,
+    }],
+    menu: [{ label: "Delete", post: `/links/${row.id}/delete`, danger: true, confirm: "Delete this link?" }],
+  }),
+  pagination: Pagination({ page, totalPages, buildHref, target: "#links" }),
+});
+```
+
+A browser for folders of things: files, links, media. The listing is one `DataTable` in both views; grid lays the same
+rows out as tiles, so selection, the bulk bar, sorting and the ⋮ menu work in each. A column marked `tile` shows under
+the name on a tile. Every part around it is optional, and a viewer who may not see a column simply gets columns without
+it.
+
+It is server first: folder names, sort and the view switch are links, a server `search` is a GET form, the bulk bar
+posts, and under rAPId's runtime each swaps `#<id>` in place and pushes the URL, so a reload shows the same state. With
+`search: true` and no `viewHref` it works on the page instead (the rows it holds; hidden without script for the switch).
+A quick action is an icon button on the row and the first item of its ⋮ menu; right-clicking a row, or Shift+F10 in it,
+opens that same menu. An item with `sheet` opens that `Sheet` instead of a page. Below 768px the folder panel becomes a
+folder picker: a `<details>` listing every folder as a link, indented by depth, the current one marked, badges kept, so
+it works without script (`tree.phone: "hidden"` leaves the breadcrumb alone), quick actions move into the menu and list
+rows become cards. `ExplorerIcon(icon,
+tone)` draws the tinted icon square elsewhere (a sheet's preview); `Tree` nodes
+take a `badge` for a count or a lock.
+
 ### [Pagination](./reference/components-pagination.md)
 
 ```ts

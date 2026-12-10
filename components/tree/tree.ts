@@ -14,6 +14,8 @@ export type TreeNode = {
   expanded?: boolean;
   /** The current item (`aria-selected`, `aria-current` on a link). */
   selected?: boolean;
+  /** At the row's end: a count, a lock, a status (`12`, `Icon("lock")`). */
+  badge?: string | number | Html;
   /** Extra attributes on the `<li>`; a `class` merges. */
   attrs?: Attrs;
 };
@@ -35,7 +37,9 @@ function node(item: TreeNode, path: string, level: number, index: number, count:
   const groupId = `${id}-group`;
   const { class: extraClass, ...extra } = item.attrs ?? {};
   const row = html`<span class="tree__label">${item.icon && html`<span class="tree__icon">${item.icon}</span>`}<span
-      class="tree__text">${item.label}</span></span>`;
+      class="tree__text">${item.label}</span></span>${
+    item.badge !== undefined && item.badge !== "" ? html`<span class="tree__badge">${item.badge}</span>` : ""
+  }`;
   return html`
     <li ${classAttrs(
       cx("tree__item", hasChildren && "tree__item--parent", item.selected && "tree__item--selected", extraClass),

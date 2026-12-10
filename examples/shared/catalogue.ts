@@ -68,6 +68,7 @@ import { entry as numberInputEntry } from "./catalogue/number-input.ts";
 import { entry as monthpickerEntry } from "./catalogue/monthpicker.ts";
 import { entry as proseEntry } from "./catalogue/prose.ts";
 import { entry as treeEntry } from "./catalogue/tree.ts";
+import { entry as explorerEntry } from "./catalogue/explorer.ts";
 import { entry as carouselEntry } from "./catalogue/carousel.ts";
 import { entry as lightboxEntry } from "./catalogue/lightbox.ts";
 import { entry as heroEntry } from "./catalogue/hero.ts";
@@ -231,6 +232,7 @@ const GROUP_OF: Record<string, CatalogueGroup> = {
   form: "forms",
   editor: "forms",
   "data-table": "data",
+  explorer: "data",
   pagination: "data",
   badge: "data",
   avatar: "data",
@@ -325,6 +327,7 @@ const splitEntries: ((routes: DemoRoutes, state: CatalogueState) => CatalogueEnt
   monthpickerEntry,
   proseEntry,
   treeEntry,
+  explorerEntry,
   carouselEntry,
   lightboxEntry,
   heroEntry,
