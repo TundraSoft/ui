@@ -4331,10 +4331,20 @@ async function rangeAndProgress(group: string): Promise<void> {
       });
     /** The viewport point of a value on a slider's track. */
     const pointAt = (id: string, value: number, on: Page = p) =>
-      on.$eval(`#${id}`, (from, value) => {
+      on.$eval(`#${id}`, async (from, value) => {
         const input = from as HTMLInputElement;
         const track = input.parentElement!;
-        track.scrollIntoView({ block: "center", behavior: "instant" });
+        // Measure once the page has stopped moving. A focus() earlier in the
+        // block starts a smooth scroll (the reset's html:focus-within), and an
+        // instant scrollIntoView does not stop it: the press then landed where
+        // the thumb had been (Chrome 159 on Linux, every run). Timers, not
+        // frames: a page behind another tab gets no frames.
+        for (let i = 0, last = NaN; i < 60; i++) {
+          track.scrollIntoView({ block: "center", behavior: "instant" });
+          await new Promise((done) => setTimeout(done, 32));
+          if (scrollY === last) break;
+          last = scrollY;
+        }
         const box = track.getBoundingClientRect();
         let part = (value - Number(input.min)) / (Number(input.max) - Number(input.min));
         if (getComputedStyle(input).direction === "rtl") part = 1 - part;
@@ -5471,6 +5481,40 @@ async function tokenFields(group: string): Promise<void> {
     `forms: a TagInput inserted after load is not set up as it arrives (${j({ lateBefore, late })})`,
   );
 
+  /* ------------------------------- #143: Enter takes the match typing left */
+  // Typing highlights a match (the APG's automatic selection), so Enter
+  // picks it — it used to pick nothing and let a form around submit. The
+  // arrows still move the highlight; an emptied text highlights nothing.
+  await into(p, "cat-req-cb-one", "Add");
+  await pause();
+  const oneMatch = await state(p, "cat-req-cb-one");
+  await p.keyboard.press("Enter");
+  await pause();
+  const onePicked = await state(p, "cat-req-cb-one");
+  await clear(p, "cat-req-cb-one");
+  await p.keyboard.type("an");
+  await pause();
+  const twoMatches = await state(p, "cat-req-cb-one");
+  await p.keyboard.press("ArrowDown");
+  const moved = await state(p, "cat-req-cb-one");
+  await p.keyboard.press("Enter");
+  await pause();
+  const secondPicked = await state(p, "cat-req-cb-one");
+  await clear(p, "cat-req-cb-one");
+  await pause();
+  const emptied = await state(p, "cat-req-cb-one");
+  await p.keyboard.press("Escape");
+  check(
+    oneMatch.rows.join() === "addis-ababa" && oneMatch.active === "addis-ababa" &&
+      onePicked.posted.includes("owner=addis-ababa") && onePicked.text === "Addis Ababa" && !onePicked.open &&
+      twoMatches.rows.join() === "anchorage,auckland" && twoMatches.active === "anchorage" &&
+      moved.active === "auckland" && secondPicked.posted.includes("owner=auckland") &&
+      emptied.active === null,
+    `forms: Combobox Enter on the match typing leaves (#143) (${
+      j({ oneMatch, onePicked, twoMatches, moved, secondPicked, emptied })
+    })`,
+  );
+
   /* ------------------------------------------------ creatable Combobox */
   // Single. Text no option has is offered as the last row — highlighted
   // when it is the only one —, an option's own label is not, and taking
@@ -5502,7 +5546,7 @@ async function tokenFields(group: string): Promise<void> {
   const newEvents = await events(p);
   check(
     newFocus.open && newFocus.rows.length === 6 && newPartial.rows.join() === 'accra,+Create "Acc"' &&
-      newPartial.active === null && newExact.rows.join() === "accra" &&
+      newPartial.active === null && newExact.rows.join() === "accra" && newExact.active === "accra" &&
       newOffer.rows.join() === '+Create "Zanzibar"' && newOffer.active === "Zanzibar" && newOffer.notes.length === 0 &&
       createRow.role === "option" && createRow.owner === createRow.id && createRow.ground !== createRow.plain &&
       !newMade.open && newMade.text === "Zanzibar" && newMade.posted.join() === "city=Zanzibar,city-new=Zanzibar" &&
@@ -14306,17 +14350,19 @@ await pool(entries.filter((entry) => wanted(entry.group)), async (entry, _i, wor
   await axePass(page, file);
 
   await page.screenshot({ path: `${outDir}/${entry.name}-light.png` });
+  // The palette once the page's colour transitions have run. The click
+  // starts them on the body and on hundreds of other elements (reduced
+  // motion shortens each to 0.01ms; it does not remove them), and a
+  // running transition reads its start colour until the animation clock
+  // ticks, which a lane tab does when it gets to it (#139). Polled on an
+  // interval: `raf` polling waits on the same clock.
+  await page.emulateMediaFeatures([
+    { name: "prefers-color-scheme", value: "light" },
+    { name: "prefers-reduced-motion", value: "reduce" },
+  ]);
   await page.click("[data-theme-toggle]");
-  // The end state, not a moment of the cross-fade: a lane tab that has not
-  // painted since the click starts the body's colour transition at the
-  // first style read, which then returns the light colour it starts from.
-  await page.waitForFunction(
-    () =>
-      document.documentElement.dataset.theme === "dark" &&
-      !document.documentElement.classList.contains("theme-changing"),
-    { timeout: 5000 },
-  ).catch(() => {});
-  await pause(100);
+  await page.waitForFunction(() => document.body.getAnimations().length === 0, { polling: 50, timeout: 5000 })
+    .catch(() => {});
   const dark = await page.evaluate(() => ({
     theme: document.documentElement.dataset.theme,
     bg: getComputedStyle(document.body).backgroundColor,
@@ -14328,6 +14374,7 @@ await pool(entries.filter((entry) => wanted(entry.group)), async (entry, _i, wor
   );
   check(dark.charts === onPage.chartEls, `${file}: ${onPage.chartEls - dark.charts} chart(s) lost on the theme switch`);
   await page.screenshot({ path: `${outDir}/${entry.name}-dark.png` });
+  await page.emulateMediaFeatures([{ name: "prefers-color-scheme", value: "light" }]);
 });
 for (const lane of lanes) await closeIsolated(lane);
 await forcedColours(entries.filter((entry) => wanted(entry.group)));
