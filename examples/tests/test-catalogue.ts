@@ -14250,16 +14250,19 @@ await pool(entries.filter((entry) => wanted(entry.group)), async (entry, _i, wor
   await axePass(page, file);
 
   await page.screenshot({ path: `${outDir}/${entry.name}-light.png` });
-  // The palette, not the cross-fade: a lane tab in the background paints no
-  // frames, so a colour transition started by any style read can sit at
-  // the light colour it starts from for as long as the tab stays hidden
-  // (#139: waiting for `theme-changing` to clear was not enough). Under
-  // reduced motion theme-toggle.js adds no transition at all.
+  // The palette once the page's colour transitions have run. The click
+  // starts them on the body and on hundreds of other elements (reduced
+  // motion shortens each to 0.01ms; it does not remove them), and a
+  // running transition reads its start colour until the animation clock
+  // ticks, which a lane tab does when it gets to it (#139). Polled on an
+  // interval: `raf` polling waits on the same clock.
   await page.emulateMediaFeatures([
     { name: "prefers-color-scheme", value: "light" },
     { name: "prefers-reduced-motion", value: "reduce" },
   ]);
   await page.click("[data-theme-toggle]");
+  await page.waitForFunction(() => document.body.getAnimations().length === 0, { polling: 50, timeout: 5000 })
+    .catch(() => {});
   const dark = await page.evaluate(() => ({
     theme: document.documentElement.dataset.theme,
     bg: getComputedStyle(document.body).backgroundColor,
