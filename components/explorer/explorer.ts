@@ -182,7 +182,7 @@ export type ExplorerSearch = {
   fields?: Readonly<Record<string, string>>;
 };
 
-export type ExplorerSelection = {
+export type ExplorerSelection<T extends ExplorerItem = ExplorerItem> = {
   /** The POST target of the bulk bar's buttons (each a submit with `name="op"`). */
   action: string;
   /** The bulk bar's buttons. */
@@ -193,7 +193,14 @@ export type ExplorerSelection = {
   selected?: string[];
   /** "Select all N matching": the filters it applies to travel as `fields`. */
   selectAll?: DataTableSelectAll;
+  /** Which rows carry a checkbox (bulk actions for links only, not folders). Every row when unset. */
+  rowSelectable?: (row: T) => boolean;
+  /**
+   * The bulk form's CSRF field.
+   * @deprecated Set `csrfToken` on the Explorer, which the row menus' `post` items need as well. Still honoured, and wins.
+   */
   csrfToken?: string;
+  /** @deprecated Set `csrfField` on the Explorer. Still honoured, and wins. */
   csrfField?: string;
 };
 
@@ -231,7 +238,7 @@ export type ExplorerProps<T extends ExplorerItem> = {
   /** A full-width strip under the top row, above the rows (the open folder's settings). */
   above?: Html;
   /** Row checkboxes and a bulk bar. */
-  selection?: ExplorerSelection;
+  selection?: ExplorerSelection<T>;
   /** Each row's quick actions and ⋮ menu. */
   actions?: (row: T) => ExplorerActions;
   /** Right-clicking a row (or Shift+F10 in it) opens its ⋮ menu. @default true when there are actions */
@@ -244,6 +251,14 @@ export type ExplorerProps<T extends ExplorerItem> = {
   pagination?: Html;
   /** What an empty folder shows (an `Empty`). */
   empty?: Html;
+  /**
+   * `view.csrfToken`: the hidden CSRF field of the bulk form and of every
+   * row menu item that `post`s, for a submit without the runtime (which
+   * sends the header instead).
+   */
+  csrfToken?: string;
+  /** The form field rAPId's `csrf()` middleware reads. @default "_csrf" */
+  csrfField?: string;
   labels?: Partial<ExplorerLabels>;
   /** Words of the underlying `DataTable` (the bulk bar's count, "Select all"). */
   tableLabels?: Partial<DataTableLabels>;
@@ -499,8 +514,12 @@ export function Explorer<T extends ExplorerItem>(props: ExplorerProps<T>): Html 
       bulkAction: selection?.action,
       bulkActions: selection?.actions,
       selectAll: selection?.selectAll,
-      csrfToken: selection?.csrfToken,
-      csrfField: selection?.csrfField,
+      rowSelectable: selection?.rowSelectable,
+      // The table swaps the whole explorer: the server cannot tell which
+      // region asked, and answers with the explorer.
+      swapTarget: `#${props.id}`,
+      csrfToken: selection?.csrfToken ?? props.csrfToken,
+      csrfField: selection?.csrfField ?? props.csrfField,
       rowActions: actions
         ? (row) => {
           const { quick = [], menu = [] } = actions(row);
@@ -514,6 +533,8 @@ export function Explorer<T extends ExplorerItem>(props: ExplorerProps<T>): Html 
                 display: "menu",
                 ariaLabel: l.actions.replace("{name}", row.label),
                 items,
+                csrfToken: props.csrfToken,
+                csrfField: props.csrfField,
               })
               : ""
           }</div>`;

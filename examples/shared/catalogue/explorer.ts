@@ -257,7 +257,7 @@ export function entry(_routes: DemoRoutes, _state: CatalogueState): CatalogueEnt
         }),
       ),
       caseOf(
-        "server-driven links: viewHref (the switch is links), a server search form, status links in the toolbar, a strip above the rows, quick Copy / QR / Open, select all matching, pagination (#cat-explorer-links)",
+        "server-driven links: viewHref (the switch is links), a server search form, status links in the toolbar, a strip above the rows, quick Copy / QR / Open, links alone selectable (rowSelectable), select all matching, a CSRF field on every post (csrfToken), pagination (#cat-explorer-links)",
         html`${
           Explorer<Link>({
             id: "cat-explorer-links",
@@ -283,10 +283,12 @@ export function entry(_routes: DemoRoutes, _state: CatalogueState): CatalogueEnt
             above: html`<div class="cluster">${Badge({ label: "UTM: spring-launch", variant: "code" })}${
               Badge({ label: "Domain: brv.ly", variant: "code" })
             }${Badge({ label: "QR: styled", variant: "code" })}</div>`,
+            csrfToken: "demo-token",
             selection: {
               action: "?bulk",
               actions: bulk(["Enable", "enable"], ["Disable", "disable"], ["Delete", "delete"]),
               selectAll: { total: 128, fields: { status: "eq:active" } },
+              rowSelectable: (row) => row.kind === "item",
             },
             actions: linkActions,
             footer: "1 folder · 4 links",

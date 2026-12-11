@@ -1367,6 +1367,15 @@ deeper stays at five), the selected node `aria-current="page"`, a node without `
 only closes it on an outside click or Escape. Not taken from the review: a `bulkAllMax` cap (the caller passes the
 capped total and label to `selectAll`), drag-and-drop moving (not wanted).
 
+**Explorer swaps the explorer (2026-12-11, asked by Brevily's Issue solver moving the Links list in).** The inner
+`DataTable` (`<id>-table`) aimed its own sort links, bulk form and filter form at itself, while the server, which cannot
+tell which target asked (the runtime sends only `rapid-swap: 1`), answers with the whole explorer, so a sort nested an
+explorer inside the table. `DataTable.swapTarget` (default `#<id>`, byte-identical markup without it) names the region
+those swaps replace, and the Explorer passes `#<id>`. `ExplorerProps.csrfToken`/`csrfField` reach the bulk form and
+every row menu `post` item (`selection.csrfToken` is a deprecated alias that wins), and `selection.rowSelectable` passes
+through (folders without checkboxes). A component that wraps another one which swaps itself must hand down the outer
+swap target.
+
 **The build, hardened (2026-12-02, section 2 of the review).** With one bundle kept on purpose, the work went into
 making that one file hard to break and the same on every runtime:
 

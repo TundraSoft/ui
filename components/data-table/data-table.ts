@@ -296,6 +296,14 @@ export type DataTableProps<T> = {
    * bulk bar is a view concern only and its buttons need their own wiring.
    */
   bulkAction?: string;
+  /**
+   * Where the table's own swaps put their reply: the sort links, the bulk
+   * form and the column-filter form. Set it when the table sits inside a
+   * larger region that the server re-renders whole (an `Explorer`), so the
+   * reply replaces that region instead of nesting it inside the table.
+   * @default `#<id>`
+   */
+  swapTarget?: string;
   /** `view.csrfToken`: a hidden CSRF field in the bulk form, for a submit without the runtime (which sends the header). */
   csrfToken?: string;
   /** The form field rAPId's `csrf()` middleware reads. @default "_csrf" */
@@ -408,6 +416,7 @@ export type DataTableProps<T> = {
 
 function header<T>(
   col: DataTableColumn<T>,
+  /** The sort link's swap target, a selector. */
   tableId: string,
   sort: DataTableProps<T>["sort"],
   buildSortHref: DataTableProps<T>["buildSortHref"],
@@ -435,7 +444,7 @@ function header<T>(
           "aria-sort": active ? `${dir}ending` : undefined,
         },
         colAttrs,
-      ))}><a class="data-table__sort" href="${href}" data-action="${href}" data-target="#${tableId}" data-swap="outer" data-push>${label}${active
+      ))}><a class="data-table__sort" href="${href}" data-action="${href}" data-target="${tableId}" data-swap="outer" data-push>${label}${active
         ? Icon(dir === "asc" ? "chevronUp" : "chevronDown", { size: 11 })
         : ""}</a></th>
   `;
@@ -757,6 +766,7 @@ export function DataTable<T extends Record<string, unknown>>(
   // A table whose rows all opt out draws no selection column and no bar.
   const noneSelectable = Boolean(props.selectable && props.rowSelectable) && selectableRows.length === 0;
   const selectable = Boolean(props.selectable) && !noneSelectable;
+  const swapTarget = props.swapTarget ?? `#${props.id}`;
   const bulkFormId = props.bulkAction && !noneSelectable ? `${props.id}-bulk` : undefined;
   const allSelected = selectableRows.length > 0 &&
     selectableRows.every((row) => selected.has(props.rowKey(row)));
@@ -819,7 +829,7 @@ export function DataTable<T extends Record<string, unknown>>(
       } data-select-all></th>`
       : ""
   }${expandable ? html`<th class="data-table__expand"><span class="sr-only">${L.expandColumn}</span></th>` : ""}${
-    props.columns.map((c, i) => header(c, props.id, props.sort, props.buildSortHref, colAttrs[i]))
+    props.columns.map((c, i) => header(c, swapTarget, props.sort, props.buildSortHref, colAttrs[i]))
   }${
     props.rowActions ? html`<th class="data-table__actions"><span class="sr-only">${L.actions}</span></th>` : ""
   }</tr>`;
@@ -984,7 +994,7 @@ export function DataTable<T extends Record<string, unknown>>(
     ? html`
       <form class="data-table__form" id="${bulkFormId}" method="post" action="${props.bulkAction!}" data-action="${props
         .bulkAction!}"
-        data-target="#${props.id}"
+        data-target="${swapTarget}"
         data-swap="outer">${props.csrfToken === undefined
           ? ""
           : html`<input type="hidden" name="${props.csrfField ?? "_csrf"}" value="${props.csrfToken}">`}${bulk}</form>
@@ -1001,7 +1011,7 @@ export function DataTable<T extends Record<string, unknown>>(
       <form class="data-table__filter-form" id="${filterFormId}" method="get" action="${props
         .filterAction!}" data-action="${props
         .filterAction!}"
-        data-method="get" data-target="#${props.id}" data-swap="outer"
+        data-method="get" data-target="${swapTarget}" data-swap="outer"
         data-push>${hiddenFields(
           props.filterFields,
         )}<button type="submit" class="btn btn--sm data-table__filter-apply">${L.filterApply}</button></form>
