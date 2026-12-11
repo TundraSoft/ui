@@ -182,7 +182,7 @@ const linkColumns: ExplorerColumn<Link>[] = [
   {
     key: "status",
     label: "Status",
-    cell: (row) => row.status ? Badge({ label: row.status, variant: STATUS[row.status] }) : "—",
+    cell: (row) => row.status ? Badge({ label: row.status, variant: STATUS[row.status] }) : "",
   },
   {
     key: "clicks",

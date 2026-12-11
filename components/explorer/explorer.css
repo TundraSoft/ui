@@ -414,6 +414,12 @@ a.explorer__pick-link:focus-visible {
 
 /* On a phone the quick actions live in the ⋮ menu, which holds them too. */
 @media (max-width: 767px) {
+  /* A card shows a value under its label; a cell with nothing in it (a
+     folder has no clicks) would leave a label alone on its line. */
+  .explorer .data-table--cards td.explorer__cell:empty {
+    display: none;
+  }
+
   .explorer__quick {
     display: none;
   }

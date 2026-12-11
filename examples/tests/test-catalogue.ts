@@ -3636,6 +3636,16 @@ async function explorerChecks(group: string): Promise<void> {
       overflow: document.documentElement.scrollWidth - innerWidth,
     };
   });
+  await p.$eval(`${root_} [data-explorer-view="list"]`, (el) => (el as HTMLElement).click());
+  await pause(200);
+  const empties = await p.$$eval(
+    "#cat-explorer-links td.explorer__cell:empty",
+    (cells) => ({ all: cells.length, shown: cells.filter((c) => getComputedStyle(c).display !== "none").length }),
+  );
+  check(
+    empties.all > 0 && empties.shown === 0,
+    `explorer: a phone card hides a cell with nothing in it (${JSON.stringify(empties)})`,
+  );
   check(
     phone.nav === "none" && phone.sameRow && phone.overflow <= 0,
     `explorer: a phone hides the folder panel and shows two tiles across (${JSON.stringify(phone)})`,
