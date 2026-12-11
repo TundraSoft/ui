@@ -279,6 +279,33 @@
   gap: 2px;
 }
 
+/* ------------------------------------------------- actionsDisplay: "strip"
+   A row holds the strip and the menu; the list from 768px shows the strip,
+   a tile and a phone card the menu (a strip spans a table row). */
+.explorer__strip,
+.explorer__menu {
+  display: contents;
+}
+
+.explorer--strip .explorer__menu,
+.explorer--strip[data-view="grid"] .explorer__strip {
+  display: none;
+}
+
+.explorer--strip[data-view="grid"] .explorer__menu {
+  display: contents;
+}
+
+@media (max-width: 767px) {
+  .explorer--strip .explorer__strip {
+    display: none;
+  }
+
+  .explorer--strip .explorer__menu {
+    display: contents;
+  }
+}
+
 /* ------------------------------------------------- the phone folder picker
    Only below 768px, where the folder panel is hidden. A native <details>:
    every folder is a link, so picking one needs no script. */

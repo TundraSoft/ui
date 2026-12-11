@@ -313,6 +313,17 @@ export function entry(_routes: DemoRoutes, _state: CatalogueState): CatalogueEnt
         }),
       ),
       caseOf(
+        'row actions as the in-row strip (actionsDisplay: "strip"): from 768px in a list the ⋮ opens a strip over the row, a tile or a phone card keeps the menu (#cat-explorer-strip)',
+        Explorer<Doc>({
+          id: "cat-explorer-strip",
+          ariaLabel: "Files with strip actions",
+          items: docs.slice(0, 4),
+          columns: docColumns,
+          actionsDisplay: "strip",
+          actions: docActions,
+        }),
+      ),
+      caseOf(
         "an empty folder (empty)",
         Explorer<Doc>({
           id: "cat-explorer-empty",

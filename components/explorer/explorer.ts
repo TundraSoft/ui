@@ -71,6 +71,14 @@ export type ExplorerView = "list" | "grid";
  */
 export type ExplorerTreePhone = "picker" | "hidden";
 
+/**
+ * How a row's ⋮ actions open. `menu`: a dropdown, everywhere. `strip`: the
+ * in-row strip (`RowActions`' default) in a list from 768px, which grows
+ * over the row's values; a tile and a phone card keep the menu, since a
+ * strip spans a table row.
+ */
+export type ExplorerActionsDisplay = "menu" | "strip";
+
 /** The tint of a row's icon square. */
 export type ExplorerTone = "neutral" | "accent" | "success" | "warning" | "danger" | "info";
 
@@ -251,6 +259,8 @@ export type ExplorerProps<T extends ExplorerItem> = {
   pagination?: Html;
   /** What an empty folder shows (an `Empty`). */
   empty?: Html;
+  /** How a row's ⋮ actions open. @default "menu" */
+  actionsDisplay?: ExplorerActionsDisplay;
   /**
    * `view.csrfToken`: the hidden CSRF field of the bulk form and of every
    * row menu item that `post`s, for a submit without the runtime (which
@@ -495,6 +505,19 @@ export function Explorer<T extends ExplorerItem>(props: ExplorerProps<T>): Html 
     : undefined;
 
   const actions = props.actions;
+  const strip = props.actionsDisplay === "strip";
+  // The menu always (tiles, phones, right-click); with "strip" the strip
+  // beside it, and CSS shows the one the view and the width call for.
+  const rowMenus = (id: string, ariaLabel: string, items: RowAction[]) => {
+    const shared = { id, ariaLabel, items, csrfToken: props.csrfToken, csrfField: props.csrfField };
+    const menu = RowActions({ ...shared, display: "menu" });
+    return strip
+      ? html`
+        <span class="explorer__strip">${RowActions({ ...shared, display: "strip" })}</span><span
+          class="explorer__menu">${menu}</span>
+      `
+      : menu;
+  };
   const selection = props.selection;
   const listing = html`<div class="explorer__panel">${
     DataTable<T>({
@@ -527,16 +550,7 @@ export function Explorer<T extends ExplorerItem>(props: ExplorerProps<T>): Html 
           return html`<div class="explorer__actions">${
             quick.length ? html`<span class="explorer__quick">${quick.map(quickButton)}</span>` : ""
           }${
-            items.length
-              ? RowActions({
-                id: `${props.id}-act-${row.id}`,
-                display: "menu",
-                ariaLabel: l.actions.replace("{name}", row.label),
-                items,
-                csrfToken: props.csrfToken,
-                csrfField: props.csrfField,
-              })
-              : ""
+            items.length ? rowMenus(`${props.id}-act-${row.id}`, l.actions.replace("{name}", row.label), items) : ""
           }</div>`;
         }
         : undefined,
@@ -556,7 +570,7 @@ export function Explorer<T extends ExplorerItem>(props: ExplorerProps<T>): Html 
   const tree = props.tree;
   return html`<div${
     classAttrs(
-      cx("explorer", !tree && "explorer--flat"),
+      cx("explorer", !tree && "explorer--flat", strip && "explorer--strip"),
       mergeAttrs(props.attrs, {
         id: props.id,
         "data-view": view,

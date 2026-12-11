@@ -2626,6 +2626,20 @@ if (await pathExists("dist/ui.js") && await pathExists("dist/ui.css")) {
           !/data-row-key="f"[^]*?<\/tr>/.exec(wired)![0].includes("data-select-row"),
         "Explorer: selection.rowSelectable leaves a folder row without a checkbox",
       );
+      const stripped = out(Explorer<Row>({
+        id: "ex",
+        ariaLabel: "Things",
+        items,
+        actionsDisplay: "strip",
+        actions: (row) => ({ menu: [{ label: "Open", href: `/${row.id}` }] }),
+      }));
+      check(
+        stripped.includes('class="explorer explorer--flat explorer--strip"') &&
+          stripped.includes('id="ex-act-i-strip"') && stripped.includes('id="ex-act-i-menu"') &&
+          (stripped.match(/class="explorer__strip"/g) ?? []).length === 2 &&
+          !wired.includes("explorer__strip") && !wired.includes("explorer--strip"),
+        'Explorer: actionsDisplay: "strip" renders the strip beside the menu; the default renders the menu alone',
+      );
       const { DataTable } = await import("../../components/data-table/data-table.ts");
       check(
         out(DataTable<Row>({

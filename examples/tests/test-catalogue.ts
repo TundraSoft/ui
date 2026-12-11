@@ -3577,6 +3577,41 @@ async function explorerChecks(group: string): Promise<void> {
   );
   await p.keyboard.press("Escape");
 
+  // actionsDisplay: "strip" — the strip in a list at 1280, by click and by right-click; the menu on a tile.
+  {
+    const S = "#cat-explorer-strip";
+    const shown = (sel: string) => p.$$eval(sel, (els) => els.filter((el) => el.getClientRects().length > 0).length);
+    check(
+      (await shown(`${S} .explorer__strip [data-row-actions]`)) === 4 &&
+        (await shown(`${S} .explorer__menu [data-row-actions]`)) === 0,
+      "explorer: actionsDisplay strip shows the strip kebab in a list, not the menu's",
+    );
+    const srow = await p.$(`${S} tr[data-row-key]:nth-child(3)`);
+    await srow!.evaluate((el) => el.scrollIntoView({ block: "center", behavior: "instant" }));
+    const sbox = await srow!.boundingBox();
+    await p.mouse.click(sbox!.x + 300, sbox!.y + sbox!.height / 2, { button: "right" });
+    await pause(400);
+    const opened = await srow!.evaluate((row) => {
+      const strip = row.querySelector(".data-table__row-actions") as HTMLElement;
+      const menuTrigger = row.querySelector(".explorer__menu [data-row-actions]")!;
+      return { strip: !strip.hidden, menu: menuTrigger.getAttribute("aria-expanded") };
+    });
+    check(
+      opened.strip && opened.menu === "false",
+      `explorer: a right-click in a strip list opens the row's strip (${JSON.stringify(opened)})`,
+    );
+    await p.keyboard.press("Escape");
+    await pause(400);
+    await p.$eval(S, (el) => el.setAttribute("data-view", "grid"));
+    await pause(100);
+    check(
+      (await shown(`${S} .explorer__strip [data-row-actions]`)) === 0 &&
+        (await shown(`${S} .explorer__menu [data-row-actions]`)) === 4,
+      "explorer: a tile keeps the ⋮ menu with actionsDisplay strip",
+    );
+    await p.$eval(S, (el) => el.setAttribute("data-view", "list"));
+  }
+
   // The server-driven case: the switch is links and the search a GET form.
   const server = await p.$eval("#cat-explorer-links", (el) => ({
     links: [...el.querySelectorAll("a.explorer__view")].map((a) => a.getAttribute("href")),

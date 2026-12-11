@@ -1015,13 +1015,14 @@ It is server first: folder names, sort and the view switch are links, a server `
 posts, and under rAPId's runtime each swaps `#<id>` in place and pushes the URL (the table's own sort links and bulk
 form too, so the server answers every swap with the whole explorer), so a reload shows the same state. With
 `search: true` and no `viewHref` it works on the page instead (the rows it holds; hidden without script for the switch).
-A quick action is an icon button on the row and the first item of its ⋮ menu; right-clicking a row, or Shift+F10 in it,
-opens that same menu. An item with `sheet` opens that `Sheet` instead of a page. Below 768px the folder panel becomes a
-folder picker: a `<details>` listing every folder as a link, indented by depth, the current one marked, badges kept, so
-it works without script (`tree.phone: "hidden"` leaves the breadcrumb alone), quick actions move into the menu and list
-rows become cards. `ExplorerIcon(icon,
-tone)` draws the tinted icon square elsewhere (a sheet's preview); `Tree` nodes
-take a `badge` for a count or a lock.
+A quick action is an icon button on the row and the first item of its ⋮ menu (a dropdown; with `actionsDisplay: "strip"`
+the in-row strip in a list from 768px, a tile and a phone card keeping the dropdown); right-clicking a row, or Shift+F10
+in it, opens that same menu. An item with `sheet` opens that `Sheet` instead of a page. Below 768px the folder panel
+becomes a folder picker: a `<details>` listing every folder as a link, indented by depth, the current one marked, badges
+kept, so it works without script (`tree.phone: "hidden"` leaves the breadcrumb alone), quick actions move into the menu
+and list rows become cards. `ExplorerIcon(icon,
+tone)` draws the tinted icon square elsewhere (a sheet's preview);
+`Tree` nodes take a `badge` for a count or a lock.
 
 ### [Pagination](./reference/components-pagination.md)
 

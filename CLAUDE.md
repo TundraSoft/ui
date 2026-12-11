@@ -1374,7 +1374,9 @@ explorer inside the table. `DataTable.swapTarget` (default `#<id>`, byte-identic
 those swaps replace, and the Explorer passes `#<id>`. `ExplorerProps.csrfToken`/`csrfField` reach the bulk form and
 every row menu `post` item (`selection.csrfToken` is a deprecated alias that wins), and `selection.rowSelectable` passes
 through (folders without checkboxes). A component that wraps another one which swaps itself must hand down the outer
-swap target.
+swap target. `actionsDisplay: "strip"` (the user's ask, same round) renders the `RowActions` strip beside the menu in
+each row (`.explorer__strip` / `.explorer__menu`, both `display: contents`): CSS shows the strip in a list from 768px
+and the menu on a tile or a phone card, and explorer.js's right-click opens whichever kebab is shown.
 
 **The build, hardened (2026-12-02, section 2 of the review).** With one bundle kept on purpose, the work went into
 making that one file hard to break and the same on every runtime:
