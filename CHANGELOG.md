@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.35.1](https://github.com/TundraSoft/ui/compare/v0.35.0...v0.35.1) (2026-12-11)
+
+
+### Bug Fixes
+
+* **explorer:** swap the explorer, CSRF on row menus, rowSelectable, strip actions ([#151](https://github.com/TundraSoft/ui/issues/151)) ([c98464e](https://github.com/TundraSoft/ui/commit/c98464ef785d67a25d7539b8c44f8119ee3023ab))
+
 ## [0.35.0](https://github.com/TundraSoft/ui/compare/v0.34.0...v0.35.0) (2026-12-10)
 
 
