@@ -88,12 +88,14 @@ export const usage: Record<string, UsageExample[]> = {
           view: "list",
           viewHref: (view) => `/links?show=${view}`,
           search: { action: "/links", name: "q", value: "", fields: { show: "list" } },
+          csrfToken: "token-from-view",
           selection: {
             action: "/links/bulk",
             actions: html`${
               Button({ label: "Disable", size: "sm", type: "submit", attrs: { name: "op", value: "disable" } })
             }`,
             selectAll: { total: 128 },
+            rowSelectable: (row) => row.kind === "item",
           },
           actions: (row) => ({
             quick: [

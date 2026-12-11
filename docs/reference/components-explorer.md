@@ -79,6 +79,16 @@ indented by depth) or `hidden` (the breadcrumb alone says where you are).
 - `"picker"`
 - `"hidden"`
 
+### `ExplorerActionsDisplay`
+
+How a row's ⋮ actions open. `menu`: a dropdown, everywhere. `strip`: the
+in-row strip (`RowActions`' default) in a list from 768px, which grows
+over the row's values; a tile and a phone card keep the menu, since a
+strip spans a table row.
+
+- `"menu"`
+- `"strip"`
+
 ### `ExplorerTone`
 
 The tint of a row's icon square.
@@ -178,8 +188,9 @@ and pushes the URL.
 | `name` | `string` |  | The checkboxes' name. @default "selected" |
 | `selected` | `string[]` |  | Row ids rendered checked (a reply after a failed bulk action). |
 | `selectAll` | `DataTableSelectAll` |  | "Select all N matching": the filters it applies to travel as `fields`. |
-| `csrfToken` | `string` |  |  |
-| `csrfField` | `string` |  |  |
+| `rowSelectable` | `(row: T) => boolean` |  | Which rows carry a checkbox (bulk actions for links only, not folders). Every row when unset. |
+| `csrfToken` | `string` |  | The bulk form's CSRF field. **Deprecated.** Set `csrfToken` on the Explorer, which the row menus' `post` items need as well. Still honoured, and wins. |
+| `csrfField` | `string` |  | **Deprecated.** Set `csrfField` on the Explorer. Still honoured, and wins. |
 
 ### `ExplorerProps`
 
@@ -207,6 +218,9 @@ and pushes the URL.
 | `footer` | `string | Html` |  | Text at the end of the listing ("2 folders · 7 links"). |
 | `pagination` | `Html` |  | A `Pagination` (or `LoadMore`) at the end of the listing. |
 | `empty` | `Html` |  | What an empty folder shows (an `Empty`). |
+| `actionsDisplay` | `ExplorerActionsDisplay` |  | How a row's ⋮ actions open. @default "menu" |
+| `csrfToken` | `string` |  | `view.csrfToken`: the hidden CSRF field of the bulk form and of every row menu item that `post`s, for a submit without the runtime (which sends the header instead). |
+| `csrfField` | `string` |  | The form field rAPId's `csrf()` middleware reads. @default "_csrf" |
 | `labels` | `Partial` |  |  |
 | `tableLabels` | `Partial` |  | Words of the underlying `DataTable` (the bulk bar's count, "Select all"). |
 | `attrs` | `Attrs` |  | Extra attributes on the root; a `class` merges. |
@@ -478,12 +492,14 @@ Explorer<Link>({
   view: "list",
   viewHref: (view) => `/links?show=${view}`,
   search: { action: "/links", name: "q", value: "", fields: { show: "list" } },
+  csrfToken: "token-from-view",
   selection: {
     action: "/links/bulk",
     actions: html`${
       Button({ label: "Disable", size: "sm", type: "submit", attrs: { name: "op", value: "disable" } })
     }`,
     selectAll: { total: 128 },
+    rowSelectable: (row) => row.kind === "item",
   },
   actions: (row) => ({
     quick: [
@@ -527,7 +543,8 @@ Explorer<Link>({
         </div>
       </div>
       <div class="data-table__scroll">
-        <form class="data-table__form" id="links-table-bulk" method="post" action="/links/bulk" data-action="/links/bulk" data-target="#links-table" data-swap="outer">
+        <form class="data-table__form" id="links-table-bulk" method="post" action="/links/bulk" data-action="/links/bulk" data-target="#links" data-swap="outer">
+          <input type="hidden" name="_csrf" value="token-from-view">
           <div class="data-table__bulk" hidden data-bulk-bar>
             <span class="data-table__bulk-count" data-bulk-count>0 rows selected</span>
             <span class="data-table__bulk-all">
@@ -545,11 +562,11 @@ Explorer<Link>({
                 <input type="checkbox" aria-label="Select all rows" data-select-all>
               </th>
               <th class="">
-                <a class="data-table__sort" href="/links?sort=name:asc" data-action="/links?sort=name:asc" data-target="#links-table" data-swap="outer" data-push>LINK</a>
+                <a class="data-table__sort" href="/links?sort=name:asc" data-action="/links?sort=name:asc" data-target="#links" data-swap="outer" data-push>LINK</a>
               </th>
               <th class="">STATUS</th>
               <th class="data-table__num" aria-sort="descending">
-                <a class="data-table__sort" href="/links?sort=clicks:asc" data-action="/links?sort=clicks:asc" data-target="#links-table" data-swap="outer" data-push>
+                <a class="data-table__sort" href="/links?sort=clicks:asc" data-action="/links?sort=clicks:asc" data-target="#links" data-swap="outer" data-push>
                   CLICKS
                   <svg width="11" height="11" width="2" …>…</svg>
                 </a>
@@ -661,7 +678,7 @@ Explorer<Link>({
 
 Classes defined by `components/explorer/explorer.css` — structural, token-driven; override from an unlayered stylesheet (see [Theming](../UI-Theming.md)):
 
-`.data-table`, `.data-table__bulk`, `.data-table__row`, `.data-table__row--selected`, `.data-table__scroll`, `.data-table__table`, `.data-table__toolbar`, `.explorer`, `.explorer--flat`, `.explorer__above`, `.explorer__actions`, `.explorer__end`, `.explorer__footer`, `.explorer__icon`, `.explorer__icon--accent`, `.explorer__icon--danger`, `.explorer__icon--info`, `.explorer__icon--success`, `.explorer__icon--warning`, `.explorer__label`, `.explorer__marks`, `.explorer__name`, `.explorer__nav`, `.explorer__nav-footer`, `.explorer__no-match`, `.explorer__open`, `.explorer__path`, `.explorer__pick--l1`, `.explorer__pick--l2`, `.explorer__pick--l3`, `.explorer__pick--l4`, `.explorer__pick--l5`, `.explorer__pick-badge`, `.explorer__pick-icon`, `.explorer__pick-link`, `.explorer__pick-link--group`, `.explorer__pick-text`, `.explorer__picker`, `.explorer__picker-caption`, `.explorer__picker-current`, `.explorer__picker-list`, `.explorer__picker-trigger`, `.explorer__quick`, `.explorer__search`, `.explorer__sub`, `.explorer__summary`, `.explorer__text`, `.explorer__tile`, `.explorer__title`, `.explorer__view`, `.explorer__views`, `.input-icon`, `.split-pane`, `.split-pane__pane--start`, `.split-pane__separator`
+`.data-table`, `.data-table--cards`, `.data-table__bulk`, `.data-table__row`, `.data-table__row--selected`, `.data-table__scroll`, `.data-table__table`, `.data-table__toolbar`, `.explorer`, `.explorer--flat`, `.explorer--strip`, `.explorer__above`, `.explorer__actions`, `.explorer__end`, `.explorer__footer`, `.explorer__icon`, `.explorer__icon--accent`, `.explorer__icon--danger`, `.explorer__icon--info`, `.explorer__icon--success`, `.explorer__icon--warning`, `.explorer__label`, `.explorer__marks`, `.explorer__menu`, `.explorer__name`, `.explorer__nav`, `.explorer__nav-footer`, `.explorer__no-match`, `.explorer__open`, `.explorer__path`, `.explorer__pick--l1`, `.explorer__pick--l2`, `.explorer__pick--l3`, `.explorer__pick--l4`, `.explorer__pick--l5`, `.explorer__pick-badge`, `.explorer__pick-icon`, `.explorer__pick-link`, `.explorer__pick-link--group`, `.explorer__pick-text`, `.explorer__picker`, `.explorer__picker-caption`, `.explorer__picker-current`, `.explorer__picker-list`, `.explorer__picker-trigger`, `.explorer__quick`, `.explorer__search`, `.explorer__strip`, `.explorer__sub`, `.explorer__summary`, `.explorer__text`, `.explorer__tile`, `.explorer__title`, `.explorer__view`, `.explorer__views`, `.input-icon`, `.split-pane`, `.split-pane__pane--start`, `.split-pane__separator`
 
 ## Behaviour
 

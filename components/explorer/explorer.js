@@ -7,7 +7,8 @@
  *   the switch is links and rAPId swaps the explorer instead.
  * - In an explorer marked `data-explorer-context`, right-clicking a row, or
  *   Shift+F10 / the context-menu key inside it, opens that row's ⋮ menu
- *   (`[data-row-actions]`) — the same items, so there is one menu to keep
+ *   (`[data-row-actions]`, the shown one: the in-row strip in a list with
+ *   `actionsDisplay: "strip"`) — the same items, so there is one set to keep
  *   right. Text fields keep the browser's own menu.
  */
 (() => {
@@ -29,7 +30,9 @@
   }
 
   function openMenu(row) {
-    const trigger = row.querySelector("[data-row-actions]");
+    // With actionsDisplay "strip" a row holds a strip kebab and a menu
+    // kebab, one of them hidden by the view or the width: take the shown one.
+    const trigger = [...row.querySelectorAll("[data-row-actions]")].find((el) => el.getClientRects().length > 0);
     if (!trigger) return false;
     if (trigger.getAttribute("aria-expanded") === "true") trigger.focus();
     else trigger.click();

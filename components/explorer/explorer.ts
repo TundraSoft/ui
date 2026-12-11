@@ -71,6 +71,14 @@ export type ExplorerView = "list" | "grid";
  */
 export type ExplorerTreePhone = "picker" | "hidden";
 
+/**
+ * How a row's ⋮ actions open. `menu`: a dropdown, everywhere. `strip`: the
+ * in-row strip (`RowActions`' default) in a list from 768px, which grows
+ * over the row's values; a tile and a phone card keep the menu, since a
+ * strip spans a table row.
+ */
+export type ExplorerActionsDisplay = "menu" | "strip";
+
 /** The tint of a row's icon square. */
 export type ExplorerTone = "neutral" | "accent" | "success" | "warning" | "danger" | "info";
 
@@ -182,7 +190,7 @@ export type ExplorerSearch = {
   fields?: Readonly<Record<string, string>>;
 };
 
-export type ExplorerSelection = {
+export type ExplorerSelection<T extends ExplorerItem = ExplorerItem> = {
   /** The POST target of the bulk bar's buttons (each a submit with `name="op"`). */
   action: string;
   /** The bulk bar's buttons. */
@@ -193,7 +201,14 @@ export type ExplorerSelection = {
   selected?: string[];
   /** "Select all N matching": the filters it applies to travel as `fields`. */
   selectAll?: DataTableSelectAll;
+  /** Which rows carry a checkbox (bulk actions for links only, not folders). Every row when unset. */
+  rowSelectable?: (row: T) => boolean;
+  /**
+   * The bulk form's CSRF field.
+   * @deprecated Set `csrfToken` on the Explorer, which the row menus' `post` items need as well. Still honoured, and wins.
+   */
   csrfToken?: string;
+  /** @deprecated Set `csrfField` on the Explorer. Still honoured, and wins. */
   csrfField?: string;
 };
 
@@ -231,7 +246,7 @@ export type ExplorerProps<T extends ExplorerItem> = {
   /** A full-width strip under the top row, above the rows (the open folder's settings). */
   above?: Html;
   /** Row checkboxes and a bulk bar. */
-  selection?: ExplorerSelection;
+  selection?: ExplorerSelection<T>;
   /** Each row's quick actions and ⋮ menu. */
   actions?: (row: T) => ExplorerActions;
   /** Right-clicking a row (or Shift+F10 in it) opens its ⋮ menu. @default true when there are actions */
@@ -244,6 +259,16 @@ export type ExplorerProps<T extends ExplorerItem> = {
   pagination?: Html;
   /** What an empty folder shows (an `Empty`). */
   empty?: Html;
+  /** How a row's ⋮ actions open. @default "menu" */
+  actionsDisplay?: ExplorerActionsDisplay;
+  /**
+   * `view.csrfToken`: the hidden CSRF field of the bulk form and of every
+   * row menu item that `post`s, for a submit without the runtime (which
+   * sends the header instead).
+   */
+  csrfToken?: string;
+  /** The form field rAPId's `csrf()` middleware reads. @default "_csrf" */
+  csrfField?: string;
   labels?: Partial<ExplorerLabels>;
   /** Words of the underlying `DataTable` (the bulk bar's count, "Select all"). */
   tableLabels?: Partial<DataTableLabels>;
@@ -480,6 +505,19 @@ export function Explorer<T extends ExplorerItem>(props: ExplorerProps<T>): Html 
     : undefined;
 
   const actions = props.actions;
+  const strip = props.actionsDisplay === "strip";
+  // The menu always (tiles, phones, right-click); with "strip" the strip
+  // beside it, and CSS shows the one the view and the width call for.
+  const rowMenus = (id: string, ariaLabel: string, items: RowAction[]) => {
+    const shared = { id, ariaLabel, items, csrfToken: props.csrfToken, csrfField: props.csrfField };
+    const menu = RowActions({ ...shared, display: "menu" });
+    return strip
+      ? html`
+        <span class="explorer__strip">${RowActions({ ...shared, display: "strip" })}</span><span
+          class="explorer__menu">${menu}</span>
+      `
+      : menu;
+  };
   const selection = props.selection;
   const listing = html`<div class="explorer__panel">${
     DataTable<T>({
@@ -499,8 +537,12 @@ export function Explorer<T extends ExplorerItem>(props: ExplorerProps<T>): Html 
       bulkAction: selection?.action,
       bulkActions: selection?.actions,
       selectAll: selection?.selectAll,
-      csrfToken: selection?.csrfToken,
-      csrfField: selection?.csrfField,
+      rowSelectable: selection?.rowSelectable,
+      // The table swaps the whole explorer: the server cannot tell which
+      // region asked, and answers with the explorer.
+      swapTarget: `#${props.id}`,
+      csrfToken: selection?.csrfToken ?? props.csrfToken,
+      csrfField: selection?.csrfField ?? props.csrfField,
       rowActions: actions
         ? (row) => {
           const { quick = [], menu = [] } = actions(row);
@@ -508,14 +550,7 @@ export function Explorer<T extends ExplorerItem>(props: ExplorerProps<T>): Html 
           return html`<div class="explorer__actions">${
             quick.length ? html`<span class="explorer__quick">${quick.map(quickButton)}</span>` : ""
           }${
-            items.length
-              ? RowActions({
-                id: `${props.id}-act-${row.id}`,
-                display: "menu",
-                ariaLabel: l.actions.replace("{name}", row.label),
-                items,
-              })
-              : ""
+            items.length ? rowMenus(`${props.id}-act-${row.id}`, l.actions.replace("{name}", row.label), items) : ""
           }</div>`;
         }
         : undefined,
@@ -535,7 +570,7 @@ export function Explorer<T extends ExplorerItem>(props: ExplorerProps<T>): Html 
   const tree = props.tree;
   return html`<div${
     classAttrs(
-      cx("explorer", !tree && "explorer--flat"),
+      cx("explorer", !tree && "explorer--flat", strip && "explorer--strip"),
       mergeAttrs(props.attrs, {
         id: props.id,
         "data-view": view,

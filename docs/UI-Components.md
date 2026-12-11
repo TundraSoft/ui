@@ -987,7 +987,13 @@ Explorer<Link>({
   viewHref: (show) => withQuery("/links", view.query, { show }),
   toolbar: statusLinks, // more controls in the top row
   above: presetStrip, // a full-width strip above the rows
-  selection: { action: "/links/bulk", actions: bulkButtons, selectAll: { total, fields: filters } },
+  csrfToken: view.csrfToken, // the bulk form and every row menu item that posts
+  selection: {
+    action: "/links/bulk",
+    actions: bulkButtons,
+    selectAll: { total, fields: filters },
+    rowSelectable: (row) => row.kind === "item", // folders get no checkbox
+  },
   actions: (row) => ({
     quick: [{ label: "Copy short link", icon: "copy", copy: row.short }, {
       label: "Open",
@@ -1006,15 +1012,17 @@ the name on a tile. Every part around it is optional, and a viewer who may not s
 it.
 
 It is server first: folder names, sort and the view switch are links, a server `search` is a GET form, the bulk bar
-posts, and under rAPId's runtime each swaps `#<id>` in place and pushes the URL, so a reload shows the same state. With
+posts, and under rAPId's runtime each swaps `#<id>` in place and pushes the URL (the table's own sort links and bulk
+form too, so the server answers every swap with the whole explorer), so a reload shows the same state. With
 `search: true` and no `viewHref` it works on the page instead (the rows it holds; hidden without script for the switch).
-A quick action is an icon button on the row and the first item of its ⋮ menu; right-clicking a row, or Shift+F10 in it,
-opens that same menu. An item with `sheet` opens that `Sheet` instead of a page. Below 768px the folder panel becomes a
-folder picker: a `<details>` listing every folder as a link, indented by depth, the current one marked, badges kept, so
-it works without script (`tree.phone: "hidden"` leaves the breadcrumb alone), quick actions move into the menu and list
-rows become cards. `ExplorerIcon(icon,
-tone)` draws the tinted icon square elsewhere (a sheet's preview); `Tree` nodes
-take a `badge` for a count or a lock.
+A quick action is an icon button on the row and the first item of its ⋮ menu (a dropdown; with `actionsDisplay: "strip"`
+the in-row strip in a list from 768px, a tile and a phone card keeping the dropdown); right-clicking a row, or Shift+F10
+in it, opens that same menu. An item with `sheet` opens that `Sheet` instead of a page. Below 768px the folder panel
+becomes a folder picker: a `<details>` listing every folder as a link, indented by depth, the current one marked, badges
+kept, so it works without script (`tree.phone: "hidden"` leaves the breadcrumb alone), quick actions move into the menu
+and list rows become cards. `ExplorerIcon(icon,
+tone)` draws the tinted icon square elsewhere (a sheet's preview);
+`Tree` nodes take a `badge` for a count or a lock.
 
 ### [Pagination](./reference/components-pagination.md)
 

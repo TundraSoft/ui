@@ -2595,6 +2595,62 @@ if (await pathExists("dist/ui.js") && await pathExists("dist/ui.css")) {
         "Explorer: the phone picker lists every folder as a link, indented to five levels, the current one marked",
       );
       check(!deep("hidden").includes("explorer__picker"), "Explorer: tree.phone: hidden renders no picker");
+      // Brevily's Links list (0.35.0 gaps): every server swap targets the explorer, post items carry CSRF, folders opt out.
+      const wired = out(Explorer<Row>({
+        id: "ex",
+        ariaLabel: "Things",
+        items,
+        columns: [{ key: "clicks", label: "Clicks", numeric: true, sortable: true }],
+        sort: { key: "clicks", dir: "desc" },
+        buildSortHref: (key, dir) => `/things?sort=${key}:${dir}`,
+        csrfToken: "tok",
+        selection: {
+          action: "/things/bulk",
+          actions: html`<button type="submit" name="op" value="x">X</button>`,
+          rowSelectable: (row) => row.kind === "item",
+          selectAll: { total: 40 },
+        },
+        actions: (row) => ({ menu: [{ label: "Trash", post: `/things/${row.id}/trash` }] }),
+      }));
+      check(
+        !wired.includes('data-target="#ex-table"') && /class="data-table__sort"[^>]*data-target="#ex"/.test(wired) &&
+          /<form class="data-table__form"[^>]*data-target="#ex"/.test(wired),
+        "Explorer: the table's sort links and bulk form swap the explorer, not the table inside it",
+      );
+      check(
+        (wired.match(/name="_csrf" value="tok"/g) ?? []).length === 3,
+        "Explorer: csrfToken reaches the bulk form and each row menu's post item",
+      );
+      check(
+        /data-row-key="i"[\s\S]*?data-select-row/.test(wired) &&
+          !/data-row-key="f"[^]*?<\/tr>/.exec(wired)![0].includes("data-select-row"),
+        "Explorer: selection.rowSelectable leaves a folder row without a checkbox",
+      );
+      const stripped = out(Explorer<Row>({
+        id: "ex",
+        ariaLabel: "Things",
+        items,
+        actionsDisplay: "strip",
+        actions: (row) => ({ menu: [{ label: "Open", href: `/${row.id}` }] }),
+      }));
+      check(
+        stripped.includes('class="explorer explorer--flat explorer--strip"') &&
+          stripped.includes('id="ex-act-i-strip"') && stripped.includes('id="ex-act-i-menu"') &&
+          (stripped.match(/class="explorer__strip"/g) ?? []).length === 2 &&
+          !wired.includes("explorer__strip") && !wired.includes("explorer--strip"),
+        'Explorer: actionsDisplay: "strip" renders the strip beside the menu; the default renders the menu alone',
+      );
+      const { DataTable } = await import("../../components/data-table/data-table.ts");
+      check(
+        out(DataTable<Row>({
+          id: "plain",
+          columns: [{ key: "clicks", label: "Clicks", sortable: true }],
+          rows: items,
+          rowKey: (row) => row.id,
+          buildSortHref: (key, dir) => `?sort=${key}:${dir}`,
+        })).includes('data-target="#plain"'),
+        "DataTable: without swapTarget the table swaps itself",
+      );
     }
 
     // withLabels: a language's defaults once; a call-site label still wins, the rest stay.

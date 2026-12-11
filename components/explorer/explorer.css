@@ -279,6 +279,33 @@
   gap: 2px;
 }
 
+/* ------------------------------------------------- actionsDisplay: "strip"
+   A row holds the strip and the menu; the list from 768px shows the strip,
+   a tile and a phone card the menu (a strip spans a table row). */
+.explorer__strip,
+.explorer__menu {
+  display: contents;
+}
+
+.explorer--strip .explorer__menu,
+.explorer--strip[data-view="grid"] .explorer__strip {
+  display: none;
+}
+
+.explorer--strip[data-view="grid"] .explorer__menu {
+  display: contents;
+}
+
+@media (max-width: 767px) {
+  .explorer--strip .explorer__strip {
+    display: none;
+  }
+
+  .explorer--strip .explorer__menu {
+    display: contents;
+  }
+}
+
 /* ------------------------------------------------- the phone folder picker
    Only below 768px, where the folder panel is hidden. A native <details>:
    every folder is a link, so picking one needs no script. */
@@ -414,6 +441,12 @@ a.explorer__pick-link:focus-visible {
 
 /* On a phone the quick actions live in the ⋮ menu, which holds them too. */
 @media (max-width: 767px) {
+  /* A card shows a value under its label; a cell with nothing in it (a
+     folder has no clicks) would leave a label alone on its line. */
+  .explorer .data-table--cards td.explorer__cell:empty {
+    display: none;
+  }
+
   .explorer__quick {
     display: none;
   }
