@@ -77,6 +77,9 @@ export type ExplorerTreePhone = "picker" | "hidden";
  * over the row's values; a tile and a phone card keep the menu, since a
  * strip spans a table row.
  */
+/** Where a long name may break: between any two letters, or only between words. */
+export type ExplorerWrap = "anywhere" | "word";
+
 export type ExplorerActionsDisplay = "menu" | "strip";
 
 /** The tint of a row's icon square. */
@@ -90,8 +93,19 @@ export type ExplorerItem = {
   kind: ExplorerKind;
   /** Unique within the listing: the row key, the checkbox value, part of ids. */
   id: string;
-  /** The name, the first column. */
+  /**
+   * The name, the first column, as plain text. It also names the row's ⋮
+   * menu, its checkbox and the folder picker, so it stays text even when
+   * `labelHtml` draws the name.
+   */
   label: string;
+  /**
+   * The name as drawn, in place of `label`: trusted markup with the same
+   * text, such as a short link with a `<wbr>` after the host
+   * (`go.example.com/<wbr>q3-launch`) so a narrow column breaks there.
+   * Accessible names keep using `label`.
+   */
+  labelHtml?: Html;
   /** Where the name goes: a folder's listing, an item's own page. */
   href?: string;
   /**
@@ -259,6 +273,13 @@ export type ExplorerProps<T extends ExplorerItem> = {
   pagination?: Html;
   /** What an empty folder shows (an `Empty`). */
   empty?: Html;
+  /**
+   * Where a long name may break. `"anywhere"` breaks between any two letters
+   * when it must, so the column can always narrow; `"word"` breaks only at
+   * spaces, hyphens and `<wbr>`s, and a longer word widens the column (the
+   * table scrolls sideways if it has to). @default "anywhere"
+   */
+  wrap?: ExplorerWrap;
   /** How a row's ⋮ actions open. @default "menu" */
   actionsDisplay?: ExplorerActionsDisplay;
   /**
@@ -286,7 +307,7 @@ export function ExplorerIcon(icon: IconName | Html, tone: ExplorerTone = "neutra
 }
 
 function nameCell<T extends ExplorerItem>(row: T, tile: ExplorerProps<T>["tile"]): Html {
-  const text = html`<span class="explorer__label">${row.label}</span>`;
+  const text = html`<span class="explorer__label">${row.labelHtml ?? row.label}</span>`;
   const open = row.kind === "item" && row.sheet
     ? html`<button type="button" class="explorer__open" data-sheet-open="#${row.sheet}">${text}</button>`
     : row.href
@@ -570,7 +591,12 @@ export function Explorer<T extends ExplorerItem>(props: ExplorerProps<T>): Html 
   const tree = props.tree;
   return html`<div${
     classAttrs(
-      cx("explorer", !tree && "explorer--flat", strip && "explorer--strip"),
+      cx(
+        "explorer",
+        !tree && "explorer--flat",
+        strip && "explorer--strip",
+        props.wrap === "word" && "explorer--wrap-word",
+      ),
       mergeAttrs(props.attrs, {
         id: props.id,
         "data-view": view,

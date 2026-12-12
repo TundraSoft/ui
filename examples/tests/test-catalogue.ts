@@ -3612,6 +3612,36 @@ async function explorerChecks(group: string): Promise<void> {
     await p.$eval(S, (el) => el.setAttribute("data-view", "list"));
   }
 
+  // labelHtml + wrap: "word" — a squeezed column breaks a short link after the host's slash, never inside a word.
+  {
+    const lines = await p.$eval("#cat-explorer-short", (root) => {
+      (root as HTMLElement).style.width = "300px";
+      const label = root.querySelector('tr[data-row-key="careers"] .explorer__label')!;
+      const [host, slug] = [...label.childNodes].filter((n) => n.nodeType === Node.TEXT_NODE);
+      const rects = (node: Node) => {
+        const range = document.createRange();
+        range.selectNodeContents(node);
+        return [...range.getClientRects()].filter((r) => r.width > 0);
+      };
+      const out = {
+        hostLines: rects(host).length,
+        slugBelow: rects(slug)[0].top > rects(host)[0].top,
+        menu: document.querySelector(
+          root.querySelector('tr[data-row-key="careers"] [data-row-actions]')!.getAttribute("data-row-actions")!,
+        )?.getAttribute("aria-label"),
+      };
+      (root as HTMLElement).style.removeProperty("width");
+      return out;
+    });
+    check(
+      lines.hostLines === 1 && lines.slugBelow &&
+        lines.menu === "Actions for go.northwind.com/careers-engineering-2027",
+      `explorer: labelHtml breaks after the host with wrap word, the menu keeps the plain label (${
+        JSON.stringify(lines)
+      })`,
+    );
+  }
+
   // The server-driven case: the switch is links and the search a GET form.
   const server = await p.$eval("#cat-explorer-links", (el) => ({
     links: [...el.querySelectorAll("a.explorer__view")].map((a) => a.getAttribute("href")),

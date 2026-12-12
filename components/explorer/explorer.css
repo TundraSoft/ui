@@ -248,6 +248,10 @@
   overflow-wrap: anywhere;
 }
 
+.explorer--wrap-word .explorer__label {
+  overflow-wrap: break-word;
+}
+
 .explorer__marks {
   display: inline-flex;
   align-items: center;
