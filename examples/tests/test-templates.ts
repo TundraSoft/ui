@@ -2506,7 +2506,7 @@ if (await pathExists("dist/ui.js") && await pathExists("dist/ui.css")) {
     // Explorer: server-driven parts are links and a GET form that rAPId swaps in place; the client parts say so.
     {
       const { Explorer } = await import("../../components/explorer/explorer.ts");
-      type Row = { kind: "folder" | "item"; id: string; label: string; href?: string; sheet?: string; clicks: number };
+      type Row = import("../../components/explorer/explorer.ts").ExplorerItem & { clicks: number };
       const items: Row[] = [
         { kind: "folder", id: "f", label: "Folder", href: "/f", clicks: 3 },
         { kind: "item", id: "i", label: "Item", sheet: "sheet-i", clicks: 7 },
@@ -2639,6 +2639,26 @@ if (await pathExists("dist/ui.js") && await pathExists("dist/ui.css")) {
           (stripped.match(/class="explorer__strip"/g) ?? []).length === 2 &&
           !wired.includes("explorer__strip") && !wired.includes("explorer--strip"),
         'Explorer: actionsDisplay: "strip" renders the strip beside the menu; the default renders the menu alone',
+      );
+      const named = out(Explorer<Row>({
+        id: "ex",
+        ariaLabel: "Things",
+        wrap: "word",
+        items: [{
+          kind: "item",
+          id: "q",
+          label: "go.example.com/q3",
+          labelHtml: html`go.example.com/<wbr>q3`,
+          clicks: 1,
+        }],
+        actions: () => ({ menu: [{ label: "Open", href: "/q" }] }),
+      }));
+      check(
+        named.includes('<span class="explorer__label">go.example.com/<wbr>q3</span>') &&
+          named.includes('aria-label="Actions for go.example.com/q3"') &&
+          !/aria-label="[^"]*<wbr>/.test(named) &&
+          named.includes("explorer--wrap-word") && !wired.includes("explorer--wrap-"),
+        'Explorer: labelHtml draws the name with its markup, the ⋮ menu keeps the plain label, wrap: "word" sets its class',
       );
       const { DataTable } = await import("../../components/data-table/data-table.ts");
       check(

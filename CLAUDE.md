@@ -1377,6 +1377,10 @@ through (folders without checkboxes). A component that wraps another one which s
 swap target. `actionsDisplay: "strip"` (the user's ask, same round) renders the `RowActions` strip beside the menu in
 each row (`.explorer__strip` / `.explorer__menu`, both `display: contents`): CSS shows the strip in a list from 768px
 and the menu on a tile or a phone card, and explorer.js's right-click opens whichever kebab is shown.
+`ExplorerItem.labelHtml` (asked by Brevily's Code re-builder for short links) draws the name in place of `label`, which
+stays the plain text every accessible name uses; it is not `name` because callers extend `ExplorerItem` with their own
+fields and `name: string` would clash. `wrap: "word"` (`.explorer--wrap-word`, `overflow-wrap: break-word`) breaks a
+name only at spaces, hyphens and `<wbr>`s, at the cost of a longer word widening the column.
 
 **The build, hardened (2026-12-02, section 2 of the review).** With one bundle kept on purpose, the work went into
 making that one file hard to break and the same on every runtime:

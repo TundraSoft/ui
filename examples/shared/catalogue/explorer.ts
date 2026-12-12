@@ -178,6 +178,22 @@ const links: Link[] = [
   link("bf", "Black Friday", "bf26", "acme.test/sale", { status: "Expired", clicks: 22_031 }),
 ];
 
+/** Short links named by their address: `labelHtml` lets the address break after the host. */
+const shortLink = (id: string, host: string, slug: string, to: string, extra: Partial<Link>): Link => ({
+  ...link(id, `${host}/${slug}`, slug, to, extra),
+  labelHtml: html`${host}/<wbr>${slug}`,
+  sub: to,
+});
+
+const shortLinks: Link[] = [
+  shortLink("q3", "go.northwind.com", "q3-launch", "northwind.com/launch/q3", { status: "Active", clicks: 3_904 }),
+  shortLink("careers", "go.northwind.com", "careers-engineering-2027", "jobs.northwind.com", {
+    status: "Active",
+    clicks: 611,
+  }),
+  shortLink("press", "brv.ly", "press-kit", "northwind.com/press", { status: "Disabled", clicks: 48 }),
+];
+
 const linkColumns: ExplorerColumn<Link>[] = [
   {
     key: "status",
@@ -303,9 +319,22 @@ export function entry(_routes: DemoRoutes, _state: CatalogueState): CatalogueEnt
         }`,
       ),
       caseOf(
-        "nothing around it: no folder panel, no breadcrumb, no search, no switch (switcher: false); the name as a plain label",
+        'short links as the names: labelHtml draws each with a <wbr> after the host, wrap: "word" breaks a narrow column only there, and the ⋮ menu is still named from the plain label (#cat-explorer-short)',
+        Explorer<Link>({
+          id: "cat-explorer-short",
+          ariaLabel: "Short links",
+          items: shortLinks,
+          columns: linkColumns.filter((column) => column.key !== "created"),
+          name: { label: "Short link" },
+          wrap: "word",
+          actions: linkActions,
+        }),
+      ),
+      caseOf(
+        "nothing around it: no folder panel, no breadcrumb, no search, no switch (switcher: false); the name as a plain label that breaks anywhere when it must (wrap: anywhere, the default)",
         Explorer<Doc>({
           id: "cat-explorer-bare",
+          wrap: "anywhere",
           ariaLabel: "Recent files",
           items: docs.slice(2, 5),
           columns: docColumns,
