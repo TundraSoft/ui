@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.36.0](https://github.com/TundraSoft/ui/compare/v0.35.1...v0.36.0) (2026-12-12)
+
+
+### Features
+
+* **explorer:** labelHtml draws a row's name, wrap chooses where it breaks ([#153](https://github.com/TundraSoft/ui/issues/153)) ([6ab181c](https://github.com/TundraSoft/ui/commit/6ab181c2acb2c6bab9b83fe0c6f79daf63676ae9))
+
 ## [0.35.1](https://github.com/TundraSoft/ui/compare/v0.35.0...v0.35.1) (2026-12-11)
 
 
