@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.36.1](https://github.com/TundraSoft/ui/compare/v0.36.0...v0.36.1) (2026-12-13)
+
+
+### Bug Fixes
+
+* **layer:** a modal dialog keeps Escape from layers behind it ([#155](https://github.com/TundraSoft/ui/issues/155)) ([4bbacbc](https://github.com/TundraSoft/ui/commit/4bbacbc7cab01467b556416765fd35e1c3475649))
+
 ## [0.36.0](https://github.com/TundraSoft/ui/compare/v0.35.1...v0.36.0) (2026-12-12)
 
 
