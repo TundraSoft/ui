@@ -1566,9 +1566,12 @@ loads `init.js` first, then the rest of `shared/js` alphabetically, then compone
   consumes the key so a `<dialog>` around it stays open, and returns focus to the trigger when it was lost or inside.
   Dropdown, Popover, the date, time and colour pickers and the context menu use it (Popover used to close every popover
   on one Escape); a panel the server rendered open (Popover, a floating DatePicker, a server-mode month link that swaps
-  the picker back in open) joins the stack through `uiInit`. Left on their own handling, on purpose: Menubar (hover
-  switching), Combobox (focus-out, nested lists), the command palette (a modal with its own trap), the editor's
-  popovers, the row-actions strip, the rail flyouts, Tooltip.
+  the picker back in open) joins the stack through `uiInit`. While a modal `<dialog>` is open only the layers inside it
+  count (2026-12-13, Brevily's Code re-builder: a Dropdown left open behind Quick Create took the dialog's Escape):
+  Escape with none of them open is left to the dialog's native cancel, a click in the dialog is not outside a layer
+  behind it, and those layers wait until it closes. Left on their own handling, on purpose: Menubar (hover switching),
+  Combobox (focus-out, nested lists), the command palette (a modal with its own trap), the editor's popovers, the
+  row-actions strip, the rail flyouts, Tooltip.
 - **`uiDialog`** (`dialog.js`) — Modal, Sheet and Lightbox share open (opener remembered, a pending exit cancelled),
   close (exit animation, focus back) and `manage()` (backdrop click only when the press began on the backdrop, Escape
   through the exit). `uiMotion.exit` now counts the animations the closing class starts on descendants and
