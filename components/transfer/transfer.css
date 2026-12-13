@@ -50,8 +50,16 @@
   transition: border-color var(--transition-fast), box-shadow var(--transition-fast);
 }
 
-.transfer__list:focus-within {
+/* The frame shows focus only when what is focused inside shows it (:focus-visible): a click
+   on a button inside draws none. A browser without :has() keeps :focus-within. */
+.transfer__list:has(:focus-visible) {
   border-color: var(--color-primary);
+}
+
+@supports not selector(:has(*)) {
+  .transfer__list:focus-within {
+    border-color: var(--color-primary);
+  }
 }
 
 .transfer__head {

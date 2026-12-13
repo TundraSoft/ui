@@ -147,9 +147,18 @@
   border-end-end-radius: inherit;
 }
 
-.input-group:focus-within {
+/* The frame shows focus only when what is focused inside shows it (:focus-visible): a click
+   on a button inside draws none. A browser without :has() keeps :focus-within. */
+.input-group:has(:focus-visible) {
   @mixin focus-ring 1px;
   border-color: var(--color-primary);
+}
+
+@supports not selector(:has(*)) {
+  .input-group:focus-within {
+    @mixin focus-ring 1px;
+    border-color: var(--color-primary);
+  }
 }
 
 /* Inside a group the controls lose their own frame — the group is the

@@ -38,10 +38,23 @@
   transition: border-color var(--transition-fast), box-shadow var(--transition-fast);
 }
 
-.timepicker__field:focus-within,
 .timepicker--open .timepicker__field {
   @mixin focus-ring 1px;
   border-color: var(--color-primary);
+}
+
+/* The frame shows focus only when what is focused inside shows it (:focus-visible): a click
+   on a button inside draws none. A browser without :has() keeps :focus-within. */
+.timepicker__field:has(:focus-visible) {
+  @mixin focus-ring 1px;
+  border-color: var(--color-primary);
+}
+
+@supports not selector(:has(*)) {
+  .timepicker__field:focus-within {
+    @mixin focus-ring 1px;
+    border-color: var(--color-primary);
+  }
 }
 
 /* Server-rendered error, or the validator's mark on the hours segment

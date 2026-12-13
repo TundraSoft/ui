@@ -64,7 +64,7 @@
   transition: border-color var(--transition-fast), box-shadow var(--transition-fast);
 }
 
-.otp__cell:focus {
+.otp__cell:focus-visible {
   outline: none;
   border-color: var(--color-accent);
   box-shadow: 0 0 0 var(--ring-width) var(--ring-color);
@@ -93,7 +93,7 @@
   border-color: var(--color-danger);
 }
 
-.otp--invalid .otp__cell:focus {
+.otp--invalid .otp__cell:focus-visible {
   box-shadow: 0 0 0 var(--ring-width) var(--color-danger);
 }
 

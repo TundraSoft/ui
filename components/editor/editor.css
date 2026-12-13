@@ -13,9 +13,18 @@
   overflow: hidden;
 }
 
-.editor:focus-within {
+/* The frame shows focus only when what is focused inside shows it (:focus-visible): a click
+   on a button inside draws none. A browser without :has() keeps :focus-within. */
+.editor:has(:focus-visible) {
   @mixin focus-ring 1px;
   border-color: var(--color-primary);
+}
+
+@supports not selector(:has(*)) {
+  .editor:focus-within {
+    @mixin focus-ring 1px;
+    border-color: var(--color-primary);
+  }
 }
 
 .editor--invalid {
