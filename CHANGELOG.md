@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.36.2](https://github.com/TundraSoft/ui/compare/v0.36.1...v0.36.2) (2026-12-13)
+
+
+### Bug Fixes
+
+* **focus:** compound fields draw their focus frame on :focus-visible ([#157](https://github.com/TundraSoft/ui/issues/157)) ([c1c2fa3](https://github.com/TundraSoft/ui/commit/c1c2fa303c06a5a08215def2ea7b9554c440afba))
+
 ## [0.36.1](https://github.com/TundraSoft/ui/compare/v0.36.0...v0.36.1) (2026-12-13)
 
 
