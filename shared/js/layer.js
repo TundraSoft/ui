@@ -23,6 +23,11 @@
  * only when nothing handled the key first: the listener is on `window`, after every document listener, so a
  * combobox list open inside a popover closes before the popover does. The
  * key is then consumed, so a <dialog> around the panel stays open.
+ *
+ * While a modal <dialog> is open the page behind it is inert, so only the
+ * layers inside that dialog count: Escape with none of them open is left to
+ * the dialog (its native cancel closes it), a click in the dialog is not
+ * "outside" a layer behind it, and those layers wait until it closes.
  */
 (() => {
   const stack = [];
@@ -36,6 +41,22 @@
     }
   };
   const indexOf = (panel) => stack.findIndex((layer) => layer.panel === panel);
+  // The modal dialog on top: the one holding focus, else the last open one.
+  const modal = () => {
+    try {
+      const focused = document.activeElement?.closest?.("dialog:modal");
+      if (focused) return focused;
+      const all = document.querySelectorAll("dialog:modal");
+      return all[all.length - 1] ?? null;
+    } catch {
+      return null; // no :modal support: every layer counts, as before
+    }
+  };
+  // The layers a key or a click may reach: all of them, or those inside the open modal.
+  const reachable = () => {
+    const top = modal();
+    return top ? stack.filter((layer) => top.contains(layer.panel)) : stack.slice();
+  };
   const holds = (layer, node) =>
     layer.panel.contains(node) || !!layer.trigger?.contains(node) || layer.inside.some((el) => el?.contains(node));
 
@@ -53,12 +74,13 @@
 
   function dismiss(event, kind) {
     prune();
-    if (!stack.length) return;
+    const layers = reachable();
+    if (!layers.length) return;
     const node = event.target;
     // From the top down: a press inside a layer keeps it and every layer
     // under it (they opened it); the layers above it it is outside of close.
     let kept = false;
-    for (const layer of stack.slice().reverse()) {
+    for (const layer of layers.reverse()) {
       if (kept || holds(layer, node)) {
         kept = true;
         continue;
@@ -76,18 +98,19 @@
   addEventListener("keydown", (event) => {
     if (event.key !== "Escape" || event.defaultPrevented) return;
     prune();
-    if (!stack.length) return;
+    const layers = reachable();
+    if (!layers.length) return;
     const focus = document.activeElement;
-    let i = stack.findLastIndex((l) => focus && holds(l, focus));
-    if (i < 0) i = stack.length - 1;
+    let i = layers.findLastIndex((l) => focus && holds(l, focus));
+    if (i < 0) i = layers.length - 1;
     // A layer opened from inside that one (a picker in a popover) first.
-    for (let j = stack.length - 1; j > i; j--) {
-      if (holds(stack[i], stack[j].panel)) {
+    for (let j = layers.length - 1; j > i; j--) {
+      if (holds(layers[i], layers[j].panel)) {
         i = j;
         break;
       }
     }
-    const layer = stack[i];
+    const layer = layers[i];
     event.preventDefault();
     event.stopPropagation();
     closed(layer.panel);

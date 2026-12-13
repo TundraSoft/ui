@@ -8488,6 +8488,62 @@ async function sectionFiveFixes(group: string): Promise<void> {
     await p.close();
   }
 
+  if (group === groupOf("popover")) {
+    // A modal dialog over a layer left open behind it: the page behind is
+    // inert, so Escape and clicks in the dialog belong to the dialog and to
+    // the layers inside it, never to the one behind.
+    const { Popover, PopoverTrigger } = await import("../../components/popover/popover.ts");
+    const p = await open("popover");
+    const pop = (id: string) =>
+      Popover({
+        id,
+        open: true,
+        trigger: PopoverTrigger({ controls: id, label: id, open: true }),
+        content: html`<button type="button" id="${id}-btn">Inside</button>`,
+      });
+    await p.evaluate(
+      (outer, inner) => {
+        document.querySelector("main")!.insertAdjacentHTML(
+          "afterbegin",
+          `<div class="cat-room--lg">${outer}</div><dialog id="lm-dialog"><input id="lm-field" aria-label="Field"><div class="cat-room--lg">${inner}</div></dialog>`,
+        );
+      },
+      render(pop("lm-outer")),
+      render(pop("lm-inner")),
+    );
+    await pause(100);
+    const state = () =>
+      p.evaluate(() => ({
+        dialog: (document.getElementById("lm-dialog") as HTMLDialogElement).open,
+        outer: !document.getElementById("lm-outer")!.hidden,
+        inner: !document.getElementById("lm-inner")!.hidden,
+      }));
+    await p.evaluate(() => {
+      (document.getElementById("lm-dialog") as HTMLDialogElement).showModal();
+      document.getElementById("lm-inner-btn")!.focus();
+    });
+    await p.keyboard.press("Escape");
+    await pause(400);
+    const first = await state();
+    await p.click("#lm-field");
+    await pause(100);
+    const clicked = await state();
+    await p.keyboard.press("Escape");
+    await pause(400);
+    const second = await state();
+    await p.keyboard.press("Escape");
+    await pause(400);
+    const third = await state();
+    check(
+      first.dialog && !first.inner && first.outer && clicked.outer && !second.dialog && second.outer &&
+        !third.outer,
+      `layers: a modal over an open layer — Escape closes the layer inside the dialog, then the dialog, then the layer behind it; a click in the dialog keeps the layer behind (${
+        JSON.stringify({ first, clicked, second, third })
+      })`,
+    );
+    await p.close();
+  }
+
   if (group === groupOf("sheet")) {
     // A sheet plays its exit (on its panel, not the dialog) before closing.
     const p = await open("sheet");
