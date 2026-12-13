@@ -23,12 +23,28 @@
   transition: border-color var(--transition-fast), background var(--transition-fast);
 }
 
-.dropzone__area:focus-within,
 .dropzone__area--over {
   border-color: var(--color-accent);
   background: var(--color-surface);
   @supports (color: color-mix(in oklab, red, blue)) {
     background: color-mix(in oklab, var(--color-accent) 5%, var(--color-surface));
+  }
+}
+
+/* Focus shows only when the file input shows it (:focus-visible), so a click
+   that opens the picker leaves no frame behind; without :has(), :focus-within. */
+.dropzone__area:has(:focus-visible) {
+  border-color: var(--color-accent);
+  background: var(--color-surface);
+  @supports (color: color-mix(in oklab, red, blue)) {
+    background: color-mix(in oklab, var(--color-accent) 5%, var(--color-surface));
+  }
+}
+
+@supports not selector(:has(*)) {
+  .dropzone__area:focus-within {
+    border-color: var(--color-accent);
+    background: var(--color-surface);
   }
 }
 
@@ -53,9 +69,18 @@
   color: var(--color-text-muted);
 }
 
-.dropzone__area--over .dropzone__icon,
-.dropzone__area:focus-within .dropzone__icon {
+.dropzone__area--over .dropzone__icon {
   color: var(--color-accent);
+}
+
+.dropzone__area:has(:focus-visible) .dropzone__icon {
+  color: var(--color-accent);
+}
+
+@supports not selector(:has(*)) {
+  .dropzone__area:focus-within .dropzone__icon {
+    color: var(--color-accent);
+  }
 }
 
 .dropzone__label {
@@ -213,9 +238,16 @@
    one colour, so neither showed), and the upload bar had no system colour
    (so it vanished). */
 @media (forced-colors: active) {
-  .dropzone__area:focus-within {
+  .dropzone__area:has(:focus-visible) {
     outline: var(--ring-width) solid Highlight;
     outline-offset: var(--ring-offset);
+  }
+
+  @supports not selector(:has(*)) {
+    .dropzone__area:focus-within {
+      outline: var(--ring-width) solid Highlight;
+      outline-offset: var(--ring-offset);
+    }
   }
 
   .dropzone__area--over {

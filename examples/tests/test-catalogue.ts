@@ -8544,6 +8544,35 @@ async function sectionFiveFixes(group: string): Promise<void> {
     await p.close();
   }
 
+  if (group === groupOf("select")) {
+    // A Select's frame shows focus only when its button shows it: none after
+    // a mouse click, the ring after Tab.
+    const p = await open("select");
+    const button = await p.$(".select .combobox__field [role=combobox]");
+    await button!.evaluate((el) => el.scrollIntoView({ block: "center", behavior: "instant" }));
+    const box = await button!.boundingBox();
+    await p.mouse.click(box!.x + 8, box!.y + box!.height / 2);
+    await pause(150);
+    const frame = (el: Element) => getComputedStyle(el.closest(".combobox__field")!).outlineStyle;
+    const mouse = await button!.evaluate(frame);
+    await p.keyboard.press("Escape");
+    await pause(300);
+    await button!.evaluate((el) => (el as HTMLElement).blur());
+    await button!.evaluate((el) => {
+      const all = [...document.querySelectorAll<HTMLElement>("a[href], button, input, select, textarea, [tabindex]")]
+        .filter((e) => e.tabIndex >= 0 && e.getClientRects().length > 0);
+      all[all.indexOf(el as HTMLElement) - 1]?.focus();
+    });
+    await p.keyboard.press("Tab");
+    await pause(150);
+    const tab = await button!.evaluate(frame);
+    check(
+      mouse === "none" && tab !== "none",
+      `focus: a Select's frame rings after Tab, not after a mouse click (mouse: ${mouse}, tab: ${tab})`,
+    );
+    await p.close();
+  }
+
   if (group === groupOf("sheet")) {
     // A sheet plays its exit (on its panel, not the dialog) before closing.
     const p = await open("sheet");

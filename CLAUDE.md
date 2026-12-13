@@ -1621,6 +1621,16 @@ carousel fits against `svh`; the consent loaders no longer get the page's nonce;
 `inset: 0` and a sideways swipe changes the image (`touch-action: pan-y pinch-zoom`) except while the page is
 pinch-zoomed (`lightbox--zoomed`: the drag pans the photo); `Pricing` draws the selected plan without `:has()` too.
 
+**Focus frames follow `:focus-visible` (2026-12-13, the Brevily owner's polish spec via Code re-builder).** A wrapper
+that draws the focus frame for a control inside it (`.combobox__field`, `.input-group`, `.number-input`, `.editor`,
+`.timepicker__field`, `.transfer__list`, `.dropzone__area`) used `:focus-within`, which matches after a mouse click, so
+clicking a Select left a ring. Each is now `:has(:focus-visible)` with `@supports not selector(:has(*))` keeping
+`:focus-within` (its own rule: a selector list holding `:has()` is dropped whole where it is unsupported); the OTP cell
+is `:focus-visible`. A wrapper around a text field still rings on a click: browsers match `:focus-visible` on any field
+that takes typing, whatever focused it. `sectionFiveFixes()` checks it on the Select (none after a click, the ring after
+Tab). The Data Grid "filter chips" in the same ask are Brevily's own `.brv-c-chips` (`moreFilters` in
+`core/views/helpers.ts`), not kit markup.
+
 ## Layouts (`layouts/`, 2026-09-15)
 
 A layout is a **frame**: the page chrome and its slots, never content. Eight ship, each
