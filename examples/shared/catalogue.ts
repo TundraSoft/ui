@@ -17,7 +17,7 @@ import { Card, CardBody, CardFooter, CardHeader, CardMedia } from "../../compone
 import { Chart, chartTypes } from "../../components/chart/chart.ts";
 import { Checkbox, Choice, ChoiceGroup, Radio } from "../../components/choice/choice.ts";
 import { Accordion, Collapsible } from "../../components/collapsible/collapsible.ts";
-import { Combobox, ComboboxList, TagInput } from "../../components/combobox/combobox.ts";
+import { Combobox, ComboboxCreated, ComboboxList, TagInput } from "../../components/combobox/combobox.ts";
 import { ConsentBanner } from "../../components/consent/consent.ts";
 import { Command, CommandList } from "../../components/command/command.ts";
 import { CardFields } from "../../components/card-fields/card-fields.ts";
@@ -56,7 +56,7 @@ import { Timeline } from "../../components/timeline/timeline.ts";
 import { TimePicker } from "../../components/timepicker/timepicker.ts";
 import { Toast, ToastRegion } from "../../components/toast/toast.ts";
 import { Toolbar } from "../../components/toolbar/toolbar.ts";
-import { Tooltip } from "../../components/tooltip/tooltip.ts";
+import { InfoTip, tipAttrs, Tooltip } from "../../components/tooltip/tooltip.ts";
 import { Wizard } from "../../components/wizard/wizard.ts";
 import { Icon } from "../../shared/icons.ts";
 import { chartSamples } from "./charts.ts";
@@ -86,6 +86,7 @@ import { entry as notificationBellEntry } from "./catalogue/notification-bell.ts
 import { entry as statusIslandEntry } from "./catalogue/status-island.ts";
 import { entry as streamingTextEntry } from "./catalogue/streaming-text.ts";
 import { entry as likeButtonEntry } from "./catalogue/like-button.ts";
+import { entry as actionStripEntry } from "./catalogue/action-strip.ts";
 import { entry as liquidGaugeEntry } from "./catalogue/liquid-gauge.ts";
 import { entry as ratingEntry } from "./catalogue/rating.ts";
 import { entry as separatorEntry } from "./catalogue/separator.ts";
@@ -136,6 +137,10 @@ import {
   reviewerOptions,
   staticRoutes,
   storedDropzone,
+  tagCreateFields,
+  tagKindChip,
+  tagKinds,
+  tagOptions,
 } from "./data.ts";
 
 /** Server-side state of the server-driven cases (the app threads the URL's through). */
@@ -324,6 +329,7 @@ const GROUP_OF: Record<string, CatalogueGroup> = {
   "status-island": "feedback",
   "streaming-text": "feedback",
   "like-button": "actions",
+  "action-strip": "actions",
   "liquid-gauge": "data",
 };
 
@@ -360,6 +366,7 @@ const splitEntries: ((routes: DemoRoutes, state: CatalogueState) => CatalogueEnt
   statusIslandEntry,
   streamingTextEntry,
   likeButtonEntry,
+  actionStripEntry,
   liquidGaugeEntry,
   ratingEntry,
   separatorEntry,
@@ -1401,6 +1408,40 @@ function entries(routes: DemoRoutes, state: CatalogueState): Omit<CatalogueEntry
           }),
         ),
         c(
+          "createForm — Create (or the + button) opens fields for a category before the tag exists; it joins the list and its token shows the kind (tokenLead). Static: the page's own combobox:creating callback answers (done()); the app saves through createAction (#cat-cb-create)",
+          html`
+            <div class="cat-room cat-room--lg">${Combobox({
+              id: "cat-cb-create",
+              name: "tags",
+              label: "Tags",
+              multi: true,
+              placeholder: "Add a tag…",
+              options: tagOptions,
+              selected: ["person:maya-chen"],
+              tokenLead: true,
+              createButton: true,
+              createForm: tagCreateFields("cat-cb-create-new"),
+              createAction: routes.createTag || undefined,
+              labels: { createTitle: "New tag", createSave: "Create tag", createOpen: "New tag" },
+              attrs: { "data-demo-create": "kind" },
+            })}${tagKinds.map((k) =>
+              html`<template data-demo-lead="${k.value}">${tagKindChip(k.value)}</template>`
+            )}</div>
+          `,
+        ),
+        c(
+          "ComboboxCreated — what a createAction answers with when the tag is made: hidden, read by the script (#cat-cb-created)",
+          html`
+            <div
+              id="cat-cb-created">${ComboboxCreated({
+                value: "company:newsroom",
+                label: "Newsroom",
+                lead: tagKindChip("company"),
+              })}<p class="text-muted text-sm">A hidden <code>[data-combobox-created]</code> carrying the value, the label and the
+                      lead the new token shows.</p></div>
+          `,
+        ),
+        c(
           "creatable, rendered open on a search nothing matches — the Create row alone, worded by createLabel (#cat-cb-new-open)",
           html`
             <div class="cat-room">${Combobox({
@@ -1663,6 +1704,41 @@ function entries(routes: DemoRoutes, state: CatalogueState): Omit<CatalogueEntry
         c(
           "invoices — selectable, bulk bar, row action strips (RowActions), sticky header, sorted by the server (#invoices)",
           invoicesTable(routes, state.invoices, state.invoiceEdits),
+        ),
+        c(
+          "density compact in a flush card — no frame of its own, pagination in the card's footer, icon row actions (#cat-dt-card)",
+          html`<div class="cat-room">${
+            Card({
+              title: "Recent accounts",
+              subtitle: "Last 7 days",
+              flush: true,
+              body: DataTable<Row>({
+                id: "cat-dt-card",
+                density: "compact",
+                columns: [
+                  { key: "name", label: "Name" },
+                  { key: "status", label: "Status" },
+                  { key: "amount", label: "Amount", numeric: true },
+                ],
+                rows,
+                rowKey: (r) => r.id,
+                rowActions: (r) =>
+                  RowActions({
+                    id: `cat-dt-card-${r.id}`,
+                    display: "icons",
+                    ariaLabel: `Actions for ${r.name}`,
+                    items: [
+                      { label: "Open", icon: "externalLink", href: "#" },
+                      { label: "Delete", icon: "trash", danger: true, post: "?delete", confirm: `Delete ${r.name}?` },
+                    ],
+                  }),
+              }),
+              footerSplit: true,
+              footer: html`<span class="text-sm text-muted">3 of 52</span>${
+                Pagination({ page: 1, totalPages: 13, buildHref: (p) => `?page=${p}`, siblingCount: 0 })
+              }`,
+            })
+          }</div>`,
         ),
         c(
           "selectable, sortable, pinned/mono/numeric, bulk bar, row actions, footer",
@@ -3394,6 +3470,35 @@ function entries(routes: DemoRoutes, state: CatalogueState): Omit<CatalogueEntry
           ),
         ),
         c(
+          "type to confirm, hold to confirm, a heading alone — the OK button says what the trigger says (#cat-confirm-type, #cat-confirm-hold, #cat-confirm-bare)",
+          row(
+            Button({
+              label: "Delete workspace",
+              variant: "danger",
+              attrs: {
+                id: "cat-confirm-type",
+                "data-confirm": "Every link, domain and report in Acme goes with it.",
+                "data-confirm-title": "Delete Acme?",
+                "data-confirm-type": "acme",
+              },
+            }),
+            Button({
+              label: "Revoke key",
+              variant: "danger",
+              attrs: {
+                id: "cat-confirm-hold",
+                "data-confirm": "Apps using it stop working at once.",
+                "data-confirm-hold": "1200",
+              },
+            }),
+            Button({
+              label: "Sign out everywhere",
+              variant: "outline",
+              attrs: { id: "cat-confirm-bare", "data-confirm": "", "data-confirm-title": "Sign out of every device?" },
+            }),
+          ),
+        ),
+        c(
           "resetOnClose — a form in a dialog opens clean every time: type, pick, submit it empty for the errors, then Cancel and open it again (#cat-modal-reset)",
           html`
             ${Button({
@@ -3768,6 +3873,25 @@ function entries(routes: DemoRoutes, state: CatalogueState): Omit<CatalogueEntry
     {
       name: "popover",
       cases: [
+        c(
+          "detached — one panel, many triggers elsewhere (#cat-pop-shared)",
+          html`<div class="cluster">${
+            ["spring-sale", "launch-week"].map((slug) =>
+              PopoverTrigger({
+                controls: "cat-pop-shared",
+                label: slug,
+                detached: true,
+                className: "btn btn--outline btn--sm",
+              })
+            )
+          }${
+            Popover({
+              id: "cat-pop-shared",
+              ariaLabel: "Link preview",
+              content: html`<p class="text-sm">Opens under whichever link asked; a second trigger moves it there.</p>`,
+            })
+          }</div>`,
+        ),
         c(
           "profile card (#gh-card)",
           Popover({
@@ -4640,6 +4764,40 @@ function entries(routes: DemoRoutes, state: CatalogueState): Omit<CatalogueEntry
     {
       name: "tooltip",
       cases: [
+        c(
+          "InfoTip — an (i) beside a label; a tap toggles it on a phone (#cat-infotip)",
+          html`<span class="cluster"><span>Unique clicks</span>${
+            InfoTip({
+              id: "cat-infotip",
+              ariaLabel: "About unique clicks",
+              content: "One per visitor per day: a second click from the same browser that day is not counted.",
+            })
+          }</span>`,
+        ),
+        c(
+          "data-tip — one shared bubble for icon buttons; moving along the row stays warm (#cat-tip-row)",
+          html`<div class="cluster" id="cat-tip-row">${
+            (["edit", "copy", "download", "trash"] as const).map((icon) =>
+              Button({
+                iconOnly: true,
+                variant: "ghost",
+                size: "sm",
+                iconStart: Icon(icon, { size: 16 }),
+                attrs: {
+                  "aria-label": icon[0].toUpperCase() + icon.slice(1),
+                  ...tipAttrs(icon[0].toUpperCase() + icon.slice(1)),
+                },
+              })
+            )
+          }</div>`,
+        ),
+        c(
+          "data-tip-adopt — titles inside become the shared bubble (#cat-tip-adopt)",
+          html`<div class="cluster" id="cat-tip-adopt" data-tip-adopt><span class="badge" title="Paused since 2 Dec">Paused</span><svg
+            width="80" height="16" viewBox="0 0 80 16" role="img" aria-label="Clicks this week"><rect x="0" y="6" width="10" height="10"
+              fill="currentColor"><title>Mon · 12</title></rect><rect x="14" y="2" width="10" height="14" fill="currentColor"><title
+              >Tue · 31</title></rect><rect x="28" y="9" width="10" height="7" fill="currentColor"><title>Wed · 7</title></rect></svg></div>`,
+        ),
         c(
           "hover trigger (#cat-tip)",
           Tooltip({

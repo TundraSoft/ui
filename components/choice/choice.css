@@ -46,7 +46,12 @@
 .choice__input[type="checkbox"]:is(:checked, :indeterminate) {
   border-color: var(--color-primary);
   background: var(--color-primary);
-  animation: ui-pop var(--duration-slow) var(--ease-spring);
+}
+
+/* choice.js adds it when a person checks the box: a page that renders
+   twenty checked boxes does not pop twenty times as it loads. */
+.choice__input[type="checkbox"].is-popping {
+  animation: ui-pop var(--duration-base) var(--ease-spring);
 }
 
 .choice__input[type="radio"]:checked {
@@ -77,7 +82,7 @@
 .choice__dash {
   stroke-dasharray: 1;
   stroke-dashoffset: 1;
-  transition: stroke-dashoffset var(--duration-fast) var(--ease-in);
+  transition: stroke-dashoffset var(--duration-fast) var(--ease-exit);
 }
 
 .choice__input:checked:not(:indeterminate) ~ .choice__mark .choice__tick {

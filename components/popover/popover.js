@@ -2,18 +2,40 @@
  * Popover: toggle on [data-popover-trigger]. An outside click or Escape
  * closes it through uiLayer (shared/js/layer.js): Escape the top open
  * panel only, focus back on its trigger.
+ *
+ * A trigger anywhere else on the page names its popover:
+ * `[data-popover-trigger="#<panel id>"]` (the panel's id, Popover({ id })).
+ * That panel is then placed `position: fixed` under that trigger and
+ * follows it (`.popover__panel--detached`, uiFloat), so a trigger in a
+ * table cell, a toolbar or a card opens one shared panel.
  */
 (() => {
-  function setOpen(pop, on) {
+  const following = new WeakMap();
+  const detachedTrigger = new WeakMap();
+  /** The trigger that opened a popover: a detached one, else the popover's own. */
+  const triggerOf = (pop) => detachedTrigger.get(pop) ?? pop.querySelector("[data-popover-trigger]");
+
+  function setOpen(pop, on, opener) {
     const panel = pop.querySelector(".popover__panel");
-    const trigger = pop.querySelector("[data-popover-trigger]");
+    if (on && opener) {
+      if (pop.contains(opener)) detachedTrigger.delete(pop);
+      else detachedTrigger.set(pop, opener);
+    }
+    const trigger = triggerOf(pop);
     if (trigger) trigger.setAttribute("aria-expanded", on ? "true" : "false");
     if (!panel) return;
     if (on) {
       globalThis.uiMotion?.cancelExit(panel);
       pop.classList.remove("popover--above");
       panel.hidden = false;
-      globalThis.uiLayer?.open(panel, { trigger, inside: [pop], close: () => setOpen(pop, false) });
+      const inside = trigger && !pop.contains(trigger) ? [pop, trigger] : [pop];
+      globalThis.uiLayer?.open(panel, { trigger, inside, close: () => setOpen(pop, false) });
+      if (trigger && !pop.contains(trigger) && globalThis.uiFloat) {
+        panel.classList.add("popover__panel--detached");
+        following.get(panel)?.();
+        following.set(panel, globalThis.uiFloat.follow(trigger, panel, { align: "center", offset: 8 }));
+        return;
+      }
       const escaped = globalThis.uiFloat?.escape(trigger ?? pop, panel, {
         align: "center",
         offset: 8,
@@ -27,8 +49,11 @@
       return;
     }
     globalThis.uiLayer?.closed(panel);
+    following.get(panel)?.();
+    following.delete(panel);
     const hide = () => {
       panel.hidden = true;
+      panel.classList.remove("popover__panel--detached");
       globalThis.uiFloat?.restore(panel);
       globalThis.uiFloat?.clear(panel);
       pop.classList.remove("popover--above");
@@ -66,8 +91,16 @@
   document.addEventListener("click", (event) => {
     const trigger = event.target.closest?.("[data-popover-trigger]");
     if (!trigger) return;
-    const pop = trigger.closest("[data-popover]");
+    const ref = trigger.getAttribute("data-popover-trigger");
+    const named = ref ? globalThis.uiFind(ref) : null;
+    const pop = named?.closest("[data-popover]") ?? trigger.closest("[data-popover]");
     const panel = pop?.querySelector(".popover__panel");
-    if (panel) setOpen(pop, panel.hidden);
+    if (!panel) return;
+    // Another trigger while it is open: move it there, not shut it.
+    const moving = !panel.hidden && detachedTrigger.get(pop) !== trigger && !pop.contains(trigger);
+    if (moving) {
+      setOpen(pop, false);
+      setOpen(pop, true, trigger);
+    } else setOpen(pop, panel.hidden, trigger);
   });
 })();

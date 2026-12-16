@@ -1,8 +1,9 @@
 import { type Html, html } from "@tundralibs/rapid/ui";
 import { type Attrs, classAttrs, mergeAttrs, renderAttrs } from "../../shared/attrs.ts";
 import { cx } from "../../shared/classnames.ts";
-import { Icon } from "../../shared/icons.ts";
+import { Icon, type IconName } from "../../shared/icons.ts";
 import { resolveLabels } from "../../shared/labels.ts";
+import { ActionStrip, confirmAttrs } from "../action-strip/action-strip.ts";
 import { Checkbox } from "../choice/choice.ts";
 import { Dropdown, type DropdownLabels } from "../dropdown/dropdown.ts";
 import { Input, type InputProps } from "../input/input.ts";
@@ -245,6 +246,9 @@ export type DataTableSelectAll = {
  */
 export type DataTableResponsive = "scroll" | "cards";
 
+/** Row height and padding of a {@link DataTable}: `default` 34px rows, `compact` 28px. */
+export type DataTableDensity = "default" | "compact";
+
 export type DataTableProps<T> = {
   /** Required: history push refuses a region with no id. */
   id: string;
@@ -318,6 +322,17 @@ export type DataTableProps<T> = {
   countLabels?: { one: string; other: string };
   toolbar?: Html;
   footer?: Html;
+  /**
+   * Row height and cell padding. `compact` is 28px rows with tighter
+   * padding (a dashboard card, a side panel). @default "default"
+   */
+  density?: DataTableDensity;
+  /**
+   * No border, radius or ground of its own: the table is part of what holds
+   * it. A table that is a card's direct child (`Card({ content })`, beside
+   * its header and footer) is flush without this. @default false
+   */
+  flush?: boolean;
   rowActions?: (row: T) => Html;
   /**
    * Caps the scroll body (sm 240px / md 400px / lg 600px) so the sticky
@@ -478,16 +493,26 @@ export type RowAction = {
   confirm?: string;
   /** With `confirm`: the dialog's heading for this action ("Delete invoice?"), instead of the page dialog's own. */
   confirmTitle?: string;
+  /** With `confirm`: the OK button. @default the action's own label */
+  confirmLabel?: string;
+  /** With `confirm`: OK stays off until this word is typed (an id, a name). */
+  confirmType?: string;
+  /** With `confirm`: OK must be held — `true` for 1.2 s, or the time in ms. */
+  confirmHold?: boolean | number;
   /** The destructive one — rendered last, after a separator, in the danger colour. */
   danger?: boolean;
+  /** `display: "icons"`: the icon button's glyph. Without one the item shows its label. */
+  icon?: IconName | Html;
   attrs?: Attrs;
 };
 
 /**
  * How a row's actions open. `strip`: an in-row strip over the row's
  * values. `menu`: a Dropdown anchored to the kebab, over the rows below.
+ * `icons`: an {@link ActionStrip} — icon buttons in the row from 768px,
+ * one kebab opening the page's ActionSheet below it.
  */
-export type RowActionsDisplay = "strip" | "menu";
+export type RowActionsDisplay = "strip" | "menu" | "icons";
 
 /** The text `RowActions` prints of its own. */
 export type RowActionsLabels = {
@@ -540,7 +565,7 @@ function rowItem(i: RowAction, props: RowActionsProps, menu = false): Html {
     menu && "btn--ghost data-table__row-menu-item",
     menu && i.danger && "data-table__row-menu-item--danger",
   );
-  const attrs: Attrs = mergeAttrs(i.attrs, { "data-confirm": i.confirm, "data-confirm-title": i.confirmTitle });
+  const attrs: Attrs = mergeAttrs(i.attrs, confirmAttrs(i));
   if (i.href) return html`<a ${classAttrs(cls, { ...attrs, href: i.href })}>${i.label}</a>`;
   if (!i.post) return html`<button type="button" ${classAttrs(cls, attrs)}>${i.label}</button>`;
   const fields = Object.entries(i.fields ?? {}).map(([name, value]) =>
@@ -578,6 +603,15 @@ export function RowActions(props: RowActionsProps): Html {
   const l = resolveLabels(ROW_ACTIONS_LABELS, props.labels);
   const name = props.ariaLabel ?? props.label ?? l.actions;
   if (props.display === "menu") return rowMenu(props, name);
+  if (props.display === "icons") {
+    return ActionStrip({
+      id: `${props.id}-icons`,
+      items: props.items,
+      ariaLabel: name,
+      csrfToken: props.csrfToken,
+      csrfField: props.csrfField,
+    });
+  }
   const stripId = `${props.id}-strip`;
   const plain = props.items.filter((i) => !i.danger);
   const danger = props.items.filter((i) => i.danger);
@@ -1089,6 +1123,8 @@ export function DataTable<T extends Record<string, unknown>>(
     props.pinEnd && "data-table--pin-end",
     expandable && "data-table--expandable",
     hasFilters && "data-table--filters",
+    props.density === "compact" && "data-table--compact",
+    props.flush && "data-table--flush",
   );
   return html`<div ${rootAttrs}>${
     props.title || props.toolbar || toggle

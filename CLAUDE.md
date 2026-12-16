@@ -1690,6 +1690,56 @@ and asked for all of them in the kit, plus more Rating options. What changed, an
 - Learned: a custom property that names itself after a find-and-replace (`--rating-color: var(--rating-color)`) is a
   cycle — invalid at computed time, so `color` silently falls back to inheritance and everything "works" in grey.
 
+**Brevily asks and the motion review (2026-12-16, branch `feat/brevily-asks` on top of the motion round).** Four asks
+from the Brevily side, then the twelve findings of a motion review (Emil Kowalski's design-engineering rules):
+
+- **`ActionStrip`** (`components/action-strip/`): icon buttons with `data-tip` tips from 768px; below that one kebab
+  opens the page's single **`ActionSheet`** (`createCoreTemplate({ actionSheet: true })`, off by default), filled from
+  the strip's items through a `<template>` and named for the strip. A pick closes the sheet and clicks the real item
+  **at once**, not on the sheet's `close` event: a background tab never fires it. Without a sheet the kebab expands the
+  strip in place. `RowActions({ display: "icons" })` renders one in a row; `confirmAttrs()` is the one mapping of
+  `confirm` / `confirmTitle` / `confirmLabel` / `confirmType` / `confirmHold` to `data-confirm-*`.
+- **Confirm dialog**: the OK label is the trigger's own words (visible text, else `aria-label` or sr-only text, ≤ 40
+  characters) unless `data-confirm-label` says otherwise — the catalogue's plain confirm now reads "Archive invoice",
+  not "Confirm"; an empty question hides the text; `data-confirm-type="word"` keeps OK off until it is typed;
+  `data-confirm-hold` makes OK a hold button. Each ask resets what the last trigger set.
+- **Tips**: `InfoTip` (a 24px (i) button), `tipAttrs()` → `[data-tip]`, one shared bubble `#ui-tip` the script makes
+  once, and a **warm window** for every tooltip: within 400ms of a tip starting to hide, the next shows at once with no
+  fade (`.is-instant`). `[data-tip-adopt]` turns `title`s and SVG `<title>`s inside into tips and keeps the words for
+  assistive technology. A popover without `trigger` opens from `PopoverTrigger({ detached: true })` anywhere and floats
+  beside whichever trigger asked.
+- **Combobox create form**: `createForm` (caller's fields, a `data-combobox-create-text` one prefilled) in a sibling
+  panel `#<id>-create` whose fieldset is disabled while shut; `createAction` answers `ComboboxCreated()` (200) or the
+  fields with an error (422 — a rAPId handler returns `{ status, content }`; `ctx.status` is read-only); without a route
+  the cancelable `combobox:creating` event takes `done()` / `fail()`; `tokenLead` puts the option's lead on its token.
+  The created option joins the list (a removed token offers it again) and the fields reset after a save, dispatching
+  `select:refresh` for a kit Select among them.
+- **DataTable `density: "compact"`** (28px rows; row controls get a 24px `--control-height-sm` on the `td`, the touch
+  floor) and **`Card({ flush: true })`** (no body padding; a table directly inside loses its frame, corners follow the
+  header/footer).
+- **Motion**: every exit runs on **`--ease-exit`** (default `--ease-out`; `--ease-in` is kept for themes, the kit uses
+  it nowhere — an ease-in close lingers at its start). The command palette has no open/close animation (a ⌘K tool).
+  Reduced motion keeps fades: `motion.css` redefines the shared `ui-*-in|out` keyframes as opacity alone, `reset.css`
+  gives the surfaces it lists a 150ms duration back, and `uiMotion.exit` no longer short-cuts under reduced motion
+  (anything zeroed still finishes at once). `test-templates.ts` fails a rule that plays a shared enter/exit keyframe on
+  a surface missing from that list. The checkbox pop is `.is-popping`, added by choice.js on a person's check (it played
+  on every box rendered checked). Tab panels slide 200ms on a click and not at all on arrow keys; the floating label is
+  200ms ease-out (was a 320ms spring); the focus glide follows Tab in 200ms ease-out. Hover lifts sit under
+  `@media (hover: hover) and (pointer: fine)`. Kept on purpose and commented: the native `<progress>` bar animates width
+  (a transform would scale its rounded end), the status island morphs width (scale would stretch its text).
+  `brevilyAsks()` in `test-catalogue.ts` pins the asks plus a reduced-motion dropdown and the checkbox pop;
+  `test-app.ts` posts the create form for real (its `open()` takes the statuses a test provokes, since Chrome logs every
+  4xx).
+- **Second motion review (same day), seven more**: `swipe.js` decides a flick by speed over the last 100ms (> 0.11px/ms,
+  `uiSwipe.{FLICK, speed, track}`, shared with sheet.js) instead of the whole drag's average above 0.6; a bottom sheet
+  drags down by its handle/header (`translate` through the CSSOM, composing with the slide keyframes, up resists, closes
+  past a quarter or on a flick, reset on `close` and before each open) and slides in on `--ease-drawer`; the hold fill
+  snaps back in 200ms; the toast stack and the expanding search lost their overshoot (`--duration-settle` /
+  `--ease-settle` for the stack); `@mixin press <scale>` (styles/mixins.css, inside `close-button` too) gives small
+  controls an `:active` scale; a context menu grows from the click point (`--context-menu-origin`, measured from
+  `offsetLeft/Top` after placing). Kept: the segmented thumb and tabs underline animate width (scaleX would stretch
+  their rounded ends) and the ripple grows from `scale(0)` (a ripple starts at a point).
+
 ## Layouts (`layouts/`, 2026-09-15)
 
 A layout is a **frame**: the page chrome and its slots, never content. Eight ship, each

@@ -74,7 +74,7 @@
 }
 
 .repeater__row.is-closing {
-  animation: ui-fade-out var(--duration-exit) var(--ease-in) forwards;
+  animation: ui-fade-out var(--duration-exit) var(--ease-exit) forwards;
   pointer-events: none;
 }
 

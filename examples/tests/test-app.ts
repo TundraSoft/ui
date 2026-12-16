@@ -47,12 +47,14 @@ async function click(page: Page, target: string | ElementHandle<Element>) {
 const browser = await launch();
 
 /** A fresh page that records console/page errors and a navigation marker. */
-async function open(path: string, width = 1280): Promise<Page> {
+async function open(path: string, width = 1280, expected: number[] = []): Promise<Page> {
   const page = await browser.newPage();
   await page.setViewport({ width, height: 900 });
   page.on("pageerror", (e) => fail(`${path}: pageerror ${e}`));
+  // Chrome logs every 4xx/5xx reply; a status the test provokes on purpose is not an error.
+  const wanted = (text: string) => expected.some((status) => text.includes(`status of ${status} `));
   page.on("console", (m) => {
-    if (m.type() === "error" && !isNetworkNoise(m)) fail(`${path}: console.error ${m.text()}`);
+    if (m.type() === "error" && !isNetworkNoise(m) && !wanted(m.text())) fail(`${path}: console.error ${m.text()}`);
   });
   const res = await page.goto(`${base}${path}`, { waitUntil: "networkidle0" });
   ok(res?.ok(), `${path}: status ${res?.status()}`);
@@ -1548,6 +1550,51 @@ for (
     );
     ok(!/<style/.test(text), `${path}: inline <style> block in markup`);
   }
+}
+
+/* ------------------------------- Combobox create form, saved by a route */
+{
+  const page = await open("/components/forms", 1280, [422]);
+  const save = (name: string, kind: string) =>
+    page.evaluate(
+      async (name, kind) => {
+        const sleep = (ms: number) => new Promise((done) => setTimeout(done, ms));
+        const root = document.querySelector<HTMLElement>("#cat-cb-create")!.closest<HTMLElement>("[data-combobox]")!;
+        const panel = document.querySelector<HTMLElement>("#cat-cb-create-create")!;
+        root.scrollIntoView({ block: "center", behavior: "instant" });
+        if (panel.hidden) root.querySelector<HTMLElement>("[data-combobox-create-open]")!.click();
+        await sleep(300);
+        const field = panel.querySelector<HTMLInputElement>("[data-combobox-create-text]")!;
+        field.value = name;
+        const native = panel.querySelector<HTMLSelectElement>("select")!;
+        native.value = kind;
+        native.dispatchEvent(new Event("select:refresh", { bubbles: true }));
+        panel.querySelector<HTMLElement>("[data-combobox-create-save]")!.click();
+        await sleep(1200);
+        return {
+          open: !panel.hidden,
+          text: panel.textContent?.replace(/\s+/g, " ") ?? "",
+          kept: panel.querySelector<HTMLInputElement>("[data-combobox-create-text]")?.value,
+          tokens: [...root.querySelectorAll<HTMLInputElement>(".combobox__token input[type=hidden]")].map((h) =>
+            `${h.name}=${h.value}`
+          ),
+          lead: [...root.querySelectorAll(".combobox__token-lead")].map((l) => l.textContent?.trim()),
+        };
+      },
+      name,
+      kind,
+    );
+  const taken = await save("Maya Chen", "person");
+  ok(
+    taken.open && taken.text.includes("exists already") && taken.kept === "Maya Chen",
+    `combobox create: a 422 keeps the form open with the route's message and the typed name (${JSON.stringify(taken)})`,
+  );
+  const made = await save("Newsroom", "company");
+  ok(
+    !made.open && made.tokens.includes("tags=company:newsroom") && made.lead.includes("Company"),
+    `combobox create: the route's ComboboxCreated becomes a token with its lead chip (${JSON.stringify(made)})`,
+  );
+  await page.close();
 }
 
 // With `ui.live` on, the catalogue's LiveFeed / Presence cases hold a websocket

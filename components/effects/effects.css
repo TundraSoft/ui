@@ -209,8 +209,12 @@
   opacity: 0;
   pointer-events: none;
   translate: var(--glide-x, 0px) var(--glide-y, 0px);
-  transition: translate var(--duration-slow) var(--ease-spring), width var(--duration-slow) var(--ease-spring),
-    height var(--duration-slow) var(--ease-spring), border-radius var(--duration-slow) var(--ease-spring),
+  /* Size is animated, not scale: a scaled ring would thicken and thin its
+     border on the way. It is one empty, absolutely placed box, so the
+     layout work per frame is that box alone. Quick and without overshoot:
+     it follows Tab, and a keyboard move must never feel like it waits. */
+  transition: translate var(--duration-base) var(--ease-out), width var(--duration-base) var(--ease-out),
+    height var(--duration-base) var(--ease-out), border-radius var(--duration-base) var(--ease-out),
     opacity var(--duration-fast) var(--ease-out), border-color var(--duration-fast) var(--ease-out);
 }
 

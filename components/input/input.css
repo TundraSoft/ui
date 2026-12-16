@@ -120,7 +120,7 @@
      it lifts in step with the focus ring (a gliding one included). */
   transform-origin: 0 50%;
   transform: translateY(-50%);
-  transition: transform var(--duration-slow) var(--ease-spring), color var(--duration-fast) var(--ease-out);
+  transition: transform var(--duration-base) var(--ease-out), color var(--duration-fast) var(--ease-out);
 }
 
 [dir="rtl"] .input-float__label {
@@ -477,7 +477,9 @@ html.js .input-expand .input {
 }
 
 html.js .input-expand .input-expand__field {
-  transition: inline-size var(--duration-slow) var(--ease-spring), opacity var(--duration-fast) var(--ease-out);
+  /* No overshoot: a field that grows past its size and back shifts the
+     controls beside it twice. */
+  transition: inline-size var(--duration-base) var(--ease-out), opacity var(--duration-fast) var(--ease-out);
 }
 
 /* Folded: the field is the button's width and paints nothing of its own,
@@ -487,7 +489,7 @@ html.js .input-expand:not(.is-open) .input-expand__field {
   overflow: clip;
   opacity: 0;
   visibility: hidden;
-  transition: inline-size var(--duration-base) var(--ease-in), opacity var(--duration-fast) var(--ease-out),
+  transition: inline-size var(--duration-base) var(--ease-exit), opacity var(--duration-fast) var(--ease-out),
     visibility 0s linear var(--duration-base);
 }
 

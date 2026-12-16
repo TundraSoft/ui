@@ -15,6 +15,9 @@
  * reset. `choice:change` ({ checked, count, total }) fires on it whenever
  * the picture changes. The listener runs in the capture phase so a script
  * that submits on `change` (autosubmit.js) posts the boxes as they now are.
+ *
+ * A box a person checks pops once (`.is-popping`, uiMotion.beat); one
+ * rendered checked, or checked by its select-all parent, does not.
  */
 (() => {
   const PARENT = "input[type=checkbox][data-choice-parent]";
@@ -60,6 +63,8 @@
     const box = event.target;
     if (!box?.matches?.("input[type=checkbox]")) return;
     box.removeAttribute("data-indeterminate");
+    // The pop answers a person's change, never a box rendered checked.
+    if (box.checked && box.matches(".choice__input")) globalThis.uiMotion?.beat(box, "is-popping");
     if (box.matches(PARENT)) {
       const boxes = childrenOf(box);
       boxes.forEach((child) => {

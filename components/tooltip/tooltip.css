@@ -63,7 +63,45 @@ html:not(.js) .tooltip:focus-within .tooltip__content {
 }
 
 .js .tooltip__content.is-closing {
-  animation: ui-fade-out var(--duration-exit) var(--ease-in) forwards;
+  animation: ui-fade-out var(--duration-exit) var(--ease-exit) forwards;
+}
+
+/* Warm (tooltip.js): a bubble shown within 400 ms of the last one closing
+   appears at once, so a pointer moving along a toolbar sees one tooltip
+   follow it instead of a fade per button. */
+.js .tooltip__content.is-open.is-instant {
+  animation: none;
+}
+
+/* The shared [data-tip] bubble (tooltip.js): the same look, no trigger
+   markup of its own. Hidden until shown, like the enhanced bubble. */
+.tooltip__content--shared {
+  display: none;
+  position: fixed;
+  inset: auto;
+  translate: none;
+  text-wrap: pretty;
+  opacity: 1;
+  transition: none;
+}
+
+.tooltip__content--shared[popover] {
+  margin: 0;
+  border: 0;
+  overflow: visible;
+}
+
+.tooltip__content--shared.is-open {
+  display: block;
+  animation: ui-fade-in var(--duration-fast) var(--ease-out);
+}
+
+.tooltip__content--shared.is-open.is-instant {
+  animation: none;
+}
+
+.tooltip__content--shared.is-closing {
+  animation: ui-fade-out var(--duration-exit) var(--ease-out) forwards;
 }
 
 /* The arrow: a rotated square on the edge facing the trigger, at the
@@ -123,6 +161,34 @@ html:not(.js) .tooltip--end .tooltip__content {
 
 /* Forced colours drop the bubble's inverse ground, which was its only edge:
    the text floated over whatever sat behind it. */
+/* InfoTip: an (i) beside a label. 24px target around a 14px glyph. */
+.info-tip {
+  vertical-align: middle;
+}
+
+.info-tip__button {
+  display: inline-grid;
+  place-items: center;
+  min-inline-size: 24px;
+  min-block-size: 24px;
+  margin: -5px;
+  padding: 0;
+  border: 0;
+  border-radius: var(--radius-full);
+  background: none;
+  color: var(--color-text-subtle);
+  cursor: help;
+  transition: color var(--transition-fast);
+
+  &:hover {
+    color: var(--color-text);
+  }
+
+  &:focus-visible {
+    @mixin focus-ring 0;
+  }
+}
+
 @media (forced-colors: active) {
   .tooltip__content {
     border: var(--border-width) solid CanvasText;

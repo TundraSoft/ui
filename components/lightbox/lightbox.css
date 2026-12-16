@@ -43,11 +43,11 @@
 }
 
 .lightbox.is-closing .lightbox__figure {
-  animation: ui-scale-out var(--duration-exit) var(--ease-in) forwards;
+  animation: ui-scale-out var(--duration-exit) var(--ease-exit) forwards;
 }
 
 .lightbox.is-closing::backdrop {
-  animation: ui-fade-out var(--duration-exit) var(--ease-in) forwards;
+  animation: ui-fade-out var(--duration-exit) var(--ease-exit) forwards;
 }
 
 /* The image swap: a fresh image fades in. */
@@ -167,8 +167,11 @@
   transition: transform var(--transition-slow);
 }
 
-.lightbox-link:hover > img {
-  transform: scale(1.04);
+/* Real pointers only: a tap leaves :hover behind on a touch screen. */
+@media (hover: hover) and (pointer: fine) {
+  .lightbox-link:hover > img {
+    transform: scale(1.04);
+  }
 }
 
 .lightbox-link:focus-visible {

@@ -55,6 +55,36 @@
   /* -------------------------------------------------------- confirm */
   const passing = new WeakSet();
 
+  /**
+   * The trigger's own words, when it has a few, for the OK button: its
+   * visible text, else (an icon button) its name.
+   */
+  function ownText(trigger) {
+    const tidy = (text) => text.replace(/\s+/g, " ").trim().replace(/(\u2026|\.\.\.)$/, "").trim();
+    const clone = trigger.cloneNode(true);
+    clone.querySelectorAll(".sr-only, [aria-hidden='true'], svg, .btn__hold").forEach((n) => n.remove());
+    let text = tidy(clone.textContent);
+    if (!text) text = tidy(trigger.getAttribute("aria-label") || trigger.querySelector(".sr-only")?.textContent || "");
+    return text.length > 0 && text.length <= 40 ? text : "";
+  }
+
+  // Type-to-confirm: OK follows the field.
+  document.addEventListener("input", (event) => {
+    const input = event.target.closest?.("[data-confirm-type-input]");
+    if (!input) return;
+    const dialog = input.closest("dialog[data-confirm-dialog]");
+    const trigger = dialog && asking.get(dialog);
+    const ok = dialog?.querySelector("[data-confirm-ok]");
+    if (ok && trigger) ok.disabled = input.value.trim() !== (trigger.getAttribute("data-confirm-type") || "");
+  });
+  document.addEventListener("keydown", (event) => {
+    if (event.key !== "Enter" || !event.target.matches?.("[data-confirm-type-input]")) return;
+    const ok = event.target.closest("dialog")?.querySelector("[data-confirm-ok]");
+    event.preventDefault();
+    if (ok && !ok.disabled && !ok.hasAttribute("data-hold-confirm")) ok.click();
+  });
+  const asking = new WeakMap();
+
   function ask(trigger) {
     const question = trigger.getAttribute("data-confirm") || "";
     const dialog = document.querySelector("dialog[data-confirm-dialog]");
@@ -64,7 +94,10 @@
     const text = dialog.querySelector("[data-confirm-text]");
     const ok = dialog.querySelector("[data-confirm-ok]");
     const title = dialog.querySelector(".modal__title");
-    if (text) text.textContent = question;
+    if (text) {
+      text.textContent = question;
+      text.hidden = !question; // a heading alone (data-confirm="")
+    }
     if (title) {
       // The dialog's own heading is the default: kept the first time, and
       // put back for a trigger that names none (one dialog serves the page).
@@ -74,12 +107,40 @@
       title.textContent = trigger.getAttribute("data-confirm-title") ||
         dialog.getAttribute("data-confirm-title-default");
     }
+    // Type-to-confirm: OK stays off until the word is typed.
+    const word = trigger.getAttribute("data-confirm-type") || "";
+    const typeField = dialog.querySelector("[data-confirm-type-field]");
+    const typeInput = dialog.querySelector("[data-confirm-type-input]");
+    if (typeField && typeInput) {
+      typeField.hidden = !word;
+      typeInput.value = "";
+      const label = dialog.querySelector("[data-confirm-type-label]");
+      if (label) {
+        label.textContent = (label.getAttribute("data-label-type") || "Type {value} to confirm.").replace(
+          "{value}",
+          word,
+        );
+      }
+    }
     if (ok) {
       const danger = trigger.classList.contains("btn--danger") ||
         trigger.getAttribute("data-confirm-tone") === "danger";
       ok.classList.toggle("btn--danger", danger);
-      ok.textContent = trigger.getAttribute("data-confirm-label") || dialog.getAttribute("data-label-confirm") ||
-        dialog.getAttribute("data-confirm-default") || "Confirm";
+      const label = trigger.getAttribute("data-confirm-label") || ownText(trigger) ||
+        dialog.getAttribute("data-label-confirm") || dialog.getAttribute("data-confirm-default") || "Confirm";
+      const slot = ok.querySelector("[data-confirm-ok-text]");
+      if (slot) slot.textContent = label;
+      else ok.textContent = label;
+      // Hold to confirm: the OK button becomes a Button({ hold }).
+      const hold = trigger.getAttribute("data-confirm-hold");
+      const fill = ok.querySelector("[data-confirm-ok-fill]");
+      if (fill) fill.textContent = label;
+      ok.classList.toggle("btn--hold", !!hold && !!fill);
+      if (hold && fill) ok.setAttribute("data-hold-confirm", String(Number(hold) || 1200));
+      else ok.removeAttribute("data-hold-confirm");
+      const hint = ok.querySelector("[data-confirm-hold-hint]");
+      if (hint) hint.hidden = !hold;
+      ok.disabled = !!word;
     }
     return new Promise((resolve) => {
       let answer = false;
@@ -95,8 +156,10 @@
       dialog.addEventListener("close", onClose, { once: true });
       // Asked again while the last answer is still animating out, open()
       // keeps the dialog (showModal() on an open dialog throws).
+      asking.set(dialog, trigger);
       dialogs.open(dialog, trigger);
-      ok?.focus();
+      if (typeField && !typeField.hidden) typeInput.focus();
+      else ok?.focus();
     });
   }
 

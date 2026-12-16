@@ -124,9 +124,26 @@ export const siteCss = `/* Harness-only layout for the demo site — not part of
  * the first new element, or the parent when the fragment is empty). A URL
  * with no template ends in `rapid:error`. A newer request on the same
  * target supersedes the one in flight, without an event, as in the runtime.
+ *
+ * \`[data-demo-create="<field>"]\` on a Combobox with a create form and no
+ * \`createAction\` answers \`combobox:creating\` the way a page's own callback
+ * would: after 300 ms, \`done()\` with the value \`<field value>:<text>\` and
+ * the lead cloned from \`<template data-demo-lead="<field value>">\`.
  */
 export const demoHarnessJs = `/* Demo harness: rAPId stand-ins (examples/pages/site/assets.ts). */
 (() => {
+  document.addEventListener("combobox:creating", (event) => {
+    const root = event.target.closest?.("[data-demo-create]");
+    const ref = root?.getAttribute("data-combobox-create-panel");
+    const panel = ref && document.getElementById(ref.slice(1));
+    if (!panel || panel.hasAttribute("data-combobox-create-action")) return;
+    event.preventDefault();
+    const { text, data, done } = event.detail;
+    const kind = String(data.get(root.getAttribute("data-demo-create")) || "");
+    const slug = text.toLowerCase().trim().replace(/\\s+/g, "-");
+    const lead = document.querySelector('template[data-demo-lead="' + CSS.escape(kind) + '"]')?.content;
+    setTimeout(() => done({ value: kind ? kind + ":" + slug : slug, label: text, lead }), 300);
+  });
   const clicks = new WeakMap();
   document.addEventListener("click", (event) => {
     const button = event.target.closest?.("[data-demo-event]");

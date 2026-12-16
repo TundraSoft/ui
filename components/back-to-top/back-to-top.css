@@ -37,7 +37,7 @@
 }
 
 .back-to-top.is-closing {
-  animation: ui-sink-out var(--duration-exit) var(--ease-in) forwards;
+  animation: ui-sink-out var(--duration-exit) var(--ease-exit) forwards;
 }
 
 .back-to-top--start {
