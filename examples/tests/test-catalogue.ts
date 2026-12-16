@@ -16762,6 +16762,30 @@ async function motionEffects(group: string): Promise<void> {
       ring?.on && ring.danger,
       `actions: the focus ring glides to the invalid field and turns red (${JSON.stringify(ring)})`,
     );
+    // A floating-label field: the ring wraps it alone — the field keeps its resting
+    // border inside the ring (no second, ink ring), and the label lifts.
+    await e.keyboard.press("Tab");
+    await pause(400);
+    const float = await e.evaluate(() => {
+      const glide = document.querySelector(".effect-glide")!;
+      const field = document.querySelector<HTMLElement>("#cat-fx-glide-3")!;
+      const rest = document.querySelector<HTMLElement>("#cat-fx-glide-1")!;
+      const g = glide.getBoundingClientRect();
+      const f = field.getBoundingClientRect();
+      const label = field.parentElement!.querySelector(".input-float__label")!;
+      return {
+        focused: document.activeElement === field,
+        on: glide.classList.contains("is-on"),
+        danger: glide.classList.contains("is-danger"),
+        wraps: g.top < f.top && g.bottom > f.bottom && g.left < f.left && g.right > f.right,
+        border: getComputedStyle(field).borderTopColor === getComputedStyle(rest).borderTopColor,
+        lifted: new DOMMatrix(getComputedStyle(label).transform).f < -5,
+      };
+    });
+    check(
+      float.focused && float.on && !float.danger && float.wraps && float.border && float.lifted,
+      `actions: the glide wraps a floating-label field as its only focus mark (${JSON.stringify(float)})`,
+    );
     await e.close();
 
     const l = await open("like-button");

@@ -4,7 +4,7 @@ import { Button } from "../../../components/button/button.ts";
 import { Card } from "../../../components/card/card.ts";
 import { renderAttrs } from "../../../shared/attrs.ts";
 import { effectAttrs, SwipeRow } from "../../../components/effects/effects.ts";
-import { Input } from "../../../components/input/input.ts";
+import { FloatingInput, Input } from "../../../components/input/input.ts";
 import { Toast } from "../../../components/toast/toast.ts";
 import { caseOf, caseRow, type CatalogueEntryInput, type CatalogueState } from "../catalogue.ts";
 import type { DemoRoutes } from "../data.ts";
@@ -83,10 +83,12 @@ export function entry(routes: DemoRoutes, _state: CatalogueState): CatalogueEntr
         }</div>`,
       ),
       caseOf(
-        "focus glide — one focus ring that glides between fields, red on an invalid one (#cat-fx-glide)",
+        "focus glide — one focus ring that glides between fields, floating labels included, red on an invalid one (#cat-fx-glide)",
         html`<form class="stack stack--sm" id="cat-fx-glide" ${renderAttrs(effectAttrs({ focusGlide: true }))}>${
           Input({ id: "cat-fx-glide-1", name: "first", placeholder: "First" })
-        }${Input({ id: "cat-fx-glide-2", name: "second", placeholder: "Second", invalid: true })}</form>`,
+        }${Input({ id: "cat-fx-glide-2", name: "second", placeholder: "Second", invalid: true })}${
+          FloatingInput({ id: "cat-fx-glide-3", name: "company", label: "Company" })
+        }</form>`,
       ),
       caseOf(
         "SwipeRow — any row, dismissed by a sideways drag, a hover ×, or Delete; tag li (in a list) / div (on its own) (#cat-fx-swipe)",
