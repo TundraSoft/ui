@@ -189,6 +189,21 @@
   /* CardGrid: the narrowest a card gets before the grid drops a column, and the gap. */
   --card-grid-min: 15rem;
   --card-grid-gap: var(--space-4);
+  /* The Editor's Split view: the one scroll box both panes share. */
+  --editor-split-height: min(28rem, 70vh);
+  /* The Editor's upload placeholder: its thumbnail and its name-and-bar column. */
+  --editor-upload-thumb-size: 2.5rem;
+  --editor-upload-width: 10rem;
+  /* Other people's carets in an Editor (cursors): six colours, all legal as
+     text on the surface (each marker's name is written in its colour), and
+     how strongly a selection is tinted. */
+  --editor-cursor-1: var(--color-accent);
+  --editor-cursor-2: var(--color-info);
+  --editor-cursor-3: var(--color-success);
+  --editor-cursor-4: var(--color-danger);
+  --editor-cursor-5: var(--color-warning);
+  --editor-cursor-6: var(--color-secondary);
+  --editor-cursor-selection-opacity: 0.2;
 
   /* Motion. Three durations and three curves; every transition and
      animation in the kit is built from these, and reset.css's

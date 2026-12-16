@@ -1898,7 +1898,20 @@ if (await pathExists("dist/ui.js") && await pathExists("dist/ui.css")) {
             slash: true,
             mentions: [{ id: "1", name: "7" }],
             emoji: [{ name: "8", char: "+" }],
-          })}`,
+          })}${
+          Editor({
+            id: "x",
+            name: "x",
+            preview: "split",
+            previewAction: "/p",
+            bubble: true,
+            uploadAction: "/u",
+            autosave: { action: "/a" },
+            cursors: "c",
+            labels: l,
+            selectLabels: sl,
+          })
+        }`,
       ),
       // The code-block form's language options are identifiers, not words.
       {
@@ -3674,6 +3687,70 @@ if (await pathExists("dist/ui.js") && await pathExists("dist/ui.css")) {
     ),
     "Editor: an empty sanitizeAction is still rendered as a route",
   );
+
+  // The editor ideas (split preview, bubble, uploads in place, autosave, cursors) are opt-in: an editor
+  // without them renders what it always did, to the byte (FNV-1a of the render; change the constants
+  // only with a deliberate change to that markup).
+  {
+    const fnv1a = (text: string) => {
+      let h = 0x811c9dc5;
+      for (let i = 0; i < text.length; i++) h = Math.imul(h ^ text.charCodeAt(i), 0x01000193) >>> 0;
+      return h.toString(16);
+    };
+    const md = render(Editor({
+      id: "m",
+      name: "m",
+      value: "# Hi\n\ntext",
+      previewAction: "/p",
+      maxLength: 200,
+      placeholder: "Write",
+    }));
+    const rich = render(Editor({
+      id: "h",
+      name: "h",
+      mode: "html",
+      value: "<p>x</p>",
+      sourceView: true,
+      sanitizeAction: "/s",
+      toolbar: "basic",
+      statusBar: false,
+    }));
+    check(
+      fnv1a(md) === "aeba40d5" && fnv1a(rich) === "4c0710cc",
+      `Editor: the markup of an editor without the new props changed (hashes ${fnv1a(md)} ${fnv1a(rich)})`,
+    );
+    const split = out(Editor({ id: "s", name: "s", preview: "split", previewAction: "/p" }));
+    check(
+      count(split, /data-editor-view="(write|split|preview)"/g) === 3 && split.includes("data-editor-split") &&
+        split.indexOf('data-editor-view="split"') < split.indexOf('data-editor-view="preview"'),
+      'Editor preview: "split" renders no Write / Split / Preview switch or no split box',
+    );
+    check(
+      !out(Editor({ id: "n", name: "n", preview: false })).includes("data-editor-view"),
+      "Editor preview: false still renders the Write / Preview switch",
+    );
+    check(
+      count(out(Editor({ id: "n", name: "n", mode: "html", preview: "split" })), /data-editor-view=/g) === 0,
+      "Editor html mode renders a Markdown preview switch",
+    );
+    const saving = out(Editor({
+      id: "a",
+      name: "a",
+      statusBar: false,
+      autosave: { action: "/save", delay: 900 },
+      cursors: "doc-1",
+    }));
+    check(
+      saving.includes('data-editor-autosave="/save"') && saving.includes('data-editor-autosave-delay="900"') &&
+        saving.includes('data-editor-cursors="doc-1"') && saving.includes("editor__status--save") &&
+        saving.includes('role="status"') && saving.includes("data-editor-cursor-template"),
+      "Editor autosave / cursors: the route, the delay, the channel or the save state are missing",
+    );
+    check(
+      !out(Editor({ id: "a", name: "a", autosave: { action: "" } })).includes("data-editor-save"),
+      "Editor: an empty autosave action still renders a save state",
+    );
+  }
 
   // #121 — the style hashes are in source-list form (the browser suite checks them against what the engine injects).
   check(

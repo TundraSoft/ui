@@ -28,6 +28,7 @@ import { DateTimePicker, dateTimePresets } from "../../components/datetimepicker
 import { Dropdown } from "../../components/dropdown/dropdown.ts";
 import { Dropzone } from "../../components/dropzone/dropzone.ts";
 import { Editor } from "../../components/editor/editor.ts";
+import { cases as editorLiveCases } from "./catalogue/editor-live.ts";
 import { Empty } from "../../components/empty/empty.ts";
 import { FormActions, FormField, FormGrid } from "../../components/form-field/form-field.ts";
 import { CsrfField, Form } from "../../components/form/form.ts";
@@ -2694,6 +2695,7 @@ function entries(routes: DemoRoutes, state: CatalogueState): Omit<CatalogueEntry
             `,
           ),
         ),
+        ...editorLiveCases(routes),
       ],
     },
     {

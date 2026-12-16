@@ -727,6 +727,61 @@ for (const name of layoutNames) {
     );
     ok(await stillSamePage(page), "forms page: the mention search caused a navigation");
   }
+  // The editor ideas against real routes: Split's preview from /fragments/preview, an image
+  // uploaded over XMLHttpRequest to /fragments/upload, and an autosave that reaches the server.
+  {
+    await click(page, '#cat-ed-split-editor [data-editor-view="split"]');
+    await page.waitForFunction(
+      () => document.querySelectorAll("#cat-ed-split-editor [data-editor-preview-panel] h2").length >= 4,
+      { timeout: 5000 },
+    ).catch(() => fail("forms page: the editor's Split preview was not rendered by the server"));
+    await page.$eval("#cat-ed-split", (el) => {
+      const ta = el as HTMLTextAreaElement;
+      ta.focus();
+      ta.setSelectionRange(ta.value.length, ta.value.length);
+    });
+    await page.keyboard.type("\n\n## From the server");
+    await page.waitForFunction(
+      () =>
+        [...document.querySelectorAll("#cat-ed-split-editor [data-editor-preview-panel] h2")].some((h) =>
+          h.textContent === "From the server"
+        ),
+      { timeout: 4000 },
+    ).catch(() => fail("forms page: typing in Split did not fetch a fresh preview"));
+
+    await page.$eval("#cat-ed-drop-editor", (el) => el.scrollIntoView({ block: "center", behavior: "instant" }));
+    await page.$eval("#cat-ed-drop-editor [data-editor-surface]", async (el) => {
+      (el as HTMLElement).focus();
+      const canvas = document.createElement("canvas");
+      canvas.width = canvas.height = 40;
+      const blob: Blob = await new Promise((r) => canvas.toBlob((b) => r(b!), "image/png"));
+      const dt = new DataTransfer();
+      dt.items.add(new File([blob], "poster.png", { type: "image/png" }));
+      el.dispatchEvent(new DragEvent("drop", { dataTransfer: dt, bubbles: true, cancelable: true }));
+    });
+    await page.waitForFunction(
+      () =>
+        !!document.querySelector(
+          '#cat-ed-drop-editor [data-editor-surface] img[src^="/uploads/placeholder.svg?name=poster.png"]',
+        ) && !document.querySelector("#cat-ed-drop-editor .editor__upload"),
+      { timeout: 5000 },
+    ).catch(() => fail("forms page: an image dropped into the editor did not upload in place"));
+
+    await page.$eval("#cat-ed-live-editor", (el) => el.scrollIntoView({ block: "center", behavior: "instant" }));
+    await page.click("#cat-ed-live-editor [data-editor-surface]");
+    await page.keyboard.press("End");
+    await page.keyboard.type(" Autosaved by the app suite.");
+    await page.waitForFunction(
+      () => document.querySelector("#cat-ed-live-editor [data-editor-save]")?.getAttribute("data-state") === "saved",
+      { timeout: 6000 },
+    ).catch(() => fail("forms page: the editor's autosave never reached Saved"));
+    const stored = await page.evaluate(() => fetch("/fragments/autosave?field=doc").then((r) => r.text()));
+    ok(
+      stored.includes("Autosaved by the app suite."),
+      `forms page: the autosaved draft did not reach the server (${stored.slice(-120)})`,
+    );
+    ok(await stillSamePage(page), "forms page: the editor's requests caused a navigation");
+  }
   // A real multipart upload: pending row on submit, then the server's row.
   {
     const samplePath = `${outDir}/sample-upload.txt`;

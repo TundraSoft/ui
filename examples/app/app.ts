@@ -80,6 +80,7 @@ import {
   tagKindChip,
   tagKinds,
   tagOptions,
+  uploadedImageSvg,
 } from "../shared/data.ts";
 
 export type AppOptions = {
@@ -224,6 +225,7 @@ const appRoutes = (period: PeriodState): DemoRoutes => {
     sanitize: "/fragments/sanitize",
     createTag: "/fragments/tags/create",
     upload: "/fragments/upload",
+    autosave: "/fragments/autosave",
     removeUpload: (name) => `/fragments/stored?remove=${encodeURIComponent(name)}`,
     checkHandle: "/fragments/check-handle",
     invite: "/forms/invite",
@@ -694,6 +696,11 @@ function demoSanitise(source: string): string {
 // `raw()` on text this function has just escaped and rebuilt, never on the request's own.
 const SanitizeFragment = template<{ html: string }>((d) => raw(demoSanitise(d.html)), "SanitizeFragment");
 
+/** The last autosaved draft of a field, as text (what the suite checks the save by). */
+const AutosaveDraft = template<{ text: string }>((d) => html`${d.text}`, "AutosaveDraft");
+/** Editor autosave drafts by field name; the demo keeps them in memory. */
+const drafts = new Map<string, string>();
+
 /**
  * The tag picker's create route (`Combobox.createAction`): a new tag comes
  * back as `ComboboxCreated`; a missing or taken name re-renders the fields
@@ -753,9 +760,6 @@ const CommandsFragment = template<{ q: string }>(
 
 const favicon =
   `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32"><rect width="32" height="32" rx="7" fill="#1c1c1e"/><text x="16" y="22" font-family="system-ui,sans-serif" font-size="17" font-weight="700" fill="#fff" text-anchor="middle">U</text></svg>`;
-
-const uploadedImage =
-  `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 320 180"><rect width="320" height="180" rx="12" fill="#e7e2d8"/><circle cx="96" cy="72" r="22" fill="#b8ae9e"/><path d="M40 150l70-60 50 40 40-30 80 50z" fill="#9d9282"/></svg>`;
 
 const css = `/* Example-app chrome — not part of the library. */
 ${catalogueCss}`;
@@ -824,7 +828,10 @@ export async function createApp(options: AppOptions = {}): Promise<Application> 
   }));
   app.get("/favicon.svg", () => ({ content: favicon, headers: { "content-type": "image/svg+xml" } }));
   // What the editor's image upload "stores": a placeholder picture (the demo keeps no files).
-  app.get("/uploads/placeholder.svg", () => ({ content: uploadedImage, headers: { "content-type": "image/svg+xml" } }));
+  app.get(
+    "/uploads/placeholder.svg",
+    () => ({ content: uploadedImageSvg, headers: { "content-type": "image/svg+xml" } }),
+  );
 
   app.get(
     "/",
@@ -1047,6 +1054,16 @@ export async function createApp(options: AppOptions = {}): Promise<Application> 
     const body = ((await ctx.payload) ?? {}) as Record<string, string>;
     return { content: { html: String(body.html ?? "") } };
   });
+  // Editor.autosave: the draft comes in under the editor's field name. The demo
+  // keeps the last one per field for as long as the process runs (test-app.ts reads it).
+  app.post("/fragments/autosave", { template: Static("AutosaveFragment", html``) }, async (ctx) => {
+    const body = ((await ctx.payload) ?? {}) as Record<string, unknown>;
+    for (const [key, value] of Object.entries(body)) if (typeof value === "string") drafts.set(key, value);
+    return { content: {} };
+  });
+  app.get("/fragments/autosave", { template: AutosaveDraft }, (ctx) => ({
+    content: { text: drafts.get(new URL(ctx.url).searchParams.get("field") ?? "") ?? "" },
+  }));
   app.post("/fragments/preview", { template: PreviewFragment }, async (ctx) => {
     const body = ((await ctx.payload) ?? {}) as Record<string, string>;
     return { content: { text: String(body.text ?? "") } };
