@@ -61,8 +61,7 @@
       !o.hidden && o.getAttribute("aria-disabled") !== "true" && !o.matches(".combobox__empty")
     );
   const isText = (field) => field instanceof HTMLTextAreaElement || field instanceof HTMLInputElement;
-  const editableField = (field) =>
-    isText(field) ? !field.disabled && !field.readOnly : field.isContentEditable;
+  const editableField = (field) => isText(field) ? !field.disabled && !field.readOnly : field.isContentEditable;
   const server = (panel) => !!(panel.getAttribute("data-suggest-action") && globalThis.rapid?.swap);
 
   /* ---------------------------------------------------------- tokens */

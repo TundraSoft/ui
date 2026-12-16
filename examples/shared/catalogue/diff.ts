@@ -58,7 +58,8 @@ const LONG_AFTER = Array.from({ length: 40 }, (_, i) => (i % 7 === 3 ? `line ${i
 
 /* Prose: two versions of a paragraph, compared word by word. */
 const PROSE_BEFORE = "Reports refresh hourly and are emailed on Fridays.\nThe archive keeps ninety days.";
-const PROSE_AFTER = "Reports refresh every 15 minutes and are emailed on Fridays to the whole team.\nThe archive keeps ninety days.";
+const PROSE_AFTER =
+  "Reports refresh every 15 minutes and are emailed on Fridays to the whole team.\nThe archive keeps ninety days.";
 const granularities: DiffGranularity[] = ["line", "word"];
 const views: DiffViewMode[] = ["unified", "split", "inline"];
 
@@ -96,12 +97,13 @@ export function entry(_routes: DemoRoutes, _state: CatalogueState): CatalogueEnt
         `,
       ),
       caseOf(
-        `granularity ${granularities.join(" / ")} — diffLines(a, b, { granularity: "word" }) marks the changed words inside each changed line, in every view: ${
+        `granularity ${
+          granularities.join(" / ")
+        } — diffLines(a, b, { granularity: "word" }) marks the changed words inside each changed line, in every view: ${
           views.join(" / ")
         } (#cat-diff-words)`,
         html`
-          <div class="stack" id="cat-diff-words">${
-          views.map((view) =>
+          <div class="stack" id="cat-diff-words">${views.map((view) =>
             DiffView({
               id: `cat-diff-words-${view}`,
               title: `view: "${view}"`,
@@ -109,8 +111,7 @@ export function entry(_routes: DemoRoutes, _state: CatalogueState): CatalogueEnt
               wrap: true,
               lines: diffLines(PROSE_BEFORE, PROSE_AFTER, { granularity: "word" }),
             })
-          )
-        }${DiffView({
+          )}${DiffView({
             id: "cat-diff-words-line",
             title: 'granularity: "line" (the default)',
             wrap: true,
@@ -121,16 +122,17 @@ export function entry(_routes: DemoRoutes, _state: CatalogueState): CatalogueEnt
       caseOf(
         "diffWords(before, after) standalone — the runs a sentence's two versions share and differ by, drawn by the caller (#cat-diff-runs)",
         html`
-          <p id="cat-diff-runs">${
-          diffWords("Every partner gets a link and a QR code.", "Every partner gets a tracked link, a QR code and a guide.")
+          <p id="cat-diff-runs">${diffWords(
+            "Every partner gets a link and a QR code.",
+            "Every partner gets a tracked link, a QR code and a guide.",
+          )
             .map((w) =>
               w.type === "same"
                 ? w.text
                 : w.type === "add"
                 ? html`<ins class="diff__word diff__word--add">${w.text}</ins>`
                 : html`<del class="diff__word diff__word--remove">${w.text}</del>`
-            )
-        }</p>
+            )}</p>
         `,
       ),
       caseOf(

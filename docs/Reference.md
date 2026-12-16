@@ -34,10 +34,10 @@ Every exported function, type and constant, one page per module. Guides: [Gettin
 - [datepicker](reference/components-datepicker.md) — `formatDate`, `isoWeek`, `weekDates`, `formatWeek`, `DatePickerPanel`, `DatePicker`
 - [datetimepicker](reference/components-datetimepicker.md) — `toUtcIso`, `utcParts`, `dateTimePresets`, `DateTimePicker`
 - [description-list](reference/components-description-list.md) — `DescriptionList`
-- [diff](reference/components-diff.md) — `diffLines`, `DiffView`
+- [diff](reference/components-diff.md) — `diffLines`, `diffWords`, `DiffView`
 - [dropdown](reference/components-dropdown.md) — `Dropdown`
 - [dropzone](reference/components-dropzone.md) — `Dropzone`
-- [editor](reference/components-editor.md) — `Editor`
+- [editor](reference/components-editor.md) — `EditorMentionList`, `Editor`
 - [effects](reference/components-effects.md) — `effectAttrs`
 - [empty](reference/components-empty.md) — `Empty`
 - [explorer](reference/components-explorer.md) — `ExplorerIcon`, `Explorer`

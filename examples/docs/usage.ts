@@ -1003,7 +1003,7 @@ const ownUsage: Record<string, UsageExample[]> = {
     {
       title: "Slash commands, mentions and emoji",
       note:
-        "`/` at a line start lists blocks, `@` lists people (the route answers `?q=` with `EditorMentionList`), `:` and two letters list emoji. A mention is written `[@Name](mention:<id>)` in Markdown and as an `<a class=\"mention\" data-mention-id>` chip in html mode.",
+        '`/` at a line start lists blocks, `@` lists people (the route answers `?q=` with `EditorMentionList`), `:` and two letters list emoji. A mention is written `[@Name](mention:<id>)` in Markdown and as an `<a class="mention" data-mention-id>` chip in html mode.',
       render: () =>
         Editor({
           id: "update",

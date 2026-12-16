@@ -78,7 +78,7 @@ export function editorSuggestCases(routes: DemoRoutes): CatalogueCase[] {
       }),
     ),
     caseOf(
-      "the same in html mode — a mention is a chip (<a class=\"mention\" data-mention-id>) the submitted HTML keeps (#cat-ed-suggest-html)",
+      'the same in html mode — a mention is a chip (<a class="mention" data-mention-id>) the submitted HTML keeps (#cat-ed-suggest-html)',
       Editor({
         id: "cat-ed-suggest-html",
         name: "update-html",
@@ -93,7 +93,7 @@ export function editorSuggestCases(routes: DemoRoutes): CatalogueCase[] {
       }),
     ),
     caseOf(
-      "a chosen slash list and your own emoji set — slash: [\"h2\", \"ul\", \"task\", \"hr\"], emoji: [{ name, char }] (#cat-ed-suggest-few)",
+      'a chosen slash list and your own emoji set — slash: ["h2", "ul", "task", "hr"], emoji: [{ name, char }] (#cat-ed-suggest-few)',
       Editor({
         id: "cat-ed-suggest-few",
         name: "checklist",
@@ -109,7 +109,7 @@ export function editorSuggestCases(routes: DemoRoutes): CatalogueCase[] {
       }),
     ),
     caseOf(
-      "versions — two saved versions of an editor's text compared word by word: DiffView inline + diffLines(v3, v4, { granularity: \"word\" }), and the same lines unified (#cat-ed-versions)",
+      'versions — two saved versions of an editor\'s text compared word by word: DiffView inline + diffLines(v3, v4, { granularity: "word" }), and the same lines unified (#cat-ed-versions)',
       html`
         <div class="stack">${DiffView({
           id: "cat-ed-versions",

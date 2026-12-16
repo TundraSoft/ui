@@ -360,21 +360,20 @@ export const EDITOR_EMOJI: EditorEmoji[] = [
 ];
 
 /** The label key, icon (or glyph) and Markdown hint of each `/` command. */
-const SLASH: Record<EditorSlashCommand, { label: keyof EditorLabels; icon: IconName; glyph?: string; hint: string }> =
-  {
-    h1: { label: "heading1", icon: "heading", glyph: "H1", hint: "#" },
-    h2: { label: "heading2", icon: "heading", glyph: "H2", hint: "##" },
-    h3: { label: "heading3", icon: "heading", glyph: "H3", hint: "###" },
-    quote: { label: "quote", icon: "quote", hint: ">" },
-    codeblock: { label: "codeblock", icon: "terminal", hint: "```" },
-    ul: { label: "ul", icon: "list", hint: "-" },
-    ol: { label: "ol", icon: "list", glyph: "1.", hint: "1." },
-    task: { label: "task", icon: "listChecks", hint: "- [ ]" },
-    table: { label: "table", icon: "table", hint: "| |" },
-    image: { label: "image", icon: "image", hint: "![ ]( )" },
-    link: { label: "link", icon: "link", hint: "[ ]( )" },
-    hr: { label: "hr", icon: "minus", hint: "---" },
-  };
+const SLASH: Record<EditorSlashCommand, { label: keyof EditorLabels; icon: IconName; glyph?: string; hint: string }> = {
+  h1: { label: "heading1", icon: "heading", glyph: "H1", hint: "#" },
+  h2: { label: "heading2", icon: "heading", glyph: "H2", hint: "##" },
+  h3: { label: "heading3", icon: "heading", glyph: "H3", hint: "###" },
+  quote: { label: "quote", icon: "quote", hint: ">" },
+  codeblock: { label: "codeblock", icon: "terminal", hint: "```" },
+  ul: { label: "ul", icon: "list", hint: "-" },
+  ol: { label: "ol", icon: "list", glyph: "1.", hint: "1." },
+  task: { label: "task", icon: "listChecks", hint: "- [ ]" },
+  table: { label: "table", icon: "table", hint: "| |" },
+  image: { label: "image", icon: "image", hint: "![ ]( )" },
+  link: { label: "link", icon: "link", hint: "[ ]( )" },
+  hr: { label: "hr", icon: "minus", hint: "---" },
+};
 
 /** The words of a suggestion list's hint bar and notes: the Combobox list's own. */
 const listLabels = (labels?: Partial<SelectLabels>): Partial<ComboboxListLabels> | undefined =>
@@ -420,13 +419,14 @@ export function EditorMentionList(props: EditorMentionListProps): Html {
 /** One suggestion list: hidden until its trigger is typed (shared/js/suggest.js places it at the caret). */
 function suggestPanel(id: string, trigger: string, name: string, list: Html, action?: string): Html {
   return html`
-    <div class="editor__suggest" id="${id}" data-suggest-list="${trigger}"${renderAttrs({
+    <div class="editor__suggest" id="${id}" data-suggest-list="${trigger}" ${renderAttrs({
       "data-suggest-min": trigger === ":" ? "2" : undefined,
       "data-suggest-spaces": trigger === "@" ? "" : undefined,
-      "data-suggest-action": action,
+      "data-suggest-action": action || undefined,
     })} hidden>
       <div class="editor__suggest-title" aria-hidden="true">${name}</div>
-      <div class="combobox__options editor__suggest-options" role="listbox" id="${id}-list" aria-label="${name}">${list}</div>
+      <div class="combobox__options editor__suggest-options" role="listbox" id="${id}-list"
+        aria-label="${name}">${list}</div>
     </div>
   `;
 }
@@ -897,7 +897,8 @@ export function Editor(props: EditorProps): Html {
           uploadNoUrl: l.uploadNoUrl,
         }),
       })}><div class="editor__toolbar" role="toolbar" aria-label="${l.toolbar}">${toolbar}<span
-          class="editor__spacer"></span>${views}${fullscreen}</div>${tableTools}${dialog}${suggest ?? ""}${source}${surface}${mode ===
+          class="editor__spacer"></span>${views}${fullscreen}</div>${tableTools}${dialog}${suggest ??
+            ""}${source}${surface}${mode ===
               "markdown"
             ? html`<div class="editor__preview" data-editor-preview-panel hidden aria-live="polite"></div>`
             : ""}${status}</div>

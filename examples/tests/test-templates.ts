@@ -1068,6 +1068,78 @@ function doubledAttributes(markup: string, name: string): string[] {
   );
 }
 
+/* ---------------------- Editor suggestions and DiffView word marks (2026-12-17) */
+{
+  const { Editor } = await import("../../components/editor/editor.ts");
+  const { diffLines, DiffView, diffWords } = await import("../../components/diff/diff.ts");
+  const fnv = (text: string) => {
+    let h = 0x811c9dc5;
+    for (let i = 0; i < text.length; i++) h = Math.imul(h ^ text.charCodeAt(i), 0x01000193) >>> 0;
+    return h.toString(16);
+  };
+  // An Editor or a DiffView that asks for none of the new props renders
+  // what it always did, to the byte (FNV-1a of the render; change the
+  // constants only with a deliberate change to that markup).
+  const editors = out(
+    html`${Editor({ id: "a", name: "a", previewAction: "/p", maxLength: 9 })}${
+      Editor({ id: "b", name: "b", mode: "html", sourceView: true, ariaLabel: "X", value: "<p>x</p>" })
+    }`,
+  );
+  const lines = diffLines("a\nb\nc d", "a\nB\nc e\nf");
+  const diffs = out(html`${DiffView({ lines, title: "t" })}${DiffView({ lines, view: "split", maxHeight: "sm" })}`);
+  const fresh = { editors: fnv(editors), diffs: fnv(diffs) };
+  check(
+    fresh.editors === "70e70ad9" && fresh.diffs === "2d7010e7",
+    `Editor / DiffView without the new props no longer render their original markup (${JSON.stringify(fresh)})`,
+  );
+  for (const added of ["data-suggest", "editor__suggest", "mention"]) {
+    check(!editors.includes(added), `Editor: "${added}" appears in an editor that asked for none of it`);
+  }
+  check(!diffs.includes("diff__word"), "DiffView: word marks in a line diff");
+
+  // The suggestion lists render only what was asked, with stable ids.
+  const md = out(Editor({ id: "s", name: "s", slash: ["h2", "hr"], emoji: [{ name: "ok", char: "+" }] }));
+  check(
+    md.includes('data-suggest-list="/"') && md.includes('data-suggest-list=":"') &&
+      !md.includes('data-suggest-list="@"') && md.includes('id="s-slash-list"') &&
+      md.includes('id="s-slash-opt-1"') && !md.includes('id="s-slash-opt-2"') && md.includes('data-suggest-min="2"') &&
+      /<textarea[^>]*data-suggest-field/.test(md) && md.includes(`data-suggest=""`),
+    "Editor: slash / emoji lists are not rendered as asked",
+  );
+  const rich = out(Editor({ id: "r", name: "r", mode: "html", mentions: [], mentionAction: "/m" }));
+  check(
+    rich.includes('data-suggest-list="@"') && rich.includes('data-suggest-action="/m"') &&
+      rich.includes("data-suggest-spaces") && /data-editor-surface[^>]*data-suggest-field/.test(rich) &&
+      !/<textarea[^>]*data-suggest-field/.test(rich),
+    "Editor: an html editor's @ list (the surface types, the textarea in the HTML view does not)",
+  );
+
+  // diffWords: joins back to both texts, one removal and one addition per stretch.
+  const runs = diffWords("a link and a QR code for the poster.", "a tracked link, a QR code and a short guide.");
+  const join = (keep: string) => runs.filter((r) => r.type !== keep).map((r) => r.text).join("");
+  check(
+    join("add") === "a link and a QR code for the poster." &&
+      join("remove") === "a tracked link, a QR code and a short guide." &&
+      JSON.stringify(runs) === JSON.stringify([
+          { type: "same", text: "a " },
+          { type: "remove", text: "link and" },
+          { type: "add", text: "tracked link," },
+          { type: "same", text: " a QR code " },
+          { type: "remove", text: "for the poster." },
+          { type: "add", text: "and a short guide." },
+        ]),
+    `diffWords: ${JSON.stringify(runs)}`,
+  );
+  const worded = diffLines("one two\nsame", "one three\nsame\nnew", { granularity: "word" });
+  check(
+    worded.filter((l) => l.words).length === 2 && !worded.find((l) => l.text === "new")?.words &&
+      out(DiffView({ lines: worded, view: "inline" })).includes(
+        '<del class="diff__word diff__word--remove">two</del><ins class="diff__word diff__word--add">three</ins>',
+      ),
+    `diffLines granularity word / DiffView inline: ${JSON.stringify(worded)}`,
+  );
+}
+
 /* ------------------------------------- Navbar: the markup that must not move */
 {
   // Brevily's website and console style .navbar* themselves: a Navbar that
@@ -1658,11 +1730,22 @@ if (await pathExists("dist/ui.js") && await pathExists("dist/ui.css")) {
       out(
         html`${Editor({ id: "m", name: "m", labels: l, selectLabels: sl })}${
           Editor({ id: "h", name: "h", mode: "html", sourceView: true, labels: l, selectLabels: sl })
-        }`,
+        }${
+          // The suggestion lists: the slash commands' names are the toolbar's
+          // labels; a person's name and an emoji's are the caller's data.
+          Editor({
+            id: "s",
+            name: "s",
+            labels: l,
+            selectLabels: sl,
+            slash: true,
+            mentions: [{ id: "1", name: "7" }],
+            emoji: [{ name: "8", char: "+" }],
+          })}`,
       ),
       // The code-block form's language options are identifiers, not words.
       {
-        script: ["components/editor/editor.js", "components/combobox/combobox.js"],
+        script: ["components/editor/editor.js", "components/combobox/combobox.js", "shared/js/suggest.js"],
         allow: ["js", "ts", "html", "css", "json", "bash", "sql", "python"],
       },
     );

@@ -50,14 +50,20 @@ export const usage: Record<string, UsageExample[]> = {
     },
     {
       title: "The word runs alone",
-      note: "`diffWords` returns `same` / `remove` / `add` runs; join `same` + `remove` for the old text, `same` + `add` for the new.",
+      note:
+        "`diffWords` returns `same` / `remove` / `add` runs; join `same` + `remove` for the old text, `same` + `add` for the new.",
       render: () => {
         const runs = diffWords("a link and a QR code", "a tracked link, a QR code");
         return DiffView({
           stats: false,
           lines: [
             { type: "remove", text: "a link and a QR code", oldNo: 1, words: runs.filter((r) => r.type !== "add") },
-            { type: "add", text: "a tracked link, a QR code", newNo: 1, words: runs.filter((r) => r.type !== "remove") },
+            {
+              type: "add",
+              text: "a tracked link, a QR code",
+              newNo: 1,
+              words: runs.filter((r) => r.type !== "remove"),
+            },
           ],
         });
       },

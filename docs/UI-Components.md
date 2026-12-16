@@ -635,6 +635,34 @@ app.post("/templates/sanitize", { template: Clean }, async (ctx) => {
 });
 ```
 
+Three suggestion lists open at the caret while typing, in both modes. `slash: true` (or a chosen list of
+`EditorSlashCommand`s) opens the block list when `/` is typed at the start of a line or after a space — headings, lists,
+a task, quote, code block, table, image, link, rule, the same commands as the toolbar. `mentions` lists people when `@`
+is typed; with `mentionAction` the text after the `@` is sent as `?q=` and the route answers with `EditorMentionList`
+(the same markup as a `ComboboxList`), which rAPId swaps into the list. A pick writes `[@Name](mention:<id>)` in
+Markdown and a non-editable `<a class="mention" data-mention-id="<id>">` chip in html mode, which the submitted HTML and
+the paste whitelist keep (store the id, not the name). `emoji: true` opens a list after `:` and two letters: 24 common
+emoji by default (`EDITOR_EMOJI`), or your own `{ name, char }` list. ↑/↓ move, Enter or Tab picks, Escape closes and
+keeps what was typed; nothing opens while an input method is composing. Each list is a fixed panel placed under the
+trigger character, so it is never clipped by the editor.
+
+```ts
+Editor({
+  id: "update",
+  name: "update",
+  slash: true,
+  mentions: team.map((p) => ({ id: p.id, name: p.name, hint: p.email })),
+  mentionAction: "/people/mentions",
+  emoji: true,
+});
+
+// The route: what was typed after the @ in, the matching people out.
+app.get("/people/mentions", { template: Mentions }, (ctx) => {
+  const q = new URL(ctx.url).searchParams.get("q") ?? "";
+  return { content: { html: EditorMentionList({ id: "update", query: q, people: search(q) }) } };
+});
+```
+
 ### [FormField](./reference/components-form-field.md), [Form](./reference/components-form.md)
 
 ```ts
@@ -1274,6 +1302,11 @@ blocks that carry no token markup. To mark a run inside a line, write it into `h
 emphasises it, `tok-quiet` quietens it, and `--code-mark` / `--code-quiet` retune both. The diff view takes `DiffLine`
 rows (`add`, `remove`, `context`, `meta`) — `diffLines(before, after)` computes them for short texts — as a unified or
 split table with number gutters, markers drawn by CSS and `+N −M` stats.
+`diffLines(before, after, { granularity: "word" })` also pairs each changed line with its replacement and marks the
+words that changed (`<del>` / `<ins>` with `.diff__word--remove` / `--add`, struck through and underlined so the change
+does not rest on colour); `view: "inline"` draws each pair as one row. That is the way to compare two saved versions of
+an editor's text: diff them on the server and render the result. `diffWords(before, after)` returns the runs on their
+own for a layout of your own.
 
 ### [Chat](./reference/components-chat.md)
 
