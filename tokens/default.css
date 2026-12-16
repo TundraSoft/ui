@@ -204,6 +204,8 @@
   --editor-cursor-5: var(--color-warning);
   --editor-cursor-6: var(--color-secondary);
   --editor-cursor-selection-opacity: 0.2;
+  /* How long a row the server pushes into a DataTable glows (`live`). */
+  --data-table-glow-duration: 2s;
 
   /* Motion. Three durations and three curves; every transition and
      animation in the kit is built from these, and reset.css's

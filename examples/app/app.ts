@@ -27,6 +27,7 @@ import { StackedLayout } from "../../layouts/stacked/stacked.ts";
 import { Navbar } from "../../components/navbar/navbar.ts";
 import { Button } from "../../components/button/button.ts";
 import { Card } from "../../components/card/card.ts";
+import { DataTableCellEditor } from "../../components/data-table/data-table.ts";
 import { Grid, GridCol } from "../../components/grid/grid.ts";
 import { PageHeader } from "../../components/page-header/page-header.ts";
 import { Stat } from "../../components/stat/stat.ts";
@@ -50,6 +51,13 @@ import { APEXCHARTS } from "../../components/chart/chart.ts";
 import { layoutIndex, type LayoutName, layoutNames, layoutSamples } from "../shared/layout-samples.ts";
 import { catalogue, catalogueCss, type CatalogueGroup, catalogueGroups, catalogueHtml } from "../shared/catalogue.ts";
 import { feedChannels, feedItemFragment } from "../shared/catalogue/live-feed.ts";
+import {
+  gridChannels,
+  gridEditProps,
+  gridLinks,
+  gridLogFragment,
+  gridRowFragment,
+} from "../shared/catalogue/data-grid.ts";
 import { slowFragment } from "../shared/catalogue/loading-bar.ts";
 import { acmeCard, acmeForm } from "../shared/catalogue/card.ts";
 import { moreList, moreLists, morePage } from "../shared/catalogue/load-more.ts";
@@ -189,6 +197,8 @@ type GroupData = {
   invoiceEdits: InvoiceEdits;
   orders: OrdersState;
   period: PeriodState;
+  /** The names the links grid's editable cells saved (per process). */
+  gridNames?: Record<string, string>;
   fragment: "projects" | "invoices" | "orders" | "period" | false;
 };
 /** The orders table's state as its query string — what its sort links carry besides the sort. */
@@ -237,6 +247,8 @@ const appRoutes = (period: PeriodState): DemoRoutes => {
     feedItem: "/fragments/feed-item?n={n}",
     slow: "/fragments/slow",
     cardEdit: (mode) => `/fragments/card/${mode}`,
+    gridCell: (id) => `/fragments/grid-cell?id=${encodeURIComponent(id)}`,
+    gridRow: "/fragments/grid-row?key={key}",
   };
 };
 const GroupPage = template<GroupData>((data) => {
@@ -252,6 +264,7 @@ const GroupPage = template<GroupData>((data) => {
     invoiceEdits: data.invoiceEdits,
     period: data.period,
     orders: data.orders,
+    gridNames: data.gridNames,
   })
     .filter((e) => e.group === data.group);
   return html`${PageHeader({ title: group.title, subtitle: group.blurb })}${catalogueHtml(entries)}`;
@@ -815,7 +828,7 @@ export async function createApp(options: AppOptions = {}): Promise<Application> 
   // The channels the catalogue's LiveFeed and Presence cases subscribe to. Pushes are
   // one-way: `app.publish(channel, data)` (the suite does exactly that) reaches every
   // page that asked for the channel through `rapid.live.connect`.
-  for (const channel of [...feedChannels, ...presenceChannels]) app.channel(channel);
+  for (const channel of [...feedChannels, ...presenceChannels, ...gridChannels]) app.channel(channel);
 
   app.get("/app.css", () => ({ content: css, headers: { "content-type": "text/css; charset=utf-8" } }));
   app.get("/demo-harness.js", () => ({
@@ -859,6 +872,8 @@ export async function createApp(options: AppOptions = {}): Promise<Application> 
   );
   // What the invoices bulk form has done: per process, so every boot starts clean.
   const invoiceEdits: Required<InvoiceEdits> = { deleted: [], assigned: [] };
+  // The links grid's saved names (DataTableColumn.edit): per process too.
+  const gridNames: Record<string, string> = {};
   for (const group of catalogueGroups) {
     app.get(`/components/${group.id}`, {
       template: {
@@ -873,7 +888,7 @@ export async function createApp(options: AppOptions = {}): Promise<Application> 
       },
       layout: shell("components"),
     }, (ctx) => ({
-      content: groupData(group.id, ctx.url, ctx.isSwap, invoiceEdits),
+      content: { ...groupData(group.id, ctx.url, ctx.isSwap, invoiceEdits), gridNames },
     }));
   }
   // The invoices bulk form: `op` names the button that submitted, `selected`
@@ -1083,6 +1098,30 @@ export async function createApp(options: AppOptions = {}): Promise<Application> 
     (ctx) => ({ content: { q: new URL(ctx.url).searchParams.get("q") ?? "" } }),
   );
 
+  // An editable cell of the links grid (DataTableColumn.edit): the InlineEdit
+  // posts `name`; a swap gets the cell's editor back — saved, or open with
+  // the message when the server refuses the value. Without JavaScript the
+  // form posts here as a page: back to the table (PRG).
+  app.post("/fragments/grid-cell", { template: GridCellFragment }, async (ctx) => {
+    const id = new URL(ctx.url).searchParams.get("id") ?? "";
+    if (!gridLinks.some((row) => row.id === id)) throw new Error("No such link.");
+    const body = ((await ctx.payload) ?? {}) as Record<string, string>;
+    const name = String(body.name ?? "").trim().slice(0, 40);
+    if (name) gridNames[id] = name;
+    if (!ctx.isSwap) return { content: { id, names: gridNames }, redirect: "/components/data#cat-grid-edit" };
+    return { content: name ? { id, names: gridNames } : { id, names: gridNames, error: "A link needs a name." } };
+  });
+  // DataTable.live's `action`: the row a push names, rendered by the server.
+  // A known link comes back with more clicks each time it is pushed.
+  const gridBumps = new Map<string, number>();
+  app.get("/fragments/grid-row", { template: GridRowFragment }, (ctx) => {
+    const q = new URL(ctx.url).searchParams;
+    const key = (q.get("key") ?? "").slice(0, 16);
+    const bump = (gridBumps.get(key) ?? 0) + 1;
+    gridBumps.set(key, bump);
+    return { content: { key, bump, log: q.has("log") } };
+  });
+
   // A composed page (rAPId compose): its parts are routes of a mounted module.
   await app.modules({ modules: [{ Parts }] });
 
@@ -1105,6 +1144,16 @@ const MoreFragment = template<{ list: string; page: number; swap: boolean }>((d)
   return d.swap ? morePage(routes, d.list, d.page) : moreList(routes, d.list, d.page);
 }, "MoreFragment");
 const FeedItemFragment = template<{ n: string }>((d) => feedItemFragment(d.n), "FeedItemFragment");
+const gridRoutes = appRoutes({ start: "2026-09-14", end: "2026-09-22" });
+const GridCellFragment = template<{ id: string; names: Record<string, string>; error?: string }>((d) => {
+  const props = gridEditProps(gridRoutes, d.names);
+  const row = props.rows.find((r) => r.id === d.id) ?? gridLinks.find((r) => r.id === d.id)!;
+  return DataTableCellEditor(props, "name", row, d.error ? { error: d.error, value: "" } : {});
+}, "GridCellFragment");
+const GridRowFragment = template<{ key: string; bump: number; log: boolean }>(
+  (d) => (d.log ? gridLogFragment(gridRoutes, d.key) : gridRowFragment(gridRoutes, d.key, d.bump)),
+  "GridRowFragment",
+);
 
 const CheckHandleFragment = template<{ message: string }>((d) => html`${d.message}`, "CheckHandleFragment");
 const InviteFragment = template<{ email: string; phone: string; website: string }>(

@@ -16,6 +16,7 @@ import {
 import { Input } from "../../../components/input/input.ts";
 import { caseOf, type CatalogueCase, type CatalogueState } from "../catalogue.ts";
 import { type DemoRoutes, ordersTable } from "../data.ts";
+import { gridCases } from "./data-grid.ts";
 
 type Account = Record<string, unknown> & {
   id: string;
@@ -360,5 +361,7 @@ export function cases(routes: DemoRoutes, state: CatalogueState): CatalogueCase[
           }),
       }),
     ),
+    // Sections, tiny charts, cells edited in place, pushed rows: ./data-grid.ts.
+    ...gridCases(routes, state),
   ];
 }

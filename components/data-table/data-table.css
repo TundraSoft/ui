@@ -18,6 +18,20 @@
   --data-table-layer-cell: 2;
   --data-table-layer-head: 3;
   --data-table-layer-head-stuck: 4;
+  /* Sections, tiny charts and pushed rows (all opt-in). The header's
+     height under which a section heading sticks: data-table.js writes the
+     measured one on the scroll box when a filter row makes it taller. */
+  --data-table-head-height: var(--data-table-header-height);
+  --data-table-chart-width: 6rem;
+  --data-table-chart-height: 0.5rem;
+  --data-table-bars-width: 4.5rem;
+  --data-table-bars-height: 1.25rem;
+  --data-table-chart-fill: var(--color-accent);
+  --data-table-chart-track: var(--color-surface-sunken);
+  --data-table-glow-color: var(--color-surface-sunken);
+  @supports (color: color-mix(in oklab, red, blue)) {
+    --data-table-glow-color: color-mix(in oklab, var(--color-accent) 22%, var(--color-surface));
+  }
   display: flex;
   flex-direction: column;
   border: var(--border-width) solid var(--color-border);
@@ -1459,5 +1473,287 @@ th[aria-sort] .data-table__sort {
   /* The spacer cells (selection, toggle, actions, a column with no filter). */
   .data-table--cards.data-table--filters .data-table__table .data-table__filters > td:empty {
     display: none;
+  }
+}
+
+/* ------------------------------------------------------------ sections
+   DataTable({ groups }): each group is a <tbody class="data-table__section">
+   whose first row is its heading (the `.data-table__group` rules above
+   style it) and whose last may be a subtotal. */
+.data-table__group-label {
+  color: var(--color-text);
+}
+
+.data-table__group-count {
+  margin-inline-start: var(--space-2);
+  font-weight: var(--font-weight-normal);
+  color: var(--color-text-muted);
+}
+
+/* The fold button: the whole label is the target, the chevron turns. */
+.data-table__group-toggle {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+  min-height: 24px;
+  margin-block: calc(-1 * var(--space-1));
+  margin-inline-start: calc(-1 * var(--space-1));
+  padding: var(--space-1);
+  border: 0;
+  border-radius: var(--radius-sm);
+  background: none;
+  font: inherit;
+  color: inherit;
+  text-align: start;
+  cursor: pointer;
+}
+
+.data-table__group-toggle:focus-visible {
+  @mixin focus-ring var(--ring-offset);
+}
+
+.data-table__group-toggle svg {
+  flex: none;
+  transition: transform var(--transition-base);
+}
+
+.data-table__group-toggle[aria-expanded="false"] svg {
+  transform: rotate(-90deg);
+}
+
+[dir="rtl"] .data-table__group-toggle[aria-expanded="false"] svg {
+  transform: rotate(90deg);
+}
+
+/* A folded section shows its heading and its subtotal. */
+.data-table__section[data-collapsed] > :is(.data-table__row, .data-table__detail) {
+  display: none;
+}
+
+/* Rows coming back fade in (data-table.js marks the section while they do). */
+.data-table__section.is-unfolding > .data-table__row {
+  animation: ui-fade-in var(--duration-enter) var(--ease-out);
+}
+
+/* Without the script nothing folds: every group shows, the button is a label. */
+@media (scripting: none) {
+  .data-table__section[data-collapsed] > .data-table__row,
+  .data-table__section[data-collapsed] > .data-table__detail {
+    display: table-row;
+  }
+
+  .data-table__group-toggle {
+    cursor: default;
+  }
+
+  .data-table__group-toggle svg {
+    display: none;
+  }
+}
+
+/* groups.sticky: the heading of the group being read stays under the
+   column header; a later heading slides over it. Under the header's
+   layers, over the body's sticky cells. */
+.data-table--sticky-groups .data-table__table .data-table__group > th {
+  position: sticky;
+  inset-block-start: var(--data-table-head-height);
+  z-index: var(--data-table-layer-cell);
+}
+
+/* density: "compact" tightens the section headings with the rows. */
+.data-table--compact .data-table__table .data-table__group > th {
+  padding: var(--space-1) var(--data-table-cell-padding);
+}
+
+/* The subtotal row: a firmer rule above, the figures in the text colour. */
+.data-table__table .data-table__subtotal > :is(td, th) {
+  border-block-start: var(--border-width) solid var(--color-border);
+  font-weight: var(--font-weight-semibold);
+  color: var(--color-text);
+}
+
+/* Its label is a row header: none of the sticky column-header styling. */
+.data-table__table .data-table__subtotal > th {
+  position: static;
+  inset-block-start: auto;
+  z-index: auto;
+  height: var(--data-table-row-height);
+  background: transparent;
+  border-block-end: var(--border-width) solid var(--color-border-subtle);
+  font-family: var(--font-family-base);
+  font-size: var(--font-size-sm);
+  letter-spacing: normal;
+  text-transform: none;
+}
+
+.data-table__table .data-table__subtotal > th.data-table__cell--pinned {
+  position: sticky;
+  z-index: 1;
+  background: var(--color-surface);
+}
+
+/* --------------------------------------------------------- tiny charts
+   DataTableColumn.chart: an inline SVG sized by attributes in its own
+   coordinates and stretched to the knobs here (no inline style). */
+.data-table__chart {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+  vertical-align: middle;
+}
+
+.data-table__chart-svg {
+  display: block;
+  flex: none;
+  inline-size: var(--data-table-chart-width);
+  max-width: none;
+  block-size: var(--data-table-chart-height);
+  border-radius: var(--radius-sm);
+  overflow: hidden;
+}
+
+.data-table__chart--bars .data-table__chart-svg {
+  inline-size: var(--data-table-bars-width);
+  block-size: var(--data-table-bars-height);
+  border-radius: 0;
+}
+
+.data-table__chart-track {
+  fill: var(--data-table-chart-track);
+}
+
+.data-table__chart-fill {
+  fill: var(--data-table-chart-fill);
+}
+
+/* As wide as a five-figure number at least, so the bars of a column line up. */
+.data-table__chart-value {
+  min-inline-size: 6ch;
+  font-variant-numeric: tabular-nums;
+  text-align: end;
+}
+
+/* Bars grow from the inline start, and a series reads from it. */
+[dir="rtl"] .data-table__chart-svg {
+  transform: scaleX(-1);
+}
+
+/* A contrast theme drops fills: the bars keep a drawn edge and a solid fill. */
+@media (forced-colors: active) {
+  .data-table__chart-svg {
+    forced-color-adjust: none;
+  }
+
+  .data-table__chart-track {
+    fill: Canvas;
+    stroke: CanvasText;
+    stroke-width: 1px;
+    vector-effect: non-scaling-stroke;
+  }
+
+  .data-table__chart-fill {
+    fill: CanvasText;
+  }
+}
+
+/* ------------------------------------------------------ editable cells
+   DataTableColumn.edit: an InlineEdit in the cell. Its text button pulls
+   itself back by its own padding, so the value lines up with the column. */
+.data-table__table td.data-table__cell--edit {
+  padding-block: 0;
+}
+
+/* --------------------------------------------------------- pushed rows
+   DataTable({ live }), and any row a swap puts in place: data-table.js
+   marks the row while it glows. The glow is a colour that fades; with
+   reduced motion it is a still ground for the same moment; in a contrast
+   theme, where grounds are dropped, a highlighted rule under the row. */
+@keyframes data-table-glow {
+  from {
+    background-color: var(--data-table-glow-color);
+  }
+}
+
+.data-table__table .data-table__row--arrived > td {
+  animation: data-table-glow var(--data-table-glow-duration) var(--ease-out);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .data-table__table .data-table__row--arrived > td {
+    animation: none;
+    background-color: var(--data-table-glow-color);
+  }
+}
+
+@media (forced-colors: active) {
+  .data-table__table .data-table__row--arrived > td {
+    animation: none;
+    border-block-end-color: Highlight;
+  }
+}
+
+/* Phones (cards): a section is a column of its heading, its subtotal and
+   its cards — the heading on top, the subtotal under it, both full width
+   above the cards they sum up. */
+@media screen and (max-width: 767px) {
+  .data-table--cards .data-table__table .data-table__section {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-3);
+  }
+
+  /* The editor takes the card's width, not the shrink-wrap an element
+     value gets (it grows into a field when it opens). */
+  .data-table--cards .data-table__table td.data-table__cell--edit {
+    justify-items: stretch;
+  }
+
+  .data-table--cards .data-table__section + .data-table__section {
+    margin-top: var(--space-5);
+  }
+
+  .data-table--cards .data-table__table .data-table__section > tr {
+    margin-top: 0;
+  }
+
+  .data-table--cards .data-table__section > .data-table__group {
+    order: -2;
+  }
+
+  .data-table--cards .data-table__section > .data-table__subtotal {
+    order: -1;
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    gap: var(--space-1) var(--space-4);
+    padding-inline: var(--space-1);
+  }
+
+  .data-table--cards .data-table__table .data-table__subtotal > :is(td, th) {
+    position: static;
+    display: inline-flex;
+    align-items: baseline;
+    gap: var(--space-2);
+    height: auto;
+    padding: 0;
+    border: 0;
+    background: transparent;
+  }
+
+  .data-table--cards .data-table__table .data-table__subtotal > td:empty {
+    display: none;
+  }
+
+  /* A sticky heading sticks to the page now (the box no longer scrolls),
+     under its sticky header, for as long as its own section is on screen. */
+  .data-table--cards.data-table--sticky-groups .data-table__section > .data-table__group {
+    position: sticky;
+    inset-block-start: var(--scroll-padding-top);
+    z-index: var(--data-table-layer-cell);
+    background: var(--color-surface);
+  }
+
+  .data-table--cards.data-table--sticky-groups .data-table__table .data-table__group > th {
+    position: static;
   }
 }

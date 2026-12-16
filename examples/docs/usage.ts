@@ -24,7 +24,7 @@ import { Accordion, Collapsible } from "../../components/collapsible/collapsible
 import { Combobox, ComboboxCreated, ComboboxList, TagInput } from "../../components/combobox/combobox.ts";
 import { ConsentBanner } from "../../components/consent/consent.ts";
 import { Command, CommandList } from "../../components/command/command.ts";
-import { DataTable, RowActions } from "../../components/data-table/data-table.ts";
+import { DataTable, DataTableCellEditor, DataTableRows, RowActions } from "../../components/data-table/data-table.ts";
 import { DatePicker } from "../../components/datepicker/datepicker.ts";
 import { DateTimePicker, dateTimePresets } from "../../components/datetimepicker/datetimepicker.ts";
 import { Dropdown } from "../../components/dropdown/dropdown.ts";
@@ -936,6 +936,66 @@ const ownUsage: Record<string, UsageExample[]> = {
           rowKey: (r) => r.id,
           empty: Empty({ variant: "inline", title: "No invoices yet", icon: "invoice" }),
         }),
+    },
+    {
+      title: "Sections that fold, with subtotals and headings that stick",
+      note:
+        'With `groups`, each `rowGroup` becomes a `<tbody>` of its own: `collapsible` puts a real button in its heading (the folded state survives a sort swap), `count` words the rows, `subtotal` closes each group (a function of its rows, or values per group), `sticky` keeps the heading under the column header while its rows scroll. On a phone (`responsive: "cards"`) heading and subtotal sit above the group\'s cards.',
+      render: () => {
+        type Link = { id: string; name: string; team: string; clicks: number; week: number[] };
+        const links: Link[] = [
+          { id: "spring", name: "Spring launch", team: "Marketing", clicks: 4812, week: [3, 5, 4, 8, 9, 7, 10] },
+          { id: "n42", name: "Newsletter #42", team: "Marketing", clicks: 1930, week: [9, 7, 6, 4, 3, 3, 2] },
+          { id: "docs", name: "Docs home", team: "Product", clicks: 6105, week: [6, 6, 7, 7, 8, 8, 9] },
+        ];
+        return DataTable<Link>({
+          id: "links",
+          responsive: "cards",
+          maxHeight: "md",
+          columns: [
+            { key: "name", label: "Link" },
+            { key: "week", label: "Last 7 days", chart: { type: "bars" } },
+            { key: "clicks", label: "Clicks", numeric: true, chart: { type: "bar" } },
+          ],
+          rows: links,
+          rowKey: (r) => r.id,
+          rowGroup: (r) => r.team,
+          groups: {
+            collapsible: true,
+            sticky: true,
+            count: true,
+            subtotal: (rows) => ({ clicks: rows.reduce((n, r) => n + r.clicks, 0) }),
+          },
+        });
+      },
+    },
+    {
+      title: "Cells edited in place, rows the server pushes",
+      note:
+        "`edit` makes a column's cells InlineEdits: each is a small form of its own posting to `action(row)` and swapping the reply in (Enter or F2 edits, Escape cancels); the route answers with `DataTableCellEditor` — saved, or open with the error. `live` listens on a rAPId channel and fetches `action` for each push: the route answers with `DataTableRows`, a known key replaces its row, a new one lands on top, and both glow for a moment.",
+      render: () => {
+        type Link = { id: string; name: string; clicks: number };
+        const props = {
+          id: "live-links",
+          columns: [
+            { key: "name", label: "Name", edit: { action: (r: Link) => `/links/${r.id}/name`, required: true } },
+            { key: "clicks", label: "Clicks", numeric: true },
+          ],
+          rows: [{ id: "spring", name: "Spring launch", clicks: 4812 }],
+          rowKey: (r: Link) => r.id,
+          csrfToken: "tok",
+          live: { channel: "links", action: "/links/row?key={key}", max: 50 },
+        };
+        // The page, and what its two routes answer with.
+        return html`
+          ${DataTable<Link>(props)}${DataTableCellEditor<Link>(props, "name", props.rows[0], {
+            error: "A link needs a name.",
+            value: "",
+          })}<table>
+            <tbody>${DataTableRows<Link>(props, [{ id: "n1", name: "New link", clicks: 40 }])}</tbody>
+          </table>
+        `;
+      },
     },
   ],
   "components/datepicker": [

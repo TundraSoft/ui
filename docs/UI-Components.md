@@ -1113,6 +1113,54 @@ a select submit it. A GET form's fields replace the action's query string, which
 and it loses its own frame and padding, meeting the card's edges; a `Pagination` in the card's footer reads as the
 table's own.
 
+**Sections, subtotals, sticky headings.** `rowGroup` alone draws a heading row before each run of rows with one label.
+Add `groups` and every group becomes a `<tbody class="data-table__section">` of its own:
+
+```ts
+DataTable<Link>({
+  id: "links",
+  maxHeight: "md",
+  responsive: "cards",
+  columns,
+  rows, // sorted by team
+  rowKey: (r) => r.id,
+  rowGroup: (r) => r.team,
+  groups: {
+    collapsible: true, // a <button aria-expanded> in each heading
+    collapsed: (team) => team === "Partners", // rendered folded
+    sticky: true, // the heading stays under the column header while its rows scroll
+    count: true, // "3 rows"
+    subtotal: (rows) => ({ clicks: rows.reduce((n, r) => n + r.clicks, 0) }), // or values per group key
+  },
+});
+```
+
+A folded group keeps its heading and its subtotal; what is folded survives a sort or page swap (remembered per table id)
+and `data-table:group` fires on each fold. Without the script every group shows. On a phone with `responsive: "cards"`,
+the heading and the subtotal sit above the group's cards, and a sticky heading sticks under the page's sticky header. A
+client-side filter skips the heading and subtotal rows (`data-filter-skip`).
+
+**Tiny charts.** `chart: { type: "bar" }` on a numeric column draws the value as a bar against the column's largest (or
+`max`), with the number beside it; `chart: { type: "bars" }` draws a short series (`week: [3, 5, 4, 8]`) as tiny columns
+and writes the series out for screen readers (`labels.chartSeries`). Both are SVG sized by their own attributes — no
+inline style — retuned through `--data-table-chart-*` / `--data-table-bars-*`, mirrored in a right-to-left page and
+drawn in system colours in a Windows contrast theme.
+
+**Cells edited in place.** `edit: { action: (row) => url }` makes a column's cells `InlineEdit`s: each is a small form
+of its own (the row checkboxes join the bulk form by `form=`, so nothing nests) that posts `name` (the column's key by
+default) and swaps the reply in place. Enter or a click on the value edits, so does F2 anywhere in the cell, Escape
+cancels. The route answers with `DataTableCellEditor(props, columnKey, row)` — the saved value — or with
+`{ error, value }` to come back open with the message; `editable(row)` leaves some cells read-only, `editLabels` words
+the editor.
+
+**Rows the server pushes.** `live: { channel, action }` asks rAPId's live bridge for the channel (never a socket of its
+own). Each `rapid:push` on it fills `action`'s `{field}`s from the push and fetches the row the server renders —
+`DataTableRows(props, [row])`, the same cells the table draws; the script never builds markup. A row already showing
+with the pushed key (`key`, default `"key"`) is replaced in place, a new one lands at the start (`insert: "append"` for
+the end), `max` drops the oldest. Every row that arrives — by a push, or by any swap that replaces a row — glows for
+`--data-table-glow-duration` (a still highlight under reduced motion, a highlighted rule in a contrast theme), and the
+change is announced politely in the words of `labels.liveAddedOne|liveAddedOther|liveUpdated`.
+
 ### [Explorer](./reference/components-explorer.md)
 
 ```ts

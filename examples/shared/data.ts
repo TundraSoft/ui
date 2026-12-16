@@ -95,6 +95,10 @@ export type DemoRoutes = {
    * `save` where the form posts (the card again, or the form with errors).
    */
   cardEdit: (mode: "view" | "edit" | "save") => string;
+  /** Where an editable cell of the links grid posts (`DataTableColumn.edit`); the server answers with the cell's editor. */
+  gridCell: (id: string) => string;
+  /** The links grid's `live.action`: one row, for the `{key}` a push carries. */
+  gridRow: string;
 };
 
 /**
@@ -133,6 +137,8 @@ export const staticRoutes: DemoRoutes = {
   feedItem: "?feed-item={n}",
   slow: "?slow",
   cardEdit: (mode) => `?card-${mode}`,
+  gridCell: (id) => `?cell=${id}`,
+  gridRow: "?grid-row={key}",
 };
 
 /**
