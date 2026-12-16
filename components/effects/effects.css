@@ -1,0 +1,319 @@
+/* The opt-in motion effects (effects.ts / effects.js). Every piece the
+   script adds is a span of its own (aria-hidden, pointer-events: none), so
+   no effect takes a host's ::before / ::after, which cards and buttons
+   already use. Reduced motion: the script adds nothing and moves nothing.
+   Forced colours: the decorations are hidden — they are only colour. */
+
+/* A static host is made the containing block of what the script adds. */
+.effect-positioned {
+  position: relative;
+}
+
+/* ---------------------------------------------------------------- ripple */
+/* While a ripple plays the host clips it; the class goes with the last one,
+   so a host never keeps an overflow it did not ask for. */
+.has-ripple {
+  --ripple-opacity: 0.16;
+
+  overflow: hidden;
+  isolation: isolate;
+}
+
+/* A solid button (primary has no variant class) needs a stronger wash. */
+.has-ripple.btn:not(.btn--outline, .btn--subtle, .btn--ghost) {
+  --ripple-opacity: 0.42;
+}
+
+.effect-ripple {
+  position: absolute;
+  inset-inline-start: var(--ripple-x);
+  top: var(--ripple-y);
+  z-index: -1;
+  width: var(--ripple-size);
+  height: var(--ripple-size);
+  margin-block-start: calc(var(--ripple-size) / -2);
+  margin-inline-start: calc(var(--ripple-size) / -2);
+  border-radius: var(--radius-full);
+  background: currentColor;
+  opacity: 0;
+  pointer-events: none;
+  animation: effect-ripple calc(var(--duration-slow) * 2.3) var(--ease-out);
+}
+
+@keyframes effect-ripple {
+  0% {
+    transform: scale(0);
+    opacity: var(--ripple-opacity);
+  }
+
+  45% {
+    opacity: var(--ripple-opacity);
+  }
+
+  100% {
+    transform: scale(1);
+    opacity: 0;
+  }
+}
+
+/* -------------------------------------------------------------- magnetic */
+/* `translate`, so the element's own transform (a button's press scale)
+   still applies. Near: it follows quickly; let go: it springs back. */
+[data-magnetic] {
+  translate: var(--magnetic-x, 0px) var(--magnetic-y, 0px);
+  transition: translate calc(var(--duration-slow) * 1.4) var(--ease-spring);
+}
+
+[data-magnetic].is-attracted {
+  transition-duration: var(--duration-fast);
+  transition-timing-function: var(--ease-out);
+}
+
+/* ------------------------------------------------------------------ tilt */
+[data-tilt] {
+  transform: perspective(var(--tilt-perspective, 800px)) rotateX(var(--tilt-x, 0deg)) rotateY(var(--tilt-y, 0deg));
+}
+
+.effect-shine {
+  position: absolute;
+  inset: 0;
+  z-index: 2;
+  border-radius: inherit;
+  opacity: 0;
+  pointer-events: none;
+  background: radial-gradient(
+    circle at var(--tilt-sx, 50%) var(--tilt-sy, 50%),
+    var(--effect-shine-color),
+    transparent 60%
+  );
+  transition: opacity var(--duration-slow) var(--ease-out);
+}
+
+[data-tilt].is-tilting > .effect-shine {
+  opacity: 1;
+}
+
+/* ------------------------------------------------------------- spotlight */
+/* Each item gets a glow layer: an accent edge (a radial ground masked to
+   the item's border) and a faint wash over its surface, both centred on
+   the pointer. Without mask-composite (before 2023) only the wash shows. */
+.effect-spotlight {
+  position: absolute;
+  inset: 0;
+  z-index: 0;
+  border-radius: inherit;
+  pointer-events: none;
+  opacity: 0;
+  background: radial-gradient(
+    var(--spotlight-size) circle at var(--spotlight-x, -999px) var(--spotlight-y, -999px),
+    var(--color-accent),
+    transparent 70%
+  );
+  transition: opacity var(--duration-base) var(--ease-out);
+}
+
+[data-spotlight].is-lit .effect-spotlight {
+  opacity: 0.1;
+}
+
+@supports (mask-composite: exclude) {
+  /* The layer splits in two: a full-strength edge (::before, masked to the
+     border) and the faint wash (::after). */
+  .effect-spotlight {
+    background: none;
+  }
+
+  [data-spotlight].is-lit .effect-spotlight {
+    opacity: 1;
+  }
+
+  .effect-spotlight::before,
+  .effect-spotlight::after {
+    content: "";
+    position: absolute;
+    inset: 0;
+    border-radius: inherit;
+    background: radial-gradient(
+      var(--spotlight-size) circle at var(--spotlight-x, -999px) var(--spotlight-y, -999px),
+      var(--color-accent),
+      transparent 70%
+    );
+  }
+
+  .effect-spotlight::before {
+    inset: calc(var(--border-width) * -1);
+    padding: var(--border-width-thick);
+    mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0);
+    mask-composite: exclude;
+  }
+
+  .effect-spotlight::after {
+    opacity: 0.1;
+  }
+}
+
+[data-spotlight] {
+  --spotlight-size: 180px;
+}
+
+/* ----------------------------------------------------------------- burst */
+/* Confetti in a fixed layer of its own at the element's place, so a burst
+   still plays when the swap that earned it replaced the element. */
+.effect-burst {
+  position: fixed;
+  z-index: var(--z-toast);
+  width: 0;
+  height: 0;
+  pointer-events: none;
+}
+
+.effect-burst__bit {
+  position: absolute;
+  top: calc(var(--burst-bit-height) / -2);
+  left: calc(var(--burst-bit-width) / -2);
+  width: var(--burst-bit-width);
+  height: var(--burst-bit-height);
+  border-radius: var(--radius-sm);
+  background: var(--burst-color);
+  animation: effect-burst calc(var(--duration-slow) * 2.8) var(--ease-out) forwards;
+}
+
+.effect-burst {
+  --burst-bit-width: 7px;
+  --burst-bit-height: 10px;
+}
+
+@keyframes effect-burst {
+  70% {
+    opacity: 1;
+  }
+
+  to {
+    opacity: 0;
+    transform: translate(var(--burst-x), var(--burst-y)) rotate(var(--burst-turn));
+  }
+}
+
+/* ------------------------------------------------------------ focus glide */
+/* One ring for the region: the controls' own rings are hidden while it is
+   ready (outline colour only — layout does not change). */
+.effect-glide {
+  position: absolute;
+  top: 0;
+  left: 0;
+  z-index: var(--z-popover);
+  width: var(--glide-w, 0px);
+  height: var(--glide-h, 0px);
+  border: var(--ring-width) solid var(--ring-color);
+  border-radius: var(--glide-r, var(--radius-md));
+  opacity: 0;
+  pointer-events: none;
+  translate: var(--glide-x, 0px) var(--glide-y, 0px);
+  transition: translate var(--duration-slow) var(--ease-spring), width var(--duration-slow) var(--ease-spring),
+    height var(--duration-slow) var(--ease-spring), border-radius var(--duration-slow) var(--ease-spring),
+    opacity var(--duration-fast) var(--ease-out), border-color var(--duration-fast) var(--ease-out);
+}
+
+.effect-glide.is-on {
+  opacity: 1;
+}
+
+.effect-glide.is-jump {
+  transition: opacity var(--duration-fast) var(--ease-out);
+}
+
+.effect-glide.is-danger {
+  border-color: var(--color-danger);
+}
+
+[data-focus-glide]:not(body) {
+  position: relative;
+}
+
+.is-gliding :focus-visible,
+.is-gliding :has(:focus-visible) {
+  outline-color: transparent !important;
+}
+
+/* ----------------------------------------------------------------- morph */
+/* A morphing pair (view-transition-class: morph, effects.js): the group
+   moves and resizes on the motion tokens, and the two snapshots fill the
+   group, cropped rather than stretched, so a picture whose shape changes
+   never spills outside it. Browsers without transition classes keep the
+   default cross-fade of each pair. */
+::view-transition-group(*.morph) {
+  animation-duration: calc(var(--duration-slow) * 1.2);
+  animation-timing-function: var(--ease-in-out);
+}
+
+::view-transition-image-pair(*.morph) {
+  overflow: clip;
+}
+
+::view-transition-old(*.morph),
+::view-transition-new(*.morph) {
+  block-size: 100%;
+  object-fit: cover;
+}
+
+/* ---------------------------------------------------- forced colours */
+@media (forced-colors: active) {
+  .effect-ripple,
+  .effect-shine,
+  .effect-spotlight,
+  .effect-burst,
+  .effect-glide {
+    display: none;
+  }
+
+  [data-tilt] {
+    transform: none;
+  }
+}
+
+/* Paper: nothing of this prints. */
+@media print {
+  .effect-ripple,
+  .effect-shine,
+  .effect-spotlight,
+  .effect-burst,
+  .effect-glide {
+    display: none;
+  }
+
+  [data-tilt],
+  [data-magnetic] {
+    transform: none;
+    translate: none;
+  }
+}
+
+/* ------------------------------------------------------- swipe to dismiss */
+/* shared/js/swipe.js: a toast or any [data-swipe-dismiss] follows a
+   sideways drag (--swipe-x), fades as it nears the threshold, and flies
+   off or springs back on release. */
+.toast[data-dismissible],
+[data-swipe-dismiss] {
+  touch-action: pan-y;
+}
+
+.is-swiping,
+.is-swipe-settling {
+  translate: var(--swipe-x, 0px) 0;
+  opacity: calc(1 - var(--swipe-progress, 0) * 0.5);
+  user-select: none;
+  -webkit-user-select: none;
+}
+
+.is-swiping {
+  cursor: grabbing;
+  transition: none;
+}
+
+.is-swipe-armed {
+  opacity: 0.45;
+}
+
+.is-swipe-settling {
+  transition: translate var(--duration-base) var(--ease-out), opacity var(--duration-base) var(--ease-out);
+}

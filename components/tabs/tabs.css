@@ -97,6 +97,41 @@
   padding-top: var(--space-4);
 }
 
+/* Direction-aware (tabs.js): a newly picked panel slides in from the side
+   of the tab that was picked; down the strip in a vertical list. */
+.tabs__panel.is-entering {
+  animation: tabs-panel-in var(--duration-slow) var(--ease-out);
+}
+
+@keyframes tabs-panel-in {
+  from {
+    opacity: 0;
+    translate: calc(var(--tabs-dir, 1) * var(--space-5)) 0;
+  }
+}
+
+[dir="rtl"] .tabs__panel.is-entering {
+  animation-name: tabs-panel-in-rtl;
+}
+
+@keyframes tabs-panel-in-rtl {
+  from {
+    opacity: 0;
+    translate: calc(var(--tabs-dir, 1) * var(--space-5) * -1) 0;
+  }
+}
+
+.tabs--vertical > .tabs__panel.is-entering {
+  animation-name: tabs-panel-in-down;
+}
+
+@keyframes tabs-panel-in-down {
+  from {
+    opacity: 0;
+    translate: 0 calc(var(--tabs-dir, 1) * var(--space-4));
+  }
+}
+
 /* TabLinks: the same strip, each tab a link to its own page. */
 a.tabs__tab {
   display: inline-flex;

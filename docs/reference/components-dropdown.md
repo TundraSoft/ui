@@ -181,7 +181,7 @@ Dropdown({
 
 Classes defined by `components/dropdown/dropdown.css` — structural, token-driven; override from an unlayered stylesheet (see [Theming](../UI-Theming.md)):
 
-`.dropdown`, `.dropdown__body`, `.dropdown__empty`, `.dropdown__panel`, `.dropdown__panel--end`, `.dropdown__panel--fixed`, `.dropdown__search`, `.dropdown__search-input`, `.dropdown__trigger`, `.js`
+`.dropdown`, `.dropdown__body`, `.dropdown__empty`, `.dropdown__panel`, `.dropdown__panel--above`, `.dropdown__panel--end`, `.dropdown__panel--fixed`, `.dropdown__search`, `.dropdown__search-input`, `.dropdown__trigger`, `.js`
 
 ## Behaviour
 

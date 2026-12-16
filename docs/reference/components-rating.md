@@ -29,6 +29,28 @@ needs the script.
 - `"md"`
 - `"lg"`
 
+### `RatingEffect`
+
+How a pick fills the stars. `pop`: each newly filled star pops in, one
+after another. `sweep`: the fill wipes across the row. `spark`: the
+picked star pops and throws a ring of sparks. `liquid`: each star fills
+with liquid poured from the top that sloshes and settles under a slow
+wave — and a read-only liquid rating shows fractions (4.3 is a third
+of a fifth star). None of them run on the server-rendered state, only
+on a pick (rating.js), and none under reduced motion.
+
+- `"pop"`
+- `"sweep"`
+- `"spark"`
+- `"liquid"`
+
+### `RatingShape`
+
+What each step of a `Rating` is drawn as.
+
+- `"star"`
+- `"heart"`
+
 ### `RatingLabels`
 
 The text `Rating` prints of its own.
@@ -53,6 +75,8 @@ The text `Rating` prints of its own.
 | `ariaLabel` | `string` |  | The group's accessible name ("Your rating", "Average rating"). @default `labels.name` ("Rating") |
 | `label` | `string` |  | Older name of `ariaLabel`: still honoured, and `ariaLabel` wins when both are set. **Deprecated.** Use `ariaLabel`. |
 | `labels` | `Partial | string[]` |  | Built-in text; see `RatingLabels`. An array is the older way to give `labels.stars` (one accessible name per star) and still works. |
+| `effect` | `RatingEffect` |  | How a pick fills the stars; see `RatingEffect`. Without it a pick simply fills. |
+| `shape` | `RatingShape` |  | Default: "star" — a heart also takes the danger colour.. |
 | `clearable` | `boolean` |  | Clicking the picked star again clears the rating (rating.js). |
 | `disabled` | `boolean` |  |  |
 | `attrs` | `Attrs` |  |  |
@@ -74,7 +98,7 @@ Rating({ id: "score", name: "score", label: "Your rating", value: 4, clearable: 
 ```
 
 ```html
-<fieldset class="rating rating--md" id="score" role="radiogroup" aria-label="Your rating" data-rating="" data-rating-clearable="">
+<fieldset class="rating rating--md" id="score" role="radiogroup" aria-label="Your rating" data-rating="" data-rating-clearable="" data-rating-value="4">
   <legend class="sr-only">Your rating</legend>
   <input type="radio" class="rating__input sr-only" id="score-5" name="score" value="5">
   <label class="rating__label" for="score-5" title="5 of 5 stars">
@@ -145,16 +169,65 @@ Rating({ id: "avg", label: "Average rating", value: 4.5, readOnly: true, size: "
 </span>
 ```
 
+### Hearts that fill with liquid
+
+`effect` picks how a pick fills (`pop`, `sweep`, `spark`, `liquid`); read-only liquid shows fractions.
+
+```ts
+Rating({ id: "love", name: "love", ariaLabel: "How much did you love it?", effect: "liquid", shape: "heart" })
+```
+
+```html
+<fieldset class="rating rating--md rating--heart rating--liquid" id="love" role="radiogroup" aria-label="How much did you love it?" data-rating="" data-rating-value="0">
+  <legend class="sr-only">How much did you love it?</legend>
+  <input type="radio" class="rating__input sr-only" id="love-5" name="love" value="5">
+  <label class="rating__label" for="love-5" title="5 of 5 stars">
+    <span class="sr-only">5 of 5 stars</span>
+    <span class="rating__star rating__star--liquid" aria-hidden="true">
+      <svg height="28" width="96" …>…</svg>
+    </span>
+  </label>
+  <input type="radio" class="rating__input sr-only" id="love-4" name="love" value="4">
+  <label class="rating__label" for="love-4" title="4 of 5 stars">
+    <span class="sr-only">4 of 5 stars</span>
+    <span class="rating__star rating__star--liquid" aria-hidden="true">
+      <svg height="28" width="96" …>…</svg>
+    </span>
+  </label>
+  <input type="radio" class="rating__input sr-only" id="love-3" name="love" value="3">
+  <label class="rating__label" for="love-3" title="3 of 5 stars">
+    <span class="sr-only">3 of 5 stars</span>
+    <span class="rating__star rating__star--liquid" aria-hidden="true">
+      <svg height="28" width="96" …>…</svg>
+    </span>
+  </label>
+  <input type="radio" class="rating__input sr-only" id="love-2" name="love" value="2">
+  <label class="rating__label" for="love-2" title="2 of 5 stars">
+    <span class="sr-only">2 of 5 stars</span>
+    <span class="rating__star rating__star--liquid" aria-hidden="true">
+      <svg height="28" width="96" …>…</svg>
+    </span>
+  </label>
+  <input type="radio" class="rating__input sr-only" id="love-1" name="love" value="1">
+  <label class="rating__label" for="love-1" title="1 of 5 stars">
+    <span class="sr-only">1 of 5 stars</span>
+    <span class="rating__star rating__star--liquid" aria-hidden="true">
+      <svg height="28" width="96" …>…</svg>
+    </span>
+  </label>
+</fieldset>
+```
+
 ## CSS hooks
 
 Classes defined by `components/rating/rating.css` — structural, token-driven; override from an unlayered stylesheet (see [Theming](../UI-Theming.md)):
 
-`.rating`, `.rating--disabled`, `.rating--lg`, `.rating--readonly`, `.rating--sm`, `.rating__half`, `.rating__input`, `.rating__label`, `.rating__star`, `.rating__star--full`, `.rating__star--half`
+`.liquid`, `.liquid__bubble`, `.liquid__level`, `.liquid__slosh`, `.liquid__stream`, `.liquid__wave--back`, `.liquid__wave--front`, `.rating`, `.rating--disabled`, `.rating--heart`, `.rating--lg`, `.rating--liquid`, `.rating--md`, `.rating--pop`, `.rating--readonly`, `.rating--sm`, `.rating--spark`, `.rating--sweep`, `.rating__half`, `.rating__input`, `.rating__label`, `.rating__star`, `.rating__star--full`, `.rating__star--half`, `.rating__star--liquid`, `.rating__star--part`, `.rating__sweep`
 
 ## Behaviour
 
 `components/rating/rating.js` ships in `ui.js` (delegated on `document`, re-initialised after a rAPId swap).
 
-Attributes it reads or writes: `data-rating`, `data-rating-clearable`.
+Attributes it reads or writes: `data-rating`, `data-rating-clearable`, `data-rating-live`.
 
 Events: `rating:change`.

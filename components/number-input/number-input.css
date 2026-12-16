@@ -138,3 +138,24 @@
   font-size: var(--font-size-sm);
   white-space: nowrap;
 }
+
+/* Scrub: the label and unit are drag handles (number-input.js marks them). */
+[data-number-scrub-handle] {
+  cursor: ew-resize;
+  user-select: none;
+  -webkit-user-select: none;
+}
+
+[data-number-scrub-handle]:hover,
+.number-input--scrubbing .number-input__unit {
+  color: var(--color-accent);
+}
+
+.number-input--scrubbing .number-input__field {
+  border-color: var(--color-accent);
+}
+
+html.ui-scrubbing,
+html.ui-scrubbing * {
+  cursor: ew-resize !important;
+}

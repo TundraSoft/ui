@@ -1299,6 +1299,8 @@ if (await pathExists("demo/pages.json")) {
     const text = await readTextFile(file);
     const nested = nestedForms(text);
     check(nested === 0, `${path}: ${nested} form(s) rendered inside another form`);
+    // An object interpolated into markup (an Attrs where Html belongs) prints itself.
+    check(!text.includes("[object"), `${path}: "[object …]" in the markup — an object was interpolated as text`);
   }
 } else {
   console.log("demo/ is not built: the page scan was skipped (run `deno task build:demos`).");
@@ -1345,7 +1347,10 @@ if (await pathExists("dist/ui.js") && await pathExists("dist/ui.css")) {
   const { CHIP_LABELS, Chip } = await import("../../components/badge/badge.ts");
   const { BANNER_LABELS, Banner } = await import("../../components/banner/banner.ts");
   const { BREADCRUMB_LABELS, Breadcrumb } = await import("../../components/breadcrumb/breadcrumb.ts");
-  const { COPY_BUTTON_LABELS, CopyButton } = await import("../../components/button/button.ts");
+  const { BUTTON_LABELS, Button: HoldButton, COPY_BUTTON_LABELS, CopyButton } = await import(
+    "../../components/button/button.ts"
+  );
+  const { LIKE_BUTTON_LABELS, LikeButton } = await import("../../components/like-button/like-button.ts");
   const { CALENDAR_LABELS, Calendar } = await import("../../components/calendar/calendar.ts");
   const { CARD_LABELS, Card } = await import("../../components/card/card.ts");
   const { CARD_FIELDS_LABELS, CardFields } = await import("../../components/card-fields/card-fields.ts");
@@ -1469,6 +1474,17 @@ if (await pathExists("dist/ui.js") && await pathExists("dist/ui.css")) {
       collapse: true,
       labels: marked(BREADCRUMB_LABELS),
     })),
+  );
+  await translated(
+    "Button",
+    BUTTON_LABELS,
+    out(HoldButton({ label: "1", hold: true, labels: marked(BUTTON_LABELS) })),
+    { own: false },
+  );
+  await translated(
+    "LikeButton",
+    LIKE_BUTTON_LABELS,
+    out(LikeButton({ id: "l", count: 1, labels: marked(LIKE_BUTTON_LABELS) })),
   );
   {
     const l = marked(COPY_BUTTON_LABELS);
@@ -1953,8 +1969,8 @@ if (await pathExists("dist/ui.js") && await pathExists("dist/ui.css")) {
       const l = marked(INPUT_LABELS);
       const all = out(
         html`${Input({ type: "search", name: "q", labels: l })}${
-          Input({ name: "n", maxLength: 9, counter: true, labels: l })
-        }${
+          Input({ type: "search", name: "q2", expand: true, labels: l })
+        }${Input({ name: "n", maxLength: 9, counter: true, labels: l })}${
           Input({
             type: "email",
             name: "e",
@@ -2823,6 +2839,10 @@ if (await pathExists("dist/ui.js") && await pathExists("dist/ui.css")) {
   );
   const time = await import("../../components/timepicker/timepicker.ts");
   const { Toast, TOAST_LABELS } = await import("../../components/toast/toast.ts");
+  const { NOTIFICATION_BELL_LABELS, NotificationBell } = await import(
+    "../../components/notification-bell/notification-bell.ts"
+  );
+  const { STATUS_ISLAND_LABELS, StatusIsland } = await import("../../components/status-island/status-island.ts");
   const { ToggleGroup } = await import("../../components/toggle/toggle.ts");
   const { Tour, TOUR_LABELS } = await import("../../components/tour/tour.ts");
   const { Transfer, TRANSFER_LABELS } = await import("../../components/transfer/transfer.ts");
@@ -2958,6 +2978,18 @@ if (await pathExists("dist/ui.js") && await pathExists("dist/ui.css")) {
     { readers: ["components/timepicker/timepicker.js"] },
   );
   labelled("Toast", TOAST_LABELS, (labels) => Toast({ body: "1", labels }));
+  labelled(
+    "NotificationBell",
+    NOTIFICATION_BELL_LABELS,
+    (labels) => html`${NotificationBell({ count: 2, labels })}${NotificationBell({ labels })}`,
+    { readers: ["components/notification-bell/notification-bell.js"] },
+  );
+  labelled(
+    "StatusIsland",
+    STATUS_ISLAND_LABELS,
+    (labels) => StatusIsland({ state: "busy", text: "1", detail: html`2`, labels }),
+    { readers: ["components/status-island/status-island.js"] },
+  );
   labelled("Tour", TOUR_LABELS, (labels) => Tour({ id: "tr", steps: [{ title: "1", body: "2" }], labels }));
   labelled(
     "Transfer",

@@ -37,6 +37,7 @@ Every exported function, type and constant, one page per module. Guides: [Gettin
 - [dropdown](reference/components-dropdown.md) — `Dropdown`
 - [dropzone](reference/components-dropzone.md) — `Dropzone`
 - [editor](reference/components-editor.md) — `Editor`
+- [effects](reference/components-effects.md) — `effectAttrs`
 - [empty](reference/components-empty.md) — `Empty`
 - [explorer](reference/components-explorer.md) — `ExplorerIcon`, `Explorer`
 - [fab](reference/components-fab.md) — `Fab`
@@ -51,6 +52,8 @@ Every exported function, type and constant, one page per module. Guides: [Gettin
 - [input](reference/components-input.md) — `attr`, `messageAttrs`, `Counter`, `Input`, `FloatingInput`, `InputIcon`, `InputGroup`
 - [kbd](reference/components-kbd.md) — `Kbd`
 - [lightbox](reference/components-lightbox.md) — `Lightbox`, `LightboxLink`
+- [like-button](reference/components-like-button.md) — `LikeButton`
+- [liquid-gauge](reference/components-liquid-gauge.md) — `LiquidGauge`
 - [list-group](reference/components-list-group.md) — `ListGroup`
 - [live-feed](reference/components-live-feed.md) — `LiveFeedItem`, `LiveFeed`
 - [live-status](reference/components-live-status.md) — `LiveStatus`
@@ -62,6 +65,7 @@ Every exported function, type and constant, one page per module. Guides: [Gettin
 - [modal](reference/components-modal.md) — `Modal`, `ConfirmModal`
 - [monthpicker](reference/components-monthpicker.md) — `formatMonth`, `MonthPicker`, `YearPicker`
 - [navbar](reference/components-navbar.md) — `Navbar`
+- [notification-bell](reference/components-notification-bell.md) — `NotificationBell`
 - [number-input](reference/components-number-input.md) — `NumberInput`
 - [otp](reference/components-otp.md) — `Otp`
 - [page-header](reference/components-page-header.md) — `PageHeader`
@@ -75,6 +79,7 @@ Every exported function, type and constant, one page per module. Guides: [Gettin
 - [ratio](reference/components-ratio.md) — `Ratio`
 - [repeater](reference/components-repeater.md) — `RepeaterNumber`, `Repeater`
 - [reveal](reference/components-reveal.md) — `Reveal`, `RevealGroup`, `Parallax`, `LazySection`, `ScrollProgress`, `CountUp`, `ScrollSteps`
+- [rolling-number](reference/components-rolling-number.md) — `RollingNumber`
 - [scroll-area](reference/components-scroll-area.md) — `ScrollArea`
 - [scrollspy](reference/components-scrollspy.md) — `ScrollSpy`
 - [section](reference/components-section.md) — `Section`
@@ -89,6 +94,8 @@ Every exported function, type and constant, one page per module. Guides: [Gettin
 - [sortable](reference/components-sortable.md) — `sortableAttrs`, `sortableItemAttrs`, `SortableHandle`, `SortableList`, `sortableOrder`
 - [split-pane](reference/components-split-pane.md) — `SplitPane`
 - [stat](reference/components-stat.md) — `Stat`
+- [status-island](reference/components-status-island.md) — `StatusIsland`
+- [streaming-text](reference/components-streaming-text.md) — `StreamingText`
 - [switch](reference/components-switch.md) — `Switch`
 - [tabs](reference/components-tabs.md) — `Tabs`, `TabLinks`
 - [testimonial](reference/components-testimonial.md) — `Testimonial`, `TestimonialGrid`

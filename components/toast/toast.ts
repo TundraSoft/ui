@@ -35,6 +35,12 @@ export type ToastProps = {
   dismissible?: boolean;
   /** Auto-remove after this many ms (see toast.js). */
   autoDismissMs?: number;
+  /**
+   * With `autoDismissMs`: a bar along the bottom edge runs down the time
+   * left — an Undo you can see expiring. It stops while the pointer or
+   * focus is in the region, as the clock does.
+   */
+  countdown?: boolean;
   /** Built-in text; see `ToastLabels`. */
   labels?: Partial<ToastLabels>;
   attrs?: Attrs;
@@ -72,7 +78,8 @@ function defaultIcon(variant: ToastVariant): Html | undefined {
 export function Toast(props: ToastProps): Html {
   const l = resolveLabels(TOAST_LABELS, props.labels);
   const variant = props.variant ?? "neutral";
-  const className = cx("toast", VARIANT_CLASS[variant]);
+  const timed = Boolean(props.countdown && props.autoDismissMs);
+  const className = cx("toast", VARIANT_CLASS[variant], timed && "toast--countdown");
   const icon = props.icon === false ? undefined : props.icon ?? defaultIcon(variant);
 
   // No role="status" here: the ToastRegion is already aria-live, and a
@@ -82,6 +89,8 @@ export function Toast(props: ToastProps): Html {
     "data-dismissible": "",
     "data-toast-autodismiss": props.autoDismissMs ? String(props.autoDismissMs) : undefined,
   });
+
+  const countdown = timed && html`<span class="toast__countdown" aria-hidden="true"></span>`;
 
   return html`<div${classAttrs(className, attrs)}>${
     icon && html`<span class="toast__icon">${icon}</span>`
@@ -96,7 +105,7 @@ export function Toast(props: ToastProps): Html {
     html`<button type="button" class="toast__close" data-dismiss aria-label="${l.dismiss}">${
       Icon("x", { size: 15 })
     }</button>`
-  }</div>`;
+  }${countdown}</div>`;
 }
 
 /** Which viewport corner (or edge middle) the toast stack grows from. */
@@ -117,6 +126,12 @@ export type ToastRegionProps = {
   max?: number;
   /** @default "bottom-end" */
   position?: ToastPosition;
+  /**
+   * Stacked: toasts sit on top of one another, the newest in front and the
+   * older ones peeking out behind; hovering or focusing the stack fans it
+   * out into a list. Without the script they list as usual.
+   */
+  stack?: boolean;
 };
 
 /**
@@ -129,12 +144,17 @@ export function ToastRegion(props: ToastRegionProps = {}): Html {
   const position = props.position ?? "bottom-end";
   return html`
     <div ${renderAttrs({
-      class: cx("toast-region", position !== "bottom-end" && `toast-region--${position}`),
+      class: cx(
+        "toast-region",
+        position !== "bottom-end" && `toast-region--${position}`,
+        props.stack && "toast-region--stack",
+      ),
       id: props.id ?? "toast-region",
       role: "status",
       "aria-live": "polite",
       "data-toast-max": props.max ? String(props.max) : undefined,
       "data-toast-position": position,
+      "data-toast-stack": props.stack ? "" : undefined,
     })}>${props.toasts ?? []}</div>
   `;
 }

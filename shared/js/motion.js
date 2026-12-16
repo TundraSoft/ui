@@ -13,6 +13,9 @@
  * `done` still runs); `uiMotion.cancelExit(el)` takes an element out of
  * a pending exit (it was reopened mid-animation).
  *
+ * `uiMotion.beat(el, className)` replays a one-off beat (a pop, a shake);
+ * `uiMotion.shake(control)` shakes a refused field's visible frame.
+ *
  * Shared scripts load before every component script (scripts/build-js.ts
  * sorts shared/js first), so `uiMotion` is there for all of them.
  */
@@ -109,5 +112,34 @@
   const cancelExit = (el) => pending.get(el)?.cancel();
   const isExiting = (el) => pending.has(el);
 
-  globalThis.uiMotion = { exit, cancelExit, isExiting, reduced };
+  /**
+   * Play a one-off beat on an element (`ui-shake`, `ui-pop`…): adds the
+   * class, removes it when its animation ends, so the next call replays it.
+   * Nothing under reduced motion.
+   */
+  function beat(el, className) {
+    if (!el || reduced()) return;
+    el.classList.remove(className);
+    void el.offsetWidth; // restart an animation already playing
+    el.classList.add(className);
+    const end = (event) => {
+      if (event.target !== el) return;
+      el.classList.remove(className);
+      el.removeEventListener("animationend", end);
+      el.removeEventListener("animationcancel", end);
+    };
+    el.addEventListener("animationend", end);
+    el.addEventListener("animationcancel", end);
+  }
+
+  /** The visible frame of a control: its group, its field, else itself. */
+  const frameOf = (control) =>
+    control?.closest?.(
+      ".input-group, .input-icon, .input-float, .combobox__field, .number-input, .datepicker__trigger, .timepicker__field, .otp, .editor, .choice, .switch",
+    ) ?? control;
+
+  /** A field the form refused shakes once (form.js, and any app's own check). */
+  const shake = (control) => beat(frameOf(control), "is-shaking");
+
+  globalThis.uiMotion = { exit, cancelExit, isExiting, reduced, beat, shake };
 })();

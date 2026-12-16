@@ -96,10 +96,16 @@ ChoiceGroup({
 <div class="choice-group choice-group--inline">
   <label class="choice">
     <input type="checkbox" class="choice__input" name="notify" value="email" checked="">
+    <span class="choice__mark" aria-hidden="true">
+      <svg …>…</svg>
+    </span>
     <span class="choice__label">Email</span>
   </label>
   <label class="choice">
     <input type="checkbox" class="choice__input" name="notify" value="sms">
+    <span class="choice__mark" aria-hidden="true">
+      <svg …>…</svg>
+    </span>
     <span class="choice__label">SMS</span>
   </label>
 </div>
@@ -148,6 +154,9 @@ Checkbox({
 ```html
 <label class="choice choice--described">
   <input type="checkbox" class="choice__input choice__input--invalid" id="terms" name="terms" value="yes" required="" aria-labelledby="terms-label" aria-describedby="terms-error terms-hint" aria-invalid="true">
+  <span class="choice__mark" aria-hidden="true">
+    <svg …>…</svg>
+  </span>
   <span id="terms-label" class="choice__label">I accept the terms</span>
   <span id="terms-error" class="choice__error form-field__error" role="alert">Accept the terms to continue.</span>
   <span id="terms-hint" class="choice__hint form-field__help" hidden="">You can read them first.</span>
@@ -172,14 +181,23 @@ ChoiceGroup({
 <div class="choice-group">
   <label class="choice">
     <input type="checkbox" class="choice__input" id="notify-all" data-choice-parent="notify">
+    <span class="choice__mark" aria-hidden="true">
+      <svg …>…</svg>
+    </span>
     <span class="choice__label">All channels</span>
   </label>
   <label class="choice">
     <input type="checkbox" class="choice__input" name="notify" value="email" checked="">
+    <span class="choice__mark" aria-hidden="true">
+      <svg …>…</svg>
+    </span>
     <span class="choice__label">Email</span>
   </label>
   <label class="choice">
     <input type="checkbox" class="choice__input" name="notify" value="sms">
+    <span class="choice__mark" aria-hidden="true">
+      <svg …>…</svg>
+    </span>
     <span class="choice__label">SMS</span>
   </label>
 </div>
@@ -189,7 +207,7 @@ ChoiceGroup({
 
 Classes defined by `components/choice/choice.css` — structural, token-driven; override from an unlayered stylesheet (see [Theming](../UI-Theming.md)):
 
-`.choice`, `.choice--described`, `.choice-group`, `.choice-group--inline`, `.choice__error`, `.choice__hint`, `.choice__input`, `.choice__input--invalid`, `.choice__label`
+`.choice`, `.choice--described`, `.choice-group`, `.choice-group--inline`, `.choice__dash`, `.choice__error`, `.choice__hint`, `.choice__input`, `.choice__input--invalid`, `.choice__label`, `.choice__mark`, `.choice__tick`
 
 ## Behaviour
 

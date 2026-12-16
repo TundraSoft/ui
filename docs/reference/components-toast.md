@@ -60,6 +60,7 @@ The text `Toast` prints of its own.
 | `action` | `{ label: string; attrs?: Attrs }` |  | Inline action such as "Undo" — give it `data-action`/`data-target` to swap. |
 | `dismissible` | `boolean` |  |  |
 | `autoDismissMs` | `number` |  | Auto-remove after this many ms (see toast.js). |
+| `countdown` | `boolean` |  | With `autoDismissMs`: a bar along the bottom edge runs down the time left — an Undo you can see expiring. It stops while the pointer or focus is in the region, as the clock does. |
 | `labels` | `Partial` |  | Built-in text; see `ToastLabels`. |
 | `attrs` | `Attrs` |  |  |
 
@@ -82,6 +83,7 @@ Which viewport corner (or edge middle) the toast stack grows from.
 | `toasts` | `Html[]` |  | Toasts rendered with the page. |
 | `max` | `number` |  | Most toasts shown at once; the oldest leave first. @default 4 |
 | `position` | `ToastPosition` |  | Default: "bottom-end". |
+| `stack` | `boolean` |  | Stacked: toasts sit on top of one another, the newest in front and the older ones peeking out behind; hovering or focusing the stack fans it out into a list. Without the script they list as usual. |
 
 ## Constants
 
@@ -90,6 +92,36 @@ Which viewport corner (or edge middle) the toast stack grows from.
 ## Usage
 
 Each example as the rAPId call and the HTML it renders — the markup a plain page writes by hand. Icons are inline SVG in the real output; they are shortened to `<svg …>…</svg>` here.
+
+### A stacked region, and an undo toast that counts down
+
+```ts
+ToastRegion({
+  stack: true,
+  toasts: [
+    Toast({
+      variant: "ink",
+      body: "Project archived",
+      action: { label: "Undo" },
+      countdown: true,
+      autoDismissMs: 8000,
+    }),
+  ],
+})
+```
+
+```html
+<div class="toast-region toast-region--stack" id="toast-region" role="status" aria-live="polite" data-toast-position="bottom-end" data-toast-stack="">
+  <div class="toast toast--ink toast--countdown" data-dismissible="" data-toast-autodismiss="8000">
+    <div class="toast__body">Project archived</div>
+    <button type="button" class="toast__action">Undo</button>
+    <button type="button" class="toast__close" data-dismiss aria-label="Dismiss">
+      <svg width="15" height="15" width="2" …>…</svg>
+    </button>
+    <span class="toast__countdown" aria-hidden="true"></span>
+  </div>
+</div>
+```
 
 ### A success toast with an action
 
@@ -152,10 +184,10 @@ ToastRegion({ position: "top-center", max: 3 })
 
 Classes defined by `components/toast/toast.css` — structural, token-driven; override from an unlayered stylesheet (see [Theming](../UI-Theming.md)):
 
-`.is-closing`, `.toast`, `.toast--danger`, `.toast--info`, `.toast--ink`, `.toast--success`, `.toast--warning`, `.toast-region`, `.toast-region--bottom-center`, `.toast-region--bottom-start`, `.toast-region--top-center`, `.toast-region--top-end`, `.toast-region--top-start`, `.toast__action`, `.toast__body`, `.toast__close`, `.toast__icon`, `.toast__meta`
+`.is-closing`, `.is-expanded`, `.toast`, `.toast--countdown`, `.toast--danger`, `.toast--info`, `.toast--ink`, `.toast--success`, `.toast--warning`, `.toast-region`, `.toast-region--bottom-center`, `.toast-region--bottom-start`, `.toast-region--stack`, `.toast-region--top-center`, `.toast-region--top-end`, `.toast-region--top-start`, `.toast__action`, `.toast__body`, `.toast__close`, `.toast__countdown`, `.toast__icon`, `.toast__meta`
 
 ## Behaviour
 
 `components/toast/toast.js` ships in `ui.js` (delegated on `document`, re-initialised after a rAPId swap).
 
-Attributes it reads or writes: `data-swap`, `data-target`, `data-toast-autodismiss`, `data-toast-max`, `data-toast-open`, `data-toast-region`.
+Attributes it reads or writes: `data-swap`, `data-target`, `data-toast-autodismiss`, `data-toast-max`, `data-toast-open`, `data-toast-region`, `data-toast-stack`.

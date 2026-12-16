@@ -86,6 +86,13 @@ import { usage as revealUsage } from "./usage/reveal.ts";
 import { usage as listGroupUsage } from "./usage/list-group.ts";
 import { usage as toggleUsage } from "./usage/toggle.ts";
 import { usage as kbdUsage } from "./usage/kbd.ts";
+import { usage as effectsUsage } from "./usage/effects.ts";
+import { usage as rollingNumberUsage } from "./usage/rolling-number.ts";
+import { usage as notificationBellUsage } from "./usage/notification-bell.ts";
+import { usage as statusIslandUsage } from "./usage/status-island.ts";
+import { usage as streamingTextUsage } from "./usage/streaming-text.ts";
+import { usage as likeButtonUsage } from "./usage/like-button.ts";
+import { usage as liquidGaugeUsage } from "./usage/liquid-gauge.ts";
 import { usage as ratingUsage } from "./usage/rating.ts";
 import { usage as separatorUsage } from "./usage/separator.ts";
 import { usage as ratioUsage } from "./usage/ratio.ts";
@@ -150,6 +157,13 @@ const splitUsage: Record<string, UsageExample[]>[] = [
   listGroupUsage,
   toggleUsage,
   kbdUsage,
+  effectsUsage,
+  rollingNumberUsage,
+  notificationBellUsage,
+  statusIslandUsage,
+  streamingTextUsage,
+  likeButtonUsage,
+  liquidGaugeUsage,
   ratingUsage,
   separatorUsage,
   ratioUsage,
@@ -234,6 +248,14 @@ const ownUsage: Record<string, UsageExample[]> = {
     },
   ],
   "components/button": [
+    {
+      title: "A destructive action held to confirm",
+      render: () => Button({ label: "Delete project", variant: "danger", hold: true }),
+    },
+    {
+      title: "A submit that fills with its upload",
+      render: () => Button({ label: "Upload", type: "submit", progress: true }),
+    },
     {
       title: "Copy a short link",
       render: () => CopyButton({ value: "https://go.acme.com/spring", ariaLabel: "Copy short link" }),
@@ -2053,6 +2075,22 @@ const ownUsage: Record<string, UsageExample[]> = {
     },
   ],
   "components/toast": [
+    {
+      title: "A stacked region, and an undo toast that counts down",
+      render: () =>
+        ToastRegion({
+          stack: true,
+          toasts: [
+            Toast({
+              variant: "ink",
+              body: "Project archived",
+              action: { label: "Undo" },
+              countdown: true,
+              autoDismissMs: 8000,
+            }),
+          ],
+        }),
+    },
     {
       title: "A success toast with an action",
       note:

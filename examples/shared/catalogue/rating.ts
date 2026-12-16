@@ -1,9 +1,10 @@
 /** Catalogue cases for components/rating — see examples/shared/catalogue.ts. */
-import { Rating, type RatingSize } from "../../../components/rating/rating.ts";
+import { Rating, type RatingEffect, type RatingSize } from "../../../components/rating/rating.ts";
 import { caseOf, caseRow, type CatalogueEntryInput, type CatalogueState } from "../catalogue.ts";
 import type { DemoRoutes } from "../data.ts";
 
 const sizes: RatingSize[] = ["sm", "md", "lg"];
+const effects: RatingEffect[] = ["pop", "sweep", "spark", "liquid"];
 
 export function entry(_routes: DemoRoutes, _state: CatalogueState): CatalogueEntryInput {
   return {
@@ -29,11 +30,55 @@ export function entry(_routes: DemoRoutes, _state: CatalogueState): CatalogueEnt
           labels: ["Poor", "Fine", "Great"],
         }),
       ),
+      ...effects.map((effect) =>
+        caseOf(
+          `effect ${effect} · pick a star (#cat-rating-${effect})`,
+          caseRow(
+            Rating({
+              id: `cat-rating-${effect}`,
+              name: `rating-${effect}`,
+              ariaLabel: `Rating, ${effect}`,
+              value: 2,
+              effect,
+            }),
+            Rating({
+              id: `cat-rating-${effect}-heart`,
+              name: `rating-${effect}-heart`,
+              ariaLabel: `Hearts, ${effect}`,
+              value: 3,
+              effect,
+              shape: "heart",
+            }),
+          ),
+        )
+      ),
+      caseOf(
+        "shape heart · read-only 3.5; liquid read-only shows fractions (4.3, 2.6)",
+        caseRow(
+          Rating({ id: "cat-rating-ro-heart", ariaLabel: "Loved", value: 3.5, readOnly: true, shape: "heart" }),
+          Rating({
+            id: "cat-rating-ro-liquid",
+            ariaLabel: "Average rating",
+            value: 4.3,
+            readOnly: true,
+            effect: "liquid",
+            size: "lg",
+          }),
+          Rating({
+            id: "cat-rating-ro-liquid-heart",
+            ariaLabel: "Loved",
+            value: 2.6,
+            readOnly: true,
+            effect: "liquid",
+            shape: "heart",
+          }),
+        ),
+      ),
       caseOf("disabled", Rating({ id: "cat-rating-disabled", label: "Your rating", value: 2, disabled: true })),
       caseOf(
-        "read-only · 4.5, 2, 0 of 5",
+        "read-only · 4.5, 2, 0 of 5 (shape star)",
         caseRow(
-          Rating({ id: "cat-rating-ro-45", label: "Average rating", value: 4.5, readOnly: true }),
+          Rating({ id: "cat-rating-ro-45", label: "Average rating", value: 4.5, readOnly: true, shape: "star" }),
           Rating({ id: "cat-rating-ro-2", label: "Average rating", value: 2, readOnly: true, size: "sm" }),
           Rating({ id: "cat-rating-ro-0", label: "Average rating", value: 0, readOnly: true, size: "lg" }),
         ),

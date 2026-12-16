@@ -1,0 +1,136 @@
+/* LikeButton: a quiet button whose shape fills when pressed. The fill
+   follows aria-pressed in CSS (a liquid's level included), so the
+   server-rendered state is right without the script; the press effects
+   are gated on `data-like-live` (like-button.js sets it on a press) so
+   they never replay on load. */
+.like {
+  --like-color: var(--color-danger);
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+  min-height: var(--control-height-md);
+  padding-inline: var(--space-2);
+  border: 0;
+  border-radius: var(--radius-md);
+  background: transparent;
+  color: var(--color-text-muted);
+  font: inherit;
+  font-size: var(--font-size-sm);
+  cursor: pointer;
+  transition: color var(--transition-fast), background var(--transition-fast);
+}
+
+.like--star {
+  --like-color: var(--color-warning);
+}
+
+.like:hover:where(:not(:disabled)) {
+  background: var(--color-surface-sunken);
+  color: var(--color-text);
+}
+
+.like:focus-visible {
+  @mixin focus-ring var(--ring-offset);
+}
+
+.like:active:where(:not(:disabled)) .like__mark {
+  scale: 0.88;
+}
+
+.like__mark {
+  display: inline-grid;
+  place-items: center;
+  transition: scale var(--duration-fast) var(--ease-out);
+}
+
+.like__mark svg {
+  width: 22px;
+  height: 22px;
+  fill: transparent;
+  transition: fill var(--transition-fast);
+}
+
+.like[aria-pressed="true"] .like__mark {
+  color: var(--like-color);
+}
+
+.like:not(.like--liquid)[aria-pressed="true"] .like__mark svg {
+  fill: currentColor;
+}
+
+.like__count,
+.like__label {
+  color: var(--color-text);
+  font-weight: var(--font-weight-medium);
+}
+
+/* Pop and burst: the shape springs when it fills. */
+.like[data-like-live]:not(.like--liquid)[aria-pressed="true"] .like__mark {
+  animation: ui-pop var(--duration-slow) var(--ease-spring);
+}
+
+/* Liquid. */
+.like--liquid .liquid {
+  --liquid: var(--like-color);
+}
+
+.like--liquid .liquid__level {
+  transform: translateY(var(--liquid-empty));
+}
+
+.like--liquid[aria-pressed="true"] .liquid__level {
+  transform: translateY(var(--liquid-full));
+}
+
+.like--liquid[data-like-live] .liquid__level {
+  transition: transform 900ms cubic-bezier(0.55, 0, 0.35, 1);
+}
+
+.like--liquid[data-like-live][aria-pressed="true"] .liquid__level {
+  transition: transform 1300ms cubic-bezier(0.22, 1.45, 0.45, 1);
+}
+
+.like--liquid[aria-pressed="true"] .liquid__wave--back {
+  animation: liquid-wave-back 3.2s linear infinite;
+}
+
+.like--liquid[aria-pressed="true"] .liquid__wave--front {
+  animation: liquid-wave-front 2s linear infinite;
+}
+
+.like--liquid[data-like-live][aria-pressed="true"] .liquid__slosh {
+  animation: liquid-slosh 2s ease-out both;
+}
+
+.like--liquid[data-like-live][aria-pressed="true"] .liquid__stream {
+  animation: liquid-pour 1100ms var(--ease-in-out) both;
+}
+
+.like--liquid[data-like-live][aria-pressed="true"] .liquid__bubble {
+  animation: liquid-bubble 1300ms ease-out 350ms both;
+}
+
+/* A last little wobble once the liquid has settled. */
+.like--liquid[data-like-live][aria-pressed="true"] .like__mark {
+  animation: like-wobble calc(var(--duration-slow) * 2) var(--ease-spring) 520ms;
+}
+
+@keyframes like-wobble {
+  30% {
+    scale: 1.12 0.9;
+  }
+
+  60% {
+    scale: 0.95 1.06;
+  }
+}
+
+@media (forced-colors: active) {
+  .like[aria-pressed="true"] .like__mark {
+    color: Highlight;
+  }
+
+  .like[aria-pressed="true"] {
+    outline: var(--border-width) solid Highlight;
+  }
+}

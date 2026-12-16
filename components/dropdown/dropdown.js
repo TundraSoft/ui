@@ -40,6 +40,18 @@
     if (top + panel.offsetHeight > innerHeight - 8) top = Math.max(8, r.top - panel.offsetHeight - 4);
     panel.style.left = `${left}px`;
     panel.style.top = `${top}px`;
+    panel.classList.toggle("dropdown__panel--above", top < r.top);
+  }
+
+  // Origin-aware: the panel grows out of its trigger — the middle of the
+  // trigger along the panel's edge nearest it, whichever way the panel
+  // was shifted, aligned or flipped.
+  function originate(panel, trigger) {
+    const t = trigger.getBoundingClientRect();
+    const p = panel.getBoundingClientRect();
+    const x = Math.max(0, Math.min(p.width, t.left + t.width / 2 - p.left));
+    const y = panel.classList.contains("dropdown__panel--above") ? "100%" : "0";
+    panel.style.setProperty("--dropdown-origin", `${Math.round(x)}px ${y}`);
   }
 
   const searchOf = (panel) => panel.querySelector("[data-dropdown-search]");
@@ -128,7 +140,8 @@
   }
 
   function unplace(panel) {
-    panel.classList.remove("dropdown__panel--fixed");
+    panel.classList.remove("dropdown__panel--fixed", "dropdown__panel--above");
+    panel.style.removeProperty("--dropdown-origin");
     panel.style.removeProperty("left");
     panel.style.removeProperty("top");
     globalThis.uiFloat?.clear(panel);
@@ -163,7 +176,11 @@
         // a typed search) is cleared now rather than trusted.
         unplace(panel);
         place(panel, trigger);
-        if (!panel.classList.contains("dropdown__panel--fixed")) globalThis.uiFloat?.fit(panel);
+        if (!panel.classList.contains("dropdown__panel--fixed")) {
+          const fit = globalThis.uiFloat?.fit(panel, { anchor: trigger, flip: true });
+          panel.classList.toggle("dropdown__panel--above", fit?.below === false);
+        }
+        originate(panel, trigger);
         prepare(panel, event);
         // An outside click or Escape closes it (uiLayer).
         globalThis.uiLayer?.open(panel, {

@@ -2,8 +2,23 @@ import { type Html, html } from "@tundralibs/rapid/ui";
 import { type Attrs, classAttrs, mergeAttrs, renderAttrs } from "../../shared/attrs.ts";
 import { Icon } from "../../shared/icons.ts";
 import { resolveLabels } from "../../shared/labels.ts";
+import { Liquid } from "../../shared/liquid.ts";
 
 export type RatingSize = "sm" | "md" | "lg";
+
+/**
+ * How a pick fills the stars. `pop`: each newly filled star pops in, one
+ * after another. `sweep`: the fill wipes across the row. `spark`: the
+ * picked star pops and throws a ring of sparks. `liquid`: each star fills
+ * with liquid poured from the top that sloshes and settles under a slow
+ * wave — and a read-only liquid rating shows fractions (4.3 is a third
+ * of a fifth star). None of them run on the server-rendered state, only
+ * on a pick (rating.js), and none under reduced motion.
+ */
+export type RatingEffect = "pop" | "sweep" | "spark" | "liquid";
+
+/** What each step of a `Rating` is drawn as. */
+export type RatingShape = "star" | "heart";
 
 /** The text `Rating` prints of its own. */
 export type RatingLabels = {
@@ -51,6 +66,10 @@ export type RatingProps = {
    * give `labels.stars` (one accessible name per star) and still works.
    */
   labels?: Partial<RatingLabels> | string[];
+  /** How a pick fills the stars; see `RatingEffect`. Without it a pick simply fills. */
+  effect?: RatingEffect;
+  /** @default "star" — a heart also takes the danger colour. */
+  shape?: RatingShape;
   /** Clicking the picked star again clears the rating (rating.js). */
   clearable?: boolean;
   disabled?: boolean;
@@ -74,26 +93,44 @@ export function Rating(props: RatingProps): Html {
   const max = props.max ?? 5;
   const size = props.size ?? "md";
   const value = Math.max(0, Math.min(max, props.value ?? 0));
-  const star = (cls: string) =>
-    html`<span class="${cls}" aria-hidden="true">${
-      Icon("star", { size: size === "sm" ? 14 : size === "lg" ? 28 : 20 })
-    }</span>`;
+  const shape = props.shape ?? "star";
+  const effect = props.effect;
+  const px = size === "sm" ? 14 : size === "lg" ? 28 : 20;
+  const icon = () => Icon(shape, { size: px });
+  const star = (cls: string, liquidId?: string, fraction = 0) =>
+    effect === "liquid" && liquidId
+      ? html`<span class="${cls} rating__star--liquid" aria-hidden="true">${
+        Liquid({ id: liquidId, shape, fraction })
+      }</span>`
+      : effect === "sweep"
+      ? html`<span class="${cls}" aria-hidden="true">${icon()}<span class="rating__sweep">${icon()}</span></span>`
+      : html`<span class="${cls}" aria-hidden="true">${icon()}</span>`;
+  const rootClasses = [
+    `rating--${size}`,
+    shape === "heart" && "rating--heart",
+    effect && `rating--${effect}`,
+  ];
 
   if (props.readOnly) {
     const stars = Array.from({ length: max }, (_, i) => {
       const n = i + 1;
+      if (effect === "liquid") {
+        const fraction = Math.max(0, Math.min(1, value - i));
+        const kind = fraction >= 1
+          ? "rating__star rating__star--full"
+          : fraction > 0
+          ? "rating__star rating__star--part"
+          : "rating__star";
+        return star(kind, `${props.id}-r${n}`, fraction);
+      }
       const kind = value >= n
         ? "rating__star rating__star--full"
         : value >= n - 0.5
         ? "rating__star rating__star--half"
         : "rating__star";
       return kind.includes("--half")
-        ? html`<span class="${kind}" aria-hidden="true">${
-          Icon("star", { size: size === "sm" ? 14 : size === "lg" ? 28 : 20 })
-        }<span class="rating__half">${
-          Icon("star", { size: size === "sm" ? 14 : size === "lg" ? 28 : 20 })
-        }</span></span>`
-        : star(kind);
+        ? html`<span class="${kind}" aria-hidden="true">${icon()}<span class="rating__half">${icon()}</span></span>`
+        : html`<span class="${kind}" aria-hidden="true">${icon()}</span>`;
     });
     return html`<span${
       classAttrs(
@@ -103,7 +140,7 @@ export function Rating(props: RatingProps): Html {
           role: "img",
           "aria-label": fill(l.value, { label: l.name, value, max }),
         }),
-        `rating--${size}`,
+        ...rootClasses,
       )
     }>${stars}</span>`;
   }
@@ -120,7 +157,11 @@ export function Rating(props: RatingProps): Html {
         checked: value === n ? "" : undefined,
         disabled: props.disabled ? "" : undefined,
       })}><label class="rating__label"
-        for="${inputId}" title="${name}"><span class="sr-only">${name}</span>${star("rating__star")}</label>
+        for="${inputId}" title="${name}"><span class="sr-only">${name}</span>${star(
+          "rating__star",
+          inputId,
+          value >= n ? 1 : 0,
+        )}</label>
     `;
   });
 
@@ -133,9 +174,10 @@ export function Rating(props: RatingProps): Html {
         "aria-label": l.name,
         "data-rating": "",
         "data-rating-clearable": props.clearable ? "" : undefined,
+        "data-rating-value": String(value),
         disabled: props.disabled ? "" : undefined,
       }),
-      `rating--${size}`,
+      ...rootClasses,
       props.disabled && "rating--disabled",
     )
   }><legend class="sr-only">${l.name}</legend>${items}</fieldset>`;

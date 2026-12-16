@@ -17,6 +17,15 @@
  * 3. Stack cap: a region keeps at most `data-toast-max` (default 4)
  *    toasts; the oldest are dropped so a burst never buries the page.
  *
+ * 5. Stack (`data-toast-stack`, ToastRegion({ stack })): the toasts lie on
+ *    one another, newest in front, the next two peeking out behind; while
+ *    the pointer or focus is in the region it fans out (`is-expanded`)
+ *    into a list. Offsets go on each toast as --toast-y / --toast-scale /
+ *    --toast-z (CSSOM), re-laid whenever a toast comes or goes.
+ *
+ * 6. Countdown (Toast({ countdown })): the bar's run time is the toast's
+ *    own --toast-duration; the region's `is-held` pauses it with the clock.
+ *
  * 4. Top layer: where the Popover API exists the region is shown as a
  *    manual popover, so it paints above an open <dialog> (the top layer
  *    beats any z-index). It is re-raised whenever a toast lands, since a
@@ -34,14 +43,52 @@
 
   /** Leave with the exit animation (toast.css `.is-closing`), then go. */
   const leave = (el) => {
-    if (globalThis.uiMotion) globalThis.uiMotion.exit(el, () => el.remove());
-    else el.remove();
+    const region = el.closest(".toast-region");
+    const gone = () => {
+      el.remove();
+      layout(region);
+    };
+    if (globalThis.uiMotion) globalThis.uiMotion.exit(el, gone);
+    else gone();
+    layout(region); // the others close up while it leaves
   };
 
   const held = (region) => {
     const h = region && holds.get(region);
     return !!h && (h.hover || h.focus);
   };
+
+  /* --------------------------------------------------------------- stack */
+  const PEEK = 10;
+  const live = (region) =>
+    Array.from(region.querySelectorAll(":scope > .toast")).filter((t) => !globalThis.uiMotion?.isExiting(t));
+
+  function layout(region) {
+    if (!region?.hasAttribute?.("data-toast-stack")) return;
+    const top = /^top/.test(region.dataset.toastPosition ?? "");
+    const open = region.classList.contains("is-expanded");
+    const gap = parseFloat(getComputedStyle(region).rowGap) || 8;
+    const toasts = live(region).reverse(); // newest first
+    let offset = 0;
+    toasts.forEach((toast, i) => {
+      const y = open ? offset : i * PEEK;
+      toast.style.setProperty("--toast-y", `${(top ? 1 : -1) * Math.min(y, open ? y : 2 * PEEK)}px`);
+      toast.style.setProperty("--toast-scale", open ? "1" : String(Math.max(0.85, 1 - i * 0.05)));
+      toast.style.setProperty("--toast-z", String(toasts.length - i));
+      toast.classList.toggle("is-buried", !open && i > 2);
+      offset += toast.offsetHeight + gap;
+    });
+    const front = toasts[0]?.offsetHeight ?? 0;
+    const height = open ? offset - gap : front + Math.min(toasts.length - 1, 2) * PEEK;
+    region.style.setProperty("--toast-stack-height", `${Math.max(0, height)}px`);
+  }
+
+  function expand(region, on) {
+    if (!region.hasAttribute("data-toast-stack")) return;
+    if (region.classList.contains("is-expanded") === on) return;
+    region.classList.toggle("is-expanded", on);
+    layout(region);
+  }
 
   function run(el, ms) {
     timers.set(el, { id: setTimeout(() => leave(el), ms), due: performance.now() + ms, left: ms });
@@ -50,6 +97,7 @@
   function autoDismiss(el) {
     const ms = Number(el.dataset.toastAutodismiss);
     if (!ms || timers.has(el)) return;
+    el.style.setProperty("--toast-duration", `${ms}ms`);
     const region = el.closest(".toast-region");
     if (region) recheck(region);
     if (held(region)) timers.set(el, { id: 0, due: 0, left: ms });
@@ -65,6 +113,8 @@
     holds.set(region, h);
     const now = h.hover || h.focus;
     if (was === now) return;
+    region.classList.toggle("is-held", now);
+    expand(region, now);
     clocked(region).forEach((el) => {
       const t = timers.get(el);
       if (!t) return;
@@ -112,6 +162,7 @@
       !globalThis.uiMotion?.isExiting(t)
     );
     for (let i = 0; i < toasts.length - max; i++) leave(toasts[i]);
+    layout(region);
   }
 
   const popovers = typeof HTMLElement !== "undefined" && "togglePopover" in HTMLElement.prototype;
@@ -154,7 +205,10 @@
       for (const node of mutation.addedNodes) {
         if (node.nodeType === 1) scan(node);
       }
-      if (mutation.removedNodes.length && mutation.target.matches?.(".toast-region")) recheck(mutation.target);
+      if (mutation.removedNodes.length && mutation.target.matches?.(".toast-region")) {
+        recheck(mutation.target);
+        layout(mutation.target);
+      }
       // A dialog that just opened sits above the regions: put them back on top.
       if (mutation.type === "attributes" && mutation.target.matches?.("dialog[open]")) {
         document.querySelectorAll(".toast-region").forEach((region) => {

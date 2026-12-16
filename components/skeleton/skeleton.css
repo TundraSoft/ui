@@ -12,7 +12,9 @@
   display: block;
   overflow: hidden;
   border-radius: var(--radius-full);
-  background: var(--color-border-subtle);
+  /* The border colour, not the subtle one: on a card's surface and on the
+     page's canvas alike the placeholder must read as a shape. */
+  background: var(--color-border);
 }
 
 .skeleton::after {
@@ -251,4 +253,27 @@
   .skeleton-table__head .skeleton {
     background: GrayText;
   }
+}
+
+/* Handoff (skeleton.js): when a lazy region's fragment (a data-load swap,
+   a compose part) replaces its skeleton, the content sharpens into place
+   child by child instead of snapping in. */
+.is-arriving > * {
+  animation: ui-arrive var(--duration-slow) var(--ease-out) both;
+}
+
+.is-arriving > :nth-child(2) {
+  animation-delay: 40ms;
+}
+
+.is-arriving > :nth-child(3) {
+  animation-delay: 80ms;
+}
+
+.is-arriving > :nth-child(4) {
+  animation-delay: 120ms;
+}
+
+.is-arriving > :nth-child(n + 5) {
+  animation-delay: 160ms;
 }

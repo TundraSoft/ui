@@ -1,0 +1,38 @@
+/* StreamingText: new words arrive (blur to sharp, a short rise); the caret
+   blinks at the end while `is-streaming`. Text wraps as prose. */
+.streaming-text {
+  white-space: pre-wrap;
+  overflow-wrap: break-word;
+}
+
+.streaming-text__word {
+  animation: ui-arrive var(--duration-slow) var(--ease-out) both;
+}
+
+.streaming-text__caret {
+  display: none;
+  width: 0.5em;
+  height: 1em;
+  margin-inline-start: 2px;
+  vertical-align: text-bottom;
+  border-radius: 1px;
+  background: currentColor;
+  animation: streaming-caret 1s steps(1) infinite;
+}
+
+.streaming-text.is-streaming .streaming-text__caret {
+  display: inline-block;
+}
+
+@keyframes streaming-caret {
+  50% {
+    opacity: 0;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .streaming-text__caret {
+    animation: none;
+    opacity: 0.6;
+  }
+}

@@ -7,6 +7,8 @@
  * thousands separators while it is not focused: the native number field
  * cannot hold a formatted string, so it is switched to text for display
  * and back to number on focus — what submits is always the raw value.
+ * With `data-number-scrub` a horizontal drag on the field's label or unit
+ * changes the value (one step per N pixels, Shift for ten).
  */
 (() => {
   const fieldOf = (root) => root.querySelector(".number-input__field");
@@ -135,7 +137,86 @@
     event.target.querySelectorAll?.("[data-number-group] .number-input__field").forEach(unformat);
   }, true);
 
+  /* ------------------------------------------------------------- scrub */
+  // With data-number-scrub, a horizontal drag on the field's label or unit
+  // changes the value: one step per N pixels, Shift for ten. A press that
+  // does not move is still a click (the label focuses its field).
+  const scrubbable = (root) => root.hasAttribute("data-number-scrub");
+  function handles(root) {
+    const field = fieldOf(root);
+    return [...(field?.labels ?? []), root.querySelector(".number-input__unit")].filter(Boolean);
+  }
+  let scrub = null;
+  document.addEventListener("pointerdown", (event) => {
+    if (event.button !== 0 || event.pointerType === "touch") return;
+    const handle = event.target.closest?.("[data-number-scrub-handle]");
+    if (!handle) return;
+    const root = document.getElementById(handle.dataset.numberScrubHandle)?.closest("[data-number-input]");
+    const field = root && fieldOf(root);
+    if (!field || field.disabled || field.readOnly) return;
+    unformat(field);
+    scrub = {
+      root,
+      field,
+      handle,
+      x: event.clientX,
+      start: Number(field.value) || 0,
+      moved: false,
+      id: event.pointerId,
+    };
+    try {
+      handle.setPointerCapture(event.pointerId);
+    } catch { /* a synthetic pointer */ }
+  });
+  document.addEventListener("pointermove", (event) => {
+    if (!scrub || event.pointerId !== scrub.id) return;
+    const dx = event.clientX - scrub.x;
+    if (!scrub.moved && Math.abs(dx) < 3) return;
+    if (!scrub.moved) {
+      scrub.moved = true;
+      scrub.root.classList.add("number-input--scrubbing");
+      document.documentElement.classList.add("ui-scrubbing");
+    }
+    const { field, root } = scrub;
+    const per = Number(root.dataset.numberScrub) || 4;
+    const s = Number(field.step) || 1;
+    const min = field.min === "" ? -Infinity : Number(field.min);
+    const max = field.max === "" ? Infinity : Number(field.max);
+    const steps = Math.trunc(dx / per) * (event.shiftKey ? 10 : 1);
+    const decimals = (String(s).split(".")[1] ?? "").length;
+    const next = Math.min(max, Math.max(min, scrub.start + steps * s));
+    const text = next.toFixed(decimals);
+    if (text === field.value) return;
+    field.value = text;
+    field.dispatchEvent(new Event("input", { bubbles: true }));
+    bounds(root);
+  });
+  const endScrub = (event) => {
+    if (!scrub || event.pointerId !== scrub.id) return;
+    const { root, field, moved, start } = scrub;
+    root.classList.remove("number-input--scrubbing");
+    document.documentElement.classList.remove("ui-scrubbing");
+    if (moved && Number(field.value) !== start) field.dispatchEvent(new Event("change", { bubbles: true }));
+    scrub.done = moved;
+    const done = scrub;
+    scrub = null;
+    // The click that follows a drag must not move focus into the field.
+    if (moved) {
+      const swallow = (e) => {
+        if (e.target.closest?.("[data-number-scrub-handle]") === done.handle) e.preventDefault();
+      };
+      document.addEventListener("click", swallow, { capture: true, once: true });
+      setTimeout(() => document.removeEventListener("click", swallow, true), 0);
+    }
+  };
+  document.addEventListener("pointerup", endScrub);
+  document.addEventListener("pointercancel", endScrub);
+
   globalThis.uiInit("[data-number-input]", (root) => {
+    if (scrubbable(root)) {
+      const field = fieldOf(root);
+      for (const h of handles(root)) if (field?.id) h.dataset.numberScrubHandle = field.id;
+    }
     bounds(root);
     const field = fieldOf(root);
     if (field && grouped(root) && document.activeElement !== field) format(field);

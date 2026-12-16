@@ -191,6 +191,12 @@
   document.addEventListener("invalid", (event) => {
     const control = event.target;
     const proxy = proxyOf(control);
+    // A plain form (the browser reports): its first refused field shakes.
+    if (!proxy && !formOf(control)) {
+      const first = Array.from(control.form?.elements ?? []).find((el) => el.willValidate && !el.validity.valid);
+      if (first === control) globalThis.uiMotion?.shake(control);
+      return;
+    }
     if (!proxy || formOf(control)) return;
     event.preventDefault();
     control.dataset.touched = "";
@@ -202,6 +208,7 @@
     if (first === control) {
       proxy.scrollIntoView({ block: "center" });
       proxy.focus();
+      globalThis.uiMotion?.shake(proxy);
     }
   }, true);
 
@@ -406,6 +413,8 @@
     const focusable = proxyOf(first) ?? first;
     focusable.scrollIntoView({ block: "center" });
     focusable.focus();
+    // The refused field shakes once, so the "no" is felt where the eye is.
+    globalThis.uiMotion?.shake(focusable);
   }, true);
   // A guarded form that submits natively (no data-validate) is not unsaved either.
   document.addEventListener("submit", (event) => {

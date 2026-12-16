@@ -1,0 +1,74 @@
+/* RollingNumber: the plain text is what assistive technology reads; once
+   enhanced it is visually hidden and the aria-hidden columns show. Each
+   column is a strip of 0–9 moved by --digit (rolling-number.js), one
+   line high, clipped. Tabular figures keep the columns one width. */
+.rolling-number {
+  position: relative;
+  display: inline-flex;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.rolling-number__text {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+.rolling-number__digits {
+  display: inline-flex;
+}
+
+.rolling-number__column {
+  display: inline-block;
+  height: 1lh;
+  overflow: hidden;
+  /* A glyph's descenders and accents stay inside the clip. */
+  line-height: inherit;
+}
+
+.rolling-number__strip {
+  display: flex;
+  flex-direction: column;
+  translate: 0 calc(var(--digit, 0) * -1lh);
+  transition: translate calc(var(--duration-slow) * 1.8) var(--ease-spring);
+}
+
+.rolling-number__strip > span {
+  height: 1lh;
+  text-align: center;
+}
+
+/* A column arriving (the number grew a digit) drops in. */
+.rolling-number__column.is-new {
+  animation: ui-fade-in var(--duration-slow) var(--ease-out);
+}
+
+/* `lh` is from 2023: before it, a fixed line box keeps the arithmetic. */
+@supports not (height: 1lh) {
+  .rolling-number__column,
+  .rolling-number__strip > span {
+    height: 1.25em;
+    line-height: 1.25em;
+  }
+
+  .rolling-number__strip {
+    translate: 0 calc(var(--digit, 0) * -1.25em);
+  }
+}
+
+@media print {
+  .rolling-number__digits {
+    display: none;
+  }
+
+  .rolling-number__text {
+    position: static;
+    width: auto;
+    height: auto;
+    clip-path: none;
+  }
+}

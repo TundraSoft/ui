@@ -1,0 +1,71 @@
+/** Catalogue cases for components/effects — see examples/shared/catalogue.ts. */
+import { html } from "@tundralibs/rapid/ui";
+import { Button } from "../../../components/button/button.ts";
+import { Card } from "../../../components/card/card.ts";
+import { renderAttrs } from "../../../shared/attrs.ts";
+import { effectAttrs } from "../../../components/effects/effects.ts";
+import { Input } from "../../../components/input/input.ts";
+import { caseOf, caseRow, type CatalogueEntryInput, type CatalogueState } from "../catalogue.ts";
+import type { DemoRoutes } from "../data.ts";
+
+export function entry(_routes: DemoRoutes, _state: CatalogueState): CatalogueEntryInput {
+  return {
+    name: "effects",
+    cases: [
+      caseOf(
+        "ripple — a press spreads from the pointer (#cat-fx-ripple)",
+        caseRow(
+          Button({ label: "Primary", attrs: { id: "cat-fx-ripple", ...effectAttrs({ ripple: true }) } }),
+          Button({ label: "Outline", variant: "outline", attrs: effectAttrs({ ripple: true }) }),
+          Button({ label: "Danger", variant: "danger", attrs: effectAttrs({ ripple: true }) }),
+        ),
+      ),
+      caseOf(
+        "magnetic — leans towards a nearby pointer (#cat-fx-magnetic)",
+        Button({
+          label: "Get started",
+          variant: "accent",
+          attrs: { id: "cat-fx-magnetic", ...effectAttrs({ magnetic: true }) },
+        }),
+      ),
+      caseOf(
+        "burst — confetti on every click (#cat-fx-burst)",
+        Button({
+          label: "Celebrate",
+          variant: "outline",
+          attrs: { id: "cat-fx-burst", ...effectAttrs({ burst: "click" }) },
+        }),
+      ),
+      caseOf(
+        "tilt — a card that leans with the pointer and catches the light (#cat-fx-tilt)",
+        html`<div class="cat-room">${
+          Card({
+            attrs: { id: "cat-fx-tilt", ...effectAttrs({ tilt: true }) },
+            title: "Pro",
+            body: "$24 / month",
+          })
+        }</div>`,
+      ),
+      caseOf(
+        "spotlight — a glow follows the pointer across a group of cards (#cat-fx-spotlight)",
+        html`<div class="grid grid--3" id="cat-fx-spotlight" ${renderAttrs(effectAttrs({ spotlight: true }))}>${
+          ["Fast", "Private", "Open"].map((title) => Card({ title, body: "Hover across the row." }))
+        }</div>`,
+      ),
+      caseOf(
+        "focus glide — one focus ring that glides between fields, red on an invalid one (#cat-fx-glide)",
+        html`<form class="stack stack--sm" id="cat-fx-glide" ${renderAttrs(effectAttrs({ focusGlide: true }))}>${
+          Input({ id: "cat-fx-glide-1", name: "first", placeholder: "First" })
+        }${Input({ id: "cat-fx-glide-2", name: "second", placeholder: "Second", invalid: true })}</form>`,
+      ),
+      caseOf(
+        "morph — a shared name lets a swap grow one element into the next (#cat-fx-morph)",
+        Card({
+          attrs: { id: "cat-fx-morph", ...effectAttrs({ morph: "plan-pro" }) },
+          title: "Pro",
+          body: "Open it to grow into its page.",
+        }),
+      ),
+    ],
+  };
+}

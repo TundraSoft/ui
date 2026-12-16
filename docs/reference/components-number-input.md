@@ -63,6 +63,7 @@ number, and without JS the field is plain).
 | `size` | `NumberInputSize` |  | Default: "md". |
 | `unit` | `string` |  | A suffix addon after the field: `"kg"`, `"%"`, `"seats"`. |
 | `format` | `NumberInputFormat` |  | Default: "plain". |
+| `scrub` | `boolean | number` |  | Drag left or right on the field's label (a `FormField` label, or any `<label for>` naming it) or on the unit to change the value, like a design tool: one step per `scrub` pixels (`true` = 4), Shift for ten steps. Typing, the steppers and the arrow keys still work; without the script the label is a plain label. |
 | `labels` | `Partial` |  | Built-in text — the accessible names of the two steppers; see `NumberInputLabels`. |
 | `attrs` | `Attrs` |  | Extra attributes on the root; a `class` merges. |
 
@@ -124,10 +125,10 @@ NumberInput({ id: "budget", name: "budget", value: 125000, step: 500, min: 0, un
 
 Classes defined by `components/number-input/number-input.css` — structural, token-driven; override from an unlayered stylesheet (see [Theming](../UI-Theming.md)):
 
-`.input-group`, `.number-input`, `.number-input--disabled`, `.number-input--invalid`, `.number-input--lg`, `.number-input--sm`, `.number-input__field`, `.number-input__step`, `.number-input__unit`
+`.input-group`, `.number-input`, `.number-input--disabled`, `.number-input--invalid`, `.number-input--lg`, `.number-input--scrubbing`, `.number-input--sm`, `.number-input__field`, `.number-input__step`, `.number-input__unit`
 
 ## Behaviour
 
 `components/number-input/number-input.js` ships in `ui.js` (delegated on `document`, re-initialised after a rAPId swap).
 
-Attributes it reads or writes: `data-number-group`, `data-number-input`, `data-number-step`.
+Attributes it reads or writes: `data-number-group`, `data-number-input`, `data-number-scrub`, `data-number-scrub-handle`, `data-number-step`.

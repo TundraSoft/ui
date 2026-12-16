@@ -6,6 +6,9 @@
 .popover {
   position: relative;
   display: inline-block;
+  /* Never stretched by a flex column or a grid cell: the panel centres on
+     the root, which must be the trigger's width. */
+  width: fit-content;
 }
 
 .popover__panel {

@@ -153,6 +153,58 @@
   }
 }
 
+/* Feedback beats. They animate the individual `scale` / `translate`
+   properties so a component's own `transform` (a thumb's travel, a panel's
+   offset) keeps working underneath. */
+
+/* A small yes: a box filling, a badge taking a new count, a done state. */
+@keyframes ui-pop {
+  40% {
+    scale: 1.15;
+  }
+}
+
+/* A small no: a field the form refused shakes once. */
+@keyframes ui-shake {
+  15% {
+    translate: calc(var(--space-2) * -1) 0;
+  }
+
+  30% {
+    translate: var(--space-2) 0;
+  }
+
+  45% {
+    translate: calc(var(--space-1) * -1) 0;
+  }
+
+  60% {
+    translate: var(--space-1) 0;
+  }
+
+  75% {
+    translate: calc(var(--space-1) * -0.5) 0;
+  }
+}
+
+.is-shaking {
+  animation: ui-shake calc(var(--duration-slow) * 1.4) var(--ease-out);
+}
+
+.is-popping {
+  animation: ui-pop var(--duration-slow) var(--ease-spring);
+}
+
+/* Something sharpening into place: content that replaced a skeleton, a
+   streamed word. */
+@keyframes ui-arrive {
+  from {
+    opacity: 0;
+    filter: blur(var(--space-1));
+    translate: 0 var(--space-1);
+  }
+}
+
 /* A panel on its way out must not catch the click that follows — the
    next tap lands on whatever is underneath, as if it were already gone. */
 .is-closing,
@@ -175,4 +227,220 @@ html.theme-changing :is(body, .layout__header, .layout__sidebar, .layout__conten
     border-color var(--duration-base) var(--ease-in-out),
     color var(--duration-base) var(--ease-in-out),
     box-shadow var(--duration-base) var(--ease-in-out) !important;
+}
+
+/* ----------------------------------------------------------------- liquid
+   The liquid fill (shared/liquid.ts) Rating, LikeButton and LiquidGauge
+   draw. The level group sits at the translate its `transform` attribute
+   gives until CSS (a filled state) or liquid.js (`--liquid-y`) moves it;
+   a rise overshoots and settles, a fall drains. `is-pouring` (set by the
+   script, or matched by a component's own filled-state selector) plays
+   the pour: a stream drops in, the surface sloshes, bubbles rise.
+   The two level numbers per shape are geometry of that shape's outline
+   (shared/liquid.ts `liquidY`), not design values. */
+.liquid {
+  --liquid: var(--color-accent);
+  overflow: visible;
+}
+
+.liquid--star {
+  --liquid-wave: 12px;
+  --liquid-empty: 21.7px;
+  --liquid-full: 1.7px;
+}
+
+.liquid--heart {
+  --liquid-wave: 12px;
+  --liquid-empty: 21.9px;
+  --liquid-full: 3.35px;
+}
+
+.liquid--circle {
+  --liquid-wave: 24px;
+}
+
+.liquid--jug,
+.liquid--drop {
+  --liquid-wave: 20px;
+}
+
+.liquid__outline {
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.6;
+  stroke-linejoin: round;
+  vector-effect: non-scaling-stroke;
+  transition: stroke var(--transition-base);
+}
+
+.liquid__wave path,
+.liquid__stream {
+  fill: var(--liquid);
+}
+
+.liquid__wave--back {
+  opacity: 0.45;
+}
+
+/* Waves roll only where a component says the liquid is showing. */
+.liquid.is-rolling .liquid__wave--back,
+.liquid.is-pouring .liquid__wave--back {
+  animation: liquid-wave-back 3.2s linear infinite;
+}
+
+.liquid.is-rolling .liquid__wave--front,
+.liquid.is-pouring .liquid__wave--front {
+  animation: liquid-wave-front 2s linear infinite;
+}
+
+/* A script-driven level (liquid.js): rises overshoot, falls drain. */
+.liquid[data-liquid-live] .liquid__level {
+  transform: translateY(var(--liquid-y));
+  transition: transform 1300ms cubic-bezier(0.22, 1.45, 0.45, 1) var(--liquid-delay, 0ms);
+}
+
+.liquid[data-liquid-live].is-draining .liquid__level {
+  transition: transform 900ms cubic-bezier(0.55, 0, 0.35, 1) var(--liquid-delay, 0ms);
+}
+
+.liquid__slosh {
+  transform-box: fill-box;
+  transform-origin: 50% 5%;
+  transform: scaleY(0.7);
+}
+
+.liquid.is-pouring .liquid__slosh {
+  animation: liquid-slosh 2s ease-out var(--liquid-delay, 0ms) both;
+}
+
+.liquid.is-draining .liquid__slosh {
+  animation: liquid-slosh-soft 1.4s ease-out var(--liquid-delay, 0ms) both;
+}
+
+.liquid__stream {
+  transform-box: fill-box;
+  transform-origin: 50% 0;
+  transform: scaleY(0);
+}
+
+.liquid.is-pouring .liquid__stream {
+  animation: liquid-pour 1100ms var(--ease-in-out) var(--liquid-delay, 0ms) both;
+}
+
+.liquid__bubble {
+  fill: var(--effect-shine-color);
+  opacity: 0;
+}
+
+.liquid.is-pouring .liquid__bubble {
+  animation: liquid-bubble 1300ms ease-out calc(var(--liquid-delay, 0ms) + 350ms) both;
+}
+
+.liquid.is-pouring .liquid__bubble:nth-of-type(2) {
+  animation-delay: calc(var(--liquid-delay, 0ms) + 600ms);
+}
+
+.liquid.is-pouring .liquid__bubble:nth-of-type(3) {
+  animation-delay: calc(var(--liquid-delay, 0ms) + 850ms);
+}
+
+@keyframes liquid-wave-front {
+  to {
+    translate: calc(var(--liquid-wave) * -1) 0;
+  }
+}
+
+@keyframes liquid-wave-back {
+  from {
+    translate: calc(var(--liquid-wave) * -1) 0;
+  }
+
+  to {
+    translate: 0 0;
+  }
+}
+
+@keyframes liquid-slosh {
+  0% {
+    transform: rotate(0) scaleY(0.7);
+  }
+
+  18% {
+    transform: rotate(-8deg) scaleY(2.4);
+  }
+
+  38% {
+    transform: rotate(6deg) scaleY(1.8);
+  }
+
+  58% {
+    transform: rotate(-3.5deg) scaleY(1.25);
+  }
+
+  78% {
+    transform: rotate(1.5deg) scaleY(0.9);
+  }
+
+  100% {
+    transform: rotate(0) scaleY(0.7);
+  }
+}
+
+@keyframes liquid-slosh-soft {
+  30% {
+    transform: rotate(4deg) scaleY(1.4);
+  }
+
+  65% {
+    transform: rotate(-2deg) scaleY(1);
+  }
+
+  100% {
+    transform: rotate(0) scaleY(0.7);
+  }
+}
+
+@keyframes liquid-pour {
+  0% {
+    transform: scaleY(0);
+  }
+
+  22% {
+    transform: scaleY(1);
+  }
+
+  62% {
+    transform: translateY(0) scaleY(1);
+  }
+
+  100% {
+    transform: translateY(100%) scaleY(1);
+  }
+}
+
+@keyframes liquid-bubble {
+  0% {
+    opacity: 0;
+    transform: translateY(0);
+  }
+
+  20% {
+    opacity: 0.7;
+  }
+
+  100% {
+    opacity: 0;
+    transform: translateY(-14%);
+  }
+}
+
+@media (forced-colors: active) {
+  .liquid__wave path,
+  .liquid__stream {
+    fill: Highlight;
+  }
+
+  .liquid__bubble {
+    display: none;
+  }
 }

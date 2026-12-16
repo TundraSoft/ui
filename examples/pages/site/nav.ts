@@ -302,6 +302,37 @@ export const COMPONENTS: Record<string, ComponentInfo> = {
   toggle: { label: "Toggle", icon: "check", blurb: "Pressed/unpressed buttons, alone or in an exclusive group." },
   fab: { label: "Floating action button", icon: "plus", blurb: "The page's main action, pinned to a corner." },
   kbd: { label: "Keyboard key", icon: "terminal", blurb: "Keycaps and chords for shortcuts in menus and docs." },
+  effects: {
+    label: "Effects",
+    icon: "star",
+    blurb: "Ripple, magnetic pull, tilt, spotlight, confetti, a gliding focus ring and morphs, as data attributes.",
+  },
+  "like-button": {
+    label: "Like button",
+    icon: "heart",
+    blurb: "A toggle that fills — with liquid, a pop or confetti.",
+  },
+  "rolling-number": {
+    label: "Rolling number",
+    icon: "refresh",
+    blurb: "Digits that roll to a new value instead of snapping.",
+  },
+  "notification-bell": {
+    label: "Notification bell",
+    icon: "bell",
+    blurb: "An unread count that rings and rolls when it grows.",
+  },
+  "status-island": {
+    label: "Status island",
+    icon: "clock",
+    blurb: "A floating pill that morphs between busy, done and failed.",
+  },
+  "streaming-text": {
+    label: "Streaming text",
+    icon: "send",
+    blurb: "A reply that arrives a few words at a time, fed by live pushes.",
+  },
+  "liquid-gauge": { label: "Liquid gauge", icon: "trendUp", blurb: "A meter drawn as a vessel of rolling liquid." },
   dropdown: { label: "Dropdown", icon: "chevronDown", blurb: "A button that opens a searchable menu or a panel." },
   "context-menu": {
     label: "Context menu",
@@ -408,7 +439,20 @@ export const COMPONENT_TREE: readonly {
     sections: [
       { label: "Tables", items: ["data-table", "explorer", "pagination"] },
       { label: "Editing", items: ["sortable", "inline-edit"] },
-      { label: "Display", items: ["badge", "avatar", "stat", "description-list", "timeline", "calendar", "chat"] },
+      {
+        label: "Display",
+        items: [
+          "badge",
+          "avatar",
+          "stat",
+          "rolling-number",
+          "liquid-gauge",
+          "description-list",
+          "timeline",
+          "calendar",
+          "chat",
+        ],
+      },
       { label: "Loading & empty", items: ["empty", "skeleton", "progress"] },
       { label: "Realtime", items: ["live-feed", "presence"] },
     ],
@@ -447,7 +491,8 @@ export const COMPONENT_TREE: readonly {
     icon: "cursor",
     blurb: "Buttons and the panels they open.",
     sections: [
-      { label: "Buttons", items: ["button", "toggle", "fab", "kbd"] },
+      { label: "Buttons", items: ["button", "toggle", "like-button", "fab", "kbd"] },
+      { label: "Effects", items: ["effects"] },
       { label: "Menus & overlays", items: ["dropdown", "context-menu", "popover", "tooltip"] },
     ],
   },
@@ -457,9 +502,9 @@ export const COMPONENT_TREE: readonly {
     icon: "bell",
     blurb: "Messages, dialogs and guidance.",
     sections: [
-      { label: "Messages", items: ["alert", "toast", "banner", "consent"] },
+      { label: "Messages", items: ["alert", "toast", "banner", "consent", "notification-bell", "status-island"] },
       { label: "Dialogs & guides", items: ["modal", "sheet", "tour"] },
-      { label: "Connection & loading", items: ["live-status", "loading-bar"] },
+      { label: "Connection & loading", items: ["live-status", "loading-bar", "streaming-text"] },
     ],
   },
   {

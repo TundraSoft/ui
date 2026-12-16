@@ -1,0 +1,74 @@
+/* LiquidGauge: the vessel and, beside it, the percentage, label and
+   detail. The vessel's outline takes the control border colour; the
+   liquid is the accent (a theme retunes --liquid-gauge-color). */
+.liquid-gauge {
+  --liquid-gauge-color: var(--color-accent);
+  --liquid-gauge-size: 4.5rem;
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-3);
+}
+
+.liquid-gauge--sm {
+  --liquid-gauge-size: 3rem;
+  gap: var(--space-2);
+}
+
+.liquid-gauge--lg {
+  --liquid-gauge-size: 6.5rem;
+  gap: var(--space-4);
+}
+
+.liquid-gauge__vessel {
+  display: inline-flex;
+  flex: 0 0 auto;
+  color: var(--color-border-control);
+}
+
+.liquid-gauge .liquid {
+  --liquid: var(--liquid-gauge-color);
+  width: var(--liquid-gauge-size);
+  height: var(--liquid-gauge-size);
+}
+
+/* The jug and the drop are taller than wide. */
+.liquid-gauge:is(.liquid-gauge--jug, .liquid-gauge--drop) .liquid {
+  width: calc(var(--liquid-gauge-size) * 0.84);
+  height: var(--liquid-gauge-size);
+}
+
+.liquid-gauge .liquid__outline {
+  stroke-width: 2;
+}
+
+.liquid-gauge__text {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+  min-width: 0;
+}
+
+.liquid-gauge__value {
+  font-family: var(--font-family-display);
+  font-size: var(--font-size-2xl);
+  font-weight: var(--font-weight-bold);
+  line-height: 1.1;
+}
+
+.liquid-gauge--sm .liquid-gauge__value {
+  font-size: var(--font-size-lg);
+}
+
+.liquid-gauge--lg .liquid-gauge__value {
+  font-size: var(--font-size-3xl);
+}
+
+.liquid-gauge__label {
+  font-size: var(--font-size-sm);
+  font-weight: var(--font-weight-medium);
+}
+
+.liquid-gauge__detail {
+  color: var(--color-text-muted);
+  font-size: var(--font-size-xs);
+}
