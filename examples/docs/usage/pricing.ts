@@ -1,4 +1,5 @@
 /** Usage examples for components/pricing — merged into examples/docs/usage.ts. */
+import { html } from "@tundralibs/rapid/ui";
 import { Button } from "../../../components/button/button.ts";
 import { PricingTable } from "../../../components/pricing/pricing.ts";
 import type { UsageExample } from "../usage.ts";
@@ -40,6 +41,44 @@ export const usage: Record<string, UsageExample[]> = {
             },
           ],
         }),
+    },
+    {
+      title: "Prices that roll, a saving badge and a seat total, in a checkout form",
+      note:
+        "Numeric amounts roll between the periods; the seat field is a real named field, so the form posts the count with the plan and the period. Read `billing` back into `toggle.value` after a round trip.",
+      render: () =>
+        html`<form method="post" action="/checkout">${
+          PricingTable({
+            currency: "USD",
+            toggle: { monthly: "Monthly", yearly: "Yearly", value: "monthly", save: true },
+            plans: [
+              {
+                name: "Team",
+                amount: 24,
+                amountYearly: 19,
+                period: "per seat / month",
+                seats: { id: "team-seats", name: "seats", min: 1, max: 50, value: 8 },
+                features: ["Unlimited invoices", "Reminders"],
+                action: Button({ label: "Choose Team", type: "submit", attrs: { name: "plan", value: "team" } }),
+                featured: true,
+              },
+              {
+                name: "Business",
+                amount: 59,
+                amountYearly: 49,
+                period: "per seat / month",
+                seats: { id: "business-seats", name: "business-seats", min: 5, max: 500, step: 5, control: "number" },
+                features: ["Everything in Team", "Approvals"],
+                action: Button({
+                  label: "Choose Business",
+                  type: "submit",
+                  variant: "outline",
+                  attrs: { name: "plan", value: "business" },
+                }),
+              },
+            ],
+          })
+        }</form>`,
     },
   ],
 };

@@ -2271,7 +2271,45 @@ The hero's `tone` paints it on the surface, inverse (ink) or an accent wash; `pa
 `fill` makes it the first screen (`100svh` minus `--hero-fill-offset`, the sticky header by default), with a `footer`
 strip (facts, logos) inside it. A plan's name is the card's title (`--pricing-name-size`, default `--font-size-2xl`).
 The pricing toggle is a real radio group that `pricing.js` mirrors onto `data-billing`; without the script both prices
-show.
+show. `toggle.value` is the period the page opens on (read the submitted `name`, default `billing`, back into it after a
+round trip).
+
+Give a plan a numeric `amount` (and `amountYearly`) instead of a `price` string and it prints as a `RollingNumber` in
+the table's `currency` (ISO 4217, default `"USD"`; the server formats in `locale`, the script in `<html lang>`), so the
+digits roll when the period changes. `toggle.save` adds a badge beside the switch that pops in while yearly is picked
+and leaves through `uiMotion.exit`: its text, or `true` for `labels.save` ("Save {percent}%") with the saving worked out
+from the featured plan's amounts (else the largest). A plan's `seats`
+(`{ id, name, min, max, step, value, label,
+control: "slider" | "number", period }`) adds the kit's `Slider` or
+`NumberInput` and a total — amount × seats, "per month" by default — that rolls as the count changes. The seat control
+is a real named field: wrap the table in a `<form>` whose plan actions are submit buttons
+(`attrs: { name: "plan", value: "team" }`) and the checkout route gets the count, the plan and the period.
+
+```ts
+html`<form method="post" action="/checkout">${
+  PricingTable({
+    toggle: {
+      monthly: "Monthly",
+      yearly: "Yearly",
+      value: view.query.billing === "yearly" ? "yearly" : "monthly",
+      save: true,
+    },
+    plans: [{
+      name: "Team",
+      amount: 24,
+      amountYearly: 19,
+      period: "per seat / month",
+      seats: { id: "team-seats", name: "seats", max: 50, value: 8 },
+      features: ["Unlimited invoices"],
+      action: Button({ label: "Choose Team", type: "submit", attrs: { name: "plan", value: "team" } }),
+    }],
+  })
+}</form>`;
+```
+
+Without the script both prices show, the seat field still posts and the per-seat price line stands in for the total,
+which is hidden (`@media (scripting: none)`). Under reduced motion the digits change without rolling and the badge only
+fades.
 
 ### [Section](./reference/components-section.md)
 
