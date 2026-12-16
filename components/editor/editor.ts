@@ -2,6 +2,7 @@ import { type Html, html } from "@tundralibs/rapid/ui";
 import { type Attrs, classAttrs, mergeAttrs, renderAttrs } from "../../shared/attrs.ts";
 import { Icon, type IconName } from "../../shared/icons.ts";
 import { labelAttrs, resolveLabels } from "../../shared/labels.ts";
+import { ComboboxList, type ComboboxListLabels, type ComboboxOption } from "../combobox/combobox.ts";
 import { Select, type SelectLabels } from "../select/select.ts";
 import { Textarea } from "../textarea/textarea.ts";
 
@@ -181,6 +182,12 @@ export type EditorLabels = {
   uploadFailedStatus: string;
   /** The status message for an upload whose reply held no usable URL (editor.js). @default "Upload failed: no URL returned" */
   uploadNoUrl: string;
+  /** Title and accessible name of the `/` list (`slash`). @default "Blocks" */
+  slashList: string;
+  /** Title and accessible name of the `@` list (`mentions`, `mentionAction`). @default "People" */
+  mentionList: string;
+  /** Title and accessible name of the `:` list (`emoji`). @default "Emoji" */
+  emojiList: string;
 };
 
 /** English defaults of {@link EditorLabels}. */
@@ -261,7 +268,168 @@ export const EDITOR_LABELS: EditorLabels = {
   uploadFailed: "Upload failed",
   uploadFailedStatus: "Upload failed ({status})",
   uploadNoUrl: "Upload failed: no URL returned",
+  slashList: "Blocks",
+  mentionList: "People",
+  emojiList: "Emoji",
 };
+
+/* ------------------------------------------------------ suggestions */
+
+/**
+ * A block the `/` list offers (`Editor({ slash })`) — the toolbar's own
+ * commands: `h1`–`h3` set the line's heading level, `quote`, `ul`, `ol`
+ * and `task` prefix it, `table` and `hr` insert one, and `codeblock`,
+ * `image` and `link` open the editor's insert form.
+ */
+export type EditorSlashCommand =
+  | "h1"
+  | "h2"
+  | "h3"
+  | "quote"
+  | "codeblock"
+  | "ul"
+  | "ol"
+  | "task"
+  | "table"
+  | "image"
+  | "link"
+  | "hr";
+
+/** Every {@link EditorSlashCommand}, in the order `slash: true` lists them. */
+export const editorSlashCommands: EditorSlashCommand[] = [
+  "h1",
+  "h2",
+  "h3",
+  "quote",
+  "codeblock",
+  "ul",
+  "ol",
+  "task",
+  "table",
+  "image",
+  "link",
+  "hr",
+];
+
+/** A person the `@` list offers. */
+export type EditorMention = {
+  /** What the mention stores: `data-mention-id` in html mode, the `mention:` target in markdown. */
+  id: string;
+  /** The name shown in the list and written into the text (after an `@`). */
+  name: string;
+  /** A second line of the row, beside the name: a handle, an email, a team. */
+  hint?: string;
+  /** Before the name: an `Avatar({ size: "xs" })`, say. */
+  lead?: Html;
+};
+
+/** An emoji the `:` list offers: its shortcode (without colons) and the character inserted. */
+export type EditorEmoji = { name: string; char: string };
+
+/**
+ * The shortlist `emoji: true` offers: two dozen of the reactions people
+ * reach for in a comment, by their common shortcodes. Small on purpose —
+ * a full set is several thousand entries of data the kit would ship to
+ * every page; pass your own list (`emoji: [...]`) for more.
+ */
+export const EDITOR_EMOJI: EditorEmoji[] = [
+  { name: "smile", char: "\u{1F604}" },
+  { name: "grin", char: "\u{1F601}" },
+  { name: "joy", char: "\u{1F602}" },
+  { name: "wink", char: "\u{1F609}" },
+  { name: "heart_eyes", char: "\u{1F60D}" },
+  { name: "thinking", char: "\u{1F914}" },
+  { name: "sweat_smile", char: "\u{1F605}" },
+  { name: "sob", char: "\u{1F62D}" },
+  { name: "thumbsup", char: "\u{1F44D}" },
+  { name: "thumbsdown", char: "\u{1F44E}" },
+  { name: "clap", char: "\u{1F44F}" },
+  { name: "pray", char: "\u{1F64F}" },
+  { name: "wave", char: "\u{1F44B}" },
+  { name: "eyes", char: "\u{1F440}" },
+  { name: "tada", char: "\u{1F389}" },
+  { name: "rocket", char: "\u{1F680}" },
+  { name: "fire", char: "\u{1F525}" },
+  { name: "sparkles", char: "\u{2728}" },
+  { name: "heart", char: "\u{2764}\u{FE0F}" },
+  { name: "check", char: "\u{2705}" },
+  { name: "x", char: "\u{274C}" },
+  { name: "warning", char: "\u{26A0}\u{FE0F}" },
+  { name: "bulb", char: "\u{1F4A1}" },
+  { name: "memo", char: "\u{1F4DD}" },
+];
+
+/** The label key, icon (or glyph) and Markdown hint of each `/` command. */
+const SLASH: Record<EditorSlashCommand, { label: keyof EditorLabels; icon: IconName; glyph?: string; hint: string }> =
+  {
+    h1: { label: "heading1", icon: "heading", glyph: "H1", hint: "#" },
+    h2: { label: "heading2", icon: "heading", glyph: "H2", hint: "##" },
+    h3: { label: "heading3", icon: "heading", glyph: "H3", hint: "###" },
+    quote: { label: "quote", icon: "quote", hint: ">" },
+    codeblock: { label: "codeblock", icon: "terminal", hint: "```" },
+    ul: { label: "ul", icon: "list", hint: "-" },
+    ol: { label: "ol", icon: "list", glyph: "1.", hint: "1." },
+    task: { label: "task", icon: "listChecks", hint: "- [ ]" },
+    table: { label: "table", icon: "table", hint: "| |" },
+    image: { label: "image", icon: "image", hint: "![ ]( )" },
+    link: { label: "link", icon: "link", hint: "[ ]( )" },
+    hr: { label: "hr", icon: "minus", hint: "---" },
+  };
+
+/** The words of a suggestion list's hint bar and notes: the Combobox list's own. */
+const listLabels = (labels?: Partial<SelectLabels>): Partial<ComboboxListLabels> | undefined =>
+  labels
+    ? {
+      empty: labels.empty,
+      navigate: labels.navigate,
+      select: labels.select,
+      matchOne: labels.matchOne,
+      matchOther: labels.matchOther,
+    }
+    : undefined;
+
+const mentionOptions = (people: EditorMention[]): ComboboxOption[] =>
+  people.map((p) => ({ value: p.id, label: p.name, meta: p.hint, lead: p.lead }));
+
+export type EditorMentionListProps = {
+  /** The editor's `id`: the options' ids derive from it. */
+  id: string;
+  /** The people that match the query. */
+  people: EditorMention[];
+  /** What was typed after the `@` (the `q` the route received): marked in each name. */
+  query?: string;
+  /** The list's notes and hint bar (the same words as the editor's `selectLabels`). */
+  labels?: Partial<SelectLabels>;
+};
+
+/**
+ * What a `mentionAction` route answers: the `@` list's options for the
+ * text typed after the `@` (`?q=`), swapped into the editor's people
+ * list (`#<id>-mention-list`) by rAPId's runtime. The same markup as a
+ * `ComboboxList`, so a Combobox's own route can serve both.
+ */
+export function EditorMentionList(props: EditorMentionListProps): Html {
+  return ComboboxList({
+    id: `${props.id}-mention`,
+    options: mentionOptions(props.people),
+    query: props.query,
+    labels: listLabels(props.labels),
+  });
+}
+
+/** One suggestion list: hidden until its trigger is typed (shared/js/suggest.js places it at the caret). */
+function suggestPanel(id: string, trigger: string, name: string, list: Html, action?: string): Html {
+  return html`
+    <div class="editor__suggest" id="${id}" data-suggest-list="${trigger}"${renderAttrs({
+      "data-suggest-min": trigger === ":" ? "2" : undefined,
+      "data-suggest-spaces": trigger === "@" ? "" : undefined,
+      "data-suggest-action": action,
+    })} hidden>
+      <div class="editor__suggest-title" aria-hidden="true">${name}</div>
+      <div class="combobox__options editor__suggest-options" role="listbox" id="${id}-list" aria-label="${name}">${list}</div>
+    </div>
+  `;
+}
 
 export type EditorProps = {
   id: string;
@@ -330,6 +498,40 @@ export type EditorProps = {
    * ignored.
    */
   uploadAction?: string;
+  /**
+   * Slash commands: `/` typed at the start of a line or after a space
+   * opens a list of blocks at the caret — headings, lists, quote, code
+   * block, table, image, link, rule; the toolbar's own commands. Typing
+   * filters it, ↑/↓ move, Enter or Tab runs one, Escape closes it and
+   * keeps the text. `true` offers every {@link EditorSlashCommand}; a list
+   * offers those, in that order. Both modes. @default false
+   */
+  slash?: boolean | EditorSlashCommand[];
+  /**
+   * Mentions: `@` (at the start of a line or after a space) opens a list
+   * of people at the caret. These are rendered into it and filtered as
+   * you type; with `mentionAction` and rAPId's runtime the server filters
+   * instead. A pick writes `[@Name](mention:<id>)` in markdown mode (a
+   * Markdown link whose `mention:` target your renderer resolves; the id
+   * URL-encoded, `[`, `]` and `\` in the name escaped) and a chip in html
+   * mode: `<a class="mention" data-mention-id="<id>">@Name</a>`, not
+   * editable as text, kept by the submitted HTML and the paste whitelist.
+   */
+  mentions?: EditorMention[];
+  /**
+   * A route that answers `?q=<text after the @>` with
+   * {@link EditorMentionList} for the people who match — fetched as you
+   * type (debounced) through `rapid.swap`. Without the runtime the
+   * rendered `mentions` are filtered in the browser.
+   */
+  mentionAction?: string;
+  /**
+   * Emoji: `:` and two letters (at the start of a line or after a space)
+   * open a list of emoji matching the shortcode; a pick inserts the
+   * character. `true` offers {@link EDITOR_EMOJI} (two dozen); pass a list
+   * for your own set. @default false
+   */
+  emoji?: boolean | EditorEmoji[];
   /** Which toolbar groups render. @default "full" */
   toolbar?: EditorToolbar;
   /** The footer with the live word and character count. @default true */
@@ -439,6 +641,63 @@ function tool(t: Tool, disabled: boolean | undefined, l: EditorLabels): Html {
   `;
 }
 
+/** The `/`, `@` and `:` lists the props ask for, or nothing (the markup is then unchanged). */
+function suggestions(props: EditorProps, l: EditorLabels, mode: EditorMode): Html | undefined {
+  const panels: Html[] = [];
+  const lists = listLabels(props.selectLabels);
+  if (props.slash) {
+    const commands = props.slash === true ? editorSlashCommands : props.slash;
+    const options: ComboboxOption[] = commands.map((cmd) => {
+      const c = SLASH[cmd];
+      return {
+        value: cmd,
+        label: l[c.label],
+        // The Markdown each one writes, as a reminder of the shortcut (markdown mode).
+        meta: mode === "markdown" ? c.hint : undefined,
+        lead: c.glyph
+          ? html`<span class="editor__suggest-glyph" aria-hidden="true">${c.glyph}</span>`
+          : Icon(c.icon, { size: 15 }),
+      };
+    });
+    panels.push(
+      suggestPanel(
+        `${props.id}-slash`,
+        "/",
+        l.slashList,
+        ComboboxList({ id: `${props.id}-slash`, options, labels: lists }),
+      ),
+    );
+  }
+  if (props.mentions || props.mentionAction) {
+    panels.push(
+      suggestPanel(
+        `${props.id}-mention`,
+        "@",
+        l.mentionList,
+        EditorMentionList({ id: props.id, people: props.mentions ?? [], labels: props.selectLabels }),
+        props.mentionAction,
+      ),
+    );
+  }
+  if (props.emoji) {
+    const set = props.emoji === true ? EDITOR_EMOJI : props.emoji;
+    const options: ComboboxOption[] = set.map((e) => ({
+      value: e.char,
+      label: `:${e.name}:`,
+      lead: html`<span class="editor__suggest-emoji" aria-hidden="true">${e.char}</span>`,
+    }));
+    panels.push(
+      suggestPanel(
+        `${props.id}-emoji`,
+        ":",
+        l.emojiList,
+        ComboboxList({ id: `${props.id}-emoji`, options, labels: lists }),
+      ),
+    );
+  }
+  return panels.length ? html`${panels}` : undefined;
+}
+
 export function Editor(props: EditorProps): Html {
   const l = resolveLabels(EDITOR_LABELS, props.labels);
   const name = props.ariaLabel ?? props.label;
@@ -502,6 +761,8 @@ export function Editor(props: EditorProps): Html {
     `
     : "";
 
+  const suggest = suggestions(props, l, mode);
+
   const source = Textarea({
     id: props.id,
     name: props.name,
@@ -510,7 +771,12 @@ export function Editor(props: EditorProps): Html {
     rows: props.rows ?? 8,
     disabled: props.disabled,
     // `ariaLabel` names the markdown textarea the way it names the html surface.
-    attrs: name ? { "aria-label": name } : undefined,
+    attrs: name || (suggest && mode === "markdown")
+      ? {
+        ...(name ? { "aria-label": name } : {}),
+        ...(suggest && mode === "markdown" ? { "data-suggest-field": "" } : {}),
+      }
+      : undefined,
     required: props.required,
     invalid: props.invalid,
     maxLength: mode === "markdown" ? props.maxLength : undefined,
@@ -524,6 +790,7 @@ export function Editor(props: EditorProps): Html {
           "aria-label": name ?? props.placeholder ?? l.label,
           "aria-invalid": props.invalid ? "true" : undefined,
           "data-placeholder": props.placeholder,
+          "data-suggest-field": suggest ? "" : undefined,
         })}></div>
     `
     : "";
@@ -599,6 +866,7 @@ export function Editor(props: EditorProps): Html {
         "data-editor-sanitize": mode === "html" ? props.sanitizeAction || undefined : undefined,
         "data-editor-upload": props.uploadAction,
         "data-editor-max": props.maxLength === undefined ? undefined : String(props.maxLength),
+        "data-suggest": suggest ? "" : undefined,
         // What editor.js says and inserts (it holds English only as a fallback).
         ...labelAttrs({
           fullscreen: l.fullscreen,
@@ -629,7 +897,7 @@ export function Editor(props: EditorProps): Html {
           uploadNoUrl: l.uploadNoUrl,
         }),
       })}><div class="editor__toolbar" role="toolbar" aria-label="${l.toolbar}">${toolbar}<span
-          class="editor__spacer"></span>${views}${fullscreen}</div>${tableTools}${dialog}${source}${surface}${mode ===
+          class="editor__spacer"></span>${views}${fullscreen}</div>${tableTools}${dialog}${suggest ?? ""}${source}${surface}${mode ===
               "markdown"
             ? html`<div class="editor__preview" data-editor-preview-panel hidden aria-live="polite"></div>`
             : ""}${status}</div>

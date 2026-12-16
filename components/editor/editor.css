@@ -262,6 +262,111 @@
   display: none;
 }
 
+/* Suggestions — the `/`, `@` and `:` lists (shared/js/suggest.js): a fixed
+   panel placed under the trigger character (uiFloat.place, CSSOM), so the
+   editor's clipped frame does not cut it off. The options are a
+   ComboboxList's, styled by combobox.css. */
+.editor__suggest {
+  position: fixed;
+  z-index: var(--z-popover);
+  display: flex;
+  flex-direction: column;
+  width: max-content;
+  min-width: 14rem;
+  max-width: min(22rem, calc(100vw - 2 * var(--space-4)));
+  overflow: hidden;
+  @mixin float-surface;
+  transform-origin: top left;
+  animation: ui-float-in var(--duration-enter) var(--ease-out);
+}
+
+.editor__suggest[hidden] {
+  display: none;
+}
+
+/* Placed above the caret (no room below it). */
+.editor__suggest[data-side="top"] {
+  transform-origin: bottom left;
+  animation-name: ui-float-up-in;
+}
+
+.editor__suggest.is-closing {
+  animation: ui-float-out var(--duration-exit) var(--ease-exit, var(--ease-in)) forwards;
+}
+
+.editor__suggest[data-side="top"].is-closing {
+  animation-name: ui-float-up-out;
+}
+
+[dir="rtl"] .editor__suggest {
+  transform-origin: top right;
+}
+
+[dir="rtl"] .editor__suggest[data-side="top"] {
+  transform-origin: bottom right;
+}
+
+.editor__suggest-title {
+  padding: var(--space-2) var(--space-3) var(--space-1);
+  font-family: var(--font-family-mono);
+  font-size: var(--font-size-2xs);
+  letter-spacing: var(--letter-spacing-caps);
+  text-transform: uppercase;
+  color: var(--color-text-subtle);
+}
+
+.editor__suggest-options {
+  max-height: min(16rem, 50vh);
+}
+
+/* A suggestion is not a choice that stays made: no tick column. */
+.editor__suggest .combobox__check {
+  display: none;
+}
+
+.editor__suggest .combobox__option-meta {
+  font-family: var(--font-family-mono);
+}
+
+.editor__suggest .combobox__option-lead {
+  justify-content: center;
+  min-width: var(--space-5);
+  color: var(--color-text-muted);
+}
+
+.editor__suggest-glyph {
+  font-family: var(--font-family-mono);
+  font-size: var(--font-size-xs);
+  font-weight: var(--font-weight-semibold);
+  line-height: 1;
+}
+
+.editor__suggest-emoji {
+  font-size: var(--font-size-lg);
+  line-height: 1;
+}
+
+/* A mention chip in the html surface: one unit (contenteditable="false"). */
+.editor__surface .mention {
+  padding: 0 var(--space-1);
+  border-radius: var(--radius-sm);
+  background: var(--color-surface-sunken);
+  color: var(--color-accent-strong);
+  font-weight: var(--font-weight-medium);
+  text-decoration: none;
+  white-space: nowrap;
+  @supports (color: color-mix(in oklab, red, blue)) {
+    background: color-mix(in oklab, var(--color-accent) 12%, var(--color-surface));
+  }
+}
+
+/* Forced colours drop the chip's ground: a frame keeps it a chip. */
+@media (forced-colors: active) {
+  .editor__surface .mention {
+    outline: var(--border-width) solid LinkText;
+  }
+}
+
 /* The link / image / code-block form: a small panel under the toolbar.
    editor.js sets its inline-start offset from the tool that opened it
    (CSSOM) and plays the shared float-in / float-out keyframes. */

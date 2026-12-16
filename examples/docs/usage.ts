@@ -951,6 +951,21 @@ const ownUsage: Record<string, UsageExample[]> = {
         }),
     },
     {
+      title: "Slash commands, mentions and emoji",
+      note:
+        "`/` at a line start lists blocks, `@` lists people (the route answers `?q=` with `EditorMentionList`), `:` and two letters list emoji. A mention is written `[@Name](mention:<id>)` in Markdown and as an `<a class=\"mention\" data-mention-id>` chip in html mode.",
+      render: () =>
+        Editor({
+          id: "update",
+          name: "update",
+          slash: true,
+          mentions: [{ id: "maya", name: "Maya Patel", hint: "maya@acme.test" }],
+          mentionAction: "/people/mentions",
+          emoji: true,
+          placeholder: "Type / for blocks, @ for people, : for emoji…",
+        }),
+    },
+    {
       title: "A comment box: the basic toolbar, a limit, and image uploads",
       note:
         '`toolbar: "basic"` keeps text, headings, lists, quote, code and link; `maxLength` counts down in the status bar; `uploadAction` receives a dropped or pasted image as multipart `file` and answers with its URL.',

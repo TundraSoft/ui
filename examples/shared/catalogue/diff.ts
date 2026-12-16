@@ -1,6 +1,13 @@
 /** Catalogue cases for components/diff — see examples/shared/catalogue.ts. */
 import { html } from "@tundralibs/rapid/ui";
-import { type DiffLine, diffLines, DiffView } from "../../../components/diff/diff.ts";
+import {
+  type DiffGranularity,
+  type DiffLine,
+  diffLines,
+  DiffView,
+  type DiffViewMode,
+  diffWords,
+} from "../../../components/diff/diff.ts";
 import { caseOf, type CatalogueEntryInput, type CatalogueState } from "../catalogue.ts";
 import type { DemoRoutes } from "../data.ts";
 
@@ -49,6 +56,12 @@ const LONG_BEFORE = Array.from({ length: 40 }, (_, i) => `line ${i + 1}`).join("
 const LONG_AFTER = Array.from({ length: 40 }, (_, i) => (i % 7 === 3 ? `line ${i + 1} changed` : `line ${i + 1}`))
   .join("\n");
 
+/* Prose: two versions of a paragraph, compared word by word. */
+const PROSE_BEFORE = "Reports refresh hourly and are emailed on Fridays.\nThe archive keeps ninety days.";
+const PROSE_AFTER = "Reports refresh every 15 minutes and are emailed on Fridays to the whole team.\nThe archive keeps ninety days.";
+const granularities: DiffGranularity[] = ["line", "word"];
+const views: DiffViewMode[] = ["unified", "split", "inline"];
+
 export function entry(_routes: DemoRoutes, _state: CatalogueState): CatalogueEntryInput {
   const lines = diffLines(BEFORE, AFTER);
   return {
@@ -80,6 +93,44 @@ export function entry(_routes: DemoRoutes, _state: CatalogueState): CatalogueEnt
             ],
             wrap: true,
           })}</div>
+        `,
+      ),
+      caseOf(
+        `granularity ${granularities.join(" / ")} — diffLines(a, b, { granularity: "word" }) marks the changed words inside each changed line, in every view: ${
+          views.join(" / ")
+        } (#cat-diff-words)`,
+        html`
+          <div class="stack" id="cat-diff-words">${
+          views.map((view) =>
+            DiffView({
+              id: `cat-diff-words-${view}`,
+              title: `view: "${view}"`,
+              view,
+              wrap: true,
+              lines: diffLines(PROSE_BEFORE, PROSE_AFTER, { granularity: "word" }),
+            })
+          )
+        }${DiffView({
+            id: "cat-diff-words-line",
+            title: 'granularity: "line" (the default)',
+            wrap: true,
+            lines: diffLines(PROSE_BEFORE, PROSE_AFTER, { granularity: "line" }),
+          })}</div>
+        `,
+      ),
+      caseOf(
+        "diffWords(before, after) standalone — the runs a sentence's two versions share and differ by, drawn by the caller (#cat-diff-runs)",
+        html`
+          <p id="cat-diff-runs">${
+          diffWords("Every partner gets a link and a QR code.", "Every partner gets a tracked link, a QR code and a guide.")
+            .map((w) =>
+              w.type === "same"
+                ? w.text
+                : w.type === "add"
+                ? html`<ins class="diff__word diff__word--add">${w.text}</ins>`
+                : html`<del class="diff__word diff__word--remove">${w.text}</del>`
+            )
+        }</p>
         `,
       ),
       caseOf(

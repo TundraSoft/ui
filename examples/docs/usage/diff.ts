@@ -1,5 +1,5 @@
 /** Usage examples for components/diff — merged into examples/docs/usage.ts. */
-import { diffLines, DiffView } from "../../../components/diff/diff.ts";
+import { diffLines, DiffView, diffWords } from "../../../components/diff/diff.ts";
 import type { UsageExample } from "../usage.ts";
 
 export const usage: Record<string, UsageExample[]> = {
@@ -31,6 +31,36 @@ export const usage: Record<string, UsageExample[]> = {
             { type: "context", text: "}", oldNo: 3, newNo: 3 },
           ],
         }),
+    },
+    {
+      title: "Two versions of an editor's text, word by word",
+      note:
+        '`granularity: "word"` pairs each changed line with its replacement and marks the words that changed; `view: "inline"` draws the pair once, removed words struck and added ones underlined. This is the Editor\'s compare: diff the Markdown (or the text of the HTML) of two saved versions on the server.',
+      render: () =>
+        DiffView({
+          title: "v3 → v4",
+          view: "inline",
+          wrap: true,
+          lines: diffLines(
+            "Our spring launch goes live on Monday.\nReports refresh hourly.",
+            "Our spring launch goes live on Tuesday at 9am.\nReports refresh hourly.",
+            { granularity: "word" },
+          ),
+        }),
+    },
+    {
+      title: "The word runs alone",
+      note: "`diffWords` returns `same` / `remove` / `add` runs; join `same` + `remove` for the old text, `same` + `add` for the new.",
+      render: () => {
+        const runs = diffWords("a link and a QR code", "a tracked link, a QR code");
+        return DiffView({
+          stats: false,
+          lines: [
+            { type: "remove", text: "a link and a QR code", oldNo: 1, words: runs.filter((r) => r.type !== "add") },
+            { type: "add", text: "a tracked link, a QR code", newNo: 1, words: runs.filter((r) => r.type !== "remove") },
+          ],
+        });
+      },
     },
   ],
 };

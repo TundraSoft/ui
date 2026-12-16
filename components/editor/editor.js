@@ -270,6 +270,7 @@
     if (!surface) return;
     surface.innerHTML = markup;
     surface.querySelectorAll('input[type="checkbox"]').forEach((box) => markBox(box, root));
+    markMentions(surface);
     sync(root);
     count(root);
   }
@@ -431,7 +432,7 @@
     u: [],
     s: [],
     strike: [],
-    a: ["href"],
+    a: ["href", "class", "data-mention-id"],
     ul: ["class"],
     ol: [],
     li: ["align"],
@@ -451,6 +452,8 @@
     hr: [],
     input: ["type", "checked"],
   };
+  /** What a mention chip's id may be: a short identifier, nothing a URL or a script could hide in. */
+  const MENTION_ID = /^[\w.:@+-]{1,128}$/;
   const DROP = new Set(["script", "style", "iframe", "object", "embed", "template", "noscript", "svg", "math"]);
   const safeUrl = (u) => /^(https?:|mailto:|tel:|\/|\.\/|\.\.\/|#)/i.test(u.trim()) && !/^\s*javascript:/i.test(u);
 
@@ -479,13 +482,19 @@
             (!/^(href|src)$/.test(a.name) || safeUrl(a.value)) &&
             (a.name !== "type" || a.value === "checkbox") &&
             (a.name !== "align" || /^(left|center|right|justify)$/i.test(a.value)) &&
-            (a.name !== "class" || /^(task-list|language-[\w-]+)$/.test(a.value));
+            (a.name !== "class" || /^(task-list|language-[\w-]+|mention)$/.test(a.value)) &&
+            (a.name !== "data-mention-id" || MENTION_ID.test(a.value));
           if (!keep) child.removeAttribute(a.name);
         }
         if (tag === "input") markBox(child, root);
         walk(child);
+        // A mention chip (no href of its own) stays a chip.
+        if (tag === "a" && child.hasAttribute("data-mention-id")) child.setAttribute("contenteditable", "false");
         // A link whose target was refused, or an image without a source, is not worth keeping.
-        if ((tag === "a" && !child.hasAttribute("href")) || (tag === "img" && !child.hasAttribute("src"))) {
+        if (
+          (tag === "a" && !child.hasAttribute("href") && !child.hasAttribute("data-mention-id")) ||
+          (tag === "img" && !child.hasAttribute("src"))
+        ) {
           child.replaceWith(...child.childNodes);
         }
       }
@@ -953,6 +962,116 @@
     else (isHtml(root) ? surfaceOf(root) : sourceOf(root))?.focus();
   }
 
+  /* ------------------------------------------------------ suggestions */
+  /*
+   * `/` blocks, `@` people and `:` emoji (Editor({ slash, mentions, emoji })).
+   * shared/js/suggest.js finds the token at the caret, shows its list and
+   * fires `suggest:pick`; what a pick writes is decided here, as one step
+   * of the editor's own history (markdown) or through execCommand (html,
+   * so the browser's undo takes it back).
+   *
+   *   /   the token goes, then the toolbar's command runs on the line
+   *       (h1–h3, quote and lists set the line's prefix; table and rule
+   *       insert; code block, image and link open the insert form)
+   *   @   markdown `[@Name](mention:<id>)`; html a chip
+   *       `<a class="mention" data-mention-id="<id>" contenteditable="false">`
+   *       (the submitted HTML drops contenteditable; the paste whitelist keeps
+   *       the chip)
+   *   :   the emoji character
+   */
+  const DIALOG_CMDS = new Set(["codeblock", "image", "link"]);
+  const SLASH_PREFIX = { h1: "# ", h2: "## ", h3: "### ", quote: "> ", ul: "- ", ol: "1. ", task: "- [ ] " };
+
+  /** A mention chip is one unit in the editing surface, not text to edit. */
+  function markMentions(scope) {
+    scope?.querySelectorAll("a.mention[data-mention-id]").forEach((a) => a.setAttribute("contenteditable", "false"));
+  }
+
+  /** The current line's block prefix replaced by `prefix`; the caret at the line's end. */
+  function linePrefix(ta, prefix) {
+    const v = ta.value;
+    const s = ta.selectionStart;
+    const ls = v.lastIndexOf("\n", s - 1) + 1;
+    let le = v.indexOf("\n", s);
+    if (le === -1) le = v.length;
+    const out = prefix + v.slice(ls, le).replace(STRIP_LINE, "$1");
+    replace(ta, ls, le, out, out.length, out.length);
+  }
+
+  function suggestMarkdown(root, ta, d) {
+    if (d.trigger === "/") {
+      const cmd = d.value;
+      step(root, ta, () => {
+        replace(ta, d.start, d.end, "", 0, 0);
+        if (SLASH_PREFIX[cmd]) linePrefix(ta, SLASH_PREFIX[cmd]);
+        else if (!DIALOG_CMDS.has(cmd)) command(root, ta, cmd);
+      });
+      if (DIALOG_CMDS.has(cmd)) openDialog(root, cmd, null);
+      reflect(root);
+      return;
+    }
+    const text = d.trigger === "@"
+      ? `[@${d.label.replace(/[[\]\\]/g, "\\$&")}](mention:${encodeURIComponent(d.value)}) `
+      : `${d.value} `;
+    step(root, ta, () => replace(ta, d.start, d.end, text, text.length, text.length));
+  }
+
+  function suggestHtml(root, d) {
+    const surface = surfaceOf(root);
+    const range = globalThis.uiSuggest?.range(d);
+    if (!surface || !range) return;
+    surface.focus();
+    const sel = document.getSelection();
+    sel.removeAllRanges();
+    sel.addRange(range);
+    if (d.trigger === "/") {
+      const cmd = d.value;
+      document.execCommand("delete");
+      if (DIALOG_CMDS.has(cmd)) openDialog(root, cmd, null);
+      else if (/^h[1-3]$/.test(cmd)) execute(root, "level", cmd);
+      else execute(root, cmd);
+      return;
+    }
+    if (d.trigger === "@") {
+      // Inserted as plain markup and marked after: a contenteditable="false"
+      // island in insertHTML makes Chrome close the paragraph around it.
+      const chip = document.createElement("a");
+      chip.className = "mention";
+      chip.setAttribute("data-mention-id", d.value);
+      chip.textContent = `@${d.label}`;
+      chip.setAttribute("data-editor-new-mention", "");
+      insertHtml(`${chip.outerHTML}&nbsp;`);
+      markMentions(surface);
+      // The caret goes after the space that follows the chip (Chrome leaves it before).
+      const placed = surface.querySelector("[data-editor-new-mention]");
+      if (placed) {
+        placed.removeAttribute("data-editor-new-mention");
+        let space = placed.nextSibling;
+        if (!(space?.nodeType === 3 && /^\s/.test(space.data))) {
+          space = document.createTextNode("\u00a0");
+          placed.after(space);
+        }
+        sel.collapse(space, 1);
+      }
+    } else {
+      document.execCommand("insertText", false, `${d.value} `);
+    }
+    sync(root);
+    count(root);
+  }
+
+  document.addEventListener("suggest:pick", (ev) => {
+    const root = rootOf(ev.target);
+    if (!root || !editable(root)) return;
+    ev.preventDefault();
+    if (root._edDialog) closeDialog(root, false);
+    if (isHtml(root)) suggestHtml(root, ev.detail);
+    else {
+      const ta = sourceOf(root);
+      if (ta) suggestMarkdown(root, ta, ev.detail);
+    }
+  });
+
   /* ------------------------------------------------------------- init */
   function init(root) {
     if (root.hasAttribute("data-editor-ready")) return;
@@ -962,6 +1081,7 @@
     if (isHtml(root) && surface && ta) {
       surface.innerHTML = ta.value;
       surface.querySelectorAll('input[type="checkbox"]').forEach((box) => markBox(box, root));
+      markMentions(surface);
       surface.setAttribute("contenteditable", ta.disabled ? "false" : "true");
       if (ta.disabled) surface.setAttribute("aria-disabled", "true");
       try {

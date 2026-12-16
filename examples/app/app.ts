@@ -53,6 +53,7 @@ import { feedChannels, feedItemFragment } from "../shared/catalogue/live-feed.ts
 import { slowFragment } from "../shared/catalogue/loading-bar.ts";
 import { moreList, moreLists, morePage } from "../shared/catalogue/load-more.ts";
 import { presenceChannels } from "../shared/catalogue/presence.ts";
+import { mentionFragment } from "../shared/catalogue/editor-suggest.ts";
 import { demoHarnessJs } from "../pages/site/assets.ts";
 import {
   commandItems,
@@ -214,6 +215,7 @@ const appRoutes = (period: PeriodState): DemoRoutes => {
     ordersSort: (key, d, state) => `/components/data?${ordersQuery(state, { key, dir: d })}`,
     orderDetail: (id) => `/fragments/order?id=${encodeURIComponent(id)}`,
     preview: "/fragments/preview",
+    mentions: (editorId) => `/fragments/mentions?editor=${encodeURIComponent(editorId)}`,
     sanitize: "/fragments/sanitize",
     upload: "/fragments/upload",
     removeUpload: (name) => `/fragments/stored?remove=${encodeURIComponent(name)}`,
@@ -706,6 +708,12 @@ const ReviewersFragment = template<{ q: string }>(
   "ReviewersFragment",
 );
 
+// Editor.mentionAction: the people whose name or address matches `q`, for the editor named by `editor`.
+const MentionsFragment = template<{ editor: string; q: string }>(
+  (d) => mentionFragment(d.editor, d.q),
+  "MentionsFragment",
+);
+
 const CommandsFragment = template<{ q: string }>(
   (d) => CommandList({ id: "palette", query: d.q, items: commandItems.filter((i) => matches(i.label, d.q)) }),
   "CommandsFragment",
@@ -988,6 +996,10 @@ export async function createApp(options: AppOptions = {}): Promise<Application> 
     { template: ReviewersFragment },
     (ctx) => ({ content: { q: new URL(ctx.url).searchParams.get("q") ?? "" } }),
   );
+  app.get("/fragments/mentions", { template: MentionsFragment }, (ctx) => {
+    const query = new URL(ctx.url).searchParams;
+    return { content: { editor: query.get("editor") ?? "", q: query.get("q") ?? "" } };
+  });
   app.get(
     "/fragments/commands",
     { template: CommandsFragment },

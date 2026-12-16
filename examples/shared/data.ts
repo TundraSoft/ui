@@ -52,6 +52,12 @@ export type DemoRoutes = {
   orderDetail?: (id: string) => string;
   /** The editor's Markdown preview route — receives `text`, answers with an HTML fragment. */
   preview: string;
+  /**
+   * The editor's `mentionAction` for the editor `id` — answers `?q=` with an
+   * `EditorMentionList`. Empty on a static page: the rendered people are
+   * filtered in the browser there.
+   */
+  mentions: (editorId: string) => string;
   /** The html editor's `sanitizeAction` — receives `html`, answers with the cleaned fragment; empty on a static page (the editor's own whitelist cleans there). */
   sanitize: string;
   /** The dropzone's upload form posts here (multipart); the server answers with the re-rendered `Dropzone`. */
@@ -96,6 +102,7 @@ export const staticRoutes: DemoRoutes = {
   ordersFilter: "",
   ordersSort: (key, dir) => `?osort=${key}&odir=${dir}`,
   preview: "/preview",
+  mentions: () => "",
   sanitize: "",
   upload: "?upload",
   removeUpload: (name) => `?remove=${name}`,
@@ -483,6 +490,15 @@ export function ordersTable(routes: DemoRoutes, state: OrdersState = {}): Html {
 }
 
 /* ------------------------------------------------ reviewers / commands */
+
+/** The people an editor's `@` list offers (`Editor({ mentions })`, and the app's mention route). */
+export const mentionPeople: { id: string; name: string; hint: string; initials: string }[] = [
+  { id: "maya", name: "Maya Patel", hint: "maya@acme.test", initials: "MP" },
+  { id: "jon", name: "Jon Reyes", hint: "jon@acme.test", initials: "JR" },
+  { id: "priya", name: "Priya Nair", hint: "priya@acme.test", initials: "PN" },
+  { id: "sam", name: "Sam Ortiz", hint: "sam@acme.test", initials: "SO" },
+  { id: "ada", name: "Ada Lovelace", hint: "ada@acme.test", initials: "AL" },
+];
 
 export const reviewerOptions: ComboboxOption[] = [
   { value: "gh", label: "Grace Hopper", group: "Your team" },
