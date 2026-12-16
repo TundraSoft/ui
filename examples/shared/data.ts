@@ -81,6 +81,12 @@ export type DemoRoutes = {
   feedItem: string;
   /** A fragment that takes about a second — what the loading bar is for. */
   slow: string;
+  /**
+   * The card that edits in place (`#cat-card-edit`): `view` is the card,
+   * `edit` its CardEdit form (both GET, outer-swapped over each other),
+   * `save` where the form posts (the card again, or the form with errors).
+   */
+  cardEdit: (mode: "view" | "edit" | "save") => string;
 };
 
 /**
@@ -116,6 +122,7 @@ export const staticRoutes: DemoRoutes = {
   more: (list, page) => `?more=${list}&page=${page}`,
   feedItem: "?feed-item={n}",
   slow: "?slow",
+  cardEdit: (mode) => `?card-${mode}`,
 };
 
 /** Case-insensitive contains — what a server would do with `?q=`. */

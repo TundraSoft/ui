@@ -1479,6 +1479,69 @@ Variants outlined / elevated / flat / danger, vertical or horizontal, as a `div`
 ratios, lazy by default, an overlay caption), header avatar/actions, split footer. The parts (`CardMedia`, `CardHeader`,
 `CardBody`, `CardFooter`) are exported for custom compositions.
 
+#### Card menus, status, selection and edit in place
+
+```ts
+Card({
+  id: "group-spring",
+  title: "spring-26",
+  subtitle: "12 links",
+  status: { tone: "success", label: "Live" }, // a coloured start edge + the state in words
+  menu: {
+    csrfToken: view.csrfToken,
+    items: [
+      { label: "Open", href: "/groups/spring" },
+      { label: "Delete", danger: true, post: "/groups/spring/delete", confirm: "Its links stop working." },
+    ],
+  },
+});
+Card({ id: "org-acme", title: "Acme Inc.", body, edit: { href: "/orgs/acme/edit" } }); // the card…
+CardEdit({ id: "org-acme", action: "/orgs/acme", cancelHref: "/orgs/acme/card", fields }); // …and its form
+```
+
+- **`menu`** puts the actions behind a ⋮ in the header — the same `RowActions` a table row uses (`display: "menu"`, the
+  kit's Dropdown, or `"icons"`, an `ActionStrip`), so items link, POST (`post`, swapped with `target`) or are bare
+  buttons and any may `confirm` first. A right-click on the card, or Shift+F10 / the menu key while focus is inside it,
+  opens that same menu with focus on its first item — one menu, as an Explorer row has (card.js). A card whose icons are
+  all on show leaves the browser its own menu. Needs the card's `id`.
+- **`status`** (`tone`: neutral / success / warning / danger / info) draws a `--card-status-width` edge at the card's
+  start — the right in RTL, a thick system-colour border in forced colours — and says the state in words: a dotted badge
+  in the header, or screen-reader text with `badge: false` when the card's own text already says it. Colour is never the
+  only carrier.
+- **`select`** puts a checkbox at the header's start (`value`, `name`, `form`, `checked`); a card that is no link is the
+  box's label, so a click anywhere on it ticks it. `CardGrid` wires it to a bulk bar.
+- **`edit`** adds an Edit link that swaps the card for its `CardEdit` form in place (`data-action` + an `outer` swap of
+  `#<id>`); both carry `data-morph`, so the View Transition every rAPId swap runs grows the card into the form and back.
+  Server-first: without the runtime Edit opens the form's page, Save posts (answer with a redirect, or the form again
+  with its errors) and Cancel is a link. card.js moves focus into the first field and back to Edit, and Escape cancels.
+  `CardEdit` is a `<form class="card">` (`as: "form"`), so nothing inside it may post a form of its own.
+- **`handle`** is a slot before everything in the header — a `SortableHandle`, which `CardGrid({ sortable })` renders.
+- A tilting hover preview is `attrs: effectAttrs({ tilt: true })` on a linked card with `media`; the hover lift is a
+  `translate`, so it composes with the tilt.
+
+### [CardGrid](./reference/components-card-grid.md)
+
+```ts
+CardGrid({
+  id: "links",
+  ariaLabel: "Links",
+  selectable: true,
+  bulkAction: "/links/bulk", // posts `selected` (every ticked key) + the `op` of the button pressed
+  bulkActions: html`<button type="submit" class="btn btn--outline btn--sm" name="op" value="archive">Archive</button>`,
+  csrfToken: view.csrfToken,
+  sortable: { form: "order-form" }, // a grip per card; the order posts as hidden `order` fields
+  items: links.map((l) => ({ key: l.id, label: l.name, title: l.name, subtitle: l.url, menu: { items: actions(l) } })),
+});
+```
+
+Cards that behave like rows. Selection is the DataTable's idiom: each card's checkbox joins `<id>-bulk` by its `form`
+attribute (the cards are in no form, so a card's own posting menu item keeps one of its own), and the bar above the grid
+— which keeps its room at rest, offering "Select all N" — turns to ink with the count, the operations and Clear once a
+card is ticked. `selected` renders a selection (a reply that keeps one); `selectable: false` on an item leaves it out.
+`sortable` makes every card a Sortable item (grid orientation): drag by the grip, or Space + the arrow keys, across and
+between rows. Without the script the bar shows its operations and the boxes still post. `--card-grid-min` and
+`--card-grid-gap` size the grid.
+
 ### [Grid](./reference/components-grid.md), [PageHeader](./reference/components-page-header.md), [Toolbar](./reference/components-toolbar.md)
 
 ```ts

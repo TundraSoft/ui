@@ -120,6 +120,8 @@ import { entry as liveFeedEntry } from "./catalogue/live-feed.ts";
 import { entry as presenceEntry } from "./catalogue/presence.ts";
 import { entry as loadingBarEntry } from "./catalogue/loading-bar.ts";
 import { entry as loadMoreEntry } from "./catalogue/load-more.ts";
+import { cardCases } from "./catalogue/card.ts";
+import { entry as cardGridEntry } from "./catalogue/card-grid.ts";
 import {
   commandItems,
   type DemoRoutes,
@@ -255,6 +257,7 @@ const GROUP_OF: Record<string, CatalogueGroup> = {
   progress: "data",
   chart: "charts",
   card: "cards",
+  "card-grid": "cards",
   grid: "cards",
   "page-header": "cards",
   toolbar: "cards",
@@ -399,6 +402,7 @@ const splitEntries: ((routes: DemoRoutes, state: CatalogueState) => CatalogueEnt
   presenceEntry,
   loadingBarEntry,
   loadMoreEntry,
+  cardGridEntry,
 ];
 
 const c = (label: string, html: Html): CatalogueCase => ({ label, html });
@@ -976,6 +980,7 @@ function entries(routes: DemoRoutes, state: CatalogueState): Omit<CatalogueEntry
             })}</div>
           `,
         ),
+        ...cardCases(routes),
       ],
     },
     {

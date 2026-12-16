@@ -51,6 +51,7 @@ import { layoutIndex, type LayoutName, layoutNames, layoutSamples } from "../sha
 import { catalogue, catalogueCss, type CatalogueGroup, catalogueGroups, catalogueHtml } from "../shared/catalogue.ts";
 import { feedChannels, feedItemFragment } from "../shared/catalogue/live-feed.ts";
 import { slowFragment } from "../shared/catalogue/loading-bar.ts";
+import { acmeCard, acmeForm } from "../shared/catalogue/card.ts";
 import { moreList, moreLists, morePage } from "../shared/catalogue/load-more.ts";
 import { presenceChannels } from "../shared/catalogue/presence.ts";
 import { demoHarnessJs } from "../pages/site/assets.ts";
@@ -231,6 +232,7 @@ const appRoutes = (period: PeriodState): DemoRoutes => {
     more: (list, page) => `/fragments/more?list=${list}&page=${page}`,
     feedItem: "/fragments/feed-item?n={n}",
     slow: "/fragments/slow",
+    cardEdit: (mode) => `/fragments/card/${mode}`,
   };
 };
 const GroupPage = template<GroupData>((data) => {
@@ -695,6 +697,16 @@ const SanitizeFragment = template<{ html: string }>((d) => raw(demoSanitise(d.ht
  * back as `ComboboxCreated`; a missing or taken name re-renders the fields
  * with the message (§6).
  */
+/* The card that edits in place: the card, its form, or the form again with the name refused. */
+type CardEditData = { mode: "view" | "edit"; name: string; domain: string; error?: string };
+const CardEditFragment = template<CardEditData>((d) => {
+  const routes = appRoutes({});
+  return d.mode === "view"
+    ? acmeCard(routes, d.name, d.domain)
+    : acmeForm(routes, { name: d.name, domain: d.domain }, d.error);
+}, "CardEditFragment");
+const acme = { name: "Acme Inc.", domain: "go.acme.com" };
+
 const TagCreateFragment = template<{ name: string; kind: string; error?: string }>(
   (d) =>
     d.error ? tagCreateFields("cat-cb-create-new", { name: d.name, kind: d.kind, error: d.error }) : ComboboxCreated({
@@ -993,6 +1005,25 @@ export async function createApp(options: AppOptions = {}): Promise<Application> 
     };
     if (!ctx.isSwap) return { content: result, redirect: "/components/forms" };
     return { content: result };
+  });
+  // The card that edits in place (catalogue #cat-card-edit): GET the card or
+  // its form (each outer-swapped over the other), POST a save — the card
+  // with what was saved, or the form again (422) when the name is empty;
+  // without the runtime, a redirect back to the page (PRG).
+  for (const mode of ["view", "edit"] as const) {
+    app.get(`/fragments/card/${mode}`, { template: CardEditFragment }, () => ({ content: { mode, ...acme } }));
+  }
+  app.post("/fragments/card/save", { template: CardEditFragment }, async (ctx) => {
+    const body = ((await ctx.payload) ?? {}) as Record<string, string>;
+    const name = String(body.name ?? "").trim();
+    const domain = String(body.domain ?? "").trim();
+    if (!name) {
+      return { status: 422, content: { mode: "edit" as const, name, domain, error: "Name the organisation." } };
+    }
+    acme.name = name;
+    acme.domain = domain;
+    const content = { mode: "view" as const, ...acme };
+    return ctx.isSwap ? { content } : { content, redirect: "/components/cards#cat-card-edit" };
   });
   // Combobox.createAction: the create form's fields come in, a ComboboxCreated (or the form again, 422) goes back.
   app.post("/fragments/tags/create", { template: TagCreateFragment }, async (ctx) => {

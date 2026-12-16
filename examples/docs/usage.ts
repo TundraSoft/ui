@@ -15,7 +15,7 @@ import { Avatar, AvatarGroup } from "../../components/avatar/avatar.ts";
 import { Badge, Chip } from "../../components/badge/badge.ts";
 import { Breadcrumb } from "../../components/breadcrumb/breadcrumb.ts";
 import { Button, ButtonGroup, CopyButton } from "../../components/button/button.ts";
-import { Card } from "../../components/card/card.ts";
+import { Card, CardEdit } from "../../components/card/card.ts";
 import { flags, sampleCountries } from "../shared/flags.ts";
 import { CardFields } from "../../components/card-fields/card-fields.ts";
 import { Chart, ChartScript } from "../../components/chart/chart.ts";
@@ -93,6 +93,7 @@ import { usage as statusIslandUsage } from "./usage/status-island.ts";
 import { usage as streamingTextUsage } from "./usage/streaming-text.ts";
 import { usage as likeButtonUsage } from "./usage/like-button.ts";
 import { usage as actionStripUsage } from "./usage/action-strip.ts";
+import { usage as cardGridUsage } from "./usage/card-grid.ts";
 import { usage as liquidGaugeUsage } from "./usage/liquid-gauge.ts";
 import { usage as ratingUsage } from "./usage/rating.ts";
 import { usage as separatorUsage } from "./usage/separator.ts";
@@ -165,6 +166,7 @@ const splitUsage: Record<string, UsageExample[]>[] = [
   streamingTextUsage,
   likeButtonUsage,
   actionStripUsage,
+  cardGridUsage,
   liquidGaugeUsage,
   ratingUsage,
   separatorUsage,
@@ -306,6 +308,62 @@ const ownUsage: Record<string, UsageExample[]> = {
           `,
           footer: Badge({ label: "Active", variant: "success", dot: true }),
         }),
+    },
+    {
+      title: "A card with a status edge and a ⋮ menu that a right-click opens too",
+      note:
+        "The menu is `RowActions`: Delete is a POST form that asks first. A right-click on the card, or Shift+F10 inside it, opens the same menu.",
+      render: () =>
+        Card({
+          id: "domain-promo",
+          title: "promo.acme.com",
+          subtitle: "Certificate expired 2 days ago",
+          status: { tone: "danger", label: "Failing" },
+          menu: {
+            csrfToken: "token-from-view",
+            items: [
+              { label: "Open settings", href: "/domains/promo" },
+              { label: "Renew certificate", post: "/domains/promo/renew", target: "#domain-promo" },
+              {
+                label: "Remove",
+                danger: true,
+                post: "/domains/promo/delete",
+                confirm: "Links on this domain stop working.",
+                confirmTitle: "Remove promo.acme.com?",
+              },
+            ],
+          },
+        }),
+    },
+    {
+      title: "Edit in place: the card and the form it morphs into",
+      note:
+        "Edit swaps the card for `CardEdit` (outer, into `#org-acme`); Save answers with the card again. Both carry `data-morph`, so the swap's View Transition grows one into the other.",
+      render: () =>
+        html`${
+          Card({
+            id: "org-acme",
+            title: "Acme Inc.",
+            subtitle: "Business · 12 seats",
+            edit: { href: "/orgs/acme/edit" },
+            body: html`<p>Domain: go.acme.com</p>`,
+          })
+        }${
+          CardEdit({
+            id: "org-acme-form",
+            title: "Edit organisation",
+            action: "/orgs/acme",
+            cancelHref: "/orgs/acme/card",
+            csrfToken: "token-from-view",
+            fields: html`${
+              FormField({
+                id: "org-name",
+                label: "Name",
+                control: Input({ id: "org-name", name: "name", value: "Acme Inc." }),
+              })
+            }`,
+          })
+        }`,
     },
   ],
   "components/chart": [

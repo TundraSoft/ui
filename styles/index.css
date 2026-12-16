@@ -21,6 +21,7 @@
 @import "../layouts/focus/focus.css" layer(layouts);
 
 @import "../components/card/card.css" layer(components);
+@import "../components/card-grid/card-grid.css" layer(components);
 @import "../components/button/button.css" layer(components);
 @import "../components/switch/switch.css" layer(components);
 @import "../components/choice/choice.css" layer(components);

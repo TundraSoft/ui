@@ -14292,6 +14292,441 @@ async function staticDemoResults(group: string): Promise<void> {
  * tooltip, a Popover opened from a trigger elsewhere, the confirm dialog's
  * type / hold / trigger-text options, and the compact flush DataTable.
  */
+/**
+ * The "Cards and card menus" round (2026-12-17): a card's ⋮ menu that a
+ * right-click, Shift+F10 and the menu key open too; Card({ status }) in
+ * every tone, in RTL and in forced colours; Card({ select }) as the card's
+ * label; edit in place (CardEdit, a morphing swap, focus in and back,
+ * Escape); tilt on a clickable card; CardGrid's bulk bar (count, select
+ * all, posted fields, nothing moving) and keyboard reorder; 375px.
+ */
+async function cardMocks(group: string): Promise<void> {
+  if (group !== "cards") return;
+  const open = async (name: string, width = 1280, media: { name: string; value: string }[] = []) => {
+    const p = await browser.newPage();
+    await p.emulateMediaFeatures([{ name: "prefers-color-scheme", value: "light" }, ...media]);
+    await p.setViewport({ width, height: 900 });
+    p.on("pageerror", (e) => fail(`${fileOf(name)} (cards): pageerror: ${e}`));
+    await p.goto(`file://${root}/${fileOf(name)}`, { waitUntil: "networkidle0", timeout: 30000 });
+    return p;
+  };
+  const sleep = (ms: number) => new Promise((done) => setTimeout(done, ms));
+  /** The centre of an element's box (scrolled into view first), for a real pointer press. */
+  const centre = (p: Page, sel: string) =>
+    p.$eval(sel, (el) => {
+      el.scrollIntoView({ block: "center", behavior: "instant" });
+      const r = el.getBoundingClientRect();
+      return { x: r.left + r.width / 2, y: r.top + r.height / 2 };
+    });
+
+  {
+    // 1 — one menu: the ⋮, a right-click on the card and Shift+F10 inside it open the same Dropdown.
+    const p = await open("card");
+    const at = await centre(p, "#cat-card-menu .card__body");
+    await p.mouse.click(at.x, at.y, { button: "right" });
+    await sleep(250);
+    const right = await p.evaluate(() => {
+      const panel = document.querySelector<HTMLElement>("#cat-card-menu-menu-panel")!;
+      const trigger = document.querySelector<HTMLElement>("#cat-card-menu [data-row-actions]")!;
+      return {
+        open: !panel.hidden,
+        expanded: trigger.getAttribute("aria-expanded"),
+        focus: panel.contains(document.activeElement) ? document.activeElement!.textContent?.trim() : null,
+        // Destructive items are POST forms that ask first.
+        deleteForm: (() => {
+          const del = [...panel.querySelectorAll("button")].find((b) => b.textContent?.trim() === "Delete");
+          const form = del?.closest("form");
+          return Boolean(form && form.method === "post" && del?.hasAttribute("data-confirm"));
+        })(),
+      };
+    });
+    check(
+      right.open && right.expanded === "true" && right.focus === "Open",
+      `card menu: a right-click on the card opens its ⋮ menu with focus on the first item (${JSON.stringify(right)})`,
+    );
+    check(right.deleteForm, "card menu: Delete is a POST form with data-confirm");
+    await p.keyboard.press("Escape");
+    await sleep(300);
+    const closed = await p.evaluate(() => ({
+      hidden: document.querySelector<HTMLElement>("#cat-card-menu-menu-panel")!.hidden,
+      back: document.activeElement?.matches("#cat-card-menu [data-row-actions]") ?? false,
+    }));
+    check(closed.hidden && closed.back, `card menu: Escape closes it, focus back on the ⋮ (${JSON.stringify(closed)})`);
+
+    // Shift+F10 from the title link of a linked card, and the menu key.
+    await p.focus("#cat-card-menu-link .card__title-link");
+    await p.keyboard.down("Shift");
+    await p.keyboard.press("F10");
+    await p.keyboard.up("Shift");
+    await sleep(250);
+    const shifted = await p.evaluate(() => {
+      const panel = document.querySelector<HTMLElement>("#cat-card-menu-link-menu-panel")!;
+      return { open: !panel.hidden, inside: panel.contains(document.activeElement) };
+    });
+    check(
+      shifted.open && shifted.inside,
+      `card menu: Shift+F10 inside the card opens it, focus in it (${JSON.stringify(shifted)})`,
+    );
+    await p.keyboard.press("Escape");
+    await sleep(300);
+    const menuKey = await p.evaluate(async () => {
+      const link = document.querySelector<HTMLElement>("#cat-card-menu-link .card__title-link")!;
+      link.focus();
+      const e = new KeyboardEvent("keydown", { key: "ContextMenu", bubbles: true, cancelable: true });
+      link.dispatchEvent(e);
+      await new Promise((done) => setTimeout(done, 250));
+      const panel = document.querySelector<HTMLElement>("#cat-card-menu-link-menu-panel")!;
+      const opened = !panel.hidden && panel.contains(document.activeElement);
+      document.activeElement?.dispatchEvent(
+        new KeyboardEvent("keydown", { key: "Escape", bubbles: true, cancelable: true }),
+      );
+      // An icon strip shows every action from 768px: nothing hidden to open, the browser keeps its menu.
+      const strip = document.querySelector<HTMLElement>("#cat-card-icons .card__body")!;
+      const ctx = new MouseEvent("contextmenu", { bubbles: true, cancelable: true });
+      strip.dispatchEvent(ctx);
+      return { prevented: e.defaultPrevented, opened, iconsPrevented: ctx.defaultPrevented };
+    });
+    check(menuKey.prevented && menuKey.opened, `card menu: the menu key opens it too (${JSON.stringify(menuKey)})`);
+    check(!menuKey.iconsPrevented, "card menu: a card whose icons are all shown leaves the browser's own menu");
+    await p.close();
+
+    // On a phone the icon strip folds into one kebab, which a right-click opens.
+    const phone = await open("card", 375);
+    const strip = await phone.evaluate(async () => {
+      const body = document.querySelector<HTMLElement>("#cat-card-icons .card__body")!;
+      body.scrollIntoView({ block: "center", behavior: "instant" });
+      const ctx = new MouseEvent("contextmenu", { bubbles: true, cancelable: true });
+      body.dispatchEvent(ctx);
+      await new Promise((done) => setTimeout(done, 400));
+      const sheet = document.querySelector<HTMLDialogElement>("dialog[data-action-sheet]");
+      const strip = document.querySelector<HTMLElement>("#cat-card-icons .action-strip")!;
+      return {
+        prevented: ctx.defaultPrevented,
+        opened: sheet ? sheet.open : strip.classList.contains("action-strip--expanded"),
+        overflow: document.documentElement.scrollWidth - innerWidth,
+      };
+    });
+    check(
+      strip.prevented && strip.opened,
+      `card menu at 375: a right-click opens the folded actions (${JSON.stringify(strip)})`,
+    );
+    check(strip.overflow <= 0, `card at 375: the page is ${strip.overflow}px too wide`);
+    await phone.close();
+  }
+
+  {
+    // 6 — status: the edge is the tone's colour at the start edge, the words are there too.
+    const p = await open("card");
+    const read = () =>
+      p.evaluate(() =>
+        ["success", "warning", "danger", "info", "neutral"].map((tone) => {
+          const card = document.querySelector<HTMLElement>(`#cat-card-status-${tone}`)!;
+          const cs = getComputedStyle(card);
+          const probe = document.createElement("span");
+          const token = { neutral: "--color-text-subtle" }[tone] ?? `--color-${tone}`;
+          probe.style.color = `var(${token})`;
+          card.append(probe);
+          const want = getComputedStyle(probe).color;
+          probe.remove();
+          return {
+            tone,
+            left: parseFloat(cs.borderLeftWidth),
+            right: parseFloat(cs.borderRightWidth),
+            colour: cs.borderLeftColor === want,
+            rightColour: cs.borderRightColor === want,
+            words: card.textContent?.replace(/\s+/g, " ").trim(),
+            badge: Boolean(card.querySelector(".badge.card__status")),
+          };
+        })
+      );
+    const ltr = await read();
+    for (const s of ltr) {
+      check(
+        s.left === 4 && s.right === 1 && s.colour,
+        `card status ${s.tone}: a 4px edge in its tone at the start (${JSON.stringify(s)})`,
+      );
+    }
+    check(
+      ltr.find((s) => s.tone === "success")?.words?.includes("Live") &&
+        ltr.find((s) => s.tone === "neutral")?.words?.includes("Paused") &&
+        !ltr.find((s) => s.tone === "neutral")?.badge,
+      `card status: the state is in words, as a badge or screen-reader text (${
+        JSON.stringify(ltr.map((s) => s.words))
+      })`,
+    );
+    await p.evaluate(() => document.documentElement.setAttribute("dir", "rtl"));
+    const rtl = await read();
+    check(
+      rtl.every((s) => s.right === 4 && s.left === 1 && s.rightColour),
+      `card status in RTL: the edge moves to the right (${JSON.stringify(rtl.map((s) => [s.left, s.right]))})`,
+    );
+    await p.close();
+    const forced = await open("card", 1280, [{ name: "forced-colors", value: "active" }]);
+    const edge = await forced.$eval(
+      "#cat-card-status-danger",
+      (el) => parseFloat(getComputedStyle(el).borderLeftWidth),
+    );
+    check(edge >= 6, `card status in forced colours: the edge stays a thick border (${edge}px)`);
+    await forced.close();
+  }
+
+  {
+    // Select: a card that is no link is its checkbox's label.
+    const p = await open("card");
+    // The footer sits above the stretched label (its controls keep their clicks): press the header's text.
+    const head = await centre(p, "#cat-card-select .card__subtitle");
+    await p.mouse.click(head.x, head.y);
+    await sleep(50);
+    const picked = await p.$eval("#cat-card-select", (card) => ({
+      checked: card.querySelector<HTMLInputElement>("[data-card-select]")!.checked,
+      selected: card.classList.contains("card--selected"),
+    }));
+    check(picked.checked && picked.selected, `card select: a click on the card ticks it (${JSON.stringify(picked)})`);
+    await p.close();
+  }
+
+  {
+    // 3 — edit in place: Edit swaps the card for its form (a View Transition morph), Save swaps it back.
+    const p = await open("card");
+    const settle = () =>
+      p.evaluate(async () => {
+        await new Promise((done) => setTimeout(done, 350));
+        // deno-lint-ignore no-explicit-any
+        await (document as any).activeViewTransition?.finished.catch(() => {});
+      });
+    const edit = await centre(p, "#cat-card-edit [data-card-edit]");
+    const name = await p.$eval(
+      "#cat-card-edit",
+      (el) => (el as HTMLElement).style.getPropertyValue("view-transition-name"),
+    );
+    await p.mouse.click(edit.x, edit.y);
+    await settle();
+    const form = await p.evaluate(() => {
+      const f = document.querySelector<HTMLFormElement>("#cat-card-edit")!;
+      return {
+        tag: f.tagName,
+        morph: f.style.getPropertyValue("view-transition-name"),
+        focus: document.activeElement?.id,
+        swap: f.dataset.swap,
+        inForm: Boolean(f.parentElement?.closest("form")),
+      };
+    });
+    check(
+      name === "morph-cat-card-edit" && form.tag === "FORM" && form.morph === name && form.swap === "outer" &&
+        !form.inForm,
+      `card edit: Edit swaps the card for its form, both named for the morph (${name}, ${JSON.stringify(form)})`,
+    );
+    check(form.focus === "cat-card-edit-name", `card edit: focus moves to the form's first field (${form.focus})`);
+    await p.$eval("#cat-card-edit-name", (el) => ((el as HTMLInputElement).value = ""));
+    await p.type("#cat-card-edit-name", "Acme Group");
+    await p.keyboard.press("Enter");
+    await settle();
+    const saved = await p.evaluate(() => {
+      const card = document.querySelector<HTMLElement>("#cat-card-edit")!;
+      return {
+        tag: card.tagName,
+        title: card.querySelector(".card__title")?.textContent?.trim(),
+        focus: document.activeElement?.matches("#cat-card-edit [data-card-edit]") ?? false,
+      };
+    });
+    check(
+      saved.tag === "DIV" && saved.title === "Acme Group" && saved.focus,
+      `card edit: Save swaps the card back with the new name, focus on Edit (${JSON.stringify(saved)})`,
+    );
+    await p.keyboard.press("Enter"); // Edit again, from the keyboard
+    await settle();
+    await p.keyboard.press("Escape");
+    await settle();
+    const cancelled = await p.evaluate(() => ({
+      tag: document.querySelector("#cat-card-edit")!.tagName,
+      focus: document.activeElement?.matches("#cat-card-edit [data-card-edit]") ?? false,
+    }));
+    check(
+      cancelled.tag === "DIV" && cancelled.focus,
+      `card edit: Escape cancels back to the card (${JSON.stringify(cancelled)})`,
+    );
+    await p.close();
+  }
+
+  {
+    // 5 — tilt on a clickable card: the hover lift is a translate, so the tilt's transform survives it.
+    const p = await open("card");
+    const box = await p.$eval("#cat-card-tilt", (el) => {
+      el.scrollIntoView({ block: "center", behavior: "instant" });
+      const r = el.getBoundingClientRect();
+      return { x: r.left, y: r.top, w: r.width, h: r.height };
+    });
+    for (let i = 0; i <= 8; i++) await p.mouse.move(box.x + (box.w * i) / 8, box.y + box.h / 2, { steps: 1 });
+    await sleep(60);
+    const t = await p.$eval("#cat-card-tilt", (el) => {
+      const cs = getComputedStyle(el);
+      return { transform: cs.transform, translate: cs.translate, shine: el.classList.contains("is-tilting") };
+    });
+    check(
+      t.transform.startsWith("matrix3d") && t.translate === "0px -2px" && t.shine,
+      `card tilt: the card tilts (transform) while lifted (translate) under the pointer (${JSON.stringify(t)})`,
+    );
+    await p.close();
+  }
+
+  {
+    // 2 — selectable cards with a bulk bar: the DataTable's idiom.
+    const p = await open("card-grid");
+    const at = await centre(p, "#cat-cg-bulk-launch .card__subtitle");
+    const before = await p.evaluate(() => {
+      const grid = document.querySelector<HTMLElement>("#cat-cg-bulk")!;
+      const bar = grid.querySelector<HTMLElement>("[data-card-grid-bar]")!;
+      const all = bar.querySelector<HTMLElement>("[data-card-grid-all]")!;
+      return {
+        active: bar.classList.contains("is-active"),
+        all: all.checkVisibility() ? all.textContent : null,
+        actions: bar.querySelector<HTMLElement>(".card-grid__actions")!.checkVisibility(),
+        top: document.querySelector("#cat-cg-bulk-launch")!.getBoundingClientRect().top,
+        inForm: [...grid.querySelectorAll(".card")].some((c) => c.closest("form")),
+        joined: [...grid.querySelectorAll<HTMLInputElement>("[data-card-select]")].every((b) =>
+          b.form?.id === "cat-cg-bulk-bulk"
+        ),
+      };
+    });
+    check(
+      !before.active && before.all === "Select all 6" && !before.actions,
+      `card grid: at rest the bar offers Select all and nothing else (${JSON.stringify(before)})`,
+    );
+    check(
+      !before.inForm && before.joined,
+      "card grid: the cards are in no form; their boxes join the bulk form by `form`",
+    );
+    await p.mouse.click(at.x, at.y);
+    await sleep(80);
+    const one = await p.evaluate(() => {
+      const bar = document.querySelector<HTMLElement>("#cat-cg-bulk [data-card-grid-bar]")!;
+      return {
+        active: bar.classList.contains("is-active"),
+        count: bar.querySelector("[data-card-grid-count]")!.textContent,
+        ink: getComputedStyle(bar).backgroundColor,
+        top: document.querySelector("#cat-cg-bulk-launch")!.getBoundingClientRect().top,
+        selected: document.querySelector("#cat-cg-bulk-launch")!.classList.contains("card--selected"),
+      };
+    });
+    check(
+      one.active && one.count === "1 selected" && one.selected && one.ink !== "rgba(0, 0, 0, 0)",
+      `card grid: ticking a card turns the bar to ink with the count (${JSON.stringify(one)})`,
+    );
+    check(
+      Math.abs(one.top - before.top) < 1,
+      `card grid: nothing moves when the bar turns active (${before.top} → ${one.top})`,
+    );
+    await p.click("#cat-cg-bulk [data-card-grid-all]");
+    await sleep(50);
+    const all = await p.evaluate(() => {
+      const bar = document.querySelector<HTMLElement>("#cat-cg-bulk [data-card-grid-bar]")!;
+      return {
+        count: bar.querySelector("[data-card-grid-count]")!.textContent,
+        allHidden: bar.querySelector<HTMLElement>("[data-card-grid-all]")!.hidden,
+        focus: document.activeElement?.matches("[data-card-grid-clear]") ?? false,
+      };
+    });
+    check(
+      all.count === "6 selected" && all.allHidden && all.focus,
+      `card grid: Select all ticks all six (${JSON.stringify(all)})`,
+    );
+    const posted = await p.evaluate(() => {
+      const form = document.querySelector<HTMLFormElement>("#cat-cg-bulk-bulk")!;
+      let fields: [string, string][] = [];
+      form.addEventListener("submit", (e) => {
+        fields = [...new FormData(form, e.submitter).entries()].map(([k, v]) => [k, String(v)]);
+        e.preventDefault();
+      }, { once: true });
+      form.querySelector<HTMLButtonElement>("button[value='tag']")!.click();
+      return { fields, method: form.method, swap: form.dataset.swap, target: form.dataset.target };
+    });
+    const selected = posted.fields.filter(([k]) => k === "selected").map(([, v]) => v);
+    check(
+      selected.join(",") === "launch,price,web26,docs,jobs,up" &&
+        posted.fields.some(([k, v]) => k === "op" && v === "tag") &&
+        posted.method === "post" && posted.swap === "outer" && posted.target === "#cat-cg-bulk",
+      `card grid: the bulk form posts selected + op and swaps the grid (${JSON.stringify(posted)})`,
+    );
+    await p.click("#cat-cg-bulk [data-card-grid-clear]");
+    await sleep(50);
+    const cleared = await p.evaluate(() => ({
+      active: document.querySelector("#cat-cg-bulk [data-card-grid-bar]")!.classList.contains("is-active"),
+      ticked: document.querySelectorAll("#cat-cg-bulk [data-card-select]:checked").length,
+      focus: document.activeElement?.matches("[data-card-grid-all]") ?? false,
+    }));
+    check(
+      !cleared.active && cleared.ticked === 0 && cleared.focus,
+      `card grid: Clear unticks all, focus on Select all (${JSON.stringify(cleared)})`,
+    );
+
+    // A server-rendered selection shows the bar at once; a card with selectable: false has no box.
+    const all2 = await p.evaluate(() => ({
+      active: document.querySelector("#cat-cg-all [data-card-grid-bar]")!.classList.contains("is-active"),
+      count: document.querySelector("#cat-cg-all [data-card-grid-count]")!.textContent,
+      system: Boolean(document.querySelector("#cat-cg-all-system [data-card-select]")),
+    }));
+    check(
+      all2.active && all2.count === "1 group selected" && !all2.system,
+      `card grid: rendered selection and opt-out (${JSON.stringify(all2)})`,
+    );
+    // Right-click a grid card: its own menu.
+    const spot = await centre(p, "#cat-cg-all-docs .card__subtitle");
+    await p.mouse.click(spot.x, spot.y, { button: "right" });
+    await sleep(250);
+    const gridMenu = await p.evaluate(() => {
+      const panel = document.querySelector<HTMLElement>("#cat-cg-all-docs-menu-panel")!;
+      return { open: !panel.hidden, inside: panel.contains(document.activeElement) };
+    });
+    check(
+      gridMenu.open && gridMenu.inside,
+      `card grid: a right-click on a card opens that card's menu (${JSON.stringify(gridMenu)})`,
+    );
+    await p.keyboard.press("Escape");
+
+    // 4 — reorder from the keyboard, across and down the grid.
+    const order = () =>
+      p.$$eval("#cat-cg-sort [data-sortable-value]", (els) => els.map((el) => (el as HTMLInputElement).value));
+    const start = await order();
+    await p.focus("#cat-cg-sort-handle-clicks");
+    await p.keyboard.press("Space");
+    await p.keyboard.press("ArrowRight");
+    await p.keyboard.press("Space");
+    await sleep(400);
+    const across = await order();
+    const cols = await p.$eval(
+      "#cat-cg-sort .card-grid__items",
+      (el) => getComputedStyle(el).gridTemplateColumns.split(" ").length,
+    );
+    await p.focus("#cat-cg-sort-handle-clicks");
+    await p.keyboard.press("Space");
+    await p.keyboard.press("ArrowDown");
+    await p.keyboard.press("Space");
+    await sleep(400);
+    const down = await order();
+    const focus = await p.evaluate(() => document.activeElement?.id);
+    check(
+      start[0] === "clicks" && across[1] === "clicks" && across[0] === "countries" &&
+        down.indexOf("clicks") === 1 + cols &&
+        focus === "cat-cg-sort-handle-clicks",
+      `card grid sortable: Space + arrows move a card across and down a row (${cols} columns; ${start} → ${across} → ${down}; focus ${focus})`,
+    );
+    await p.close();
+
+    // 375: one column, nothing sideways.
+    const phone = await open("card-grid", 375);
+    const narrow = await phone.evaluate(() => ({
+      overflow: document.documentElement.scrollWidth - innerWidth,
+      cols: getComputedStyle(document.querySelector("#cat-cg-bulk .card-grid__items")!).gridTemplateColumns.split(" ")
+        .length,
+    }));
+    check(
+      narrow.overflow <= 0 && narrow.cols === 1,
+      `card grid at 375: one column, no overflow (${JSON.stringify(narrow)})`,
+    );
+    await phone.close();
+  }
+}
+
 async function brevilyAsks(group: string): Promise<void> {
   const open = async (name: string, width = 1280) => {
     const p = await browser.newPage();
@@ -17219,6 +17654,7 @@ for (const group of catalogueGroups) {
   await brevilyAsks(group.id).catch((e) => fail(`${group.id}: the Brevily asks checks threw: ${e}`));
   await staticDemoResults(group.id).catch((e) => fail(`${group.id}: the static demo checks threw: ${e}`));
   await pricingMocks(group.id).catch((e) => fail(`${group.id}: the pricing mock checks threw: ${e}`));
+  await cardMocks(group.id).catch((e) => fail(`${group.id}: the card checks threw: ${e}`));
 }
 
 await browser.close();

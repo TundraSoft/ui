@@ -184,6 +184,11 @@
   --dropdown-max-height: min(20rem, 60vh);
   /* The consent banner's card at the foot of the viewport. */
   --consent-max-width: 56rem;
+  /* Card({ status }): the width of the coloured start edge. */
+  --card-status-width: 4px;
+  /* CardGrid: the narrowest a card gets before the grid drops a column, and the gap. */
+  --card-grid-min: 15rem;
+  --card-grid-gap: var(--space-4);
 
   /* Motion. Three durations and three curves; every transition and
      animation in the kit is built from these, and reset.css's

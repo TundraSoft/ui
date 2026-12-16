@@ -223,6 +223,12 @@ export const COMPONENTS: Record<string, ComponentInfo> = {
     icon: "folder",
     blurb: "The basic surface: header, media, body and footer, as a link or a button.",
   },
+  "card-grid": {
+    label: "Card grid",
+    icon: "dashboard",
+    blurb:
+      "Cards that behave like rows: tick them for a bulk bar, drag them into a new order, right-click for their menu.",
+  },
   grid: { label: "Grid", icon: "dashboard", blurb: "Twelve columns with spans per breakpoint and a gap scale." },
   separator: { label: "Separator", icon: "minus", blurb: "A horizontal or vertical rule, with an optional label." },
   ratio: { label: "Aspect ratio", icon: "image", blurb: "A box that holds media at a fixed aspect ratio." },
@@ -475,7 +481,10 @@ export const COMPONENT_TREE: readonly {
     icon: "dashboard",
     blurb: "Surfaces, page sections and long-form content.",
     sections: [
-      { label: "Containers", items: ["card", "grid", "separator", "ratio", "figure", "split-pane", "scroll-area"] },
+      {
+        label: "Containers",
+        items: ["card", "card-grid", "grid", "separator", "ratio", "figure", "split-pane", "scroll-area"],
+      },
       { label: "Page sections", items: ["page-header", "toolbar", "tabs", "collapsible", "wizard"] },
       { label: "Content", items: ["prose", "code", "diff"] },
     ],
