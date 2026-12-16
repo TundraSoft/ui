@@ -35,7 +35,7 @@
 }
 
 .live-status__body.is-closing {
-  animation: ui-drop-out var(--duration-exit) var(--ease-in) forwards;
+  animation: ui-drop-out var(--duration-exit) var(--ease-exit) forwards;
 }
 
 .live-status__dot {

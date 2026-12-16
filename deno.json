@@ -3,6 +3,7 @@
   "version": "0.36.2",
   "license": "MIT",
   "exports": {
+    "./action-strip": "./components/action-strip/action-strip.ts",
     "./alert": "./components/alert/alert.ts",
     "./assets": "./assets.ts",
     "./avatar": "./components/avatar/avatar.ts",

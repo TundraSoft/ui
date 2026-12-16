@@ -34,7 +34,7 @@
 }
 
 .sheet.is-closing::backdrop {
-  animation: ui-fade-out var(--duration-exit) var(--ease-in) forwards;
+  animation: ui-fade-out var(--duration-exit) var(--ease-exit) forwards;
 }
 
 .sheet__panel {
@@ -68,19 +68,19 @@
 }
 
 .sheet--end[open] .sheet__panel {
-  animation: ui-slide-in-end var(--duration-slow) var(--ease-out);
+  animation: ui-slide-in-end var(--duration-slow) var(--ease-drawer);
 }
 
 .sheet--end.is-closing .sheet__panel {
-  animation: ui-slide-out-end var(--duration-base) var(--ease-in) forwards;
+  animation: ui-slide-out-end var(--duration-base) var(--ease-exit) forwards;
 }
 
 .sheet--start[open] .sheet__panel {
-  animation: ui-slide-in-start var(--duration-slow) var(--ease-out);
+  animation: ui-slide-in-start var(--duration-slow) var(--ease-drawer);
 }
 
 .sheet--start.is-closing .sheet__panel {
-  animation: ui-slide-out-start var(--duration-base) var(--ease-in) forwards;
+  animation: ui-slide-out-start var(--duration-base) var(--ease-exit) forwards;
 }
 
 [dir="rtl"] .sheet--end[open] .sheet__panel {
@@ -111,11 +111,11 @@
 }
 
 .sheet--bottom[open] .sheet__panel {
-  animation: ui-slide-in-bottom var(--duration-slow) var(--ease-out);
+  animation: ui-slide-in-bottom var(--duration-slow) var(--ease-drawer);
 }
 
 .sheet--bottom.is-closing .sheet__panel {
-  animation: ui-slide-out-bottom var(--duration-base) var(--ease-in) forwards;
+  animation: ui-slide-out-bottom var(--duration-base) var(--ease-exit) forwards;
 }
 
 .sheet__handle {
@@ -130,6 +130,22 @@
 
 .sheet--bottom .sheet__handle {
   display: block;
+}
+
+/* Drag to dismiss (sheet.js): the handle and the header are the grip of a
+   bottom sheet. touch-action keeps the browser from taking the gesture as
+   a scroll; the body still scrolls as before. */
+.sheet--bottom :is(.sheet__handle, .sheet__header) {
+  touch-action: none;
+}
+
+.sheet--bottom .sheet__handle {
+  cursor: grab;
+}
+
+.sheet__panel.is-dragging {
+  cursor: grabbing;
+  user-select: none;
 }
 
 /* The phone rules match the side rules' specificity (and the RTL ones')
@@ -149,16 +165,21 @@
 
   .sheet[open] .sheet__panel,
   [dir="rtl"] .sheet[open] .sheet__panel {
-    animation: ui-slide-in-bottom var(--duration-slow) var(--ease-out);
+    animation: ui-slide-in-bottom var(--duration-slow) var(--ease-drawer);
   }
 
   .sheet.is-closing .sheet__panel,
   [dir="rtl"] .sheet.is-closing .sheet__panel {
-    animation: ui-slide-out-bottom var(--duration-base) var(--ease-in) forwards;
+    animation: ui-slide-out-bottom var(--duration-base) var(--ease-exit) forwards;
   }
 
   .sheet__handle {
     display: block;
+    cursor: grab;
+  }
+
+  .sheet :is(.sheet__handle, .sheet__header) {
+    touch-action: none;
   }
 }
 

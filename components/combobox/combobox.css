@@ -119,7 +119,7 @@
 }
 
 .combobox__list.is-closing {
-  animation: ui-drop-out var(--duration-exit) var(--ease-in) forwards;
+  animation: ui-drop-out var(--duration-exit) var(--ease-exit) forwards;
 }
 
 /* Select's popup: a search box that stays put above a listbox that
@@ -421,6 +421,96 @@
 
 /* The highlighted option and a token are told apart by their ground
    alone; where colours are forced, an outline says the same. */
+/* tokenLead: the option's lead (a kind chip, an avatar) before a token's text. */
+.combobox__token-lead {
+  display: inline-flex;
+  align-items: center;
+  margin-inline-start: calc(var(--space-1) * -1);
+}
+
+/* createButton: a + beside the caret that opens the create form. */
+.combobox__create-open {
+  flex: 0 0 auto;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 24px;
+  min-height: 24px;
+  margin-block: calc(var(--space-1) * -1);
+  padding: 0;
+  border: 0;
+  border-radius: var(--radius-sm);
+  background: none;
+  color: var(--color-text-muted);
+  cursor: pointer;
+
+  &:hover:where(:not(:disabled)) {
+    background: var(--color-surface-sunken);
+    color: var(--color-text);
+  }
+
+  &:focus-visible {
+    @mixin focus-ring 0;
+  }
+}
+
+/* createForm: the panel of fields under the field, placed (fixed) by
+   combobox.js through uiFloat, as wide as the field. */
+.combobox__create {
+  @mixin float-surface;
+  position: fixed;
+  z-index: var(--z-dropdown);
+  inline-size: max(var(--combobox-create-width, 18rem), 16rem);
+  max-inline-size: calc(100vw - 2 * var(--space-4));
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+  padding: var(--space-4);
+  transform-origin: top left;
+  animation: ui-float-in var(--duration-enter) var(--ease-out);
+}
+
+.combobox__create[hidden] {
+  display: none;
+}
+
+.combobox__create.is-closing {
+  animation: ui-float-out var(--duration-exit) var(--ease-out) forwards;
+}
+
+.combobox__create[aria-busy="true"] .combobox__create-actions {
+  opacity: 0.6;
+  pointer-events: none;
+}
+
+.combobox__create-title {
+  margin: 0;
+  font-weight: 600;
+  font-size: var(--font-size-sm);
+}
+
+.combobox__create-fields {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+
+.combobox__create-error {
+  margin: 0;
+  color: var(--color-danger);
+  font-size: var(--font-size-sm);
+}
+
+.combobox__create-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+}
+
 @media (forced-colors: active) {
   .combobox__option[data-active] {
     outline: var(--ring-width) solid Highlight;

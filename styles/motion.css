@@ -444,3 +444,110 @@ html.theme-changing :is(body, .layout__header, .layout__sidebar, .layout__conten
     display: none;
   }
 }
+
+/* Reduced motion: the shared enter and exit keyframes keep their fade and
+   lose their movement (reset.css gives the surfaces that use them a short
+   duration back; everything else is zeroed there). */
+@media (prefers-reduced-motion: reduce) {
+  @keyframes ui-float-in {
+    from {
+      opacity: 0;
+    }
+  }
+
+  @keyframes ui-float-up-in {
+    from {
+      opacity: 0;
+    }
+  }
+
+  @keyframes ui-drop-in {
+    from {
+      opacity: 0;
+    }
+  }
+
+  @keyframes ui-scale-in {
+    from {
+      opacity: 0;
+    }
+  }
+
+  @keyframes ui-rise-in {
+    from {
+      opacity: 0;
+    }
+  }
+
+  @keyframes ui-slide-in-end {
+    from {
+      opacity: 0;
+    }
+  }
+
+  @keyframes ui-slide-in-start {
+    from {
+      opacity: 0;
+    }
+  }
+
+  @keyframes ui-slide-in-bottom {
+    from {
+      opacity: 0;
+    }
+  }
+
+  @keyframes ui-arrive {
+    from {
+      opacity: 0;
+    }
+  }
+
+  @keyframes ui-float-out {
+    to {
+      opacity: 0;
+    }
+  }
+
+  @keyframes ui-float-up-out {
+    to {
+      opacity: 0;
+    }
+  }
+
+  @keyframes ui-drop-out {
+    to {
+      opacity: 0;
+    }
+  }
+
+  @keyframes ui-scale-out {
+    to {
+      opacity: 0;
+    }
+  }
+
+  @keyframes ui-sink-out {
+    to {
+      opacity: 0;
+    }
+  }
+
+  @keyframes ui-slide-out-end {
+    to {
+      opacity: 0;
+    }
+  }
+
+  @keyframes ui-slide-out-start {
+    to {
+      opacity: 0;
+    }
+  }
+
+  @keyframes ui-slide-out-bottom {
+    to {
+      opacity: 0;
+    }
+  }
+}

@@ -282,7 +282,7 @@
 }
 
 .editor__popover.is-closing {
-  animation: ui-float-out var(--duration-exit) var(--ease-in) forwards;
+  animation: ui-float-out var(--duration-exit) var(--ease-exit) forwards;
 }
 
 .editor__dialog {

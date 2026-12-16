@@ -35,6 +35,12 @@ template does, unless `confirmDialog: false`); without it modal.js
 falls back to the browser's `confirm()`, whose only words are the
 trigger's own question and the browser's buttons.
 
+More on the trigger: `data-confirm-title` (the heading), an empty
+`data-confirm=""` (a heading alone, no text), `data-confirm-label` (the
+OK button, else the trigger's own text), `data-confirm-type="<word>"`
+(OK stays off until the word is typed — deleting a workspace) and
+`data-confirm-hold="<ms>"` (OK must be held that long, Button({ hold })).
+
 ## Types
 
 ### `ModalLabels`
@@ -69,8 +75,10 @@ Extends `ModalLabels`.
 | Prop | Type | Required | Description |
 | --- | --- | --- | --- |
 | `title` | `string` | yes | The dialog's heading, when `title` is not given. Default "Are you sure?". |
-| `confirm` | `string` | yes | The OK button; a trigger's `data-confirm-label` overrides it for that one question. Also sent to modal.js (`data-label-confirm`), which rewrites the button for every question. Default "Confirm". |
+| `confirm` | `string` | yes | The OK button when the trigger says nothing better: a trigger's `data-confirm-label` wins, then the trigger's own text ("Delete folder" asks with a "Delete folder" button), then this. Also sent to modal.js (`data-label-confirm`). Default "Confirm". |
 | `cancel` | `string` | yes | The button that drops the action. Default "Cancel". |
+| `type` | `string` | yes | Above the field of a type-to-confirm question (`data-confirm-type`); `{value}` is what has to be typed. Default "Type {value} to confirm." |
+| `hold` | `string` | yes | Read after the OK button's name when it must be held (`data-confirm-hold`). Default "press and hold to confirm" |
 
 ### `ConfirmModalProps`
 
@@ -117,10 +125,18 @@ html`
   </div>
   <div class="modal__body">
     <p class="modal__text" data-confirm-text></p>
+    <label class="modal__type" data-confirm-type-field hidden>
+      <span class="modal__type-label" data-confirm-type-label data-label-type="Type {value} to confirm."></span>
+      <input class="input" type="text" autocomplete="off" spellcheck="false" data-confirm-type-input>
+    </label>
   </div>
   <div class="modal__footer">
     <button type="button" class="btn btn--ghost" data-modal-close>Cancel</button>
-    <button type="button" class="btn" data-confirm-ok>Confirm</button>
+    <button type="button" class="btn" data-confirm-ok>
+      <span data-confirm-ok-text>Confirm</span>
+      <span class="btn__hold" aria-hidden="true" data-confirm-ok-fill></span>
+      <span class="sr-only" data-confirm-hold-hint hidden>, press and hold to confirm</span>
+    </button>
   </div>
 </dialog>
 ```
@@ -209,10 +225,10 @@ html`
 
 Classes defined by `components/modal/modal.css` — structural, token-driven; override from an unlayered stylesheet (see [Theming](../UI-Theming.md)):
 
-`.combobox--open`, `.datepicker--open`, `.is-closing`, `.modal`, `.modal--confirm`, `.modal__body`, `.modal__close`, `.modal__footer`, `.modal__header`, `.modal__text`, `.modal__title`, `.timepicker--open`
+`.combobox--open`, `.datepicker--open`, `.is-closing`, `.modal`, `.modal--confirm`, `.modal__body`, `.modal__close`, `.modal__footer`, `.modal__header`, `.modal__text`, `.modal__title`, `.modal__type`, `.timepicker--open`
 
 ## Behaviour
 
 `components/modal/modal.js` ships in `ui.js` (delegated on `document`, re-initialised after a rAPId swap).
 
-Attributes it reads or writes: `data-confirm`, `data-confirm-default`, `data-confirm-dialog`, `data-confirm-label`, `data-confirm-ok`, `data-confirm-text`, `data-confirm-title`, `data-confirm-title-default`, `data-confirm-tone`, `data-label-confirm`, `data-modal-autoopen`, `data-modal-autoopened`, `data-modal-close`, `data-modal-open`, `data-modal-reset-on-close`, `data-validate`.
+Attributes it reads or writes: `data-confirm`, `data-confirm-default`, `data-confirm-dialog`, `data-confirm-hold`, `data-confirm-hold-hint`, `data-confirm-label`, `data-confirm-ok`, `data-confirm-ok-fill`, `data-confirm-ok-text`, `data-confirm-text`, `data-confirm-title`, `data-confirm-title-default`, `data-confirm-tone`, `data-confirm-type`, `data-confirm-type-field`, `data-confirm-type-input`, `data-confirm-type-label`, `data-hold-confirm`, `data-label-confirm`, `data-label-type`, `data-modal-autoopen`, `data-modal-autoopened`, `data-modal-close`, `data-modal-open`, `data-modal-reset-on-close`, `data-validate`.

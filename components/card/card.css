@@ -50,7 +50,11 @@
     box-shadow:
       var(--shadow-inset-top),
       var(--shadow-md);
-    transform: translateY(-2px);
+
+    /* A lift on a touch screen sticks after the tap: real pointers only. */
+    @media (hover: hover) and (pointer: fine) {
+      transform: translateY(-2px);
+    }
   }
 
   &:active {
@@ -205,6 +209,11 @@
   > :not(:last-child) {
     margin-bottom: var(--space-3);
   }
+}
+
+/* Card({ flush }): the body runs to the card's edges. */
+.card__body--flush {
+  padding: 0;
 }
 
 .card__footer {

@@ -32,7 +32,7 @@
 }
 
 .popover__panel.is-closing {
-  animation: ui-float-out var(--duration-exit) var(--ease-in) forwards;
+  animation: ui-float-out var(--duration-exit) var(--ease-exit) forwards;
 }
 
 /* Flipped above the trigger when there is no room below (popover.js). */
@@ -156,4 +156,16 @@
 
 .popover__footer .btn {
   flex: 1 1 0;
+}
+
+/* Opened by a trigger elsewhere ([data-popover-trigger="#id"]): fixed,
+   placed under that trigger by popover.js (uiFloat.follow). */
+.popover__panel--detached {
+  position: fixed;
+  inset: auto;
+  translate: none;
+}
+
+.popover__panel--detached .popover__arrow {
+  display: none;
 }

@@ -34,7 +34,13 @@
 }
 
 .loading-bar.is-closing {
-  animation: ui-fade-out var(--duration-slow) var(--ease-in) var(--duration-base) forwards;
+  animation: ui-fade-out var(--duration-exit) var(--ease-exit) var(--duration-base) forwards;
+
+  /* The delay lets the fill reach the end first; a fill that does not
+     move needs no wait, only the fade. */
+  @media (prefers-reduced-motion: reduce) {
+    animation-delay: 0s;
+  }
 }
 
 /* The accent may be mapped to the page's own ground in forced colours. */

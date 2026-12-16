@@ -82,7 +82,7 @@
 }
 
 .menubar__panel.is-closing {
-  animation: ui-float-out var(--duration-exit) var(--ease-in) forwards;
+  animation: ui-float-out var(--duration-exit) var(--ease-exit) forwards;
 }
 
 .menubar__panel[data-side="top"].is-closing {

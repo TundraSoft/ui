@@ -171,6 +171,9 @@ html:not(.js) .carousel__bar {
   border-radius: var(--radius-full);
   background: var(--color-surface);
   box-shadow: var(--shadow-md);
+  transition: scale var(--duration-fast) var(--ease-out);
+
+  @mixin press 0.94;
 }
 
 .carousel__side--prev {

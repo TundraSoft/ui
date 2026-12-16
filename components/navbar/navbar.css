@@ -379,7 +379,7 @@
   }
 
   .navbar__panel.is-closing {
-    animation: ui-float-out var(--duration-exit) var(--ease-in) forwards;
+    animation: ui-float-out var(--duration-exit) var(--ease-exit) forwards;
   }
 
   /* A mega panel hangs off the bar itself (the item steps out of the way

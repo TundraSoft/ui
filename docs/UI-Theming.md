@@ -98,9 +98,9 @@ type stay put, so a compact table is still readable.
 on a region to retint the rings inside it). `--focus-ring-color|width|offset` are kept as read-only aliases for code
 that reads them; setting one changes no ring.
 
-**Motion and stacking**: `--duration-fast|base|slow|enter|exit` and `--ease-out|in|in-out|spring` (the
-`--transition-fast|base|slow` shorthands are built from them); `--z-dropdown|sticky|popover|overlay|modal|toast`. See
-[Motion](#motion) below.
+**Motion and stacking**: `--duration-fast|base|slow|enter|exit` and `--ease-out|exit|in|in-out|spring|settle|drawer`,
+`--duration-settle` (the `--transition-fast|base|slow` shorthands are built from them);
+`--z-dropdown|sticky|popover|overlay|modal|toast`. See [Motion](#motion) below.
 
 **Layout**: `--layout-max-width`, `--layout-measure`, `--layout-focus-width`, `--layout-sidebar-width`,
 `--layout-rail-width`, `--layout-aside-width`, `--layout-pane-width`, `--layout-gutter`, `--scroll-padding-top`.
@@ -205,8 +205,14 @@ theme retunes the whole feel from the tokens alone — `--duration-enter: 160ms`
 
 - **Floating panels** (dropdown, popover, select and combobox lists, date and time pickers, the rail flyout) fade and
   rise from their trigger (`ui-float-in`, 220ms, `--ease-out`) and leave the same way, quicker (`ui-float-out`, 150ms,
-  `--ease-in`). Modal, command palette, sheet and lightbox scale from 96% with a backdrop fade (`ui-scale-in`); toasts
-  and banners rise in (`ui-rise-in`); a side sheet slides in from its edge.
+  `--ease-exit`, which is `--ease-out` by default: a close answers at once rather than easing in). Modal, sheet and
+  lightbox scale from 96% with a backdrop fade (`ui-scale-in`); toasts and banners rise in (`ui-rise-in`); a side sheet
+  slides in from its edge on `--ease-drawer` (quick off the edge, a long soft landing). The command palette does not
+  animate: it is a keyboard tool opened many times a day. A stacked toast region rearranges on `--duration-settle` /
+  `--ease-settle` (400ms `ease`, no overshoot); `--ease-spring` is kept for thumbs, ticks and one-off pops.
+- **Pressed**: small controls (close buttons, chip remove, segmented options, pagination links, date-picker days and
+  arrows, carousel arrows) give under the finger with the `press` mixin (`scale`, so it composes with a translate);
+  buttons and toggles scale to 97%. A hold-to-confirm fill is slow while pressed and snaps back in 200ms when released.
 - **Leaving is a convention, not a special case.** A component hides a panel with `uiMotion.exit(el, done)`
   (`shared/js/motion.js`): the element gets `.is-closing`, its stylesheet's `.is-closing` rule plays the `*-out`
   keyframes, and `done` runs after `animationend`. Give any custom partial an `.is-closing` rule and the same helper
@@ -219,8 +225,14 @@ theme retunes the whole feel from the tokens alone — `--duration-enter: 160ms`
   (`html.theme-changing`) — not a View Transition, which would swallow clicks while it runs.
 - **Pressed** buttons and clickable cards scale to 97%; table rows carry a `view-transition-name` from their key, so a
   sorted table re-orders under rAPId's swap transition instead of cross-fading.
-- **Reduced motion** is one switch: `styles/reset.css` zeroes every animation and transition under
-  `prefers-reduced-motion`, the scripts check the same query, and spinners alone keep turning (slowly).
+- **Hover lifts** (clickable cards, feature cards, the FAB, rating stars, colour presets, lightbox thumbnails) apply
+  only under `(hover: hover) and (pointer: fine)`: a tap on a touch screen leaves `:hover` behind, and a card stayed
+  lifted.
+- **Reduced motion** means fewer and gentler animations, not none. Under `prefers-reduced-motion`, `styles/reset.css`
+  zeroes every transition and animation except the enter and exit of the surfaces it lists, which keep a 150ms fade:
+  `styles/motion.css` redefines the shared `ui-*-in|out` keyframes as opacity alone there, so nothing moves and nothing
+  flashes in or out either. Spinners keep turning (slowly). A custom partial that uses a shared keyframe and wants the
+  fade adds its own `animation-duration` under the same query.
 
 The keyframes live in `styles/motion.css` (`ui-fade-in|out`, `ui-float-in|out`, `ui-float-up-in|out`, `ui-scale-in|out`,
 `ui-rise-in`, `ui-sink-out`, `ui-slide-in|out-start|end|bottom`, `ui-reveal`). They animate `transform`; a panel's
