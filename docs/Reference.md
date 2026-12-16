@@ -30,7 +30,7 @@ Every exported function, type and constant, one page per module. Guides: [Gettin
 - [compare-table](reference/components-compare-table.md) — `CompareTable`
 - [consent](reference/components-consent.md) — `ConsentBanner`
 - [context-menu](reference/components-context-menu.md) — `ContextMenu`
-- [data-table](reference/components-data-table.md) — `RowActions`, `DataTable`
+- [data-table](reference/components-data-table.md) — `RowActions`, `DataTableCellEditor`, `DataTable`, `DataTableRows`
 - [datepicker](reference/components-datepicker.md) — `formatDate`, `isoWeek`, `weekDates`, `formatWeek`, `DatePickerPanel`, `DatePicker`
 - [datetimepicker](reference/components-datetimepicker.md) — `toUtcIso`, `utcParts`, `dateTimePresets`, `DateTimePicker`
 - [description-list](reference/components-description-list.md) — `DescriptionList`

@@ -1487,6 +1487,79 @@ for (
     await page.screenshot({ path: `${outDir}/data-live.png` });
     await page.close();
   }
+
+  /* DataTable: a cell saved by its route, rows the server publishes. */
+  {
+    const page = await openProbed("/components/data");
+    await page.waitForFunction(() => (globalThis as unknown as Probe).__live.includes(true), { timeout: 5000 })
+      .catch(() => fail("data grid: /components/data never connected, so the live table did not ask for its channel"));
+    const until = (fn: string, label: string) => page.waitForFunction(fn, { timeout: 5000 }).catch(() => fail(label));
+
+    // Edit by keyboard: F2, type, Enter — the route saves and answers with the cell.
+    const root = "#cat-grid-edit-edit-name-spring";
+    await page.$eval(`${root} [data-inline-edit-open]`, (el) => {
+      el.scrollIntoView({ block: "center", behavior: "instant" });
+      (el as HTMLElement).focus();
+    });
+    await page.keyboard.press("F2");
+    await pause(150);
+    await page.$eval(`${root}-input`, (el) => ((el as HTMLInputElement).value = ""));
+    await page.keyboard.type("Spring sale");
+    await page.keyboard.press("Enter");
+    await until(
+      `document.querySelector("${root} .inline-edit__value")?.textContent.trim() === "Spring sale" && !document.querySelector("${root}").hasAttribute("data-editing")`,
+      "data grid: a cell saved by keyboard never came back from its route",
+    );
+    await settled(page);
+    ok(await stillSamePage(page), "data grid: saving a cell navigated instead of swapping it");
+    ok(
+      await page.evaluate((sel) => document.activeElement?.closest(sel) !== null, root),
+      "data grid: focus left the cell after its save",
+    );
+    // The server refuses an empty name: the cell comes back open with the message.
+    const refused = await page.evaluate(async () => {
+      const res = await fetch("/fragments/grid-cell?id=spring", {
+        method: "POST",
+        headers: { "content-type": "application/x-www-form-urlencoded", "rapid-swap": "1" },
+        body: "name=",
+      });
+      return await res.text();
+    });
+    ok(
+      refused.includes("data-editing") && refused.includes("A link needs a name.") &&
+        refused.includes('id="cat-grid-edit-edit-name-spring"') && !refused.includes("<html"),
+      "data grid: an empty name did not come back as the cell's editor with its message",
+    );
+
+    // A publish of a new key lands on top and glows; a known key replaces its row.
+    await app.publish("cat-grid-live", { key: "n9" });
+    await until(
+      `document.querySelector("#cat-grid-live tr[data-row-key]")?.dataset.rowKey === "n9"`,
+      "data grid: a published row never landed on top of the live table",
+    );
+    const landed = await page.$eval(
+      '#cat-grid-live tr[data-row-key="n9"]',
+      (row) => getComputedStyle((row as HTMLTableRowElement).cells[0]).backgroundColor,
+    );
+    ok(landed !== "rgba(0, 0, 0, 0)", `data grid: the published row does not glow (${landed})`);
+    await app.publish("cat-grid-live", { key: "docs" });
+    await until(
+      `document.querySelector('#cat-grid-live tr[data-row-key="docs"] .data-table__chart-value')?.textContent.trim() === "6,225"`,
+      "data grid: a published known key did not replace its row",
+    );
+    ok(
+      (await page.$$eval("#cat-grid-live tr[data-row-key]", (rows) => rows.length)) === 5,
+      "data grid: a published known key added a row instead of replacing it",
+    );
+    await page.close();
+    // The save is server state: a fresh page shows it.
+    const again = await open("/components/data");
+    ok(
+      (await again.$eval(`${root} .inline-edit__value`, (el) => el.textContent?.trim())) === "Spring sale",
+      "data grid: a saved cell is not what the page renders next time",
+    );
+    await again.close();
+  }
 }
 
 /* ---------------------------------------------------------- inline CSP */

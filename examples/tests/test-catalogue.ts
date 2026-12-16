@@ -9413,11 +9413,17 @@ async function tableFeatures(group: string): Promise<void> {
 
   /* ------------------------------------------------------ lazy details */
   {
-    // No runtime on this page: the first open shows the link.
+    // Nothing on this page can answer the fetch: the first open ends with
+    // the link. (The page's stand-in runtime, there for the live cases, has
+    // no fragment for it, so its request fails after its delay.)
     const p = await open();
     await centre(p, "#cat-dt-lazy");
     await p.click(toggleOf("cat-dt-lazy", "a1"));
-    await pause(400);
+    await p.waitForFunction(
+      () => document.querySelector("#cat-dt-lazy-detail-a1 .data-table__detail-link")?.getClientRects().length,
+      { timeout: 2000 },
+    ).catch(() => {});
+    await pause(100);
     const inert = await p.$eval("#cat-dt-lazy-detail-a1", (detail) => {
       const link = detail.querySelector<HTMLAnchorElement>(".data-table__detail-link")!;
       return {
@@ -14178,6 +14184,308 @@ async function realtimeKit(group: string): Promise<void> {
  * paints more than one flat colour forced; and that a focus ring drawn
  * normally is drawn forced too.
  */
+/**
+ * The data-grid opt-ins of DataTable (2026-12-17): sections that fold with
+ * subtotals and sticky headings, tiny charts, cells edited in place, cards
+ * under section headings on a phone, and rows the server pushes, which glow.
+ * Outcomes, measured: rows on screen, positions, widths, posted fields.
+ */
+async function dataGridMocks(group: string): Promise<void> {
+  if (group !== "data") return;
+  const open = async (width = 1280, reduced = false) => {
+    const p = await browser.newPage();
+    await p.emulateMediaFeatures([
+      { name: "prefers-color-scheme", value: "light" },
+      { name: "prefers-reduced-motion", value: reduced ? "reduce" : "no-preference" },
+    ]);
+    await p.setViewport({ width, height: 900 });
+    p.on("pageerror", (e) => fail(`${fileOf("data-table")} (data grid): pageerror: ${e}`));
+    await p.goto(`file://${root}/${fileOf("data-table")}`, { waitUntil: "networkidle0", timeout: 30000 });
+    return p;
+  };
+
+  // Sections: fold and unfold, subtotals, a sticky heading.
+  {
+    const p = await open();
+    const r = await p.evaluate(async () => {
+      const sleep = (ms: number) => new Promise((done) => setTimeout(done, ms));
+      const table = document.querySelector<HTMLElement>("#cat-grid-sections")!;
+      table.scrollIntoView({ block: "center", behavior: "instant" });
+      const shown = () =>
+        [...table.querySelectorAll("tr.data-table__row")].filter((row) => row.getClientRects().length).length;
+      const toggle = (group: string) =>
+        table.querySelector<HTMLButtonElement>(`tbody[data-group="${group}"] [data-group-toggle]`)!;
+      const start = shown();
+      const partnersStart = toggle("Partners").getAttribute("aria-expanded");
+      toggle("Marketing").click();
+      await sleep(50);
+      const folded = shown();
+      const marketingAria = toggle("Marketing").getAttribute("aria-expanded");
+      const subtotalWhileFolded = Boolean(
+        table.querySelector('tbody[data-group="Marketing"] .data-table__subtotal')?.getClientRects().length,
+      );
+      let event: unknown = null;
+      table.addEventListener("data-table:group", (e) => (event = (e as CustomEvent).detail), { once: true });
+      toggle("Partners").click();
+      await sleep(400);
+      const unfolded = shown();
+      toggle("Marketing").click();
+      await sleep(400);
+      const subtotals = [...table.querySelectorAll(".data-table__subtotal")].map((row) =>
+        row.querySelector("td.data-table__num")?.textContent?.trim()
+      );
+      // Sticky: scroll the capped box until Product's rows pass under the header.
+      const box = table.querySelector<HTMLElement>(".data-table__scroll")!;
+      const heading = table.querySelector<HTMLElement>('tbody[data-group="Product"] .data-table__group > th')!;
+      // The header's cells are what stick (thead itself scrolls away).
+      const head = table.querySelector("thead th:not(.data-table__select)")!;
+      const row = table.querySelector<HTMLElement>('tr[data-row-key="log"]')!;
+      box.scrollTop += row.getBoundingClientRect().top - head.getBoundingClientRect().bottom - 10;
+      await sleep(80);
+      const headBottom = head.getBoundingClientRect().bottom;
+      const stuckTop = heading.getBoundingClientRect().top;
+      const docsUnder = table.querySelector<HTMLElement>('tr[data-row-key="docs"]')!.getBoundingClientRect().top <
+        heading.getBoundingClientRect().bottom;
+      const hit = document.elementFromPoint(heading.getBoundingClientRect().left + 40, stuckTop + 6);
+      return {
+        start,
+        partnersStart,
+        folded,
+        marketingAria,
+        subtotalWhileFolded,
+        unfolded,
+        event,
+        subtotals,
+        headBottom,
+        stuckTop,
+        docsUnder,
+        hitHeading: Boolean(hit && heading.contains(hit)),
+      };
+    });
+    check(
+      r.start === 5 && r.partnersStart === "false",
+      `DataTable groups: a group rendered folded shows its rows (${r.start} rows, aria-expanded ${r.partnersStart})`,
+    );
+    check(
+      r.folded === 2 && r.marketingAria === "false" && r.subtotalWhileFolded,
+      `DataTable groups: folding Marketing leaves ${r.folded} rows (want 2), aria-expanded ${r.marketingAria}, subtotal shown ${r.subtotalWhileFolded}`,
+    );
+    check(
+      r.unfolded === 4 && JSON.stringify(r.event) === JSON.stringify({ group: "Partners", collapsed: false }),
+      `DataTable groups: unfolding Partners shows ${r.unfolded} rows (want 4), event ${JSON.stringify(r.event)}`,
+    );
+    check(
+      r.subtotals.join() === "7,946,6,947,506",
+      `DataTable groups: subtotals read ${r.subtotals.join(" | ")} (want 7,946 | 6,947 | 506)`,
+    );
+    check(
+      Math.abs(r.stuckTop - r.headBottom) <= 1.5 && r.docsUnder && r.hitHeading,
+      `DataTable groups.sticky: the heading sits at ${r.stuckTop}, not under the header (${r.headBottom}), or rows do not pass beneath it`,
+    );
+    await p.close();
+  }
+
+  // Tiny charts, an editable cell by keyboard, compact in a flush card.
+  {
+    const p = await open();
+    const bars = await p.evaluate(() => {
+      const table = document.querySelector<HTMLElement>("#cat-grid-charts")!;
+      table.scrollIntoView({ block: "center", behavior: "instant" });
+      return [...table.querySelectorAll<HTMLElement>("tr.data-table__row")].map((row) => {
+        const bar = row.querySelector(".data-table__chart--bar")!;
+        const track = bar.querySelector(".data-table__chart-track")!.getBoundingClientRect().width;
+        const fill = bar.querySelector(".data-table__chart-fill")!.getBoundingClientRect().width;
+        const columns = [...row.querySelectorAll(".data-table__chart--bars .data-table__chart-fill")].map((c) =>
+          c.getBoundingClientRect().height
+        );
+        return {
+          share: fill / track,
+          text: bar.querySelector(".data-table__chart-value")?.textContent?.trim(),
+          spoken: row.querySelector(".data-table__chart--bars .sr-only")?.textContent?.trim(),
+          hidden: [...row.querySelectorAll(".data-table__chart-svg")].every((svg) =>
+            svg.getAttribute("aria-hidden") === "true"
+          ),
+          columns,
+        };
+      });
+    });
+    const clicks = [4812, 1930, 1204, 6105, 842];
+    const largest = Math.max(...clicks);
+    check(
+      bars.length === 5 && bars.every((b, i) => Math.abs(b.share - clicks[i] / largest) < 0.02),
+      `DataTable chart bar: widths are not the value over the column's largest (${
+        bars.map((b) => b.share.toFixed(2))
+      })`,
+    );
+    check(
+      bars[0]?.text === "4,812" && bars.every((b) => b.hidden),
+      `DataTable chart: the value is not text beside a hidden picture (${bars[0]?.text})`,
+    );
+    const week = bars[0]?.columns ?? [];
+    check(
+      bars[0]?.spoken === "Last 7 days: 3, 5, 4, 8, 9, 7, 10" && week.length === 7 &&
+        Math.abs(week[6] / week[0] - 10 / 3) < 0.2,
+      `DataTable chart bars: the series is not spoken, or the columns are not proportional (${
+        bars[0]?.spoken
+      }; ${week})`,
+    );
+
+    // Edit by keyboard: F2 opens, Escape cancels, Enter posts the cell's own form.
+    await p.evaluate(() => {
+      const cell = document.querySelector<HTMLElement>('#cat-grid-edit tr[data-row-key="spring"] td')!;
+      cell.scrollIntoView({ block: "center", behavior: "instant" });
+      cell.querySelector<HTMLElement>("[data-inline-edit-open]")!.focus();
+      (globalThis as unknown as { posted: unknown[] }).posted = [];
+      document.addEventListener("submit", (event) => {
+        const form = event.target as HTMLFormElement;
+        event.preventDefault();
+        (globalThis as unknown as { posted: unknown[] }).posted.push({
+          fields: [...new FormData(form).entries()].map(([k, v]) => `${k}=${v}`),
+          action: form.getAttribute("data-action"),
+          target: form.getAttribute("data-target"),
+          swap: form.getAttribute("data-swap"),
+          inForm: Boolean(form.parentElement?.closest("form")),
+        });
+      });
+    });
+    const input = "#cat-grid-edit-edit-name-spring-input";
+    await p.keyboard.press("F2");
+    await pause(150);
+    const opened = await p.evaluate((sel) => document.activeElement === document.querySelector(sel), input);
+    await p.keyboard.type("Spring sale");
+    await p.keyboard.press("Escape");
+    await pause(150);
+    const cancelled = await p.evaluate((sel) => ({
+      value: document.querySelector<HTMLInputElement>(sel)!.value,
+      editing: document.querySelector("#cat-grid-edit-edit-name-spring")!.hasAttribute("data-editing"),
+      focus: document.activeElement?.matches("[data-inline-edit-open]") ?? false,
+    }), input);
+    check(opened, "DataTable edit: F2 in the cell did not open its editor with focus in the field");
+    check(
+      cancelled.value === "Spring launch" && !cancelled.editing && cancelled.focus,
+      `DataTable edit: Escape did not restore the value and close (${JSON.stringify(cancelled)})`,
+    );
+    await p.keyboard.press("Enter");
+    await pause(150);
+    await p.evaluate((sel) => (document.querySelector<HTMLInputElement>(sel)!.value = ""), input);
+    await p.keyboard.type("Spring sale");
+    await p.keyboard.press("Enter");
+    await pause(200);
+    const posted = await p.evaluate(() => (globalThis as unknown as { posted: Record<string, unknown>[] }).posted);
+    check(
+      posted.length === 1 && JSON.stringify(posted[0].fields).includes('"name=Spring sale"') &&
+        posted[0].action === "?cell=spring" && posted[0].target === "#cat-grid-edit-edit-name-spring" &&
+        posted[0].swap === "outer" && posted[0].inForm === false,
+      `DataTable edit: Enter did not post the cell's own form to swap itself (${JSON.stringify(posted)})`,
+    );
+
+    const compact = await p.evaluate(() => {
+      const table = document.querySelector<HTMLElement>("#cat-grid-compact")!;
+      table.scrollIntoView({ block: "center", behavior: "instant" });
+      const row = table.querySelector<HTMLElement>("tr.data-table__row")!;
+      const text = row.querySelector<HTMLElement>("[data-inline-edit-open]")!;
+      const card = table.closest(".card")!.getBoundingClientRect();
+      const box = table.getBoundingClientRect();
+      return {
+        row: row.getBoundingClientRect().height,
+        text: text.getBoundingClientRect().height,
+        border: getComputedStyle(table).borderTopWidth,
+        edges: Math.abs(box.left - card.left) <= 1.5 && Math.abs(box.right - card.right) <= 1.5,
+      };
+    });
+    check(
+      compact.row <= 29 && compact.text <= 28 && compact.text >= 24 && compact.border === "0px" && compact.edges,
+      `DataTable compact in a flush card: row ${compact.row}px, editor ${compact.text}px, border ${compact.border}, edges ${compact.edges}`,
+    );
+    await p.close();
+  }
+
+  // On a phone: cards under their section headings, the subtotal with them.
+  {
+    const p = await open(375);
+    const r = await p.evaluate(() => {
+      const table = document.querySelector<HTMLElement>("#cat-grid-sections")!;
+      table.scrollIntoView({ block: "start", behavior: "instant" });
+      return [...table.querySelectorAll<HTMLElement>("tbody.data-table__section")].map((section) => {
+        const heading = section.querySelector<HTMLElement>(".data-table__group")!.getBoundingClientRect();
+        const subtotal = section.querySelector<HTMLElement>(".data-table__subtotal")!.getBoundingClientRect();
+        const cards = [...section.querySelectorAll<HTMLElement>("tr.data-table__row")]
+          .filter((row) => row.getClientRects().length)
+          .map((row) => row.getBoundingClientRect());
+        return {
+          group: section.dataset.group,
+          heading: heading.height > 0,
+          order: cards.every((c) => c.top >= subtotal.bottom - 1) && subtotal.top >= heading.bottom - 1,
+          cards: cards.length,
+          cardsAreCards: cards.every((c) => c.width > 250),
+        };
+      });
+    });
+    check(
+      r.length === 3 && r.every((s) => s.heading && s.order && s.cardsAreCards) &&
+        r.map((s) => s.cards).join() === "3,2,0",
+      `DataTable groups on a phone: not heading, subtotal, then cards per section (${JSON.stringify(r)})`,
+    );
+    const overflow = await p.evaluate(() => document.documentElement.scrollWidth > innerWidth + 1);
+    check(!overflow, "DataTable groups on a phone: the page scrolls sideways");
+    await p.close();
+  }
+
+  // Pushed rows land, replace and glow; the glow goes again.
+  for (const reduced of [false, true]) {
+    const p = await open(1280, reduced);
+    const tag = reduced ? " (reduced motion)" : "";
+    const read = () =>
+      p.evaluate(() =>
+        [...document.querySelectorAll<HTMLTableRowElement>("#cat-grid-live tr[data-row-key]")].map((row) => ({
+          key: row.dataset.rowKey,
+          glow: getComputedStyle(row.cells[0]).backgroundColor,
+          clicks: row.cells[2].querySelector(".data-table__chart-value")?.textContent?.trim(),
+        }))
+      );
+    const none = (c: string) => c === "rgba(0, 0, 0, 0)" || c === "transparent";
+    await p.evaluate(() =>
+      document.querySelector("#cat-grid-live")!.scrollIntoView({ block: "center", behavior: "instant" })
+    );
+    await p.click("#cat-grid-live-new");
+    await pause(450);
+    const landed = await read();
+    const announced = await p.evaluate(() => document.querySelector("[data-ui-announcer]")?.textContent ?? "");
+    check(
+      landed.length === 5 && landed[0].key === "n1" && !none(landed[0].glow) &&
+        landed.slice(1).every((r) => none(r.glow)),
+      `DataTable live${tag}: a pushed row did not land on top glowing (${JSON.stringify(landed)})`,
+    );
+    check(announced.includes("1 new row"), `DataTable live${tag}: the new row was not announced (${announced})`);
+    await p.click("#cat-grid-live-update");
+    await pause(450);
+    const updated = await read();
+    const spring = updated.find((r) => r.key === "spring");
+    check(
+      updated.length === 5 && spring?.clicks === "4,932" && !none(spring.glow),
+      `DataTable live${tag}: a pushed known key did not replace its row glowing (${JSON.stringify(spring)})`,
+    );
+    await pause(2500);
+    const after = await read();
+    check(after.every((r) => none(r.glow)), `DataTable live${tag}: the glow stayed (${JSON.stringify(after)})`);
+    if (!reduced) {
+      // A log that grows at its end and keeps the newest five.
+      for (let i = 0; i < 4; i++) {
+        await p.click("#cat-grid-log-push");
+        await pause(350);
+      }
+      const log = await p.evaluate(() =>
+        [...document.querySelectorAll<HTMLElement>("#cat-grid-log tr[data-row-key]")].map((row) => row.dataset.rowKey)
+      );
+      check(
+        log.join() === "e0,e1,e2,e3,e4",
+        `DataTable live insert append / max: the log reads ${log.join()} (want e0,e1,e2,e3,e4)`,
+      );
+    }
+    await p.close();
+  }
+}
+
 /* Motion round (2026-12-16): what each new effect must do, measured. */
 /**
  * Brevily's shared-UI asks (2026-12-16): the Combobox create form, the
@@ -16878,6 +17186,7 @@ for (const group of catalogueGroups) {
   await sectionFiveFixes(group.id);
   await motionEffects(group.id).catch((e) => fail(`${group.id}: the motion checks threw: ${e}`));
   await brevilyAsks(group.id).catch((e) => fail(`${group.id}: the Brevily asks checks threw: ${e}`));
+  await dataGridMocks(group.id).catch((e) => fail(`${group.id}: the data grid checks threw: ${e}`));
 }
 
 await browser.close();

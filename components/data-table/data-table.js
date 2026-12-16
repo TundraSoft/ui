@@ -716,10 +716,10 @@
     toggle?.setAttribute("aria-expanded", String(!folded));
     section.classList.remove("is-unfolding");
     if (!folded && animate) {
-      const cell = section.querySelector(":scope > .data-table__row > td");
-      if (cell) {
+      const row = section.querySelector(":scope > .data-table__row");
+      if (row) {
         section.classList.add("is-unfolding");
-        afterAnimation(cell, () => section.classList.remove("is-unfolding"));
+        afterAnimation(row, () => section.classList.remove("is-unfolding"));
       }
     }
     return true;

@@ -1531,7 +1531,7 @@ th[aria-sort] .data-table__sort {
 }
 
 /* Rows coming back fade in (data-table.js marks the section while they do). */
-.data-table__section.is-unfolding > .data-table__row > td {
+.data-table__section.is-unfolding > .data-table__row {
   animation: ui-fade-in var(--duration-enter) var(--ease-out);
 }
 
@@ -1558,6 +1558,11 @@ th[aria-sort] .data-table__sort {
   position: sticky;
   inset-block-start: var(--data-table-head-height);
   z-index: var(--data-table-layer-cell);
+}
+
+/* density: "compact" tightens the section headings with the rows. */
+.data-table--compact .data-table__table .data-table__group > th {
+  padding: var(--space-1) var(--data-table-cell-padding);
 }
 
 /* The subtotal row: a firmer rule above, the figures in the text colour. */

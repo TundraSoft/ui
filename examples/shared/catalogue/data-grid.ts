@@ -8,6 +8,7 @@
  */
 import { type Html, html } from "@tundralibs/rapid/ui";
 import { Button } from "../../../components/button/button.ts";
+import { Card } from "../../../components/card/card.ts";
 import {
   DataTable,
   DataTableCellEditor,
@@ -241,6 +242,27 @@ export function gridCases(routes: DemoRoutes, state: CatalogueState): CatalogueC
     caseOf(
       "edit — each name is an InlineEdit posting to its row's route and swapping the reply in place; Enter or F2 edits, Escape cancels (#cat-grid-edit)",
       DataTable<GridLink>(editProps),
+    ),
+    caseOf(
+      'density "compact" in a Card({ flush }) — folding sections, bars and an editable column at 28px rows, the table meeting the card\'s edges (#cat-grid-compact)',
+      Card({
+        title: "Links by team",
+        flush: true,
+        body: DataTable<GridLink>({
+          id: "cat-grid-compact",
+          density: "compact",
+          responsive: "cards",
+          columns: [
+            { key: "name", label: "Name", edit: { action: (row) => routes.gridCell(row.id), required: true } },
+            { key: "week", label: "Last 7 days", chart: { type: chartTypes[1] } },
+            { key: "clicks", label: "Clicks", numeric: true, chart: { type: chartTypes[0] } },
+          ],
+          rows: gridLinks.slice(0, 5),
+          rowKey: (row) => row.id,
+          rowGroup: (row) => row.team,
+          groups: { collapsible: true, count: true, subtotal: (rows) => ({ clicks: sum(rows) }) },
+        }),
+      }),
     ),
     caseOf(
       "DataTableCellEditor — what a cell's save is answered with; here the server refused the value (#cat-grid-edit-err)",
