@@ -23,7 +23,7 @@ CardHeader(props: CardHeaderProps, opts = …: { titleHref?: string }): Html
 ### `CardBody`
 
 ```ts
-CardBody(body: string | Html): Html
+CardBody(body: string | Html, flush = …: boolean): Html
 ```
 
 ### `CardFooter`
@@ -114,6 +114,7 @@ Extends `CardHeaderProps`.
 | `selected` | `boolean` |  |  |
 | `media` | `CardMediaProps` |  |  |
 | `body` | `string | Html` |  |  |
+| `flush` | `boolean` |  | The body takes no padding: for a `DataTable`, a list or a chart that runs to the card's edges (a table in it drops its own frame). The header and footer keep theirs. @default false |
 | `footer` | `string | Html` |  |  |
 | `footerSplit` | `boolean` |  |  |
 | `labels` | `Partial` |  | Built-in text, any subset replaced (see {@link CardLabels}). |
@@ -171,4 +172,4 @@ Card({
 
 Classes defined by `components/card/card.css` — structural, token-driven; override from an unlayered stylesheet (see [Theming](../UI-Theming.md)):
 
-`.card`, `.card--clickable`, `.card--danger`, `.card--elevated`, `.card--flat`, `.card--horizontal`, `.card--selected`, `.card__actions`, `.card__avatar`, `.card__body`, `.card__content`, `.card__footer`, `.card__footer--split`, `.card__header`, `.card__heading`, `.card__media`, `.card__media--banner`, `.card__media--square`, `.card__media--tall`, `.card__media-overlay`, `.card__meta`, `.card__stretch-link`, `.card__subtitle`, `.card__title`, `.card__title-link`
+`.card`, `.card--clickable`, `.card--danger`, `.card--elevated`, `.card--flat`, `.card--horizontal`, `.card--selected`, `.card__actions`, `.card__avatar`, `.card__body`, `.card__body--flush`, `.card__content`, `.card__footer`, `.card__footer--split`, `.card__header`, `.card__heading`, `.card__media`, `.card__media--banner`, `.card__media--square`, `.card__media--tall`, `.card__media-overlay`, `.card__meta`, `.card__stretch-link`, `.card__subtitle`, `.card__title`, `.card__title-link`

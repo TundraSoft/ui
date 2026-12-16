@@ -40,7 +40,7 @@ import { FormActions, FormField, FormGrid } from "../../components/form-field/fo
 import { Input } from "../../components/input/input.ts";
 import { Select } from "../../components/select/select.ts";
 import { Otp } from "../../components/otp/otp.ts";
-import { ComboboxList } from "../../components/combobox/combobox.ts";
+import { ComboboxCreated, ComboboxList } from "../../components/combobox/combobox.ts";
 import { CommandList } from "../../components/command/command.ts";
 import { DatePicker } from "../../components/datepicker/datepicker.ts";
 import { Dropzone, type DropzoneFile } from "../../components/dropzone/dropzone.ts";
@@ -74,6 +74,10 @@ import {
   reviewerOptions,
   storedDropzone,
   storedFileNames,
+  tagCreateFields,
+  tagKindChip,
+  tagKinds,
+  tagOptions,
 } from "../shared/data.ts";
 
 export type AppOptions = {
@@ -215,6 +219,7 @@ const appRoutes = (period: PeriodState): DemoRoutes => {
     orderDetail: (id) => `/fragments/order?id=${encodeURIComponent(id)}`,
     preview: "/fragments/preview",
     sanitize: "/fragments/sanitize",
+    createTag: "/fragments/tags/create",
     upload: "/fragments/upload",
     removeUpload: (name) => `/fragments/stored?remove=${encodeURIComponent(name)}`,
     checkHandle: "/fragments/check-handle",
@@ -685,6 +690,21 @@ function demoSanitise(source: string): string {
 // `raw()` on text this function has just escaped and rebuilt, never on the request's own.
 const SanitizeFragment = template<{ html: string }>((d) => raw(demoSanitise(d.html)), "SanitizeFragment");
 
+/**
+ * The tag picker's create route (`Combobox.createAction`): a new tag comes
+ * back as `ComboboxCreated`; a missing or taken name re-renders the fields
+ * with the message (§6).
+ */
+const TagCreateFragment = template<{ name: string; kind: string; error?: string }>(
+  (d) =>
+    d.error ? tagCreateFields("cat-cb-create-new", { name: d.name, kind: d.kind, error: d.error }) : ComboboxCreated({
+      value: `${d.kind}:${d.name.toLowerCase().replace(/\s+/g, "-")}`,
+      label: d.name,
+      lead: tagKindChip(d.kind),
+    }),
+  "TagCreateFragment",
+);
+
 const PreviewFragment = template<{ text: string }>(
   (d) => d.text.trim() ? renderMarkdown(d.text) : html`<p class="text-muted">Nothing to preview.</p>`,
   "PreviewFragment",
@@ -973,6 +993,15 @@ export async function createApp(options: AppOptions = {}): Promise<Application> 
     };
     if (!ctx.isSwap) return { content: result, redirect: "/components/forms" };
     return { content: result };
+  });
+  // Combobox.createAction: the create form's fields come in, a ComboboxCreated (or the form again, 422) goes back.
+  app.post("/fragments/tags/create", { template: TagCreateFragment }, async (ctx) => {
+    const body = ((await ctx.payload) ?? {}) as Record<string, string>;
+    const name = String(body.name ?? "").trim();
+    const kind = tagKinds.some((k) => k.value === body.kind) ? String(body.kind) : "custom";
+    const taken = tagOptions.some((o) => o.label.toLowerCase() === name.toLowerCase());
+    const error = !name ? "Name the tag." : taken ? `“${name}” exists already.` : undefined;
+    return { status: error ? 422 : 200, content: { name, kind, error } };
   });
   // Editor.sanitizeAction: the HTML source comes in as `html`, the cleaned fragment goes back.
   app.post("/fragments/sanitize", { template: SanitizeFragment }, async (ctx) => {

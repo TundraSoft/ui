@@ -13,7 +13,7 @@
 
 /* Hiding goes through uiMotion.exit(root): the whole overlay fades. */
 .tour.is-closing {
-  animation: ui-fade-out var(--duration-exit) var(--ease-in) forwards;
+  animation: ui-fade-out var(--duration-exit) var(--ease-exit) forwards;
 }
 
 .tour__scrim {

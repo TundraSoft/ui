@@ -5,9 +5,10 @@
  * the element gets `.is-closing`, its stylesheet's `.is-closing` rule
  * plays the `*-out` animation, and `done` (which sets `hidden`, removes
  * the node, calls `dialog.close()`…) runs once that animation ends. When
- * nothing animates — no `.is-closing` rule, reduced motion with every
- * duration zeroed by reset.css, a detached node — `done` runs at once, so
- * a script never waits on an animation that is not coming.
+ * nothing animates — no `.is-closing` rule, reduced motion (reset.css
+ * zeroes every duration but the short fade of a few surfaces), a detached
+ * node — `done` runs at once, so a script never waits on an animation
+ * that is not coming.
  *
  * A second `exit()` on an element already leaving is ignored (the first
  * `done` still runs); `uiMotion.cancelExit(el)` takes an element out of
@@ -47,7 +48,10 @@
       return;
     }
     if (pending.has(el)) return;
-    if (!el.isConnected || reduced()) {
+    // Reduced motion is not a shortcut here: the surfaces reset.css keeps
+    // a fade for still play it, and everything else is zeroed there, so it
+    // finishes at once below.
+    if (!el.isConnected) {
       done?.();
       return;
     }

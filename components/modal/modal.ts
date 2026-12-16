@@ -78,13 +78,21 @@ export type ConfirmModalLabels = ModalLabels & {
   /** The dialog's heading, when `title` is not given. Default "Are you sure?". */
   title: string;
   /**
-   * The OK button; a trigger's `data-confirm-label` overrides it for that
-   * one question. Also sent to modal.js (`data-label-confirm`), which
-   * rewrites the button for every question. Default "Confirm".
+   * The OK button when the trigger says nothing better: a trigger's
+   * `data-confirm-label` wins, then the trigger's own text ("Delete
+   * folder" asks with a "Delete folder" button), then this. Also sent to
+   * modal.js (`data-label-confirm`). Default "Confirm".
    */
   confirm: string;
   /** The button that drops the action. Default "Cancel". */
   cancel: string;
+  /**
+   * Above the field of a type-to-confirm question (`data-confirm-type`);
+   * `{value}` is what has to be typed. Default "Type {value} to confirm."
+   */
+  type: string;
+  /** Read after the OK button's name when it must be held (`data-confirm-hold`). Default "press and hold to confirm" */
+  hold: string;
 };
 
 /** English defaults of `ConfirmModalLabels`. */
@@ -93,6 +101,8 @@ export const CONFIRM_MODAL_LABELS: ConfirmModalLabels = {
   title: "Are you sure?",
   confirm: "Confirm",
   cancel: "Cancel",
+  type: "Type {value} to confirm.",
+  hold: "press and hold to confirm",
 };
 
 export type ConfirmModalProps = {
@@ -124,6 +134,12 @@ export type ConfirmModalProps = {
  * template does, unless `confirmDialog: false`); without it modal.js
  * falls back to the browser's `confirm()`, whose only words are the
  * trigger's own question and the browser's buttons.
+ *
+ * More on the trigger: `data-confirm-title` (the heading), an empty
+ * `data-confirm=""` (a heading alone, no text), `data-confirm-label` (the
+ * OK button, else the trigger's own text), `data-confirm-type="<word>"`
+ * (OK stays off until the word is typed — deleting a workspace) and
+ * `data-confirm-hold="<ms>"` (OK must be held that long, Button({ hold })).
  */
 export function ConfirmModal(props: ConfirmModalProps = {}): Html {
   const l = resolveLabels(CONFIRM_MODAL_LABELS, props.labels, {
@@ -141,11 +157,14 @@ export function ConfirmModal(props: ConfirmModalProps = {}): Html {
       "data-confirm-default": props.confirmLabel,
       ...labelAttrs({ confirm: l.confirm }),
     },
-    body: html`<p class="modal__text" data-confirm-text></p>`,
+    body:
+      html`<p class="modal__text" data-confirm-text></p><label class="modal__type" data-confirm-type-field hidden><span
+        class="modal__type-label" data-confirm-type-label data-label-type="${l.type}"></span><input class="input" type="text" autocomplete="off" spellcheck="false" data-confirm-type-input></label>`,
     footer: html`
       <button type="button" class="btn btn--ghost" data-modal-close>${l
         .cancel}</button><button type="button" class="btn"
-        data-confirm-ok>${l.confirm}</button>
+        data-confirm-ok><span data-confirm-ok-text>${l.confirm}</span><span class="btn__hold" aria-hidden="true"
+          data-confirm-ok-fill></span><span class="sr-only" data-confirm-hold-hint hidden>, ${l.hold}</span></button>
     `,
   });
 }

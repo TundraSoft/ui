@@ -322,7 +322,8 @@
   color: var(--btn-hold-text);
   clip-path: inset(0 100% 0 0);
   pointer-events: none;
-  transition: clip-path var(--duration-slow) var(--ease-out);
+  /* Letting go snaps back; only the press itself is slow (below). */
+  transition: clip-path var(--duration-base) var(--ease-out);
 }
 
 [dir="rtl"] .btn__hold {

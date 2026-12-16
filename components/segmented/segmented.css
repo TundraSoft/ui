@@ -84,7 +84,10 @@
   color: var(--color-text-muted);
   white-space: nowrap;
   cursor: pointer;
-  transition: background var(--transition-fast), color var(--transition-fast);
+  transition: background var(--transition-fast), color var(--transition-fast), scale var(--duration-fast)
+    var(--ease-out);
+
+  @mixin press 0.96;
 }
 
 .segmented__input:checked + .segmented__label {

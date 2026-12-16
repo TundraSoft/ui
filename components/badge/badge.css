@@ -107,4 +107,7 @@
   &:focus-visible {
     @mixin focus-ring 1px;
   }
+  transition: scale var(--duration-fast) var(--ease-out);
+
+  @mixin press 0.9;
 }

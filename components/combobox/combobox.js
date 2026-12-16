@@ -78,6 +78,19 @@
  * the text box itself (named `<name>-new`) while there is no script; init
  * takes that name off and switches the hidden inputs on.
  *
+ * Create forms (`data-combobox-create-panel="#<id>-create"`, Combobox({
+ * createForm })): the create row or a `[data-combobox-create-open]` button
+ * opens the panel instead, its fields enabled and given a `form` attribute
+ * that names no form, the typed text in `[data-combobox-create-text]`.
+ * Save (`[data-combobox-create-save]`, or Enter in a field) checks native
+ * rules, fires cancelable `combobox:creating` (`detail: { text, data,
+ * done(option), fail(message) }`), else POSTs to
+ * `data-combobox-create-action` and reads `[data-combobox-created]` from
+ * the reply (anything else replaces the fields), else adds the text. The
+ * result joins the list as an option and is picked; `combobox:create`
+ * follows. Escape, Cancel or a click outside closes the panel (uiLayer).
+ * `data-combobox-token-lead`: a token carries its option's lead.
+ *
  * Tags (`data-tag-input`, TagInput()): a creatable multi field whose text
  * box IS the value until this script runs — init splits the separated
  * list it holds into tokens (hidden inputs of the field's name) and
@@ -179,7 +192,9 @@
 
   const tokensOf = (root) => Array.from(root.querySelectorAll(".combobox__field .combobox__token"));
   const tokenValue = (token) => token.querySelector("input[type='hidden']")?.value ?? "";
-  const tokenLabel = (token) => token.textContent.trim();
+  // The token's own text — not a lead chip's (tokenLead) or a button's.
+  const tokenLabel = (token) =>
+    Array.from(token.childNodes, (n) => (n.nodeType === 3 ? n.textContent : "")).join("").trim();
   const chipsOf = (root) => tokensOf(root).map((t) => t.querySelector("[data-combobox-remove]")).filter(Boolean);
   /** The single field's twin of its value: the text, when the value was created. */
   const twinOf = (root) => root.querySelector(".combobox__field > [data-combobox-new]");
@@ -529,6 +544,7 @@
 
   /* --------------------------------------------------------------- picks */
   function pickSingle(root, opt) {
+    if (opt.matches(CREATE) && openCreate(root, optionLabel(opt))) return;
     const input = inputOf(root);
     const hidden = root.querySelector("[data-combobox-value]");
     const twin = twinOf(root);
@@ -591,7 +607,7 @@
    * template rendered into the root's <template data-combobox-token> (so
    * a token is drawn in one place), filled in here.
    */
-  function makeToken(root, value, label, created) {
+  function makeToken(root, value, label, created, lead = null) {
     const name = root.getAttribute("data-combobox-name") ?? "";
     const off = !!inputOf(root)?.disabled;
     const made = root.querySelector("template[data-combobox-token]")?.content?.querySelector(".combobox__token");
@@ -601,6 +617,14 @@
     const twin = token.querySelector("input[data-combobox-new]");
     // The text comes first: tokenLabel() reads it, and the button follows it.
     token.insertBefore(document.createTextNode(label), token.firstChild);
+    // tokenLead: the option's lead (a kind chip) goes before the text.
+    if (lead && root.hasAttribute("data-combobox-token-lead")) {
+      const chip = document.createElement("span");
+      chip.className = "combobox__token-lead";
+      chip.setAttribute("aria-hidden", "true");
+      chip.append(...Array.from(lead.childNodes, (n) => n.cloneNode(true)));
+      token.insertBefore(chip, token.firstChild);
+    }
     if (remove) {
       remove.setAttribute("aria-label", fill(labelOf(root, "remove"), { label }));
       remove.setAttribute("data-combobox-remove", value);
@@ -701,7 +725,7 @@
         return "refused";
       }
     }
-    field.insertBefore(makeToken(root, value, label, created), input);
+    field.insertBefore(makeToken(root, value, label, created, opt?.querySelector(".combobox__option-lead")), input);
     if (opt) opt.setAttribute("aria-selected", "true");
     return created ? "created" : "picked";
   }
@@ -717,6 +741,7 @@
     const fromText = opt.matches(CREATE);
     const label = optionLabel(opt);
     if (!label) return;
+    if (fromText && openCreate(root, label)) return;
     const typed = input.value.trim();
     refusals.delete(root);
     const status = addToken(root, {
@@ -1135,6 +1160,309 @@
       if (touch && next.length) next[Math.min(at, next.length - 1)].focus();
       else focusEntry(root);
     }
+  });
+
+  /* --------------------------------------------------------- create form */
+  // Combobox({ createForm }): the fields live in a panel beside the root
+  // (`data-combobox-create-panel` names it), opened by the create row or
+  // the + button and placed under the field.
+  const panelOf = (root) => {
+    const ref = root?.getAttribute("data-combobox-create-panel");
+    return ref ? document.getElementById(ref.slice(1)) : null;
+  };
+  const rootOfPanel = (panel) =>
+    document.getElementById(panel.getAttribute("data-combobox-create-for") ?? "")?.closest("[data-combobox]") ?? null;
+  const fieldsOf = (panel) => panel.querySelector("[data-combobox-create-fields]");
+  const textFieldOf = (panel) =>
+    fieldsOf(panel)?.querySelector("[data-combobox-create-text]") ??
+      fieldsOf(panel)?.querySelector("input:not([type='hidden']):not([type='checkbox']):not([type='radio']), textarea");
+  const following = new WeakMap();
+  let created = 0;
+
+  function createError(panel, text) {
+    const slot = panel.querySelector("[data-combobox-create-error]");
+    if (!slot) return;
+    slot.textContent = text;
+    slot.hidden = !text;
+  }
+
+  /** The fields join no form: a form around the Combobox must never post them. */
+  function detach(panel, root) {
+    const scope = `${inputOf(root)?.id || "combobox"}-create-scope`;
+    fieldsOf(panel)?.querySelectorAll("input, select, textarea, button").forEach((c) => c.setAttribute("form", scope));
+  }
+
+  function openCreate(root, text = "") {
+    const panel = panelOf(root);
+    const input = inputOf(root);
+    if (!panel || !input || input.disabled) return false;
+    open(root, false);
+    const fields = fieldsOf(panel);
+    detach(panel, root);
+    if (fields) fields.disabled = false;
+    globalThis.uiInit?.scan(panel);
+    const target = textFieldOf(panel);
+    if (target && text) target.value = text;
+    createError(panel, "");
+    panel.classList.remove("is-closing");
+    panel.hidden = false;
+    root.classList.add("combobox--creating");
+    const anchor = root.querySelector(".combobox__anchor") ?? input;
+    panel.style.setProperty("--combobox-create-width", `${anchor.getBoundingClientRect().width}px`);
+    following.get(panel)?.();
+    if (globalThis.uiFloat) {
+      following.set(panel, globalThis.uiFloat.follow(anchor, panel, { align: "start", offset: 4 }));
+    }
+    globalThis.uiLayer?.open(panel, {
+      close: () => closeCreate(root, { focus: false }),
+      trigger: input,
+      inside: [root],
+    });
+    const first = target ?? fields?.querySelector("input, select, textarea, button, [tabindex]");
+    first?.focus();
+    if (target && text && typeof target.select === "function") target.select();
+    return true;
+  }
+
+  function closeCreate(root, { focus = true } = {}) {
+    const panel = panelOf(root);
+    if (!panel || panel.hidden) return;
+    following.get(panel)?.();
+    following.delete(panel);
+    globalThis.uiLayer?.closed(panel);
+    root.classList.remove("combobox--creating");
+    panel.removeAttribute("aria-busy");
+    const done = () => {
+      panel.hidden = true;
+      const fields = fieldsOf(panel);
+      if (fields) fields.disabled = true;
+    };
+    if (globalThis.uiMotion) globalThis.uiMotion.exit(panel, done);
+    else done();
+    if (focus) inputOf(root)?.focus();
+  }
+
+  /** Back to the values the fields were rendered with, for the next create. */
+  function resetFields(panel) {
+    for (const c of fieldsOf(panel)?.elements ?? []) {
+      if (c.type === "checkbox" || c.type === "radio") c.checked = c.defaultChecked;
+      else if (c.tagName === "SELECT") {
+        for (const o of c.options) o.selected = o.defaultSelected;
+        c.dispatchEvent(new Event("select:refresh", { bubbles: true })); // a kit Select repaints its button
+      } else if ("defaultValue" in c && c.type !== "hidden") c.value = c.defaultValue;
+    }
+  }
+
+  /** The fields as a FormData, as a form would post them. */
+  function fieldData(panel) {
+    const data = new FormData();
+    for (const c of fieldsOf(panel)?.elements ?? []) {
+      if (!c.name || c.disabled || c.type === "file" || c.type === "submit" || c.type === "button") continue;
+      if ((c.type === "checkbox" || c.type === "radio") && !c.checked) continue;
+      if (c.tagName === "SELECT" && c.multiple) {
+        for (const o of c.selectedOptions) data.append(c.name, o.value);
+        continue;
+      }
+      data.append(c.name, c.value);
+    }
+    return data;
+  }
+
+  /** The first field a native rule refuses, reported in the panel. */
+  function vetFields(panel) {
+    for (const c of fieldsOf(panel)?.elements ?? []) {
+      if (!c.willValidate || c.checkValidity()) continue;
+      createError(panel, c.validationMessage);
+      const proxy = c.getAttribute("data-validate-proxy");
+      const shown = (proxy && document.querySelector(proxy)) || c;
+      shown.focus?.();
+      return false;
+    }
+    return true;
+  }
+
+  /** A new option row, drawn like the template's, at the end of the list. */
+  function appendOption(root, value, label, lead) {
+    const list = scrollerOf(root);
+    if (!list) return null;
+    const opt = document.createElement("div");
+    opt.className = "combobox__option";
+    opt.setAttribute("role", "option");
+    opt.id = `${inputOf(root)?.id || "combobox"}-opt-new-${++created}`;
+    opt.setAttribute("aria-selected", "false");
+    opt.setAttribute("data-value", value);
+    if (lead) {
+      const span = document.createElement("span");
+      span.className = "combobox__option-lead";
+      if (typeof lead === "string") span.textContent = lead;
+      else span.append(...Array.from(lead.childNodes ?? [lead], (n) => n.cloneNode(true)));
+      opt.append(span);
+    }
+    const text = document.createElement("span");
+    text.className = "combobox__option-label";
+    text.textContent = label;
+    const check = document.createElement("span");
+    check.className = "combobox__check";
+    check.setAttribute("aria-hidden", "true");
+    opt.append(text, check);
+    list.querySelector(".combobox__empty")?.remove();
+    list.insertBefore(opt, list.querySelector(`${CREATE}, .combobox__more, .combobox__hints`));
+    return opt;
+  }
+
+  /**
+   * Something was created: it joins the list (so removing its token offers
+   * it again) and is picked. `local`: nothing stored it, so it posts as a
+   * created value (`<name>-new`), as plain `creatable` does.
+   */
+  function addCreated(root, { value, label, lead, local = false }) {
+    label = String(label ?? value ?? "").trim();
+    value = String(value ?? label);
+    if (!label) return;
+    const input = inputOf(root);
+    let opt = optionFor(root, label) ?? root.querySelector(`${REAL}[data-value="${CSS.escape(value)}"]`);
+    if (isMulti(root)) {
+      if (local && !opt) {
+        // Token first: with the option already there it would be a pick, not a created value.
+        addToken(root, { value, label, created: true });
+        appendOption(root, value, label, lead)?.setAttribute("aria-selected", "true");
+      } else {
+        if (!opt) opt = appendOption(root, value, label, lead);
+        addToken(root, { value, label, opt });
+      }
+      if (input) input.value = "";
+      filterLocalOrRefetch(root);
+      changed(root);
+      announce(root, fill(labelOf(root, "added"), { label }));
+    } else {
+      if (!opt) opt = appendOption(root, value, label, lead);
+      if (opt) pickSingle(root, opt);
+      const twin = twinOf(root);
+      if (twin && local) twin.value = value;
+      filterLocalOrRefetch(root);
+    }
+    root.dispatchEvent(new CustomEvent("combobox:create", { bubbles: true, detail: { value, label } }));
+  }
+
+  /** After a create: a server-searched list is fetched again; a local one shows every row. */
+  function filterLocalOrRefetch(root) {
+    if (serverFiltered(root)) filter(root);
+    else {
+      root.querySelectorAll(REAL).forEach((o) => (o.hidden = false));
+      const row = scrollerOf(root)?.querySelector(CREATE);
+      if (row) row.hidden = true;
+      refresh(root);
+    }
+  }
+
+  async function saveCreate(root) {
+    const panel = panelOf(root);
+    if (!panel || panel.hidden || panel.getAttribute("aria-busy") === "true") return;
+    createError(panel, "");
+    if (!vetFields(panel)) return;
+    const text = (textFieldOf(panel)?.value ?? "").trim();
+    const data = fieldData(panel);
+    const failMessage = panel.getAttribute("data-label-create-failed") ?? "Could not create it. Try again.";
+    let settled = false;
+    const finish = (option) => {
+      if (settled) return;
+      settled = true;
+      panel.removeAttribute("aria-busy");
+      if (!option || !(option.label ?? option.value)) {
+        createError(panel, failMessage);
+        return;
+      }
+      addCreated(root, option);
+      closeCreate(root);
+      resetFields(panel);
+    };
+    const fail = (message) => {
+      if (settled) return;
+      settled = true;
+      panel.removeAttribute("aria-busy");
+      createError(panel, message || failMessage);
+    };
+    panel.setAttribute("aria-busy", "true");
+    const event = new CustomEvent("combobox:creating", {
+      bubbles: true,
+      cancelable: true,
+      detail: { text, data, done: finish, fail },
+    });
+    if (!root.dispatchEvent(event)) return; // the page handles it: done() or fail()
+    const action = panel.getAttribute("data-combobox-create-action");
+    if (!action) {
+      finish({ value: text, label: text, local: true });
+      return;
+    }
+    const cfg = document.body?.dataset ?? {};
+    const headers = { "content-type": "application/x-www-form-urlencoded", [cfg.swapHeader || "rapid-swap"]: "1" };
+    const m = document.cookie.match(
+      new RegExp("(?:^|; )" + (cfg.csrfCookie || "csrf").replace(/[.*+?^${}()|[\]\\]/g, "\\$&") + "=([^;]*)"),
+    );
+    if (m) headers[cfg.csrfHeader || "x-csrf-token"] = decodeURIComponent(m[1]);
+    try {
+      const res = await fetch(action, {
+        method: "POST",
+        headers,
+        body: new URLSearchParams(data).toString(),
+        credentials: "same-origin",
+        redirect: "error",
+      });
+      const doc = new DOMParser().parseFromString(await res.text(), "text/html");
+      const made = doc.querySelector("[data-combobox-created]");
+      if (res.ok && made) {
+        finish({
+          value: made.getAttribute("data-value") ?? "",
+          label: made.getAttribute("data-label") ?? "",
+          lead: made.querySelector(".combobox__option-lead") ?? undefined,
+        });
+        return;
+      }
+      // Anything else is the fields again, with their errors: same trust
+      // as a swap (the server rendered it).
+      if (doc.body.childElementCount) {
+        settled = true;
+        panel.removeAttribute("aria-busy");
+        const fields = fieldsOf(panel);
+        fields?.replaceChildren(...Array.from(doc.body.childNodes, (n) => document.importNode(n, true)));
+        detach(panel, root);
+        globalThis.uiInit?.scan(panel);
+        (fields?.querySelector("[aria-invalid='true']") ?? textFieldOf(panel))?.focus();
+        return;
+      }
+      fail();
+    } catch {
+      fail();
+    }
+  }
+
+  document.addEventListener("click", (event) => {
+    const openBtn = event.target.closest?.("[data-combobox-create-open]");
+    if (openBtn) {
+      const root = openBtn.closest("[data-combobox]");
+      if (root && !openBtn.disabled) openCreate(root, inputOf(root)?.value.trim() ?? "");
+      return;
+    }
+    const panel = event.target.closest?.(".combobox__create");
+    if (!panel) return;
+    const root = rootOfPanel(panel);
+    if (!root) return;
+    if (event.target.closest("[data-combobox-create-save]")) saveCreate(root);
+    else if (event.target.closest("[data-combobox-create-cancel]")) closeCreate(root);
+  });
+
+  // Enter in a field saves — not in a textarea, and not where a control
+  // inside (a Select, a combobox) already took the key.
+  document.addEventListener("keydown", (event) => {
+    if (event.key !== "Enter" || event.defaultPrevented || event.isComposing) return;
+    const panel = event.target.closest?.(".combobox__create");
+    if (!panel || !event.target.matches("input:not([type='checkbox']):not([type='radio']):not([type='hidden'])")) {
+      return;
+    }
+    if (event.target.closest("[data-combobox]")) return;
+    event.preventDefault();
+    const root = rootOfPanel(panel);
+    if (root) saveCreate(root);
   });
 
   /* ---------------------------------------------------- init and reset */

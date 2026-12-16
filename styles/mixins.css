@@ -37,6 +37,16 @@
 
 /* An icon-only close button: a 24px target (WCAG 2.5.8) around a smaller
    glyph, the negative margin keeping the visual footprint compact. */
+/* Press feedback for a small control: it gives a little under the finger.
+   `scale` (not transform) so it composes with a translate or a mirrored
+   icon the control already has. The element still declares the transition
+   (`scale var(--duration-fast) var(--ease-out)`) beside its own. */
+@define-mixin press $scale {
+  &:active:not(:disabled, [aria-disabled="true"]) {
+    scale: $scale;
+  }
+}
+
 @define-mixin close-button {
   flex: 0 0 auto;
   display: inline-flex;
@@ -50,4 +60,7 @@
   border-radius: var(--radius-sm);
   background: none;
   cursor: pointer;
+  transition: scale var(--duration-fast) var(--ease-out), color var(--duration-fast) var(--ease-out);
+
+  @mixin press 0.9;
 }

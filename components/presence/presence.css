@@ -30,7 +30,7 @@
 }
 
 .presence__user.is-closing {
-  animation: ui-scale-out var(--duration-exit) var(--ease-in) forwards;
+  animation: ui-scale-out var(--duration-exit) var(--ease-exit) forwards;
 }
 
 .presence__more {

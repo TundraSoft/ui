@@ -5,7 +5,12 @@ import { cx } from "../../shared/classnames.ts";
 export type PopoverProps = {
   /** Required: the panel can be lazily loaded into, so it needs an id. */
   id: string;
-  trigger: Html;
+  /**
+   * The button that opens it. Omit it for a panel that triggers elsewhere
+   * open — `PopoverTrigger({ controls: id, detached: true })` in a cell, a
+   * toolbar or a card — and the panel then floats under whichever opened it.
+   */
+  trigger?: Html;
   /** Panel contents. Omit and pass `loadFrom` to fetch on first open. */
   content?: Html;
   align?: "center" | "start" | "end";
@@ -28,7 +33,7 @@ export function Popover(props: PopoverProps): Html {
       props.align === "start" && "popover--start",
       props.align === "end" && "popover--end",
     )}" data-popover>
-      ${props.trigger}<div class="popover__panel" id="${props.id}" role="dialog" ${renderAttrs({
+      ${props.trigger ?? ""}<div class="popover__panel" id="${props.id}" role="dialog" ${renderAttrs({
         "aria-label": props.ariaLabel ?? props.label,
         hidden: props.open ? undefined : "",
         // rAPId reads the URL from data-action; data-load is only the marker.
@@ -46,6 +51,11 @@ export type PopoverTriggerProps = {
   label: string;
   open?: boolean;
   className?: string;
+  /**
+   * Outside the popover: name the panel (`data-popover-trigger="#<controls>"`)
+   * so this button opens it from anywhere — one panel, many triggers.
+   */
+  detached?: boolean;
 };
 
 /** Convenience trigger; any element with data-popover-trigger works. */
@@ -53,7 +63,8 @@ export function PopoverTrigger(props: PopoverTriggerProps): Html {
   return html`
     <button type="button" class="${props.className ?? "btn btn--outline btn--sm"}" aria-expanded="${props.open
       ? "true"
-      : "false"}" aria-controls="${props.controls}" data-popover-trigger>
+      : "false"}" aria-controls="${props.controls}"
+      data-popover-trigger${props.detached ? html`="#${props.controls}"` : ""}>
       ${props.label}
     </button>
   `;

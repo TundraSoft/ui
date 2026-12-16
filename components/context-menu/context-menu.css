@@ -13,7 +13,9 @@
   overflow-y: auto;
   padding: var(--space-2);
   @mixin float-surface;
-  transform-origin: top left;
+  /* The point it was opened at (context-menu.js), so it grows from the
+     click even when it was flipped or pushed back from an edge. */
+  transform-origin: var(--context-menu-origin, top left);
   animation: ui-float-in var(--duration-enter) var(--ease-out);
 }
 
@@ -23,12 +25,12 @@
 
 /* Opened upwards (no room below the pointer). */
 .context-menu[data-side="top"] {
-  transform-origin: bottom left;
+  transform-origin: var(--context-menu-origin, bottom left);
   animation-name: ui-float-up-in;
 }
 
 .context-menu.is-closing {
-  animation: ui-float-out var(--duration-exit) var(--ease-in) forwards;
+  animation: ui-float-out var(--duration-exit) var(--ease-exit) forwards;
 }
 
 .context-menu[data-side="top"].is-closing {

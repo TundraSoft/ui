@@ -64,6 +64,16 @@ export type ComboboxLabels = {
   required: string;
   /** The same for a required `multi` field with no token. @default "Please select at least one item." */
   requiredMulti: string;
+  /** The create form's heading (`createForm`). @default "New item" */
+  createTitle: string;
+  /** The create form's save button. @default "Create" */
+  createSave: string;
+  /** The create form's cancel button. @default "Cancel" */
+  createCancel: string;
+  /** Accessible name of the + button that opens the create form (`createButton`). @default "Create new" */
+  createOpen: string;
+  /** Shown in the create form when saving failed and the reply said nothing more. @default "Could not create it. Try again." */
+  createFailed: string;
 };
 
 /** English defaults of {@link ComboboxLabels}. */
@@ -84,6 +94,11 @@ export const COMBOBOX_LABELS: ComboboxLabels = {
   matchOther: "{n} matches",
   required: "Please select an item in the list.",
   requiredMulti: "Please select at least one item.",
+  createTitle: "New item",
+  createSave: "Create",
+  createCancel: "Cancel",
+  createOpen: "Create new",
+  createFailed: "Could not create it. Try again.",
 };
 
 /** The part of {@link ComboboxLabels} a `ComboboxList` prints: what a route passes with the fragment it answers. */
@@ -158,6 +173,48 @@ export type ComboboxProps = {
    * @deprecated Use `labels.create`.
    */
   createLabel?: string;
+  /**
+   * Fields asked for before something is created — a category, a colour,
+   * who it is shared with: any markup, kit controls included. Picking
+   * "Create …" (or the + button, `createButton`) opens them in a panel
+   * under the field instead of adding the bare text; the field marked
+   * `data-combobox-create-text` (else the first text field) gets what was
+   * typed. Implies `creatable`.
+   *
+   * The fields belong to no form — they are rendered in a disabled
+   * `<fieldset>` and the script gives each a `form` attribute naming none —
+   * so a Combobox inside a bigger form never posts them with it. Saving
+   * (the panel's button, or Enter in a field) checks their native rules,
+   * then:
+   *
+   * 1. fires `combobox:creating` on the root, cancelable, with
+   *    `detail: { text, data, done(option), fail(message) }` (`data` is a
+   *    `FormData` of the fields). Call `preventDefault()` to handle it
+   *    yourself — an API call, a dialog of your own — then
+   *    `done({ value, label, lead? })` (`lead` is text or a Node) or
+   *    `fail("why")`;
+   * 2. otherwise, with `createAction`, POSTs the fields there;
+   * 3. otherwise adds the typed text as a created value, as `creatable` does.
+   *
+   * Whatever is created also joins the list as an option, so removing its
+   * token offers it again; with `action` the list is fetched again too.
+   */
+  createForm?: Html;
+  /**
+   * Where `createForm` saves: a POST of the fields (urlencoded, with the
+   * CSRF and swap headers from `<body data-*>`). Answer with
+   * `ComboboxCreated({ value, label, lead? })` once it exists; any other
+   * reply is the fields again, rendered with their errors (§6), and
+   * replaces them in place.
+   */
+  createAction?: string;
+  /** A + button in the field that opens `createForm` with nothing typed. */
+  createButton?: boolean;
+  /**
+   * `multi`: a token shows its option's `lead` (a kind chip, an avatar)
+   * before its text — also for options created through `createForm`.
+   */
+  tokenLead?: boolean;
   /**
    * A pick is required: one option (single) or at least one token
    * (`multi`). combobox.js keeps a custom validity on the input while
@@ -418,6 +475,8 @@ function drawTokens(o: {
   disabled?: string;
   /** `labels.remove`. */
   remove: string;
+  /** Draw the option's lead in its token. */
+  lead?: boolean;
 }): { tokens: Html[]; labels: string[]; blank: Html | undefined } {
   const labels: string[] = [];
   const { newName, disabled } = o;
@@ -429,12 +488,14 @@ function drawTokens(o: {
       if (value !== undefined) labels.push(label);
       return html`
         <span
-          class="combobox__token">${label}<button type="button" class="combobox__token-remove" aria-label="${fill(
-            o.remove,
-            { label: value === undefined ? "{label}" : label },
-          )}" data-combobox-remove="${v}"${renderAttrs({ disabled })}>${Icon("x", {
-            size: 11,
-          })}</button><input type="hidden" name="${o
+          class="combobox__token">${o.lead && opt?.lead
+            ? html`<span class="combobox__token-lead" aria-hidden="true">${opt.lead}</span>`
+            : ""}${label}<button type="button" class="combobox__token-remove" aria-label="${fill(
+              o.remove,
+              { label: value === undefined ? "{label}" : label },
+            )}" data-combobox-remove="${v}"${renderAttrs({ disabled })}>${Icon("x", {
+              size: 11,
+            })}</button><input type="hidden" name="${o
             .name}" value="${v}"${renderAttrs({ disabled })}>${newName && !opt
             ? html`<input type="hidden" name="${newName}" value="${v}" data-combobox-new${renderAttrs({ disabled })}>`
             : ""}</span>
@@ -481,7 +542,7 @@ export function Combobox(props: ComboboxProps): Html {
     alreadySelected: props.selectedText,
     more: props.moreText,
   });
-  const creatable = Boolean(props.creatable);
+  const creatable = Boolean(props.creatable || props.createForm);
   const newName = creatable ? `${props.name}-new` : undefined;
   const disabled = props.disabled ? "" : undefined;
   const invalid = Boolean(props.invalid || props.error);
@@ -503,6 +564,7 @@ export function Combobox(props: ComboboxProps): Html {
     newName,
     disabled,
     remove: labels.remove,
+    lead: props.tokenLead,
   });
 
   // The *value* travels in a hidden input; the visible text input is
@@ -528,6 +590,8 @@ export function Combobox(props: ComboboxProps): Html {
     "data-combobox-name": props.multi ? props.name : undefined,
     "data-combobox-hide-selected": props.multi && props.hideSelected !== false ? "" : undefined,
     "data-combobox-creatable": creatable ? "" : undefined,
+    "data-combobox-create-panel": props.createForm ? `#${props.id}-create` : undefined,
+    "data-combobox-token-lead": props.multi && props.tokenLead ? "" : undefined,
     ...tokenLabelAttrs(labels),
   });
 
@@ -568,7 +632,13 @@ export function Combobox(props: ComboboxProps): Html {
           "data-combobox-required": props.required
             ? props.requiredMessage ?? (props.multi ? labels.requiredMulti : labels.required)
             : undefined,
-        })}>${(props.caret ?? !typeOnly)
+        })}>${props.createForm && props.createButton
+        ? html`
+          <button type="button" class="combobox__create-open" aria-label="${labels
+            .createOpen}"
+            data-combobox-create-open${renderAttrs({ disabled })}>${Icon("plus", { size: 15 })}</button>
+        `
+        : ""}${(props.caret ?? !typeOnly)
         ? html`<span class="combobox__caret">${Icon("chevronDown", { size: 15 })}</span>`
         : ""}</div><div class="combobox__list" id="${listId}" role="listbox"${renderAttrs({
           "aria-label": ariaLabel,
@@ -588,7 +658,54 @@ export function Combobox(props: ComboboxProps): Html {
         )
         : ""}${props.multi ? html`<template data-combobox-token>${blankToken}</template>` : ""}${creatable
         ? html`<template data-combobox-create-template>${createOption(props.id, "", labels.create)}</template>`
-        : ""}${fieldNotes(props.id, props.error, props.hint)}</div>
+        : ""}${fieldNotes(props.id, props.error, props.hint)}</div>${props.createForm
+        ? createPanel(props.id, props.createForm, props.createAction, labels)
+        : ""}
+  `;
+}
+
+/**
+ * The create form's panel: a sibling of the root (so the root's own
+ * queries never reach a Select inside it), placed under the field by
+ * combobox.js. The fieldset stays disabled until it opens, so nothing in
+ * it is submitted with a form around the Combobox.
+ */
+function createPanel(id: string, fields: Html, action: string | undefined, l: ComboboxLabels): Html {
+  return html`
+    <div class="combobox__create" id="${id}-create" role="group" aria-labelledby="${id}-create-title"
+      data-combobox-create-for="${id}" ${renderAttrs({
+        "data-combobox-create-action": action,
+        ...labelAttrs({ createFailed: changed(l.createFailed, "createFailed") }),
+      })} hidden>
+      <p class="combobox__create-title" id="${id}-create-title">${l.createTitle}</p>
+      <fieldset class="combobox__create-fields" data-combobox-create-fields disabled>${fields}</fieldset>
+      <p class="combobox__create-error" data-combobox-create-error role="alert" hidden></p>
+      <div class="combobox__create-actions"><button type="button" class="btn btn--primary btn--sm"
+          data-combobox-create-save>${l.createSave}</button><button type="button" class="btn btn--ghost btn--sm"
+          data-combobox-create-cancel>${l.createCancel}</button></div>
+    </div>
+  `;
+}
+
+export type ComboboxCreatedProps = {
+  /** The new option's value, what its token posts. */
+  value: string;
+  /** Its text. */
+  label: string;
+  /** Its lead (a kind chip): shown in the list, and in the token with `tokenLead`. */
+  lead?: Html;
+};
+
+/**
+ * What a `createAction` route answers with once the item exists:
+ * combobox.js reads it, adds the option to the list and picks it (a token
+ * with `multi`), then closes the create form.
+ */
+export function ComboboxCreated(props: ComboboxCreatedProps): Html {
+  return html`
+    <div class="combobox__created" data-combobox-created data-value="${props.value}" data-label="${props
+      .label}"
+      hidden>${props.lead ? html`<span class="combobox__option-lead">${props.lead}</span>` : ""}</div>
   `;
 }
 

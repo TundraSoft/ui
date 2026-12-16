@@ -29,7 +29,7 @@ Convenience trigger; any element with data-popover-trigger works.
 | Prop | Type | Required | Description |
 | --- | --- | --- | --- |
 | `id` | `string` | yes | Required: the panel can be lazily loaded into, so it needs an id. |
-| `trigger` | `Html` | yes |  |
+| `trigger` | `Html` |  | The button that opens it. Omit it for a panel that triggers elsewhere open — `PopoverTrigger({ controls: id, detached: true })` in a cell, a toolbar or a card — and the panel then floats under whichever opened it. |
 | `content` | `Html` |  | Panel contents. Omit and pass `loadFrom` to fetch on first open. |
 | `align` | `"center" | "start" | "end"` |  |  |
 | `open` | `boolean` |  |  |
@@ -45,6 +45,7 @@ Convenience trigger; any element with data-popover-trigger works.
 | `label` | `string` | yes |  |
 | `open` | `boolean` |  |  |
 | `className` | `string` |  |  |
+| `detached` | `boolean` |  | Outside the popover: name the panel (`data-popover-trigger="#<controls>"`) so this button opens it from anywhere — one panel, many triggers. |
 
 ## Usage
 
@@ -99,7 +100,7 @@ Popover({
 
 Classes defined by `components/popover/popover.css` — structural, token-driven; override from an unlayered stylesheet (see [Theming](../UI-Theming.md)):
 
-`.btn`, `.popover`, `.popover--above`, `.popover--end`, `.popover--start`, `.popover__arrow`, `.popover__body`, `.popover__footer`, `.popover__header`, `.popover__panel`, `.popover__stat`, `.popover__stat-label`, `.popover__stat-value`, `.popover__stats`, `.popover__subtitle`, `.popover__title`
+`.btn`, `.popover`, `.popover--above`, `.popover--end`, `.popover--start`, `.popover__arrow`, `.popover__body`, `.popover__footer`, `.popover__header`, `.popover__panel`, `.popover__panel--detached`, `.popover__stat`, `.popover__stat-label`, `.popover__stat-value`, `.popover__stats`, `.popover__subtitle`, `.popover__title`
 
 ## Behaviour
 

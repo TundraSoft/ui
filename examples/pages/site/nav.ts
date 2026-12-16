@@ -307,6 +307,11 @@ export const COMPONENTS: Record<string, ComponentInfo> = {
     icon: "star",
     blurb: "Ripple, magnetic pull, tilt, spotlight, confetti, a gliding focus ring and morphs, as data attributes.",
   },
+  "action-strip": {
+    label: "Action strip",
+    icon: "more",
+    blurb: "A row's or a card's actions as icons, one shared sheet on a phone.",
+  },
   "like-button": {
     label: "Like button",
     icon: "heart",
@@ -491,7 +496,7 @@ export const COMPONENT_TREE: readonly {
     icon: "cursor",
     blurb: "Buttons and the panels they open.",
     sections: [
-      { label: "Buttons", items: ["button", "toggle", "like-button", "fab", "kbd"] },
+      { label: "Buttons", items: ["button", "toggle", "like-button", "action-strip", "fab", "kbd"] },
       { label: "Effects", items: ["effects"] },
       { label: "Menus & overlays", items: ["dropdown", "context-menu", "popover", "tooltip"] },
     ],

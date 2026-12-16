@@ -6,6 +6,7 @@ Every exported function, type and constant, one page per module. Guides: [Gettin
 
 ## components
 
+- [action-strip](reference/components-action-strip.md) — `confirmAttrs`, `ActionStrip`, `ActionSheet`
 - [alert](reference/components-alert.md) — `Alert`, `FormErrorAlert`
 - [avatar](reference/components-avatar.md) — `Avatar`, `AvatarGroup`
 - [back-to-top](reference/components-back-to-top.md) — `BackToTop`
@@ -24,7 +25,7 @@ Every exported function, type and constant, one page per module. Guides: [Gettin
 - [code](reference/components-code.md) — `codeHtml`, `CodeBlock`
 - [collapsible](reference/components-collapsible.md) — `Collapsible`, `Accordion`
 - [color-picker](reference/components-color-picker.md) — `ColorPicker`
-- [combobox](reference/components-combobox.md) — `ComboboxList`, `Combobox`, `TagInput`
+- [combobox](reference/components-combobox.md) — `ComboboxList`, `Combobox`, `ComboboxCreated`, `TagInput`
 - [command](reference/components-command.md) — `CommandList`, `Command`
 - [compare-table](reference/components-compare-table.md) — `CompareTable`
 - [consent](reference/components-consent.md) — `ConsentBanner`
@@ -105,7 +106,7 @@ Every exported function, type and constant, one page per module. Guides: [Gettin
 - [toast](reference/components-toast.md) — `Toast`, `ToastRegion`
 - [toggle](reference/components-toggle.md) — `Toggle`, `ToggleGroup`
 - [toolbar](reference/components-toolbar.md) — `Toolbar`
-- [tooltip](reference/components-tooltip.md) — `Tooltip`
+- [tooltip](reference/components-tooltip.md) — `Tooltip`, `InfoTip`, `tipAttrs`
 - [tour](reference/components-tour.md) — `Tour`
 - [transfer](reference/components-transfer.md) — `Transfer`
 - [tree](reference/components-tree.md) — `Tree`

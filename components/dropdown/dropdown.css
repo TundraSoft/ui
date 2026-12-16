@@ -60,7 +60,7 @@
 }
 
 .dropdown__panel.is-closing {
-  animation: ui-float-out var(--duration-exit) var(--ease-in) forwards;
+  animation: ui-float-out var(--duration-exit) var(--ease-exit) forwards;
 }
 
 /* No room below: the panel opens above its trigger and rises out of it. */
