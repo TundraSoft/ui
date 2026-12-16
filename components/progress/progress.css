@@ -86,6 +86,9 @@
 .progress::-webkit-progress-value {
   border-radius: var(--radius-full);
   background-color: var(--progress-color);
+  /* Width, not scaleX: this is the native bar, whose width the browser
+     sets from the value; a transform on it would scale its rounded end
+     too. One small box, so the layout per frame is that box alone. */
   transition: width var(--transition-slow);
 }
 

@@ -73,8 +73,11 @@
   fill: currentColor;
 }
 
-.rating:not(.rating--disabled) .rating__label:hover .rating__star {
-  transform: scale(1.1);
+/* Real pointers only: a tap leaves :hover behind on a touch screen. */
+@media (hover: hover) and (pointer: fine) {
+  .rating:not(.rating--disabled) .rating__label:hover .rating__star {
+    transform: scale(1.1);
+  }
 }
 
 .rating__input:focus-visible + .rating__label {

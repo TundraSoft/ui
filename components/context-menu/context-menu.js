@@ -65,7 +65,22 @@
     });
     const anchor = x === undefined ? el : { getBoundingClientRect: () => new DOMRect(x, y, 0, 0) };
     if (globalThis.uiFloat) globalThis.uiFloat.place(anchor, panel, { side: "bottom", align: "start", offset: 2 });
+    growFrom(panel, anchor.getBoundingClientRect());
     (items(panel)[0] ?? panel).focus({ preventScroll: true });
+  }
+
+  // The menu grows from the point it was opened at, wherever placing it
+  // put that point: the top left corner by default, the top right when it
+  // was pushed left off the viewport's edge, the bottom when it flipped.
+  // offsetLeft/Top: a fixed panel's position, untouched by the transform
+  // its entrance animation is running.
+  function growFrom(panel, at) {
+    const x = Math.min(Math.max(at.left - panel.offsetLeft, 0), panel.offsetWidth);
+    const y = Math.min(
+      Math.max((panel.getAttribute("data-side") === "top" ? at.top : at.bottom) - panel.offsetTop, 0),
+      panel.offsetHeight,
+    );
+    panel.style.setProperty("--context-menu-origin", `${Math.round(x)}px ${Math.round(y)}px`);
   }
 
   document.addEventListener("contextmenu", (event) => {

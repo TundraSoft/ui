@@ -92,11 +92,15 @@
 
 .feature-grid--cards .feature-grid__item--link:hover,
 .feature-grid--cards .feature-grid__item--link:focus-within {
-  transform: translateY(-2px);
   border-color: var(--color-border-strong);
   box-shadow:
     var(--shadow-inset-top),
     var(--shadow-md);
+
+  /* A lift on a touch screen sticks after the tap: real pointers only. */
+  @media (hover: hover) and (pointer: fine) {
+    transform: translateY(-2px);
+  }
 }
 
 .feature-grid--center .feature-grid__head {

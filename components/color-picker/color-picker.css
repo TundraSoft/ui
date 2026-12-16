@@ -122,7 +122,7 @@
 }
 
 .color-picker__panel.is-closing {
-  animation: ui-float-out var(--duration-exit) var(--ease-in) forwards;
+  animation: ui-float-out var(--duration-exit) var(--ease-exit) forwards;
 }
 
 .color-picker--above .color-picker__panel {
@@ -282,8 +282,11 @@
   background: var(--cp-preset, transparent);
 }
 
-.color-picker__preset:hover {
-  transform: scale(1.1);
+/* Real pointers only: a tap leaves :hover behind on a touch screen. */
+@media (hover: hover) and (pointer: fine) {
+  .color-picker__preset:hover {
+    transform: scale(1.1);
+  }
 }
 
 .color-picker__preset:focus-visible {

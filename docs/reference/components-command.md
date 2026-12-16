@@ -164,7 +164,7 @@ CommandList({
 
 Classes defined by `components/command/command.css` — structural, token-driven; override from an unlayered stylesheet (see [Theming](../UI-Theming.md)):
 
-`.command`, `.command--inline`, `.command__count`, `.command__empty`, `.command__esc`, `.command__footer`, `.command__group`, `.command__input`, `.command__item`, `.command__item-badge`, `.command__item-icon`, `.command__item-label`, `.command__item-meta`, `.command__kbd`, `.command__list`, `.command__match`, `.command__search`, `.command__search-icon`, `.command__sheet`, `.command__trigger`, `.hide-sm`, `.is-closing`
+`.command`, `.command--inline`, `.command__count`, `.command__empty`, `.command__esc`, `.command__footer`, `.command__group`, `.command__input`, `.command__item`, `.command__item-badge`, `.command__item-icon`, `.command__item-label`, `.command__item-meta`, `.command__kbd`, `.command__list`, `.command__match`, `.command__search`, `.command__search-icon`, `.command__sheet`, `.command__trigger`, `.hide-sm`
 
 ## Behaviour
 

@@ -62,6 +62,12 @@ export type CardProps = CardHeaderProps & {
   selected?: boolean;
   media?: CardMediaProps;
   body?: string | Html;
+  /**
+   * The body takes no padding: for a `DataTable`, a list or a chart that
+   * runs to the card's edges (a table in it drops its own frame). The
+   * header and footer keep theirs. @default false
+   */
+  flush?: boolean;
   footer?: string | Html;
   footerSplit?: boolean;
   /** Built-in text, any subset replaced (see {@link CardLabels}). */
@@ -137,9 +143,9 @@ export function CardHeader(
   `;
 }
 
-export function CardBody(body: string | Html): Html {
+export function CardBody(body: string | Html, flush = false): Html {
   return html`
-    <div class="card__body">${body}</div>
+    <div class="${cx("card__body", flush && "card__body--flush")}">${body}</div>
   `;
 }
 
@@ -203,7 +209,7 @@ export function Card(props: CardProps): Html {
   const header = CardHeader(props, {
     titleHref: useStretchLink && props.title ? props.href : undefined,
   });
-  const body = props.body !== undefined ? CardBody(props.body) : html`
+  const body = props.body !== undefined ? CardBody(props.body, props.flush) : html`
   `;
   const footer = props.footer ? CardFooter({ content: props.footer, split: props.footerSplit }) : html`
   `;

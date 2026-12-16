@@ -28,24 +28,10 @@
   display: none;
 }
 
-/* The overlay fades and the sheet scales in from just under full size;
-   command.js adds .is-closing and waits before hiding. */
-.command:not(.command--inline) {
-  animation: ui-fade-in var(--duration-enter) var(--ease-out);
-}
-
-.command:not(.command--inline) .command__sheet {
-  transform-origin: top center;
-  animation: ui-scale-in var(--duration-enter) var(--ease-out);
-}
-
-.command.is-closing {
-  animation: ui-fade-out var(--duration-exit) var(--ease-in) forwards;
-}
-
-.command.is-closing .command__sheet {
-  animation: ui-scale-out var(--duration-exit) var(--ease-in) forwards;
-}
+/* No open or close animation: the palette is a keyboard tool (⌘K) opened
+   many times a day, and a fade on each would only make it feel slower.
+   command.js still hides it through uiMotion.exit, which finishes at once
+   when nothing animates. */
 
 /* Embedded (docs/demo) variant: no overlay, sits in normal flow. */
 .command--inline {

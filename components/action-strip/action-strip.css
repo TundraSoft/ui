@@ -1,0 +1,128 @@
+/*
+ * ActionStrip: icon buttons in a row, a card or a list item from 768px;
+ * below it one kebab that opens the page's ActionSheet. Without the script
+ * (no `.js` on <html>) the items show at every width and the kebab is
+ * hidden (`.js-only`).
+ *
+ * ActionSheet: a bottom Sheet of labelled rows, filled by action-strip.js.
+ */
+.action-strip {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1);
+  min-inline-size: 0;
+  white-space: nowrap;
+}
+
+.action-strip__items {
+  display: flex;
+  align-items: center;
+  gap: var(--space-1);
+  flex-wrap: nowrap;
+}
+
+.action-strip__form {
+  display: contents;
+}
+
+.action-strip__sep {
+  inline-size: var(--border-width);
+  block-size: 1.25rem;
+  margin-inline: var(--space-1);
+  background: var(--color-border);
+}
+
+.action-strip__item--danger {
+  color: var(--color-danger);
+}
+
+.action-strip__more {
+  display: none;
+}
+
+@media (max-width: 767.98px) {
+  .js .action-strip:not(.action-strip--always) {
+    > .action-strip__items {
+      display: none;
+    }
+
+    > .action-strip__more {
+      display: inline-flex;
+    }
+  }
+
+  /* No ActionSheet on the page: the kebab shows the icons in place. */
+  .js .action-strip--expanded:not(.action-strip--always) > .action-strip__items {
+    display: flex;
+  }
+}
+
+/* ------------------------------------------------------- the sheet */
+.action-sheet__list {
+  display: flex;
+  flex-direction: column;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.action-sheet__item {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  inline-size: 100%;
+  min-block-size: var(--control-height-lg);
+  padding-inline: var(--space-3);
+  border: 0;
+  border-radius: var(--radius-md);
+  background: none;
+  color: var(--color-text);
+  font: inherit;
+  text-align: start;
+  cursor: pointer;
+  transition: background-color var(--transition-fast);
+
+  &:hover {
+    background: var(--color-surface-sunken);
+  }
+
+  &:active {
+    scale: 0.99;
+  }
+
+  &:focus-visible {
+    @mixin focus-ring calc(var(--ring-offset) * -1);
+  }
+}
+
+.action-sheet__item--danger {
+  color: var(--color-danger);
+}
+
+.action-sheet__icon {
+  display: inline-grid;
+  place-items: center;
+  inline-size: 1.25rem;
+  color: var(--color-text-muted);
+
+  .action-sheet__item--danger & {
+    color: inherit;
+  }
+
+  &:empty {
+    display: none;
+  }
+}
+
+.action-sheet__sep {
+  block-size: var(--border-width);
+  margin-block: var(--space-2);
+  background: var(--color-border);
+}
+
+@media (forced-colors: active) {
+  .action-strip__sep,
+  .action-sheet__sep {
+    background: CanvasText;
+  }
+}
