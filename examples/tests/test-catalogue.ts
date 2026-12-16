@@ -14178,6 +14178,113 @@ async function realtimeKit(group: string): Promise<void> {
  * paints more than one flat colour forced; and that a focus ring drawn
  * normally is drawn forced too.
  */
+/**
+ * Static demos that used to show nothing (2026-12-17): on the demo site
+ * there is no rAPId runtime, so Button({ progress }) never filled, a full
+ * hold had no visible result and confetti on success had no case. The
+ * harness's stand-in runtime now reports an upload (`data-demo-progress`),
+ * a hold opens a toast, and a save that succeeds bursts while one that
+ * fails does not.
+ */
+async function staticDemoResults(group: string): Promise<void> {
+  if (group !== "actions") return;
+  const open = async (name: string) => {
+    const p = await browser.newPage();
+    await p.emulateMediaFeatures([{ name: "prefers-color-scheme", value: "light" }]);
+    await p.setViewport({ width: 1280, height: 900 });
+    p.on("pageerror", (e) => fail(`${fileOf(name)} (static demos): pageerror: ${e}`));
+    await p.goto(`file://${root}/${fileOf(name)}`, { waitUntil: "networkidle0", timeout: 30000 });
+    return p;
+  };
+  const centre = async (p: Page, selector: string) => {
+    await p.$eval(selector, (el) => el.scrollIntoView({ block: "center", behavior: "instant" }));
+    return await p.$eval(selector, (el) => {
+      const r = el.getBoundingClientRect();
+      return { x: r.left + r.width / 2, y: r.top + r.height / 2 };
+    });
+  };
+  const toasts = (p: Page, text: string) =>
+    p.$$eval("#toast-region .toast", (els, text) => els.filter((el) => el.textContent?.includes(text)).length, text);
+
+  {
+    const p = await open("button");
+    // Progress: the stand-in reports the upload in steps; the bar rises, then the toast lands.
+    const seen = await p.evaluate(async () => {
+      const button = document.querySelector("#cat-btn-progress") as HTMLElement;
+      const values: number[] = [];
+      const read = () => {
+        const v = parseFloat(button.style.getPropertyValue("--btn-progress"));
+        if (!Number.isNaN(v) && v !== values[values.length - 1]) values.push(v);
+      };
+      button.click();
+      const progressing = button.classList.contains("is-progressing");
+      for (let t = 0; t < 2400; t += 40) {
+        read();
+        await new Promise((ok) => setTimeout(ok, 40));
+      }
+      return { values, progressing };
+    });
+    const rising = seen.values.every((v, i) => i === 0 || v > seen.values[i - 1]);
+    check(
+      seen.progressing && seen.values.length >= 4 && rising && seen.values[seen.values.length - 1] === 1,
+      `actions: the progress button fills from the stand-in's rapid:progress (${JSON.stringify(seen)})`,
+    );
+    check(
+      (await toasts(p, "Published.")) === 1,
+      `actions: the progress button's toast lands after the upload (${await toasts(p, "Published.")})`,
+    );
+
+    // Hold: a short press shows nothing, a full hold shows the toast.
+    const box = await centre(p, "#cat-btn-hold");
+    await p.mouse.move(box.x, box.y);
+    await p.mouse.down();
+    await pause(300);
+    await p.mouse.up();
+    await pause(300);
+    const short = await toasts(p, "Project deleted.");
+    await p.mouse.down();
+    await pause(1600);
+    await p.mouse.up();
+    await pause(300);
+    const full = await toasts(p, "Project deleted.");
+    check(
+      short === 0 && full === 1,
+      `actions: a short press on a hold button shows no toast and a full hold shows one (${short}, ${full})`,
+    );
+    await p.close();
+  }
+
+  {
+    const p = await open("effects");
+    // Burst on success: confetti after the stand-in swaps the reply in, none after an error.
+    await p.evaluate(() => {
+      const w = globalThis as unknown as { bursts: number };
+      w.bursts = 0;
+      new MutationObserver((records) => {
+        for (const r of records) {
+          for (const n of r.addedNodes) if ((n as Element).classList?.contains("effect-burst")) w.bursts++;
+        }
+      }).observe(document.body, { childList: true });
+    });
+    const bursts = () => p.evaluate(() => (globalThis as unknown as { bursts: number }).bursts);
+    const okBox = await centre(p, "#cat-fx-burst-ok");
+    await p.mouse.click(okBox.x, okBox.y);
+    const early = await bursts();
+    await pause(800);
+    const after = await bursts();
+    const saved = await toasts(p, "Saved.");
+    const failBox = await centre(p, "#cat-fx-burst-fail");
+    await p.mouse.click(failBox.x, failBox.y);
+    await pause(800);
+    const failed = (await bursts()) - after;
+    check(
+      early === 0 && after === 1 && saved === 1 && failed === 0,
+      `actions: a success burst fires only when the save succeeds (before ${early}, after ${after}, toast ${saved}, failed ${failed})`,
+    );
+    await p.close();
+  }
+}
+
 /* Motion round (2026-12-16): what each new effect must do, measured. */
 /**
  * Brevily's shared-UI asks (2026-12-16): the Combobox create form, the
@@ -16878,6 +16985,7 @@ for (const group of catalogueGroups) {
   await sectionFiveFixes(group.id);
   await motionEffects(group.id).catch((e) => fail(`${group.id}: the motion checks threw: ${e}`));
   await brevilyAsks(group.id).catch((e) => fail(`${group.id}: the Brevily asks checks threw: ${e}`));
+  await staticDemoResults(group.id).catch((e) => fail(`${group.id}: the static demo checks threw: ${e}`));
 }
 
 await browser.close();

@@ -69,6 +69,19 @@ error, pinned until the value changes.
 the field; `InputGroup({ start, end, control })` adds prefix/suffix addons — text, or a `Select` (give the inner control
 `extraClass: "input-group__control"`).
 
+```ts
+FloatingInput({ id: "email", name: "email", type: "email", label: "Email", invalid: Boolean(fields.email) });
+Input({ id: "find", type: "search", name: "q", expand: true, placeholder: "Search links" });
+```
+
+A floating label moves by `transform` (lifted and scaled, never a change of `top` or font size, so nothing re-lays out
+while it moves) and takes the danger colour while its field is invalid, focused or not.
+
+`expand: true` on a search field rests it as a search button that grows into the field when pressed; it folds back when
+it loses focus empty, or on Escape, and starts open when it renders with a value. The button's name is `labels.expand`
+("Search"), and the open width is `--input-expand-width` (16rem). Without the script it is a plain search field; under
+reduced motion it opens and folds without the slide.
+
 ### Masked inputs (`Input({ mask })`)
 
 ```ts
@@ -447,6 +460,12 @@ server rendered it, unchecked or checked. `selectAll: "<name>"` makes a box the 
 its form: it checks or clears them and shows checked, unchecked or indeterminate as they change (`choice:change`). The
 server still reads the children, never the parent.
 
+Both are drawn by the kit rather than the browser (`appearance: none` on the native input, which still submits and still
+takes the keyboard). A switch's thumb squashes wider while it is pressed (`--switch-thumb-press-width`) and slides over
+when let go. A checkbox's tick, or its dash when indeterminate, is an SVG stroke that draws itself in when the box is
+checked, and a radio's dot grows from the middle. Under reduced motion each state simply appears, and in forced colours
+both are drawn in system colours, so checked and unchecked still read apart.
+
 ### [ChoiceCard, ChoiceCardGroup](./reference/components-choice-card.md)
 
 ```ts
@@ -541,6 +560,20 @@ NumberInput({ id: "budget", name: "budget", value: 125000, step: 500, format: "g
 A native `<input type="number">` between − and + steppers (hold to repeat; a stepper disables at `min`/`max`), the
 browser's own spin buttons hidden. `format: "group"` shows thousands separators while the field is blurred and submits
 the raw number. Without the script the native control stands alone.
+
+```ts
+FormField({
+  id: "radius",
+  label: "Corner radius",
+  control: NumberInput({ id: "radius", name: "radius", value: 8, min: 0, max: 64, unit: "px", scrub: true }),
+});
+NumberInput({ id: "opacity", name: "opacity", value: 80, min: 0, max: 100, unit: "%", scrub: 2 }); // a step per 2px
+```
+
+`scrub` turns the field's label (a `FormField` label, or any `<label for>` naming it) and its unit into handles: drag
+left or right to change the value, like a design tool, one step per `scrub` pixels (`true` is 4) and ten steps with
+Shift held. It never starts on touch, where a drag scrolls the page. Typing, the steppers and the arrow keys still work,
+so a keyboard or screen reader user loses nothing; without the script the label is a plain label.
 
 ### Password (`Input({ type: "password" })`)
 
@@ -678,6 +711,11 @@ that field. A required `Select` is reported on its visible field in any form —
 the UI, where a browser alone would block the submit without a word — and a required `Combobox` the same way. Without JS
 the browser validates natively, and the server validates regardless — the client layer is feedback, never the gate.
 
+A submit that is vetoed shakes the first refused field once, beside moving focus to it: in a `Form({ validate })` and in
+a plain form the browser checks (form.js takes the `invalid` event), on the field's visible frame (a Select's button, an
+`InputGroup`). Nothing shakes under reduced motion; the inline message and the focus move are the signal that does not
+depend on it. A script with its own check calls `uiMotion.shake(control)` for the same beat.
+
 `Form({ error })` renders rAPId's `RapidFormError` as a banner (`FormErrorAlert`), `FormField({ error })` wires
 `aria-describedby` and `aria-invalid` through the `control` callback, `FormGrid` is a 12-column field grid,
 `FormActions` the button row.
@@ -787,6 +825,19 @@ readout against the surface; `alpha` or a non-hex `format` submits the formatted
 is a radio group of stars that works without a script (the DOM order is reversed so CSS can fill "every star up to the
 checked one"); `readOnly` renders a half-star display with one accessible label, `clearable` lets a second click on the
 chosen star clear it.
+
+```ts
+Rating({ id: "score", name: "score", ariaLabel: "Your rating", effect: "pop" }); // pop | sweep | spark | liquid
+Rating({ id: "love", name: "love", ariaLabel: "How much did you love it?", effect: "liquid", shape: "heart" });
+Rating({ id: "avg-liquid", ariaLabel: "Average rating", value: 4.3, readOnly: true, effect: "liquid" });
+```
+
+`effect` decides how a pick fills the stars: `pop` pops each newly filled star in turn, `sweep` wipes the fill across
+the row, `spark` pops the picked star with a ring of sparks, and `liquid` pours liquid into each new star, which sloshes
+and settles under a slow wave. Only a person's pick plays it; stars rendered filled by the server never replay, and
+nothing plays under reduced motion (the stars simply fill). A read-only `liquid` rating draws fractions: 4.3 is four
+full stars and a third of the fifth. `shape: "heart"` draws hearts in the danger colour; `--rating-color` retunes either
+shape.
 
 ---
 
@@ -1176,6 +1227,38 @@ Stat({ label: "Suspended", value: "12", note: "+3 this month", href: "/organisat
 `note` is a line under the value. `href` turns the label into a link whose hit area covers the tile, or the whole card
 when the stat is a `Card`'s body. The link's accessible name stays the label.
 
+### [RollingNumber](./reference/components-rolling-number.md), [LiquidGauge](./reference/components-liquid-gauge.md)
+
+```ts
+RollingNumber({ id: "clicks-today", value: 12480, channel: "stats", key: "clicks" });
+RollingNumber({ id: "mrr", value: 4210.5, format: { style: "currency", currency: "USD" } });
+Badge({ label: RollingNumber({ id: "inbox-count", value: 7 }), variant: "danger" });
+LiquidGauge({
+  id: "storage",
+  value: 6.4,
+  max: 10,
+  label: "Storage used",
+  detail: "6.4 of 10 GB",
+  valueText: "6.4 of 10 GB",
+});
+LiquidGauge({ id: "goal", value: 30, label: "Monthly goal", shape: "jug", size: "lg", channel: "goal" });
+```
+
+A `RollingNumber` is a number whose changed digits roll to the new value in their own columns, up when it grows and down
+when it shrinks, instead of snapping. The server prints it formatted (`format` is `Intl.NumberFormat` options; the
+script formats new values with the same options in `<html lang>`). It changes when its `data-value` does, through
+`uiRolling.set(el, n)`, on a `rapid:push` on its `channel` (the number is `data[key]`, `value` by default), or when a
+swap brings in one with the same `id`, which rolls from the value the old one showed. Screen readers read the plain
+number; the columns are hidden decoration. Without the script, or under reduced motion, the number just changes.
+
+A `LiquidGauge` is a `role="meter"` drawn as a vessel of liquid: storage used, a goal, a battery. Its surface rolls
+gently, a new value pours in with a small overshoot or drains away, and the percentage rolls with it. It moves on a
+`data-value` change, `uiGauge.set(el, value)`, a push on `channel` (`{ value, detail? }`) or a swap that keeps its `id`;
+`aria-valuenow` and `aria-valuetext` follow (your own `valueText` is kept). `shape` is `circle`, `jug` or `drop`. The
+same liquid drawing fills `Rating({ effect: "liquid" })` and `LikeButton`, in a star or a heart: one SVG per vessel, its
+level a server-rendered `transform` attribute, so without the script every vessel is drawn at its level, and under
+reduced motion it stands still at it.
+
 ### [Timeline](./reference/components-timeline.md), [Empty](./reference/components-empty.md), [Skeleton](./reference/components-skeleton.md), [Progress](./reference/components-progress.md)
 
 ```ts
@@ -1205,7 +1288,11 @@ Spinner({ label: "Loading rows" });
 ```
 
 Skeletons pair with `data-load` regions: render them as the placeholder, the lazy GET swaps the real content in. Widths
-are a step scale, never inline.
+are a step scale, never inline. When the fragment of a `data-load` region, or of a composed part (`[data-part]`), lands,
+the region plays `is-arriving` once: its children sharpen into place one after another, so the skeleton hands over to
+the content instead of the content snapping in. A later swap into the same region (a click inside it) plays nothing, and
+neither does anything under reduced motion. The skeleton's own ground is `--color-border`, so it stays visible on the
+page canvas.
 
 `Progress` is a native `<progress>`. On its own it is the bare element (`ariaLabel` names it); a `label` or `showValue`
 wraps it in a `.progress-field` with the text above, or beside it with `inline: true`. `tone` is the status colour of
@@ -1457,6 +1544,10 @@ but skipped by the arrow keys and ignored by clicks and `#tab-<id>` links; if `a
 be chosen is selected instead. A strip longer than its box scrolls sideways with no scrollbar drawn, and the script
 scrolls the strip — never the page — to keep the selected tab in view. Choosing a tab dispatches `tabs:change`
 (`detail: { tab, panel }`). `TabLinks`, the tabs that are links to pages, takes the same `orientation` and `variant`.
+
+A newly picked panel slides in from the side of the tab that was picked: from the end when the tab is further along the
+strip, from the start when it is before the old one. It plays only when the selection changes, and never under reduced
+motion.
 
 ### [Prose](./reference/components-prose.md)
 
@@ -1712,6 +1803,37 @@ Any button can be a swap:
 `attrs: { "data-action": "/fragments/toast",
 "data-target": "#toast-region", "data-swap": "append" }`.
 
+```ts
+Button({ label: "Delete project", variant: "danger", hold: true }); // hold for 1.2 s to confirm
+Button({ label: "Discard draft", variant: "outline", hold: 2000 });
+Form({
+  action: "/uploads",
+  attrs: { "data-action": "/uploads", "data-target": "#files" },
+  content: html`${fileField}${Button({ label: "Upload", type: "submit", progress: true })}`,
+});
+CopyButton({ value: "https://go.acme.com/spring" });
+CopyButton({ value: "brv_ak_7f2c", label: false, ariaLabel: "Copy key id" });
+```
+
+`hold` makes a button press-and-hold: a fill sweeps across while it is held (pointer, Space or Enter), and the click
+goes through only when the fill is full, so it submits, swaps or opens a `data-confirm` exactly as a click would.
+Letting go early cancels and the fill snaps back. A click no hold earned is stopped before the rAPId runtime or any
+other script sees it. A number is the hold in milliseconds (1200 by default). Assistive technology activates a button
+with a click and no key or pointer down first; that click goes straight through, so pair a destructive hold button with
+`data-confirm` if it must still ask. The button reads its label followed by "press and hold to confirm" (`labels.hold`).
+Without the script it is a plain button. Under reduced motion the fill is drawn at once instead of sweeping, but the
+hold still has to last its full time.
+
+`progress` draws the request the button starts — the submit of its `form[data-action]`, or its own `data-action` — as a
+bar along its bottom edge. Nothing shows until the runtime's `rapid:request` says the request really left (a click the
+app cancelled, or a page without the runtime, never fills); `rapid:progress` then fills it (an upload; indeterminate
+while the total is unknown), and success pops it once. The button is `aria-busy` while it runs. A script doing its own
+work calls `uiButton.progress(button, fraction)`, with `null` for indeterminate and `false` to finish.
+
+`CopyButton` copies `value` and says so: the label turns into "Copied" with a tick for two seconds, announced through
+the toast region. The two labels share one grid cell, so the button keeps its width and nothing beside it moves.
+`label: false` is icon-only, its copy icon turning into the tick.
+
 ### [Dropdown](./reference/components-dropdown.md), [Popover](./reference/components-popover.md), [Tooltip](./reference/components-tooltip.md)
 
 ```ts
@@ -1736,14 +1858,17 @@ Tooltip({
 });
 ```
 
-Dropdowns close on pick, Escape and outside click, and switch to fixed positioning inside a scrolling table. They are
-**searchable by default**: a search box above the content filters a `Menu`'s items (a parent stays, its sublist opened,
-while a child matches) or any `[data-dropdown-item]`s; ↓ moves into the items, Enter takes the first match, and closing
-clears it. A panel with nothing to filter (a notifications feed) hides the box — or pass `searchable: false`. The panel
-caps at `--dropdown-max-height` and scrolls under the box. Popovers restore focus and only claim Escape when open;
-`loadFrom` fetches content lazily; a popover that would run off the viewport is shifted back in and flips above its
-trigger when there is no room below. Tooltips show after `delay` (150ms) on hover and at once on focus, wrap at a
-readable measure, flip when there is no room on their `side`, and fall back to a CSS-only bubble without the script.
+Dropdowns close on pick, Escape and outside click, and switch to fixed positioning inside a scrolling table. A panel
+with no room below its trigger opens above it instead (in a table too), and it grows out of the trigger: from the middle
+of the trigger, along the panel's edge nearest it (`--dropdown-origin`, measured after any shift, alignment or flip),
+rather than from the panel's own middle. They are **searchable by default**: a search box above the content filters a
+`Menu`'s items (a parent stays, its sublist opened, while a child matches) or any `[data-dropdown-item]`s; ↓ moves into
+the items, Enter takes the first match, and closing clears it. A panel with nothing to filter (a notifications feed)
+hides the box — or pass `searchable: false`. The panel caps at `--dropdown-max-height` and scrolls under the box.
+Popovers restore focus and only claim Escape when open; `loadFrom` fetches content lazily; a popover that would run off
+the viewport is shifted back in and flips above its trigger when there is no room below. Tooltips show after `delay`
+(150ms) on hover and at once on focus, wrap at a readable measure, flip when there is no room on their `side`, and fall
+back to a CSS-only bubble without the script.
 
 ```ts
 // One panel, opened from triggers anywhere on the page: it moves to whichever asked.
@@ -1824,6 +1949,61 @@ round action in a corner (`position`, `extended` for a pill with its label, `hid
 down). A context menu opens on right-click, Shift+F10 or a long press on any element pointing at it, placed at the
 pointer and flipped to stay on screen, with arrow keys over its items and focus returned on close.
 
+### [LikeButton](./reference/components-like-button.md)
+
+```ts
+html`
+  <form method="post" action="/posts/42/like" data-action="/posts/42/like" data-target="#like-42"
+    data-swap="outer">${LikeButton({ id: "like-42", name: "like", count: 128 })}</form>
+`;
+LikeButton({ id: "save-7", effect: "burst", shape: "star", showLabel: true, labels: { like: "Save" } });
+```
+
+A toggle button (`aria-pressed`) for a like, a favourite or a save. A press flips it at once, plays its `effect` —
+`liquid` (the default: the shape fills with liquid poured from the top), `pop`, or `burst` (a pop and confetti) — rolls
+the `count` by one, and fires `like:change` (`detail: { pressed }`). With a `name` it is a submit button posting `1` to
+like and `0` to unlike (the change it asks for), so inside a `form[data-action]` rAPId posts it without a reload and the
+server's reply has the last word; without the script the same form posts by a reload. `labels.like` is its name, hidden
+unless `showLabel`; under reduced motion the shape fills without the pour.
+
+### [Effects](./reference/components-effects.md)
+
+```ts
+Button({ label: "Start free trial", variant: "accent", attrs: effectAttrs({ ripple: true, magnetic: 0.25 }) });
+Button({ label: "Celebrate", attrs: effectAttrs({ burst: "click" }) });
+Button({
+  label: "Publish",
+  attrs: { "data-action": "/posts/42/publish", "data-target": "#post", ...effectAttrs({ burst: true }) },
+});
+Card({ title: "Pro", body: "$24 / month", attrs: effectAttrs({ tilt: 8 }) });
+html`<div class="grid grid--3" ${renderAttrs(effectAttrs({ spotlight: true }))}>${planCards}</div>`;
+Form({ attrs: effectAttrs({ focusGlide: true }), content: signupFields });
+Card({ title: "Pro", href: "/plans/pro", interactive: true, attrs: effectAttrs({ morph: "plan-pro" }) });
+```
+
+`effectAttrs()` (from `@tundralibs/ui/effects`) returns `data-*` attributes to spread into any component's `attrs`, or
+into hand-written markup with `renderAttrs`. Every effect is decoration: the element does the same thing without the
+script, and under reduced motion and in forced colours each one stands still.
+
+- `ripple` spreads a ripple from where the element is pressed (from its middle for Enter or Space). `<body data-ripple>`
+  gives every `.btn`, clickable card and list-group item one.
+- `magnetic` leans the element towards a pointer that comes near and springs it back when the pointer leaves; a number
+  is the pull (0.3). Not on touch.
+- `tilt` tilts the element with the pointer's speed across it, a soft shine following the pointer; a number is the
+  largest tilt in degrees (12).
+- `spotlight`, on a container, lights each child's border and ground with a glow that follows the pointer across the
+  whole group.
+- `burst` throws confetti. `"click"` does it on every click; `true` does it only when the request the element starts
+  (its own `data-action`, or the submit of its `form[data-action]`) comes back with a 2xx and is swapped in, at the
+  place the element was, since the reply may have replaced it. A failed request throws nothing.
+- `focusGlide`, on a container or `<body>`, draws one focus ring that travels from control to control, reshaping to
+  each, and turns the danger colour on an `aria-invalid` control. Forced colours keep each control's own ring.
+- `morph` names an element for a shared-element transition: when a rAPId swap (which rides a View Transition) replaces
+  it with an element carrying the same name, a card in a list and the hero of its page, the one grows into the other.
+  Give each element on a page its own name. Browsers without View Transitions just swap.
+
+Scripts reach two of them directly: `uiEffects.ripple(el, x?, y?)` and `uiEffects.burst(el)`.
+
 ## Feedback
 
 ### [Alert](./reference/components-alert.md), [Toast](./reference/components-toast.md), [Modal](./reference/components-modal.md)
@@ -1851,6 +2031,30 @@ Toasts append into the region (`data-swap="append"` from the server, or `[data-t
 auto-dismiss; the region sits at any of six positions (`bottom-end` by default; `createCoreTemplate({ toastPosition })`
 in a rAPId app) and, where the Popover API exists, shows as a manual popover so a toast paints above an open modal.
 Modals are native `<dialog>`s: centred, backdrop click closes, Escape closes, focus returns.
+
+```ts
+Toast({
+  variant: "ink",
+  body: "Link archived",
+  autoDismissMs: 6000,
+  countdown: true, // a bar runs down the time left
+  action: { label: "Undo", attrs: { "data-action": "/links/42/restore", "data-target": "#links" } },
+});
+ToastRegion({ stack: true }); // newest in front, the rest peeking out; fans out on hover or focus
+html`<div class="card" data-swipe-dismiss>…<button type="button" data-dismiss>Dismiss</button></div>`;
+```
+
+`countdown`, with `autoDismissMs`, draws a bar along the toast's bottom edge that runs down the time left: an Undo you
+can see expiring. It stops while the pointer or focus is in the region, as the clock does.
+`ToastRegion({ stack: true })` lays the toasts on one another, the newest in front and the next two peeking out behind;
+while the pointer or focus is in the region it fans out into a list, so every toast stays reachable by keyboard. Without
+the script they list as usual.
+
+Every dismissible toast can be **swiped away**: drag it sideways past a third of its width, or flick it, and it flies
+off, then its own `[data-dismiss]` button is clicked, so whatever dismissing does still happens. The drag starts only
+after 4px of sideways movement, so a click still clicks, and a mostly vertical drag is left to the page.
+`[data-swipe-dismiss]` gives any element the same gesture (`="off"` opts a toast out). The close button stays, so the
+gesture is never the only way; under reduced motion it works without the fly-off.
 
 `Modal({ resetOnClose: true })` puts the forms inside back to how they rendered each time the dialog closes, however it
 closed: values, and with them the validator's touched marks, inline errors and `aria-invalid`. Every kit control follows
@@ -1976,6 +2180,50 @@ every request that started has settled (`rapid:swapped` / `rapid:error`). Only `
 reduced motion it is a full bar that appears and disappears. It is `hidden` — out of the accessibility tree — while
 idle, and a named indeterminate `progressbar` while it shows. A swap whose target sits inside
 `[data-loading-bar-ignore]` does not count: a `LiveFeed` fetching a pushed item is not the page loading.
+
+### [NotificationBell](./reference/components-notification-bell.md), [StatusIsland](./reference/components-status-island.md)
+
+```ts
+NotificationBell({ id: "bell", count: 3, channel: "notifications", href: "/notifications" });
+Dropdown({
+  id: "notifications",
+  trigger: NotificationBell({ id: "bell-menu", count: 2, bare: true }),
+  triggerClass: "btn btn--ghost btn--icon",
+  searchable: false,
+  content: feed,
+});
+StatusIsland({ id: "status-island", channel: "jobs" }); // one per page
+StatusIsland({ id: "export-island", state: "busy", text: "Exporting 1,204 links", detail: html`<div>links.csv</div>` });
+```
+
+A `NotificationBell` is a bell with an unread count. When the count goes up (a swap that keeps its `id`, a push on
+`channel` whose data has a numeric `count`, or `uiBell.set(el, n)`) the bell rings and the count rolls to the new
+number; going down it only rolls, and 0 hides the badge. Counts above `max` (99) show as `99+`. Its accessible name says
+how many are unread ("Notifications, 3 unread", from `labels`), so the badge never has to be read. `href` makes it a
+link, and `bare` draws only the bell for a `Dropdown` or `Popover` trigger, which is then the button. Without the script
+it is a bell with a number on it; under reduced motion the number changes without the ring.
+
+A `StatusIsland` is a small pill floating at the top (or `position: "bottom"`) middle of the screen that says what the
+app is doing in the background, and it morphs from one state to the next instead of popping: `idle` (hidden), `busy` (a
+spinner), `done` (a tick), `error`. It widens or narrows for the new line, the icon cross-fades, and with `detail` a
+button opens it into a card. A page renders one; the server sets it by swapping the whole island, by a push on `channel`
+(`{ state, text, detail?, progress? }`, detail as plain lines and progress a fraction drawn along the bottom), or a
+script calls `uiIsland.show(el, { state, text })`. Pushed text is always set as text, never markup. It is a polite
+`role="status"`, so each new line is announced once.
+
+### [StreamingText](./reference/components-streaming-text.md)
+
+```ts
+StreamingText({ id: "reply-42", channel: "reply-42" });
+StreamingText({ text: "Your three busiest links are all from the spring campaign.", tag: "p" });
+```
+
+Text that arrives a few words at a time: an assistant's reply, a log, a live transcript. Each `rapid:push` on `channel`
+appends `data.text` (plain text, never markup), each new run of words sharpens into place, and a caret blinks at the
+end; `data.replace` sets the whole text and `data.done: true` ends the stream, folding the words back into one text
+node. While it streams the region is `aria-busy`, so a screen reader waits and reads the whole reply once instead of
+every word. Scripts feed it with `uiStream.append(el, text)` and `uiStream.done(el)`. Without the script it shows what
+the server rendered; under reduced motion the words appear without the blur.
 
 ---
 

@@ -830,23 +830,62 @@ function entries(routes: DemoRoutes, state: CatalogueState): Omit<CatalogueEntry
         ),
         c("block", Button({ label: "Block", block: true })),
         c(
-          "hold — press and hold to confirm; a quick click does nothing (#cat-btn-hold, #cat-btn-hold-outline)",
-          row(
-            Button({ id: "cat-btn-hold", label: "Delete project", variant: "danger", hold: true }),
-            Button({ id: "cat-btn-hold-outline", label: "Discard draft", variant: "outline", hold: 2000 }),
-          ),
+          "hold — press and hold to confirm; a quick click does nothing, a full hold shows a toast (#cat-btn-hold, #cat-btn-hold-outline)",
+          html`
+            ${row(
+              Button({
+                id: "cat-btn-hold",
+                label: "Delete project",
+                variant: "danger",
+                hold: true,
+                attrs: { "data-toast-open": "#cat-btn-hold-toast" },
+              }),
+              Button({
+                id: "cat-btn-hold-outline",
+                label: "Discard draft",
+                variant: "outline",
+                hold: 2000,
+                attrs: { "data-toast-open": "#cat-btn-hold-outline-toast" },
+              }),
+            )}<template id="cat-btn-hold-toast">${Toast({
+              variant: "success",
+              body: "Project deleted.",
+              meta: "just now",
+              dismissible: true,
+            })}</template><template
+              id="cat-btn-hold-outline-toast">${Toast({
+                variant: "success",
+                body: "Draft discarded.",
+                meta: "just now",
+                dismissible: true,
+              })}</template>
+          `,
         ),
         c(
-          "progress — the button fills while its upload or swap runs (#cat-btn-progress)",
-          row(
-            Button({
-              id: "cat-btn-progress",
-              label: "Publish",
-              progress: true,
-              attrs: { "data-action": routes.toast, "data-target": "#toast-region", "data-swap": "append" },
-            }),
-            Button({ label: "Save", variant: "outline", progress: true }),
-          ),
+          routes.toast === "#"
+            ? "progress — the button fills while its upload runs, then the toast lands (#cat-btn-progress; a stand-in runtime reports the upload on this page)"
+            : "progress — the button fills while its upload or swap runs (#cat-btn-progress)",
+          html`<div data-demo-runtime>${
+            row(
+              Button({
+                id: "cat-btn-progress",
+                label: "Publish",
+                progress: true,
+                attrs: {
+                  "data-action": routes.toast === "#" ? "?publish" : routes.toast,
+                  "data-target": "#toast-region",
+                  "data-swap": "append",
+                },
+              }),
+              Button({ label: "Save", variant: "outline", progress: true }),
+            )
+          }${
+            routes.toast === "#"
+              ? html`<template data-demo-fragment="?publish" data-demo-delay="1800" data-demo-progress="2400000">${
+                Toast({ variant: "success", body: "Published.", meta: "2.4 MB uploaded", dismissible: true })
+              }</template>`
+              : ""
+          }</div>`,
         ),
         c(
           "CopyButton (#cat-copy)",

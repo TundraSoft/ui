@@ -129,6 +129,11 @@ export const siteCss = `/* Harness-only layout for the demo site — not part of
  * \`createAction\` answers \`combobox:creating\` the way a page's own callback
  * would: after 300 ms, \`done()\` with the value \`<field value>:<text>\` and
  * the lead cloned from \`<template data-demo-lead="<field value>">\`.
+ *
+ * A template with `data-demo-progress` (optionally a byte total, default
+ * 100) also reports an upload while it waits: `rapid:progress { url,
+ * loaded, total }` on the target in eight even steps, the last one full,
+ * as the runtime does while a multipart body streams.
  */
 export const demoHarnessJs = `/* Demo harness: rAPId stand-ins (examples/pages/site/assets.ts). */
 (() => {
@@ -175,6 +180,16 @@ export const demoHarnessJs = `/* Demo harness: rAPId stand-ins (examples/pages/s
     target.setAttribute("aria-busy", "true");
     emit(target, "rapid:request", { url, method: "GET" });
     const wait = Number(template && template.getAttribute("data-demo-delay")) || 500;
+    if (template && template.hasAttribute("data-demo-progress")) {
+      const total = Number(template.getAttribute("data-demo-progress")) || 100;
+      const steps = 8;
+      for (let i = 1; i <= steps; i++) {
+        setTimeout(() => {
+          if (flights.get(target) !== flight) return;
+          emit(target, "rapid:progress", { url, loaded: Math.round((total * i) / steps), total });
+        }, (wait * i) / (steps + 1));
+      }
+    }
     return new Promise((resolve) => {
       setTimeout(() => {
         if (flights.get(target) !== flight) return resolve(false);
