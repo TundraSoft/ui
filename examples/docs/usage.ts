@@ -54,7 +54,7 @@ import { TabLinks, Tabs } from "../../components/tabs/tabs.ts";
 import { Textarea } from "../../components/textarea/textarea.ts";
 import { Timeline } from "../../components/timeline/timeline.ts";
 import { TimePicker } from "../../components/timepicker/timepicker.ts";
-import { Toast, ToastRegion } from "../../components/toast/toast.ts";
+import { Toast, ToastRegion, undoAttrs, UndoToast } from "../../components/toast/toast.ts";
 import { Toolbar } from "../../components/toolbar/toolbar.ts";
 import { Tooltip } from "../../components/tooltip/tooltip.ts";
 import { Wizard } from "../../components/wizard/wizard.ts";
@@ -67,6 +67,7 @@ import { SidebarLayout } from "../../layouts/sidebar/sidebar.ts";
 import { SplitLayout } from "../../layouts/split/split.ts";
 import { StackedLayout } from "../../layouts/stacked/stacked.ts";
 import { Icon } from "../../shared/icons.ts";
+import { renderAttrs } from "../../shared/attrs.ts";
 import { usage as sheetUsage } from "./usage/sheet.ts";
 import { usage as bannerUsage } from "./usage/banner.ts";
 import { usage as descriptionListUsage } from "./usage/description-list.ts";
@@ -256,7 +257,19 @@ const ownUsage: Record<string, UsageExample[]> = {
     },
     {
       title: "A submit that fills with its upload",
+      note:
+        "Inside a `form[data-action]`: the bar fills from `rapid:progress`, then the button reads Done (or Failed) for a moment.",
       render: () => Button({ label: "Upload", type: "submit", progress: true }),
+    },
+    {
+      title: "A progress button in another language",
+      render: () =>
+        Button({
+          label: "Synchroniser",
+          progress: true,
+          labels: { done: "Terminé", failed: "Échec" },
+          attrs: { "data-action": "/sync", "data-target": "#sync-status" },
+        }),
     },
     {
       title: "Copy a short link",
@@ -1270,6 +1283,13 @@ const ownUsage: Record<string, UsageExample[]> = {
   ],
   "components/input": [
     {
+      title: "A search in the header that / opens",
+      note:
+        "It rests as a button; `/` pressed outside a field opens and focuses it, and it folds back when left empty.",
+      render: () =>
+        Input({ id: "site-search", name: "q", type: "search", expand: { key: "/" }, placeholder: "Search…" }),
+    },
+    {
       title: "A code typed as text, with the number pad",
       note:
         '`inputmode` picks the phone keyboard without making the field `type="number"` (which drops leading zeros and adds a spinner).',
@@ -2126,6 +2146,23 @@ const ownUsage: Record<string, UsageExample[]> = {
   ],
   "components/toast": [
     {
+      title: "A delete that can be undone",
+      note:
+        "The form posts the delete; with the runtime the row folds away and the post waits for the ring to run out, so Undo needs no server route.",
+      render: () =>
+        html`
+          ${UndoToast({ id: "undo-file", ms: 6000 })}<ul class="list-group">
+            <li id="file-42" data-undo-row><span>brand-guide.pdf</span><form method="post" ${renderAttrs({
+              action: "/files/42/delete",
+              "data-action": "/files/42/delete",
+              "data-target": "#file-42",
+              "data-swap": "outer",
+              ...undoAttrs({ toast: "#undo-file", message: "“brand-guide.pdf” deleted" }),
+            })}>${Button({ label: "Delete", type: "submit", variant: "ghost", size: "sm" })}</form></li>
+          </ul>
+        `,
+    },
+    {
       title: "A stacked region, and an undo toast that counts down",
       render: () =>
         ToastRegion({
@@ -2135,7 +2172,7 @@ const ownUsage: Record<string, UsageExample[]> = {
               variant: "ink",
               body: "Project archived",
               action: { label: "Undo" },
-              countdown: true,
+              countdown: "ring",
               autoDismissMs: 8000,
             }),
           ],

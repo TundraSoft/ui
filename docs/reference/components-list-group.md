@@ -46,6 +46,9 @@ active row, disabled rows, icons, badges and trailing meta. A real
 | `badge` | `Html` |  | Trailing badge (a `Badge`, a count). |
 | `meta` | `string | Html` |  | Small muted text at the end of the row — a time, a size. |
 | `attrs` | `Attrs` |  | Extra attributes on the row's link/button (or the `<li>` for a plain row). |
+| `dismissible` | `boolean` |  | This row can be dismissed (see `ListGroupProps.dismissible`); overrides the list's setting. |
+| `dismissAction` | `string` |  | Where this row's dismissal is posted (a dismissible row): its × is a real submit, and the reply replaces the row (`#<rowId>`). |
+| `rowId` | `string` |  | The `<li>`'s id — needed with `dismissAction`. |
 
 ### `ListGroupProps`
 
@@ -56,11 +59,87 @@ active row, disabled rows, icons, badges and trailing meta. A real
 | `variant` | `ListGroupVariant` |  |  |
 | `numbered` | `boolean` |  | Renders an `<ol>` with a counter in front of each row. |
 | `size` | `ListGroupSize` |  |  |
+| `dismissible` | `boolean` |  | Every row can be dismissed (shared/js/swipe.js, see `SwipeRow`): drag or flick it sideways past a third of its width — the layer behind it fills in and turns the danger colour — hover it for a × with a mouse, or press Delete on it; it flies off and folds away, and `swipe:dismiss` bubbles from it. With `dismissAction` on a row the dismissal is posted. Without the script the rows are plain rows. |
+| `csrfToken` | `string` |  | The CSRF token for the rows' `dismissAction` forms. |
+| `labels` | `Partial` |  | Built-in text of dismissible rows (see `SwipeLabels`). |
 | `attrs` | `Attrs` |  |  |
 
 ## Usage
 
 Each example as the rAPId call and the HTML it renders — the markup a plain page writes by hand. Icons are inline SVG in the real output; they are shortened to `<svg …>…</svg>` here.
+
+### Notifications you can swipe away
+
+Drag a row sideways, hover it for a ×, or press Delete on it. With `dismissAction` the dismissal is posted and the reply replaces the row.
+
+```ts
+ListGroup({
+  id: "notifications",
+  dismissible: true,
+  items: [
+    { label: "Ava commented", text: "“Can we shorten this one?”", icon: Icon("mail", { size: 16 }) },
+    {
+      label: "Invoice paid",
+      text: "INV-2047",
+      href: "/invoices/2047",
+      rowId: "note-7",
+      dismissAction: "/notifications/7/dismiss",
+    },
+  ],
+})
+```
+
+```html
+<ul class="list-group" id="notifications" role="list">
+  <li class="swipe-row" data-swipe-row="">
+    <div class="swipe-row__under" aria-hidden="true">
+      <span class="swipe-row__hint">
+        <svg width="16" height="16" width="2" width="14" height="15" …>…</svg>
+        <span data-swipe-hint>Dismiss</span>
+      </span>
+    </div>
+    <div class="swipe-row__card" data-swipe-dismiss="row" tabindex="0" aria-keyshortcuts="Delete" data-label-dismiss="Dismiss" data-label-release="Release to dismiss">
+      <div class="swipe-row__content">
+        <div class="list-group__item">
+          <span class="list-group__icon" aria-hidden="true">
+            <svg width="16" height="16" width="2" width="18" height="14" …>…</svg>
+          </span>
+          <span class="list-group__body">
+            <span class="list-group__label">Ava commented</span>
+            <span class="list-group__text">“Can we shorten this one?”</span>
+          </span>
+        </div>
+      </div>
+      <button type="button" class="swipe-row__close js-only" data-swipe-close aria-label="Dismiss Ava commented" title="Dismiss Ava commented">
+        <svg width="14" height="14" width="2" …>…</svg>
+      </button>
+    </div>
+  </li>
+  <li class="swipe-row" id="note-7" data-swipe-row="">
+    <div class="swipe-row__under" aria-hidden="true">
+      <span class="swipe-row__hint">
+        <svg width="16" height="16" width="2" width="14" height="15" …>…</svg>
+        <span data-swipe-hint>Dismiss</span>
+      </span>
+    </div>
+    <div class="swipe-row__card" data-swipe-dismiss="row" aria-keyshortcuts="Delete" data-label-dismiss="Dismiss" data-label-release="Release to dismiss">
+      <div class="swipe-row__content">
+        <a class="list-group__item" href="/invoices/2047">
+          <span class="list-group__body">
+            <span class="list-group__label">Invoice paid</span>
+            <span class="list-group__text">INV-2047</span>
+          </span>
+        </a>
+      </div>
+      <form method="post" class="swipe-row__form" action="/notifications/7/dismiss" data-action="/notifications/7/dismiss" data-target="#note-7" data-swap="outer">
+        <button type="submit" class="swipe-row__close" data-swipe-close aria-label="Dismiss Invoice paid" title="Dismiss Invoice paid">
+          <svg width="14" height="14" width="2" …>…</svg>
+        </button>
+      </form>
+    </div>
+  </li>
+</ul>
+```
 
 ### A folder list with counts
 
@@ -166,4 +245,4 @@ ListGroup({
 
 Classes defined by `components/list-group/list-group.css` — structural, token-driven; override from an unlayered stylesheet (see [Theming](../UI-Theming.md)):
 
-`.list-group`, `.list-group--flush`, `.list-group--numbered`, `.list-group--sm`, `.list-group__badge`, `.list-group__body`, `.list-group__icon`, `.list-group__item`, `.list-group__item--active`, `.list-group__item--disabled`, `.list-group__label`, `.list-group__meta`, `.list-group__text`
+`.list-group`, `.list-group--flush`, `.list-group--numbered`, `.list-group--sm`, `.list-group__badge`, `.list-group__body`, `.list-group__icon`, `.list-group__item`, `.list-group__item--active`, `.list-group__item--disabled`, `.list-group__label`, `.list-group__meta`, `.list-group__text`, `.swipe-row`, `.swipe-row__content`

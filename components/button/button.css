@@ -237,53 +237,76 @@
   }
 }
 
-/* CopyButton: the label and its "Copied" twin share one grid cell, so the
-   button keeps one width. copy.js marks it `data-copied` for two seconds:
-   the label shrinks away, the twin grows in and its tick draws itself. */
-.btn--copy {
+/* A tick that draws itself (CopyButton, a progress button's Done): a
+   polyline with pathLength="1", hidden behind a dash offset of 1 until its
+   state draws it. */
+.btn__tick polyline {
+  stroke-dasharray: 1;
+  stroke-dashoffset: 1;
+  transition: stroke-dashoffset var(--duration-fast) var(--ease-exit);
+}
+
+/* CopyButton: copy.js marks it `data-copied` for two seconds. The copy
+   icon shrinks away while a tick draws itself in the same cell, and the
+   label and its "Copied" twin (one grid cell, so the button keeps one
+   width) swap; removing the mark eases both back. */
+.btn__copy-icon,
+.btn__copy-text {
   display: inline-grid;
   place-items: center;
 }
 
-.btn--copy .btn__copy-label,
-.btn--copy .btn__copy-done {
+.btn__copy-icon > *,
+.btn__copy-text > * {
   grid-area: 1 / 1;
+}
+
+.btn__copy-glyph {
+  display: inline-grid;
+  transition: opacity var(--duration-fast) var(--ease-out), scale var(--duration-base) var(--ease-out);
+}
+
+.btn--copy[data-copied] .btn__copy-glyph {
+  opacity: 0;
+  scale: 0.4;
+}
+
+.btn--copy[data-copied] .btn__tick polyline {
+  stroke-dashoffset: 0;
+  transition: stroke-dashoffset var(--duration-slow) var(--ease-out) var(--duration-fast);
+}
+
+.btn__copy-label,
+.btn__copy-done {
   display: inline-flex;
   align-items: center;
   gap: var(--space-1);
-  transition: opacity var(--duration-fast) var(--ease-out), scale var(--duration-base) var(--ease-spring), visibility
-    0s;
+  transition: opacity var(--duration-fast) var(--ease-out), visibility 0s;
 }
 
 /* The hidden twin is visibility: hidden (out of the accessible name), set
    only once its fade has run. */
-.btn--copy .btn__copy-done,
+.btn__copy-done,
 .btn--copy[data-copied] .btn__copy-label {
   opacity: 0;
-  scale: 0.6;
   visibility: hidden;
-  transition: opacity var(--duration-fast) var(--ease-out), scale var(--duration-base) var(--ease-spring),
-    visibility 0s linear var(--duration-fast);
+  transition: opacity var(--duration-fast) var(--ease-exit), visibility 0s linear var(--duration-fast);
 }
 
 .btn--copy[data-copied] .btn__copy-done {
   opacity: 1;
-  scale: 1;
   visibility: visible;
 }
 
-.btn--copy:is(.btn--outline, .btn--ghost)[data-copied] .btn__copy-done {
+.btn--copy:is(.btn--outline, .btn--ghost)[data-copied] :is(.btn__copy-done, .btn__copy-icon) {
   color: var(--color-success);
 }
 
-.btn--copy .btn__copy-done polyline {
-  stroke-dasharray: 24;
-  stroke-dashoffset: 24;
-}
-
-.btn--copy[data-copied] .btn__copy-done polyline {
-  stroke-dashoffset: 0;
-  transition: stroke-dashoffset var(--duration-slow) var(--ease-out) var(--duration-fast);
+/* Reduced motion: no drawing — the tick is simply there when copied. */
+@media (prefers-reduced-motion: reduce) {
+  .btn--copy[data-copied] .btn__tick polyline {
+    stroke-dasharray: none;
+  }
 }
 
 /* Hold to confirm (hold): the fill is a copy of the label in the fill's
@@ -346,10 +369,80 @@
 
 /* Progress (progress): a bar along the bottom edge in the text colour,
    filled from --btn-progress (button.js), sweeping while the total is
-   unknown. */
+   unknown. The label and its two outcomes (Done with a tick, Failed)
+   share one grid cell, so the button keeps its width; button.js names the
+   one to show in `data-button-state` for a moment after the reply. */
 .btn--progress {
   position: relative;
   overflow: hidden;
+  display: inline-grid;
+  place-items: center;
+}
+
+.btn--progress.btn--block {
+  display: grid;
+}
+
+.btn__face,
+.btn__outcome {
+  grid-area: 1 / 1;
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+  transition: opacity var(--duration-fast) var(--ease-out), visibility 0s;
+}
+
+.btn__outcome,
+.btn--progress[data-button-state] .btn__face {
+  opacity: 0;
+  visibility: hidden;
+  transition: opacity var(--duration-fast) var(--ease-exit), visibility 0s linear var(--duration-fast);
+}
+
+.btn--progress[data-button-state="done"] .btn__outcome--done,
+.btn--progress[data-button-state="failed"] .btn__outcome--failed {
+  opacity: 1;
+  visibility: visible;
+}
+
+.btn--progress[data-button-state="done"] .btn__tick polyline {
+  stroke-dashoffset: 0;
+  transition: stroke-dashoffset var(--duration-slow) var(--ease-out) var(--duration-fast);
+}
+
+/* The outcome takes the status colour: the ground of a filled button, the
+   text of an outline, subtle or ghost one. */
+.btn--progress[data-button-state] {
+  --btn-outcome: var(--color-success);
+  --btn-outcome-contrast: var(--color-success-contrast);
+
+  background: var(--btn-outcome);
+  border-color: var(--btn-outcome);
+  color: var(--btn-outcome-contrast);
+  transition: background var(--duration-base) var(--ease-out), border-color var(--duration-base) var(--ease-out),
+    color var(--duration-base) var(--ease-out);
+}
+
+.btn--progress[data-button-state="failed"] {
+  --btn-outcome: var(--color-danger);
+  --btn-outcome-contrast: var(--color-danger-contrast);
+}
+
+.btn--progress:is(.btn--outline, .btn--subtle, .btn--ghost)[data-button-state] {
+  background: var(--color-surface);
+  border-color: var(--btn-outcome);
+  color: var(--btn-outcome);
+}
+
+.btn--progress:is(.btn--subtle, .btn--ghost)[data-button-state] {
+  background: transparent;
+  border-color: transparent;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .btn--progress[data-button-state="done"] .btn__tick polyline {
+    stroke-dasharray: none;
+  }
 }
 
 .btn__progress {
@@ -401,6 +494,11 @@
 
   .btn__progress {
     background: Highlight;
+  }
+
+  /* The outcome is drawn by its words and icon; keep a frame round it. */
+  .btn--progress[data-button-state] {
+    border-color: CanvasText;
   }
 }
 

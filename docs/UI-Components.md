@@ -43,6 +43,7 @@ Input({ type: "url", name: "website", scheme: "https://" }); // website-scheme (
 Input({ type: "number", name: "price", prefix: "$", suffix: "per seat" }); // an InputGroup without the ceremony
 Input({ name: "title", maxLength: 60, counter: true }); // "12 / 60" under the field
 Input({ type: "search", name: "q" }); // a clear button, on by default (clearable: false)
+Input({ type: "search", name: "q", expand: { key: "/" } }); // a button until used; "/" opens it from anywhere
 Input({ name: "handle", validateAction: "/fragments/check-handle" }); // asks the server on blur ("taken")
 ```
 
@@ -64,6 +65,11 @@ The composite fields (email domains, tel countries, url scheme) submit two parts
 untouched (the same module reads a `TagInput` with `tagsFrom` and a creatable `Combobox` with `picksFrom`).
 `validateAction` posts `<name>=<value>` once the native rules pass and shows a non-empty text reply as the field's
 error, pinned until the value changes.
+
+`expand` makes a search field rest as a search button that grows into the field when pressed and folds back when it
+loses focus empty (or on Escape). `expand: { key: "/" }` adds the page shortcut: the key, pressed while focus is not in
+a field (or a modal dialog the search is outside of), opens it and puts focus in it; the key shows as a hint in the
+open, empty field and is named in `aria-keyshortcuts`.
 
 `FloatingInput({ id, name, label })` is the floating-label variant. `InputIcon({ icon, control, end? })` puts an icon in
 the field; `InputGroup({ start, end, control })` adds prefix/suffix addons — text, or a `Select` (give the inner control
@@ -1661,11 +1667,18 @@ Menubar({
 ```
 
 A list group is a real list of links, buttons or text rows with an active row, secondary text, icons, badges and
-right-aligned meta. A scroll spy is a nav of hash links that lights up (`aria-current`, a parent opens for its child) as
-the page scrolls past the sections — any element with `data-scrollspy` gets the behaviour, and the DocsLayout's TOC
-carries it. Back-to-top appears past `threshold` pixels, scrolls up and moves focus to the main content. A menubar is
-desktop-app chrome: `role="menubar"` buttons whose panels are `Menu`s, with hover switching while one is open,
-Left/Right between menus, Down to open, Escape to close.
+right-aligned meta. `dismissible: true` (or per row) lets rows be swiped away: drag or flick a row sideways and a layer
+behind it fills in from the side it uncovers, turning the danger colour with "Release to dismiss" once a third of the
+row is past; let go there and it flies off and folds away. With a mouse a × shows on hover, and Delete (or Backspace) on
+the focused row does the same, focus moving to the next row. A row with `dismissAction` (and a `rowId`) posts the
+dismissal: its × is a real submit, so without script it still works, and with the runtime the reply replaces the hidden
+row. Every route ends in a bubbling `swipe:dismiss`. Any other row gets the same through `SwipeRow({ content, item })`
+from `@tundralibs/ui/effects`; its words (`dismiss`, `dismissItem`, `release`) are `labels`. A scroll spy is a nav of
+hash links that lights up (`aria-current`, a parent opens for its child) as the page scrolls past the sections — any
+element with `data-scrollspy` gets the behaviour, and the DocsLayout's TOC carries it. Back-to-top appears past
+`threshold` pixels, scrolls up and moves focus to the main content. A menubar is desktop-app chrome: `role="menubar"`
+buttons whose panels are `Menu`s, with hover switching while one is open, Left/Right between menus, Down to open, Escape
+to close.
 
 ### [LoadMore](./reference/components-load-more.md)
 
@@ -1711,6 +1724,17 @@ ButtonGroup({ buttons: [Button({ label: "Day", variant: "outline" }), Button({ l
 Any button can be a swap:
 `attrs: { "data-action": "/fragments/toast",
 "data-target": "#toast-region", "data-swap": "append" }`.
+
+`progress: true` follows the request the button starts (its own `data-action`, or the submit of its
+`form[data-action]`): a bar fills along its bottom edge from rAPId's `rapid:progress` (indeterminate while the size is
+unknown), and when the reply lands the button reads "Done" with a tick that draws itself for a moment — "Failed" in the
+danger colour if the request failed — then its own label again. Label and outcomes share one grid cell, so the button
+never changes width; the outcome is announced through the toast region and worded by `labels.done` / `labels.failed`.
+Without the runtime nothing fills. `hold` asks for a press and hold before the click goes through.
+
+`CopyButton({ value })` copies on click: its copy icon shrinks away while a tick draws itself in the same place, the
+label turns into "Copied" (`labels.copied`) at the same width, and after two seconds both ease back. Under reduced
+motion the icon and the words simply swap.
 
 ### [Dropdown](./reference/components-dropdown.md), [Popover](./reference/components-popover.md), [Tooltip](./reference/components-tooltip.md)
 
@@ -1845,6 +1869,29 @@ Modal({
   body,
   footer: html`${Button({ label: "Cancel", variant: "ghost" })}${Button({ label: "Delete", variant: "danger" })}`,
 });
+```
+
+A timed toast can show its time running out: `countdown: "bar"` (or `true`) runs a bar down its bottom edge,
+`countdown: "ring"` empties a ring round the seconds left in place of the icon; both pause while the pointer or focus is
+in the region, and both keep running under reduced motion (a countdown is information).
+
+An undoable delete is a real delete form plus two pieces: `undoAttrs({ toast, message })` on the form and an
+`UndoToast({ id })` template on the page. With the runtime, submitting the form folds its row away (hidden, not removed)
+and the toast counts down on a ring; Undo unfolds the row where it was and nothing is sent. When the countdown ends, the
+toast is dismissed, another row is deleted or the page is left, the form is posted for real, so the server's reply
+replaces the hidden row (a refused delete brings it back). The post waits rather than being sent and then reversed so
+that the server needs no restore route; without the runtime the form posts at once, with no Undo.
+
+```ts
+html`${UndoToast({ id: "undo-file" })}<li id="file-42" data-undo-row>brand-guide.pdf <form method="post" ${
+  renderAttrs({
+    action: "/files/42/delete",
+    "data-action": "/files/42/delete",
+    "data-target": "#file-42",
+    "data-swap": "outer",
+    ...undoAttrs({ toast: "#undo-file", message: "“brand-guide.pdf” deleted" }),
+  })
+}>${Button({ label: "Delete", type: "submit" })}</form></li>`;
 ```
 
 Toasts append into the region (`data-swap="append"` from the server, or `[data-toast-open="#template"]` client-side) and

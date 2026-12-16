@@ -29,9 +29,12 @@ CopyButton(props: CopyButtonProps): Html
 ```
 
 A button that copies `value` to the clipboard (shared/js/copy.js) and
-says so: its label turns into `labels.copied` with a check for two seconds,
-and the change is announced through the toast region. Without script
-it is an inert button — pair it with the visible text it copies.
+says so: for two seconds its copy icon shrinks away while a tick draws
+itself in its place and its label turns into `labels.copied`; then both
+ease back. The two labels share one grid cell, so the button keeps one
+width. The change is announced through the toast region. Under reduced
+motion the icon and the label simply swap. Without script it is an
+inert button — pair it with the visible text it copies.
 
 ## Types
 
@@ -68,7 +71,7 @@ it is an inert button — pair it with the visible text it copies.
 | `loading` | `boolean` |  |  |
 | `block` | `boolean` |  |  |
 | `hold` | `boolean | number` |  | Press and hold to confirm: a fill sweeps across while the button is held (pointer, Space or Enter) and the click goes through only when it is full; letting go early cancels. A number is the hold in ms. @default 1200 A click from assistive technology (no key or pointer down) goes straight through — pair a destructive one with `data-confirm` if it must still ask. Without the script it is a plain button. |
-| `progress` | `boolean` |  | The button shows the progress of the request it starts — the submit of its `form[data-action]`, or its own `data-action` — as a bar along its bottom edge, filled from rAPId's `rapid:progress` (an upload) and indeterminate while the total is unknown; it pops once on success. |
+| `progress` | `boolean` |  | The button shows the progress of the request it starts — the submit of its `form[data-action]`, or its own `data-action` — as a bar along its bottom edge, filled from rAPId's `rapid:progress` (an upload) and indeterminate while the total is unknown. When the reply lands it pops and shows `labels.done` with a tick that draws itself for a moment, then its own label again; a failed request (`rapid:error`, a 4xx/5xx) shows `labels.failed` instead. The three faces share one grid cell, so the button never changes width, and the outcome is announced through the toast region. Without the runtime nothing fills: it is a plain button. Scripts doing their own work call `uiButton.progress()` and `uiButton.state(button, "done" \| "failed")`. |
 | `labels` | `Partial` |  | Built-in text; see `ButtonLabels`. |
 | `attrs` | `Attrs` |  |  |
 
@@ -79,6 +82,8 @@ The text a `Button` prints of its own.
 | Prop | Type | Required | Description |
 | --- | --- | --- | --- |
 | `hold` | `string` | yes | Read after the label of a `hold` button (visually hidden). @default "press and hold to confirm" |
+| `done` | `string` | yes | What a `progress` button says, with a tick, once its request succeeded. @default "Done" |
+| `failed` | `string` | yes | What a `progress` button says once its request failed. @default "Failed" |
 
 ### `CopyButtonLabels`
 
@@ -129,13 +134,49 @@ Button({ label: "Delete project", variant: "danger", hold: true })
 
 ### A submit that fills with its upload
 
+Inside a `form[data-action]`: the bar fills from `rapid:progress`, then the button reads Done (or Failed) for a moment.
+
 ```ts
 Button({ label: "Upload", type: "submit", progress: true })
 ```
 
 ```html
-<button type="submit" class="btn btn--progress" data-button-progress="">
-  Upload
+<button type="submit" class="btn btn--progress" data-button-progress="" data-label-done="Done" data-label-failed="Failed">
+  <span class="btn__face">Upload</span>
+  <span class="btn__outcome btn__outcome--done">
+    <svg width="14" height="14" …>…</svg>
+    Done
+  </span>
+  <span class="btn__outcome btn__outcome--failed">
+    <svg width="14" height="14" width="2" …>…</svg>
+    Failed
+  </span>
+  <span class="btn__progress" aria-hidden="true"></span>
+</button>
+```
+
+### A progress button in another language
+
+```ts
+Button({
+  label: "Synchroniser",
+  progress: true,
+  labels: { done: "Terminé", failed: "Échec" },
+  attrs: { "data-action": "/sync", "data-target": "#sync-status" },
+})
+```
+
+```html
+<button type="button" class="btn btn--progress" data-action="/sync" data-target="#sync-status" data-button-progress="" data-label-done="Terminé" data-label-failed="Échec">
+  <span class="btn__face">Synchroniser</span>
+  <span class="btn__outcome btn__outcome--done">
+    <svg width="14" height="14" …>…</svg>
+    Terminé
+  </span>
+  <span class="btn__outcome btn__outcome--failed">
+    <svg width="14" height="14" width="2" …>…</svg>
+    Échec
+  </span>
   <span class="btn__progress" aria-hidden="true"></span>
 </button>
 ```
@@ -148,13 +189,15 @@ CopyButton({ value: "https://go.acme.com/spring", ariaLabel: "Copy short link" }
 
 ```html
 <button type="button" class="btn btn--outline btn--sm btn--copy" data-copy="https://go.acme.com/spring" data-copy-announce="Copied" aria-label="Copy short link">
-  <span class="btn__copy-label" data-copy-label>
-    <svg width="14" height="14" width="2" width="12" height="12" …>…</svg>
-    Copy
+  <span class="btn__copy-icon" aria-hidden="true">
+    <span class="btn__copy-glyph">
+      <svg width="14" height="14" width="2" width="12" height="12" …>…</svg>
+    </span>
+    <svg width="14" height="14" …>…</svg>
   </span>
-  <span class="btn__copy-done" data-copy-done>
-    <svg width="14" height="14" width="2" …>…</svg>
-    Copied
+  <span class="btn__copy-text">
+    <span class="btn__copy-label" data-copy-label>Copy</span>
+    <span class="btn__copy-done" data-copy-done>Copied</span>
   </span>
 </button>
 ```
@@ -242,10 +285,10 @@ ButtonGroup({
 
 Classes defined by `components/button/button.css` — structural, token-driven; override from an unlayered stylesheet (see [Theming](../UI-Theming.md)):
 
-`.btn`, `.btn--accent`, `.btn--block`, `.btn--copy`, `.btn--danger`, `.btn--ghost`, `.btn--hold`, `.btn--icon`, `.btn--lg`, `.btn--loading`, `.btn--outline`, `.btn--progress`, `.btn--secondary`, `.btn--sm`, `.btn--subtle`, `.btn-group`, `.btn__copy-done`, `.btn__copy-label`, `.btn__hold`, `.btn__progress`, `.dropdown`
+`.btn`, `.btn--accent`, `.btn--block`, `.btn--copy`, `.btn--danger`, `.btn--ghost`, `.btn--hold`, `.btn--icon`, `.btn--lg`, `.btn--loading`, `.btn--outline`, `.btn--progress`, `.btn--secondary`, `.btn--sm`, `.btn--subtle`, `.btn-group`, `.btn__copy-done`, `.btn__copy-glyph`, `.btn__copy-icon`, `.btn__copy-label`, `.btn__copy-text`, `.btn__face`, `.btn__hold`, `.btn__outcome`, `.btn__outcome--done`, `.btn__outcome--failed`, `.btn__progress`, `.btn__tick`, `.dropdown`
 
 ## Behaviour
 
 `components/button/button.js` ships in `ui.js` (delegated on `document`, re-initialised after a rAPId swap).
 
-Attributes it reads or writes: `data-action`, `data-button-progress`, `data-confirm`, `data-hold-confirm`.
+Attributes it reads or writes: `data-action`, `data-button-progress`, `data-button-state`, `data-confirm`, `data-hold-confirm`, `data-label-done`, `data-label-failed`.

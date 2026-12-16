@@ -15,7 +15,9 @@
  * a pending exit (it was reopened mid-animation).
  *
  * `uiMotion.beat(el, className)` replays a one-off beat (a pop, a shake);
- * `uiMotion.shake(control)` shakes a refused field's visible frame.
+ * `uiMotion.shake(control)` shakes a refused field's visible frame;
+ * `uiMotion.fold(row, done)` / `uiMotion.unfold(row)` close a row of a
+ * list to nothing and open it again (a dismissed or deleted row).
  *
  * Shared scripts load before every component script (scripts/build-js.ts
  * sorts shared/js first), so `uiMotion` is there for all of them.
@@ -145,5 +147,46 @@
   /** A field the form refused shakes once (form.js, and any app's own check). */
   const shake = (control) => beat(frameOf(control), "is-shaking");
 
-  globalThis.uiMotion = { exit, cancelExit, isExiting, reduced, beat, shake };
+  /**
+   * Fold a row out of its list (motion.css `.is-folding`: its height closes
+   * while it fades), then run `done` — which usually sets `hidden`, so an
+   * Undo can bring the same row back with `unfold()`. A row of a table
+   * does not take a height below its content: it only fades.
+   */
+  function fold(el, done) {
+    if (!el?.isConnected) {
+      done?.();
+      return;
+    }
+    el.style.setProperty("--fold-height", `${el.offsetHeight}px`);
+    exit(el, () => {
+      el.style.removeProperty("--fold-height");
+      done?.();
+    }, { className: "is-folding" });
+  }
+
+  /** Show a folded row again (clears `hidden`) and open it back to its height. */
+  function unfold(el) {
+    if (!el) return;
+    cancelExit(el);
+    el.hidden = false;
+    el.style.setProperty("--fold-height", `${el.offsetHeight}px`);
+    el.classList.remove("is-unfolding");
+    void el.offsetWidth;
+    el.classList.add("is-unfolding");
+    let settled = false;
+    const end = (event) => {
+      if (event && event.target !== el) return;
+      if (settled) return;
+      settled = true;
+      el.classList.remove("is-unfolding");
+      el.style.removeProperty("--fold-height");
+      el.removeEventListener("animationend", end);
+    };
+    el.addEventListener("animationend", end);
+    // Reduced motion zeroes the animation; a background tab may hold it.
+    setTimeout(end, 600);
+  }
+
+  globalThis.uiMotion = { exit, cancelExit, isExiting, reduced, beat, shake, fold, unfold };
 })();

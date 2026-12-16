@@ -1,6 +1,7 @@
 import { type Html, html } from "@tundralibs/rapid/ui";
 import { type Attrs, classAttrs, mergeAttrs } from "../../shared/attrs.ts";
 import { cx } from "../../shared/classnames.ts";
+import { type SwipeLabels, SwipeRow } from "../effects/effects.ts";
 
 /** `flush` drops the outer border and radius — for a list inside a card. */
 export type ListGroupVariant = "default" | "flush";
@@ -26,6 +27,15 @@ export type ListGroupItem = {
   meta?: string | Html;
   /** Extra attributes on the row's link/button (or the `<li>` for a plain row). */
   attrs?: Attrs;
+  /** This row can be dismissed (see `ListGroupProps.dismissible`); overrides the list's setting. */
+  dismissible?: boolean;
+  /**
+   * Where this row's dismissal is posted (a dismissible row): its × is a
+   * real submit, and the reply replaces the row (`#<rowId>`).
+   */
+  dismissAction?: string;
+  /** The `<li>`'s id — needed with `dismissAction`. */
+  rowId?: string;
 };
 
 export type ListGroupProps = {
@@ -35,10 +45,23 @@ export type ListGroupProps = {
   /** Renders an `<ol>` with a counter in front of each row. */
   numbered?: boolean;
   size?: ListGroupSize;
+  /**
+   * Every row can be dismissed (shared/js/swipe.js, see `SwipeRow`): drag
+   * or flick it sideways past a third of its width — the layer behind it
+   * fills in and turns the danger colour — hover it for a × with a mouse,
+   * or press Delete on it; it flies off and folds away, and
+   * `swipe:dismiss` bubbles from it. With `dismissAction` on a row the
+   * dismissal is posted. Without the script the rows are plain rows.
+   */
+  dismissible?: boolean;
+  /** The CSRF token for the rows' `dismissAction` forms. */
+  csrfToken?: string;
+  /** Built-in text of dismissible rows (see `SwipeLabels`). */
+  labels?: Partial<SwipeLabels>;
   attrs?: Attrs;
 };
 
-function row(item: ListGroupItem): Html {
+function row(item: ListGroupItem, list: ListGroupProps): Html {
   const body = html`
     ${item.icon && html`<span class="list-group__icon" aria-hidden="true">${item.icon}</span>`}<span
       class="list-group__body"><span class="list-group__label">${item.label}</span>${item.text &&
@@ -55,6 +78,31 @@ function row(item: ListGroupItem): Html {
     "aria-current": item.active ? "true" : undefined,
     "aria-disabled": item.disabled ? "true" : undefined,
   };
+  if (item.dismissible ?? list.dismissible) {
+    // The row's own element moves inside the swipe row: a link or a
+    // button keeps the focus (and Delete), a plain row is focused itself.
+    const content = item.href
+      ? html`<a${
+        classAttrs(cls, mergeAttrs(item.attrs, { ...state, href: item.disabled ? undefined : item.href }))
+      }>${body}</a>`
+      : item.action
+      ? html`
+        <button type="button" ${classAttrs(
+          cls,
+          mergeAttrs(item.attrs, { ...state, disabled: item.disabled ? "" : undefined }),
+        )}>${body}</button>
+      `
+      : html`<div${classAttrs(cls, mergeAttrs(item.attrs, state))}>${body}</div>`;
+    return SwipeRow({
+      id: item.rowId,
+      content,
+      item: typeof item.label === "string" ? item.label : undefined,
+      focusable: !item.href && !item.action,
+      action: item.dismissAction,
+      csrfToken: list.csrfToken,
+      labels: list.labels,
+    });
+  }
   if (item.href) {
     return html`
       <li>
@@ -86,5 +134,7 @@ export function ListGroup(props: ListGroupProps): Html {
     props.size === "sm" && "list-group--sm",
     props.numbered && "list-group--numbered",
   );
-  return tag === "ol" ? html`<ol${attrs}>${props.items.map(row)}</ol>` : html`<ul${attrs}>${props.items.map(row)}</ul>`;
+  return tag === "ol"
+    ? html`<ol${attrs}>${props.items.map((item) => row(item, props))}</ol>`
+    : html`<ul${attrs}>${props.items.map((item) => row(item, props))}</ul>`;
 }

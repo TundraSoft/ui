@@ -1,4 +1,8 @@
-import type { Attrs } from "../../shared/attrs.ts";
+import { type Html, html } from "@tundralibs/rapid/ui";
+import { type Attrs, classAttrs, mergeAttrs, renderAttrs } from "../../shared/attrs.ts";
+import { Icon } from "../../shared/icons.ts";
+import { labelAttrs, resolveLabels } from "../../shared/labels.ts";
+import { CsrfField } from "../form/form.ts";
 
 /**
  * The opt-in motion effects (components/effects/effects.js). Each is a
@@ -70,4 +74,108 @@ export function effectAttrs(options: EffectOptions): Attrs {
     "data-focus-glide": options.focusGlide ? "" : undefined,
     "data-morph": options.morph || undefined,
   };
+}
+
+/** The words a `SwipeRow` shows or names of its own. */
+export type SwipeLabels = {
+  /** The hint on the layer behind a row while it is dragged, and the × button's name without `item`. @default "Dismiss" */
+  dismiss: string;
+  /** The × button's accessible name when the row names its `item`. @default "Dismiss {item}" */
+  dismissItem: string;
+  /** The hint once letting go would dismiss the row. @default "Release to dismiss" */
+  release: string;
+};
+
+/** English defaults of {@link SwipeLabels}. */
+export const SWIPE_LABELS: SwipeLabels = {
+  dismiss: "Dismiss",
+  dismissItem: "Dismiss {item}",
+  release: "Release to dismiss",
+};
+
+export type SwipeRowProps = {
+  /** What the row shows. It is the part that moves with the drag. */
+  content: Html;
+  /** The row's id — needed with `action`, whose reply replaces `#id`. */
+  id?: string;
+  /** @default "li" */
+  tag?: "li" | "div";
+  /** What the row is, for the × button's name ("Dismiss {item}"). */
+  item?: string;
+  /**
+   * The row itself takes focus (`tabindex="0"`), so Delete reaches it.
+   * Pass `false` when `content` is a link or button that takes the focus
+   * instead (Delete on it works the same). @default true
+   */
+  focusable?: boolean;
+  /**
+   * Where a dismissal is posted. The × is then a real submit button in a
+   * `<form method="post" data-action data-target="#id" data-swap="outer">`:
+   * without the script it posts (the server redirects back), with the
+   * runtime the row folds away first and the reply (usually empty)
+   * replaces it. Without `action` the dismissal stays in the browser: the
+   * row is removed and `swipe:dismiss` tells the page; the × is then shown
+   * only once the script runs.
+   */
+  action?: string;
+  /** The CSRF token for the `action` form. */
+  csrfToken?: string;
+  /** @default "_csrf" */
+  csrfField?: string;
+  /** Built-in text, any subset replaced (see {@link SwipeLabels}). */
+  labels?: Partial<SwipeLabels>;
+  /** Attributes on the row (the element that folds away). */
+  attrs?: Attrs;
+};
+
+/**
+ * A row of a list that can be dismissed (shared/js/swipe.js): dragged or
+ * flicked sideways it reveals a layer behind it that fills in, turns the
+ * danger colour with "Release to dismiss" past a third of the row's
+ * width, and flies off when let go there; the row then folds away. With a
+ * mouse a × button shows on hover; Delete (or Backspace) on the focused
+ * row dismisses it too. Every route ends in a bubbling `swipe:dismiss` on
+ * the moving part. Without the script it is the plain row (and, with
+ * `action`, a × that posts).
+ *
+ * Hand-written markup follows the same contract: `[data-swipe-row]` (the
+ * row that folds), a `.swipe-row__under` layer holding `[data-swipe-hint]`,
+ * and the moving part `[data-swipe-dismiss="row"]` carrying the
+ * `data-label-dismiss|release` words and a `[data-swipe-close]` button.
+ */
+export function SwipeRow(props: SwipeRowProps): Html {
+  const l = resolveLabels(SWIPE_LABELS, props.labels);
+  const name = props.item ? l.dismissItem.replace("{item}", props.item) : l.dismiss;
+  const close = (type: "button" | "submit") =>
+    html`
+      <button type="${type}" class="swipe-row__close${type === "button"
+        ? " js-only"
+        : ""}" data-swipe-close aria-label="${name}"
+        title="${name}">${Icon("x", { size: 14 })}</button>
+    `;
+  const dismiss = props.action
+    ? html`
+      <form method="post" class="swipe-row__form" ${renderAttrs({
+        action: props.action,
+        "data-action": props.action,
+        "data-target": props.id ? `#${props.id}` : undefined,
+        "data-swap": props.id ? "outer" : undefined,
+      })}>${CsrfField({ token: props.csrfToken, name: props.csrfField })}${close("submit")}</form>
+    `
+    : close("button");
+  const card: Attrs = {
+    class: "swipe-row__card",
+    "data-swipe-dismiss": "row",
+    tabindex: props.focusable === false ? undefined : "0",
+    "aria-keyshortcuts": "Delete",
+    ...labelAttrs({ dismiss: l.dismiss, release: l.release }),
+  };
+  const row = classAttrs("swipe-row", mergeAttrs(props.attrs, { id: props.id, "data-swipe-row": "" }));
+  const inner = html`
+    <div class="swipe-row__under"
+      aria-hidden="true"><span class="swipe-row__hint">${Icon("trash", { size: 16 })}<span data-swipe-hint>${l
+        .dismiss}</span></span></div>
+    <div${renderAttrs(card)}><div class="swipe-row__content">${props.content}</div>${dismiss}</div>
+  `;
+  return props.tag === "div" ? html`<div${row}>${inner}</div>` : html`<li${row}>${inner}</li>`;
 }

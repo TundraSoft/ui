@@ -14,9 +14,14 @@
  * its form[data-action] (or its own data-action click), once the runtime
  * says the request left (rapid:request), marks it
  * `is-progressing` + aria-busy; rapid:progress fills --btn-progress (or
- * `is-indeterminate` while the total is unknown); success pops it.
+ * `is-indeterminate` while the total is unknown). The reply settles it:
+ * success pops it and shows its Done face (`data-button-state="done"`,
+ * the tick draws itself) for 1.6 s, a failure shows its Failed face and
+ * shakes for 2.4 s; then its label comes back. The outcome is announced
+ * through the toast region in the words of `data-label-done|failed`.
  * Scripts doing their own work call uiButton.progress(button, fraction),
- * with null for indeterminate and false to finish.
+ * with null for indeterminate and false to finish, and
+ * uiButton.state(button, "done" | "failed" | null).
  */
 (() => {
   const HOLD = "[data-hold-confirm]";
@@ -105,18 +110,54 @@
     if (fraction !== null) button.style.setProperty("--btn-progress", String(Math.max(0, Math.min(1, fraction))));
   }
 
+  const STATE_MS = { done: 1600, failed: 2400 };
+  const stateTimers = new WeakMap();
+
+  /** Say it where the toast region (aria-live) reads it out. */
+  function announce(text) {
+    const region = text && document.querySelector("#toast-region, .toast-region");
+    if (!region) return;
+    const live = document.createElement("span");
+    live.className = "sr-only";
+    live.textContent = text;
+    region.append(live);
+    setTimeout(() => live.remove(), 2000);
+  }
+
+  /** Show an outcome face for a moment ("done" | "failed"), or none (null). */
+  function state(button, outcome) {
+    if (!button) return;
+    clearTimeout(stateTimers.get(button));
+    if (!outcome) {
+      button.removeAttribute("data-button-state");
+      return;
+    }
+    button.setAttribute("data-button-state", outcome);
+    announce(
+      outcome === "done"
+        ? button.getAttribute("data-label-done") ?? "Done"
+        : button.getAttribute("data-label-failed") ?? "Failed",
+    );
+    if (outcome === "done") globalThis.uiMotion?.beat(button, "is-popping");
+    else globalThis.uiMotion?.shake(button);
+    stateTimers.set(button, setTimeout(() => button.removeAttribute("data-button-state"), STATE_MS[outcome] ?? 1600));
+  }
+
   function follow(button, form) {
     const watch = globalThis.uiRequests.watch(button, form);
     // Nothing shows until the runtime says the request left: a click the
     // app cancelled, or a page without the runtime, never fills.
-    watch.start = () => progress(button, null);
+    watch.start = () => {
+      state(button, null);
+      progress(button, null);
+    };
     watch.progress = (fraction) => progress(button, fraction);
     watch.done = (ok) => {
       if (!button.isConnected) return;
       if (ok) progress(button, 1);
       setTimeout(() => {
         progress(button, false);
-        if (ok) globalThis.uiMotion?.beat(button, "is-popping");
+        state(button, ok ? "done" : "failed");
       }, ok ? 200 : 0);
     };
   }
@@ -132,5 +173,5 @@
     if (button && !button.matches("form")) follow(button);
   });
 
-  globalThis.uiButton = { progress };
+  globalThis.uiButton = { progress, state };
 })();

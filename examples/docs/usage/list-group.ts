@@ -7,6 +7,26 @@ import type { UsageExample } from "../usage.ts";
 export const usage: Record<string, UsageExample[]> = {
   "components/list-group": [
     {
+      title: "Notifications you can swipe away",
+      note:
+        "Drag a row sideways, hover it for a ×, or press Delete on it. With `dismissAction` the dismissal is posted and the reply replaces the row.",
+      render: () =>
+        ListGroup({
+          id: "notifications",
+          dismissible: true,
+          items: [
+            { label: "Ava commented", text: "“Can we shorten this one?”", icon: Icon("mail", { size: 16 }) },
+            {
+              label: "Invoice paid",
+              text: "INV-2047",
+              href: "/invoices/2047",
+              rowId: "note-7",
+              dismissAction: "/notifications/7/dismiss",
+            },
+          ],
+        }),
+    },
+    {
       title: "A folder list with counts",
       note: "Links fill their rows; the current one carries `aria-current` and the accent bar.",
       render: () =>

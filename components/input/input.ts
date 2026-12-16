@@ -69,6 +69,12 @@ export const INPUT_LABELS: InputLabels = {
  */
 export type InputPickerLabels = Partial<DatePickerLabels> | Partial<MonthPickerLabels> | Partial<TimePickerLabels>;
 
+/** `Input({ type: "search", expand })` as an object: the expanding search with a page shortcut. */
+export type InputExpand = {
+  /** The key that opens and focuses the search from anywhere on the page, e.g. `"/"`. */
+  key: string;
+};
+
 export type InputProps = {
   id?: string;
   name?: string;
@@ -151,12 +157,18 @@ export type InputProps = {
   clearable?: boolean;
   /**
    * `type: "search"`: the field rests as a search button and grows into a
-   * field when pressed (or focused by a shortcut); it folds back when it
-   * loses focus empty, or on Escape. A field rendered with a value starts
-   * open. Without the script it is a plain search field. The open width is
-   * `--input-expand-width` (16rem).
+   * field when pressed; it folds back when it loses focus empty, or on
+   * Escape. A field rendered with a value starts open. Without the script
+   * it is a plain search field. The open width is `--input-expand-width`
+   * (16rem).
+   *
+   * `{ key: "/" }` adds a page shortcut: that key, pressed while focus is
+   * not in a field (nor in a dialog the search is outside of), opens the
+   * search and puts focus in it. The key is shown as a `<kbd>` hint in the
+   * open, empty field and named in `aria-keyshortcuts`. One printable key,
+   * no modifiers (Shift is allowed, for layouts where `/` needs it).
    */
-  expand?: boolean;
+  expand?: boolean | InputExpand;
   /**
    * `type: "password"` only: show the strength bar (new passwords). The
    * password field has a Show/Hide toggle by default, the bar with
@@ -364,15 +376,19 @@ function ClearableField(control: Html, id: string | undefined, label: string): H
 /** A search field that rests as a button (`expand`); input.js opens and folds it. */
 function ExpandingField(control: Html, props: InputProps, label: string): Html {
   const id = props.id ?? props.attrs?.id ?? props.name;
+  const key = typeof props.expand === "object" ? props.expand.key : undefined;
   return html`
     <span class="input-expand"
       data-input-expand${renderAttrs({
         "data-input-expand-open": props.value ? "" : undefined,
+        "data-input-expand-key": key,
       })}><button type="button" class="input-expand__toggle js-only" data-input-expand-toggle aria-expanded="false"${renderAttrs(
-        { "aria-controls": id },
+        { "aria-controls": id, "aria-keyshortcuts": key },
       )} aria-label="${label}">${Icon("search", {
         size: 16,
-      })}</button><span class="input-expand__field">${control}</span></span>
+      })}</button><span class="input-expand__field">${control}</span>${key
+        ? html`<kbd class="input-expand__key" aria-hidden="true">${key}</kbd>`
+        : ""}</span>
   `;
 }
 

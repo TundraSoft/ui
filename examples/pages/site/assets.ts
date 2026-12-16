@@ -124,6 +124,10 @@ export const siteCss = `/* Harness-only layout for the demo site — not part of
  * the first new element, or the parent when the fragment is empty). A URL
  * with no template ends in `rapid:error`. A newer request on the same
  * target supersedes the one in flight, without an event, as in the runtime.
+ * A `form[data-action]` submitted inside that element is answered the same
+ * way (the method is the form's). A template with `data-demo-progress`
+ * also sends `rapid:progress` ({ url, loaded, total }) in steps while it
+ * waits — the runtime does that for an upload.
  *
  * \`[data-demo-create="<field>"]\` on a Combobox with a create form and no
  * \`createAction\` answers \`combobox:creating\` the way a page's own callback
@@ -166,6 +170,7 @@ export const demoHarnessJs = `/* Demo harness: rAPId stand-ins (examples/pages/s
     const target = typeof into === "string" ? document.querySelector(into) : into;
     if (!url || !target) return Promise.resolve(false);
     const mode = (opts && opts.swap) || "replace";
+    const method = ((opts && opts.method) || "GET").toUpperCase();
     let template = null;
     document.querySelectorAll("template[data-demo-fragment]").forEach((t) => {
       if (t.getAttribute("data-demo-fragment") === url) template = t;
@@ -173,8 +178,16 @@ export const demoHarnessJs = `/* Demo harness: rAPId stand-ins (examples/pages/s
     const flight = {};
     flights.set(target, flight);
     target.setAttribute("aria-busy", "true");
-    emit(target, "rapid:request", { url, method: "GET" });
+    emit(target, "rapid:request", { url, method });
     const wait = Number(template && template.getAttribute("data-demo-delay")) || 500;
+    if (template && template.hasAttribute("data-demo-progress")) {
+      const total = 1000;
+      for (let step = 1; step < 5; step++) {
+        setTimeout(() => {
+          if (flights.get(target) === flight) emit(target, "rapid:progress", { url, loaded: step * 200, total });
+        }, (wait * step) / 5);
+      }
+    }
     return new Promise((resolve) => {
       setTimeout(() => {
         if (flights.get(target) !== flight) return resolve(false);
@@ -194,7 +207,7 @@ export const demoHarnessJs = `/* Demo harness: rAPId stand-ins (examples/pages/s
         } else if (mode === "append") target.append(fragment);
         else if (mode === "prepend") target.prepend(fragment);
         else target.replaceChildren(fragment);
-        emit(node, "rapid:swapped", { status: 200, url, method: "GET", swap: mode });
+        emit(node, "rapid:swapped", { status: 200, url, method, swap: mode });
         resolve(true);
       }, wait);
     });
@@ -208,6 +221,13 @@ export const demoHarnessJs = `/* Demo harness: rAPId stand-ins (examples/pages/s
     let target = el;
     if (el.dataset.target) target = document.querySelector(el.dataset.target);
     swap(el.dataset.action, target, { swap: el.dataset.swap });
+  });
+  document.addEventListener("submit", (event) => {
+    const form = event.target;
+    if (event.defaultPrevented || !form.matches?.("form[data-action]") || !form.closest("[data-demo-runtime]")) return;
+    event.preventDefault();
+    const target = form.dataset.target ? document.querySelector(form.dataset.target) : form;
+    swap(form.dataset.action, target, { swap: form.dataset.swap, method: form.getAttribute("method") || "GET" });
   });
 })();
 `;

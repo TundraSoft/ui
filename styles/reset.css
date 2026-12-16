@@ -160,8 +160,15 @@ dialog::backdrop {
      short duration back for them. Movement of any other kind stays off.
      (test-templates checks that every rule using a shared enter or exit
      keyframe names a surface in this list.) */
-  :is(.back-to-top, .banner, .bell__badge, .chat__jump, .color-picker__panel, .combobox__create, .combobox__list, .context-menu, .datepicker__panel, .dropdown__panel, .editor__popover, .tooltip__content, .lightbox__figure, .lightbox__image, .live-feed__new, .live-feed__item, .live-status__body, .loading-bar, .menubar__panel, .modal, .navbar__panel, .popover__panel, .presence__user, .repeater__row, .rolling-number__column, .sheet__panel, .menu__sublist--flyout, .stat__spark-tip, .status-island, .status-island__detail, .status-island__text, .streaming-text__word, .timepicker__list, .toast, .tour, .tour__card, .tour__spot, .tour__step, .tree__group, .is-arriving > *),
+  :is(.back-to-top, .banner, .is-folding, .input-expand__key, .is-unfolding, .bell__badge, .chat__jump, .color-picker__panel, .combobox__create, .combobox__list, .context-menu, .datepicker__panel, .dropdown__panel, .editor__popover, .tooltip__content, .lightbox__figure, .lightbox__image, .live-feed__new, .live-feed__item, .live-status__body, .loading-bar, .menubar__panel, .modal, .navbar__panel, .popover__panel, .presence__user, .repeater__row, .rolling-number__column, .sheet__panel, .menu__sublist--flyout, .stat__spark-tip, .status-island, .status-island__detail, .status-island__text, .streaming-text__word, .timepicker__list, .toast, .tour, .tour__card, .tour__spot, .tour__step, .tree__group, .is-arriving > *),
   :is(.modal, .sheet, .lightbox)::backdrop {
     animation-duration: var(--duration-exit) !important;
+  }
+
+  /* A countdown is information, not decoration: an Undo toast's bar or
+     ring keeps running down at the toast's own pace. */
+  .toast__countdown,
+  .toast__ring-fill {
+    animation-duration: var(--toast-duration, 5s) !important;
   }
 }

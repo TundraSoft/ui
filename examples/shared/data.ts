@@ -81,6 +81,12 @@ export type DemoRoutes = {
   feedItem: string;
   /** A fragment that takes about a second — what the loading bar is for. */
   slow: string;
+  /** A request that fails on purpose (a progress button's Failed face). */
+  fail: string;
+  /** Deletes one sample file (POST); answers with nothing, so the row's outer swap removes it. One URL for every row on a static page. */
+  deleteFile: (id: string) => string;
+  /** Dismisses one sample notification (POST); answers with nothing. One URL for every row on a static page. */
+  dismissNote: (id: string) => string;
 };
 
 /**
@@ -116,6 +122,9 @@ export const staticRoutes: DemoRoutes = {
   more: (list, page) => `?more=${list}&page=${page}`,
   feedItem: "?feed-item={n}",
   slow: "?slow",
+  fail: "?fail",
+  deleteFile: () => "?delete-file",
+  dismissNote: () => "?dismiss-note",
 };
 
 /** Case-insensitive contains — what a server would do with `?q=`. */

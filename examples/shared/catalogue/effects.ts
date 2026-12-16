@@ -3,7 +3,7 @@ import { html } from "@tundralibs/rapid/ui";
 import { Button } from "../../../components/button/button.ts";
 import { Card } from "../../../components/card/card.ts";
 import { renderAttrs } from "../../../shared/attrs.ts";
-import { effectAttrs } from "../../../components/effects/effects.ts";
+import { effectAttrs, SwipeRow } from "../../../components/effects/effects.ts";
 import { Input } from "../../../components/input/input.ts";
 import { caseOf, caseRow, type CatalogueEntryInput, type CatalogueState } from "../catalogue.ts";
 import type { DemoRoutes } from "../data.ts";
@@ -57,6 +57,24 @@ export function entry(_routes: DemoRoutes, _state: CatalogueState): CatalogueEnt
         html`<form class="stack stack--sm" id="cat-fx-glide" ${renderAttrs(effectAttrs({ focusGlide: true }))}>${
           Input({ id: "cat-fx-glide-1", name: "first", placeholder: "First" })
         }${Input({ id: "cat-fx-glide-2", name: "second", placeholder: "Second", invalid: true })}</form>`,
+      ),
+      caseOf(
+        "SwipeRow — any row, dismissed by a sideways drag, a hover ×, or Delete; tag li (in a list) / div (on its own) (#cat-fx-swipe)",
+        html`<div class="stack stack--sm"><ul class="stack stack--sm" id="cat-fx-swipe">${
+          ["Draft saved", "Link expired", "Domain verified"].map((title, i) =>
+            SwipeRow({
+              id: `cat-fx-swipe-${i}`,
+              item: title,
+              content: Card({ title, body: "Swipe me away.", attrs: { class: "card--flat" } }),
+            })
+          )
+        }</ul>${
+          SwipeRow({
+            tag: "div",
+            item: "Tip",
+            content: html`<p class="cat-swatch">A lone row: a div, not a list item.</p>`,
+          })
+        }</div>`,
       ),
       caseOf(
         "morph — a shared name lets a swap grow one element into the next (#cat-fx-morph)",

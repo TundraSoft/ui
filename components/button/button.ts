@@ -42,7 +42,14 @@ export type ButtonProps = {
    * The button shows the progress of the request it starts — the submit of
    * its `form[data-action]`, or its own `data-action` — as a bar along its
    * bottom edge, filled from rAPId's `rapid:progress` (an upload) and
-   * indeterminate while the total is unknown; it pops once on success.
+   * indeterminate while the total is unknown. When the reply lands it pops
+   * and shows `labels.done` with a tick that draws itself for a moment,
+   * then its own label again; a failed request (`rapid:error`, a 4xx/5xx)
+   * shows `labels.failed` instead. The three faces share one grid cell, so
+   * the button never changes width, and the outcome is announced through
+   * the toast region. Without the runtime nothing fills: it is a plain
+   * button. Scripts doing their own work call `uiButton.progress()` and
+   * `uiButton.state(button, "done" | "failed")`.
    */
   progress?: boolean;
   /** Built-in text; see `ButtonLabels`. */
@@ -54,10 +61,23 @@ export type ButtonProps = {
 export type ButtonLabels = {
   /** Read after the label of a `hold` button (visually hidden). @default "press and hold to confirm" */
   hold: string;
+  /** What a `progress` button says, with a tick, once its request succeeded. @default "Done" */
+  done: string;
+  /** What a `progress` button says once its request failed. @default "Failed" */
+  failed: string;
 };
 
 /** English defaults of `ButtonLabels`. */
-export const BUTTON_LABELS: ButtonLabels = { hold: "press and hold to confirm" };
+export const BUTTON_LABELS: ButtonLabels = { hold: "press and hold to confirm", done: "Done", failed: "Failed" };
+
+/** A tick drawn by CSS (`stroke-dashoffset` over a `pathLength` of 1). */
+const drawnTick = (size: number): Html =>
+  html`
+    <svg class="btn__tick" width="${size}" height="${size}" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+      stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+      <polyline points="20 6 9 17 4 12" pathLength="1" />
+    </svg>
+  `;
 
 const VARIANT_CLASS: Record<ButtonVariant, string> = {
   primary: "",
@@ -87,12 +107,21 @@ export function Button(props: ButtonProps): Html {
     props.progress && "btn--progress",
   );
 
-  const content = html`${props.iconStart}${props.label}${props.iconEnd}`;
+  const l = resolveLabels(BUTTON_LABELS, props.labels);
+  let content = html`${props.iconStart}${props.label}${props.iconEnd}`;
   const hold = Boolean(props.hold) &&
-    html`<span class="btn__hold" aria-hidden="true">${content}</span><span class="sr-only">, ${
-      resolveLabels(BUTTON_LABELS, props.labels).hold
-    }</span>`;
+    html`<span class="btn__hold" aria-hidden="true">${content}</span><span class="sr-only">, ${l.hold}</span>`;
+  // Progress: the label and its two outcomes share one grid cell; CSS
+  // shows the one named by `data-button-state` (button.js).
   const progress = props.progress && html`<span class="btn__progress" aria-hidden="true"></span>`;
+  if (props.progress) {
+    const size = props.size === "lg" ? 16 : 14;
+    content = html`
+      <span class="btn__face">${content}</span><span
+        class="btn__outcome btn__outcome--done">${drawnTick(size)}${props.iconOnly ? "" : l.done}</span><span
+        class="btn__outcome btn__outcome--failed">${Icon("x", { size })}${props.iconOnly ? "" : l.failed}</span>
+    `;
+  }
   const inner = hold || progress ? html`${content}${hold}${progress}` : content;
 
   if (props.href && !props.disabled) {
@@ -109,6 +138,8 @@ export function Button(props: ButtonProps): Html {
     "aria-busy": props.loading ? "true" : undefined,
     "data-hold-confirm": props.hold ? String(props.hold === true ? 1200 : props.hold) : undefined,
     "data-button-progress": props.progress ? "" : undefined,
+    "data-label-done": props.progress ? l.done : undefined,
+    "data-label-failed": props.progress ? l.failed : undefined,
   });
 
   return inline(html`
@@ -162,47 +193,51 @@ export type CopyButtonProps = {
 
 /**
  * A button that copies `value` to the clipboard (shared/js/copy.js) and
- * says so: its label turns into `labels.copied` with a check for two seconds,
- * and the change is announced through the toast region. Without script
- * it is an inert button — pair it with the visible text it copies.
+ * says so: for two seconds its copy icon shrinks away while a tick draws
+ * itself in its place and its label turns into `labels.copied`; then both
+ * ease back. The two labels share one grid cell, so the button keeps one
+ * width. The change is announced through the toast region. Under reduced
+ * motion the icon and the label simply swap. Without script it is an
+ * inert button — pair it with the visible text it copies.
  */
 export function CopyButton(props: CopyButtonProps): Html {
   const l = resolveLabels(COPY_BUTTON_LABELS, props.labels, { copied: props.doneLabel });
   const done = l.copied;
-  if (props.label === false) {
+  const iconOnly = props.label === false;
+  const size = iconOnly ? 15 : 14;
+  const glyph = props.icon === false ? undefined : props.icon || Icon("copy", { size });
+  // The icon and the tick that replaces it share one cell.
+  const icon = glyph &&
+    html`<span class="btn__copy-icon" aria-hidden="true"><span class="btn__copy-glyph">${glyph}</span>${
+      drawnTick(size)
+    }</span>`;
+  const attrs = mergeAttrs(props.attrs, {
+    class: cx("btn--copy", props.attrs?.class),
+    "data-copy": props.value,
+    "data-copy-announce": done,
+    "aria-label": iconOnly ? props.ariaLabel ?? l.copy : props.ariaLabel,
+  });
+  if (iconOnly) {
     return Button({
       id: props.id,
       iconOnly: true,
-      label: html`
-        <span class="btn__copy-label" data-copy-label>${props.icon || Icon("copy", { size: 15 })}</span><span
-          class="btn__copy-done" data-copy-done>${Icon("check", { size: 15 })}</span>
-      `,
+      label: icon || drawnTick(size),
       variant: props.variant ?? "ghost",
       size: props.size ?? "sm",
-      attrs: mergeAttrs(props.attrs, {
-        class: cx("btn--copy", props.attrs?.class),
-        "data-copy": props.value,
-        "data-copy-announce": done,
-        "aria-label": props.ariaLabel ?? l.copy,
-      }),
+      attrs,
     });
   }
+  // With no icon to turn into it, the tick leads the "Copied" twin.
   const label = html`
-    <span class="btn__copy-label" data-copy-label>${props.icon === false
-      ? ""
-      : props.icon ?? Icon("copy", { size: 14 })}${props.label ?? l.copy}</span><span class="btn__copy-done"
-      data-copy-done>${Icon("check", { size: 14 })}${done}</span>
+    ${icon}<span
+      class="btn__copy-text"><span class="btn__copy-label" data-copy-label>${props.label ??
+        l.copy}</span><span class="btn__copy-done" data-copy-done>${glyph ? "" : drawnTick(size)}${done}</span></span>
   `;
   return Button({
     id: props.id,
     label,
     variant: props.variant ?? "outline",
     size: props.size ?? "sm",
-    attrs: mergeAttrs(props.attrs, {
-      class: cx("btn--copy", props.attrs?.class),
-      "data-copy": props.value,
-      "data-copy-announce": done,
-      "aria-label": props.ariaLabel,
-    }),
+    attrs,
   });
 }

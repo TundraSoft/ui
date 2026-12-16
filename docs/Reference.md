@@ -38,7 +38,7 @@ Every exported function, type and constant, one page per module. Guides: [Gettin
 - [dropdown](reference/components-dropdown.md) — `Dropdown`
 - [dropzone](reference/components-dropzone.md) — `Dropzone`
 - [editor](reference/components-editor.md) — `Editor`
-- [effects](reference/components-effects.md) — `effectAttrs`
+- [effects](reference/components-effects.md) — `effectAttrs`, `SwipeRow`
 - [empty](reference/components-empty.md) — `Empty`
 - [explorer](reference/components-explorer.md) — `ExplorerIcon`, `Explorer`
 - [fab](reference/components-fab.md) — `Fab`
@@ -103,7 +103,7 @@ Every exported function, type and constant, one page per module. Guides: [Gettin
 - [textarea](reference/components-textarea.md) — `Textarea`
 - [timeline](reference/components-timeline.md) — `Timeline`
 - [timepicker](reference/components-timepicker.md) — `timeToMinutes`, `minutesToTime`, `timeSlots`, `TimePicker`
-- [toast](reference/components-toast.md) — `Toast`, `ToastRegion`
+- [toast](reference/components-toast.md) — `Toast`, `UndoToast`, `undoAttrs`, `ToastRegion`
 - [toggle](reference/components-toggle.md) — `Toggle`, `ToggleGroup`
 - [toolbar](reference/components-toolbar.md) — `Toolbar`
 - [tooltip](reference/components-tooltip.md) — `Tooltip`, `InfoTip`, `tipAttrs`
