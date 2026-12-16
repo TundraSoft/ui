@@ -50,6 +50,14 @@ export type CoreAssets = "cdn" | `/${string}`;
  */
 export type DocumentAttrs = Attrs | ((data: RapidCoreData, view: RapidView) => Attrs);
 
+/**
+ * Markup for one of the document's slots (`head`, `bodyEnd`): fixed, or a
+ * function of the request — JSON-LD for the page in view, a script only
+ * blog posts load, theme variables read per site. Return `undefined` for
+ * nothing. Build it with `html` like any template (values stay escaped).
+ */
+export type DocumentSlot = Html | ((data: RapidCoreData, view: RapidView) => Html | undefined);
+
 export type CoreOptions = {
   assets?: CoreAssets;
   /** `<html lang>`. @default "en" */
@@ -66,8 +74,20 @@ export type CoreOptions = {
    * CDN script (e.g. `APEXCHARTS` from `@tundralibs/ui/chart`).
    */
   scripts?: readonly (string | { src: string; integrity?: string })[];
-  /** Extra `<head>` markup (preconnects, icons) — constant, not per-request. */
-  head?: Html;
+  /**
+   * Extra `<head>` markup for every page (preconnects, icons, analytics),
+   * fixed or per request; see {@link DocumentSlot}. It follows this
+   * library's stylesheets, and a route's own `head` (rAPId's route
+   * `template` option, `RapidCoreData.head`) follows it.
+   */
+  head?: DocumentSlot;
+  /**
+   * Markup just before `</body>` for every page, after every script the
+   * core loads — embeds, deferred third-party tags — fixed or per
+   * request; see {@link DocumentSlot}. A route's own `bodyEnd`
+   * (`RapidCoreData.bodyEnd`) follows it.
+   */
+  bodyEnd?: DocumentSlot;
   /** Render the shared `ToastRegion` every page gets. @default true */
   toastRegion?: boolean;
   /** Where that region stacks its toasts. @default "bottom-end" */
@@ -121,6 +141,9 @@ const HISTORY_PATH = "/__rapid/history.js";
 const LIVE_PATH = "/__rapid/live.js";
 
 const href = (path: string, view: RapidView): string => path.startsWith("/") ? view.asset(path) : path;
+
+const slot = (value: DocumentSlot | undefined, data: RapidCoreData, view: RapidView): Html | "" =>
+  (typeof value === "function" ? value(data, view) : value) ?? "";
 
 const resolve = (attrs: DocumentAttrs | undefined, data: RapidCoreData, view: RapidView): Attrs =>
   typeof attrs === "function" ? attrs(data, view) : attrs ?? {};
@@ -205,8 +228,8 @@ export function createCoreTemplate(options: CoreOptions = {}): RapidTemplate<Rap
       htmlAttrs: resolve(options.htmlAttrs, data, view),
       bodyAttrs: resolve(options.bodyAttrs, data, view),
       head: html`${css}${extraCss.map((s) => html`<link rel="stylesheet" href="${href(s, view)}">`)}${
-        options.head ?? ""
-      }`,
+        slot(options.head, data, view)
+      }${data.head ?? ""}`,
       // rAPId's swap runtime first (it owns `window.rapid`, which
       // combobox/command call), then this library's behaviours, then
       // the app's own — all deferred, so `<body data-*>` overrides are
@@ -226,7 +249,7 @@ export function createCoreTemplate(options: CoreOptions = {}): RapidTemplate<Rap
                   crossorigin: s.integrity ? "anonymous" : undefined,
                 })} defer></script>
               `
-            )}
+            )}${slot(options.bodyEnd, data, view)}${data.bodyEnd ?? ""}
       `,
     });
   }, "core");

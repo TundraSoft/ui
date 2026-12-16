@@ -56,6 +56,16 @@ runtime's `<body data-*>` overrides, a page class.
 - `Attrs`
 - `((data: RapidCoreData, view: RapidView) => Attrs)`
 
+### `DocumentSlot`
+
+Markup for one of the document's slots (`head`, `bodyEnd`): fixed, or a
+function of the request — JSON-LD for the page in view, a script only
+blog posts load, theme variables read per site. Return `undefined` for
+nothing. Build it with `html` like any template (values stay escaped).
+
+- `Html`
+- `((data: RapidCoreData, view: RapidView) => Html | undefined)`
+
 ### `CoreOptions`
 
 | Prop | Type | Required | Description |
@@ -64,7 +74,8 @@ runtime's `<body data-*>` overrides, a page class.
 | `lang` | `string` |  | `<html lang>`. @default "en" |
 | `stylesheets` | `typeOperator` |  | Extra stylesheets after ui.css — a theme override file, fonts. A path starting with `/` is passed through `view.asset()`; anything else (a full URL) is used verbatim. |
 | `scripts` | `typeOperator` |  | Extra scripts after ui.js, same path rules as `stylesheets`. An object form carries a subresource-integrity hash for a third-party CDN script (e.g. `APEXCHARTS` from `@tundralibs/ui/chart`). |
-| `head` | `Html` |  | Extra `<head>` markup (preconnects, icons) — constant, not per-request. |
+| `head` | `DocumentSlot` |  | Extra `<head>` markup for every page (preconnects, icons, analytics), fixed or per request; see {@link DocumentSlot}. It follows this library's stylesheets, and a route's own `head` (rAPId's route `template` option, `RapidCoreData.head`) follows it. |
+| `bodyEnd` | `DocumentSlot` |  | Markup just before `</body>` for every page, after every script the core loads — embeds, deferred third-party tags — fixed or per request; see {@link DocumentSlot}. A route's own `bodyEnd` (`RapidCoreData.bodyEnd`) follows it. |
 | `toastRegion` | `boolean` |  | Render the shared `ToastRegion` every page gets. @default true |
 | `toastPosition` | `ToastPosition` |  | Where that region stacks its toasts. @default "bottom-end" |
 | `history` | `boolean` |  | Also load rAPId's opt-in history module (`/__rapid/history.js`) — pair with `ui: { history: true }`. @default false |

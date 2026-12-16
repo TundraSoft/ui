@@ -2618,6 +2618,34 @@ if (await pathExists("dist/ui.js") && await pathExists("dist/ui.css")) {
         asked.includes('aria-label="«bar»"') && asked.includes("data-loading-bar"),
         "createCoreTemplate({ loadingBar: { ariaLabel } }) does not reach the LoadingBar",
       );
+      // #162: head and bodyEnd, fixed or per request, then the route's own.
+      const slots = out(
+        createCoreTemplate({
+          head: (_d, v) => html`<meta name="core-head" content="${v.path}">`,
+          bodyEnd: html`<template data-core-end></template>`,
+          toastRegion: false,
+          confirmDialog: false,
+        }).render(
+          {
+            body: html`<main>1</main>`,
+            head: html`<link rel="preload" href="/r.png" as="image">`,
+            bodyEnd: html`<template data-route-end></template>`,
+          },
+          view,
+        ) as Html,
+      );
+      const at = (needle: string) => slots.indexOf(needle);
+      check(
+        at('<meta name="core-head" content="/">') > 0 && at('<link rel="preload"') > at('name="core-head"') &&
+          at('<link rel="preload"') < at("</head>") && at("data-core-end") > at("ui.js") &&
+          at("data-route-end") > at("data-core-end") && at("data-route-end") < at("</body>"),
+        `createCoreTemplate: head/bodyEnd slots and the route's own are missing or out of order (${slots})`,
+      );
+      const none = out(createCoreTemplate({ bodyEnd: () => undefined }).render({ body: html`1` }, view) as Html);
+      check(
+        none === out(createCoreTemplate({}).render({ body: html`1` }, view) as Html),
+        "createCoreTemplate: a slot function returning undefined changed the document",
+      );
       const plain = page({ confirmDialog: true, loadingBar: true });
       check(
         plain === page({ loadingBar: true }) && plain.includes(">Are you sure?<") &&

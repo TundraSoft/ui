@@ -55,13 +55,30 @@ optional history/live modules, `ui.js`, and your own scripts — all `defer`red.
 | ------------------------ | --------------------------------------------------------------------------------------------------------------------------------------------- |
 | `assets`                 | `"cdn"` (default) — pinned jsDelivr URLs with `integrity`; or a prefix like `"/ui"` — `view.asset()` URLs under a fingerprinted static mount. |
 | `stylesheets`, `scripts` | Extra files. A path starting with `/` goes through `view.asset()`; a full URL is used as is. A script may be `{ src, integrity }`.            |
-| `head`                   | Constant extra `<head>` markup (favicon, preconnects).                                                                                        |
+| `head`                   | Extra `<head>` markup for every page (favicon, preconnects, analytics), fixed or `(data, view) => Html \| undefined`.                         |
+| `bodyEnd`                | Markup just before `</body>`, after every script the core loads (embeds, deferred tags), fixed or `(data, view) => Html \| undefined`.        |
 | `history`, `live`        | Also load `/__rapid/history.js` / `/__rapid/live.js`. Pair with `ui.history` / `ui.live`.                                                     |
 | `toastRegion`            | `false` to leave the toast region out.                                                                                                        |
 | `lang`                   | `<html lang>`, default `en`.                                                                                                                  |
 | `htmlAttrs`, `bodyAttrs` | Attributes on `<html>` / `<body>`, fixed or `(data, view) => Attrs` — a saved `data-theme`, a site's `data-theme-default`, `<body data-*>`.   |
 | `consent`                | `ConsentBannerProps`: every page carries the [consent banner](./UI-Components.md#consentbanner); analytics load only after Accept.            |
 | `loadingBar`             | `true` renders the [loading bar](./UI-Components.md#livestatus-loadingbar): a thin bar across the top while a swap is in flight. Default off. |
+
+A route adds its own with the object form of `template` (rAPId ≥ 0.20): `head` and `bodyEnd`, each `Html` or a function
+of the page's data and the view, reach the core as `data.head` / `data.bodyEnd` and render after the core's own — a
+preload for one article's cover, an ad script only on blog posts. They are on full pages only; a swap carries none. For
+JSON-LD, remember that `html` escapes interpolations as HTML, which a `<script>` does not decode: serialise the JSON
+yourself with every `<` written as `\u003c` and pass it through `raw()`.
+
+```ts
+app.get("/blog/:slug", {
+  template: {
+    render: PostView,
+    head: (post) => html`<link rel="preload" as="image" href="${(post as Post).cover}">`,
+    bodyEnd: (_post, view) => html`<script src="${view.asset("/ads.js")}" async></script>`,
+  },
+}, handler);
+```
 
 **Layout** is the page frame. `createLayoutTemplate()` builds a navbar (+ sidebar) frame from config;
 `asRapidLayout((body, data) => SomeLayout({ …, content: body }))` turns any of the eight [layouts](./UI-Layouts.md) into

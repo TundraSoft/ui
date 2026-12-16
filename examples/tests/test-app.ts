@@ -1073,6 +1073,25 @@ for (
   ok(text.includes('<meta charset="utf-8">'), "core: charset");
   ok(/<body data-swap-header="rapid-swap">/.test(text), "core: <body> attributes");
   ok((text.match(/data-confirm-dialog/g) ?? []).length === 1, "core: one ConfirmModal per page");
+  // #162: the core's per-request bodyEnd and a route's own head/bodyEnd (rAPId ≥ 0.20).
+  const errs = await (await fetch(`${base}/errors`)).text();
+  const head = errs.slice(0, errs.indexOf("</head>"));
+  ok(head.includes('<template data-route-head="errors"></template>'), "core: a route's head reaches <head>");
+  ok(
+    errs.indexOf('data-core-end="/errors"') > 0 &&
+      errs.indexOf('data-route-end="/errors"') > errs.indexOf('data-core-end="/errors"') &&
+      errs.indexOf('data-route-end="/errors"') < errs.indexOf("</body>"),
+    "core: the core's bodyEnd, then the route's, end the body",
+  );
+  ok(
+    !plain.includes("data-core-end") && !plain.includes("data-route-end"),
+    "core: per-request slots stay off other pages",
+  );
+  const swapped = await (await fetch(`${base}/errors`, { headers: { "rapid-swap": "1" } })).text();
+  ok(
+    !swapped.includes("data-route-head") && !swapped.includes("data-route-end"),
+    "core: a swap carries no route slots",
+  );
   // The server's data-theme beats a choice stored in this browser, and is stored in its place.
   const page = await open("/?theme=dark");
   await page.evaluate(() => localStorage.setItem("ui-theme", "light"));

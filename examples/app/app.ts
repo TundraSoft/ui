@@ -809,6 +809,10 @@ export async function createApp(options: AppOptions = {}): Promise<Application> 
         // The catalogue's event buttons (`data-demo-event`) need their harness here too.
         scripts: [APEXCHARTS, "/demo-harness.js"],
         head: html`<link rel="icon" href="/favicon.svg">`,
+        // Per request (#162): the core decides from the page in view; here a
+        // marker on the error pages only, which test-app.ts looks for.
+        bodyEnd: (_data, view) =>
+          view.path.startsWith("/errors") ? html`<template data-core-end="${view.path}"></template>` : undefined,
         // What rAPId's htmlDocument keeps fixed: a viewport that lets a
         // layout read env(safe-area-inset-*), a theme the server already
         // knows on <html> (no light flash before theme-toggle.js runs —
@@ -947,7 +951,17 @@ export async function createApp(options: AppOptions = {}): Promise<Application> 
 
   app.get(
     "/errors",
-    { template: { render: ErrorsPage, title: "Error pages" }, layout: shell("errors") },
+    {
+      template: {
+        render: ErrorsPage,
+        title: "Error pages",
+        // A route's own head and bodyEnd (rAPId ≥ 0.20): the core renders
+        // them after its own, on a full page only (never on a swap).
+        head: html`<template data-route-head="errors"></template>`,
+        bodyEnd: (_d: unknown, view: { path: string }) => html`<template data-route-end="${view.path}"></template>`,
+      },
+      layout: shell("errors"),
+    },
     () => ({ content: {} }),
   );
   app.get("/errors/boom", { template: ErrorsPage, layout: shell("errors") }, () => {

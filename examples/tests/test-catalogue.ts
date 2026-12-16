@@ -15123,7 +15123,8 @@ async function cardMocks(group: string): Promise<void> {
       const r = el.getBoundingClientRect();
       return { x: r.left, y: r.top, w: r.width, h: r.height };
     });
-    for (let i = 0; i <= 8; i++) await p.mouse.move(box.x + (box.w * i) / 8, box.y + box.h / 2, { steps: 1 });
+    // Stay inside: a point on the right edge is outside the card and ends the hover.
+    for (let i = 1; i <= 7; i++) await p.mouse.move(box.x + (box.w * i) / 8, box.y + box.h / 2, { steps: 1 });
     await sleep(60);
     const t = await p.$eval("#cat-card-tilt", (el) => {
       const cs = getComputedStyle(el);
