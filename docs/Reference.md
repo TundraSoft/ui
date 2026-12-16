@@ -31,15 +31,15 @@ Every exported function, type and constant, one page per module. Guides: [Gettin
 - [compare-table](reference/components-compare-table.md) — `CompareTable`
 - [consent](reference/components-consent.md) — `ConsentBanner`
 - [context-menu](reference/components-context-menu.md) — `ContextMenu`
-- [data-table](reference/components-data-table.md) — `RowActions`, `DataTable`
+- [data-table](reference/components-data-table.md) — `RowActions`, `DataTableCellEditor`, `DataTable`, `DataTableRows`
 - [datepicker](reference/components-datepicker.md) — `formatDate`, `isoWeek`, `weekDates`, `formatWeek`, `DatePickerPanel`, `DatePicker`
 - [datetimepicker](reference/components-datetimepicker.md) — `toUtcIso`, `utcParts`, `dateTimePresets`, `DateTimePicker`
 - [description-list](reference/components-description-list.md) — `DescriptionList`
-- [diff](reference/components-diff.md) — `diffLines`, `DiffView`
+- [diff](reference/components-diff.md) — `diffLines`, `diffWords`, `DiffView`
 - [dropdown](reference/components-dropdown.md) — `Dropdown`
 - [dropzone](reference/components-dropzone.md) — `Dropzone`
-- [editor](reference/components-editor.md) — `Editor`
-- [effects](reference/components-effects.md) — `effectAttrs`
+- [editor](reference/components-editor.md) — `EditorMentionList`, `Editor`
+- [effects](reference/components-effects.md) — `effectAttrs`, `SwipeRow`
 - [empty](reference/components-empty.md) — `Empty`
 - [explorer](reference/components-explorer.md) — `ExplorerIcon`, `Explorer`
 - [fab](reference/components-fab.md) — `Fab`
@@ -104,7 +104,7 @@ Every exported function, type and constant, one page per module. Guides: [Gettin
 - [textarea](reference/components-textarea.md) — `Textarea`
 - [timeline](reference/components-timeline.md) — `Timeline`
 - [timepicker](reference/components-timepicker.md) — `timeToMinutes`, `minutesToTime`, `timeSlots`, `TimePicker`
-- [toast](reference/components-toast.md) — `Toast`, `ToastRegion`
+- [toast](reference/components-toast.md) — `Toast`, `UndoToast`, `undoAttrs`, `ToastRegion`
 - [toggle](reference/components-toggle.md) — `Toggle`, `ToggleGroup`
 - [toolbar](reference/components-toolbar.md) — `Toolbar`
 - [tooltip](reference/components-tooltip.md) — `Tooltip`, `InfoTip`, `tipAttrs`

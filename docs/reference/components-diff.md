@@ -323,7 +323,12 @@ return DiffView({
   stats: false,
   lines: [
     { type: "remove", text: "a link and a QR code", oldNo: 1, words: runs.filter((r) => r.type !== "add") },
-    { type: "add", text: "a tracked link, a QR code", newNo: 1, words: runs.filter((r) => r.type !== "remove") },
+    {
+      type: "add",
+      text: "a tracked link, a QR code",
+      newNo: 1,
+      words: runs.filter((r) => r.type !== "remove"),
+    },
   ],
 });
 ```
