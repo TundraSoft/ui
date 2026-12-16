@@ -22,6 +22,15 @@ export type ToastVariant =
   /** Inverse surface — for undo-able bulk actions. */
   | "ink";
 
+/** The ring counts whole seconds up to 99; a longer wait shows the ring alone. */
+const ringSeconds = (ms: number): string => {
+  const secs = Math.ceil(ms / 1000);
+  return secs > 99 ? "" : String(secs);
+};
+
+/** How a timed toast shows the time left (`countdown`). */
+export type ToastCountdown = "bar" | "ring";
+
 export type ToastProps = {
   id?: string;
   variant?: ToastVariant;
@@ -36,11 +45,13 @@ export type ToastProps = {
   /** Auto-remove after this many ms (see toast.js). */
   autoDismissMs?: number;
   /**
-   * With `autoDismissMs`: a bar along the bottom edge runs down the time
-   * left — an Undo you can see expiring. It stops while the pointer or
-   * focus is in the region, as the clock does.
+   * With `autoDismissMs`: the time left runs down where you can see it —
+   * an Undo you can see expiring. `true` / `"bar"`: a bar along the bottom
+   * edge. `"ring"`: a ring in place of the icon, emptying round the
+   * seconds left. Either stops while the pointer or focus is in the
+   * region, as the clock does.
    */
-  countdown?: boolean;
+  countdown?: boolean | ToastCountdown;
   /** Built-in text; see `ToastLabels`. */
   labels?: Partial<ToastLabels>;
   attrs?: Attrs;
@@ -79,8 +90,18 @@ export function Toast(props: ToastProps): Html {
   const l = resolveLabels(TOAST_LABELS, props.labels);
   const variant = props.variant ?? "neutral";
   const timed = Boolean(props.countdown && props.autoDismissMs);
-  const className = cx("toast", VARIANT_CLASS[variant], timed && "toast--countdown");
-  const icon = props.icon === false ? undefined : props.icon ?? defaultIcon(variant);
+  const ring = timed && props.countdown === "ring";
+  const className = cx("toast", VARIANT_CLASS[variant], timed && (ring ? "toast--ring" : "toast--countdown"));
+  const icon = ring
+    ? html`
+      <span class="toast__ring"
+        aria-hidden="true"><svg viewBox="0 0 20 20"><circle class="toast__ring-track" cx="10" cy="10" r="8"/><circle class="toast__ring-fill" cx="10" cy="10" r="8" pathLength="100"/></svg><span class="toast__ring-secs" data-toast-secs>${ringSeconds(
+          props.autoDismissMs ?? 0,
+        )}</span></span>
+    `
+    : props.icon === false
+    ? undefined
+    : props.icon ?? defaultIcon(variant);
 
   // No role="status" here: the ToastRegion is already aria-live, and a
   // live region inside a live region announces twice.
@@ -90,10 +111,10 @@ export function Toast(props: ToastProps): Html {
     "data-toast-autodismiss": props.autoDismissMs ? String(props.autoDismissMs) : undefined,
   });
 
-  const countdown = timed && html`<span class="toast__countdown" aria-hidden="true"></span>`;
+  const countdown = timed && !ring && html`<span class="toast__countdown" aria-hidden="true"></span>`;
 
   return html`<div${classAttrs(className, attrs)}>${
-    icon && html`<span class="toast__icon">${icon}</span>`
+    ring ? icon : icon && html`<span class="toast__icon">${icon}</span>`
   }<div class="toast__body">${props.body}${props.meta && html`<div class="toast__meta">${props.meta}</div>`}</div>${
     props.action &&
     html`
@@ -106,6 +127,85 @@ export function Toast(props: ToastProps): Html {
       Icon("x", { size: 15 })
     }</button>`
   }${countdown}</div>`;
+}
+
+/** The words an `UndoToast` prints of its own. */
+export type UndoToastLabels = {
+  /** The action that puts the row back. @default "Undo" */
+  undo: string;
+  /** The × button's accessible name. @default "Dismiss" */
+  dismiss: string;
+};
+
+/** English defaults of {@link UndoToastLabels}. */
+export const UNDO_TOAST_LABELS: UndoToastLabels = { undo: "Undo", dismiss: "Dismiss" };
+
+export type UndoToastProps = {
+  /** The `<template>`'s id — what `undoAttrs({ toast: "#<id>" })` names. */
+  id: string;
+  /** How long Undo is offered, in ms; the delete is sent when it runs out. @default 5000 */
+  ms?: number;
+  /** @default "ink" */
+  variant?: ToastVariant;
+  /** @default "ring" */
+  countdown?: ToastCountdown;
+  /** Built-in text, any subset replaced (see {@link UndoToastLabels}). */
+  labels?: Partial<UndoToastLabels>;
+};
+
+/**
+ * The toast a deleted row offers Undo in: a `<template>` (render it once
+ * per page, or once per list) that toast.js clones into the toast region
+ * when a form carrying {@link undoAttrs} is submitted. Its text is that
+ * form's `message`; its countdown (a ring by default) runs for `ms`.
+ */
+export function UndoToast(props: UndoToastProps): Html {
+  const l = resolveLabels(UNDO_TOAST_LABELS, props.labels);
+  return html`<template ${renderAttrs({ id: props.id })}>${
+    Toast({
+      variant: props.variant ?? "ink",
+      body: html`<span data-undo-text></span>`,
+      action: { label: l.undo, attrs: { "data-undo-restore": "" } },
+      countdown: props.countdown ?? "ring",
+      autoDismissMs: props.ms ?? 5000,
+      labels: { dismiss: l.dismiss },
+    })
+  }</template>`;
+}
+
+export type UndoOptions = {
+  /** The {@link UndoToast} template to show, as a selector (`"#undo-toast"`). */
+  toast: string;
+  /** The toast's text, e.g. `“brand-guide.pdf” deleted`. */
+  message: string;
+  /** The row that folds away. @default the form's closest `[data-undo-row]`, `<tr>` or `<li>` */
+  row?: string;
+  /** The toast region to show it in. @default "#toast-region" */
+  region?: string;
+};
+
+/**
+ * Attributes for a delete form (a `form[data-action]` posting the delete)
+ * that make it undoable: on submit the row folds away (hidden, not
+ * removed) and an `UndoToast` counts down. Undo puts the row back where
+ * it was and nothing is sent. When the countdown ends — or the toast is
+ * dismissed, another row is deleted, or the page is left — the form is
+ * submitted for real, so the server deletes and its reply (usually empty)
+ * replaces the hidden row. Without the rAPId runtime (or without script)
+ * the form posts at once, with no Undo: the delete still happens.
+ *
+ * The request is held back rather than sent and then reversed so that a
+ * server needs no restore route and no soft-delete state; the price is
+ * that a delete is only final after the countdown (on leaving the page
+ * the pending delete goes as a `sendBeacon` POST, CSRF field included).
+ */
+export function undoAttrs(options: UndoOptions): Attrs {
+  return {
+    "data-undo": options.toast,
+    "data-undo-message": options.message,
+    "data-undo-row": options.row,
+    "data-undo-region": options.region,
+  };
 }
 
 /** Which viewport corner (or edge middle) the toast stack grows from. */

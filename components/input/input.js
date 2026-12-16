@@ -205,12 +205,41 @@
   // [data-input-expand]: the toggle opens the field and focuses it; the
   // field folds back when focus leaves it empty, or on Escape (focus then
   // returns to the toggle). Focus arriving in the field by any route (a
-  // shortcut, a label) opens it too.
+  // shortcut, a label) opens it too. `data-input-expand-key="/"` is a page
+  // shortcut: that key, pressed outside any field, opens and focuses it.
+  // `is-filled` (a value is in it) hides the key hint.
   const expandField = (root) => root.querySelector(".input-expand__field input");
   function setExpanded(root, open) {
     root.classList.toggle("is-open", open);
+    root.classList.toggle("is-filled", !!expandField(root)?.value);
     root.querySelector("[data-input-expand-toggle]")?.setAttribute("aria-expanded", String(open));
   }
+  document.addEventListener("input", (event) => {
+    const root = event.target.closest?.("[data-input-expand]");
+    if (root && event.target === expandField(root)) root.classList.toggle("is-filled", !!event.target.value);
+  });
+
+  const TYPING =
+    "input, textarea, select, [contenteditable]:not([contenteditable=false]), [role=textbox], [role=combobox], [role=searchbox]";
+  const shown = (el) => el.getClientRects().length > 0 && getComputedStyle(el).visibility !== "hidden";
+  document.addEventListener("keydown", (event) => {
+    if (event.defaultPrevented || event.ctrlKey || event.metaKey || event.altKey || event.isComposing) return;
+    if (event.key.length !== 1) return;
+    const at = event.target;
+    if (at instanceof Element && at.closest(TYPING)) return;
+    // A modal dialog owns the keyboard: only a search inside it answers.
+    const modal = document.querySelector("dialog:modal");
+    for (const root of document.querySelectorAll("[data-input-expand-key]")) {
+      if (root.getAttribute("data-input-expand-key") !== event.key) continue;
+      if (modal && !modal.contains(root)) continue;
+      const field = expandField(root);
+      if (!field || field.disabled || !shown(root)) continue;
+      event.preventDefault();
+      setExpanded(root, true);
+      field.focus();
+      return;
+    }
+  });
   document.addEventListener("click", (event) => {
     const toggle = event.target.closest?.("[data-input-expand-toggle]");
     if (!toggle) return;

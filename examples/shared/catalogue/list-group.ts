@@ -1,4 +1,5 @@
 /** Catalogue cases for components/list-group — see examples/shared/catalogue.ts. */
+import { html } from "@tundralibs/rapid/ui";
 import { Badge } from "../../../components/badge/badge.ts";
 import { ListGroup, type ListGroupSize, type ListGroupVariant } from "../../../components/list-group/list-group.ts";
 import { Icon } from "../../../shared/icons.ts";
@@ -15,7 +16,7 @@ const links = (active = 1) => [
   { label: "Archive", href: "#", icon: Icon("folder", { size: 16 }), disabled: true },
 ];
 
-export function entry(_routes: DemoRoutes, _state: CatalogueState): CatalogueEntryInput {
+export function entry(routes: DemoRoutes, _state: CatalogueState): CatalogueEntryInput {
   return {
     name: "list-group",
     cases: [
@@ -42,6 +43,27 @@ export function entry(_routes: DemoRoutes, _state: CatalogueState): CatalogueEnt
             ],
           }),
         )
+      ),
+      caseOf(
+        "dismissible — drag or flick a row sideways (the layer behind it fills in, red with “Release to dismiss” past a third), hover it for a ×, or press Delete on it; it flies off and folds away. The last row posts its dismissal (dismissAction) (#cat-lg-dismiss)",
+        html`<div data-demo-runtime>${
+          ListGroup({
+            id: "cat-lg-dismiss",
+            dismissible: true,
+            items: [
+              { label: "Ava commented", text: "“Can we shorten this one?”", icon: Icon("mail", { size: 16 }) },
+              { label: "Build passed", text: "brevily-web · main", href: "#", icon: Icon("check", { size: 16 }) },
+              { label: "New sign-in", text: "Chrome on macOS · Pune", icon: Icon("shield", { size: 16 }) },
+              {
+                label: "Invoice paid",
+                text: "Posts its dismissal to the server",
+                icon: Icon("file", { size: 16 }),
+                rowId: "cat-lg-dismiss-post",
+                dismissAction: routes.dismissNote("4"),
+              },
+            ],
+          })
+        }<template data-demo-fragment="${routes.dismissNote("4")}" data-demo-delay="200"></template></div>`,
       ),
       caseOf(
         "numbered · button rows",

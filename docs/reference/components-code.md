@@ -101,11 +101,11 @@ CodeBlock({
     <span class="code__lang">ts</span>
     <span class="code__copy">
       <button type="button" class="btn btn--ghost btn--sm btn--icon btn--copy" data-copy="import { Card } from &quot;@tundralibs/ui/card&quot;; export const ProjectCard = (p: Project) =&gt; Card({ title: p.name, body: p.summary }); " data-copy-announce="Copied" aria-label="Copy code">
-        <span class="btn__copy-label" data-copy-label>
-          <svg width="15" height="15" width="2" width="12" height="12" …>…</svg>
-        </span>
-        <span class="btn__copy-done" data-copy-done>
-          <svg width="15" height="15" width="2" …>…</svg>
+        <span class="btn__copy-icon" aria-hidden="true">
+          <span class="btn__copy-glyph">
+            <svg width="15" height="15" width="2" width="12" height="12" …>…</svg>
+          </span>
+          <svg width="15" height="15" …>…</svg>
         </span>
       </button>
     </span>
@@ -140,11 +140,11 @@ CodeBlock({
     <span class="code__lang">js</span>
     <span class="code__copy">
       <button type="button" class="btn btn--ghost btn--sm btn--icon btn--copy" data-copy="const n = 1;" data-copy-announce="Copied" aria-label="Copy code">
-        <span class="btn__copy-label" data-copy-label>
-          <svg width="15" height="15" width="2" width="12" height="12" …>…</svg>
-        </span>
-        <span class="btn__copy-done" data-copy-done>
-          <svg width="15" height="15" width="2" …>…</svg>
+        <span class="btn__copy-icon" aria-hidden="true">
+          <span class="btn__copy-glyph">
+            <svg width="15" height="15" width="2" width="12" height="12" …>…</svg>
+          </span>
+          <svg width="15" height="15" …>…</svg>
         </span>
       </button>
     </span>
@@ -186,11 +186,11 @@ CodeBlock({
     </span>
     <span class="code__copy">
       <button type="button" class="btn btn--ghost btn--sm btn--icon btn--copy" data-copy="{ &quot;id&quot;: &quot;lnk_8Hq2&quot; } // the new link" data-copy-announce="Copied" aria-label="Copy code">
-        <span class="btn__copy-label" data-copy-label>
-          <svg width="15" height="15" width="2" width="12" height="12" …>…</svg>
-        </span>
-        <span class="btn__copy-done" data-copy-done>
-          <svg width="15" height="15" width="2" …>…</svg>
+        <span class="btn__copy-icon" aria-hidden="true">
+          <span class="btn__copy-glyph">
+            <svg width="15" height="15" width="2" width="12" height="12" …>…</svg>
+          </span>
+          <svg width="15" height="15" …>…</svg>
         </span>
       </button>
     </span>
@@ -226,11 +226,11 @@ CodeBlock({
     <span class="code__lang">bash</span>
     <span class="code__copy">
       <button type="button" class="btn btn--ghost btn--sm btn--icon btn--copy" data-copy="deno task build deno task build:demos CI=1 HERMETIC=1 deno task test " data-copy-announce="Copied" aria-label="Copy commands">
-        <span class="btn__copy-label" data-copy-label>
-          <svg width="15" height="15" width="2" width="12" height="12" …>…</svg>
-        </span>
-        <span class="btn__copy-done" data-copy-done>
-          <svg width="15" height="15" width="2" …>…</svg>
+        <span class="btn__copy-icon" aria-hidden="true">
+          <span class="btn__copy-glyph">
+            <svg width="15" height="15" width="2" width="12" height="12" …>…</svg>
+          </span>
+          <svg width="15" height="15" …>…</svg>
         </span>
       </button>
     </span>

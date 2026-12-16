@@ -169,3 +169,14 @@ button.list-group__item--disabled:hover {
 .list-group--flush > li:last-child > .list-group__item {
   border-radius: 0;
 }
+
+/* Dismissible rows (dismissible): the row is a .swipe-row (effects.css);
+   its item fills the moving card and the × sits at its end. */
+.list-group > .swipe-row {
+  border-radius: inherit;
+}
+
+.swipe-row__content > .list-group__item {
+  border-radius: 0;
+  background: none;
+}

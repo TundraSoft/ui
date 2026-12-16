@@ -10801,7 +10801,7 @@ async function consoleGaps(page: Page, group: string): Promise<void> {
     const copy = await page.evaluate(() => ({
       text: (globalThis as unknown as { __copied?: string }).__copied,
       marked: document.getElementById("cat-copy")!.hasAttribute("data-copied"),
-      shows: getComputedStyle(document.querySelector("#cat-copy .btn__copy-done")!).display !== "none",
+      shows: getComputedStyle(document.querySelector("#cat-copy .btn__copy-done")!).visibility === "visible",
     }));
     check(
       copy.text === "https://go.acme.com/spring" && copy.marked && copy.shows,
@@ -10816,7 +10816,7 @@ async function consoleGaps(page: Page, group: string): Promise<void> {
         name: b.getAttribute("aria-label"),
         visibleText: b.textContent!.trim(),
         icon: b.classList.contains("btn--icon"),
-        check: getComputedStyle(b.querySelector(".btn__copy-done")!).display !== "none",
+        check: getComputedStyle(b.querySelector(".btn__tick")!).display !== "none",
       };
     });
     check(
@@ -14214,7 +14214,7 @@ async function staticDemoResults(group: string): Promise<void> {
 
   {
     const p = await open("button");
-    // Progress: the stand-in reports the upload in steps; the bar rises, then the toast lands.
+    // Progress: the stand-in reports the upload in steps; the bar rises, then the reply lands.
     const seen = await p.evaluate(async () => {
       const button = document.querySelector("#cat-btn-progress") as HTMLElement;
       const values: number[] = [];
@@ -14235,9 +14235,10 @@ async function staticDemoResults(group: string): Promise<void> {
       seen.progressing && seen.values.length >= 4 && rising && seen.values[seen.values.length - 1] === 1,
       `actions: the progress button fills from the stand-in's rapid:progress (${JSON.stringify(seen)})`,
     );
+    const landed = await p.$eval("#cat-btn-progress-out", (el) => el.textContent?.trim() ?? "");
     check(
-      (await toasts(p, "Published.")) === 1,
-      `actions: the progress button's toast lands after the upload (${await toasts(p, "Published.")})`,
+      landed.startsWith("Loaded."),
+      `actions: the progress button's reply lands after the upload (${JSON.stringify(landed)})`,
     );
 
     // Hold: a short press shows nothing, a full hold shows the toast.
@@ -16276,6 +16277,306 @@ async function editorMocksA(group: string): Promise<void> {
   const gone = await p.$$eval('#cat-ed-live-editor [data-editor-peer="maya"]', (els) => els.length);
   check(gone === 0, "editor: a cursor pushed as gone stayed");
   await p.close();
+}
+
+/**
+ * The five effects finished after the motion round (#06, #08, #11, #14, #22): a progress button that ends in
+ * Done or Failed, a search that "/" opens, a copy icon that turns into a drawn tick, rows that swipe away, and a
+ * delete that folds its row and can be undone from a ring-countdown toast.
+ */
+async function effectPartials(group: string): Promise<void> {
+  const open = async (name: string, width = 1280) => {
+    const p = await browser.newPage();
+    await p.emulateMediaFeatures([{ name: "prefers-color-scheme", value: "light" }]);
+    await p.setViewport({ width, height: 900 });
+    p.on("pageerror", (e) => fail(`${fileOf(name)} (effect partials): pageerror: ${e}`));
+    await p.goto(`file://${root}/${fileOf(name)}`, { waitUntil: "networkidle0", timeout: 30000 });
+    return p;
+  };
+  const centre = async (p: Page, selector: string) => {
+    await p.$eval(selector, (el) => el.scrollIntoView({ block: "center", behavior: "instant" }));
+    return await p.$eval(selector, (el) => {
+      const r = el.getBoundingClientRect();
+      return { x: r.left + r.width / 2, y: r.top + r.height / 2, left: r.left, w: r.width, h: r.height };
+    });
+  };
+
+  if (group === "actions") {
+    const p = await open("button");
+    // #06: the bar fills, then Done shows (its tick drawn) at the same width, then the label comes back.
+    await centre(p, "#cat-btn-progress");
+    const w0 = await p.$eval("#cat-btn-progress", (el) => el.getBoundingClientRect().width);
+    await p.$eval("#cat-btn-progress", (el) => (el as HTMLElement).click());
+    await pause(800);
+    const mid = await p.$eval("#cat-btn-progress", (el) => ({
+      busy: el.classList.contains("is-progressing"),
+      fill: Number(getComputedStyle(el).getPropertyValue("--btn-progress")),
+    }));
+    await pause(1300);
+    const done = await p.$eval("#cat-btn-progress", (el) => {
+      const face = el.querySelector(".btn__outcome--done")!;
+      return {
+        state: el.getAttribute("data-button-state"),
+        width: el.getBoundingClientRect().width,
+        shown: getComputedStyle(face).visibility === "visible" && Number(getComputedStyle(face).opacity) > 0.5,
+        label: getComputedStyle(el.querySelector(".btn__face")!).visibility,
+        text: face.textContent!.trim(),
+        drawn: Number.parseFloat(getComputedStyle(el.querySelector(".btn__tick polyline")!).strokeDashoffset),
+        said: document.querySelector("#toast-region")?.textContent?.includes("Done") ?? false,
+      };
+    });
+    check(
+      mid.busy && mid.fill > 0 && done.state === "done" && done.shown && done.label === "hidden" &&
+        done.text === "Done" && done.drawn < 0.05 && Math.abs(done.width - w0) < 0.5 && done.said,
+      `actions: a progress button fills, then shows Done with a drawn tick at the same width (${
+        JSON.stringify({ w0, mid, done })
+      })`,
+    );
+    await pause(1700);
+    const back = await p.$eval("#cat-btn-progress", (el) => ({
+      state: el.getAttribute("data-button-state"),
+      label: getComputedStyle(el.querySelector(".btn__face")!).visibility,
+    }));
+    check(
+      !back.state && back.label === "visible",
+      `actions: Done gives way to the label again (${JSON.stringify(back)})`,
+    );
+    // A failed request: the Failed face, the danger colour.
+    await p.$eval("#cat-btn-progress-fail", (el) => (el as HTMLElement).click());
+    // The page's stand-in runtime answers a URL it has no fragment for after 500ms; the face follows 200ms later.
+    await pause(1300);
+    const failed = await p.$eval("#cat-btn-progress-fail", (el) => ({
+      state: el.getAttribute("data-button-state"),
+      text: el.querySelector(".btn__outcome--failed")!.textContent!.trim(),
+      shown: getComputedStyle(el.querySelector(".btn__outcome--failed")!).visibility,
+      colour: getComputedStyle(el).color,
+      danger: (() => {
+        const probe = document.createElement("span");
+        probe.style.color = "var(--color-danger)";
+        document.body.append(probe);
+        const c = getComputedStyle(probe).color;
+        probe.remove();
+        return c;
+      })(),
+    }));
+    check(
+      failed.state === "failed" && failed.text === "Failed" && failed.shown === "visible" &&
+        failed.colour === failed.danger,
+      `actions: a failed request shows Failed in the danger colour (${JSON.stringify(failed)})`,
+    );
+
+    // #11: the copy glyph shrinks away and the tick draws in its place; the width holds.
+    await p.evaluate(() =>
+      Object.defineProperty(navigator, "clipboard", {
+        configurable: true,
+        value: { writeText: () => Promise.resolve() },
+      })
+    );
+    await centre(p, "#cat-copy");
+    const cw0 = await p.$eval("#cat-copy", (el) => el.getBoundingClientRect().width);
+    const restTick = await p.$eval(
+      "#cat-copy .btn__tick polyline",
+      (el) => Number.parseFloat(getComputedStyle(el).strokeDashoffset),
+    );
+    await p.$eval("#cat-copy", (el) => (el as HTMLElement).click());
+    await pause(700);
+    const copied = await p.$eval("#cat-copy", (el) => ({
+      glyph: Number(getComputedStyle(el.querySelector(".btn__copy-glyph")!).opacity),
+      tick: Number.parseFloat(getComputedStyle(el.querySelector(".btn__tick polyline")!).strokeDashoffset),
+      label: getComputedStyle(el.querySelector(".btn__copy-done")!).visibility,
+      width: el.getBoundingClientRect().width,
+    }));
+    check(
+      restTick > 0.9 && copied.glyph < 0.05 && copied.tick < 0.05 && copied.label === "visible" &&
+        Math.abs(copied.width - cw0) < 0.5,
+      `actions: CopyButton's icon turns into a drawn tick at the same width (${
+        JSON.stringify({ restTick, cw0, copied })
+      })`,
+    );
+    await pause(2600);
+    const eased = await p.$eval("#cat-copy", (el) => ({
+      marked: el.hasAttribute("data-copied"),
+      glyph: Number(getComputedStyle(el.querySelector(".btn__copy-glyph")!).opacity),
+    }));
+    check(!eased.marked && eased.glyph > 0.95, `actions: the copy icon eases back (${JSON.stringify(eased)})`);
+    await p.close();
+
+    // Reduced motion: no draw, just the swap.
+    const rm = await open("button");
+    await rm.emulateMediaFeatures([{ name: "prefers-reduced-motion", value: "reduce" }]);
+    await rm.evaluate(() =>
+      Object.defineProperty(navigator, "clipboard", {
+        configurable: true,
+        value: { writeText: () => Promise.resolve() },
+      })
+    );
+    await rm.$eval("#cat-copy", (el) => (el as HTMLElement).click());
+    await pause(150);
+    const dash = await rm.$eval(
+      "#cat-copy .btn__tick polyline",
+      (el) => getComputedStyle(el).strokeDasharray,
+    );
+    check(dash === "none", `actions: under reduced motion the copy tick is not drawn in (${dash})`);
+    await rm.close();
+
+    // #14 on its own: SwipeRow in the effects page.
+    const e = await open("effects");
+    const row = "#cat-fx-swipe-0 .swipe-row__card";
+    const box = await centre(e, row);
+    await e.mouse.move(box.left + 30, box.y);
+    await e.mouse.down();
+    for (let dx = 8; dx <= box.w * 0.15; dx += 8) await e.mouse.move(box.left + 30 + dx, box.y);
+    const early = await e.$eval("#cat-fx-swipe-0", (el) => ({
+      progress: Number(getComputedStyle(el).getPropertyValue("--swipe-progress")),
+      armed: el.classList.contains("is-swipe-armed"),
+      side: el.getAttribute("data-swipe-side"),
+      hint: el.querySelector("[data-swipe-hint]")!.textContent,
+    }));
+    for (let dx = box.w * 0.15; dx <= box.w * 0.45; dx += 8) await e.mouse.move(box.left + 30 + dx, box.y);
+    const armed = await e.$eval("#cat-fx-swipe-0", (el) => ({
+      armed: el.classList.contains("is-swipe-armed"),
+      hint: el.querySelector("[data-swipe-hint]")!.textContent,
+      ground: getComputedStyle(el.querySelector(".swipe-row__under")!, "::before").backgroundColor,
+      danger: (() => {
+        const probe = document.createElement("span");
+        probe.style.color = "var(--color-danger)";
+        document.body.append(probe);
+        const c = getComputedStyle(probe).color;
+        probe.remove();
+        return c;
+      })(),
+    }));
+    await e.mouse.up();
+    await pause(900);
+    const gone = await e.evaluate(() => ({
+      row: !!document.getElementById("cat-fx-swipe-0"),
+      focus: document.activeElement?.closest(".swipe-row")?.id ?? null,
+    }));
+    check(
+      early.progress > 0 && early.progress < 1 && !early.armed && early.side === "start" &&
+        early.hint === "Dismiss" && armed.armed && armed.hint === "Release to dismiss" &&
+        armed.ground === armed.danger && !gone.row,
+      `actions: a dragged row fills its under-layer, turns red with "Release to dismiss" past the threshold and goes (${
+        JSON.stringify({ early, armed, gone })
+      })`,
+    );
+    // Hover shows the ×; Delete on the focused row dismisses it and focus moves on.
+    await e.hover("#cat-fx-swipe-1");
+    await pause(300);
+    const x = await e.$eval("#cat-fx-swipe-1 .swipe-row__close", (el) => Number(getComputedStyle(el).opacity));
+    await e.focus("#cat-fx-swipe-1 .swipe-row__card");
+    await e.keyboard.press("Delete");
+    await pause(900);
+    const keyed = await e.evaluate(() => ({
+      row: !!document.getElementById("cat-fx-swipe-1"),
+      focus: document.activeElement?.closest(".swipe-row")?.id ?? null,
+    }));
+    check(
+      x > 0.95 && !keyed.row && keyed.focus === "cat-fx-swipe-2",
+      `actions: a row's × shows on hover, and Delete dismisses the focused row (${JSON.stringify({ x, keyed })})`,
+    );
+    await e.close();
+  }
+
+  if (group === "navigation") {
+    // #14 in a list: the × of a row with dismissAction posts; the reply removes the row.
+    const p = await open("list-group");
+    await centre(p, "#cat-lg-dismiss-post");
+    await p.$eval("#cat-lg-dismiss-post [data-swipe-close]", (el) => (el as HTMLElement).click());
+    await pause(1300);
+    const posted = await p.evaluate(() => ({
+      row: !!document.getElementById("cat-lg-dismiss-post"),
+      rows: document.querySelectorAll("#cat-lg-dismiss > li").length,
+    }));
+    check(
+      !posted.row && posted.rows === 3,
+      `navigation: a dismissAction row posts and goes (${JSON.stringify(posted)})`,
+    );
+    await p.close();
+  }
+
+  if (group === "forms") {
+    // #08: "/" outside a field opens and focuses the search; inside a field it is typed; empty blur folds it.
+    const q = await open("input");
+    const typed = await q.evaluate(() => {
+      const f = document.querySelector("input[type=text], input:not([type])") as HTMLInputElement;
+      f.focus();
+      return f.id || f.name;
+    });
+    await q.keyboard.press("/");
+    await pause(200);
+    const inField = await q.$eval(
+      "#cat-search-key",
+      (el) => el.closest(".input-expand")!.classList.contains("is-open"),
+    );
+    await q.evaluate(() => (document.activeElement as HTMLElement | null)?.blur());
+    await q.keyboard.press("/");
+    await pause(400);
+    const opened = await q.$eval("#cat-search-key", (el) => ({
+      open: el.closest(".input-expand")!.classList.contains("is-open"),
+      focus: document.activeElement === el,
+      value: (el as HTMLInputElement).value,
+      hint: getComputedStyle(el.closest(".input-expand")!.querySelector(".input-expand__key")!).display,
+      shortcut: el.closest(".input-expand")!.querySelector("[aria-keyshortcuts]")?.getAttribute("aria-keyshortcuts"),
+    }));
+    await q.keyboard.press("Tab");
+    await pause(500);
+    const folded = await q.$eval("#cat-search-key", (el) => el.closest(".input-expand")!.classList.contains("is-open"));
+    check(
+      !inField && opened.open && opened.focus && opened.value === "" && opened.hint !== "none" &&
+        opened.shortcut === "/" && !folded,
+      `forms: "/" opens and focuses the search from outside a field only, and an empty blur folds it (${
+        JSON.stringify({ typed, inField, opened, folded })
+      })`,
+    );
+    await q.close();
+  }
+
+  if (group === "feedback") {
+    // #22: a delete folds its row and shows a ring-countdown toast; Undo puts it back; the end of the ring posts.
+    const p = await open("toast");
+    await centre(p, "#cat-undo-row-1");
+    await p.$eval("#cat-undo-row-1 button[type=submit]", (el) => (el as HTMLElement).click());
+    await pause(500);
+    const folded = await p.evaluate(() => {
+      const toast = document.querySelector("#toast-region .toast--ring");
+      return {
+        hidden: (document.getElementById("cat-undo-row-1") as HTMLElement).hidden,
+        toast: toast?.querySelector("[data-undo-text]")?.textContent ?? null,
+        secs: toast?.querySelector("[data-toast-secs]")?.textContent ?? null,
+        ring: toast ? getComputedStyle(toast.querySelector(".toast__ring-fill")!).animationName : null,
+      };
+    });
+    await p.$eval("#toast-region [data-undo-restore]", (el) => (el as HTMLElement).click());
+    await pause(600);
+    const restored = await p.evaluate(() => {
+      const rows = [...document.querySelectorAll("#cat-undo-list > li")].map((r) => r.id);
+      return {
+        hidden: (document.getElementById("cat-undo-row-1") as HTMLElement).hidden,
+        order: rows.indexOf("cat-undo-row-1"),
+        toasts: document.querySelectorAll("#toast-region .toast--ring").length,
+      };
+    });
+    check(
+      folded.hidden && folded.toast === "“launch-plan.docx” deleted" && folded.secs === "5" &&
+        folded.ring === "toast-ring" && !restored.hidden && restored.order === 1,
+      `feedback: a delete folds its row behind a ring-countdown toast and Undo restores it in place (${
+        JSON.stringify({ folded, restored })
+      })`,
+    );
+    await p.$eval("#cat-undo-row-2 button[type=submit]", (el) => (el as HTMLElement).click());
+    await p.mouse.move(2, 2);
+    await pause(6200);
+    const committed = await p.evaluate(() => ({
+      row: !!document.getElementById("cat-undo-row-2"),
+      toasts: document.querySelectorAll("#toast-region .toast--ring").length,
+    }));
+    check(
+      !committed.row && committed.toasts === 0,
+      `feedback: when the ring runs out the delete is posted and the row goes (${JSON.stringify(committed)})`,
+    );
+    await p.close();
+  }
 }
 
 async function motionEffects(group: string): Promise<void> {
@@ -18584,6 +18885,7 @@ for (const group of catalogueGroups) {
   await cardMocks(group.id).catch((e) => fail(`${group.id}: the card checks threw: ${e}`));
   await editorMocksB(group.id).catch((e) => fail(`${group.id}: the editor suggestion checks threw: ${e}`));
   await dataGridMocks(group.id).catch((e) => fail(`${group.id}: the data grid checks threw: ${e}`));
+  await effectPartials(group.id).catch((e) => fail(`${group.id}: the effect partials checks threw: ${e}`));
 }
 
 await browser.close();

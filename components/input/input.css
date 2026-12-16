@@ -493,6 +493,29 @@ html.js .input-expand:not(.is-open) .input-expand__field {
     visibility 0s linear var(--duration-base);
 }
 
+/* The page shortcut (expand: { key }) shown at the end of the open,
+   empty field: the key that brings the search back next time. */
+.input-expand__key {
+  position: absolute;
+  inset-inline-end: var(--space-2);
+  display: none;
+  min-width: 1.5em;
+  padding: 0.15em 0.4em;
+  border: var(--border-width) solid var(--color-border-strong);
+  border-radius: var(--radius-sm);
+  color: var(--color-text-subtle);
+  font-family: var(--font-family-mono);
+  font-size: var(--font-size-2xs);
+  line-height: 1.2;
+  text-align: center;
+  pointer-events: none;
+}
+
+html.js .input-expand.is-open:not(.is-filled) .input-expand__key {
+  display: inline-block;
+  animation: ui-fade-in var(--duration-base) var(--ease-out) var(--duration-fast) both;
+}
+
 html.js .input-expand:not(.is-open) .input-expand__toggle {
   border-color: var(--color-border-control);
   background: var(--color-surface);

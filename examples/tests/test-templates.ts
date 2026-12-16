@@ -1611,7 +1611,7 @@ if (await pathExists("dist/ui.js") && await pathExists("dist/ui.css")) {
   const kept = [...(reset.match(/:is\(\s*\.back-to-top[\s\S]*?\)\s*,/)?.[0] ?? "").matchAll(/\.[a-z][\w-]*/g)]
     .map((m) => m[0]);
   check(kept.length > 20, "styles/reset.css: the reduced-motion fade list was not found");
-  const shared = /animation(?:-name)?:\s*ui-(?:fade|float|drop|scale|rise|sink|slide|arrive)-?[a-z-]*/;
+  const shared = /animation(?:-name)?:\s*ui-(?:fade|float|drop|scale|rise|sink|slide|arrive|fold)-?[a-z-]*/;
   const missing = new Set<string>();
   for (const rule of css.matchAll(/([^{}]+)\{([^{}]*)\}/g)) {
     if (!shared.test(rule[2])) continue;
@@ -1786,8 +1786,12 @@ if (await pathExists("dist/ui.js") && await pathExists("dist/ui.css")) {
   await translated(
     "Button",
     BUTTON_LABELS,
-    out(HoldButton({ label: "1", hold: true, labels: marked(BUTTON_LABELS) })),
-    { own: false },
+    out(
+      html`${HoldButton({ label: "1", hold: true, labels: marked(BUTTON_LABELS) })}${
+        HoldButton({ label: "2", progress: true, labels: marked(BUTTON_LABELS) })
+      }`,
+    ),
+    { own: false, script: "components/button/button.js" },
   );
   await translated(
     "LikeButton",
@@ -3253,7 +3257,8 @@ if (await pathExists("dist/ui.js") && await pathExists("dist/ui.css")) {
     "../../components/testimonial/testimonial.ts"
   );
   const time = await import("../../components/timepicker/timepicker.ts");
-  const { Toast, TOAST_LABELS } = await import("../../components/toast/toast.ts");
+  const { Toast, TOAST_LABELS, UNDO_TOAST_LABELS, UndoToast } = await import("../../components/toast/toast.ts");
+  const { SWIPE_LABELS, SwipeRow } = await import("../../components/effects/effects.ts");
   const { NOTIFICATION_BELL_LABELS, NotificationBell } = await import(
     "../../components/notification-bell/notification-bell.ts"
   );
@@ -3403,6 +3408,13 @@ if (await pathExists("dist/ui.js") && await pathExists("dist/ui.css")) {
     { readers: ["components/timepicker/timepicker.js"] },
   );
   labelled("Toast", TOAST_LABELS, (labels) => Toast({ body: "1", labels }));
+  labelled("UndoToast", UNDO_TOAST_LABELS, (labels) => UndoToast({ id: "u", labels }));
+  labelled(
+    "SwipeRow",
+    SWIPE_LABELS,
+    (labels) => html`${SwipeRow({ content: one, item: "2", labels })}${SwipeRow({ content: one, labels })}`,
+    { readers: ["shared/js/swipe.js"] },
+  );
   labelled(
     "NotificationBell",
     NOTIFICATION_BELL_LABELS,

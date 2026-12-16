@@ -249,6 +249,10 @@ const appRoutes = (period: PeriodState): DemoRoutes => {
     cardEdit: (mode) => `/fragments/card/${mode}`,
     gridCell: (id) => `/fragments/grid-cell?id=${encodeURIComponent(id)}`,
     gridRow: "/fragments/grid-row?key={key}",
+    // A route that throws on purpose: the request fails with a 500.
+    fail: "/errors/boom",
+    deleteFile: (id) => `/fragments/files/delete?id=${encodeURIComponent(id)}`,
+    dismissNote: (id) => `/fragments/notes/dismiss?id=${encodeURIComponent(id)}`,
   };
 };
 const GroupPage = template<GroupData>((data) => {
@@ -986,6 +990,16 @@ export async function createApp(options: AppOptions = {}): Promise<Application> 
     await wait(900);
     return { content: {} };
   });
+  // An undoable delete (Toast undoAttrs) and a dismissed row (SwipeRow
+  // action): the swap's reply is nothing, so the row's outer swap removes
+  // it; without the runtime the post comes back to the page.
+  for (const [path, back] of [["/fragments/files/delete", "feedback"], ["/fragments/notes/dismiss", "navigation"]]) {
+    app.post(
+      path,
+      { template: { render: Static("Removed", html``), prefer: "html" as const } },
+      (ctx) => ctx.isSwap ? { content: {} } : { content: {}, redirect: `/components/${back}` },
+    );
+  }
   // The dropzone's upload form: a multipart post the runtime streams over
   // XMLHttpRequest (rapid:progress fills the pending rows); the reply is
   // the re-rendered Dropzone with the server's own rows for what landed.

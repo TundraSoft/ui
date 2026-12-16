@@ -135,6 +135,14 @@ control: `DatePickerLabels` for `type: "date"` and `"week"`,
 - `Partial`
 - `Partial`
 
+### `InputExpand`
+
+`Input({ type: "search", expand })` as an object: the expanding search with a page shortcut.
+
+| Prop | Type | Required | Description |
+| --- | --- | --- | --- |
+| `key` | `string` | yes | The key that opens and focuses the search from anywhere on the page, e.g. `"/"`. |
+
 ### `InputProps`
 
 | Prop | Type | Required | Description |
@@ -167,7 +175,7 @@ control: `DatePickerLabels` for `type: "date"` and `"week"`,
 | `countries` | `CountryCode[]` |  | `type: "tel"`: a country-code select named `<name>-country` before the number. Two parts, joined with `telFrom()`. |
 | `scheme` | `string` |  | `type: "url"`: a fixed scheme (`https://`) before the field, submitted as a hidden `<name>-scheme`; the field takes the rest. Joined with `urlFrom()`. |
 | `clearable` | `boolean` |  | `type: "search"`: a clear button inside the field (default on for search). Clearing fires `input`, so a `filter.js` scope resets too. |
-| `expand` | `boolean` |  | `type: "search"`: the field rests as a search button and grows into a field when pressed (or focused by a shortcut); it folds back when it loses focus empty, or on Escape. A field rendered with a value starts open. Without the script it is a plain search field. The open width is `--input-expand-width` (16rem). |
+| `expand` | `boolean | InputExpand` |  | `type: "search"`: the field rests as a search button and grows into a field when pressed; it folds back when it loses focus empty, or on Escape. A field rendered with a value starts open. Without the script it is a plain search field. The open width is `--input-expand-width` (16rem). `{ key: "/" }` adds a page shortcut: that key, pressed while focus is not in a field (nor in a dialog the search is outside of), opens the search and puts focus in it. The key is shown as a `<kbd>` hint in the open, empty field and named in `aria-keyshortcuts`. One printable key, no modifiers (Shift is allowed, for layouts where `/` needs it). |
 | `strength` | `boolean` |  | `type: "password"` only: show the strength bar (new passwords). The password field has a Show/Hide toggle by default, the bar with `strength`, `strengthMin` as the validator's floor, `match` for a confirm field, and a Caps Lock notice while it is on. |
 | `strengthMin` | `PasswordStrength` |  | `type: "password"` only, with `strength`: the lowest level (1–4) the validator accepts. |
 | `reveal` | `boolean` |  | `type: "password"` only: `false` renders the bare native control (no toggle, no bar) — inside an `InputGroup`, or when the page must not offer to reveal the value. |
@@ -256,6 +264,29 @@ Extends `InputProps`.
 ## Usage
 
 Each example as the rAPId call and the HTML it renders — the markup a plain page writes by hand. Icons are inline SVG in the real output; they are shortened to `<svg …>…</svg>` here.
+
+### A search in the header that / opens
+
+It rests as a button; `/` pressed outside a field opens and focuses it, and it folds back when left empty.
+
+```ts
+Input({ id: "site-search", name: "q", type: "search", expand: { key: "/" }, placeholder: "Search…" })
+```
+
+```html
+<span class="input-expand" data-input-expand data-input-expand-key="/">
+  <button type="button" class="input-expand__toggle js-only" data-input-expand-toggle aria-expanded="false" aria-controls="site-search" aria-keyshortcuts="/" aria-label="Search">
+    <svg width="16" height="16" width="2" …>…</svg>
+  </button>
+  <span class="input-expand__field">
+    <span class="input-clear" data-input-clear>
+      <input type="search" class="input" id="site-search" name="q" placeholder="Search…">
+      <button type="button" class="input-clear__button js-only" data-input-clear-button aria-controls="site-search" aria-label="Clear" hidden>&times;</button>
+    </span>
+  </span>
+  <kbd class="input-expand__key" aria-hidden="true">/</kbd>
+</span>
+```
 
 ### A code typed as text, with the number pad
 
@@ -804,10 +835,12 @@ html`
 
 Classes defined by `components/input/input.css` — structural, token-driven; override from an unlayered stylesheet (see [Theming](../UI-Theming.md)):
 
-`.combobox__field`, `.combobox__input`, `.combobox__list`, `.input`, `.input--invalid`, `.input--lg`, `.input--multiline`, `.input--sm`, `.input-clear`, `.input-clear__button`, `.input-expand`, `.input-expand__field`, `.input-expand__toggle`, `.input-float`, `.input-float__label`, `.input-group`, `.input-group--email`, `.input-group--tel`, `.input-group--url`, `.input-group__addon`, `.input-group__at`, `.input-group__control`, `.input-icon`, `.input-icon--end`, `.input-icon__glyph`, `.input__counter`, `.input__counter--near`, `.is-open`, `.js`, `.password`, `.password__bar`, `.password__caps`, `.password__field`, `.password__input`, `.password__reveal`, `.password__reveal-icon`, `.password__strength`, `.password__strength-label`, `.select`, `.select__native`
+`.combobox__field`, `.combobox__input`, `.combobox__list`, `.input`, `.input--invalid`, `.input--lg`, `.input--multiline`, `.input--sm`, `.input-clear`, `.input-clear__button`, `.input-expand`, `.input-expand__field`, `.input-expand__key`, `.input-expand__toggle`, `.input-float`, `.input-float__label`, `.input-group`, `.input-group--email`, `.input-group--tel`, `.input-group--url`, `.input-group__addon`, `.input-group__at`, `.input-group__control`, `.input-icon`, `.input-icon--end`, `.input-icon__glyph`, `.input__counter`, `.input__counter--near`, `.is-filled`, `.is-open`, `.js`, `.password`, `.password__bar`, `.password__caps`, `.password__field`, `.password__input`, `.password__reveal`, `.password__reveal-icon`, `.password__strength`, `.password__strength-label`, `.select`, `.select__native`
 
 ## Behaviour
 
 `components/input/input.js` ships in `ui.js` (delegated on `document`, re-initialised after a rAPId swap).
 
-Attributes it reads or writes: `data-autosize`, `data-counter`, `data-counter-for`, `data-icon-hide`, `data-icon-show`, `data-input-clear`, `data-input-clear-button`, `data-input-expand`, `data-input-expand-open`, `data-input-expand-toggle`, `data-label-counter`, `data-label-hide`, `data-label-mask`, `data-label-show`, `data-label-too-weak`, `data-levels`, `data-mask`, `data-mask-locale`, `data-mask-order`, `data-mask-pattern`, `data-mask-raw`, `data-mask-ready`, `data-mask-value`, `data-msg-mask`, `data-msg-strength`, `data-password`, `data-password-caps`, `data-password-label`, `data-password-reveal`, `data-password-reveal-label`, `data-password-strength`, `data-strength-level`, `data-strength-min`.
+Attributes it reads or writes: `data-autosize`, `data-counter`, `data-counter-for`, `data-icon-hide`, `data-icon-show`, `data-input-clear`, `data-input-clear-button`, `data-input-expand`, `data-input-expand-key`, `data-input-expand-open`, `data-input-expand-toggle`, `data-label-counter`, `data-label-hide`, `data-label-mask`, `data-label-show`, `data-label-too-weak`, `data-levels`, `data-mask`, `data-mask-locale`, `data-mask-order`, `data-mask-pattern`, `data-mask-raw`, `data-mask-ready`, `data-mask-value`, `data-msg-mask`, `data-msg-strength`, `data-password`, `data-password-caps`, `data-password-label`, `data-password-reveal`, `data-password-reveal-label`, `data-password-strength`, `data-strength-level`, `data-strength-min`.
+
+Events: `dialog:modal`.

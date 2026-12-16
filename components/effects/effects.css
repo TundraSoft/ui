@@ -321,3 +321,168 @@
 .is-swipe-settling {
   transition: translate var(--duration-base) var(--ease-out), opacity var(--duration-base) var(--ease-out);
 }
+
+/* Rows (SwipeRow, ListGroup({ dismissible })): the moving part keeps its
+   opacity; what the drag uncovers is the layer behind it. That layer
+   fills in from the uncovered side with the drag (--swipe-progress on
+   the row, data-swipe-side) and turns the danger colour once letting go
+   would dismiss (is-swipe-armed, whose hint then reads "Release to
+   dismiss"). */
+.swipe-row {
+  position: relative;
+  overflow: clip;
+}
+
+.swipe-row__under {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  padding-inline: var(--space-4);
+  background: var(--color-surface-sunken);
+  color: var(--color-text-muted);
+  font-size: var(--font-size-sm);
+  font-weight: var(--font-weight-medium);
+  transition: color var(--duration-fast) var(--ease-out);
+}
+
+.swipe-row[data-swipe-side="end"] .swipe-row__under {
+  justify-content: flex-end;
+}
+
+.swipe-row__under::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: var(--color-danger-soft);
+  transform: scaleX(var(--swipe-progress, 0));
+  transform-origin: left;
+  transition: background-color var(--duration-fast) var(--ease-out);
+}
+
+.swipe-row[data-swipe-side="end"] .swipe-row__under::before,
+[dir="rtl"] .swipe-row[data-swipe-side="start"] .swipe-row__under::before {
+  transform-origin: right;
+}
+
+[dir="rtl"] .swipe-row[data-swipe-side="end"] .swipe-row__under::before {
+  transform-origin: left;
+}
+
+.swipe-row__hint {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+  opacity: var(--swipe-progress, 0);
+  scale: calc(0.8 + var(--swipe-progress, 0) * 0.2);
+}
+
+.swipe-row__hint svg {
+  transition: scale var(--duration-base) var(--ease-out), rotate var(--duration-base) var(--ease-out);
+}
+
+.swipe-row.is-swipe-armed .swipe-row__under {
+  color: var(--color-danger-contrast);
+}
+
+.swipe-row.is-swipe-armed .swipe-row__under::before {
+  background: var(--color-danger);
+  transform: none;
+}
+
+.swipe-row.is-swipe-armed .swipe-row__hint svg {
+  scale: 1.2;
+  rotate: -12deg;
+}
+
+.swipe-row__card {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  background: var(--color-surface);
+}
+
+.swipe-row__card:focus-visible {
+  @mixin focus-ring calc(var(--ring-width) * -1);
+}
+
+.swipe-row.is-swipe-armed,
+[data-swipe-dismiss="row"]:is(.is-swiping, .is-swipe-settling, .is-swipe-armed) {
+  opacity: 1;
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .swipe-row__card:hover {
+    background: var(--color-surface-alt);
+  }
+}
+
+.swipe-row__content {
+  flex: 1;
+  min-width: 0;
+}
+
+/* A link in a row would otherwise be dragged as a link. */
+.swipe-row__card a {
+  -webkit-user-drag: none;
+}
+
+.swipe-row__form {
+  display: contents;
+}
+
+.swipe-row__close {
+  @mixin close-button;
+  margin-inline: var(--space-1) var(--space-3);
+  color: var(--color-text-muted);
+}
+
+.swipe-row__close:hover {
+  color: var(--color-text);
+}
+
+.swipe-row__close:focus-visible {
+  @mixin focus-ring var(--ring-offset);
+}
+
+/* With a mouse the × waits for the pointer (or focus) to reach the row;
+   on a touch screen the swipe is the gesture and the × stays for
+   assistive technology only. Without the script it is always there. */
+@media (hover: hover) and (pointer: fine) {
+  html.js .swipe-row__close {
+    opacity: 0;
+    transition: opacity var(--duration-fast) var(--ease-out), scale var(--duration-fast) var(--ease-out);
+  }
+
+  html.js .swipe-row:hover .swipe-row__close,
+  html.js .swipe-row:focus-within .swipe-row__close {
+    opacity: 1;
+  }
+
+  html.js .swipe-row__card.is-swiping .swipe-row__close {
+    opacity: 0;
+  }
+}
+
+@media (hover: none) {
+  html.js .swipe-row__close {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    min-width: 0;
+    min-height: 0;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+  }
+}
+
+@media (forced-colors: active) {
+  .swipe-row.is-swipe-armed .swipe-row__under {
+    forced-color-adjust: none;
+    background: Highlight;
+    color: HighlightText;
+  }
+}

@@ -124,12 +124,12 @@ export const siteCss = `/* Harness-only layout for the demo site — not part of
  * the first new element, or the parent when the fragment is empty). A URL
  * with no template ends in `rapid:error`. A newer request on the same
  * target supersedes the one in flight, without an event, as in the runtime.
- * The submit of a \`form[data-action]\` inside that element is answered
- * the same way (method POST), and every \`[data-demo-field="<name>"]\` in
+ * The submit of a `form[data-action]` inside that element is answered
+ * the same way (method: `data-method`, else the form's `method`, else POST), and every `[data-demo-field="<name>"]` in
  * the reply takes the posted value of that field as its text. With
- * \`data-demo-transition\` on the \`[data-demo-runtime]\` element the DOM
- * change runs inside \`document.startViewTransition\`, as the runtime's
- * swaps do (morphs between \`[data-morph]\` pairs).
+ * `data-demo-transition` on the `[data-demo-runtime]` element the DOM
+ * change runs inside `document.startViewTransition`, as the runtime's
+ * swaps do (morphs between `[data-morph]` pairs).
  *
  * The same templates answer a component's own requests (`fetch` and
  * `XMLHttpRequest`, for the exact URL a template names; any other URL goes
@@ -187,7 +187,7 @@ export const demoHarnessJs = `/* Demo harness: rAPId stand-ins (examples/pages/s
     const target = typeof into === "string" ? document.querySelector(into) : into;
     if (!url || !target) return Promise.resolve(false);
     const mode = (opts && opts.swap) || "replace";
-    const method = (opts && opts.method) || "GET";
+    const method = ((opts && opts.method) || "GET").toUpperCase();
     const posted = opts && opts.data;
     const transition = Boolean(target.closest("[data-demo-transition]")) &&
       typeof document.startViewTransition === "function";
@@ -386,7 +386,7 @@ export const demoHarnessJs = `/* Demo harness: rAPId stand-ins (examples/pages/s
     const target = form.dataset.target ? document.querySelector(form.dataset.target) : form;
     swap(form.dataset.action, target, {
       swap: form.dataset.swap,
-      method: "POST",
+      method: form.dataset.method || form.getAttribute("method") || "POST",
       data: new FormData(form, event.submitter),
     });
   });

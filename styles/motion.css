@@ -205,10 +205,54 @@
   }
 }
 
+/* A row folding out of a list (a dismissed notification, a deleted file
+   waiting on Undo) and back in: its height closes to nothing while it
+   fades, so the rows below slide up instead of jumping. uiMotion.fold()
+   writes --fold-height (the row's own height) before it starts. */
+@keyframes ui-fold-out {
+  from {
+    height: var(--fold-height, auto);
+  }
+
+  to {
+    height: 0;
+    padding-block: 0;
+    margin-block: 0;
+    border-block-width: 0;
+    opacity: 0;
+  }
+}
+
+@keyframes ui-fold-in {
+  from {
+    height: 0;
+    padding-block: 0;
+    margin-block: 0;
+    border-block-width: 0;
+    opacity: 0;
+  }
+
+  to {
+    height: var(--fold-height, auto);
+  }
+}
+
+.is-folding {
+  overflow: clip;
+  animation: ui-fold-out var(--duration-base) var(--ease-exit) forwards;
+}
+
+.is-unfolding {
+  overflow: clip;
+  animation: ui-fold-in var(--duration-base) var(--ease-out);
+}
+
 /* A panel on its way out must not catch the click that follows — the
    next tap lands on whatever is underneath, as if it were already gone. */
 .is-closing,
-.is-closing * {
+.is-closing *,
+.is-folding,
+.is-folding * {
   pointer-events: none;
 }
 
@@ -547,6 +591,18 @@ html.theme-changing :is(body, .layout__header, .layout__sidebar, .layout__conten
 
   @keyframes ui-slide-out-bottom {
     to {
+      opacity: 0;
+    }
+  }
+
+  @keyframes ui-fold-out {
+    to {
+      opacity: 0;
+    }
+  }
+
+  @keyframes ui-fold-in {
+    from {
       opacity: 0;
     }
   }
