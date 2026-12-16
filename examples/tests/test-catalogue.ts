@@ -14642,7 +14642,8 @@ async function effectPartials(group: string): Promise<void> {
     );
     // A failed request: the Failed face, the danger colour.
     await p.$eval("#cat-btn-progress-fail", (el) => (el as HTMLElement).click());
-    await pause(600);
+    // The page's stand-in runtime answers a URL it has no fragment for after 500ms; the face follows 200ms later.
+    await pause(1300);
     const failed = await p.$eval("#cat-btn-progress-fail", (el) => ({
       state: el.getAttribute("data-button-state"),
       text: el.querySelector(".btn__outcome--failed")!.textContent!.trim(),
@@ -14702,6 +14703,14 @@ async function effectPartials(group: string): Promise<void> {
     // Reduced motion: no draw, just the swap.
     const rm = await open("button");
     await rm.emulateMediaFeatures([{ name: "prefers-reduced-motion", value: "reduce" }]);
+    await rm.evaluate(() =>
+      Object.defineProperty(navigator, "clipboard", {
+        configurable: true,
+        value: { writeText: () => Promise.resolve() },
+      })
+    );
+    await rm.$eval("#cat-copy", (el) => (el as HTMLElement).click());
+    await pause(150);
     const dash = await rm.$eval(
       "#cat-copy .btn__tick polyline",
       (el) => getComputedStyle(el).strokeDasharray,
