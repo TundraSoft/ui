@@ -15128,10 +15128,16 @@ async function cardMocks(group: string): Promise<void> {
     await sleep(60);
     const t = await p.$eval("#cat-card-tilt", (el) => {
       const cs = getComputedStyle(el);
-      return { transform: cs.transform, translate: cs.translate, shine: el.classList.contains("is-tilting") };
+      return {
+        transform: cs.transform,
+        translate: cs.translate,
+        shine: el.classList.contains("is-tilting"),
+        // The lift is for a fine pointer that hovers; CI's headless Linux Chrome reports neither.
+        fine: matchMedia("(hover: hover) and (pointer: fine)").matches,
+      };
     });
     check(
-      t.transform.startsWith("matrix3d") && t.translate === "0px -2px" && t.shine,
+      t.transform.startsWith("matrix3d") && t.translate === (t.fine ? "0px -2px" : "none") && t.shine,
       `card tilt: the card tilts (transform) while lifted (translate) under the pointer (${JSON.stringify(t)})`,
     );
     await p.close();
