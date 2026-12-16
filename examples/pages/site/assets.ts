@@ -125,10 +125,10 @@ export const siteCss = `/* Harness-only layout for the demo site — not part of
  * with no template ends in `rapid:error`. A newer request on the same
  * target supersedes the one in flight, without an event, as in the runtime.
  *
- * \`[data-demo-create="<field>"]\` on a Combobox with a create form and no
- * \`createAction\` answers \`combobox:creating\` the way a page's own callback
- * would: after 300 ms, \`done()\` with the value \`<field value>:<text>\` and
- * the lead cloned from \`<template data-demo-lead="<field value>">\`.
+ * `[data-demo-create="<field>"]` on a Combobox with a create form and no
+ * `createAction` answers `combobox:creating` the way a page's own callback
+ * would: after 300 ms, `done()` with the value `<field value>:<text>` and
+ * the lead cloned from `<template data-demo-lead="<field value>">`.
  *
  * A template with `data-demo-progress` (optionally a byte total, default
  * 100) also reports an upload while it waits: `rapid:progress { url,
