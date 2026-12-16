@@ -1,5 +1,14 @@
 # Changelog
 
+## [0.37.0](https://github.com/TundraSoft/ui/compare/v0.36.2...v0.37.0) (2026-12-16)
+
+
+### Features
+
+* action strip, tips, tag create form, compact tables and a motion review ([#161](https://github.com/TundraSoft/ui/issues/161)) ([2c58a46](https://github.com/TundraSoft/ui/commit/2c58a462d77751341b7f8e7790a76faabd291f69))
+* **motion:** micro-interactions, liquid fills and seven new components ([#160](https://github.com/TundraSoft/ui/issues/160)) ([ee7afbb](https://github.com/TundraSoft/ui/commit/ee7afbbea47515fcefeb33746083c9b3958d4303))
+* pricing, card, data-grid and editor ideas, five effects finished, rAPId ^0.20.0 ([#164](https://github.com/TundraSoft/ui/issues/164)) ([79e46ff](https://github.com/TundraSoft/ui/commit/79e46ff4c29ebffc3d07145282a9f3c72e6eafcc))
+
 ## [0.36.2](https://github.com/TundraSoft/ui/compare/v0.36.1...v0.36.2) (2026-12-13)
 
 
