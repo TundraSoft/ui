@@ -5,7 +5,7 @@ HTML + CSS + JS component and layout library, and the first-class UI layer for
 rAPId app gets typed, escaped-by-default templates for every component and layout, plus a document shell and error pages
 that plug straight into `Application.initialize`.
 
-- **Components** (104): buttons (hold to confirm, upload progress), toggles, a like button, inputs (with masks), forms,
+- **Components** (106): buttons (hold to confirm, upload progress), toggles, a like button, inputs (with masks), forms,
   a markdown/WYSIWYG editor, data table (cards on a phone), file explorer, combobox, transfer list, colour picker,
   rating, command palette, date picker, calendar, OTP, modal, sheet, toasts (stacked, swipe to dismiss), banner, tour,
   tabs, menus, menubar, context menu, tree, list group, scroll spy, split pane, scroll area, code block and diff viewer,

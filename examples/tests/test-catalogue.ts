@@ -15449,8 +15449,10 @@ async function brevilyAsks(group: string): Promise<void> {
       await new Promise((done) => setTimeout(done, 300));
       return { opening, closing, hidden: (panel as HTMLElement).hidden };
     });
-    const [inAnim] = fade.opening;
-    const [outAnim] = fade.closing;
+    // The panel's keyframes only: reduced motion cuts transitions to 0.01ms
+    // rather than removing them, and under load one can still be listed.
+    const [inAnim] = fade.opening.filter((a) => a.name);
+    const [outAnim] = fade.closing.filter((a) => a.name);
     check(
       inAnim?.ms === 150 && !inAnim.moves && outAnim?.ms === 150 && !outAnim.moves && fade.hidden,
       `motion: under reduced motion a dropdown fades in and out in 150ms and does not move (${JSON.stringify(fade)})`,
