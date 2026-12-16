@@ -1,0 +1,110 @@
+/** Catalogue cases for components/card-grid — see examples/shared/catalogue.ts. */
+import { html } from "@tundralibs/rapid/ui";
+import { CardGrid, type CardGridItem } from "../../../components/card-grid/card-grid.ts";
+import { Icon } from "../../../shared/icons.ts";
+import { caseOf, type CatalogueEntryInput, type CatalogueState } from "../catalogue.ts";
+import type { DemoRoutes } from "../data.ts";
+import { groupActions } from "./card.ts";
+
+const links: CardGridItem[] = [
+  ["launch", "Launch post", "brv.ly/launch"],
+  ["price", "Pricing page", "brv.ly/price"],
+  ["web26", "Webinar", "brv.ly/web26"],
+  ["docs", "Docs home", "brv.ly/docs"],
+  ["jobs", "Careers", "brv.ly/jobs"],
+  ["up", "Status", "brv.ly/up"],
+].map(([key, title, subtitle]) => ({ key, label: title, title, subtitle }));
+
+/** The bulk operations: submit buttons naming `op`, Delete asking first. */
+const bulkActions = html`
+  <button type="submit" class="btn btn--outline btn--sm" name="op" value="tag">${Icon("tag", {
+    size: 14,
+  })} Tag</button><button
+    type="submit" class="btn btn--outline btn--sm" name="op" value="move">${Icon("folder", {
+      size: 14,
+    })} Move</button><button type="submit"
+    class="btn btn--danger btn--sm" name="op" value="delete" data-confirm="The selected links stop redirecting at once."
+    data-confirm-title="Delete the selected links?">${Icon("trash", { size: 14 })} Delete</button>
+`;
+
+const widgets: [string, string, string][] = [
+  ["clicks", "Clicks", "4,812 this week"],
+  ["countries", "Countries", "38 countries"],
+  ["devices", "Devices", "62% mobile"],
+  ["referrers", "Referrers", "Top: newsletter"],
+  ["campaigns", "Campaigns", "7 running"],
+  ["top", "Top links", "brv.ly/spring leads"],
+];
+
+export function entry(_routes: DemoRoutes, _state: CatalogueState): CatalogueEntryInput {
+  return {
+    name: "card-grid",
+    cases: [
+      caseOf(
+        "selectable + bulkActions — tick a card (or click it) and the bar turns to ink with the count; Select all N; the bulk form posts `selected` + `op`, the cards in no form (#cat-cg-bulk)",
+        CardGrid({
+          id: "cat-cg-bulk",
+          ariaLabel: "Links",
+          selectable: true,
+          bulkAction: "?bulk",
+          bulkActions,
+          items: links,
+        }),
+      ),
+      caseOf(
+        "sortable — drag a card by its grip, or focus the grip: Space lifts, the arrow keys move across and between rows, Space drops; the order posts as hidden `order` fields (#cat-cg-sort)",
+        html`<form id="cat-cg-sort-form" method="post" action="?order">${
+          CardGrid({
+            id: "cat-cg-sort",
+            ariaLabel: "Dashboard widgets",
+            sortable: { form: "cat-cg-sort-form" },
+            items: widgets.map(([key, title, note]) => ({
+              key,
+              label: title,
+              title,
+              body: html`<p class="text-muted text-sm">${note}</p>`,
+            })),
+          })
+        }</form>`,
+      ),
+      caseOf(
+        "everything at once — menus (right-click a card), status edges, a server-rendered selection, a card no bulk operation acts on (selectable: false), and a new order (#cat-cg-all)",
+        CardGrid({
+          id: "cat-cg-all",
+          ariaLabel: "Link groups",
+          selectable: true,
+          selected: ["spring"],
+          bulkAction: "?bulk",
+          bulkActions,
+          sortable: true,
+          labels: { countOne: "1 group selected", countOther: "{n} groups selected" },
+          items: [
+            {
+              key: "spring",
+              label: "spring-26",
+              title: "spring-26",
+              subtitle: "12 links",
+              status: { tone: "success", label: "Live" },
+              menu: { items: groupActions("spring-26") },
+            },
+            {
+              key: "docs",
+              label: "docs",
+              title: "docs",
+              subtitle: "48 links",
+              status: { tone: "warning", label: "2 broken" },
+              menu: { items: groupActions("docs") },
+            },
+            {
+              key: "system",
+              label: "system",
+              title: "system",
+              subtitle: "Built in: cannot be deleted",
+              selectable: false,
+            },
+          ],
+        }),
+      ),
+    ],
+  };
+}

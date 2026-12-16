@@ -124,6 +124,12 @@ export const siteCss = `/* Harness-only layout for the demo site — not part of
  * the first new element, or the parent when the fragment is empty). A URL
  * with no template ends in `rapid:error`. A newer request on the same
  * target supersedes the one in flight, without an event, as in the runtime.
+ * The submit of a \`form[data-action]\` inside that element is answered
+ * the same way (method POST), and every \`[data-demo-field="<name>"]\` in
+ * the reply takes the posted value of that field as its text. With
+ * \`data-demo-transition\` on the \`[data-demo-runtime]\` element the DOM
+ * change runs inside \`document.startViewTransition\`, as the runtime's
+ * swaps do (morphs between \`[data-morph]\` pairs).
  *
  * \`[data-demo-create="<field>"]\` on a Combobox with a create form and no
  * \`createAction\` answers \`combobox:creating\` the way a page's own callback
@@ -166,6 +172,10 @@ export const demoHarnessJs = `/* Demo harness: rAPId stand-ins (examples/pages/s
     const target = typeof into === "string" ? document.querySelector(into) : into;
     if (!url || !target) return Promise.resolve(false);
     const mode = (opts && opts.swap) || "replace";
+    const method = (opts && opts.method) || "GET";
+    const posted = opts && opts.data;
+    const transition = Boolean(target.closest("[data-demo-transition]")) &&
+      typeof document.startViewTransition === "function";
     let template = null;
     document.querySelectorAll("template[data-demo-fragment]").forEach((t) => {
       if (t.getAttribute("data-demo-fragment") === url) template = t;
@@ -173,7 +183,7 @@ export const demoHarnessJs = `/* Demo harness: rAPId stand-ins (examples/pages/s
     const flight = {};
     flights.set(target, flight);
     target.setAttribute("aria-busy", "true");
-    emit(target, "rapid:request", { url, method: "GET" });
+    emit(target, "rapid:request", { url, method });
     const wait = Number(template && template.getAttribute("data-demo-delay")) || 500;
     return new Promise((resolve) => {
       setTimeout(() => {
@@ -185,17 +195,32 @@ export const demoHarnessJs = `/* Demo harness: rAPId stand-ins (examples/pages/s
           return resolve(false);
         }
         const fragment = template.content.cloneNode(true);
+        if (posted) {
+          fragment.querySelectorAll("[data-demo-field]").forEach((el) => {
+            const value = posted.get(el.getAttribute("data-demo-field"));
+            if (typeof value === "string") el.textContent = value;
+          });
+        }
         const roots = [...fragment.children];
         let node = target;
-        if (mode === "outer") {
-          const parent = target.parentNode;
-          target.replaceWith(fragment);
-          node = roots[0] || parent;
-        } else if (mode === "append") target.append(fragment);
-        else if (mode === "prepend") target.prepend(fragment);
-        else target.replaceChildren(fragment);
-        emit(node, "rapid:swapped", { status: 200, url, method: "GET", swap: mode });
-        resolve(true);
+        const update = () => {
+          if (mode === "outer") {
+            const parent = target.parentNode;
+            target.replaceWith(fragment);
+            node = roots[0] || parent;
+          } else if (mode === "append") target.append(fragment);
+          else if (mode === "prepend") target.prepend(fragment);
+          else target.replaceChildren(fragment);
+        };
+        const done = () => {
+          emit(node, "rapid:swapped", { status: 200, url, method, swap: mode });
+          resolve(true);
+        };
+        if (transition) document.startViewTransition(update).updateCallbackDone.then(done, done);
+        else {
+          update();
+          done();
+        }
       }, wait);
     });
   };
@@ -208,6 +233,18 @@ export const demoHarnessJs = `/* Demo harness: rAPId stand-ins (examples/pages/s
     let target = el;
     if (el.dataset.target) target = document.querySelector(el.dataset.target);
     swap(el.dataset.action, target, { swap: el.dataset.swap });
+  });
+  document.addEventListener("submit", (event) => {
+    const form = event.target;
+    if (event.defaultPrevented || !(form instanceof HTMLFormElement)) return;
+    if (!form.dataset.action || !form.closest("[data-demo-runtime]")) return;
+    event.preventDefault();
+    const target = form.dataset.target ? document.querySelector(form.dataset.target) : form;
+    swap(form.dataset.action, target, {
+      swap: form.dataset.swap,
+      method: "POST",
+      data: new FormData(form, event.submitter),
+    });
   });
 })();
 `;

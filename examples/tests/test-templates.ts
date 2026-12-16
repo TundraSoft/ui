@@ -843,6 +843,120 @@ function doubledAttributes(markup: string, name: string): string[] {
   same(picksFrom({}, "city"), { picked: [], created: [] }, "picksFrom, nothing posted");
 }
 
+/* ------------------------- Card: menu, select, status, edit; CardGrid */
+{
+  const { Card, CardEdit, CardHeader } = await import("../../components/card/card.ts");
+  const { CardGrid } = await import("../../components/card-grid/card-grid.ts");
+  const fnv = (text: string) => {
+    let h = 0x811c9dc5;
+    for (let i = 0; i < text.length; i++) h = Math.imul(h ^ text.charCodeAt(i), 0x01000193) >>> 0;
+    return h.toString(16);
+  };
+  // Cards that use none of the new props render what they always did, to
+  // the byte (downstream apps style and read this markup). FNV-1a of the
+  // render; change the constant only with a deliberate change to it.
+  const legacy = out(html`${[
+    Card({ title: "T", subtitle: "S", body: "B", footer: "F", footerSplit: true, avatar: "A", actions: "X" }),
+    Card({ href: "/x", body: "B", variant: "elevated", interactive: true, selected: true }),
+    Card({ href: "/x", title: "T", media: { src: "/i.png", alt: "", ratio: "square", overlay: "O" } }),
+    Card({ as: "a", href: "/x", title: "T", orientation: "horizontal", attrs: { class: "mine", "data-x": "1" } }),
+    Card({ as: "button", interactive: true, body: "B", id: "c1", flush: true }),
+    Card({ interactive: true, body: "B", variant: "danger", labels: { view: "Voir" } }),
+    CardHeader({ title: "Only" }),
+  ]}`);
+  check(fnv(legacy) === "99afcfbb", `Card: the markup of a card without the new props changed (hash ${fnv(legacy)})`);
+  for (const added of ["data-card-", "card--status", "card__select", "data-morph", "card__edit"]) {
+    check(!legacy.includes(added), `Card: "${added}" appears in a card that asked for none of it`);
+  }
+
+  // The new props: the menu is RowActions in the header's end slot, the card says it opens on a right-click.
+  const full = out(Card({
+    id: "c",
+    title: "Spring & co",
+    menu: { items: [{ label: "Open", href: "#" }, { label: "Delete", post: "/d", danger: true, confirm: "Sure?" }] },
+    select: { value: "c", form: "g-bulk", checked: true },
+    status: { tone: "danger", label: "Failing" },
+    edit: { href: "/c/edit" },
+  }));
+  check(
+    full.includes('data-card-menu=""') && full.includes('id="c-menu"') &&
+      full.includes('aria-label="Actions for Spring &amp; co"') &&
+      /<form[^>]*method="post"[^>]*action="\/d"/.test(full),
+    "Card menu: the RowActions Dropdown with the card's name, its destructive item a POST form",
+  );
+  check(
+    /<input type="checkbox"[^>]*form="g-bulk"[^>]*checked[^>]*aria-label="Select Spring &amp; co"/.test(full) &&
+      full.includes("card--selected") && full.includes("card--select-whole"),
+    "Card select: a named checkbox joining the given form; the card ticked and its own label",
+  );
+  check(
+    full.includes("card--status-danger") && />Failing<\/span>/.test(full) &&
+      out(Card({ title: "T", status: { tone: "neutral", label: "Paused", badge: false } })).includes(
+        '<span class="sr-only card__status-text">Paused</span>',
+      ),
+    "Card status: the tone class and the state in words (a badge, or screen-reader text)",
+  );
+  check(
+    full.includes('data-morph="c"') &&
+      /href="\/c\/edit" data-action="\/c\/edit" data-target="#c" data-swap="outer"/.test(full),
+    "Card edit: the Edit link swaps the card (outer) and the card is named for the morph",
+  );
+  let threw = false;
+  try {
+    Card({ title: "T", menu: { items: [] } });
+  } catch {
+    threw = true;
+  }
+  check(threw, "Card menu: a card without an id (or menu.id) is refused — the menu's ids derive from it");
+
+  const form = out(CardEdit({
+    id: "c",
+    action: "/c",
+    cancelHref: "/c/card",
+    fields: html`<input name="name">`,
+    csrfToken: "tok",
+  }));
+  check(
+    /^<form class="card card--editing"\s+method="post" action="\/c" data-action="\/c" data-target="#c" data-swap="outer" data-morph="c" data-card-editing="" id="c">/
+      .test(form.trim()) &&
+      form.includes('name="_csrf" value="tok"') && count(form, "<form") === 1 &&
+      form.includes("data-card-edit-cancel>Cancel</a>"),
+    `CardEdit: one form, the card's id, posting and swapping into it, with the CSRF field and Cancel (${
+      form.trim().slice(0, 200)
+    })`,
+  );
+
+  const grid = out(CardGrid({
+    id: "g",
+    selectable: true,
+    selected: ["b"],
+    bulkAction: "/bulk",
+    bulkActions: html`<button type="submit" name="op" value="x">X</button>`,
+    sortable: true,
+    items: [
+      { key: "a", label: "A", title: "A", menu: { items: [{ label: "Del", post: "/d" }] } },
+      { key: "b", label: "B", title: "B" },
+      { key: "c", label: "C", title: "C", selectable: false },
+    ],
+  }));
+  // The bulk form holds the bar only: a card's own posting menu item keeps a form of its own.
+  const bulkForm = grid.match(/<form class="card-grid__form"[\s\S]*?<\/form>/)?.[0] ?? "";
+  check(
+    bulkForm.includes('id="g-bulk"') && !bulkForm.includes("card__") && count(grid, 'form="g-bulk"') === 2 &&
+      !grid.includes('value="c" form="g-bulk"'),
+    "CardGrid: the bulk form holds the bar; the selectable cards' boxes join it by `form`",
+  );
+  check(
+    grid.includes("card-grid__bar is-active") && grid.includes(">1 selected<") && grid.includes(">Select all 2<") &&
+      count(grid, "data-sortable-item=") === 3 && grid.includes('id="g-handle-a"') && grid.includes('id="g-a"'),
+    "CardGrid: a rendered selection shows the bar active with its count; every card is a sortable item with a handle",
+  );
+  check(
+    !out(CardGrid({ id: "h", items: [{ key: "a", label: "A", title: "A" }] })).includes("card-grid__bar"),
+    "CardGrid: no bar and no form without selection",
+  );
+}
+
 /* --------------- DataTable: detail rows, the Columns menu, column filters */
 {
   type Row = { id: string; name: string; status: string; total: string };
@@ -1383,7 +1497,8 @@ if (await pathExists("dist/ui.js") && await pathExists("dist/ui.css")) {
   );
   const { INFO_TIP_LABELS, InfoTip } = await import("../../components/tooltip/tooltip.ts");
   const { CALENDAR_LABELS, Calendar } = await import("../../components/calendar/calendar.ts");
-  const { CARD_LABELS, Card } = await import("../../components/card/card.ts");
+  const { CARD_EDIT_LABELS, CARD_LABELS, Card, CardEdit } = await import("../../components/card/card.ts");
+  const { CARD_GRID_LABELS, CardGrid } = await import("../../components/card-grid/card-grid.ts");
   const { CARD_FIELDS_LABELS, CardFields } = await import("../../components/card-fields/card-fields.ts");
   const { CAROUSEL_LABELS, Carousel } = await import("../../components/carousel/carousel.ts");
   const { CHART_TEXT, Chart } = await import("../../components/chart/chart.ts");
@@ -1554,7 +1669,49 @@ if (await pathExists("dist/ui.js") && await pathExists("dist/ui.css")) {
       }));
     await translated("Calendar", CALENDAR_LABELS, out(html`${year}`));
   }
-  await translated("Card", CARD_LABELS, out(Card({ href: "#", body: "1", labels: marked(CARD_LABELS) })));
+  {
+    const l = marked(CARD_LABELS);
+    const all = html`${Card({ href: "#", body: "1", labels: l })}${
+      Card({
+        id: "c",
+        title: "1",
+        body: "1",
+        labels: l,
+        menu: { items: [{ label: "1", href: "#" }] },
+        select: { value: "1" },
+        edit: { href: "#" },
+        status: { tone: "success", label: "1" },
+      })
+    }`;
+    await translated("Card", CARD_LABELS, out(all));
+    await translated(
+      "CardEdit",
+      CARD_EDIT_LABELS,
+      out(
+        CardEdit({
+          id: "e",
+          title: "1",
+          action: "#",
+          cancelHref: "#",
+          fields: html``,
+          labels: marked(CARD_EDIT_LABELS),
+        }),
+      ),
+    );
+    await translated(
+      "CardGrid",
+      CARD_GRID_LABELS,
+      out(CardGrid({
+        id: "g",
+        selectable: true,
+        bulkAction: "#",
+        bulkActions: html``,
+        items: [{ key: "1", label: "1", title: "1", labels: { select: "«#9.9»{title}" } }],
+        labels: marked(CARD_GRID_LABELS),
+      })),
+      { script: "components/card-grid/card-grid.js" },
+    );
+  }
   await translated(
     "CardFields",
     CARD_FIELDS_LABELS,

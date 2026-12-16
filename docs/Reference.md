@@ -15,8 +15,9 @@ Every exported function, type and constant, one page per module. Guides: [Gettin
 - [breadcrumb](reference/components-breadcrumb.md) — `Breadcrumb`
 - [button](reference/components-button.md) — `Button`, `ButtonGroup`, `CopyButton`
 - [calendar](reference/components-calendar.md) — `Calendar`
-- [card](reference/components-card.md) — `CardMedia`, `CardHeader`, `CardBody`, `CardFooter`, `Card`
+- [card](reference/components-card.md) — `CardMedia`, `CardHeader`, `CardBody`, `CardFooter`, `Card`, `CardEdit`
 - [card-fields](reference/components-card-fields.md) — `CardFields`
+- [card-grid](reference/components-card-grid.md) — `CardGrid`
 - [carousel](reference/components-carousel.md) — `Carousel`
 - [chart](reference/components-chart.md) — `ChartScript`, `chartOptions`, `Chart`
 - [chat](reference/components-chat.md) — `ChatMessage`, `ChatDay`, `ChatNote`, `ChatList`, `ChatTyping`, `ChatComposer`, `Chat`
