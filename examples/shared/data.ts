@@ -56,6 +56,8 @@ export type DemoRoutes = {
   sanitize: string;
   /** The dropzone's upload form posts here (multipart); the server answers with the re-rendered `Dropzone`. */
   upload: string;
+  /** The editor's `autosave` route — receives the draft as a form field, answers 2xx when stored. */
+  autosave: string;
   /** Removes one stored file of the `#cat-dz-3` dropzone (POST); the server answers with that `Dropzone` re-rendered. */
   removeUpload: (name: string) => string;
   /** `Input.validateAction` for the handle field — answers a message (taken) or nothing; empty on a static page. */
@@ -98,6 +100,7 @@ export const staticRoutes: DemoRoutes = {
   preview: "/preview",
   sanitize: "",
   upload: "?upload",
+  autosave: "?autosave",
   removeUpload: (name) => `?remove=${name}`,
   checkHandle: "",
   invite: "?invite",
@@ -109,6 +112,15 @@ export const staticRoutes: DemoRoutes = {
   feedItem: "?feed-item={n}",
   slow: "?slow",
 };
+
+/**
+ * What an editor's image upload "stores" in the demos: one placeholder
+ * picture (the demos keep no files). The example app serves it at
+ * `/uploads/placeholder.svg`; the static site has a copy at
+ * `demo/uploads/placeholder.svg`.
+ */
+export const uploadedImageSvg =
+  `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 320 180"><rect width="320" height="180" rx="12" fill="#e7e2d8"/><circle cx="96" cy="72" r="22" fill="#b8ae9e"/><path d="M40 150l70-60 50 40 40-30 80 50z" fill="#9d9282"/></svg>`;
 
 /** Case-insensitive contains — what a server would do with `?q=`. */
 export const matches = (text: string, query: string): boolean =>

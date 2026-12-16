@@ -621,6 +621,54 @@ app.post("/templates/sanitize", { template: Clean }, async (ctx) => {
 });
 ```
 
+**Split preview.** `preview: "split"` (markdown) adds a third view button, **Split**, between Write and Preview. Write
+stays the default; Split puts the source and the server's preview side by side under **one scrollbar**: both panes sit
+in one scroll box, each clipped to it, and the box's single scroll position moves both — the preview keyed to the source
+by heading (the n-th heading of the text lines up with the n-th heading of the preview, the stretches between them
+moving proportionally), so a long section on one side never leaves the other behind. Typing in Split posts the text to
+`previewAction` again 400 ms after the last keystroke (the editor's own request, not a swap, so no View Transition
+freezes the page while you type); a newer reply always wins. `preview: false` drops the Write / Preview switch for a
+reply box, and `"tab"` is the default. Below 576px the Split button is hidden — two columns need the room.
+
+**Bubble toolbar.** `bubble: true` floats a small toolbar over selected text — bold, italic, strikethrough and link,
+plus underline in html mode and inline code in markdown — placed beside the selection (`uiFloat.place`, above it when
+there is room) and closed by a click elsewhere or Escape (`uiLayer`). It is a shortcut, not a second toolbar: the main
+toolbar stays the keyboard path to every command, and **Alt+F10** moves focus into the bubble while it shows (arrow keys
+walk it, Escape returns to the text).
+
+**Uploads in place.** With `uploadAction`, a dropped or pasted image is sent over `XMLHttpRequest` so its progress can
+be shown: a placeholder with a thumbnail, the file name and the kit's `<progress>` bar sits where the caret was (html),
+or in a tray under the text while the text holds an `![Uploading…]()` marker (markdown). It becomes the image when the
+route answers with a URL, or stays in an error state with the reason and a Remove button. Placeholders never reach the
+submitted value.
+
+**Autosave.** `autosave: { action, delay? }` posts the draft after `delay` ms without a keystroke (default 1500) —
+urlencoded, the field named like the editor, CSRF and swap headers from `<body data-*>`. The status bar says Unsaved
+changes, Saving…, Saved or Not saved with a **Retry** button (a status bar is drawn for it even with
+`statusBar: false`); only the outcome is announced, politely. A save never runs while an image is still uploading, a
+second one waits for the first, and `editor:saved` / `editor:save-error` fire on the root. The route answers any 2xx;
+the editor does not read the body.
+
+```ts
+Editor({ id: "doc", name: "doc", mode: "html", value, autosave: { action: "/docs/42/draft" }, cursors: "doc-42" });
+
+app.post("/docs/42/draft", { template: Empty }, async (ctx) => {
+  const { doc } = (await ctx.payload) as { doc: string };
+  await drafts.save(42, sanitize(doc)); // still the server's job
+  return { content: {} };
+});
+```
+
+**Live cursors.** `cursors: "<channel>"` shows other people's carets and selections as coloured markers with their
+names. The editor subscribes through rAPId's live bridge (`ui.live: true`; it never opens a socket) and reads each
+`rapid:push` on that channel: `data` is `{ id, name, offset, end?, tone? }` (or a list, or `{ cursors: [...] }`), the
+offsets counting characters of the text — the textarea's value in markdown, the visible text in html mode — and
+`{ id, gone: true }` removes one; `tone` 1–6 picks one of the `--editor-cursor-*` colours, otherwise the id does. The
+editor reports its own caret as `editor:caret` (`{ start, end }`, the same offsets) for the app to publish. This is
+**presence UI only**: nothing here merges edits, so two people typing in the same place still overwrite each other's
+saves — real co-editing needs an operational-transform or CRDT layer on the server. Pair it with `Presence` for the list
+of who is here.
+
 ### [FormField](./reference/components-form-field.md), [Form](./reference/components-form.md)
 
 ```ts

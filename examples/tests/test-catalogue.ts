@@ -14159,6 +14159,366 @@ async function realtimeKit(group: string): Promise<void> {
 }
 
 /**
+ * The editor ideas (the "Markdown and WYSIWYG editors" mock, part A): the
+ * Split preview under one scrollbar, the bubble toolbar, an upload in
+ * place with a bar, autosave and pushed cursors — on the static page,
+ * through the harness's stand-ins.
+ */
+async function editorMocksA(group: string): Promise<void> {
+  if (group !== "forms") return;
+  const p = await browser.newPage();
+  await p.emulateMediaFeatures([{ name: "prefers-color-scheme", value: "light" }]);
+  await p.setViewport({ width: 1280, height: 900 });
+  p.on("pageerror", (e) => fail(`${fileOf("editor")} (editor ideas): pageerror: ${e}`));
+  p.on("console", (m) => {
+    if (m.type() === "error") fail(`${fileOf("editor")} (editor ideas): console error: ${m.text()}`);
+  });
+  await p.goto(`file://${root}/${fileOf("editor")}`, { waitUntil: "networkidle0", timeout: 30000 });
+  const into = (selector: string) =>
+    p.$eval(selector, (el) => el.scrollIntoView({ block: "center", behavior: "instant" }));
+
+  // 1. Split: off by default, one scrollbar when on, both panes move with it, typing re-renders.
+  await into("#cat-ed-split-editor");
+  const before = await p.$eval("#cat-ed-split-editor", (el) => ({
+    view: el.getAttribute("data-editor-view"),
+    panel: el.querySelector("[data-editor-preview-panel]")!.hasAttribute("hidden"),
+  }));
+  check(before.view === null && before.panel, `editor: Split is on before its button (${JSON.stringify(before)})`);
+  await p.click('#cat-ed-split-editor [data-editor-view="split"]');
+  await p.waitForFunction(
+    () => document.querySelectorAll("#cat-ed-split-editor [data-editor-preview-panel] h2").length >= 4,
+    { timeout: 4000 },
+  ).catch(() => fail("editor: the Split view's preview never arrived from the preview route"));
+  await pause(120);
+  const scrollers = await p.$eval("#cat-ed-split-editor", (el) => {
+    const box = el.querySelector<HTMLElement>("[data-editor-split]")!;
+    const ta = el.querySelector<HTMLTextAreaElement>("textarea.editor__source")!;
+    const panel = el.querySelector<HTMLElement>("[data-editor-preview-panel]")!;
+    const own = (e: HTMLElement) => ({
+      overflow: getComputedStyle(e).overflowY,
+      scrollHeight: e.scrollHeight,
+      clientHeight: e.clientHeight,
+    });
+    return {
+      box: own(box),
+      ta: own(ta),
+      panel: own(panel),
+      pressed: el.querySelector('[data-editor-view="split"]')!.getAttribute("aria-pressed"),
+    };
+  });
+  const userScrolls = (s: { overflow: string; scrollHeight: number; clientHeight: number }) =>
+    (s.overflow === "auto" || s.overflow === "scroll") && s.scrollHeight > s.clientHeight;
+  check(
+    userScrolls(scrollers.box) && !userScrolls(scrollers.ta) && !userScrolls(scrollers.panel) &&
+      scrollers.ta.overflow === "hidden" && scrollers.panel.overflow === "hidden" &&
+      scrollers.ta.scrollHeight > scrollers.ta.clientHeight && scrollers.pressed === "true",
+    `editor: Split is not one scrollbar over two clipped panes (${JSON.stringify(scrollers)})`,
+  );
+  // Scrolling the one box moves both panes, together, from top to bottom.
+  const samples = await p.$eval("#cat-ed-split-editor", async (el) => {
+    const box = el.querySelector<HTMLElement>("[data-editor-split]")!;
+    const ta = el.querySelector<HTMLTextAreaElement>("textarea.editor__source")!;
+    const panel = el.querySelector<HTMLElement>("[data-editor-preview-panel]")!;
+    const out: number[][] = [];
+    const max = box.scrollHeight - box.clientHeight;
+    for (const f of [0, 0.25, 0.5, 0.75, 1]) {
+      box.scrollTop = Math.round(max * f);
+      await new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r)));
+      out.push([box.scrollTop, ta.scrollTop, panel.scrollTop]);
+    }
+    return {
+      out,
+      taMax: ta.scrollHeight - ta.clientHeight,
+      panelMax: panel.scrollHeight - panel.clientHeight,
+    };
+  });
+  const rising = samples.out.every((s, i) =>
+    i === 0 || (s[1] >= samples.out[i - 1][1] && s[2] >= samples.out[i - 1][2])
+  );
+  const last = samples.out[samples.out.length - 1];
+  check(
+    rising && samples.out[0][1] === 0 && samples.out[0][2] === 0 && Math.abs(last[1] - samples.taMax) <= 2 &&
+      Math.abs(last[2] - samples.panelMax) <= 2 && samples.out[2][1] > 0 && samples.out[2][2] > 0,
+    `editor: the Split panes do not follow the one scrollbar (${JSON.stringify(samples)})`,
+  );
+  // Headings line up: with the box at the preview's "Analytics" heading, the source shows its line at the top.
+  const aligned = await p.$eval("#cat-ed-split-editor", async (el) => {
+    const box = el.querySelector<HTMLElement>("[data-editor-split]")!;
+    const ta = el.querySelector<HTMLTextAreaElement>("textarea.editor__source")!;
+    const panel = el.querySelector<HTMLElement>("[data-editor-preview-panel]")!;
+    const h = [...panel.querySelectorAll("h2")].find((x) => x.textContent === "Analytics")!;
+    const target = h.offsetTop - parseFloat(getComputedStyle(panel).paddingTop);
+    // Walk the box until the preview reaches the heading.
+    let lo = 0;
+    let hi = box.scrollHeight - box.clientHeight;
+    for (let i = 0; i < 30; i++) {
+      const mid = (lo + hi) / 2;
+      box.scrollTop = mid;
+      await new Promise((r) => requestAnimationFrame(r));
+      if (panel.scrollTop < target) lo = mid;
+      else hi = mid;
+    }
+    await new Promise((r) => requestAnimationFrame(r));
+    // Where the heading's line is in the source: a copy of the text up to it, laid out alike.
+    const cs = getComputedStyle(ta);
+    const probe = document.createElement("div");
+    for (
+      const k of [
+        "font-family",
+        "font-size",
+        "line-height",
+        "letter-spacing",
+        "padding-left",
+        "padding-right",
+        "tab-size",
+      ]
+    ) {
+      probe.style.setProperty(k, cs.getPropertyValue(k));
+    }
+    probe.style.cssText += `;position:absolute;visibility:hidden;white-space:pre-wrap;overflow-wrap:break-word;width:${
+      ta.clientWidth - parseFloat(cs.paddingLeft) - parseFloat(cs.paddingRight)
+    }px;padding:0`;
+    probe.textContent = ta.value.slice(0, ta.value.indexOf("## Analytics")) + "​";
+    document.body.append(probe);
+    const lineTop = probe.scrollHeight - parseFloat(cs.lineHeight);
+    probe.remove();
+    return { panel: panel.scrollTop, target, ta: ta.scrollTop, lineTop: Math.round(lineTop) };
+  });
+  check(
+    Math.abs(aligned.panel - aligned.target) <= 3 && Math.abs(aligned.ta - aligned.lineTop) <= 4,
+    `editor: Split does not line a heading up in both panes (${JSON.stringify(aligned)})`,
+  );
+  // Typing re-renders the preview a moment later.
+  await p.$eval("#cat-ed-split", (el) => {
+    const ta = el as HTMLTextAreaElement;
+    ta.focus();
+    ta.setSelectionRange(ta.value.length, ta.value.length);
+  });
+  await p.keyboard.type("\n\n## Freshly typed");
+  await p.waitForFunction(
+    () =>
+      [...document.querySelectorAll("#cat-ed-split-editor [data-editor-preview-panel] h2")].some((h) =>
+        h.textContent === "Freshly typed"
+      ),
+    { timeout: 3000 },
+  ).catch(() => fail("editor: typing in Split did not re-render the preview"));
+  await p.click('#cat-ed-split-editor [data-editor-view="write"]');
+  await pause(60);
+  const written = await p.$eval("#cat-ed-split-editor", (el) => ({
+    view: el.getAttribute("data-editor-view"),
+    panel: el.querySelector("[data-editor-preview-panel]")!.hasAttribute("hidden"),
+    overflow: getComputedStyle(el.querySelector("textarea")!).overflowY,
+  }));
+  check(
+    written.view === null && written.panel && written.overflow === "auto",
+    `editor: Write after Split did not restore the plain textarea (${JSON.stringify(written)})`,
+  );
+
+  // 2. The bubble toolbar: shows over a selection, applies bold, Alt+F10 reaches it, Escape closes it.
+  await into("#cat-ed-bubble-editor");
+  const select = () =>
+    p.$eval("#cat-ed-bubble-editor [data-editor-surface]", (el) => {
+      (el as HTMLElement).focus();
+      const text = el.querySelector("p")!.firstChild!;
+      const range = document.createRange();
+      range.setStart(text, 0);
+      range.setEnd(text, 6);
+      const sel = document.getSelection()!;
+      sel.removeAllRanges();
+      sel.addRange(range);
+    });
+  await select();
+  await p.waitForFunction(
+    () => !document.querySelector("#cat-ed-bubble-editor [data-editor-bubble]")!.hasAttribute("hidden"),
+    {
+      timeout: 2000,
+    },
+  ).catch(() => fail("editor: the bubble toolbar did not show over a selection"));
+  await pause(260);
+  const placed = await p.$eval("#cat-ed-bubble-editor", (el) => {
+    const bar = el.querySelector<HTMLElement>("[data-editor-bubble]")!.getBoundingClientRect();
+    const sel = document.getSelection()!.getRangeAt(0).getBoundingClientRect();
+    return {
+      barBottom: bar.bottom,
+      selTop: sel.top,
+      barMid: bar.left + bar.width / 2,
+      selMid: sel.left + sel.width / 2,
+    };
+  });
+  check(
+    placed.barBottom <= placed.selTop + 1 && Math.abs(placed.barMid - placed.selMid) < 60,
+    `editor: the bubble toolbar is not placed above the selection (${JSON.stringify(placed)})`,
+  );
+  await p.click('#cat-ed-bubble-editor [data-editor-bubble] [data-editor-cmd="bold"]');
+  await pause(60);
+  const bolded = await p.$eval("#cat-ed-bubble", (el) => (el as HTMLTextAreaElement).value);
+  check(/<(b|strong)>Select<\/(b|strong)>/.test(bolded), `editor: the bubble's Bold did not apply (${bolded})`);
+  await p.keyboard.down("Alt");
+  await p.keyboard.press("F10");
+  await p.keyboard.up("Alt");
+  const reached = await p.evaluate(() =>
+    !!document.activeElement?.closest("#cat-ed-bubble-editor [data-editor-bubble]")
+  );
+  await p.keyboard.press("Escape");
+  await pause(260);
+  const closed = await p.evaluate(() => ({
+    hidden: document.querySelector("#cat-ed-bubble-editor [data-editor-bubble]")!.hasAttribute("hidden"),
+    back: !!document.activeElement?.matches("#cat-ed-bubble-editor [data-editor-surface]"),
+  }));
+  check(
+    reached && closed.hidden && closed.back,
+    `editor: Alt+F10 / Escape on the bubble (${JSON.stringify({ reached, ...closed })})`,
+  );
+
+  // 3. An image dropped into the html surface: a placeholder with a bar, then the image.
+  await into("#cat-ed-drop-editor");
+  await p.$eval("#cat-ed-drop-editor [data-editor-surface]", async (el) => {
+    (el as HTMLElement).focus();
+    const text = el.querySelector("p")!.firstChild!;
+    const range = document.createRange();
+    range.setStart(text, 5);
+    range.collapse(true);
+    document.getSelection()!.removeAllRanges();
+    document.getSelection()!.addRange(range);
+    const canvas = document.createElement("canvas");
+    canvas.width = canvas.height = 40;
+    const blob: Blob = await new Promise((r) => canvas.toBlob((b) => r(b!), "image/png"));
+    const dt = new DataTransfer();
+    dt.items.add(new File([blob], "poster.png", { type: "image/png" }));
+    el.dispatchEvent(new DragEvent("drop", { dataTransfer: dt, bubbles: true, cancelable: true }));
+  });
+  await pause(120);
+  const pending = await p.$eval("#cat-ed-drop-editor", (el) => {
+    const holder = el.querySelector("[data-editor-surface] .editor__upload");
+    return {
+      holder: !!holder,
+      bar: !!holder?.querySelector("progress"),
+      thumb: holder?.querySelector("img")?.getAttribute("src")?.startsWith("blob:") ?? false,
+      submitted: (el.querySelector("textarea") as HTMLTextAreaElement).value.includes("editor__upload"),
+    };
+  });
+  check(
+    pending.holder && pending.bar && pending.thumb && !pending.submitted,
+    `editor: a dropped image has no placeholder with a bar in place (${JSON.stringify(pending)})`,
+  );
+  await pause(900);
+  const midway = await p.$eval(
+    "#cat-ed-drop-editor .editor__upload progress",
+    (el) => ({ value: (el as HTMLProgressElement).value, line: el.parentElement!.textContent }),
+  ).catch(() => null);
+  check(
+    !!midway && midway.value > 0 && midway.value < 100 && /%/.test(midway.line ?? ""),
+    `editor: the upload bar did not fill from the upload's progress (${JSON.stringify(midway)})`,
+  );
+  await p.waitForFunction(
+    () => !!document.querySelector('#cat-ed-drop-editor [data-editor-surface] img[src="../uploads/placeholder.svg"]'),
+    { timeout: 4000 },
+  ).catch(() => fail("editor: the placeholder never became the uploaded image"));
+  const landed = await p.$eval("#cat-ed-drop-editor", (el) => ({
+    holders: el.querySelectorAll("[data-editor-surface] .editor__upload").length,
+    value: (el.querySelector("textarea") as HTMLTextAreaElement).value,
+  }));
+  check(
+    landed.holders === 0 &&
+      /<p>Drop <img src="\.\.\/uploads\/placeholder\.svg" alt="poster\.png">an image/.test(landed.value),
+    `editor: the image did not land where the caret was (${JSON.stringify(landed)})`,
+  );
+
+  // 4. Autosave: Unsaved → Saving… → Saved, announced; a refused save says so and offers Retry.
+  await into("#cat-ed-live-editor");
+  const saveState = (id: string) =>
+    p.$eval(`#${id}-editor [data-editor-save]`, (el) => ({
+      state: el.getAttribute("data-state"),
+      text: el.querySelector("[data-editor-save-text]")!.textContent,
+      live: el.querySelector("[data-editor-save-live]")!.textContent,
+      retry: !el.querySelector<HTMLElement>("[data-editor-save-retry]")!.hidden,
+    }));
+  await p.click("#cat-ed-live-editor [data-editor-surface]");
+  await p.keyboard.press("End");
+  await p.keyboard.type(" Draft");
+  await pause(60);
+  const typed = await saveState("cat-ed-live");
+  await p.waitForFunction(
+    () => document.querySelector("#cat-ed-live-editor [data-editor-save]")!.getAttribute("data-state") === "saving",
+    { timeout: 3000 },
+  ).catch(() => {});
+  const saving = await saveState("cat-ed-live");
+  await p.waitForFunction(
+    () => document.querySelector("#cat-ed-live-editor [data-editor-save]")!.getAttribute("data-state") === "saved",
+    { timeout: 3000 },
+  ).catch(() => {});
+  const saved = await saveState("cat-ed-live");
+  check(
+    typed.state === "pending" && typed.live === "" && saving.state === "saving" && saving.text === "Saving…" &&
+      saved.state === "saved" && saved.text === "Saved" && saved.live === "Saved" && !saved.retry,
+    `editor: autosave did not go Unsaved → Saving… → Saved (${JSON.stringify({ typed, saving, saved })})`,
+  );
+  await into("#cat-ed-offline-editor");
+  await p.click("#cat-ed-offline");
+  await p.keyboard.type("!");
+  await p.waitForFunction(
+    () => document.querySelector("#cat-ed-offline-editor [data-editor-save]")!.getAttribute("data-state") === "error",
+    { timeout: 4000 },
+  ).catch(() => {});
+  const refused = await saveState("cat-ed-offline");
+  await p.click("#cat-ed-offline-editor [data-editor-save-retry]");
+  await pause(60);
+  const retried = await saveState("cat-ed-offline");
+  check(
+    refused.state === "error" && refused.text === "Not saved" && refused.live === "Not saved" && refused.retry &&
+      retried.state === "saving",
+    `editor: a refused autosave does not say so or retry (${JSON.stringify({ refused, retried })})`,
+  );
+
+  // 5. Pushed cursors: at their text offset, named, a selection tinted, gone on request.
+  await into("#cat-ed-live-editor");
+  await p.click("#cat-ed-live-maya");
+  await p.click("#cat-ed-live-jon");
+  await pause(300);
+  const peers = await p.$eval("#cat-ed-live-editor", (el) => {
+    const surface = el.querySelector("[data-editor-surface]")!;
+    const at = (offset: number) => {
+      const walker = document.createTreeWalker(surface, NodeFilter.SHOW_TEXT);
+      let left = offset;
+      while (walker.nextNode()) {
+        const n = walker.currentNode as Text;
+        if (left <= n.length) {
+          const r = document.createRange();
+          r.setStart(n, left);
+          r.collapse(true);
+          return r.getClientRects()[0];
+        }
+        left -= n.length;
+      }
+      return null;
+    };
+    const maya = el.querySelector<HTMLElement>('[data-editor-peer="maya"]');
+    const jon = el.querySelector<HTMLElement>('[data-editor-peer="jon"]');
+    const caret = maya?.querySelector(".editor__cursor-caret")?.getBoundingClientRect();
+    const want = at(10);
+    const sel = jon?.querySelector<HTMLElement>(".editor__cursor-sel");
+    return {
+      name: maya?.querySelector(".editor__cursor-name")?.textContent,
+      dx: caret && want ? Math.round(caret.left - want.left) : null,
+      dy: caret && want ? Math.round(caret.top - want.top) : null,
+      jonTone: jon?.classList.contains("editor__cursor--2"),
+      selWidth: sel && !sel.hidden ? sel.getBoundingClientRect().width : 0,
+      hidden: getComputedStyle(el.querySelector("[data-editor-cursors-layer]")!).display === "none",
+    };
+  });
+  check(
+    peers.name === "Maya" && peers.dx !== null && Math.abs(peers.dx) <= 2 && Math.abs(peers.dy!) <= 2 &&
+      peers.jonTone === true && peers.selWidth > 4 && !peers.hidden,
+    `editor: a pushed cursor is not at its offset with its name (${JSON.stringify(peers)})`,
+  );
+  await p.click("#cat-ed-live-leave");
+  await pause(60);
+  const gone = await p.$$eval('#cat-ed-live-editor [data-editor-peer="maya"]', (els) => els.length);
+  check(gone === 0, "editor: a cursor pushed as gone stayed");
+  await p.close();
+}
+
+/**
  * Section 4 of the library review (2026-12-02): forced colours (a Windows
  * contrast theme). The system replaces the palette and drops every
  * background and shadow, so a state drawn with a fill alone vanished: a
@@ -16384,6 +16744,7 @@ for (const group of catalogueGroups) {
   await printLayer(group.id);
   await sectionFiveFixes(group.id);
   await motionEffects(group.id).catch((e) => fail(`${group.id}: the motion checks threw: ${e}`));
+  await editorMocksA(group.id).catch((e) => fail(`${group.id}: the editor ideas checks threw: ${e}`));
 }
 
 await browser.close();

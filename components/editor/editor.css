@@ -232,13 +232,6 @@
   border-radius: var(--radius-sm);
 }
 
-.editor__surface img[data-editor-uploading] {
-  min-width: 6rem;
-  min-height: 2rem;
-  background: var(--color-surface-sunken);
-  opacity: 0.6;
-}
-
 .editor__preview {
   min-height: 8rem;
   padding: var(--space-3);
@@ -426,5 +419,384 @@ html:not(.js) .editor__table-tools {
     forced-color-adjust: none;
     background: Highlight;
     color: HighlightText;
+  }
+}
+
+/* =====================================================================
+ * Split preview, bubble toolbar, upload placeholder, autosave, cursors.
+ * ===================================================================== */
+
+/*
+ * Split (markdown, `preview: "split"`): ONE scroll box holds both panes.
+ * The panes are sticky and exactly the box's height, each with its own
+ * overflow hidden; a spacer after them (`--editor-split-extra`, written by
+ * editor.js) gives the box the scroll range of the taller pane, and the
+ * script moves both panes from the box's one scroll position — the
+ * preview keyed to the source by heading. Outside the Split view both
+ * wrappers are `display: contents` and the editor is laid out as before.
+ */
+.editor__split,
+.editor__panes {
+  display: contents;
+}
+
+.js .editor[data-editor-view="split"] .editor__split {
+  display: block;
+  position: relative;
+  block-size: var(--editor-split-height);
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+
+.js .editor[data-editor-view="split"] .editor__split::after {
+  content: "";
+  display: block;
+  block-size: var(--editor-split-extra, 0px);
+}
+
+.js .editor[data-editor-view="split"] .editor__panes {
+  position: sticky;
+  top: 0;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  block-size: 100%;
+}
+
+.js .editor[data-editor-view="split"] .editor__source,
+.js .editor[data-editor-view="split"] .editor__preview {
+  position: relative;
+  block-size: 100%;
+  min-height: 0;
+  overflow: hidden;
+  resize: none;
+}
+
+.js .editor[data-editor-view="split"] .editor__source {
+  border-inline-end: var(--border-width) solid var(--color-border-subtle);
+  background: var(--color-surface-sunken);
+}
+
+/* A preview the server is still rendering stays readable, just quieter. */
+.editor__preview[aria-busy="true"] {
+  opacity: 0.6;
+  transition: opacity var(--transition-fast);
+}
+
+.editor--fullscreen[data-editor-view="split"] .editor__split {
+  flex: 1 1 auto;
+  block-size: auto;
+  min-height: 0;
+}
+
+/* Two columns need room: a phone keeps Write and Preview. */
+@media (max-width: 575.98px) {
+  .editor__view--split {
+    display: none;
+  }
+}
+
+/*
+ * The bubble toolbar: fixed beside the selection (uiFloat.place), above
+ * it when there is room. Plays the shared float pair.
+ */
+.editor__bubble {
+  position: fixed;
+  z-index: var(--z-popover);
+  display: flex;
+  gap: 2px;
+  padding: 2px;
+  @mixin float-surface;
+  transform-origin: bottom center;
+  animation: ui-float-in var(--duration-enter) var(--ease-out);
+}
+
+.editor__bubble[data-side="bottom"] {
+  transform-origin: top center;
+}
+
+.editor__bubble[hidden] {
+  display: none;
+}
+
+.editor__bubble.is-closing {
+  animation: ui-float-out var(--duration-exit) var(--ease-out) forwards;
+}
+
+/*
+ * An image on its way: a placeholder with a thumbnail, the name and the
+ * kit's progress bar, where the caret was (html) or in the tray (markdown).
+ */
+.editor__upload {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+  max-width: 100%;
+  margin-block: var(--space-1);
+  padding: var(--space-1) var(--space-2);
+  border: var(--border-width) solid var(--color-border);
+  border-radius: var(--radius-md);
+  background: var(--color-surface-sunken);
+  vertical-align: middle;
+  user-select: none;
+  animation: ui-fade-in var(--duration-enter) var(--ease-out);
+}
+
+.editor__upload-thumb {
+  flex: none;
+  inline-size: var(--editor-upload-thumb-size);
+  block-size: var(--editor-upload-thumb-size);
+  border-radius: var(--radius-sm);
+  object-fit: cover;
+  background: var(--color-border);
+  opacity: 0.6;
+}
+
+.editor__upload-thumb:not([src]) {
+  visibility: hidden;
+}
+
+.editor__upload-body {
+  display: grid;
+  gap: var(--space-1);
+  min-width: 0;
+  inline-size: var(--editor-upload-width);
+  max-width: 100%;
+}
+
+.editor__upload-name {
+  overflow: hidden;
+  font-size: var(--font-size-xs);
+  color: var(--color-text-muted);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+}
+
+.editor__upload-remove {
+  @mixin close-button;
+}
+
+.editor__upload--error {
+  border-color: var(--color-danger);
+  background: var(--color-danger-soft);
+}
+
+.editor__upload--error .editor__upload-name {
+  color: var(--color-danger-soft-text);
+  white-space: normal;
+}
+
+.editor__upload--error .editor__upload-bar {
+  display: none;
+}
+
+/* The image the placeholder became fades in. */
+.editor__surface img.is-arriving {
+  animation: ui-fade-in var(--duration-slow) var(--ease-out);
+}
+
+.editor__uploads {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+  padding: var(--space-1) var(--space-3);
+  border-top: var(--border-width) solid var(--color-border-subtle);
+}
+
+.editor__uploads:empty {
+  display: none;
+}
+
+/* Autosave: a dot, the words and (after a failure) Retry, at the status bar's end. */
+.editor__status--save {
+  justify-content: flex-end;
+}
+
+.editor__save {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1);
+  margin-inline-start: auto;
+}
+
+.editor__save[data-state="idle"] {
+  display: none;
+}
+
+.editor__save-dot {
+  inline-size: var(--space-2);
+  block-size: var(--space-2);
+  border: var(--border-width) solid currentColor;
+  border-radius: var(--radius-full);
+  background: currentColor;
+}
+
+.editor__save[data-state="pending"] .editor__save-dot {
+  background: transparent;
+}
+
+.editor__save[data-state="saving"] .editor__save-dot {
+  animation: editor-save-pulse var(--duration-slow) var(--ease-in-out) infinite alternate;
+}
+
+.editor__save[data-state="saved"] {
+  color: var(--color-success);
+}
+
+.editor__save[data-state="error"] {
+  color: var(--color-danger);
+}
+
+@keyframes editor-save-pulse {
+  to {
+    opacity: 0.3;
+  }
+}
+
+.editor__save-retry {
+  padding: 0 var(--space-1);
+  border: none;
+  border-radius: var(--radius-sm);
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  font-weight: var(--font-weight-semibold);
+  text-decoration: underline;
+  cursor: pointer;
+  min-block-size: 24px;
+}
+
+.editor__save-retry:focus-visible {
+  @mixin focus-ring 1px;
+}
+
+/*
+ * Other people's carets: a layer over the text (editor.js sets its box and
+ * each marker's place through the CSSOM), clipped to the text's box. The
+ * colour is one of six tokens, picked by the push's `tone` or the id.
+ */
+.editor__cursors {
+  position: absolute;
+  top: var(--editor-cursors-top, 0px);
+  left: var(--editor-cursors-left, 0px);
+  inline-size: var(--editor-cursors-width, 0px);
+  block-size: var(--editor-cursors-height, 0px);
+  overflow: hidden;
+  pointer-events: none;
+}
+
+.editor__cursors:empty,
+.editor[data-editor-view] .editor__cursors {
+  display: none;
+}
+
+.editor__cursor {
+  --cursor-color: var(--editor-cursor-1);
+}
+
+.editor__cursor--2 {
+  --cursor-color: var(--editor-cursor-2);
+}
+
+.editor__cursor--3 {
+  --cursor-color: var(--editor-cursor-3);
+}
+
+.editor__cursor--4 {
+  --cursor-color: var(--editor-cursor-4);
+}
+
+.editor__cursor--5 {
+  --cursor-color: var(--editor-cursor-5);
+}
+
+.editor__cursor--6 {
+  --cursor-color: var(--editor-cursor-6);
+}
+
+/* Physical left/top on purpose: the places are measured rects, not logical offsets. */
+.editor__cursor-caret {
+  position: absolute;
+  left: 0;
+  top: 0;
+  block-size: var(--cursor-h, 1.2em);
+  border-left: var(--border-width-thick) solid var(--cursor-color);
+  translate: var(--cursor-x, 0px) var(--cursor-y, 0px);
+  transition: translate var(--transition-fast);
+}
+
+.editor__cursor-name {
+  position: absolute;
+  left: calc(-1 * var(--border-width-thick));
+  bottom: 100%;
+  padding: 0 var(--space-1);
+  border: var(--border-width) solid var(--cursor-color);
+  border-radius: var(--radius-sm) var(--radius-sm) var(--radius-sm) 0;
+  background: var(--color-surface);
+  color: var(--cursor-color);
+  font-size: var(--font-size-2xs);
+  font-weight: var(--font-weight-semibold);
+  line-height: var(--line-height-base);
+  white-space: nowrap;
+}
+
+/* Near the top of the text the name hangs below the caret instead. */
+.editor__cursor--low .editor__cursor-name {
+  top: 100%;
+  bottom: auto;
+  border-radius: 0 var(--radius-sm) var(--radius-sm) var(--radius-sm);
+}
+
+[dir="rtl"] .editor__cursor-name {
+  left: auto;
+  right: 0;
+  border-radius: var(--radius-sm) var(--radius-sm) 0 var(--radius-sm);
+}
+
+.editor__cursor-sel {
+  position: absolute;
+  left: var(--sel-x, 0px);
+  top: var(--sel-y, 0px);
+  inline-size: var(--sel-w, 0px);
+  block-size: var(--sel-h, 0px);
+  border-radius: var(--radius-sm);
+  background: var(--cursor-color);
+  opacity: var(--editor-cursor-selection-opacity);
+}
+
+.editor__cursor-sel[hidden] {
+  display: none;
+}
+
+@media (forced-colors: active) {
+  .editor__bubble {
+    border-color: CanvasText;
+  }
+
+  .editor__save-dot {
+    forced-color-adjust: none;
+    border-color: CanvasText;
+    background: CanvasText;
+  }
+
+  .editor__save[data-state="pending"] .editor__save-dot {
+    background: Canvas;
+  }
+
+  .editor__cursor-caret {
+    border-left-color: Highlight;
+  }
+
+  .editor__cursor-name {
+    border-color: Highlight;
+  }
+
+  .editor__cursor-sel {
+    forced-color-adjust: none;
+    background: Highlight;
+  }
+
+  .editor__upload--error {
+    border-color: CanvasText;
   }
 }

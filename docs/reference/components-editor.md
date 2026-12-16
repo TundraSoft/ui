@@ -39,6 +39,31 @@ Preview view follow their own props.
 - `"basic"`
 - `"minimal"`
 
+### `EditorPreview`
+
+How a markdown editor shows the server's preview. `"tab"`: Write and
+Preview take turns in one place. `"split"`: a third button, Split, puts
+the source and the preview side by side under ONE scrollbar — both
+panes move together, the preview keyed to the source by heading, and
+the preview is fetched again a moment after typing stops. Write stays
+the default view either way; `false` renders no preview at all.
+
+- `"tab"`
+- `"split"`
+
+### `EditorAutosave`
+
+Saving while someone writes: after `delay` ms without a keystroke the
+editor POSTs its value to `action` (urlencoded, the field named like
+the editor, with the CSRF and swap headers read from `<body data-*>`)
+and says so in the status bar — Saving…, Saved, or Not saved with a
+Retry button. Any 2xx reply is a save; the body is not read.
+
+| Prop | Type | Required | Description |
+| --- | --- | --- | --- |
+| `action` | `string` | yes | The route that stores a draft. |
+| `delay` | `number` |  | Quiet time after the last keystroke before a save, in ms. @default 1500 |
+
 ### `EditorLabels`
 
 The words an `Editor` prints of its own: every toolbar button, the
@@ -123,6 +148,15 @@ what editor.js says and inserts. `{…}` marks a value filled in.
 | `uploadFailed` | `string` | yes | The status message for an upload that failed with no other reason (editor.js). @default "Upload failed" |
 | `uploadFailedStatus` | `string` | yes | The status message for an upload the server refused; `{status}` is the HTTP status (editor.js). @default "Upload failed ({status})" |
 | `uploadNoUrl` | `string` | yes | The status message for an upload whose reply held no usable URL (editor.js). @default "Upload failed: no URL returned" |
+| `split` | `string` | yes | The Split view's button (markdown with `preview: "split"`). @default "Split" |
+| `bubble` | `string` | yes | Accessible name of the toolbar that floats over a selection (`bubble`). @default "Selection formatting" |
+| `uploadProgress` | `string` | yes | An upload's line while it streams: `{name}` the file, `{percent}` how far (editor.js). @default "{name} · {percent}%" |
+| `uploadRemove` | `string` | yes | Accessible name of the button that removes a failed upload's placeholder. @default "Remove" |
+| `autosaveUnsaved` | `string` | yes | Autosave: what the status bar shows between a keystroke and the save (editor.js). @default "Unsaved changes" |
+| `autosaveSaving` | `string` | yes | Autosave: while the draft is on its way (editor.js). @default "Saving…" |
+| `autosaveSaved` | `string` | yes | Autosave: once the server took it (editor.js). @default "Saved" |
+| `autosaveFailed` | `string` | yes | Autosave: the save failed; the Retry button shows beside it (editor.js). @default "Not saved" |
+| `autosaveRetry` | `string` | yes | Autosave: the button that tries a failed save again. @default "Retry" |
 
 ### `EditorProps`
 
@@ -144,7 +178,11 @@ what editor.js says and inserts. `{…}` marks a value filled in.
 | `previewAction` | `string` |  | Markdown only: a route that renders `text` (posted as a form field) to an HTML fragment for the Preview view — swapped in through rAPId's runtime. Without it (or without the runtime) Preview shows the raw text. |
 | `sourceView` | `boolean` |  | Html mode only: a Visual / HTML switch beside the toolbar. The HTML view is the editor's own textarea (the field that submits), showing the markup as text to read and edit by hand. Going back to Visual the source is cleaned before it becomes live markup again: by the server when `sanitizeAction` is set, otherwise by the editor's own whitelist (the one a rich paste goes through) — never raw. Implied by `sanitizeAction`. @default false |
 | `sanitizeAction` | `string` |  | Html mode only: a route that sanitises hand-written source. Switching from HTML back to Visual posts the source as the form field `html` (urlencoded, with the CSRF and swap headers read from `<body data-*>`) and puts the route's reply — an HTML fragment — into the editing surface; the reply is trusted exactly as the initial `value` is. If the request fails the editor stays in the HTML view and says so. Rendering or accepting someone's markup is the server's decision, as with `previewAction`; the route must still sanitise again on save. |
-| `uploadAction` | `string` |  | A route that stores an image dropped or pasted into the editor: it receives the file as multipart `file` (with the CSRF header read from `<body data-*>`) and answers with the stored image's URL as plain text. The editor shows an "Uploading…" placeholder meanwhile and then inserts `![name](url)` (markdown) or an `<img>` (html). Plain `fetch`, so it works without the runtime; without this prop a dropped file is ignored. |
+| `uploadAction` | `string` |  | A route that stores an image dropped or pasted into the editor: it receives the file as multipart `file` (with the CSRF and swap headers read from `<body data-*>`) and answers with the stored image's URL as plain text. Meanwhile a placeholder holds the image's place — in the text where the caret was (html), or in a tray above the status bar (markdown, where the text keeps an `![Uploading…]()` marker) — with a thumbnail, the name and a `<progress>` bar filled from the upload's own progress (XMLHttpRequest, so it works without the runtime). On success it becomes the image (`<img>` or `![name](url)`); on failure it stays, in an error state with the reason and a Remove button. Without this prop a dropped file is ignored. |
+| `preview` | `EditorPreview | "false"` |  | Markdown only: how the server-rendered preview is shown (see {@link EditorPreview}). @default "tab" |
+| `bubble` | `boolean` |  | A small toolbar that floats over selected text (bold, italic, strikethrough, link, plus underline in html mode and inline code in markdown), placed beside the selection and closed by Escape or a click elsewhere. Alt+F10 moves focus into it while it shows; the main toolbar stays the keyboard path to every command. @default false |
+| `autosave` | `EditorAutosave` |  | Save drafts to the server after a pause (see {@link EditorAutosave}). |
+| `cursors` | `string` |  | Other people's carets and selections, as coloured markers with their names. Name of the rAPId live channel (`ui.live: true`) whose `rapid:push` events carry them: `data` is `{ id, name, offset, end?, tone? }` (or a list of those, or `{ cursors: [...] }`), offsets in characters of the text — the textarea's value in markdown, the visible text in html mode — `tone` 1–6 picks a colour (else one is derived from `id`), and `{ id, gone: true }` removes one. Presence only: nothing here merges edits. The editor reports its own caret as `editor:caret` (`detail: { start, end }`, same offsets) for the app to publish. |
 | `toolbar` | `EditorToolbar` |  | Which toolbar groups render. @default "full" |
 | `statusBar` | `boolean` |  | The footer with the live word and character count. @default true |
 | `maxLength` | `number` |  | Longest text accepted: the status bar counts down to it and the textarea carries `maxlength` (markdown mode — in html mode the limit applies to the visible text and is reported in the status bar only). |
@@ -407,7 +445,7 @@ Editor({
 ```
 
 ```html
-<div class="editor editor--markdown" id="comment-editor" data-editor data-editor-mode="markdown" data-dropdown-clip data-editor-upload="/fragments/upload" data-editor-max="2000" data-label-fullscreen="Full screen" data-label-fullscreen-leave="Leave full screen" data-label-url="URL" data-label-text="Text" data-label-insert-link="Insert link" data-label-image-url="Image URL" data-label-image-alt="Alt text" data-label-insert-image="Insert image" data-label-insert-codeblock="Insert code block" data-label-table-column="Column" data-label-table-cell="Cell" data-label-task-done="Done" data-label-count="{words} · {characters}" data-label-words-one="{n} word" data-label-words-other="{n} words" data-label-characters-one="{n} character" data-label-characters-other="{n} characters" data-label-characters-max="{n} / {max} characters" data-label-preview-missing="No preview route on this page — showing the Markdown source." data-label-uploading="Uploading {name}…" data-label-upload-name="image" data-label-upload-failed="Upload failed" data-label-upload-failed-status="Upload failed ({status})" data-label-upload-no-url="Upload failed: no URL returned">
+<div class="editor editor--markdown" id="comment-editor" data-editor data-editor-mode="markdown" data-dropdown-clip data-editor-upload="/fragments/upload" data-editor-max="2000" data-label-fullscreen="Full screen" data-label-fullscreen-leave="Leave full screen" data-label-url="URL" data-label-text="Text" data-label-insert-link="Insert link" data-label-image-url="Image URL" data-label-image-alt="Alt text" data-label-insert-image="Insert image" data-label-insert-codeblock="Insert code block" data-label-table-column="Column" data-label-table-cell="Cell" data-label-task-done="Done" data-label-count="{words} · {characters}" data-label-words-one="{n} word" data-label-words-other="{n} words" data-label-characters-one="{n} character" data-label-characters-other="{n} characters" data-label-characters-max="{n} / {max} characters" data-label-preview-missing="No preview route on this page — showing the Markdown source." data-label-uploading="Uploading {name}…" data-label-upload-name="image" data-label-upload-failed="Upload failed" data-label-upload-failed-status="Upload failed ({status})" data-label-upload-no-url="Upload failed: no URL returned" data-label-upload-progress="{name} · {percent}%">
   <div class="editor__toolbar" role="toolbar" aria-label="Formatting">
     <button type="button" class="editor__tool" data-editor-cmd="heading" aria-label="Heading" title="Heading">
       <svg width="15" height="15" width="2" …>…</svg>
@@ -541,6 +579,19 @@ Editor({
   </div>
   <textarea class="input textarea editor__source" maxlength="2000" id="comment" name="comment" placeholder="Leave a comment…" rows="5"></textarea>
   <div class="editor__preview" data-editor-preview-panel hidden aria-live="polite"></div>
+  <template data-editor-upload-template>
+    <span class="editor__upload" contenteditable="false" data-editor-uploading>
+      <img class="editor__upload-thumb" alt="" data-editor-upload-thumb>
+      <span class="editor__upload-body">
+        <span class="editor__upload-name" data-editor-upload-name></span>
+        <progress class="progress progress--sm progress--accent editor__upload-bar" max="100" data-editor-upload-bar></progress>
+      </span>
+      <button type="button" class="editor__upload-remove" data-editor-upload-remove aria-label="Remove" hidden>
+        <svg width="14" height="14" width="2" …>…</svg>
+      </button>
+    </span>
+  </template>
+  <div class="editor__uploads" data-editor-uploads></div>
   <div class="editor__status">
     <span class="editor__count" data-editor-count aria-live="off">0 words · 0 characters</span>
     <span class="editor__message" data-editor-message role="status" aria-live="polite"></span>
@@ -680,16 +731,553 @@ Editor({
 </div>
 ```
 
+### Docs in Markdown with a side-by-side preview
+
+`preview: "split"` adds a Split button beside Write and Preview: both panes under one scrollbar, the preview re-rendered by `previewAction` a moment after typing stops. `bubble` floats bold, italic, code and link over a selection.
+
+```ts
+Editor({
+  id: "guide",
+  name: "guide",
+  preview: "split",
+  previewAction: "/fragments/preview",
+  bubble: true,
+  rows: 12,
+})
+```
+
+```html
+<div class="editor editor--markdown" id="guide-editor" data-editor data-editor-mode="markdown" data-dropdown-clip data-editor-preview="/fragments/preview" data-label-fullscreen="Full screen" data-label-fullscreen-leave="Leave full screen" data-label-url="URL" data-label-text="Text" data-label-insert-link="Insert link" data-label-image-url="Image URL" data-label-image-alt="Alt text" data-label-insert-image="Insert image" data-label-insert-codeblock="Insert code block" data-label-table-column="Column" data-label-table-cell="Cell" data-label-task-done="Done" data-label-count="{words} · {characters}" data-label-words-one="{n} word" data-label-words-other="{n} words" data-label-characters-one="{n} character" data-label-characters-other="{n} characters" data-label-characters-max="{n} / {max} characters" data-label-preview-missing="No preview route on this page — showing the Markdown source." data-label-uploading="Uploading {name}…" data-label-upload-name="image" data-label-upload-failed="Upload failed" data-label-upload-failed-status="Upload failed ({status})" data-label-upload-no-url="Upload failed: no URL returned">
+  <div class="editor__toolbar" role="toolbar" aria-label="Formatting">
+    <button type="button" class="editor__tool" data-editor-cmd="undo" aria-label="Undo" title="Undo (Ctrl+Z)">
+      <svg width="15" height="15" width="2" …>…</svg>
+    </button>
+    <button type="button" class="editor__tool" data-editor-cmd="redo" aria-label="Redo" title="Redo (Ctrl+Shift+Z)">
+      <svg width="15" height="15" width="2" …>…</svg>
+    </button>
+    <span class="editor__sep" aria-hidden="true"></span>
+    <div class="select select--sm editor__select" data-select data-validate-group>
+      <select class="select__native" data-editor-level="" id="guide-level-native" data-validate-proxy="#guide-level" aria-label="Block style">
+        <option value="p" selected>Paragraph</option>
+        <option value="h1">Heading 1</option>
+        <option value="h2">Heading 2</option>
+        <option value="h3">Heading 3</option>
+      </select>
+      <div class="combobox select__ui" data-combobox data-select-ui>
+        <div class="combobox__anchor">
+          <div class="combobox__field">
+            <input type="hidden" value="p" data-combobox-value>
+            <button type="button" class="combobox__input select__button" id="guide-level" role="combobox" aria-haspopup="listbox" aria-expanded="false" aria-controls="guide-level-listbox" aria-label="Block style">
+              <span class="select__text" data-select-text>Paragraph</span>
+            </button>
+            <span class="combobox__caret">
+              <svg width="15" height="15" width="2" …>…</svg>
+            </span>
+          </div>
+          <div class="combobox__list combobox__list--popup" id="guide-level-list" hidden>
+            <div class="combobox__options" id="guide-level-listbox" role="listbox">
+              <div class="combobox__option" role="option" id="guide-level-opt-0" aria-selected="true" data-value="p">
+                <span class="combobox__option-label">Paragraph</span>
+                <span class="combobox__check" aria-hidden="true"></span>
+              </div>
+              <div class="combobox__option" role="option" id="guide-level-opt-1" aria-selected="false" data-value="h1">
+                <span class="combobox__option-label">Heading 1</span>
+                <span class="combobox__check" aria-hidden="true"></span>
+              </div>
+              <div class="combobox__option" role="option" id="guide-level-opt-2" aria-selected="false" data-value="h2">
+                <span class="combobox__option-label">Heading 2</span>
+                <span class="combobox__check" aria-hidden="true"></span>
+              </div>
+              <div class="combobox__option" role="option" id="guide-level-opt-3" aria-selected="false" data-value="h3">
+                <span class="combobox__option-label">Heading 3</span>
+                <span class="combobox__check" aria-hidden="true"></span>
+              </div>
+              <div class="combobox__hints">
+                <span>&uarr;&darr; navigate</span>
+                <span>&crarr; select</span>
+                <span class="combobox__count">4 matches</span>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+    <button type="button" class="editor__tool" data-editor-cmd="heading" aria-label="Heading" title="Heading">
+      <svg width="15" height="15" width="2" …>…</svg>
+    </button>
+    <button type="button" class="editor__tool" data-editor-cmd="quote" aria-label="Quote" title="Quote">
+      <svg width="15" height="15" width="2" …>…</svg>
+    </button>
+    <button type="button" class="editor__tool" data-editor-cmd="code" aria-label="Code" title="Code">
+      <svg width="15" height="15" width="2" …>…</svg>
+    </button>
+    <button type="button" class="editor__tool" data-editor-cmd="codeblock" aria-label="Code block" title="Code block">
+      <svg width="15" height="15" width="2" width="18" height="16" …>…</svg>
+    </button>
+    <span class="editor__sep" aria-hidden="true"></span>
+    <button type="button" class="editor__tool" data-editor-cmd="bold" aria-label="Bold" title="Bold (Ctrl+B)">
+      <svg width="15" height="15" width="2" …>…</svg>
+    </button>
+    <button type="button" class="editor__tool" data-editor-cmd="italic" aria-label="Italic" title="Italic (Ctrl+I)">
+      <svg width="15" height="15" width="2" …>…</svg>
+    </button>
+    <button type="button" class="editor__tool" data-editor-cmd="strike" aria-label="Strikethrough" title="Strikethrough">
+      <svg width="15" height="15" width="2" …>…</svg>
+    </button>
+    <span class="editor__sep" aria-hidden="true"></span>
+    <button type="button" class="editor__tool" data-editor-cmd="ul" aria-label="Bulleted list" title="Bulleted list">
+      <svg width="15" height="15" width="2" …>…</svg>
+    </button>
+    <button type="button" class="editor__tool" data-editor-cmd="ol" aria-label="Numbered list" title="Numbered list">
+      <span class="editor__glyph" aria-hidden="true">1.</span>
+    </button>
+    <button type="button" class="editor__tool" data-editor-cmd="task" aria-label="Task list" title="Task list">
+      <svg width="15" height="15" width="2" …>…</svg>
+    </button>
+    <span class="editor__sep" aria-hidden="true"></span>
+    <button type="button" class="editor__tool" data-editor-cmd="link" aria-label="Link" title="Link (Ctrl+K)">
+      <svg width="15" height="15" width="2" …>…</svg>
+    </button>
+    <button type="button" class="editor__tool" data-editor-cmd="image" aria-label="Image" title="Image">
+      <svg width="15" height="15" width="2" width="18" height="16" …>…</svg>
+    </button>
+    <button type="button" class="editor__tool" data-editor-cmd="table" aria-label="Table" title="Table">
+      <svg width="15" height="15" width="2" width="18" height="16" …>…</svg>
+    </button>
+    <button type="button" class="editor__tool" data-editor-cmd="hr" aria-label="Horizontal rule" title="Horizontal rule">
+      <svg width="15" height="15" width="2" …>…</svg>
+    </button>
+    <span class="editor__sep" aria-hidden="true"></span>
+    <button type="button" class="editor__tool" data-editor-cmd="clear" aria-label="Clear formatting" title="Clear formatting">
+      <svg width="15" height="15" width="2" …>…</svg>
+    </button>
+    <span class="editor__spacer"></span>
+    <span class="editor__views" role="group" aria-label="View">
+      <button type="button" class="editor__view" data-editor-view="write" aria-pressed="true">Write</button>
+      <button type="button" class="editor__view editor__view--split" data-editor-view="split" aria-pressed="false">Split</button>
+      <button type="button" class="editor__view" data-editor-view="preview" aria-pressed="false">Preview</button>
+    </span>
+    <button type="button" class="editor__tool" data-editor-fullscreen aria-pressed="false" aria-label="Full screen" title="Full screen (Esc leaves)">
+      <span class="editor__icon-on">
+        <svg width="15" height="15" width="2" …>…</svg>
+      </span>
+      <span class="editor__icon-off">
+        <svg width="15" height="15" width="2" …>…</svg>
+      </span>
+    </button>
+  </div>
+  <div class="editor__popover" data-editor-popover hidden>
+    <div class="editor__dialog" data-editor-dialog role="group" aria-label="Insert">
+      <label class="editor__dialog-field" data-editor-field-wrap="url">
+        <span class="editor__dialog-label" data-editor-dialog-label="url">URL</span>
+        <input class="input input--sm" type="text" data-editor-field="url" placeholder="https://" autocomplete="off">
+      </label>
+      <label class="editor__dialog-field" data-editor-field-wrap="text">
+        <span class="editor__dialog-label" data-editor-dialog-label="text">Text</span>
+        <input class="input input--sm" type="text" data-editor-field="text" autocomplete="off">
+      </label>
+      <div class="editor__dialog-field" data-editor-field-wrap="lang" hidden>
+        <label class="editor__dialog-label" for="guide-lang">Language</label>
+        <div class="select select--sm" data-select data-validate-group>
+          <select class="select__native" data-editor-field="lang" id="guide-lang-native" data-validate-proxy="#guide-lang">
+            <option value="plain" selected>plain</option>
+            <option value="js">js</option>
+            <option value="ts">ts</option>
+            <option value="html">html</option>
+            <option value="css">css</option>
+            <option value="json">json</option>
+            <option value="bash">bash</option>
+            <option value="sql">sql</option>
+            <option value="python">python</option>
+          </select>
+          <div class="combobox select__ui" data-combobox data-select-ui>
+            <div class="combobox__anchor">
+              <div class="combobox__field">
+                <input type="hidden" value="plain" data-combobox-value>
+                <button type="button" class="combobox__input select__button" id="guide-lang" role="combobox" aria-haspopup="listbox" aria-expanded="false" aria-controls="guide-lang-listbox">
+                  <span class="select__text" data-select-text>plain</span>
+                </button>
+                <span class="combobox__caret">
+                  <svg width="15" height="15" width="2" …>…</svg>
+                </span>
+              </div>
+              <div class="combobox__list combobox__list--popup" id="guide-lang-list" hidden>
+                <div class="combobox__options" id="guide-lang-listbox" role="listbox">
+                  <div class="combobox__option" role="option" id="guide-lang-opt-0" aria-selected="true" data-value="plain">
+                    <span class="combobox__option-label">plain</span>
+                    <span class="combobox__check" aria-hidden="true"></span>
+                  </div>
+                  <div class="combobox__option" role="option" id="guide-lang-opt-1" aria-selected="false" data-value="js">
+                    <span class="combobox__option-label">js</span>
+                    <span class="combobox__check" aria-hidden="true"></span>
+                  </div>
+                  <div class="combobox__option" role="option" id="guide-lang-opt-2" aria-selected="false" data-value="ts">
+                    <span class="combobox__option-label">ts</span>
+                    <span class="combobox__check" aria-hidden="true"></span>
+                  </div>
+                  <div class="combobox__option" role="option" id="guide-lang-opt-3" aria-selected="false" data-value="html">
+                    <span class="combobox__option-label">html</span>
+                    <span class="combobox__check" aria-hidden="true"></span>
+                  </div>
+                  <div class="combobox__option" role="option" id="guide-lang-opt-4" aria-selected="false" data-value="css">
+                    <span class="combobox__option-label">css</span>
+                    <span class="combobox__check" aria-hidden="true"></span>
+                  </div>
+                  <div class="combobox__option" role="option" id="guide-lang-opt-5" aria-selected="false" data-value="json">
+                    <span class="combobox__option-label">json</span>
+                    <span class="combobox__check" aria-hidden="true"></span>
+                  </div>
+                  <div class="combobox__option" role="option" id="guide-lang-opt-6" aria-selected="false" data-value="bash">
+                    <span class="combobox__option-label">bash</span>
+                    <span class="combobox__check" aria-hidden="true"></span>
+                  </div>
+                  <div class="combobox__option" role="option" id="guide-lang-opt-7" aria-selected="false" data-value="sql">
+                    <span class="combobox__option-label">sql</span>
+                    <span class="combobox__check" aria-hidden="true"></span>
+                  </div>
+                  <div class="combobox__option" role="option" id="guide-lang-opt-8" aria-selected="false" data-value="python">
+                    <span class="combobox__option-label">python</span>
+                    <span class="combobox__check" aria-hidden="true"></span>
+                  </div>
+                  <div class="combobox__hints">
+                    <span>&uarr;&darr; navigate</span>
+                    <span>&crarr; select</span>
+                    <span class="combobox__count">9 matches</span>
+                  </div>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+      <div class="editor__dialog-actions">
+        <button type="button" class="btn btn--ghost btn--sm" data-editor-dialog-cancel>Cancel</button>
+        <button type="button" class="btn btn--sm" data-editor-dialog-ok>Insert</button>
+      </div>
+    </div>
+  </div>
+  <div class="editor__split" data-editor-split>
+    <div class="editor__panes">
+      <textarea class="input textarea editor__source" id="guide" name="guide" rows="12"></textarea>
+      <div class="editor__preview" data-editor-preview-panel hidden aria-live="polite"></div>
+    </div>
+  </div>
+  <div class="editor__bubble" data-editor-bubble role="toolbar" aria-label="Selection formatting" hidden>
+    <button type="button" class="editor__tool" data-editor-cmd="bold" aria-label="Bold" title="Bold (Ctrl+B)">
+      <svg width="15" height="15" width="2" …>…</svg>
+    </button>
+    <button type="button" class="editor__tool" data-editor-cmd="italic" aria-label="Italic" title="Italic (Ctrl+I)">
+      <svg width="15" height="15" width="2" …>…</svg>
+    </button>
+    <button type="button" class="editor__tool" data-editor-cmd="strike" aria-label="Strikethrough" title="Strikethrough">
+      <svg width="15" height="15" width="2" …>…</svg>
+    </button>
+    <button type="button" class="editor__tool" data-editor-cmd="code" aria-label="Code" title="Code">
+      <svg width="15" height="15" width="2" …>…</svg>
+    </button>
+    <button type="button" class="editor__tool" data-editor-cmd="link" aria-label="Link" title="Link (Ctrl+K)">
+      <svg width="15" height="15" width="2" …>…</svg>
+    </button>
+  </div>
+  <div class="editor__status">
+    <span class="editor__count" data-editor-count aria-live="off">0 words · 0 characters</span>
+    <span class="editor__message" data-editor-message role="status" aria-live="polite"></span>
+  </div>
+</div>
+```
+
+### A shared document: autosave and other people's cursors
+
+`autosave` POSTs the draft (`doc=…`) after 1.2 s of quiet and shows Saving… / Saved / Not saved — Retry; `cursors` names the live channel whose pushes (`{ id, name, offset, end? }`) draw other people's carets. Presence only: the server merges nothing.
+
+```ts
+Editor({
+  id: "doc",
+  name: "doc",
+  mode: "html",
+  value: "<p>Q3 plan: move every partner link to the new domain.</p>",
+  autosave: { action: "/docs/42/draft", delay: 1200 },
+  cursors: "doc-42-cursors",
+  uploadAction: "/docs/42/images",
+})
+```
+
+```html
+<div class="editor editor--html" id="doc-editor" data-editor data-editor-mode="html" data-dropdown-clip data-editor-upload="/docs/42/images" data-editor-autosave="/docs/42/draft" data-editor-autosave-delay="1200" data-editor-cursors="doc-42-cursors" data-label-fullscreen="Full screen" data-label-fullscreen-leave="Leave full screen" data-label-url="URL" data-label-text="Text" data-label-insert-link="Insert link" data-label-image-url="Image URL" data-label-image-alt="Alt text" data-label-insert-image="Insert image" data-label-insert-codeblock="Insert code block" data-label-table-column="Column" data-label-table-cell="Cell" data-label-task-done="Done" data-label-count="{words} · {characters}" data-label-words-one="{n} word" data-label-words-other="{n} words" data-label-characters-one="{n} character" data-label-characters-other="{n} characters" data-label-characters-max="{n} / {max} characters" data-label-preview-missing="No preview route on this page — showing the Markdown source." data-label-uploading="Uploading {name}…" data-label-upload-name="image" data-label-upload-failed="Upload failed" data-label-upload-failed-status="Upload failed ({status})" data-label-upload-no-url="Upload failed: no URL returned" data-label-upload-progress="{name} · {percent}%" data-label-autosave-unsaved="Unsaved changes" data-label-autosave-saving="Saving…" data-label-autosave-saved="Saved" data-label-autosave-failed="Not saved">
+  <div class="editor__toolbar" role="toolbar" aria-label="Formatting">
+    <button type="button" class="editor__tool" data-editor-cmd="undo" aria-label="Undo" title="Undo (Ctrl+Z)">
+      <svg width="15" height="15" width="2" …>…</svg>
+    </button>
+    <button type="button" class="editor__tool" data-editor-cmd="redo" aria-label="Redo" title="Redo (Ctrl+Shift+Z)">
+      <svg width="15" height="15" width="2" …>…</svg>
+    </button>
+    <span class="editor__sep" aria-hidden="true"></span>
+    <div class="select select--sm editor__select" data-select data-validate-group>
+      <select class="select__native" data-editor-level="" id="doc-level-native" data-validate-proxy="#doc-level" aria-label="Block style">
+        <option value="p" selected>Paragraph</option>
+        <option value="h1">Heading 1</option>
+        <option value="h2">Heading 2</option>
+        <option value="h3">Heading 3</option>
+      </select>
+      <div class="combobox select__ui" data-combobox data-select-ui>
+        <div class="combobox__anchor">
+          <div class="combobox__field">
+            <input type="hidden" value="p" data-combobox-value>
+            <button type="button" class="combobox__input select__button" id="doc-level" role="combobox" aria-haspopup="listbox" aria-expanded="false" aria-controls="doc-level-listbox" aria-label="Block style">
+              <span class="select__text" data-select-text>Paragraph</span>
+            </button>
+            <span class="combobox__caret">
+              <svg width="15" height="15" width="2" …>…</svg>
+            </span>
+          </div>
+          <div class="combobox__list combobox__list--popup" id="doc-level-list" hidden>
+            <div class="combobox__options" id="doc-level-listbox" role="listbox">
+              <div class="combobox__option" role="option" id="doc-level-opt-0" aria-selected="true" data-value="p">
+                <span class="combobox__option-label">Paragraph</span>
+                <span class="combobox__check" aria-hidden="true"></span>
+              </div>
+              <div class="combobox__option" role="option" id="doc-level-opt-1" aria-selected="false" data-value="h1">
+                <span class="combobox__option-label">Heading 1</span>
+                <span class="combobox__check" aria-hidden="true"></span>
+              </div>
+              <div class="combobox__option" role="option" id="doc-level-opt-2" aria-selected="false" data-value="h2">
+                <span class="combobox__option-label">Heading 2</span>
+                <span class="combobox__check" aria-hidden="true"></span>
+              </div>
+              <div class="combobox__option" role="option" id="doc-level-opt-3" aria-selected="false" data-value="h3">
+                <span class="combobox__option-label">Heading 3</span>
+                <span class="combobox__check" aria-hidden="true"></span>
+              </div>
+              <div class="combobox__hints">
+                <span>&uarr;&darr; navigate</span>
+                <span>&crarr; select</span>
+                <span class="combobox__count">4 matches</span>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+    <button type="button" class="editor__tool" data-editor-cmd="heading" aria-label="Heading" title="Heading">
+      <svg width="15" height="15" width="2" …>…</svg>
+    </button>
+    <button type="button" class="editor__tool" data-editor-cmd="quote" aria-label="Quote" title="Quote">
+      <svg width="15" height="15" width="2" …>…</svg>
+    </button>
+    <button type="button" class="editor__tool" data-editor-cmd="code" aria-label="Code" title="Code">
+      <svg width="15" height="15" width="2" …>…</svg>
+    </button>
+    <button type="button" class="editor__tool" data-editor-cmd="codeblock" aria-label="Code block" title="Code block">
+      <svg width="15" height="15" width="2" width="18" height="16" …>…</svg>
+    </button>
+    <span class="editor__sep" aria-hidden="true"></span>
+    <button type="button" class="editor__tool" data-editor-cmd="bold" aria-label="Bold" title="Bold (Ctrl+B)">
+      <svg width="15" height="15" width="2" …>…</svg>
+    </button>
+    <button type="button" class="editor__tool" data-editor-cmd="italic" aria-label="Italic" title="Italic (Ctrl+I)">
+      <svg width="15" height="15" width="2" …>…</svg>
+    </button>
+    <button type="button" class="editor__tool" data-editor-cmd="underline" aria-label="Underline" title="Underline (Ctrl+U)">
+      <svg width="15" height="15" width="2" …>…</svg>
+    </button>
+    <button type="button" class="editor__tool" data-editor-cmd="strike" aria-label="Strikethrough" title="Strikethrough">
+      <svg width="15" height="15" width="2" …>…</svg>
+    </button>
+    <span class="editor__sep" aria-hidden="true"></span>
+    <button type="button" class="editor__tool" data-editor-cmd="ul" aria-label="Bulleted list" title="Bulleted list">
+      <svg width="15" height="15" width="2" …>…</svg>
+    </button>
+    <button type="button" class="editor__tool" data-editor-cmd="ol" aria-label="Numbered list" title="Numbered list">
+      <span class="editor__glyph" aria-hidden="true">1.</span>
+    </button>
+    <button type="button" class="editor__tool" data-editor-cmd="task" aria-label="Task list" title="Task list">
+      <svg width="15" height="15" width="2" …>…</svg>
+    </button>
+    <span class="editor__sep" aria-hidden="true"></span>
+    <button type="button" class="editor__tool" data-editor-cmd="link" aria-label="Link" title="Link (Ctrl+K)">
+      <svg width="15" height="15" width="2" …>…</svg>
+    </button>
+    <button type="button" class="editor__tool" data-editor-cmd="image" aria-label="Image" title="Image">
+      <svg width="15" height="15" width="2" width="18" height="16" …>…</svg>
+    </button>
+    <button type="button" class="editor__tool" data-editor-cmd="table" aria-label="Table" title="Table">
+      <svg width="15" height="15" width="2" width="18" height="16" …>…</svg>
+    </button>
+    <button type="button" class="editor__tool" data-editor-cmd="hr" aria-label="Horizontal rule" title="Horizontal rule">
+      <svg width="15" height="15" width="2" …>…</svg>
+    </button>
+    <span class="editor__sep" aria-hidden="true"></span>
+    <button type="button" class="editor__tool" data-editor-cmd="alignLeft" aria-label="Align left" title="Align left">
+      <svg width="15" height="15" width="2" …>…</svg>
+    </button>
+    <button type="button" class="editor__tool" data-editor-cmd="alignCenter" aria-label="Align centre" title="Align centre">
+      <svg width="15" height="15" width="2" …>…</svg>
+    </button>
+    <button type="button" class="editor__tool" data-editor-cmd="alignRight" aria-label="Align right" title="Align right">
+      <svg width="15" height="15" width="2" …>…</svg>
+    </button>
+    <button type="button" class="editor__tool" data-editor-cmd="indent" aria-label="Indent" title="Indent">
+      <svg width="15" height="15" width="2" …>…</svg>
+    </button>
+    <button type="button" class="editor__tool" data-editor-cmd="outdent" aria-label="Outdent" title="Outdent">
+      <svg width="15" height="15" width="2" …>…</svg>
+    </button>
+    <span class="editor__sep" aria-hidden="true"></span>
+    <button type="button" class="editor__tool" data-editor-cmd="clear" aria-label="Clear formatting" title="Clear formatting">
+      <svg width="15" height="15" width="2" …>…</svg>
+    </button>
+    <span class="editor__spacer"></span>
+    <button type="button" class="editor__tool" data-editor-fullscreen aria-pressed="false" aria-label="Full screen" title="Full screen (Esc leaves)">
+      <span class="editor__icon-on">
+        <svg width="15" height="15" width="2" …>…</svg>
+      </span>
+      <span class="editor__icon-off">
+        <svg width="15" height="15" width="2" …>…</svg>
+      </span>
+    </button>
+  </div>
+  <div class="editor__table-tools" data-editor-table-tools role="group" aria-label="Table" hidden>
+    <button type="button" class="editor__tool editor__tool--text" data-editor-table="row-add">+ Row</button>
+    <button type="button" class="editor__tool editor__tool--text" data-editor-table="col-add">+ Column</button>
+    <button type="button" class="editor__tool editor__tool--text" data-editor-table="row-del">− Row</button>
+    <button type="button" class="editor__tool editor__tool--text" data-editor-table="col-del">− Column</button>
+  </div>
+  <div class="editor__popover" data-editor-popover hidden>
+    <div class="editor__dialog" data-editor-dialog role="group" aria-label="Insert">
+      <label class="editor__dialog-field" data-editor-field-wrap="url">
+        <span class="editor__dialog-label" data-editor-dialog-label="url">URL</span>
+        <input class="input input--sm" type="text" data-editor-field="url" placeholder="https://" autocomplete="off">
+      </label>
+      <label class="editor__dialog-field" data-editor-field-wrap="text">
+        <span class="editor__dialog-label" data-editor-dialog-label="text">Text</span>
+        <input class="input input--sm" type="text" data-editor-field="text" autocomplete="off">
+      </label>
+      <div class="editor__dialog-field" data-editor-field-wrap="lang" hidden>
+        <label class="editor__dialog-label" for="doc-lang">Language</label>
+        <div class="select select--sm" data-select data-validate-group>
+          <select class="select__native" data-editor-field="lang" id="doc-lang-native" data-validate-proxy="#doc-lang">
+            <option value="plain" selected>plain</option>
+            <option value="js">js</option>
+            <option value="ts">ts</option>
+            <option value="html">html</option>
+            <option value="css">css</option>
+            <option value="json">json</option>
+            <option value="bash">bash</option>
+            <option value="sql">sql</option>
+            <option value="python">python</option>
+          </select>
+          <div class="combobox select__ui" data-combobox data-select-ui>
+            <div class="combobox__anchor">
+              <div class="combobox__field">
+                <input type="hidden" value="plain" data-combobox-value>
+                <button type="button" class="combobox__input select__button" id="doc-lang" role="combobox" aria-haspopup="listbox" aria-expanded="false" aria-controls="doc-lang-listbox">
+                  <span class="select__text" data-select-text>plain</span>
+                </button>
+                <span class="combobox__caret">
+                  <svg width="15" height="15" width="2" …>…</svg>
+                </span>
+              </div>
+              <div class="combobox__list combobox__list--popup" id="doc-lang-list" hidden>
+                <div class="combobox__options" id="doc-lang-listbox" role="listbox">
+                  <div class="combobox__option" role="option" id="doc-lang-opt-0" aria-selected="true" data-value="plain">
+                    <span class="combobox__option-label">plain</span>
+                    <span class="combobox__check" aria-hidden="true"></span>
+                  </div>
+                  <div class="combobox__option" role="option" id="doc-lang-opt-1" aria-selected="false" data-value="js">
+                    <span class="combobox__option-label">js</span>
+                    <span class="combobox__check" aria-hidden="true"></span>
+                  </div>
+                  <div class="combobox__option" role="option" id="doc-lang-opt-2" aria-selected="false" data-value="ts">
+                    <span class="combobox__option-label">ts</span>
+                    <span class="combobox__check" aria-hidden="true"></span>
+                  </div>
+                  <div class="combobox__option" role="option" id="doc-lang-opt-3" aria-selected="false" data-value="html">
+                    <span class="combobox__option-label">html</span>
+                    <span class="combobox__check" aria-hidden="true"></span>
+                  </div>
+                  <div class="combobox__option" role="option" id="doc-lang-opt-4" aria-selected="false" data-value="css">
+                    <span class="combobox__option-label">css</span>
+                    <span class="combobox__check" aria-hidden="true"></span>
+                  </div>
+                  <div class="combobox__option" role="option" id="doc-lang-opt-5" aria-selected="false" data-value="json">
+                    <span class="combobox__option-label">json</span>
+                    <span class="combobox__check" aria-hidden="true"></span>
+                  </div>
+                  <div class="combobox__option" role="option" id="doc-lang-opt-6" aria-selected="false" data-value="bash">
+                    <span class="combobox__option-label">bash</span>
+                    <span class="combobox__check" aria-hidden="true"></span>
+                  </div>
+                  <div class="combobox__option" role="option" id="doc-lang-opt-7" aria-selected="false" data-value="sql">
+                    <span class="combobox__option-label">sql</span>
+                    <span class="combobox__check" aria-hidden="true"></span>
+                  </div>
+                  <div class="combobox__option" role="option" id="doc-lang-opt-8" aria-selected="false" data-value="python">
+                    <span class="combobox__option-label">python</span>
+                    <span class="combobox__check" aria-hidden="true"></span>
+                  </div>
+                  <div class="combobox__hints">
+                    <span>&uarr;&darr; navigate</span>
+                    <span>&crarr; select</span>
+                    <span class="combobox__count">9 matches</span>
+                  </div>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+      <div class="editor__dialog-actions">
+        <button type="button" class="btn btn--ghost btn--sm" data-editor-dialog-cancel>Cancel</button>
+        <button type="button" class="btn btn--sm" data-editor-dialog-ok>Insert</button>
+      </div>
+    </div>
+  </div>
+  <textarea class="input textarea editor__source" id="doc" name="doc" rows="8">&lt;p&gt;Q3 plan: move every partner link to the new domain.&lt;/p&gt;</textarea>
+  <div class="input textarea editor__surface" role="textbox" aria-multiline="true" tabindex="0" data-editor-surface aria-label="Editor"></div>
+  <template data-editor-upload-template>
+    <span class="editor__upload" contenteditable="false" data-editor-uploading>
+      <img class="editor__upload-thumb" alt="" data-editor-upload-thumb>
+      <span class="editor__upload-body">
+        <span class="editor__upload-name" data-editor-upload-name></span>
+        <progress class="progress progress--sm progress--accent editor__upload-bar" max="100" data-editor-upload-bar></progress>
+      </span>
+      <button type="button" class="editor__upload-remove" data-editor-upload-remove aria-label="Remove" hidden>
+        <svg width="14" height="14" width="2" …>…</svg>
+      </button>
+    </span>
+  </template>
+  <div class="editor__cursors" data-editor-cursors-layer aria-hidden="true"></div>
+  <template data-editor-cursor-template>
+    <span class="editor__cursor">
+      <span class="editor__cursor-sel" data-editor-cursor-sel hidden></span>
+      <span class="editor__cursor-caret" data-editor-cursor-caret>
+        <span class="editor__cursor-name" data-field="name"></span>
+      </span>
+    </span>
+  </template>
+  <div class="editor__status">
+    <span class="editor__count" data-editor-count aria-live="off">0 words · 0 characters</span>
+    <span class="editor__message" data-editor-message role="status" aria-live="polite"></span>
+    <span class="editor__save" data-editor-save data-state="idle">
+      <span class="editor__save-dot" aria-hidden="true"></span>
+      <span class="editor__save-text" data-editor-save-text aria-hidden="true"></span>
+      <span class="sr-only" data-editor-save-live role="status"></span>
+      <button type="button" class="editor__save-retry" data-editor-save-retry hidden>Retry</button>
+    </span>
+  </div>
+</div>
+```
+
 ## CSS hooks
 
 Classes defined by `components/editor/editor.css` — structural, token-driven; override from an unlayered stylesheet (see [Theming](../UI-Theming.md)):
 
-`.combobox`, `.combobox--open`, `.combobox__field`, `.editor`, `.editor--disabled`, `.editor--fullscreen`, `.editor--html`, `.editor--invalid`, `.editor__count--over`, `.editor__dialog`, `.editor__dialog-actions`, `.editor__dialog-field`, `.editor__dialog-label`, `.editor__glyph`, `.editor__icon-off`, `.editor__icon-on`, `.editor__message`, `.editor__popover`, `.editor__preview`, `.editor__preview-note`, `.editor__preview-raw`, `.editor__select`, `.editor__sep`, `.editor__source`, `.editor__spacer`, `.editor__status`, `.editor__surface`, `.editor__table-tools`, `.editor__tool`, `.editor__tool--text`, `.editor__toolbar`, `.editor__view`, `.editor__views`, `.js`, `.select`, `.select__text`
+`.combobox`, `.combobox--open`, `.combobox__field`, `.editor`, `.editor--disabled`, `.editor--fullscreen`, `.editor--html`, `.editor--invalid`, `.editor__bubble`, `.editor__count--over`, `.editor__cursor`, `.editor__cursor--2`, `.editor__cursor--3`, `.editor__cursor--4`, `.editor__cursor--5`, `.editor__cursor--6`, `.editor__cursor--low`, `.editor__cursor-caret`, `.editor__cursor-name`, `.editor__cursor-sel`, `.editor__cursors`, `.editor__dialog`, `.editor__dialog-actions`, `.editor__dialog-field`, `.editor__dialog-label`, `.editor__glyph`, `.editor__icon-off`, `.editor__icon-on`, `.editor__message`, `.editor__panes`, `.editor__popover`, `.editor__preview`, `.editor__preview-note`, `.editor__preview-raw`, `.editor__save`, `.editor__save-dot`, `.editor__save-retry`, `.editor__select`, `.editor__sep`, `.editor__source`, `.editor__spacer`, `.editor__split`, `.editor__status`, `.editor__status--save`, `.editor__surface`, `.editor__table-tools`, `.editor__tool`, `.editor__tool--text`, `.editor__toolbar`, `.editor__upload`, `.editor__upload--error`, `.editor__upload-bar`, `.editor__upload-body`, `.editor__upload-name`, `.editor__upload-remove`, `.editor__upload-thumb`, `.editor__uploads`, `.editor__view`, `.editor__view--split`, `.editor__views`, `.js`, `.select`, `.select__text`
 
 ## Behaviour
 
 `components/editor/editor.js` ships in `ui.js` (delegated on `document`, re-initialised after a rAPId swap).
 
-Attributes it reads or writes: `data-editor`, `data-editor-cmd`, `data-editor-count`, `data-editor-dialog`, `data-editor-dialog-cancel`, `data-editor-dialog-label`, `data-editor-dialog-ok`, `data-editor-field`, `data-editor-field-wrap`, `data-editor-fullscreen`, `data-editor-level`, `data-editor-max`, `data-editor-message`, `data-editor-mode`, `data-editor-popover`, `data-editor-preview`, `data-editor-preview-panel`, `data-editor-ready`, `data-editor-sanitize`, `data-editor-surface`, `data-editor-table`, `data-editor-table-tools`, `data-editor-upload`, `data-editor-uploading`, `data-editor-view`, `data-editor-was-disabled`, `data-label-characters-max`, `data-label-characters-one`, `data-label-characters-other`, `data-label-count`, `data-label-fullscreen`, `data-label-fullscreen-leave`, `data-label-image-alt`, `data-label-image-url`, `data-label-insert-codeblock`, `data-label-insert-image`, `data-label-insert-link`, `data-label-preview-missing`, `data-label-sanitize-failed`, `data-label-sanitizing`, `data-label-table-cell`, `data-label-table-column`, `data-label-task-done`, `data-label-text`, `data-label-upload-failed`, `data-label-upload-failed-status`, `data-label-upload-name`, `data-label-upload-no-url`, `data-label-uploading`, `data-label-url`, `data-label-words-one`, `data-label-words-other`, `data-select`.
+Attributes it reads or writes: `data-editor`, `data-editor-autosave`, `data-editor-autosave-delay`, `data-editor-bubble`, `data-editor-cmd`, `data-editor-count`, `data-editor-cursor-caret`, `data-editor-cursor-sel`, `data-editor-cursor-sel-copy`, `data-editor-cursor-template`, `data-editor-cursors`, `data-editor-cursors-layer`, `data-editor-dialog`, `data-editor-dialog-cancel`, `data-editor-dialog-label`, `data-editor-dialog-ok`, `data-editor-field`, `data-editor-field-wrap`, `data-editor-fullscreen`, `data-editor-level`, `data-editor-max`, `data-editor-message`, `data-editor-mode`, `data-editor-peer`, `data-editor-popover`, `data-editor-preview`, `data-editor-preview-panel`, `data-editor-ready`, `data-editor-sanitize`, `data-editor-save`, `data-editor-save-live`, `data-editor-save-retry`, `data-editor-save-text`, `data-editor-split`, `data-editor-surface`, `data-editor-table`, `data-editor-table-tools`, `data-editor-upload`, `data-editor-upload-bar`, `data-editor-upload-name`, `data-editor-upload-remove`, `data-editor-upload-template`, `data-editor-upload-thumb`, `data-editor-uploading`, `data-editor-uploads`, `data-editor-view`, `data-editor-was-disabled`, `data-label-autosave-failed`, `data-label-autosave-saved`, `data-label-autosave-saving`, `data-label-autosave-unsaved`, `data-label-characters-max`, `data-label-characters-one`, `data-label-characters-other`, `data-label-count`, `data-label-fullscreen`, `data-label-fullscreen-leave`, `data-label-image-alt`, `data-label-image-url`, `data-label-insert-codeblock`, `data-label-insert-image`, `data-label-insert-link`, `data-label-preview-missing`, `data-label-sanitize-failed`, `data-label-sanitizing`, `data-label-table-cell`, `data-label-table-column`, `data-label-task-done`, `data-label-text`, `data-label-upload-failed`, `data-label-upload-failed-status`, `data-label-upload-name`, `data-label-upload-no-url`, `data-label-upload-progress`, `data-label-uploading`, `data-label-url`, `data-label-words-one`, `data-label-words-other`, `data-select`, `data-state`.
 
-Events: `editor:upload`, `select:refresh`.
+Events: `editor:caret`, `editor:save-error`, `editor:saved`, `editor:upload`, `rapid:push`, `select:refresh`.

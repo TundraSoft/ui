@@ -124,6 +124,7 @@ import { usage as liveFeedUsage } from "./usage/live-feed.ts";
 import { usage as presenceUsage } from "./usage/presence.ts";
 import { usage as loadingBarUsage } from "./usage/loading-bar.ts";
 import { usage as loadMoreUsage } from "./usage/load-more.ts";
+import { usage as editorLiveUsage } from "./usage/editor-live.ts";
 
 export type UsageExample = {
   title: string;
@@ -195,6 +196,7 @@ const splitUsage: Record<string, UsageExample[]>[] = [
   presenceUsage,
   loadingBarUsage,
   loadMoreUsage,
+  editorLiveUsage,
 ];
 
 type Invoice = { id: string; client: string; status: string; total: string };
@@ -2368,4 +2370,11 @@ const ownUsage: Record<string, UsageExample[]> = {
   ],
 };
 
-export const usage: Record<string, UsageExample[]> = Object.assign({}, ownUsage, ...splitUsage);
+/** A key in more than one place (a component with a file of extra examples) keeps them all, in that order. */
+export const usage: Record<string, UsageExample[]> = [ownUsage, ...splitUsage].reduce(
+  (all: Record<string, UsageExample[]>, part) => {
+    for (const [key, examples] of Object.entries(part)) all[key] = [...(all[key] ?? []), ...examples];
+    return all;
+  },
+  {},
+);

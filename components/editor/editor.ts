@@ -24,6 +24,30 @@ export type EditorMode = "markdown" | "html";
 export type EditorToolbar = "full" | "basic" | "minimal";
 
 /**
+ * How a markdown editor shows the server's preview. `"tab"`: Write and
+ * Preview take turns in one place. `"split"`: a third button, Split, puts
+ * the source and the preview side by side under ONE scrollbar — both
+ * panes move together, the preview keyed to the source by heading, and
+ * the preview is fetched again a moment after typing stops. Write stays
+ * the default view either way; `false` renders no preview at all.
+ */
+export type EditorPreview = "tab" | "split";
+
+/**
+ * Saving while someone writes: after `delay` ms without a keystroke the
+ * editor POSTs its value to `action` (urlencoded, the field named like
+ * the editor, with the CSRF and swap headers read from `<body data-*>`)
+ * and says so in the status bar — Saving…, Saved, or Not saved with a
+ * Retry button. Any 2xx reply is a save; the body is not read.
+ */
+export type EditorAutosave = {
+  /** The route that stores a draft. */
+  action: string;
+  /** Quiet time after the last keystroke before a save, in ms. @default 1500 */
+  delay?: number;
+};
+
+/**
  * The words an `Editor` prints of its own: every toolbar button, the
  * link / image / code-block form, the table tools, the status bar, and
  * what editor.js says and inserts. `{…}` marks a value filled in.
@@ -181,6 +205,25 @@ export type EditorLabels = {
   uploadFailedStatus: string;
   /** The status message for an upload whose reply held no usable URL (editor.js). @default "Upload failed: no URL returned" */
   uploadNoUrl: string;
+  /* -- split preview, bubble toolbar, upload progress, autosave -- */
+  /** The Split view's button (markdown with `preview: "split"`). @default "Split" */
+  split: string;
+  /** Accessible name of the toolbar that floats over a selection (`bubble`). @default "Selection formatting" */
+  bubble: string;
+  /** An upload's line while it streams: `{name}` the file, `{percent}` how far (editor.js). @default "{name} · {percent}%" */
+  uploadProgress: string;
+  /** Accessible name of the button that removes a failed upload's placeholder. @default "Remove" */
+  uploadRemove: string;
+  /** Autosave: what the status bar shows between a keystroke and the save (editor.js). @default "Unsaved changes" */
+  autosaveUnsaved: string;
+  /** Autosave: while the draft is on its way (editor.js). @default "Saving…" */
+  autosaveSaving: string;
+  /** Autosave: once the server took it (editor.js). @default "Saved" */
+  autosaveSaved: string;
+  /** Autosave: the save failed; the Retry button shows beside it (editor.js). @default "Not saved" */
+  autosaveFailed: string;
+  /** Autosave: the button that tries a failed save again. @default "Retry" */
+  autosaveRetry: string;
 };
 
 /** English defaults of {@link EditorLabels}. */
@@ -261,6 +304,15 @@ export const EDITOR_LABELS: EditorLabels = {
   uploadFailed: "Upload failed",
   uploadFailedStatus: "Upload failed ({status})",
   uploadNoUrl: "Upload failed: no URL returned",
+  split: "Split",
+  bubble: "Selection formatting",
+  uploadProgress: "{name} · {percent}%",
+  uploadRemove: "Remove",
+  autosaveUnsaved: "Unsaved changes",
+  autosaveSaving: "Saving…",
+  autosaveSaved: "Saved",
+  autosaveFailed: "Not saved",
+  autosaveRetry: "Retry",
 };
 
 export type EditorProps = {
@@ -322,14 +374,46 @@ export type EditorProps = {
   sanitizeAction?: string;
   /**
    * A route that stores an image dropped or pasted into the editor: it
-   * receives the file as multipart `file` (with the CSRF header read
-   * from `<body data-*>`) and answers with the stored image's URL as plain
-   * text. The editor shows an "Uploading…" placeholder meanwhile and then
-   * inserts `![name](url)` (markdown) or an `<img>` (html). Plain `fetch`,
-   * so it works without the runtime; without this prop a dropped file is
-   * ignored.
+   * receives the file as multipart `file` (with the CSRF and swap headers
+   * read from `<body data-*>`) and answers with the stored image's URL as
+   * plain text. Meanwhile a placeholder holds the image's place — in the
+   * text where the caret was (html), or in a tray above the status bar
+   * (markdown, where the text keeps an `![Uploading…]()` marker) — with a
+   * thumbnail, the name and a `<progress>` bar filled from the upload's
+   * own progress (XMLHttpRequest, so it works without the runtime). On
+   * success it becomes the image (`<img>` or `![name](url)`); on failure
+   * it stays, in an error state with the reason and a Remove button.
+   * Without this prop a dropped file is ignored.
    */
   uploadAction?: string;
+  /**
+   * Markdown only: how the server-rendered preview is shown (see
+   * {@link EditorPreview}). @default "tab"
+   */
+  preview?: EditorPreview | false;
+  /**
+   * A small toolbar that floats over selected text (bold, italic,
+   * strikethrough, link, plus underline in html mode and inline code in
+   * markdown), placed beside the selection and closed by Escape or a
+   * click elsewhere. Alt+F10 moves focus into it while it shows; the main
+   * toolbar stays the keyboard path to every command. @default false
+   */
+  bubble?: boolean;
+  /** Save drafts to the server after a pause (see {@link EditorAutosave}). */
+  autosave?: EditorAutosave;
+  /**
+   * Other people's carets and selections, as coloured markers with their
+   * names. Name of the rAPId live channel (`ui.live: true`) whose
+   * `rapid:push` events carry them: `data` is `{ id, name, offset, end?,
+   * tone? }` (or a list of those, or `{ cursors: [...] }`), offsets in
+   * characters of the text — the textarea's value in markdown, the
+   * visible text in html mode — `tone` 1–6 picks a colour (else one is
+   * derived from `id`), and `{ id, gone: true }` removes one. Presence
+   * only: nothing here merges edits. The editor reports its own caret as
+   * `editor:caret` (`detail: { start, end }`, same offsets) for the app
+   * to publish.
+   */
+  cursors?: string;
   /** Which toolbar groups render. @default "full" */
   toolbar?: EditorToolbar;
   /** The footer with the live word and character count. @default true */
@@ -439,6 +523,54 @@ function tool(t: Tool, disabled: boolean | undefined, l: EditorLabels): Html {
   `;
 }
 
+/** The commands the floating selection toolbar carries, per mode. */
+const BUBBLE: Record<EditorMode, ToolName[]> = {
+  html: ["bold", "italic", "underline", "strike", "link"],
+  markdown: ["bold", "italic", "strike", "code", "link"],
+};
+
+/** The floating selection toolbar (`bubble`): the same tools as the main toolbar, so the same handlers run them. */
+function bubbleBar(mode: EditorMode, disabled: boolean | undefined, l: EditorLabels): Html {
+  const tools = BUBBLE[mode].map((cmd) => TOOLS.find((t) => t.cmd === cmd)!);
+  return html`<div class="editor__bubble" data-editor-bubble role="toolbar" aria-label="${l.bubble}" hidden>${
+    tools.map((t) => tool(t, disabled, l))
+  }</div>`;
+}
+
+/**
+ * The upload placeholder, drawn once and cloned by editor.js for every
+ * image (inline in html mode, in the tray in markdown).
+ */
+function uploadTemplate(l: EditorLabels): Html {
+  return html`<template data-editor-upload-template><span class="editor__upload" contenteditable="false"
+      data-editor-uploading><img class="editor__upload-thumb" alt="" data-editor-upload-thumb><span
+        class="editor__upload-body"><span class="editor__upload-name" data-editor-upload-name></span><progress
+          class="progress progress--sm progress--accent editor__upload-bar" max="100"
+          data-editor-upload-bar></progress></span><button type="button"
+        class="editor__upload-remove" data-editor-upload-remove aria-label="${l.uploadRemove}" hidden>${
+    Icon("x", { size: 14 })
+  }</button></span></template>`;
+}
+
+/** The autosave state in the status bar: a dot, the words, a polite announcement, Retry. */
+function saveState(l: EditorLabels, disabled: boolean | undefined): Html {
+  return html`<span class="editor__save" data-editor-save data-state="idle"><span class="editor__save-dot"
+      aria-hidden="true"></span><span class="editor__save-text" data-editor-save-text aria-hidden="true"></span><span
+      class="sr-only" data-editor-save-live role="status"></span><button type="button" class="editor__save-retry"
+      data-editor-save-retry hidden${
+    renderAttrs({ disabled: disabled ? "" : undefined })
+  }>${l.autosaveRetry}</button></span>`;
+}
+
+/** Other people's carets: the layer over the text and the marker each one clones. */
+const CURSORS = html`
+  <div class="editor__cursors" data-editor-cursors-layer aria-hidden="true"></div>
+  <template
+    data-editor-cursor-template><span class="editor__cursor"><span class="editor__cursor-sel"
+          data-editor-cursor-sel hidden></span><span class="editor__cursor-caret" data-editor-cursor-caret><span
+            class="editor__cursor-name" data-field="name"></span></span></span></template>
+`;
+
 export function Editor(props: EditorProps): Html {
   const l = resolveLabels(EDITOR_LABELS, props.labels);
   const name = props.ariaLabel ?? props.label;
@@ -475,7 +607,24 @@ export function Editor(props: EditorProps): Html {
       <button type="button" class="editor__view" data-editor-view="${view}" aria-pressed="${pressed ? "true" : "false"}"
         ${renderAttrs({ disabled: props.disabled ? "" : undefined })}>${text}</button>
     `;
-  const views = mode === "markdown"
+  const previewKind = mode === "markdown" ? props.preview ?? "tab" : false;
+  const views = previewKind === "split"
+    ? html`
+      <span class="editor__views" role="group"
+        aria-label="${l.views}">${viewButton(
+          "write",
+          l.write,
+          true,
+        )}<button type="button" class="editor__view editor__view--split" data-editor-view="split" aria-pressed="false"
+              ${renderAttrs({ disabled: props.disabled ? "" : undefined })}>${l.split}</button>${viewButton(
+                "preview",
+                l.preview,
+                false,
+              )}</span>
+    `
+    : previewKind === false && mode === "markdown"
+    ? ""
+    : mode === "markdown"
     ? html`
       <span class="editor__views" role="group"
         aria-label="${l
@@ -575,15 +724,43 @@ export function Editor(props: EditorProps): Html {
     `
     : "";
 
+  const autosave = props.autosave?.action ? props.autosave : undefined;
   const status = props.statusBar === false ? "" : html`
     <div class="editor__status">
       <span class="editor__count" data-editor-count aria-live="off">${fill(l.count, {
         words: fill(l.wordsOther, { n: 0 }),
         characters: fill(l.charactersOther, { n: 0 }),
       })}</span>
-      <span class="editor__message" data-editor-message role="status" aria-live="polite"></span>
+      <span class="editor__message" data-editor-message role="status" aria-live="polite"></span>${autosave
+        ? saveState(l, props.disabled)
+        : ""}
     </div>
   `;
+  // Autosave without the status bar still needs a place to say how the save went.
+  const saveBar = props.statusBar === false && autosave
+    ? html`<div class="editor__status editor__status--save">${saveState(l, props.disabled)}</div>`
+    : "";
+
+  const previewPanel = previewKind === false
+    ? ""
+    : html`<div class="editor__preview" data-editor-preview-panel hidden aria-live="polite"></div>`;
+  // Split: the source and the preview share one scroll box (editor.css, editor.js).
+  const body = previewKind === "split"
+    ? html`
+      <div class="editor__split" data-editor-split>
+        <div class="editor__panes">${source}${previewPanel}</div>
+      </div>
+    `
+    : html`${source}${surface}${previewPanel}`;
+  const extras = html`${props.bubble ? bubbleBar(mode, props.disabled, l) : ""}${
+    props.uploadAction ? uploadTemplate(l) : ""
+  }${props.uploadAction && mode === "markdown" ? html`<div class="editor__uploads" data-editor-uploads></div>` : ""}${
+    props.cursors ? CURSORS : ""
+  }`;
+  const extended = Boolean(
+    previewKind === "split" || previewKind === false && mode === "markdown" ||
+      props.bubble || props.uploadAction || autosave || props.cursors,
+  );
 
   return html`
     <div${classAttrs(
@@ -599,6 +776,9 @@ export function Editor(props: EditorProps): Html {
         "data-editor-sanitize": mode === "html" ? props.sanitizeAction || undefined : undefined,
         "data-editor-upload": props.uploadAction,
         "data-editor-max": props.maxLength === undefined ? undefined : String(props.maxLength),
+        "data-editor-autosave": autosave?.action,
+        "data-editor-autosave-delay": autosave?.delay === undefined ? undefined : String(autosave.delay),
+        "data-editor-cursors": props.cursors || undefined,
         // What editor.js says and inserts (it holds English only as a fallback).
         ...labelAttrs({
           fullscreen: l.fullscreen,
@@ -627,11 +807,19 @@ export function Editor(props: EditorProps): Html {
           uploadFailed: l.uploadFailed,
           uploadFailedStatus: l.uploadFailedStatus,
           uploadNoUrl: l.uploadNoUrl,
+          uploadProgress: props.uploadAction ? l.uploadProgress : undefined,
+          autosaveUnsaved: autosave ? l.autosaveUnsaved : undefined,
+          autosaveSaving: autosave ? l.autosaveSaving : undefined,
+          autosaveSaved: autosave ? l.autosaveSaved : undefined,
+          autosaveFailed: autosave ? l.autosaveFailed : undefined,
         }),
       })}><div class="editor__toolbar" role="toolbar" aria-label="${l.toolbar}">${toolbar}<span
-          class="editor__spacer"></span>${views}${fullscreen}</div>${tableTools}${dialog}${source}${surface}${mode ===
-              "markdown"
-            ? html`<div class="editor__preview" data-editor-preview-panel hidden aria-live="polite"></div>`
-            : ""}${status}</div>
+          class="editor__spacer"></span>${views}${fullscreen}</div>${tableTools}${dialog}${extended
+            ? html`${body}${extras}`
+            : html`${source}${surface}${
+              mode === "markdown"
+                ? html`<div class="editor__preview" data-editor-preview-panel hidden aria-live="polite"></div>`
+                : ""
+            }`}${status}${saveBar}</div>
   `;
 }
