@@ -9413,11 +9413,17 @@ async function tableFeatures(group: string): Promise<void> {
 
   /* ------------------------------------------------------ lazy details */
   {
-    // No runtime on this page: the first open shows the link.
+    // Nothing on this page can answer the fetch: the first open ends with
+    // the link. (The page's stand-in runtime, there for the live cases, has
+    // no fragment for it, so its request fails after its delay.)
     const p = await open();
     await centre(p, "#cat-dt-lazy");
     await p.click(toggleOf("cat-dt-lazy", "a1"));
-    await pause(400);
+    await p.waitForFunction(
+      () => document.querySelector("#cat-dt-lazy-detail-a1 .data-table__detail-link")?.getClientRects().length,
+      { timeout: 2000 },
+    ).catch(() => {});
+    await pause(100);
     const inert = await p.$eval("#cat-dt-lazy-detail-a1", (detail) => {
       const link = detail.querySelector<HTMLAnchorElement>(".data-table__detail-link")!;
       return {
@@ -10795,7 +10801,7 @@ async function consoleGaps(page: Page, group: string): Promise<void> {
     const copy = await page.evaluate(() => ({
       text: (globalThis as unknown as { __copied?: string }).__copied,
       marked: document.getElementById("cat-copy")!.hasAttribute("data-copied"),
-      shows: getComputedStyle(document.querySelector("#cat-copy .btn__copy-done")!).display !== "none",
+      shows: getComputedStyle(document.querySelector("#cat-copy .btn__copy-done")!).visibility === "visible",
     }));
     check(
       copy.text === "https://go.acme.com/spring" && copy.marked && copy.shows,
@@ -10810,7 +10816,7 @@ async function consoleGaps(page: Page, group: string): Promise<void> {
         name: b.getAttribute("aria-label"),
         visibleText: b.textContent!.trim(),
         icon: b.classList.contains("btn--icon"),
-        check: getComputedStyle(b.querySelector(".btn__copy-done")!).display !== "none",
+        check: getComputedStyle(b.querySelector(".btn__tick")!).display !== "none",
       };
     });
     check(
@@ -14178,13 +14184,1123 @@ async function realtimeKit(group: string): Promise<void> {
  * paints more than one flat colour forced; and that a focus ring drawn
  * normally is drawn forced too.
  */
+/**
+ * Static demos that used to show nothing (2026-12-17): on the demo site
+ * there is no rAPId runtime, so Button({ progress }) never filled, a full
+ * hold had no visible result and confetti on success had no case. The
+ * harness's stand-in runtime now reports an upload (`data-demo-progress`),
+ * a hold opens a toast, and a save that succeeds bursts while one that
+ * fails does not.
+ */
+async function staticDemoResults(group: string): Promise<void> {
+  if (group !== "actions") return;
+  const open = async (name: string) => {
+    const p = await browser.newPage();
+    await p.emulateMediaFeatures([{ name: "prefers-color-scheme", value: "light" }]);
+    await p.setViewport({ width: 1280, height: 900 });
+    p.on("pageerror", (e) => fail(`${fileOf(name)} (static demos): pageerror: ${e}`));
+    await p.goto(`file://${root}/${fileOf(name)}`, { waitUntil: "networkidle0", timeout: 30000 });
+    return p;
+  };
+  const centre = async (p: Page, selector: string) => {
+    await p.$eval(selector, (el) => el.scrollIntoView({ block: "center", behavior: "instant" }));
+    return await p.$eval(selector, (el) => {
+      const r = el.getBoundingClientRect();
+      return { x: r.left + r.width / 2, y: r.top + r.height / 2 };
+    });
+  };
+  const toasts = (p: Page, text: string) =>
+    p.$$eval("#toast-region .toast", (els, text) => els.filter((el) => el.textContent?.includes(text)).length, text);
+
+  {
+    const p = await open("button");
+    // Progress: the stand-in reports the upload in steps; the bar rises, then the reply lands.
+    const seen = await p.evaluate(async () => {
+      const button = document.querySelector("#cat-btn-progress") as HTMLElement;
+      const values: number[] = [];
+      const read = () => {
+        const v = parseFloat(button.style.getPropertyValue("--btn-progress"));
+        if (!Number.isNaN(v) && v !== values[values.length - 1]) values.push(v);
+      };
+      button.click();
+      const progressing = button.classList.contains("is-progressing");
+      for (let t = 0; t < 2400; t += 40) {
+        read();
+        await new Promise((ok) => setTimeout(ok, 40));
+      }
+      return { values, progressing };
+    });
+    const rising = seen.values.every((v, i) => i === 0 || v > seen.values[i - 1]);
+    check(
+      seen.progressing && seen.values.length >= 4 && rising && seen.values[seen.values.length - 1] === 1,
+      `actions: the progress button fills from the stand-in's rapid:progress (${JSON.stringify(seen)})`,
+    );
+    const landed = await p.$eval("#cat-btn-progress-out", (el) => el.textContent?.trim() ?? "");
+    check(
+      landed.startsWith("Loaded."),
+      `actions: the progress button's reply lands after the upload (${JSON.stringify(landed)})`,
+    );
+
+    // Hold: a short press shows nothing, a full hold shows the toast.
+    const box = await centre(p, "#cat-btn-hold");
+    await p.mouse.move(box.x, box.y);
+    await p.mouse.down();
+    await pause(300);
+    await p.mouse.up();
+    await pause(300);
+    const short = await toasts(p, "Project deleted.");
+    await p.mouse.down();
+    await pause(1600);
+    await p.mouse.up();
+    await pause(300);
+    const full = await toasts(p, "Project deleted.");
+    check(
+      short === 0 && full === 1,
+      `actions: a short press on a hold button shows no toast and a full hold shows one (${short}, ${full})`,
+    );
+    await p.close();
+  }
+
+  {
+    const p = await open("effects");
+    // Burst on success: confetti after the stand-in swaps the reply in, none after an error.
+    await p.evaluate(() => {
+      const w = globalThis as unknown as { bursts: number };
+      w.bursts = 0;
+      new MutationObserver((records) => {
+        for (const r of records) {
+          for (const n of r.addedNodes) if ((n as Element).classList?.contains("effect-burst")) w.bursts++;
+        }
+      }).observe(document.body, { childList: true });
+    });
+    const bursts = () => p.evaluate(() => (globalThis as unknown as { bursts: number }).bursts);
+    const okBox = await centre(p, "#cat-fx-burst-ok");
+    await p.mouse.click(okBox.x, okBox.y);
+    const early = await bursts();
+    await pause(800);
+    const after = await bursts();
+    const saved = await toasts(p, "Saved.");
+    const failBox = await centre(p, "#cat-fx-burst-fail");
+    await p.mouse.click(failBox.x, failBox.y);
+    await pause(800);
+    const failed = (await bursts()) - after;
+    check(
+      early === 0 && after === 1 && saved === 1 && failed === 0,
+      `actions: a success burst fires only when the save succeeds (before ${early}, after ${after}, toast ${saved}, failed ${failed})`,
+    );
+    await p.close();
+  }
+}
+
+/**
+ * The data-grid opt-ins of DataTable (2026-12-17): sections that fold with
+ * subtotals and sticky headings, tiny charts, cells edited in place, cards
+ * under section headings on a phone, and rows the server pushes, which glow.
+ * Outcomes, measured: rows on screen, positions, widths, posted fields.
+ */
+async function dataGridMocks(group: string): Promise<void> {
+  if (group !== "data") return;
+  const open = async (width = 1280, reduced = false) => {
+    const p = await browser.newPage();
+    await p.emulateMediaFeatures([
+      { name: "prefers-color-scheme", value: "light" },
+      { name: "prefers-reduced-motion", value: reduced ? "reduce" : "no-preference" },
+    ]);
+    await p.setViewport({ width, height: 900 });
+    p.on("pageerror", (e) => fail(`${fileOf("data-table")} (data grid): pageerror: ${e}`));
+    await p.goto(`file://${root}/${fileOf("data-table")}`, { waitUntil: "networkidle0", timeout: 30000 });
+    return p;
+  };
+
+  // Sections: fold and unfold, subtotals, a sticky heading.
+  {
+    const p = await open();
+    const r = await p.evaluate(async () => {
+      const sleep = (ms: number) => new Promise((done) => setTimeout(done, ms));
+      const table = document.querySelector<HTMLElement>("#cat-grid-sections")!;
+      table.scrollIntoView({ block: "center", behavior: "instant" });
+      const shown = () =>
+        [...table.querySelectorAll("tr.data-table__row")].filter((row) => row.getClientRects().length).length;
+      const toggle = (group: string) =>
+        table.querySelector<HTMLButtonElement>(`tbody[data-group="${group}"] [data-group-toggle]`)!;
+      const start = shown();
+      const partnersStart = toggle("Partners").getAttribute("aria-expanded");
+      toggle("Marketing").click();
+      await sleep(50);
+      const folded = shown();
+      const marketingAria = toggle("Marketing").getAttribute("aria-expanded");
+      const subtotalWhileFolded = Boolean(
+        table.querySelector('tbody[data-group="Marketing"] .data-table__subtotal')?.getClientRects().length,
+      );
+      let event: unknown = null;
+      table.addEventListener("data-table:group", (e) => (event = (e as CustomEvent).detail), { once: true });
+      toggle("Partners").click();
+      await sleep(400);
+      const unfolded = shown();
+      toggle("Marketing").click();
+      await sleep(400);
+      const subtotals = [...table.querySelectorAll(".data-table__subtotal")].map((row) =>
+        row.querySelector("td.data-table__num")?.textContent?.trim()
+      );
+      // Sticky: scroll the capped box until Product's rows pass under the header.
+      const box = table.querySelector<HTMLElement>(".data-table__scroll")!;
+      const heading = table.querySelector<HTMLElement>('tbody[data-group="Product"] .data-table__group > th')!;
+      // The header's cells are what stick (thead itself scrolls away).
+      const head = table.querySelector("thead th:not(.data-table__select)")!;
+      const row = table.querySelector<HTMLElement>('tr[data-row-key="log"]')!;
+      box.scrollTop += row.getBoundingClientRect().top - head.getBoundingClientRect().bottom - 10;
+      await sleep(80);
+      const headBottom = head.getBoundingClientRect().bottom;
+      const stuckTop = heading.getBoundingClientRect().top;
+      const docsUnder = table.querySelector<HTMLElement>('tr[data-row-key="docs"]')!.getBoundingClientRect().top <
+        heading.getBoundingClientRect().bottom;
+      const hit = document.elementFromPoint(heading.getBoundingClientRect().left + 40, stuckTop + 6);
+      return {
+        start,
+        partnersStart,
+        folded,
+        marketingAria,
+        subtotalWhileFolded,
+        unfolded,
+        event,
+        subtotals,
+        headBottom,
+        stuckTop,
+        docsUnder,
+        hitHeading: Boolean(hit && heading.contains(hit)),
+      };
+    });
+    check(
+      r.start === 5 && r.partnersStart === "false",
+      `DataTable groups: a group rendered folded shows its rows (${r.start} rows, aria-expanded ${r.partnersStart})`,
+    );
+    check(
+      r.folded === 2 && r.marketingAria === "false" && r.subtotalWhileFolded,
+      `DataTable groups: folding Marketing leaves ${r.folded} rows (want 2), aria-expanded ${r.marketingAria}, subtotal shown ${r.subtotalWhileFolded}`,
+    );
+    check(
+      r.unfolded === 4 && JSON.stringify(r.event) === JSON.stringify({ group: "Partners", collapsed: false }),
+      `DataTable groups: unfolding Partners shows ${r.unfolded} rows (want 4), event ${JSON.stringify(r.event)}`,
+    );
+    check(
+      r.subtotals.join() === "7,946,6,947,506",
+      `DataTable groups: subtotals read ${r.subtotals.join(" | ")} (want 7,946 | 6,947 | 506)`,
+    );
+    check(
+      Math.abs(r.stuckTop - r.headBottom) <= 1.5 && r.docsUnder && r.hitHeading,
+      `DataTable groups.sticky: the heading sits at ${r.stuckTop}, not under the header (${r.headBottom}), or rows do not pass beneath it`,
+    );
+    await p.close();
+  }
+
+  // Tiny charts, an editable cell by keyboard, compact in a flush card.
+  {
+    const p = await open();
+    const bars = await p.evaluate(() => {
+      const table = document.querySelector<HTMLElement>("#cat-grid-charts")!;
+      table.scrollIntoView({ block: "center", behavior: "instant" });
+      return [...table.querySelectorAll<HTMLElement>("tr.data-table__row")].map((row) => {
+        const bar = row.querySelector(".data-table__chart--bar")!;
+        const track = bar.querySelector(".data-table__chart-track")!.getBoundingClientRect().width;
+        const fill = bar.querySelector(".data-table__chart-fill")!.getBoundingClientRect().width;
+        const columns = [...row.querySelectorAll(".data-table__chart--bars .data-table__chart-fill")].map((c) =>
+          c.getBoundingClientRect().height
+        );
+        return {
+          share: fill / track,
+          text: bar.querySelector(".data-table__chart-value")?.textContent?.trim(),
+          spoken: row.querySelector(".data-table__chart--bars .sr-only")?.textContent?.trim(),
+          hidden: [...row.querySelectorAll(".data-table__chart-svg")].every((svg) =>
+            svg.getAttribute("aria-hidden") === "true"
+          ),
+          columns,
+        };
+      });
+    });
+    const clicks = [4812, 1930, 1204, 6105, 842];
+    const largest = Math.max(...clicks);
+    check(
+      bars.length === 5 && bars.every((b, i) => Math.abs(b.share - clicks[i] / largest) < 0.02),
+      `DataTable chart bar: widths are not the value over the column's largest (${
+        bars.map((b) => b.share.toFixed(2))
+      })`,
+    );
+    check(
+      bars[0]?.text === "4,812" && bars.every((b) => b.hidden),
+      `DataTable chart: the value is not text beside a hidden picture (${bars[0]?.text})`,
+    );
+    const week = bars[0]?.columns ?? [];
+    check(
+      bars[0]?.spoken === "Last 7 days: 3, 5, 4, 8, 9, 7, 10" && week.length === 7 &&
+        Math.abs(week[6] / week[0] - 10 / 3) < 0.2,
+      `DataTable chart bars: the series is not spoken, or the columns are not proportional (${
+        bars[0]?.spoken
+      }; ${week})`,
+    );
+
+    // Edit by keyboard: F2 opens, Escape cancels, Enter posts the cell's own form.
+    await p.evaluate(() => {
+      const cell = document.querySelector<HTMLElement>('#cat-grid-edit tr[data-row-key="spring"] td')!;
+      cell.scrollIntoView({ block: "center", behavior: "instant" });
+      cell.querySelector<HTMLElement>("[data-inline-edit-open]")!.focus();
+      (globalThis as unknown as { posted: unknown[] }).posted = [];
+      document.addEventListener("submit", (event) => {
+        const form = event.target as HTMLFormElement;
+        event.preventDefault();
+        (globalThis as unknown as { posted: unknown[] }).posted.push({
+          fields: [...new FormData(form).entries()].map(([k, v]) => `${k}=${v}`),
+          action: form.getAttribute("data-action"),
+          target: form.getAttribute("data-target"),
+          swap: form.getAttribute("data-swap"),
+          inForm: Boolean(form.parentElement?.closest("form")),
+        });
+      });
+    });
+    const input = "#cat-grid-edit-edit-name-spring-input";
+    await p.keyboard.press("F2");
+    await pause(150);
+    const opened = await p.evaluate((sel) => document.activeElement === document.querySelector(sel), input);
+    await p.keyboard.type("Spring sale");
+    await p.keyboard.press("Escape");
+    await pause(150);
+    const cancelled = await p.evaluate((sel) => ({
+      value: document.querySelector<HTMLInputElement>(sel)!.value,
+      editing: document.querySelector("#cat-grid-edit-edit-name-spring")!.hasAttribute("data-editing"),
+      focus: document.activeElement?.matches("[data-inline-edit-open]") ?? false,
+    }), input);
+    check(opened, "DataTable edit: F2 in the cell did not open its editor with focus in the field");
+    check(
+      cancelled.value === "Spring launch" && !cancelled.editing && cancelled.focus,
+      `DataTable edit: Escape did not restore the value and close (${JSON.stringify(cancelled)})`,
+    );
+    await p.keyboard.press("Enter");
+    await pause(150);
+    await p.evaluate((sel) => (document.querySelector<HTMLInputElement>(sel)!.value = ""), input);
+    await p.keyboard.type("Spring sale");
+    await p.keyboard.press("Enter");
+    await pause(200);
+    const posted = await p.evaluate(() => (globalThis as unknown as { posted: Record<string, unknown>[] }).posted);
+    check(
+      posted.length === 1 && JSON.stringify(posted[0].fields).includes('"name=Spring sale"') &&
+        posted[0].action === "?cell=spring" && posted[0].target === "#cat-grid-edit-edit-name-spring" &&
+        posted[0].swap === "outer" && posted[0].inForm === false,
+      `DataTable edit: Enter did not post the cell's own form to swap itself (${JSON.stringify(posted)})`,
+    );
+
+    const compact = await p.evaluate(() => {
+      const table = document.querySelector<HTMLElement>("#cat-grid-compact")!;
+      table.scrollIntoView({ block: "center", behavior: "instant" });
+      const row = table.querySelector<HTMLElement>("tr.data-table__row")!;
+      const text = row.querySelector<HTMLElement>("[data-inline-edit-open]")!;
+      const card = table.closest(".card")!.getBoundingClientRect();
+      const box = table.getBoundingClientRect();
+      return {
+        row: row.getBoundingClientRect().height,
+        text: text.getBoundingClientRect().height,
+        border: getComputedStyle(table).borderTopWidth,
+        edges: Math.abs(box.left - card.left) <= 1.5 && Math.abs(box.right - card.right) <= 1.5,
+      };
+    });
+    check(
+      compact.row <= 29 && compact.text <= 28 && compact.text >= 24 && compact.border === "0px" && compact.edges,
+      `DataTable compact in a flush card: row ${compact.row}px, editor ${compact.text}px, border ${compact.border}, edges ${compact.edges}`,
+    );
+    await p.close();
+  }
+
+  // On a phone: cards under their section headings, the subtotal with them.
+  {
+    const p = await open(375);
+    const r = await p.evaluate(() => {
+      const table = document.querySelector<HTMLElement>("#cat-grid-sections")!;
+      table.scrollIntoView({ block: "start", behavior: "instant" });
+      return [...table.querySelectorAll<HTMLElement>("tbody.data-table__section")].map((section) => {
+        const heading = section.querySelector<HTMLElement>(".data-table__group")!.getBoundingClientRect();
+        const subtotal = section.querySelector<HTMLElement>(".data-table__subtotal")!.getBoundingClientRect();
+        const cards = [...section.querySelectorAll<HTMLElement>("tr.data-table__row")]
+          .filter((row) => row.getClientRects().length)
+          .map((row) => row.getBoundingClientRect());
+        return {
+          group: section.dataset.group,
+          heading: heading.height > 0,
+          order: cards.every((c) => c.top >= subtotal.bottom - 1) && subtotal.top >= heading.bottom - 1,
+          cards: cards.length,
+          cardsAreCards: cards.every((c) => c.width > 250),
+        };
+      });
+    });
+    check(
+      r.length === 3 && r.every((s) => s.heading && s.order && s.cardsAreCards) &&
+        r.map((s) => s.cards).join() === "3,2,0",
+      `DataTable groups on a phone: not heading, subtotal, then cards per section (${JSON.stringify(r)})`,
+    );
+    const overflow = await p.evaluate(() => document.documentElement.scrollWidth > innerWidth + 1);
+    check(!overflow, "DataTable groups on a phone: the page scrolls sideways");
+    await p.close();
+  }
+
+  // Pushed rows land, replace and glow; the glow goes again.
+  for (const reduced of [false, true]) {
+    const p = await open(1280, reduced);
+    const tag = reduced ? " (reduced motion)" : "";
+    const read = () =>
+      p.evaluate(() =>
+        [...document.querySelectorAll<HTMLTableRowElement>("#cat-grid-live tr[data-row-key]")].map((row) => ({
+          key: row.dataset.rowKey,
+          glow: getComputedStyle(row.cells[0]).backgroundColor,
+          clicks: row.cells[2].querySelector(".data-table__chart-value")?.textContent?.trim(),
+        }))
+      );
+    const none = (c: string) => c === "rgba(0, 0, 0, 0)" || c === "transparent";
+    await p.evaluate(() =>
+      document.querySelector("#cat-grid-live")!.scrollIntoView({ block: "center", behavior: "instant" })
+    );
+    await p.click("#cat-grid-live-new");
+    await pause(450);
+    const landed = await read();
+    const announced = await p.evaluate(() => document.querySelector("[data-ui-announcer]")?.textContent ?? "");
+    check(
+      landed.length === 5 && landed[0].key === "n1" && !none(landed[0].glow) &&
+        landed.slice(1).every((r) => none(r.glow)),
+      `DataTable live${tag}: a pushed row did not land on top glowing (${JSON.stringify(landed)})`,
+    );
+    check(announced.includes("1 new row"), `DataTable live${tag}: the new row was not announced (${announced})`);
+    await p.click("#cat-grid-live-update");
+    await pause(450);
+    const updated = await read();
+    const spring = updated.find((r) => r.key === "spring");
+    check(
+      updated.length === 5 && spring?.clicks === "4,932" && !none(spring.glow),
+      `DataTable live${tag}: a pushed known key did not replace its row glowing (${JSON.stringify(spring)})`,
+    );
+    await pause(2500);
+    const after = await read();
+    check(after.every((r) => none(r.glow)), `DataTable live${tag}: the glow stayed (${JSON.stringify(after)})`);
+    if (!reduced) {
+      // A log that grows at its end and keeps the newest five.
+      for (let i = 0; i < 4; i++) {
+        await p.click("#cat-grid-log-push");
+        await pause(350);
+      }
+      const log = await p.evaluate(() =>
+        [...document.querySelectorAll<HTMLElement>("#cat-grid-log tr[data-row-key]")].map((row) => row.dataset.rowKey)
+      );
+      check(
+        log.join() === "e0,e1,e2,e3,e4",
+        `DataTable live insert append / max: the log reads ${log.join()} (want e0,e1,e2,e3,e4)`,
+      );
+    }
+    await p.close();
+  }
+}
+
 /* Motion round (2026-12-16): what each new effect must do, measured. */
+/**
+ * The editor's suggestion lists and the word diff (the "Markdown and
+ * WYSIWYG editors" mocks, part B, 2026-12-17): `/` opens the block list
+ * under the trigger character and a filtered pick sets a heading in both
+ * modes, Escape closes it and keeps the text, `@` lists people and writes
+ * a mention (a chip in html mode that the submitted HTML and the paste
+ * whitelist keep), `:sm` lists emoji and inserts one, nothing opens while
+ * an IME composes, and a word diff marks only the words that changed.
+ */
+async function editorMocksB(group: string): Promise<void> {
+  if (group !== "forms" && group !== "cards") return;
+  const p = await openPage();
+  const visible = (sel: string) =>
+    p.$$eval(`${sel} [role=option]:not([hidden])`, (els) => els.map((e) => e.textContent?.trim() ?? ""));
+  const shown = (sel: string) => p.$eval(sel, (el) => !(el as HTMLElement).hidden);
+  const marks = (sel: string) =>
+    p.$eval(sel, (el) => ({
+      del: [...el.querySelectorAll("del.diff__word")].map((d) => d.textContent),
+      ins: [...el.querySelectorAll("ins.diff__word")].map((d) => d.textContent),
+      unmarkedRows: [...el.querySelectorAll("tr")].filter((tr) => !tr.querySelector(".diff__word")).map((tr) =>
+        tr.querySelector(".diff__text")?.textContent ?? ""
+      ),
+    }));
+
+  if (group === "forms") {
+    await go(p, "editor");
+    /* ---- markdown */
+    const md = "#cat-ed-suggest-md";
+    await p.evaluate((sel) => {
+      document.querySelector(`${sel}-editor`)!.scrollIntoView({ block: "center", behavior: "instant" });
+      const ta = document.querySelector<HTMLTextAreaElement>(sel)!;
+      ta.focus();
+      ta.setSelectionRange(ta.value.length, ta.value.length);
+    }, md);
+    await p.keyboard.type("/");
+    await pause();
+    const opened = await p.evaluate((sel) => {
+      const ta = document.querySelector<HTMLTextAreaElement>(sel)!;
+      const panel = document.querySelector<HTMLElement>(`${sel}-slash`)!;
+      const t = ta.getBoundingClientRect();
+      const r = panel.getBoundingClientRect();
+      const line = parseFloat(getComputedStyle(ta).lineHeight);
+      const pad = parseFloat(getComputedStyle(ta).paddingLeft);
+      return {
+        hidden: panel.hidden,
+        position: getComputedStyle(panel).position,
+        // "/" is the first character of the textarea's third line.
+        dx: Math.round(r.left - (t.left + ta.clientLeft + pad)),
+        dy: Math.round(r.top - (t.top + ta.clientTop + parseFloat(getComputedStyle(ta).paddingTop) + 3 * line)),
+        active: ta.getAttribute("aria-activedescendant"),
+        options: panel.querySelectorAll("[role=option]:not([hidden])").length,
+      };
+    }, md);
+    check(
+      !opened.hidden && opened.position === "fixed" && Math.abs(opened.dx) <= 4 && opened.dy >= 0 && opened.dy <= 10 &&
+        opened.active === "cat-ed-suggest-md-slash-opt-0" && opened.options === 12,
+      `forms: "/" did not open the block list at the caret (${JSON.stringify(opened)})`,
+    );
+    await p.keyboard.type("h2");
+    await pause();
+    const filtered = await visible(`${md}-slash`);
+    await p.keyboard.press("Enter");
+    await pause();
+    const afterHeading = await p.$eval(md, (el) => (el as HTMLTextAreaElement).value);
+    check(
+      filtered.length === 1 && filtered[0].includes("Heading 2") && afterHeading.endsWith("\n## ") &&
+        !(await shown(`${md}-slash`)),
+      `forms: "/h2" + Enter did not make a heading in markdown (${JSON.stringify({ filtered, afterHeading })})`,
+    );
+    // Escape closes the list and keeps the text; the same token stays closed while typing on.
+    await p.keyboard.type("Plan /qu");
+    await pause();
+    const quoteOpen = await shown(`${md}-slash`);
+    await p.keyboard.press("Escape");
+    await pause();
+    await p.keyboard.type("o");
+    await pause();
+    const afterEscape = {
+      open: await shown(`${md}-slash`),
+      value: await p.$eval(md, (el) => (el as HTMLTextAreaElement).value),
+      active: await p.$eval(md, (el) => el.getAttribute("aria-activedescendant")),
+    };
+    check(
+      quoteOpen && !afterEscape.open && afterEscape.value.endsWith("## Plan /quo") && afterEscape.active === null,
+      `forms: Escape did not close the block list and keep the text (${JSON.stringify({ quoteOpen, afterEscape })})`,
+    );
+    for (let i = 0; i < 4; i++) await p.keyboard.press("Backspace");
+    // @ lists people; the pick is a Markdown link to mention:<id>.
+    await p.keyboard.type("@ma");
+    await pause(400);
+    const people = await visible(`${md}-mention`);
+    await p.keyboard.press("Enter");
+    await pause();
+    // :sm lists emoji; the pick is the character.
+    await p.keyboard.type(":s");
+    await pause();
+    const oneLetter = await shown(`${md}-emoji`);
+    await p.keyboard.type("m");
+    await pause();
+    const emoji = await visible(`${md}-emoji`);
+    await p.keyboard.press("Enter");
+    await pause();
+    const mdValue = await p.$eval(md, (el) => (el as HTMLTextAreaElement).value);
+    check(
+      people.length === 1 && people[0].includes("Maya Patel") &&
+        mdValue.endsWith("## Plan [@Maya Patel](mention:maya) \u{1F604} "),
+      `forms: "@ma" did not write a mention in markdown (${JSON.stringify({ people, mdValue })})`,
+    );
+    check(
+      !oneLetter && emoji.some((e) => e.includes(":smile:")) && emoji.every((e) => e.includes("sm")),
+      `forms: ":sm" did not list emoji (one letter open ${oneLetter}; ${JSON.stringify(emoji)})`,
+    );
+    // No list opens while an IME composes, even for a trigger character.
+    await p.keyboard.press("Enter");
+    const cdp = await p.createCDPSession();
+    await cdp.send("Input.imeSetComposition", { text: "/", selectionStart: 1, selectionEnd: 1 });
+    await pause();
+    const composing = await shown(`${md}-slash`);
+    await cdp.send("Input.imeSetComposition", { text: "/h", selectionStart: 2, selectionEnd: 2 });
+    await pause();
+    const stillComposing = await shown(`${md}-slash`);
+    await cdp.send("Input.insertText", { text: "" });
+    await cdp.detach();
+    check(!composing && !stillComposing, "forms: a suggestion list opened in the middle of an IME composition");
+    await p.keyboard.press("Escape");
+
+    /* ---- html */
+    const ht = "#cat-ed-suggest-html";
+    await p.evaluate((sel) => {
+      document.querySelector(`${sel}-editor`)!.scrollIntoView({ block: "center", behavior: "instant" });
+    }, ht);
+    await p.click(`${ht}-editor [data-editor-surface] p:last-child`);
+    await p.keyboard.type("/head");
+    await pause();
+    const htmlList = await visible(`${ht}-slash`);
+    const caretGap = await p.evaluate((sel) => {
+      const panel = document.querySelector<HTMLElement>(`${sel}-slash`)!.getBoundingClientRect();
+      const para = document.querySelector(`${sel}-editor [data-editor-surface] p:last-child`)!.getBoundingClientRect();
+      return { dx: Math.round(panel.left - para.left), dy: Math.round(panel.top - para.bottom) };
+    }, ht);
+    await p.keyboard.press("ArrowDown");
+    await p.keyboard.press("Enter");
+    await pause();
+    await p.keyboard.type("Agenda");
+    await pause();
+    const htmlHeading = await p.$eval(`${ht}-editor [data-editor-surface]`, (el) => el.innerHTML);
+    check(
+      htmlList.length === 3 && Math.abs(caretGap.dx) <= 4 && caretGap.dy >= -2 && caretGap.dy <= 12 &&
+        htmlHeading.endsWith("<h2>Agenda</h2>"),
+      `forms: "/head", ↓, Enter did not make a heading in html mode (${
+        JSON.stringify({ htmlList, caretGap, htmlHeading })
+      })`,
+    );
+    // Escape keeps the "/" typed.
+    await p.keyboard.press("Enter");
+    await p.keyboard.type("Ask /");
+    await pause();
+    const htmlOpen = await shown(`${ht}-slash`);
+    await p.keyboard.press("Escape");
+    await pause();
+    const htmlEscaped = {
+      open: await shown(`${ht}-slash`),
+      text: await p.$eval(`${ht}-editor [data-editor-surface] p:last-child`, (el) => el.textContent),
+    };
+    check(
+      htmlOpen && !htmlEscaped.open && htmlEscaped.text?.replace(/ /g, " ") === "Ask /",
+      `forms: Escape in html mode did not keep the text (${JSON.stringify({ htmlOpen, htmlEscaped })})`,
+    );
+    await p.keyboard.press("Backspace");
+    await p.keyboard.type("@pri");
+    await pause(400);
+    const htmlPeople = await visible(`${ht}-mention`);
+    await p.keyboard.press("Enter");
+    await pause();
+    await p.keyboard.type("and :tad");
+    await pause();
+    await p.keyboard.press("Tab");
+    await pause();
+    const chip = await p.evaluate((sel) => {
+      const surface = document.querySelector(`${sel}-editor [data-editor-surface]`)!;
+      const a = surface.querySelector<HTMLElement>('a.mention[data-mention-id="priya"]');
+      const ta = document.querySelector<HTMLTextAreaElement>(sel)!;
+      return {
+        chip: a
+          ? { text: a.textContent, editable: a.getAttribute("contenteditable"), inP: a.parentElement?.tagName }
+          : null,
+        line: surface.querySelector("p:last-child")?.textContent?.replace(/ /g, " "),
+        submitted: ta.value,
+      };
+    }, ht);
+    check(
+      htmlPeople.length === 1 && chip.chip?.text === "@Priya Nair" && chip.chip.editable === "false" &&
+        chip.chip.inP === "P" && chip.line === "Ask @Priya Nair and \u{1F389} " &&
+        chip.submitted.includes('<a class="mention" data-mention-id="priya">@Priya Nair</a>') &&
+        chip.submitted.includes('<a class="mention" data-mention-id="jon">@Jon Reyes</a>') &&
+        !chip.submitted.includes("contenteditable"),
+      `forms: the html mention chip (${JSON.stringify({ htmlPeople, chip })})`,
+    );
+    // A pasted chip survives the paste whitelist; a hostile one does not.
+    const pasted = await p.evaluate((sel) => {
+      const surface = document.querySelector<HTMLElement>(`${sel}-editor [data-editor-surface]`)!;
+      surface.focus();
+      const range = document.createRange();
+      range.selectNodeContents(surface.querySelector("p:last-child")!);
+      range.collapse(false);
+      const s = getSelection()!;
+      s.removeAllRanges();
+      s.addRange(range);
+      const data = new DataTransfer();
+      data.setData(
+        "text/html",
+        '<p><a class="mention" data-mention-id="sam" onclick="window.__owned=1">@Sam Ortiz</a>' +
+          '<a class="mention" data-mention-id="x&quot; onmouseover=&quot;1">@Evil</a></p>',
+      );
+      data.setData("text/plain", "@Sam Ortiz @Evil");
+      surface.dispatchEvent(new ClipboardEvent("paste", { clipboardData: data, bubbles: true, cancelable: true }));
+      const sam = surface.querySelector('a.mention[data-mention-id="sam"]');
+      return {
+        sam: sam ? { editable: sam.getAttribute("contenteditable"), onclick: sam.hasAttribute("onclick") } : null,
+        evil: surface.querySelectorAll("a.mention").length,
+        submitted: document.querySelector<HTMLTextAreaElement>(sel)!.value,
+      };
+    }, ht);
+    check(
+      pasted.sam?.editable === "false" && !pasted.sam.onclick && pasted.evil === 3 &&
+        pasted.submitted.includes('<a class="mention" data-mention-id="sam">@Sam Ortiz</a>') &&
+        !pasted.submitted.includes("onclick") && !pasted.submitted.includes("onmouseover"),
+      `forms: a pasted mention chip (${JSON.stringify(pasted).slice(0, 600)})`,
+    );
+
+    /* ---- the editor's compare: a word diff of two versions */
+    const versions = await marks("#cat-ed-versions");
+    check(
+      JSON.stringify(versions.del) === JSON.stringify(["Monday.", "link and", "for the poster."]) &&
+        JSON.stringify(versions.ins) === JSON.stringify(["Tuesday at 9am.", "tracked link,", "and a short guide."]) &&
+        versions.unmarkedRows.some((t) => t === "Reports refresh hourly and are emailed on Fridays.") &&
+        versions.unmarkedRows.some((t) => t === "Questions go to the launch channel."),
+      `forms: the versions word diff marks more than the changed words (${JSON.stringify(versions)})`,
+    );
+  }
+
+  if (group === "cards") {
+    await go(p, "diff");
+    for (const view of ["unified", "split", "inline"]) {
+      const m = await marks(`#cat-diff-words-${view}`);
+      check(
+        JSON.stringify(m.del) === JSON.stringify(["hourly", "Fridays."]) &&
+          JSON.stringify(m.ins) === JSON.stringify(["every 15 minutes", "Fridays to the whole team."]) &&
+          m.unmarkedRows.some((t) => t.includes("The archive keeps ninety days.")),
+        `cards: the ${view} word diff marks the wrong words (${JSON.stringify(m)})`,
+      );
+    }
+    const line = await marks("#cat-diff-words-line");
+    check(line.del.length === 0 && line.ins.length === 0, "cards: granularity line marked words");
+  }
+  await p.close();
+}
+
 /**
  * Brevily's shared-UI asks (2026-12-16): the Combobox create form, the
  * ActionStrip and its one ActionSheet, InfoTip / data-tip / the warm
  * tooltip, a Popover opened from a trigger elsewhere, the confirm dialog's
  * type / hold / trigger-text options, and the compact flush DataTable.
  */
+/**
+ * The "Cards and card menus" round (2026-12-17): a card's ⋮ menu that a
+ * right-click, Shift+F10 and the menu key open too; Card({ status }) in
+ * every tone, in RTL and in forced colours; Card({ select }) as the card's
+ * label; edit in place (CardEdit, a morphing swap, focus in and back,
+ * Escape); tilt on a clickable card; CardGrid's bulk bar (count, select
+ * all, posted fields, nothing moving) and keyboard reorder; 375px.
+ */
+async function cardMocks(group: string): Promise<void> {
+  if (group !== "cards") return;
+  const open = async (name: string, width = 1280, media: { name: string; value: string }[] = []) => {
+    const p = await browser.newPage();
+    await p.emulateMediaFeatures([{ name: "prefers-color-scheme", value: "light" }, ...media]);
+    await p.setViewport({ width, height: 900 });
+    p.on("pageerror", (e) => fail(`${fileOf(name)} (cards): pageerror: ${e}`));
+    await p.goto(`file://${root}/${fileOf(name)}`, { waitUntil: "networkidle0", timeout: 30000 });
+    return p;
+  };
+  const sleep = (ms: number) => new Promise((done) => setTimeout(done, ms));
+  /** The centre of an element's box (scrolled into view first), for a real pointer press. */
+  const centre = (p: Page, sel: string) =>
+    p.$eval(sel, (el) => {
+      el.scrollIntoView({ block: "center", behavior: "instant" });
+      const r = el.getBoundingClientRect();
+      return { x: r.left + r.width / 2, y: r.top + r.height / 2 };
+    });
+
+  {
+    // 1 — one menu: the ⋮, a right-click on the card and Shift+F10 inside it open the same Dropdown.
+    const p = await open("card");
+    const at = await centre(p, "#cat-card-menu .card__body");
+    await p.mouse.click(at.x, at.y, { button: "right" });
+    await sleep(250);
+    const right = await p.evaluate(() => {
+      const panel = document.querySelector<HTMLElement>("#cat-card-menu-menu-panel")!;
+      const trigger = document.querySelector<HTMLElement>("#cat-card-menu [data-row-actions]")!;
+      return {
+        open: !panel.hidden,
+        expanded: trigger.getAttribute("aria-expanded"),
+        focus: panel.contains(document.activeElement) ? document.activeElement!.textContent?.trim() : null,
+        // Destructive items are POST forms that ask first.
+        deleteForm: (() => {
+          const del = [...panel.querySelectorAll("button")].find((b) => b.textContent?.trim() === "Delete");
+          const form = del?.closest("form");
+          return Boolean(form && form.method === "post" && del?.hasAttribute("data-confirm"));
+        })(),
+      };
+    });
+    check(
+      right.open && right.expanded === "true" && right.focus === "Open",
+      `card menu: a right-click on the card opens its ⋮ menu with focus on the first item (${JSON.stringify(right)})`,
+    );
+    check(right.deleteForm, "card menu: Delete is a POST form with data-confirm");
+    await p.keyboard.press("Escape");
+    await sleep(300);
+    const closed = await p.evaluate(() => ({
+      hidden: document.querySelector<HTMLElement>("#cat-card-menu-menu-panel")!.hidden,
+      back: document.activeElement?.matches("#cat-card-menu [data-row-actions]") ?? false,
+    }));
+    check(closed.hidden && closed.back, `card menu: Escape closes it, focus back on the ⋮ (${JSON.stringify(closed)})`);
+
+    // Shift+F10 from the title link of a linked card, and the menu key.
+    await p.focus("#cat-card-menu-link .card__title-link");
+    await p.keyboard.down("Shift");
+    await p.keyboard.press("F10");
+    await p.keyboard.up("Shift");
+    await sleep(250);
+    const shifted = await p.evaluate(() => {
+      const panel = document.querySelector<HTMLElement>("#cat-card-menu-link-menu-panel")!;
+      return { open: !panel.hidden, inside: panel.contains(document.activeElement) };
+    });
+    check(
+      shifted.open && shifted.inside,
+      `card menu: Shift+F10 inside the card opens it, focus in it (${JSON.stringify(shifted)})`,
+    );
+    await p.keyboard.press("Escape");
+    await sleep(300);
+    const menuKey = await p.evaluate(async () => {
+      const link = document.querySelector<HTMLElement>("#cat-card-menu-link .card__title-link")!;
+      link.focus();
+      const e = new KeyboardEvent("keydown", { key: "ContextMenu", bubbles: true, cancelable: true });
+      link.dispatchEvent(e);
+      await new Promise((done) => setTimeout(done, 250));
+      const panel = document.querySelector<HTMLElement>("#cat-card-menu-link-menu-panel")!;
+      const opened = !panel.hidden && panel.contains(document.activeElement);
+      document.activeElement?.dispatchEvent(
+        new KeyboardEvent("keydown", { key: "Escape", bubbles: true, cancelable: true }),
+      );
+      // An icon strip shows every action from 768px: nothing hidden to open, the browser keeps its menu.
+      const strip = document.querySelector<HTMLElement>("#cat-card-icons .card__body")!;
+      const ctx = new MouseEvent("contextmenu", { bubbles: true, cancelable: true });
+      strip.dispatchEvent(ctx);
+      return { prevented: e.defaultPrevented, opened, iconsPrevented: ctx.defaultPrevented };
+    });
+    check(menuKey.prevented && menuKey.opened, `card menu: the menu key opens it too (${JSON.stringify(menuKey)})`);
+    check(!menuKey.iconsPrevented, "card menu: a card whose icons are all shown leaves the browser's own menu");
+    await p.close();
+
+    // On a phone the icon strip folds into one kebab, which a right-click opens.
+    const phone = await open("card", 375);
+    const strip = await phone.evaluate(async () => {
+      const body = document.querySelector<HTMLElement>("#cat-card-icons .card__body")!;
+      body.scrollIntoView({ block: "center", behavior: "instant" });
+      const ctx = new MouseEvent("contextmenu", { bubbles: true, cancelable: true });
+      body.dispatchEvent(ctx);
+      await new Promise((done) => setTimeout(done, 400));
+      const sheet = document.querySelector<HTMLDialogElement>("dialog[data-action-sheet]");
+      const strip = document.querySelector<HTMLElement>("#cat-card-icons .action-strip")!;
+      return {
+        prevented: ctx.defaultPrevented,
+        opened: sheet ? sheet.open : strip.classList.contains("action-strip--expanded"),
+        overflow: document.documentElement.scrollWidth - innerWidth,
+      };
+    });
+    check(
+      strip.prevented && strip.opened,
+      `card menu at 375: a right-click opens the folded actions (${JSON.stringify(strip)})`,
+    );
+    check(strip.overflow <= 0, `card at 375: the page is ${strip.overflow}px too wide`);
+    await phone.close();
+  }
+
+  {
+    // 6 — status: the edge is the tone's colour at the start edge, the words are there too.
+    const p = await open("card");
+    const read = () =>
+      p.evaluate(() =>
+        ["success", "warning", "danger", "info", "neutral"].map((tone) => {
+          const card = document.querySelector<HTMLElement>(`#cat-card-status-${tone}`)!;
+          const cs = getComputedStyle(card);
+          const probe = document.createElement("span");
+          const token = { neutral: "--color-text-subtle" }[tone] ?? `--color-${tone}`;
+          probe.style.color = `var(${token})`;
+          card.append(probe);
+          const want = getComputedStyle(probe).color;
+          probe.remove();
+          return {
+            tone,
+            left: parseFloat(cs.borderLeftWidth),
+            right: parseFloat(cs.borderRightWidth),
+            colour: cs.borderLeftColor === want,
+            rightColour: cs.borderRightColor === want,
+            words: card.textContent?.replace(/\s+/g, " ").trim(),
+            badge: Boolean(card.querySelector(".badge.card__status")),
+          };
+        })
+      );
+    const ltr = await read();
+    for (const s of ltr) {
+      check(
+        s.left === 4 && s.right === 1 && s.colour,
+        `card status ${s.tone}: a 4px edge in its tone at the start (${JSON.stringify(s)})`,
+      );
+    }
+    check(
+      ltr.find((s) => s.tone === "success")?.words?.includes("Live") &&
+        ltr.find((s) => s.tone === "neutral")?.words?.includes("Paused") &&
+        !ltr.find((s) => s.tone === "neutral")?.badge,
+      `card status: the state is in words, as a badge or screen-reader text (${
+        JSON.stringify(ltr.map((s) => s.words))
+      })`,
+    );
+    await p.evaluate(() => document.documentElement.setAttribute("dir", "rtl"));
+    const rtl = await read();
+    check(
+      rtl.every((s) => s.right === 4 && s.left === 1 && s.rightColour),
+      `card status in RTL: the edge moves to the right (${JSON.stringify(rtl.map((s) => [s.left, s.right]))})`,
+    );
+    await p.close();
+    const forced = await open("card", 1280, [{ name: "forced-colors", value: "active" }]);
+    const edge = await forced.$eval(
+      "#cat-card-status-danger",
+      (el) => parseFloat(getComputedStyle(el).borderLeftWidth),
+    );
+    check(edge >= 6, `card status in forced colours: the edge stays a thick border (${edge}px)`);
+    await forced.close();
+  }
+
+  {
+    // Select: a card that is no link is its checkbox's label.
+    const p = await open("card");
+    // The footer sits above the stretched label (its controls keep their clicks): press the header's text.
+    const head = await centre(p, "#cat-card-select .card__subtitle");
+    await p.mouse.click(head.x, head.y);
+    await sleep(50);
+    const picked = await p.$eval("#cat-card-select", (card) => ({
+      checked: card.querySelector<HTMLInputElement>("[data-card-select]")!.checked,
+      selected: card.classList.contains("card--selected"),
+    }));
+    check(picked.checked && picked.selected, `card select: a click on the card ticks it (${JSON.stringify(picked)})`);
+    await p.close();
+  }
+
+  {
+    // 3 — edit in place: Edit swaps the card for its form (a View Transition morph), Save swaps it back.
+    const p = await open("card");
+    const settle = () =>
+      p.evaluate(async () => {
+        await new Promise((done) => setTimeout(done, 350));
+        // deno-lint-ignore no-explicit-any
+        await (document as any).activeViewTransition?.finished.catch(() => {});
+      });
+    const edit = await centre(p, "#cat-card-edit [data-card-edit]");
+    const name = await p.$eval(
+      "#cat-card-edit",
+      (el) => (el as HTMLElement).style.getPropertyValue("view-transition-name"),
+    );
+    await p.mouse.click(edit.x, edit.y);
+    await settle();
+    const form = await p.evaluate(() => {
+      const f = document.querySelector<HTMLFormElement>("#cat-card-edit")!;
+      return {
+        tag: f.tagName,
+        morph: f.style.getPropertyValue("view-transition-name"),
+        focus: document.activeElement?.id,
+        swap: f.dataset.swap,
+        inForm: Boolean(f.parentElement?.closest("form")),
+      };
+    });
+    check(
+      name === "morph-cat-card-edit" && form.tag === "FORM" && form.morph === name && form.swap === "outer" &&
+        !form.inForm,
+      `card edit: Edit swaps the card for its form, both named for the morph (${name}, ${JSON.stringify(form)})`,
+    );
+    check(form.focus === "cat-card-edit-name", `card edit: focus moves to the form's first field (${form.focus})`);
+    await p.$eval("#cat-card-edit-name", (el) => ((el as HTMLInputElement).value = ""));
+    await p.type("#cat-card-edit-name", "Acme Group");
+    await p.keyboard.press("Enter");
+    await settle();
+    const saved = await p.evaluate(() => {
+      const card = document.querySelector<HTMLElement>("#cat-card-edit")!;
+      return {
+        tag: card.tagName,
+        title: card.querySelector(".card__title")?.textContent?.trim(),
+        focus: document.activeElement?.matches("#cat-card-edit [data-card-edit]") ?? false,
+      };
+    });
+    check(
+      saved.tag === "DIV" && saved.title === "Acme Group" && saved.focus,
+      `card edit: Save swaps the card back with the new name, focus on Edit (${JSON.stringify(saved)})`,
+    );
+    await p.keyboard.press("Enter"); // Edit again, from the keyboard
+    await settle();
+    await p.keyboard.press("Escape");
+    await settle();
+    const cancelled = await p.evaluate(() => ({
+      tag: document.querySelector("#cat-card-edit")!.tagName,
+      focus: document.activeElement?.matches("#cat-card-edit [data-card-edit]") ?? false,
+    }));
+    check(
+      cancelled.tag === "DIV" && cancelled.focus,
+      `card edit: Escape cancels back to the card (${JSON.stringify(cancelled)})`,
+    );
+    await p.close();
+  }
+
+  {
+    // 5 — tilt on a clickable card: the hover lift is a translate, so the tilt's transform survives it.
+    const p = await open("card");
+    const box = await p.$eval("#cat-card-tilt", (el) => {
+      el.scrollIntoView({ block: "center", behavior: "instant" });
+      const r = el.getBoundingClientRect();
+      return { x: r.left, y: r.top, w: r.width, h: r.height };
+    });
+    // Stay inside: a point on the right edge is outside the card and ends the hover.
+    for (let i = 1; i <= 7; i++) await p.mouse.move(box.x + (box.w * i) / 8, box.y + box.h / 2, { steps: 1 });
+    await sleep(60);
+    const t = await p.$eval("#cat-card-tilt", (el) => {
+      const cs = getComputedStyle(el);
+      return {
+        transform: cs.transform,
+        translate: cs.translate,
+        shine: el.classList.contains("is-tilting"),
+        // The lift is for a fine pointer that hovers; CI's headless Linux Chrome reports neither.
+        fine: matchMedia("(hover: hover) and (pointer: fine)").matches,
+      };
+    });
+    check(
+      t.transform.startsWith("matrix3d") && t.translate === (t.fine ? "0px -2px" : "none") && t.shine,
+      `card tilt: the card tilts (transform) while lifted (translate) under the pointer (${JSON.stringify(t)})`,
+    );
+    await p.close();
+  }
+
+  {
+    // 2 — selectable cards with a bulk bar: the DataTable's idiom.
+    const p = await open("card-grid");
+    const at = await centre(p, "#cat-cg-bulk-launch .card__subtitle");
+    const before = await p.evaluate(() => {
+      const grid = document.querySelector<HTMLElement>("#cat-cg-bulk")!;
+      const bar = grid.querySelector<HTMLElement>("[data-card-grid-bar]")!;
+      const all = bar.querySelector<HTMLElement>("[data-card-grid-all]")!;
+      return {
+        active: bar.classList.contains("is-active"),
+        all: all.checkVisibility() ? all.textContent : null,
+        actions: bar.querySelector<HTMLElement>(".card-grid__actions")!.checkVisibility(),
+        top: document.querySelector("#cat-cg-bulk-launch")!.getBoundingClientRect().top,
+        inForm: [...grid.querySelectorAll(".card")].some((c) => c.closest("form")),
+        joined: [...grid.querySelectorAll<HTMLInputElement>("[data-card-select]")].every((b) =>
+          b.form?.id === "cat-cg-bulk-bulk"
+        ),
+      };
+    });
+    check(
+      !before.active && before.all === "Select all 6" && !before.actions,
+      `card grid: at rest the bar offers Select all and nothing else (${JSON.stringify(before)})`,
+    );
+    check(
+      !before.inForm && before.joined,
+      "card grid: the cards are in no form; their boxes join the bulk form by `form`",
+    );
+    await p.mouse.click(at.x, at.y);
+    await sleep(80);
+    const one = await p.evaluate(() => {
+      const bar = document.querySelector<HTMLElement>("#cat-cg-bulk [data-card-grid-bar]")!;
+      return {
+        active: bar.classList.contains("is-active"),
+        count: bar.querySelector("[data-card-grid-count]")!.textContent,
+        ink: getComputedStyle(bar).backgroundColor,
+        top: document.querySelector("#cat-cg-bulk-launch")!.getBoundingClientRect().top,
+        selected: document.querySelector("#cat-cg-bulk-launch")!.classList.contains("card--selected"),
+      };
+    });
+    check(
+      one.active && one.count === "1 selected" && one.selected && one.ink !== "rgba(0, 0, 0, 0)",
+      `card grid: ticking a card turns the bar to ink with the count (${JSON.stringify(one)})`,
+    );
+    check(
+      Math.abs(one.top - before.top) < 1,
+      `card grid: nothing moves when the bar turns active (${before.top} → ${one.top})`,
+    );
+    await p.click("#cat-cg-bulk [data-card-grid-all]");
+    await sleep(50);
+    const all = await p.evaluate(() => {
+      const bar = document.querySelector<HTMLElement>("#cat-cg-bulk [data-card-grid-bar]")!;
+      return {
+        count: bar.querySelector("[data-card-grid-count]")!.textContent,
+        allHidden: bar.querySelector<HTMLElement>("[data-card-grid-all]")!.hidden,
+        focus: document.activeElement?.matches("[data-card-grid-clear]") ?? false,
+      };
+    });
+    check(
+      all.count === "6 selected" && all.allHidden && all.focus,
+      `card grid: Select all ticks all six (${JSON.stringify(all)})`,
+    );
+    const posted = await p.evaluate(() => {
+      const form = document.querySelector<HTMLFormElement>("#cat-cg-bulk-bulk")!;
+      let fields: [string, string][] = [];
+      form.addEventListener("submit", (e) => {
+        fields = [...new FormData(form, e.submitter).entries()].map(([k, v]) => [k, String(v)]);
+        e.preventDefault();
+      }, { once: true });
+      form.querySelector<HTMLButtonElement>("button[value='tag']")!.click();
+      return { fields, method: form.method, swap: form.dataset.swap, target: form.dataset.target };
+    });
+    const selected = posted.fields.filter(([k]) => k === "selected").map(([, v]) => v);
+    check(
+      selected.join(",") === "launch,price,web26,docs,jobs,up" &&
+        posted.fields.some(([k, v]) => k === "op" && v === "tag") &&
+        posted.method === "post" && posted.swap === "outer" && posted.target === "#cat-cg-bulk",
+      `card grid: the bulk form posts selected + op and swaps the grid (${JSON.stringify(posted)})`,
+    );
+    await p.click("#cat-cg-bulk [data-card-grid-clear]");
+    await sleep(50);
+    const cleared = await p.evaluate(() => ({
+      active: document.querySelector("#cat-cg-bulk [data-card-grid-bar]")!.classList.contains("is-active"),
+      ticked: document.querySelectorAll("#cat-cg-bulk [data-card-select]:checked").length,
+      focus: document.activeElement?.matches("[data-card-grid-all]") ?? false,
+    }));
+    check(
+      !cleared.active && cleared.ticked === 0 && cleared.focus,
+      `card grid: Clear unticks all, focus on Select all (${JSON.stringify(cleared)})`,
+    );
+
+    // A server-rendered selection shows the bar at once; a card with selectable: false has no box.
+    const all2 = await p.evaluate(() => ({
+      active: document.querySelector("#cat-cg-all [data-card-grid-bar]")!.classList.contains("is-active"),
+      count: document.querySelector("#cat-cg-all [data-card-grid-count]")!.textContent,
+      system: Boolean(document.querySelector("#cat-cg-all-system [data-card-select]")),
+    }));
+    check(
+      all2.active && all2.count === "1 group selected" && !all2.system,
+      `card grid: rendered selection and opt-out (${JSON.stringify(all2)})`,
+    );
+    // Right-click a grid card: its own menu.
+    const spot = await centre(p, "#cat-cg-all-docs .card__subtitle");
+    await p.mouse.click(spot.x, spot.y, { button: "right" });
+    await sleep(250);
+    const gridMenu = await p.evaluate(() => {
+      const panel = document.querySelector<HTMLElement>("#cat-cg-all-docs-menu-panel")!;
+      return { open: !panel.hidden, inside: panel.contains(document.activeElement) };
+    });
+    check(
+      gridMenu.open && gridMenu.inside,
+      `card grid: a right-click on a card opens that card's menu (${JSON.stringify(gridMenu)})`,
+    );
+    await p.keyboard.press("Escape");
+
+    // 4 — reorder from the keyboard, across and down the grid.
+    const order = () =>
+      p.$$eval("#cat-cg-sort [data-sortable-value]", (els) => els.map((el) => (el as HTMLInputElement).value));
+    const start = await order();
+    await p.focus("#cat-cg-sort-handle-clicks");
+    await p.keyboard.press("Space");
+    await p.keyboard.press("ArrowRight");
+    await p.keyboard.press("Space");
+    await sleep(400);
+    const across = await order();
+    const cols = await p.$eval(
+      "#cat-cg-sort .card-grid__items",
+      (el) => getComputedStyle(el).gridTemplateColumns.split(" ").length,
+    );
+    await p.focus("#cat-cg-sort-handle-clicks");
+    await p.keyboard.press("Space");
+    await p.keyboard.press("ArrowDown");
+    await p.keyboard.press("Space");
+    await sleep(400);
+    const down = await order();
+    const focus = await p.evaluate(() => document.activeElement?.id);
+    check(
+      start[0] === "clicks" && across[1] === "clicks" && across[0] === "countries" &&
+        down.indexOf("clicks") === 1 + cols &&
+        focus === "cat-cg-sort-handle-clicks",
+      `card grid sortable: Space + arrows move a card across and down a row (${cols} columns; ${start} → ${across} → ${down}; focus ${focus})`,
+    );
+    await p.close();
+
+    // 375: one column, nothing sideways.
+    const phone = await open("card-grid", 375);
+    const narrow = await phone.evaluate(() => ({
+      overflow: document.documentElement.scrollWidth - innerWidth,
+      cols: getComputedStyle(document.querySelector("#cat-cg-bulk .card-grid__items")!).gridTemplateColumns.split(" ")
+        .length,
+    }));
+    check(
+      narrow.overflow <= 0 && narrow.cols === 1,
+      `card grid at 375: one column, no overflow (${JSON.stringify(narrow)})`,
+    );
+    await phone.close();
+  }
+}
+
 async function brevilyAsks(group: string): Promise<void> {
   const open = async (name: string, width = 1280) => {
     const p = await browser.newPage();
@@ -14340,8 +15456,10 @@ async function brevilyAsks(group: string): Promise<void> {
       await new Promise((done) => setTimeout(done, 300));
       return { opening, closing, hidden: (panel as HTMLElement).hidden };
     });
-    const [inAnim] = fade.opening;
-    const [outAnim] = fade.closing;
+    // The panel's keyframes only: reduced motion cuts transitions to 0.01ms
+    // rather than removing them, and under load one can still be listed.
+    const [inAnim] = fade.opening.filter((a) => a.name);
+    const [outAnim] = fade.closing.filter((a) => a.name);
     check(
       inAnim?.ms === 150 && !inAnim.moves && outAnim?.ms === 150 && !outAnim.moves && fade.hidden,
       `motion: under reduced motion a dropdown fades in and out in 150ms and does not move (${JSON.stringify(fade)})`,
@@ -14573,6 +15691,898 @@ async function brevilyAsks(group: string): Promise<void> {
       // Subpixel layout can add half a pixel (28.5 at DPR 1).
       Math.abs(r.row - 28) <= 0.5 && r.button >= 24,
       `data-table: compact rows are 28px and their icon buttons keep a 24px target (${JSON.stringify(r)})`,
+    );
+    await p.close();
+  }
+}
+
+/* ------------------------------------------------ the pricing box mocks
+ * PricingTable's numeric amounts roll between the periods (RollingNumber),
+ * the saving badge pops in on yearly and leaves through uiMotion.exit, a
+ * plan's seat field multiplies out to a rolling total and posts as a real
+ * named field; at 375, under reduced motion, without the script and in
+ * right-to-left. */
+async function pricingMocks(group: string): Promise<void> {
+  if (group !== "marketing") return;
+  const open = async (width = 1280, options: { js?: boolean; reduced?: boolean } = {}) => {
+    const p = await browser.newPage();
+    await p.emulateMediaFeatures([
+      { name: "prefers-color-scheme", value: "light" },
+      { name: "prefers-reduced-motion", value: options.reduced ? "reduce" : "no-preference" },
+    ]);
+    if (options.js === false) await p.setJavaScriptEnabled(false);
+    await p.setViewport({ width, height: 900 });
+    p.on("pageerror", (e) => fail(`${fileOf("pricing")} (pricing mocks): pageerror: ${e}`));
+    await p.goto(`file://${root}/${fileOf("pricing")}`, { waitUntil: "networkidle0", timeout: 30000 });
+    return p;
+  };
+
+  // Monthly / yearly: the prices roll, the saving pops in and out.
+  const p = await open();
+  const roll = await p.evaluate(async () => {
+    const sleep = (ms: number) => new Promise((done) => setTimeout(done, ms));
+    const root = document.querySelector<HTMLElement>("#cat-pricing-roll")!;
+    root.scrollIntoView({ block: "center", behavior: "instant" });
+    const prices = () =>
+      [...root.querySelectorAll(".pricing__price--live .rolling-number__text")].map((el) => el.textContent);
+    const shown = () =>
+      [...root.querySelectorAll<HTMLElement>(".pricing__price")].filter((el) => getComputedStyle(el).display !== "none")
+        .map((el) => (el.querySelector(".rolling-number__text") ?? el).textContent!.replace(/\s+/g, ""));
+    const save = root.querySelector<HTMLElement>("[data-pricing-save]")!;
+    const strip = () =>
+      root.querySelectorAll<HTMLElement>(".pricing__plan")[1].querySelector(".rolling-number__strip")!;
+    const before = { prices: prices(), shown: shown(), save: getComputedStyle(save).display };
+    root.querySelector<HTMLElement>('input[value="yearly"]')!.click();
+    await sleep(40);
+    const during = {
+      rolling: strip().getAnimations().some((a) => (a as CSSTransition).transitionProperty === "translate"),
+      saveShown: getComputedStyle(save).display !== "none",
+      pop: save.getAnimations({ subtree: true }).map((a) => (a as CSSAnimation).animationName).sort().join(","),
+    };
+    await sleep(900);
+    const strips = [
+      ...root.querySelectorAll<HTMLElement>(".pricing__plan")[1].querySelectorAll(".rolling-number__strip"),
+    ]
+      .map((s) =>
+        Math.round(
+          new DOMMatrix(getComputedStyle(s).transform).f ||
+            parseFloat(getComputedStyle(s).translate.split(" ")[1] ?? "0"),
+        )
+      );
+    const yearly = { prices: prices(), billing: root.dataset.billing, save: save.textContent!.trim(), strips };
+    root.querySelector<HTMLElement>('input[value="monthly"]')!.click();
+    await sleep(30);
+    const closing = save.classList.contains("is-closing") && !save.hidden;
+    await sleep(600);
+    return { before, during, yearly, closing, after: { prices: prices(), hidden: save.hidden } };
+  });
+  check(
+    JSON.stringify(roll.before.prices) === '["$0","$24","$59"]' &&
+      JSON.stringify(roll.before.shown) === '["$0","$24","$59"]' && roll.before.save === "none",
+    `marketing: numeric plans open on the monthly amounts, one price each, the saving hidden (${
+      JSON.stringify(roll.before)
+    })`,
+  );
+  check(
+    roll.during.rolling && roll.during.saveShown && roll.during.pop === "ui-pop,ui-scale-in",
+    `marketing: picking yearly rolls the digits and pops the saving in (${JSON.stringify(roll.during)})`,
+  );
+  check(
+    JSON.stringify(roll.yearly.prices) === '["$0","$19","$49"]' && roll.yearly.billing === "yearly" &&
+      roll.yearly.save === "Save 21%" && roll.yearly.strips.length === 2 && roll.yearly.strips[1] < 0,
+    `marketing: yearly shows the yearly amounts, the strips moved, "Save 21%" from the featured plan (${
+      JSON.stringify(roll.yearly)
+    })`,
+  );
+  check(
+    roll.closing && roll.after.hidden && JSON.stringify(roll.after.prices) === '["$0","$24","$59"]',
+    `marketing: back to monthly the saving leaves through uiMotion.exit and the prices roll back (${
+      JSON.stringify({ closing: roll.closing, after: roll.after })
+    })`,
+  );
+
+  // Seats: the total rolls with the count, in the table's currency, and posts.
+  const seats = await p.evaluate(async () => {
+    const sleep = (ms: number) => new Promise((done) => setTimeout(done, ms));
+    const root = document.querySelector<HTMLElement>("#cat-pricing-seats")!;
+    root.scrollIntoView({ block: "center", behavior: "instant" });
+    const totals = () =>
+      [...root.querySelectorAll(".pricing__total .rolling-number__text")].map((el) => el.textContent);
+    const form = document.querySelector<HTMLFormElement>("#cat-pricing-checkout")!;
+    const posted = () => [...new FormData(form)].map(([k, v]) => `${k}=${v}`).join("&");
+    const opened = {
+      totals: totals(),
+      billing: root.dataset.billing,
+      save: !root.querySelector<HTMLElement>("[data-pricing-save]")!.hidden,
+    };
+    const range = document.querySelector<HTMLInputElement>("#cat-seats-team")!;
+    range.value = "12";
+    range.dispatchEvent(new Event("input", { bubbles: true }));
+    document.querySelector<HTMLElement>('#cat-seats-business ~ [data-number-step="up"]')!.click();
+    await sleep(700);
+    const moved = {
+      totals: totals(),
+      posted: posted(),
+      output: root.querySelector("[data-slider-output]")!.textContent,
+    };
+    root.querySelector<HTMLElement>('input[value="monthly"]')!.click();
+    await sleep(700);
+    const live = [...root.querySelectorAll("[data-pricing-total]")].map((el) => el.getAttribute("aria-live"));
+    return { opened, moved, monthly: { totals: totals(), posted: posted() }, live };
+  });
+  check(
+    JSON.stringify(seats.opened) === '{"totals":["€152","€990.00"],"billing":"yearly","save":true}',
+    `marketing: a table opened on yearly renders the yearly totals (19 × 8, 49.50 × 20) and the saving (${
+      JSON.stringify(seats.opened)
+    })`,
+  );
+  check(
+    JSON.stringify(seats.moved.totals) === '["€228","€1,237.50"]' && seats.moved.output === "12" &&
+      seats.moved.posted === "billing=yearly&team-seats=12&business-seats=25",
+    `marketing: moving the slider and stepping the number roll the totals and the form posts the counts (${
+      JSON.stringify(seats.moved)
+    })`,
+  );
+  check(
+    JSON.stringify(seats.monthly.totals) === '["€288","€1,487.50"]' &&
+      seats.monthly.posted.startsWith("billing=monthly&") &&
+      seats.live.every((v) => v === "polite"),
+    `marketing: monthly re-multiplies the totals by the monthly amounts, and each total is a polite live region (${
+      JSON.stringify(seats.monthly)
+    }, ${seats.live})`,
+  );
+
+  // Right to left: a rolled number still reads left to right.
+  const rtl = await p.evaluate(() => {
+    document.documentElement.dir = "rtl";
+    const cols = [
+      ...document.querySelectorAll("#cat-pricing-seats .pricing__total .rolling-number__digits")[0].children,
+    ]
+      .map((c) => c.getBoundingClientRect().left);
+    document.documentElement.dir = "ltr";
+    return cols;
+  });
+  check(
+    rtl.length >= 3 && rtl.every((x, i) => i === 0 || x > rtl[i - 1]),
+    `marketing: in right-to-left a rolling total's columns keep their order (${rtl.map(Math.round)})`,
+  );
+  await p.close();
+
+  // Phone: plans stack, the seat control and total fit their card.
+  const phone = await open(375);
+  const fit = await phone.evaluate(() => {
+    const root = document.querySelector<HTMLElement>("#cat-pricing-seats")!;
+    const plans = [...root.querySelectorAll<HTMLElement>(".pricing__plan")].map((el) => el.getBoundingClientRect());
+    const inside = [...root.querySelectorAll<HTMLElement>(".pricing__seats, .pricing__total, .slider__input")]
+      .every((el) => {
+        const r = el.getBoundingClientRect();
+        const card = el.closest(".pricing__plan")!.getBoundingClientRect();
+        return r.left >= card.left - 0.5 && r.right <= card.right + 0.5 && r.width > 0;
+      });
+    return {
+      stacked: plans[1].top >= plans[0].bottom,
+      inside,
+      overflow: document.documentElement.scrollWidth - document.documentElement.clientWidth,
+    };
+  });
+  check(
+    fit.stacked && fit.inside && fit.overflow <= 0,
+    `marketing: at 375 the seat plans stack and the control and total fit their card (${JSON.stringify(fit)})`,
+  );
+  await phone.close();
+
+  // Reduced motion: the digits change without rolling, the saving only fades.
+  const calm = await open(1280, { reduced: true });
+  const still = await calm.evaluate(async () => {
+    const sleep = (ms: number) => new Promise((done) => setTimeout(done, ms));
+    const root = document.querySelector<HTMLElement>("#cat-pricing-roll")!;
+    root.querySelector<HTMLElement>('input[value="yearly"]')!.click();
+    await sleep(40);
+    const save = root.querySelector<HTMLElement>("[data-pricing-save]")!;
+    const anims = save.getAnimations({ subtree: true }).map((a) => ({
+      name: (a as CSSAnimation).animationName,
+      ms: Number(a.effect?.getComputedTiming().duration),
+    }));
+    const rolling = [...root.querySelectorAll<HTMLElement>(".rolling-number__strip")]
+      .some((s) =>
+        s.getAnimations().some((a) => a.playState === "running" && Number(a.effect?.getComputedTiming().duration) > 1)
+      );
+    return {
+      prices: [...root.querySelectorAll(".pricing__price--live .rolling-number__text")].map((e) => e.textContent),
+      anims,
+      rolling,
+    };
+  });
+  const fade = still.anims.find((a) => a.name === "ui-scale-in");
+  const pop = still.anims.find((a) => a.name === "ui-pop");
+  check(
+    !still.rolling && JSON.stringify(still.prices) === '["$0","$19","$49"]' && fade && fade.ms >= 100 &&
+      (!pop || pop.ms < 1),
+    `marketing: under reduced motion the digits snap, the saving fades and does not pop (${JSON.stringify(still)})`,
+  );
+  await calm.close();
+
+  // Without the script: both prices read, the total gives way to the per-seat line, the field still posts.
+  const bare = await open(1280, { js: false });
+  const nojs = await bare.evaluate(() => {
+    const root = document.querySelector<HTMLElement>("#cat-pricing-seats")!;
+    const display = (sel: string) =>
+      [...root.querySelectorAll<HTMLElement>(sel)].map((el) => getComputedStyle(el).display);
+    return {
+      statics: display(".pricing__price--static"),
+      live: display(".pricing__price--live"),
+      total: display(".pricing__total"),
+      period: display(".pricing__period"),
+      save: getComputedStyle(root.querySelector("[data-pricing-save]")!).display,
+      posted: [...new FormData(document.querySelector<HTMLFormElement>("#cat-pricing-checkout")!)].map(([k]) => k),
+    };
+  });
+  check(
+    nojs.statics.length === 4 && nojs.statics.every((d) => d !== "none") && nojs.live.every((d) => d === "none") &&
+      nojs.total.every((d) => d === "none") && nojs.period.every((d) => d !== "none") && nojs.save !== "none" &&
+      nojs.posted.includes("team-seats") && nojs.posted.includes("business-seats"),
+    `marketing: without the script both prices and the per-seat line show, the total hides, the seats post (${
+      JSON.stringify(nojs)
+    })`,
+  );
+  await bare.close();
+}
+
+/**
+ * The editor ideas (the "Markdown and WYSIWYG editors" mock, part A): the
+ * Split preview under one scrollbar, the bubble toolbar, an upload in
+ * place with a bar, autosave and pushed cursors — on the static page,
+ * through the harness's stand-ins.
+ */
+async function editorMocksA(group: string): Promise<void> {
+  if (group !== "forms") return;
+  const p = await browser.newPage();
+  await p.emulateMediaFeatures([{ name: "prefers-color-scheme", value: "light" }]);
+  await p.setViewport({ width: 1280, height: 900 });
+  p.on("pageerror", (e) => fail(`${fileOf("editor")} (editor ideas): pageerror: ${e}`));
+  p.on("console", (m) => {
+    if (m.type() === "error") fail(`${fileOf("editor")} (editor ideas): console error: ${m.text()}`);
+  });
+  await p.goto(`file://${root}/${fileOf("editor")}`, { waitUntil: "networkidle0", timeout: 30000 });
+  const into = (selector: string) =>
+    p.$eval(selector, (el) => el.scrollIntoView({ block: "center", behavior: "instant" }));
+
+  // 1. Split: off by default, one scrollbar when on, both panes move with it, typing re-renders.
+  await into("#cat-ed-split-editor");
+  const before = await p.$eval("#cat-ed-split-editor", (el) => ({
+    view: el.getAttribute("data-editor-view"),
+    panel: el.querySelector("[data-editor-preview-panel]")!.hasAttribute("hidden"),
+  }));
+  check(before.view === null && before.panel, `editor: Split is on before its button (${JSON.stringify(before)})`);
+  await p.click('#cat-ed-split-editor [data-editor-view="split"]');
+  await p.waitForFunction(
+    () => document.querySelectorAll("#cat-ed-split-editor [data-editor-preview-panel] h2").length >= 4,
+    { timeout: 4000 },
+  ).catch(() => fail("editor: the Split view's preview never arrived from the preview route"));
+  await pause(120);
+  const scrollers = await p.$eval("#cat-ed-split-editor", (el) => {
+    const box = el.querySelector<HTMLElement>("[data-editor-split]")!;
+    const ta = el.querySelector<HTMLTextAreaElement>("textarea.editor__source")!;
+    const panel = el.querySelector<HTMLElement>("[data-editor-preview-panel]")!;
+    const own = (e: HTMLElement) => ({
+      overflow: getComputedStyle(e).overflowY,
+      scrollHeight: e.scrollHeight,
+      clientHeight: e.clientHeight,
+    });
+    return {
+      box: own(box),
+      ta: own(ta),
+      panel: own(panel),
+      pressed: el.querySelector('[data-editor-view="split"]')!.getAttribute("aria-pressed"),
+    };
+  });
+  const userScrolls = (s: { overflow: string; scrollHeight: number; clientHeight: number }) =>
+    (s.overflow === "auto" || s.overflow === "scroll") && s.scrollHeight > s.clientHeight;
+  check(
+    userScrolls(scrollers.box) && !userScrolls(scrollers.ta) && !userScrolls(scrollers.panel) &&
+      scrollers.ta.overflow === "hidden" && scrollers.panel.overflow === "hidden" &&
+      scrollers.ta.scrollHeight > scrollers.ta.clientHeight && scrollers.pressed === "true",
+    `editor: Split is not one scrollbar over two clipped panes (${JSON.stringify(scrollers)})`,
+  );
+  // Scrolling the one box moves both panes, together, from top to bottom.
+  const samples = await p.$eval("#cat-ed-split-editor", async (el) => {
+    const box = el.querySelector<HTMLElement>("[data-editor-split]")!;
+    const ta = el.querySelector<HTMLTextAreaElement>("textarea.editor__source")!;
+    const panel = el.querySelector<HTMLElement>("[data-editor-preview-panel]")!;
+    const out: number[][] = [];
+    const max = box.scrollHeight - box.clientHeight;
+    for (const f of [0, 0.25, 0.5, 0.75, 1]) {
+      box.scrollTop = Math.round(max * f);
+      await new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r)));
+      out.push([box.scrollTop, ta.scrollTop, panel.scrollTop]);
+    }
+    return {
+      out,
+      taMax: ta.scrollHeight - ta.clientHeight,
+      panelMax: panel.scrollHeight - panel.clientHeight,
+    };
+  });
+  const rising = samples.out.every((s, i) =>
+    i === 0 || (s[1] >= samples.out[i - 1][1] && s[2] >= samples.out[i - 1][2])
+  );
+  const last = samples.out[samples.out.length - 1];
+  check(
+    rising && samples.out[0][1] === 0 && samples.out[0][2] === 0 && Math.abs(last[1] - samples.taMax) <= 2 &&
+      Math.abs(last[2] - samples.panelMax) <= 2 && samples.out[2][1] > 0 && samples.out[2][2] > 0,
+    `editor: the Split panes do not follow the one scrollbar (${JSON.stringify(samples)})`,
+  );
+  // Headings line up: with the box at the preview's "Analytics" heading, the source shows its line at the top.
+  const aligned = await p.$eval("#cat-ed-split-editor", async (el) => {
+    const box = el.querySelector<HTMLElement>("[data-editor-split]")!;
+    const ta = el.querySelector<HTMLTextAreaElement>("textarea.editor__source")!;
+    const panel = el.querySelector<HTMLElement>("[data-editor-preview-panel]")!;
+    const h = [...panel.querySelectorAll("h2")].find((x) => x.textContent === "Analytics")!;
+    const target = h.offsetTop - parseFloat(getComputedStyle(panel).paddingTop);
+    // Walk the box until the preview reaches the heading.
+    let lo = 0;
+    let hi = box.scrollHeight - box.clientHeight;
+    for (let i = 0; i < 30; i++) {
+      const mid = (lo + hi) / 2;
+      box.scrollTop = mid;
+      await new Promise((r) => requestAnimationFrame(r));
+      if (panel.scrollTop < target) lo = mid;
+      else hi = mid;
+    }
+    await new Promise((r) => requestAnimationFrame(r));
+    // Where the heading's line is in the source: a copy of the text up to it, laid out alike.
+    const cs = getComputedStyle(ta);
+    const probe = document.createElement("div");
+    for (
+      const k of [
+        "font-family",
+        "font-size",
+        "line-height",
+        "letter-spacing",
+        "padding-left",
+        "padding-right",
+        "tab-size",
+      ]
+    ) {
+      probe.style.setProperty(k, cs.getPropertyValue(k));
+    }
+    probe.style.cssText += `;position:absolute;visibility:hidden;white-space:pre-wrap;overflow-wrap:break-word;width:${
+      ta.clientWidth - parseFloat(cs.paddingLeft) - parseFloat(cs.paddingRight)
+    }px;padding:0`;
+    probe.textContent = ta.value.slice(0, ta.value.indexOf("## Analytics")) + "​";
+    document.body.append(probe);
+    const lineTop = probe.scrollHeight - parseFloat(cs.lineHeight);
+    probe.remove();
+    return { panel: panel.scrollTop, target, ta: ta.scrollTop, lineTop: Math.round(lineTop) };
+  });
+  check(
+    Math.abs(aligned.panel - aligned.target) <= 3 && Math.abs(aligned.ta - aligned.lineTop) <= 4,
+    `editor: Split does not line a heading up in both panes (${JSON.stringify(aligned)})`,
+  );
+  // Typing re-renders the preview a moment later.
+  await p.$eval("#cat-ed-split", (el) => {
+    const ta = el as HTMLTextAreaElement;
+    ta.focus();
+    ta.setSelectionRange(ta.value.length, ta.value.length);
+  });
+  await p.keyboard.type("\n\n## Freshly typed");
+  await p.waitForFunction(
+    () =>
+      [...document.querySelectorAll("#cat-ed-split-editor [data-editor-preview-panel] h2")].some((h) =>
+        h.textContent === "Freshly typed"
+      ),
+    { timeout: 3000 },
+  ).catch(() => fail("editor: typing in Split did not re-render the preview"));
+  await p.click('#cat-ed-split-editor [data-editor-view="write"]');
+  await pause(60);
+  const written = await p.$eval("#cat-ed-split-editor", (el) => ({
+    view: el.getAttribute("data-editor-view"),
+    panel: el.querySelector("[data-editor-preview-panel]")!.hasAttribute("hidden"),
+    overflow: getComputedStyle(el.querySelector("textarea")!).overflowY,
+  }));
+  check(
+    written.view === null && written.panel && written.overflow === "auto",
+    `editor: Write after Split did not restore the plain textarea (${JSON.stringify(written)})`,
+  );
+
+  // 2. The bubble toolbar: shows over a selection, applies bold, Alt+F10 reaches it, Escape closes it.
+  await into("#cat-ed-bubble-editor");
+  const select = () =>
+    p.$eval("#cat-ed-bubble-editor [data-editor-surface]", (el) => {
+      (el as HTMLElement).focus();
+      const text = el.querySelector("p")!.firstChild!;
+      const range = document.createRange();
+      range.setStart(text, 0);
+      range.setEnd(text, 6);
+      const sel = document.getSelection()!;
+      sel.removeAllRanges();
+      sel.addRange(range);
+    });
+  await select();
+  await p.waitForFunction(
+    () => !document.querySelector("#cat-ed-bubble-editor [data-editor-bubble]")!.hasAttribute("hidden"),
+    {
+      timeout: 2000,
+    },
+  ).catch(() => fail("editor: the bubble toolbar did not show over a selection"));
+  await pause(260);
+  const placed = await p.$eval("#cat-ed-bubble-editor", (el) => {
+    const bar = el.querySelector<HTMLElement>("[data-editor-bubble]")!.getBoundingClientRect();
+    const sel = document.getSelection()!.getRangeAt(0).getBoundingClientRect();
+    return {
+      barBottom: bar.bottom,
+      selTop: sel.top,
+      barMid: bar.left + bar.width / 2,
+      selMid: sel.left + sel.width / 2,
+    };
+  });
+  check(
+    placed.barBottom <= placed.selTop + 1 && Math.abs(placed.barMid - placed.selMid) < 60,
+    `editor: the bubble toolbar is not placed above the selection (${JSON.stringify(placed)})`,
+  );
+  await p.click('#cat-ed-bubble-editor [data-editor-bubble] [data-editor-cmd="bold"]');
+  await pause(60);
+  const bolded = await p.$eval("#cat-ed-bubble", (el) => (el as HTMLTextAreaElement).value);
+  check(/<(b|strong)>Select<\/(b|strong)>/.test(bolded), `editor: the bubble's Bold did not apply (${bolded})`);
+  await p.keyboard.down("Alt");
+  await p.keyboard.press("F10");
+  await p.keyboard.up("Alt");
+  const reached = await p.evaluate(() =>
+    !!document.activeElement?.closest("#cat-ed-bubble-editor [data-editor-bubble]")
+  );
+  await p.keyboard.press("Escape");
+  await pause(260);
+  const closed = await p.evaluate(() => ({
+    hidden: document.querySelector("#cat-ed-bubble-editor [data-editor-bubble]")!.hasAttribute("hidden"),
+    back: !!document.activeElement?.matches("#cat-ed-bubble-editor [data-editor-surface]"),
+  }));
+  check(
+    reached && closed.hidden && closed.back,
+    `editor: Alt+F10 / Escape on the bubble (${JSON.stringify({ reached, ...closed })})`,
+  );
+
+  // 3. An image dropped into the html surface: a placeholder with a bar, then the image.
+  await into("#cat-ed-drop-editor");
+  await p.$eval("#cat-ed-drop-editor [data-editor-surface]", async (el) => {
+    (el as HTMLElement).focus();
+    const text = el.querySelector("p")!.firstChild!;
+    const range = document.createRange();
+    range.setStart(text, 5);
+    range.collapse(true);
+    document.getSelection()!.removeAllRanges();
+    document.getSelection()!.addRange(range);
+    const canvas = document.createElement("canvas");
+    canvas.width = canvas.height = 40;
+    const blob: Blob = await new Promise((r) => canvas.toBlob((b) => r(b!), "image/png"));
+    const dt = new DataTransfer();
+    dt.items.add(new File([blob], "poster.png", { type: "image/png" }));
+    el.dispatchEvent(new DragEvent("drop", { dataTransfer: dt, bubbles: true, cancelable: true }));
+  });
+  await pause(120);
+  const pending = await p.$eval("#cat-ed-drop-editor", (el) => {
+    const holder = el.querySelector("[data-editor-surface] .editor__upload");
+    return {
+      holder: !!holder,
+      bar: !!holder?.querySelector("progress"),
+      thumb: holder?.querySelector("img")?.getAttribute("src")?.startsWith("blob:") ?? false,
+      submitted: (el.querySelector("textarea") as HTMLTextAreaElement).value.includes("editor__upload"),
+    };
+  });
+  check(
+    pending.holder && pending.bar && pending.thumb && !pending.submitted,
+    `editor: a dropped image has no placeholder with a bar in place (${JSON.stringify(pending)})`,
+  );
+  await pause(900);
+  const midway = await p.$eval(
+    "#cat-ed-drop-editor .editor__upload progress",
+    (el) => ({ value: (el as HTMLProgressElement).value, line: el.parentElement!.textContent }),
+  ).catch(() => null);
+  check(
+    !!midway && midway.value > 0 && midway.value < 100 && /%/.test(midway.line ?? ""),
+    `editor: the upload bar did not fill from the upload's progress (${JSON.stringify(midway)})`,
+  );
+  await p.waitForFunction(
+    () => !!document.querySelector('#cat-ed-drop-editor [data-editor-surface] img[src="../uploads/placeholder.svg"]'),
+    { timeout: 4000 },
+  ).catch(() => fail("editor: the placeholder never became the uploaded image"));
+  const landed = await p.$eval("#cat-ed-drop-editor", (el) => ({
+    holders: el.querySelectorAll("[data-editor-surface] .editor__upload").length,
+    value: (el.querySelector("textarea") as HTMLTextAreaElement).value,
+  }));
+  check(
+    landed.holders === 0 &&
+      /<p>Drop <img src="\.\.\/uploads\/placeholder\.svg" alt="poster\.png">an image/.test(landed.value),
+    `editor: the image did not land where the caret was (${JSON.stringify(landed)})`,
+  );
+
+  // 4. Autosave: Unsaved → Saving… → Saved, announced; a refused save says so and offers Retry.
+  await into("#cat-ed-live-editor");
+  const saveState = (id: string) =>
+    p.$eval(`#${id}-editor [data-editor-save]`, (el) => ({
+      state: el.getAttribute("data-state"),
+      text: el.querySelector("[data-editor-save-text]")!.textContent,
+      live: el.querySelector("[data-editor-save-live]")!.textContent,
+      retry: !el.querySelector<HTMLElement>("[data-editor-save-retry]")!.hidden,
+    }));
+  await p.click("#cat-ed-live-editor [data-editor-surface]");
+  await p.keyboard.press("End");
+  await p.keyboard.type(" Draft");
+  await pause(60);
+  const typed = await saveState("cat-ed-live");
+  await p.waitForFunction(
+    () => document.querySelector("#cat-ed-live-editor [data-editor-save]")!.getAttribute("data-state") === "saving",
+    { timeout: 3000 },
+  ).catch(() => {});
+  const saving = await saveState("cat-ed-live");
+  await p.waitForFunction(
+    () => document.querySelector("#cat-ed-live-editor [data-editor-save]")!.getAttribute("data-state") === "saved",
+    { timeout: 3000 },
+  ).catch(() => {});
+  const saved = await saveState("cat-ed-live");
+  check(
+    typed.state === "pending" && typed.live === "" && saving.state === "saving" && saving.text === "Saving…" &&
+      saved.state === "saved" && saved.text === "Saved" && saved.live === "Saved" && !saved.retry,
+    `editor: autosave did not go Unsaved → Saving… → Saved (${JSON.stringify({ typed, saving, saved })})`,
+  );
+  await into("#cat-ed-offline-editor");
+  await p.click("#cat-ed-offline");
+  await p.keyboard.type("!");
+  await p.waitForFunction(
+    () => document.querySelector("#cat-ed-offline-editor [data-editor-save]")!.getAttribute("data-state") === "error",
+    { timeout: 4000 },
+  ).catch(() => {});
+  const refused = await saveState("cat-ed-offline");
+  await p.click("#cat-ed-offline-editor [data-editor-save-retry]");
+  await pause(60);
+  const retried = await saveState("cat-ed-offline");
+  check(
+    refused.state === "error" && refused.text === "Not saved" && refused.live === "Not saved" && refused.retry &&
+      retried.state === "saving",
+    `editor: a refused autosave does not say so or retry (${JSON.stringify({ refused, retried })})`,
+  );
+
+  // 5. Pushed cursors: at their text offset, named, a selection tinted, gone on request.
+  await into("#cat-ed-live-editor");
+  await p.click("#cat-ed-live-maya");
+  await p.click("#cat-ed-live-jon");
+  await pause(300);
+  const peers = await p.$eval("#cat-ed-live-editor", (el) => {
+    const surface = el.querySelector("[data-editor-surface]")!;
+    const at = (offset: number) => {
+      const walker = document.createTreeWalker(surface, NodeFilter.SHOW_TEXT);
+      let left = offset;
+      while (walker.nextNode()) {
+        const n = walker.currentNode as Text;
+        if (left <= n.length) {
+          const r = document.createRange();
+          r.setStart(n, left);
+          r.collapse(true);
+          return r.getClientRects()[0];
+        }
+        left -= n.length;
+      }
+      return null;
+    };
+    const maya = el.querySelector<HTMLElement>('[data-editor-peer="maya"]');
+    const jon = el.querySelector<HTMLElement>('[data-editor-peer="jon"]');
+    const caret = maya?.querySelector(".editor__cursor-caret")?.getBoundingClientRect();
+    const want = at(10);
+    const sel = jon?.querySelector<HTMLElement>(".editor__cursor-sel");
+    return {
+      name: maya?.querySelector(".editor__cursor-name")?.textContent,
+      dx: caret && want ? Math.round(caret.left - want.left) : null,
+      dy: caret && want ? Math.round(caret.top - want.top) : null,
+      jonTone: jon?.classList.contains("editor__cursor--2"),
+      selWidth: sel && !sel.hidden ? sel.getBoundingClientRect().width : 0,
+      hidden: getComputedStyle(el.querySelector("[data-editor-cursors-layer]")!).display === "none",
+    };
+  });
+  check(
+    peers.name === "Maya" && peers.dx !== null && Math.abs(peers.dx) <= 2 && Math.abs(peers.dy!) <= 2 &&
+      peers.jonTone === true && peers.selWidth > 4 && !peers.hidden,
+    `editor: a pushed cursor is not at its offset with its name (${JSON.stringify(peers)})`,
+  );
+  await p.click("#cat-ed-live-leave");
+  await pause(60);
+  const gone = await p.$$eval('#cat-ed-live-editor [data-editor-peer="maya"]', (els) => els.length);
+  check(gone === 0, "editor: a cursor pushed as gone stayed");
+  await p.close();
+}
+
+/**
+ * The five effects finished after the motion round (#06, #08, #11, #14, #22): a progress button that ends in
+ * Done or Failed, a search that "/" opens, a copy icon that turns into a drawn tick, rows that swipe away, and a
+ * delete that folds its row and can be undone from a ring-countdown toast.
+ */
+async function effectPartials(group: string): Promise<void> {
+  const open = async (name: string, width = 1280) => {
+    const p = await browser.newPage();
+    await p.emulateMediaFeatures([{ name: "prefers-color-scheme", value: "light" }]);
+    await p.setViewport({ width, height: 900 });
+    p.on("pageerror", (e) => fail(`${fileOf(name)} (effect partials): pageerror: ${e}`));
+    await p.goto(`file://${root}/${fileOf(name)}`, { waitUntil: "networkidle0", timeout: 30000 });
+    return p;
+  };
+  const centre = async (p: Page, selector: string) => {
+    await p.$eval(selector, (el) => el.scrollIntoView({ block: "center", behavior: "instant" }));
+    return await p.$eval(selector, (el) => {
+      const r = el.getBoundingClientRect();
+      return { x: r.left + r.width / 2, y: r.top + r.height / 2, left: r.left, w: r.width, h: r.height };
+    });
+  };
+
+  if (group === "actions") {
+    const p = await open("button");
+    // #06: the bar fills, then Done shows (its tick drawn) at the same width, then the label comes back.
+    await centre(p, "#cat-btn-progress");
+    const w0 = await p.$eval("#cat-btn-progress", (el) => el.getBoundingClientRect().width);
+    await p.$eval("#cat-btn-progress", (el) => (el as HTMLElement).click());
+    await pause(800);
+    const mid = await p.$eval("#cat-btn-progress", (el) => ({
+      busy: el.classList.contains("is-progressing"),
+      fill: Number(getComputedStyle(el).getPropertyValue("--btn-progress")),
+    }));
+    await pause(1300);
+    const done = await p.$eval("#cat-btn-progress", (el) => {
+      const face = el.querySelector(".btn__outcome--done")!;
+      return {
+        state: el.getAttribute("data-button-state"),
+        width: el.getBoundingClientRect().width,
+        shown: getComputedStyle(face).visibility === "visible" && Number(getComputedStyle(face).opacity) > 0.5,
+        label: getComputedStyle(el.querySelector(".btn__face")!).visibility,
+        text: face.textContent!.trim(),
+        drawn: Number.parseFloat(getComputedStyle(el.querySelector(".btn__tick polyline")!).strokeDashoffset),
+        said: document.querySelector("#toast-region")?.textContent?.includes("Done") ?? false,
+      };
+    });
+    check(
+      mid.busy && mid.fill > 0 && done.state === "done" && done.shown && done.label === "hidden" &&
+        done.text === "Done" && done.drawn < 0.05 && Math.abs(done.width - w0) < 0.5 && done.said,
+      `actions: a progress button fills, then shows Done with a drawn tick at the same width (${
+        JSON.stringify({ w0, mid, done })
+      })`,
+    );
+    await pause(1700);
+    const back = await p.$eval("#cat-btn-progress", (el) => ({
+      state: el.getAttribute("data-button-state"),
+      label: getComputedStyle(el.querySelector(".btn__face")!).visibility,
+    }));
+    check(
+      !back.state && back.label === "visible",
+      `actions: Done gives way to the label again (${JSON.stringify(back)})`,
+    );
+    // A failed request: the Failed face, the danger colour.
+    await p.$eval("#cat-btn-progress-fail", (el) => (el as HTMLElement).click());
+    // The page's stand-in runtime answers a URL it has no fragment for after 500ms; the face follows 200ms later.
+    await pause(1300);
+    const failed = await p.$eval("#cat-btn-progress-fail", (el) => ({
+      state: el.getAttribute("data-button-state"),
+      text: el.querySelector(".btn__outcome--failed")!.textContent!.trim(),
+      shown: getComputedStyle(el.querySelector(".btn__outcome--failed")!).visibility,
+      colour: getComputedStyle(el).color,
+      danger: (() => {
+        const probe = document.createElement("span");
+        probe.style.color = "var(--color-danger)";
+        document.body.append(probe);
+        const c = getComputedStyle(probe).color;
+        probe.remove();
+        return c;
+      })(),
+    }));
+    check(
+      failed.state === "failed" && failed.text === "Failed" && failed.shown === "visible" &&
+        failed.colour === failed.danger,
+      `actions: a failed request shows Failed in the danger colour (${JSON.stringify(failed)})`,
+    );
+
+    // #11: the copy glyph shrinks away and the tick draws in its place; the width holds.
+    await p.evaluate(() =>
+      Object.defineProperty(navigator, "clipboard", {
+        configurable: true,
+        value: { writeText: () => Promise.resolve() },
+      })
+    );
+    await centre(p, "#cat-copy");
+    const cw0 = await p.$eval("#cat-copy", (el) => el.getBoundingClientRect().width);
+    const restTick = await p.$eval(
+      "#cat-copy .btn__tick polyline",
+      (el) => Number.parseFloat(getComputedStyle(el).strokeDashoffset),
+    );
+    await p.$eval("#cat-copy", (el) => (el as HTMLElement).click());
+    await pause(700);
+    const copied = await p.$eval("#cat-copy", (el) => ({
+      glyph: Number(getComputedStyle(el.querySelector(".btn__copy-glyph")!).opacity),
+      tick: Number.parseFloat(getComputedStyle(el.querySelector(".btn__tick polyline")!).strokeDashoffset),
+      label: getComputedStyle(el.querySelector(".btn__copy-done")!).visibility,
+      width: el.getBoundingClientRect().width,
+    }));
+    check(
+      restTick > 0.9 && copied.glyph < 0.05 && copied.tick < 0.05 && copied.label === "visible" &&
+        Math.abs(copied.width - cw0) < 0.5,
+      `actions: CopyButton's icon turns into a drawn tick at the same width (${
+        JSON.stringify({ restTick, cw0, copied })
+      })`,
+    );
+    await pause(2600);
+    const eased = await p.$eval("#cat-copy", (el) => ({
+      marked: el.hasAttribute("data-copied"),
+      glyph: Number(getComputedStyle(el.querySelector(".btn__copy-glyph")!).opacity),
+    }));
+    check(!eased.marked && eased.glyph > 0.95, `actions: the copy icon eases back (${JSON.stringify(eased)})`);
+    await p.close();
+
+    // Reduced motion: no draw, just the swap.
+    const rm = await open("button");
+    await rm.emulateMediaFeatures([{ name: "prefers-reduced-motion", value: "reduce" }]);
+    await rm.evaluate(() =>
+      Object.defineProperty(navigator, "clipboard", {
+        configurable: true,
+        value: { writeText: () => Promise.resolve() },
+      })
+    );
+    await rm.$eval("#cat-copy", (el) => (el as HTMLElement).click());
+    await pause(150);
+    const dash = await rm.$eval(
+      "#cat-copy .btn__tick polyline",
+      (el) => getComputedStyle(el).strokeDasharray,
+    );
+    check(dash === "none", `actions: under reduced motion the copy tick is not drawn in (${dash})`);
+    await rm.close();
+
+    // #14 on its own: SwipeRow in the effects page.
+    const e = await open("effects");
+    const row = "#cat-fx-swipe-0 .swipe-row__card";
+    const box = await centre(e, row);
+    await e.mouse.move(box.left + 30, box.y);
+    await e.mouse.down();
+    for (let dx = 8; dx <= box.w * 0.15; dx += 8) await e.mouse.move(box.left + 30 + dx, box.y);
+    const early = await e.$eval("#cat-fx-swipe-0", (el) => ({
+      progress: Number(getComputedStyle(el).getPropertyValue("--swipe-progress")),
+      armed: el.classList.contains("is-swipe-armed"),
+      side: el.getAttribute("data-swipe-side"),
+      hint: el.querySelector("[data-swipe-hint]")!.textContent,
+    }));
+    for (let dx = box.w * 0.15; dx <= box.w * 0.45; dx += 8) await e.mouse.move(box.left + 30 + dx, box.y);
+    const armed = await e.$eval("#cat-fx-swipe-0", (el) => ({
+      armed: el.classList.contains("is-swipe-armed"),
+      hint: el.querySelector("[data-swipe-hint]")!.textContent,
+      ground: getComputedStyle(el.querySelector(".swipe-row__under")!, "::before").backgroundColor,
+      danger: (() => {
+        const probe = document.createElement("span");
+        probe.style.color = "var(--color-danger)";
+        document.body.append(probe);
+        const c = getComputedStyle(probe).color;
+        probe.remove();
+        return c;
+      })(),
+    }));
+    await e.mouse.up();
+    await pause(900);
+    const gone = await e.evaluate(() => ({
+      row: !!document.getElementById("cat-fx-swipe-0"),
+      focus: document.activeElement?.closest(".swipe-row")?.id ?? null,
+    }));
+    check(
+      early.progress > 0 && early.progress < 1 && !early.armed && early.side === "start" &&
+        early.hint === "Dismiss" && armed.armed && armed.hint === "Release to dismiss" &&
+        armed.ground === armed.danger && !gone.row,
+      `actions: a dragged row fills its under-layer, turns red with "Release to dismiss" past the threshold and goes (${
+        JSON.stringify({ early, armed, gone })
+      })`,
+    );
+    // Hover shows the ×; Delete on the focused row dismisses it and focus moves on.
+    await e.hover("#cat-fx-swipe-1");
+    await pause(300);
+    const x = await e.$eval("#cat-fx-swipe-1 .swipe-row__close", (el) => Number(getComputedStyle(el).opacity));
+    await e.focus("#cat-fx-swipe-1 .swipe-row__card");
+    await e.keyboard.press("Delete");
+    await pause(900);
+    const keyed = await e.evaluate(() => ({
+      row: !!document.getElementById("cat-fx-swipe-1"),
+      focus: document.activeElement?.closest(".swipe-row")?.id ?? null,
+    }));
+    check(
+      x > 0.95 && !keyed.row && keyed.focus === "cat-fx-swipe-2",
+      `actions: a row's × shows on hover, and Delete dismisses the focused row (${JSON.stringify({ x, keyed })})`,
+    );
+    await e.close();
+  }
+
+  if (group === "navigation") {
+    // #14 in a list: the × of a row with dismissAction posts; the reply removes the row.
+    const p = await open("list-group");
+    await centre(p, "#cat-lg-dismiss-post");
+    await p.$eval("#cat-lg-dismiss-post [data-swipe-close]", (el) => (el as HTMLElement).click());
+    await pause(1300);
+    const posted = await p.evaluate(() => ({
+      row: !!document.getElementById("cat-lg-dismiss-post"),
+      rows: document.querySelectorAll("#cat-lg-dismiss > li").length,
+    }));
+    check(
+      !posted.row && posted.rows === 3,
+      `navigation: a dismissAction row posts and goes (${JSON.stringify(posted)})`,
+    );
+    await p.close();
+  }
+
+  if (group === "forms") {
+    // #08: "/" outside a field opens and focuses the search; inside a field it is typed; empty blur folds it.
+    const q = await open("input");
+    const typed = await q.evaluate(() => {
+      const f = document.querySelector("input[type=text], input:not([type])") as HTMLInputElement;
+      f.focus();
+      return f.id || f.name;
+    });
+    await q.keyboard.press("/");
+    await pause(200);
+    const inField = await q.$eval(
+      "#cat-search-key",
+      (el) => el.closest(".input-expand")!.classList.contains("is-open"),
+    );
+    await q.evaluate(() => (document.activeElement as HTMLElement | null)?.blur());
+    await q.keyboard.press("/");
+    await pause(400);
+    const opened = await q.$eval("#cat-search-key", (el) => ({
+      open: el.closest(".input-expand")!.classList.contains("is-open"),
+      focus: document.activeElement === el,
+      value: (el as HTMLInputElement).value,
+      hint: getComputedStyle(el.closest(".input-expand")!.querySelector(".input-expand__key")!).display,
+      shortcut: el.closest(".input-expand")!.querySelector("[aria-keyshortcuts]")?.getAttribute("aria-keyshortcuts"),
+    }));
+    await q.keyboard.press("Tab");
+    await pause(500);
+    const folded = await q.$eval("#cat-search-key", (el) => el.closest(".input-expand")!.classList.contains("is-open"));
+    check(
+      !inField && opened.open && opened.focus && opened.value === "" && opened.hint !== "none" &&
+        opened.shortcut === "/" && !folded,
+      `forms: "/" opens and focuses the search from outside a field only, and an empty blur folds it (${
+        JSON.stringify({ typed, inField, opened, folded })
+      })`,
+    );
+    await q.close();
+  }
+
+  if (group === "feedback") {
+    // #22: a delete folds its row and shows a ring-countdown toast; Undo puts it back; the end of the ring posts.
+    const p = await open("toast");
+    await centre(p, "#cat-undo-row-1");
+    await p.$eval("#cat-undo-row-1 button[type=submit]", (el) => (el as HTMLElement).click());
+    await pause(500);
+    const folded = await p.evaluate(() => {
+      const toast = document.querySelector("#toast-region .toast--ring");
+      return {
+        hidden: (document.getElementById("cat-undo-row-1") as HTMLElement).hidden,
+        toast: toast?.querySelector("[data-undo-text]")?.textContent ?? null,
+        secs: toast?.querySelector("[data-toast-secs]")?.textContent ?? null,
+        ring: toast ? getComputedStyle(toast.querySelector(".toast__ring-fill")!).animationName : null,
+      };
+    });
+    await p.$eval("#toast-region [data-undo-restore]", (el) => (el as HTMLElement).click());
+    await pause(600);
+    const restored = await p.evaluate(() => {
+      const rows = [...document.querySelectorAll("#cat-undo-list > li")].map((r) => r.id);
+      return {
+        hidden: (document.getElementById("cat-undo-row-1") as HTMLElement).hidden,
+        order: rows.indexOf("cat-undo-row-1"),
+        toasts: document.querySelectorAll("#toast-region .toast--ring").length,
+      };
+    });
+    check(
+      folded.hidden && folded.toast === "“launch-plan.docx” deleted" && folded.secs === "5" &&
+        folded.ring === "toast-ring" && !restored.hidden && restored.order === 1,
+      `feedback: a delete folds its row behind a ring-countdown toast and Undo restores it in place (${
+        JSON.stringify({ folded, restored })
+      })`,
+    );
+    await p.$eval("#cat-undo-row-2 button[type=submit]", (el) => (el as HTMLElement).click());
+    await p.mouse.move(2, 2);
+    await pause(6200);
+    const committed = await p.evaluate(() => ({
+      row: !!document.getElementById("cat-undo-row-2"),
+      toasts: document.querySelectorAll("#toast-region .toast--ring").length,
+    }));
+    check(
+      !committed.row && committed.toasts === 0,
+      `feedback: when the ring runs out the delete is posted and the row goes (${JSON.stringify(committed)})`,
     );
     await p.close();
   }
@@ -16877,7 +18887,14 @@ for (const group of catalogueGroups) {
   await printLayer(group.id);
   await sectionFiveFixes(group.id);
   await motionEffects(group.id).catch((e) => fail(`${group.id}: the motion checks threw: ${e}`));
+  await editorMocksA(group.id).catch((e) => fail(`${group.id}: the editor ideas checks threw: ${e}`));
   await brevilyAsks(group.id).catch((e) => fail(`${group.id}: the Brevily asks checks threw: ${e}`));
+  await staticDemoResults(group.id).catch((e) => fail(`${group.id}: the static demo checks threw: ${e}`));
+  await pricingMocks(group.id).catch((e) => fail(`${group.id}: the pricing mock checks threw: ${e}`));
+  await cardMocks(group.id).catch((e) => fail(`${group.id}: the card checks threw: ${e}`));
+  await editorMocksB(group.id).catch((e) => fail(`${group.id}: the editor suggestion checks threw: ${e}`));
+  await dataGridMocks(group.id).catch((e) => fail(`${group.id}: the data grid checks threw: ${e}`));
+  await effectPartials(group.id).catch((e) => fail(`${group.id}: the effect partials checks threw: ${e}`));
 }
 
 await browser.close();

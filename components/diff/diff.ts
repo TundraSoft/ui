@@ -13,10 +13,47 @@ export type DiffLine = {
   oldNo?: number;
   /** Line number in the new text (context and added lines). */
   newNo?: number;
+  /**
+   * The line's text split into the words that stayed and the words that
+   * changed, for a removed line paired with the added line that replaced
+   * it ({@link diffLines} with `granularity: "word"`). A removed line holds
+   * `same` and `remove` parts, an added one `same` and `add` parts; their
+   * texts joined are `text`. Without it the whole line is the change.
+   */
+  words?: DiffWord[];
 };
 
-/** One column of changes (`unified`) or old beside new (`split`). */
-export type DiffViewMode = "unified" | "split";
+/** A run of text in a word diff: unchanged, only in the new text, or only in the old one. */
+export type DiffWordType = "same" | "add" | "remove";
+
+/** One run of a word diff (see {@link diffWords}). */
+export type DiffWord = {
+  type: DiffWordType;
+  /** The run's text, whitespace included. */
+  text: string;
+};
+
+/** Whether changed lines are marked whole (`line`) or down to the words that changed in them (`word`). */
+export type DiffGranularity = "line" | "word";
+
+export type DiffLinesOptions = {
+  /**
+   * `"word"` pairs each removed line with the added line that replaced it
+   * (in order, within a run of changes) and gives both their
+   * {@link DiffLine.words}, so the view marks the changed words inside the
+   * changed lines. @default "line"
+   */
+  granularity?: DiffGranularity;
+};
+
+/**
+ * One column of changes (`unified`), old beside new (`split`), or one
+ * column where a changed line and its replacement are drawn once with the
+ * removed words struck and the added words underlined in place
+ * (`inline`, for prose: two versions of a note or a post). `inline` needs
+ * {@link DiffLine.words}; a line without them is drawn as in `unified`.
+ */
+export type DiffViewMode = "unified" | "split" | "inline";
 /** How tall the view may grow before it scrolls inside itself: 12 / 20 / 32 rem. */
 export type DiffViewSize = "sm" | "md" | "lg";
 
@@ -45,7 +82,7 @@ export type DiffViewProps = {
  * use a real diff engine beyond that. Unchanged lines come back as
  * `context` with both numbers.
  */
-export function diffLines(before: string, after: string): DiffLine[] {
+export function diffLines(before: string, after: string, options: DiffLinesOptions = {}): DiffLine[] {
   const a = before.replace(/\n$/, "").split("\n");
   const b = after.replace(/\n$/, "").split("\n");
   const n = a.length;
@@ -73,7 +110,125 @@ export function diffLines(before: string, after: string): DiffLine[] {
       i++;
     }
   }
+  return options.granularity === "word" ? withWords(out) : out;
+}
+
+/** Each removed line of a run paired with the added line in the same place, both given their words. */
+function withWords(lines: DiffLine[]): DiffLine[] {
+  let i = 0;
+  while (i < lines.length) {
+    if (lines[i].type !== "remove" && lines[i].type !== "add") {
+      i++;
+      continue;
+    }
+    const removed: DiffLine[] = [];
+    const added: DiffLine[] = [];
+    while (i < lines.length && (lines[i].type === "remove" || lines[i].type === "add")) {
+      (lines[i].type === "remove" ? removed : added).push(lines[i]);
+      i++;
+    }
+    for (let k = 0; k < Math.min(removed.length, added.length); k++) {
+      const words = diffWords(removed[k].text, added[k].text);
+      removed[k].words = words.filter((w) => w.type !== "add");
+      added[k].words = words.filter((w) => w.type !== "remove");
+    }
+  }
+  return lines;
+}
+
+/**
+ * A word diff of two short texts (a sentence, a paragraph, one line of a
+ * {@link diffLines} pair): the runs in order, each `same`, `remove` (only
+ * in `before`) or `add` (only in `after`). A word is a run of
+ * non-space characters, punctuation included ("Monday." is one word), and
+ * whitespace is kept, so joining the `same` and `remove` runs gives
+ * `before` back and the `same` and `add` runs give `after`. Inside a
+ * stretch of changes the removed words come out as one run and the added
+ * words as the next — "<del>link and</del><ins>tracked link,</ins>", not
+ * a word-by-word interleave. Plain longest-common-subsequence over words,
+ * O(n·m) in memory: a paragraph, not a book.
+ */
+export function diffWords(before: string, after: string): DiffWord[] {
+  const a = before.match(/\s+|\S+/g) ?? [];
+  const b = after.match(/\s+|\S+/g) ?? [];
+  const n = a.length;
+  const m = b.length;
+  const lcs: number[][] = Array.from({ length: n + 1 }, () => new Array<number>(m + 1).fill(0));
+  for (let i = n - 1; i >= 0; i--) {
+    for (let j = m - 1; j >= 0; j--) {
+      lcs[i][j] = a[i] === b[j] ? lcs[i + 1][j + 1] + 1 : Math.max(lcs[i + 1][j], lcs[i][j + 1]);
+    }
+  }
+  const ops: DiffWord[] = [];
+  let i = 0;
+  let j = 0;
+  while (i < n || j < m) {
+    if (i < n && j < m && a[i] === b[j]) {
+      ops.push({ type: "same", text: a[i] });
+      i++;
+      j++;
+    } else if (i < n && (j >= m || lcs[i + 1][j] >= lcs[i][j + 1])) {
+      ops.push({ type: "remove", text: a[i] });
+      i++;
+    } else {
+      ops.push({ type: "add", text: b[j] });
+      j++;
+    }
+  }
+  // A space kept between two changes is part of the change: the stretch
+  // reads as one removal and one addition rather than word confetti.
+  const blank = (w: DiffWord) => w.type === "same" && !/\S/.test(w.text);
+  for (let k = 1; k < ops.length - 1; k++) {
+    if (blank(ops[k]) && ops[k - 1].type !== "same" && ops[k + 1].type !== "same") {
+      ops.splice(k, 1, { type: "remove", text: ops[k].text }, { type: "add", text: ops[k].text });
+      k++;
+    }
+  }
+  const out: DiffWord[] = [];
+  let k = 0;
+  while (k < ops.length) {
+    if (ops[k].type === "same") {
+      let text = "";
+      while (k < ops.length && ops[k].type === "same") text += ops[k++].text;
+      out.push({ type: "same", text });
+      continue;
+    }
+    let removed = "";
+    let added = "";
+    while (k < ops.length && ops[k].type !== "same") {
+      if (ops[k].type === "remove") removed += ops[k].text;
+      else added += ops[k].text;
+      k++;
+    }
+    // The space both versions end the stretch with is not part of the change.
+    let tail = "";
+    while (removed && added && /\s$/.test(removed) && removed.at(-1) === added.at(-1)) {
+      tail = removed.slice(-1) + tail;
+      removed = removed.slice(0, -1);
+      added = added.slice(0, -1);
+    }
+    if (removed) out.push({ type: "remove", text: removed });
+    if (added) out.push({ type: "add", text: added });
+    if (tail) {
+      if (ops[k]?.type === "same") ops[k] = { type: "same", text: tail + ops[k].text };
+      else out.push({ type: "same", text: tail });
+    }
+  }
   return out;
+}
+
+/** A line's text, its changed words marked: `<del>` / `<ins>` runs between the unchanged ones. */
+function textOf(line: DiffLine, words = line.words): Html | string {
+  if (!words) return line.text;
+  return html`${
+    words.map((w) =>
+      w.type === "same"
+        ? w.text
+        : w.type === "add"
+        ? html`<ins class="diff__word diff__word--add">${w.text}</ins>`
+        : html`<del class="diff__word diff__word--remove">${w.text}</del>`
+    )
+  }`;
 }
 
 const no = (value: number | undefined) => value === undefined ? "" : String(value);
@@ -91,9 +246,65 @@ function unifiedRow(line: DiffLine): Html {
       <td class="diff__no">${no(line.oldNo)}</td>
       <td
         class="diff__no">${no(line.newNo)}</td>
-      <td class="diff__text">${line.text}</td>
+      <td class="diff__text">${textOf(line)}</td>
     </tr>
   `;
+}
+
+/** A removed line's words and its replacement's as one run: unchanged, then removed, then added, in reading order. */
+function joined(a: DiffWord[], b: DiffWord[]): DiffWord[] {
+  const out: DiffWord[] = [];
+  let i = 0;
+  let j = 0;
+  while (i < a.length || j < b.length) {
+    while (i < a.length && a[i].type !== "same") out.push(a[i++]);
+    while (j < b.length && b[j].type !== "same") out.push(b[j++]);
+    if (i < a.length && j < b.length) {
+      out.push(a[i]);
+      i++;
+      j++;
+    } else {
+      out.push(...a.slice(i), ...b.slice(j));
+      break;
+    }
+  }
+  return out;
+}
+
+/** Inline: a removed line and the added line paired with it (both with words) drawn once; the rest as unified. */
+function inlineRows(lines: DiffLine[]): Html[] {
+  const rows: Html[] = [];
+  let i = 0;
+  while (i < lines.length) {
+    if (lines[i].type !== "remove" && lines[i].type !== "add") {
+      rows.push(unifiedRow(lines[i]));
+      i++;
+      continue;
+    }
+    const removed: DiffLine[] = [];
+    const added: DiffLine[] = [];
+    while (i < lines.length && (lines[i].type === "remove" || lines[i].type === "add")) {
+      (lines[i].type === "remove" ? removed : added).push(lines[i]);
+      i++;
+    }
+    for (let k = 0; k < Math.max(removed.length, added.length); k++) {
+      const old = removed[k];
+      const next = added[k];
+      if (old?.words && next?.words) {
+        rows.push(html`
+          <tr class="diff__line diff__line--change">
+            <td class="diff__no">${no(old.oldNo)}</td>
+            <td class="diff__no">${no(next.newNo)}</td>
+            <td class="diff__text">${textOf(old, joined(old.words, next.words))}</td>
+          </tr>
+        `);
+      } else {
+        if (old) rows.push(unifiedRow(old));
+        if (next) rows.push(unifiedRow(next));
+      }
+    }
+  }
+  return rows;
 }
 
 /** Pair removed and added runs side by side; context on both sides; meta spans. */
@@ -103,7 +314,7 @@ function splitRows(lines: DiffLine[]): Html[] {
     line
       ? html`
         <td class="${cx("diff__no", `diff__no--${line.type}`)}">${no(side === "old" ? line.oldNo : line.newNo)}</td>
-        <td class="${cx("diff__text", `diff__text--${line.type}`)}">${line.text}</td>
+        <td class="${cx("diff__text", `diff__text--${line.type}`)}">${textOf(line)}</td>
       `
       : html`
         <td class="diff__no diff__no--empty"></td>
@@ -147,8 +358,12 @@ function splitRows(lines: DiffLine[]): Html[] {
  * (so a copied selection is the text alone), added and removed lines on
  * the status tones, hunk headers muted. `unified` is one column of
  * changes, `split` is old beside new with removed and added runs paired
- * row by row. Rendered by the server from {@link DiffLine}s —
- * {@link diffLines} makes them from two strings.
+ * row by row, `inline` draws a changed line once with its removed words
+ * struck and its added words underlined. Lines that carry
+ * {@link DiffLine.words} mark the changed words inside them in every view
+ * (`<del>` / `<ins>`, on a stronger tone than the line's). Rendered by the
+ * server from {@link DiffLine}s — {@link diffLines} makes them from two
+ * strings, with `granularity: "word"` for the words.
  */
 export function DiffView(props: DiffViewProps): Html {
   const view = props.view ?? "unified";
@@ -163,7 +378,11 @@ export function DiffView(props: DiffViewProps): Html {
         : ""}</div>
     `
     : "";
-  const rows = view === "split" ? splitRows(props.lines) : props.lines.map(unifiedRow);
+  const rows = view === "split"
+    ? splitRows(props.lines)
+    : view === "inline"
+    ? inlineRows(props.lines)
+    : props.lines.map(unifiedRow);
   return html`
     <div ${classAttrs(
       "diff",

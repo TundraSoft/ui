@@ -1,7 +1,7 @@
 /*
  * [data-copy="<text>"] (or [data-copy-target="#el"]: that element's value
  * or text) copies to the clipboard on click. The button then carries
- * `data-copied` for two seconds — CSS swaps its [data-copy-label] for
+ * `data-copied` for two seconds — CSS turns its icon into a drawn tick and swaps its [data-copy-label] for
  * its [data-copy-done] — and the shared toast region (aria-live)
  * announces it when the button names `data-copy-announce`. Without the
  * Clipboard API (an insecure origin) nothing is marked.

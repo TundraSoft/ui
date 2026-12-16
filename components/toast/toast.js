@@ -23,8 +23,24 @@
  *    into a list. Offsets go on each toast as --toast-y / --toast-scale /
  *    --toast-z (CSSOM), re-laid whenever a toast comes or goes.
  *
- * 6. Countdown (Toast({ countdown })): the bar's run time is the toast's
- *    own --toast-duration; the region's `is-held` pauses it with the clock.
+ * 6. Countdown (Toast({ countdown })): the bar's (or ring's) run time is
+ *    the toast's own --toast-duration; the region's `is-held` pauses it
+ *    with the clock. A ring counts the seconds left in [data-toast-secs].
+ *
+ * 7. Undo (undoAttrs on a delete form, UndoToast): the submit of a
+ *    `form[data-undo]` is held back — in the capture phase, before the
+ *    runtime — while the rAPId runtime is there (without it the form posts
+ *    at once). Its row (`data-undo-row`, else the closest
+ *    [data-undo-row] / tr / li) folds away and is hidden, focus moves to
+ *    the next row, and the `data-undo` template's toast lands with the
+ *    form's `data-undo-message` as its text. Its [data-undo-restore] (Undo)
+ *    unfolds the row and nothing is sent. When the toast goes any other
+ *    way — its countdown ran out, it was dismissed or swiped, a newer
+ *    delete pushed it out — the form is submitted for real (so the
+ *    reply replaces the hidden row). A pending delete still goes if the
+ *    page is left: `sendBeacon` posts the form's fields on `pagehide`. A
+ *    delete the server then refuses (rapid:error) unfolds its row again.
+ *    `undo:delete` / `undo:restore` / `undo:commit` bubble from the form.
  *
  * 4. Top layer: where the Popover API exists the region is shown as a
  *    manual popover, so it paints above an open <dialog> (the top layer
@@ -102,6 +118,24 @@
     if (region) recheck(region);
     if (held(region)) timers.set(el, { id: 0, due: 0, left: ms });
     else run(el, ms);
+    const secs = el.querySelector("[data-toast-secs]");
+    if (secs) countSeconds(el, secs);
+  }
+
+  /** The seconds a ring shows: what the (pausable) clock has left. */
+  function countSeconds(el, secs) {
+    const paint = () => {
+      const t = timers.get(el);
+      if (!el.isConnected || !t) {
+        clearInterval(id);
+        return;
+      }
+      const left = t.id ? t.due - performance.now() : t.left;
+      const n = Math.max(0, Math.ceil(left / 1000));
+      secs.textContent = n > 99 ? "" : String(n);
+    };
+    const id = setInterval(paint, 200);
+    paint();
   }
 
   const clocked = (region) => region.querySelectorAll(":scope > .toast[data-toast-autodismiss]");
@@ -217,6 +251,121 @@
       }
     }
   }).observe(document.documentElement, { childList: true, subtree: true, attributes: true, attributeFilter: ["open"] });
+
+  /* ---------------------------------------------------------------- undo */
+  const pending = new Map(); // toast → { form, submitter, row, toast }
+  const passing = new WeakSet();
+
+  function rowOf(form) {
+    const named = form.getAttribute("data-undo-row");
+    return (named && globalThis.uiFind(named)) || form.closest("[data-undo-row], tr, li");
+  }
+
+  /** The next row still shown after `row`, else the previous one: what keeps the focus. */
+  function nextFocus(row) {
+    const pick = (r) => r?.querySelector("button, a[href], input, [tabindex]:not([tabindex='-1'])");
+    for (let r = row.nextElementSibling; r; r = r.nextElementSibling) if (!r.hidden && pick(r)) return pick(r);
+    for (let r = row.previousElementSibling; r; r = r.previousElementSibling) if (!r.hidden && pick(r)) return pick(r);
+    return null;
+  }
+
+  /** Send the held-back delete: through the runtime while the form is in the page, else as a beacon. */
+  function commit(entry, beacon) {
+    if (entry.settled) return;
+    entry.settled = true;
+    for (const [toast, e] of pending) if (e === entry) pending.delete(toast);
+    const { form, submitter } = entry;
+    form.dispatchEvent(new CustomEvent("undo:commit", { bubbles: true }));
+    if (!beacon && form.isConnected) {
+      // A delete the server refused brings its row back.
+      const watch = globalThis.uiRequests?.watch(submitter ?? form, form);
+      if (watch) {
+        watch.done = (ok) => {
+          if (!ok && entry.row.isConnected) globalThis.uiMotion?.unfold(entry.row);
+        };
+      }
+      passing.add(form);
+      try {
+        if (typeof form.requestSubmit === "function") form.requestSubmit(submitter ?? undefined);
+        else (submitter ?? form).click?.();
+      } finally {
+        passing.delete(form);
+      }
+      return;
+    }
+    const url = form.getAttribute("data-action") || form.getAttribute("action") || location.href;
+    let body;
+    try {
+      body = new FormData(form, submitter ?? undefined);
+    } catch {
+      body = new FormData(form);
+    }
+    navigator.sendBeacon?.(url, body);
+  }
+
+  function restore(entry) {
+    if (entry.settled) return;
+    entry.settled = true;
+    for (const [toast, e] of pending) if (e === entry) pending.delete(toast);
+    if (globalThis.uiMotion) globalThis.uiMotion.unfold(entry.row);
+    else entry.row.hidden = false;
+    entry.form.dispatchEvent(new CustomEvent("undo:restore", { bubbles: true }));
+    (entry.submitter ?? entry.row.querySelector("button, a[href]"))?.focus({ preventScroll: true });
+  }
+
+  document.addEventListener("submit", (event) => {
+    const form = event.target;
+    if (!form?.matches?.("form[data-undo]") || passing.has(form) || event.defaultPrevented) return;
+    // Without the runtime nothing could be held back and sent later: post now.
+    if (!globalThis.rapid) return;
+    const template = globalThis.uiFind(form.getAttribute("data-undo"));
+    const region = globalThis.uiFind(form.getAttribute("data-undo-region") ?? "#toast-region");
+    const row = rowOf(form);
+    if (!template?.content || !region || !row) return;
+    event.preventDefault();
+    event.stopImmediatePropagation();
+    // One Undo at a time: the delete before this one becomes final.
+    for (const entry of [...pending.values()]) {
+      commit(entry);
+      if (entry.toast.isConnected) leave(entry.toast);
+    }
+    const fragment = template.content.cloneNode(true);
+    const toast = fragment.querySelector(".toast");
+    if (!toast) return;
+    const text = toast.querySelector("[data-undo-text]");
+    if (text) text.textContent = form.getAttribute("data-undo-message") ?? "";
+    const entry = { form, submitter: event.submitter, row, toast, settled: false };
+    pending.set(toast, entry);
+    const next = row.contains(document.activeElement) ? nextFocus(row) : null;
+    globalThis.uiMotion ? globalThis.uiMotion.fold(row, () => (row.hidden = true)) : (row.hidden = true);
+    next?.focus({ preventScroll: true });
+    form.dispatchEvent(new CustomEvent("undo:delete", { bubbles: true }));
+    region.append(fragment);
+  }, true);
+
+  document.addEventListener("click", (event) => {
+    const button = event.target.closest?.("[data-undo-restore]");
+    const toast = button?.closest(".toast");
+    const entry = toast && pending.get(toast);
+    if (!entry) return;
+    event.preventDefault();
+    restore(entry);
+    leave(toast);
+  });
+
+  // A toast that leaves by any other way accepts the delete.
+  new MutationObserver((mutations) => {
+    for (const mutation of mutations) {
+      for (const node of mutation.removedNodes) {
+        const entry = pending.get(node);
+        if (entry && !node.isConnected) commit(entry);
+      }
+    }
+  }).observe(document.documentElement, { childList: true, subtree: true });
+
+  addEventListener("pagehide", () => {
+    for (const entry of [...pending.values()]) commit(entry, true);
+  });
 
   document.addEventListener("click", (event) => {
     const trigger = event.target.closest?.("[data-toast-open]");

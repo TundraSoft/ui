@@ -1,4 +1,5 @@
 /** Catalogue cases for components/pricing — see examples/shared/catalogue.ts. */
+import { html } from "@tundralibs/rapid/ui";
 import { Button } from "../../../components/button/button.ts";
 import { type PricingPlan, PricingTable } from "../../../components/pricing/pricing.ts";
 import { caseOf, type CatalogueEntryInput, type CatalogueState } from "../catalogue.ts";
@@ -42,6 +43,17 @@ const plans: PricingPlan[] = [
   },
 ];
 
+/** The same plans as numbers: the prices roll between the periods. */
+const amounts: PricingPlan[] = plans.map(({ price: _p, priceYearly: _y, ...p }, i) => ({
+  ...p,
+  amount: [0, 24, 59][i],
+  amountYearly: [0, 19, 49][i],
+}));
+
+/** A plan's call to action inside the checkout form: it posts the plan with the seats and the period. */
+const choose = (label: string, plan: string, variant?: "outline") =>
+  Button({ label, type: "submit", variant, attrs: { name: "plan", value: plan } });
+
 export function entry(_routes: DemoRoutes, _state: CatalogueState): CatalogueEntryInput {
   return {
     name: "pricing",
@@ -54,6 +66,49 @@ export function entry(_routes: DemoRoutes, _state: CatalogueState): CatalogueEnt
           toggle: { monthly: "Monthly", yearly: "Yearly", note: "save 20%", name: "cat-billing" },
           attrs: { id: "cat-pricing-3" },
         }),
+      ),
+      caseOf(
+        "amounts · prices roll between periods · save badge from the amounts (#cat-pricing-roll)",
+        PricingTable({
+          plans: amounts,
+          toggle: { monthly: "Monthly", yearly: "Yearly", name: "cat-roll-billing", save: true },
+          attrs: { id: "cat-pricing-roll" },
+        }),
+      ),
+      caseOf(
+        "seats · slider and number control · opens on yearly · EUR · inside a checkout form (#cat-pricing-seats)",
+        html`<form id="cat-pricing-checkout" method="get" action="#cat-pricing-seats">${
+          PricingTable({
+            columns: "2",
+            currency: "EUR",
+            toggle: { monthly: "Monthly", yearly: "Yearly", name: "billing", value: "yearly", save: "2 months free" },
+            plans: [
+              {
+                ...amounts[1],
+                seats: { id: "cat-seats-team", name: "team-seats", min: 1, max: 50, value: 8, control: "slider" },
+                action: choose("Choose Team", "team"),
+              },
+              {
+                ...amounts[2],
+                amount: 59.5,
+                amountYearly: 49.5,
+                badge: undefined,
+                seats: {
+                  id: "cat-seats-business",
+                  name: "business-seats",
+                  min: 5,
+                  max: 500,
+                  step: 5,
+                  value: 20,
+                  control: "number",
+                  label: "Seats (min 5)",
+                },
+                action: choose("Choose Business", "business", "outline"),
+              },
+            ],
+            attrs: { id: "cat-pricing-seats" },
+          })
+        }</form>`,
       ),
       caseOf("columns 2 · no toggle", PricingTable({ plans: plans.slice(0, 2), columns: "2" })),
       caseOf(

@@ -3,12 +3,20 @@ import { html } from "@tundralibs/rapid/ui";
 import { Button } from "../../../components/button/button.ts";
 import { Card } from "../../../components/card/card.ts";
 import { renderAttrs } from "../../../shared/attrs.ts";
-import { effectAttrs } from "../../../components/effects/effects.ts";
+import { effectAttrs, SwipeRow } from "../../../components/effects/effects.ts";
 import { Input } from "../../../components/input/input.ts";
+import { Toast } from "../../../components/toast/toast.ts";
 import { caseOf, caseRow, type CatalogueEntryInput, type CatalogueState } from "../catalogue.ts";
 import type { DemoRoutes } from "../data.ts";
 
-export function entry(_routes: DemoRoutes, _state: CatalogueState): CatalogueEntryInput {
+export function entry(routes: DemoRoutes, _state: CatalogueState): CatalogueEntryInput {
+  // Static pages have no server: a stand-in runtime answers `?fx-save` from
+  // its template and `?fx-save-fails` (no template) with a rapid:error. The
+  // app sends the same buttons to its toast route and to a route it lacks.
+  const inert = routes.toast === "#";
+  const saveOk = inert ? "?fx-save" : routes.toast;
+  const saveFails = inert ? "?fx-save-fails" : `${routes.toast}/missing`;
+  const swap = { "data-target": "#toast-region", "data-swap": "append" };
   return {
     name: "effects",
     cases: [
@@ -37,6 +45,28 @@ export function entry(_routes: DemoRoutes, _state: CatalogueState): CatalogueEnt
         }),
       ),
       caseOf(
+        "burst on success — confetti only when the save it starts comes back and is swapped in (#cat-fx-burst-ok, #cat-fx-burst-fail)",
+        html`<div data-demo-runtime>${
+          caseRow(
+            Button({
+              label: "Save",
+              attrs: { id: "cat-fx-burst-ok", "data-action": saveOk, ...swap, ...effectAttrs({ burst: true }) },
+            }),
+            Button({
+              label: "Save (fails)",
+              variant: "outline",
+              attrs: { id: "cat-fx-burst-fail", "data-action": saveFails, ...swap, ...effectAttrs({ burst: true }) },
+            }),
+          )
+        }${
+          inert
+            ? html`<template data-demo-fragment="${saveOk}" data-demo-delay="600">${
+              Toast({ variant: "success", body: "Saved.", meta: "just now", dismissible: true })
+            }</template>`
+            : ""
+        }</div>`,
+      ),
+      caseOf(
         "tilt — a card that leans with the pointer and catches the light (#cat-fx-tilt)",
         html`<div class="cat-room">${
           Card({
@@ -57,6 +87,24 @@ export function entry(_routes: DemoRoutes, _state: CatalogueState): CatalogueEnt
         html`<form class="stack stack--sm" id="cat-fx-glide" ${renderAttrs(effectAttrs({ focusGlide: true }))}>${
           Input({ id: "cat-fx-glide-1", name: "first", placeholder: "First" })
         }${Input({ id: "cat-fx-glide-2", name: "second", placeholder: "Second", invalid: true })}</form>`,
+      ),
+      caseOf(
+        "SwipeRow — any row, dismissed by a sideways drag, a hover ×, or Delete; tag li (in a list) / div (on its own) (#cat-fx-swipe)",
+        html`<div class="stack stack--sm"><ul class="stack stack--sm" id="cat-fx-swipe">${
+          ["Draft saved", "Link expired", "Domain verified"].map((title, i) =>
+            SwipeRow({
+              id: `cat-fx-swipe-${i}`,
+              item: title,
+              content: Card({ title, body: "Swipe me away.", attrs: { class: "card--flat" } }),
+            })
+          )
+        }</ul>${
+          SwipeRow({
+            tag: "div",
+            item: "Tip",
+            content: html`<p class="cat-swatch">A lone row: a div, not a list item.</p>`,
+          })
+        }</div>`,
       ),
       caseOf(
         "morph — a shared name lets a swap grow one element into the next (#cat-fx-morph)",

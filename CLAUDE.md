@@ -1740,6 +1740,49 @@ from the Brevily side, then the twelve findings of a motion review (Emil Kowalsk
   `offsetLeft/Top` after placing). Kept: the segmented thumb and tabs underline animate width (scaleX would stretch
   their rounded ends) and the ripple grows from `scale(0)` (a ripple starts at a point).
 
+**The ideas round (2026-12-17, seven builder agents, branch `feat/mock-ideas`).** The user asked for everything the two
+local mocks (`demo/effects`, `demo/ideas`) showed and the kit did not have, built by subagents, plus rAPId `^0.20.0`.
+What landed, and the rules that fell out:
+
+- **Pricing**: `PricingPlan.amount`/`amountYearly` roll through the kit's `RollingNumber` on a period change;
+  `PricingToggle.save` pops a "Save N%" badge (`true` computes it); `PricingPlan.seats` (Slider or NumberInput, a real
+  named field) rolls a price × seats total, `Intl`-formatted from `<html lang>`. Without the script both prices show
+  under `@media (scripting: none)` (only monthly did before). RollingNumber's columns are `direction: ltr` in RTL.
+- **Cards**: `Card({ menu })` (the same `RowActions` a row uses; right-click / Shift+F10 / the menu key open it,
+  card.js), `status` (an edge plus words), `select`, `edit` + `CardEdit()` (a server swap with `data-morph`), `handle`;
+  new `CardGrid` (bulk form `<id>-bulk` joined by `form=`, select all, `sortable`). A plain Card renders byte-identical
+  markup (hash in test-templates.ts). The clickable card's hover lift is a `translate` so the tilt effect composes.
+- **Data grid** (`DataTable` opt-ins, byte-identical without them): `groups` (collapsible headings with `aria-expanded`,
+  remembered per table id, `sticky`, `count`, `subtotal` rows, `data-filter-skip` so filter.js ignores them),
+  `column.chart` (SVG bars sized by attributes, the value as text), `column.edit` (an `InlineEdit` per cell that swaps
+  itself, F2 opens it; never inside the bulk form), `live` (a `rapid:push` channel → the server renders the row with
+  `DataTableRows`, fetched through `rapid.swap`; arriving rows glow for `--data-table-glow-duration`).
+- **Editor, two builders on one component**: `preview: "split"` (one scroll box, panes aligned heading by heading,
+  re-rendered by its own debounced fetch — not `rapid.swap`, whose View Transition would freeze the page per keystroke),
+  `bubble` (Alt+F10 reaches it), XHR uploads with an in-place `<progress>` placeholder, `autosave` (status + Retry,
+  `editor:saved`), `cursors` (presence only, via `uiLive`); `slash`, `mentions` / `mentionAction` (`EditorMentionList`),
+  `emoji` (24 by default, the caller's set otherwise) through one helper, `shared/js/suggest.js` (`uiSuggest`,
+  cancelable `suggest:pick`). A mention is `[@Name](mention:<id>)` in markdown and a non-editable
+  `a.mention[data-mention-id]` chip (no href) in html. `DiffView` gained `diffWords()`,
+  `diffLines(…, { granularity: "word" })` and `view: "inline"`.
+- **Effects finished**: `Button({ progress })` ends in a Done / Failed face (`uiButton.state`),
+  `Input({ type: "search",
+  expand: { key: "/" } })`, the CopyButton tick draws itself (icon-only markup lost
+  `.btn__copy-done`), `SwipeRow` + `ListGroup({ dismissible })` (a layer that turns danger past the threshold, × on
+  hover, Delete key, `uiMotion.fold`), `Toast({ countdown: "ring" })` + `UndoToast` / `undoAttrs` (deferred send: the
+  delete posts when the countdown ends, a beacon on `pagehide`; Undo restores the folded row).
+- **Docs and demos**: the motion round finally has guide sections in docs/UI-Components.md; the demo harness's stand-in
+  runtime posts forms (method: `data-method`, else the form's, else POST), fills `[data-demo-field]`s from the posted
+  data, runs `data-demo-transition` swaps in a View Transition, sends stepped `rapid:progress` for `data-demo-progress`
+  templates, and answers components' own `fetch`/XHR for template URLs (`data-demo-render="markdown"` is the static
+  preview).
+- **What the round taught**: the builders' worktrees branched from `origin/main`, not the session's branch tip, so they
+  missed a PR merged minutes earlier — check the worktree base before briefing, or merge the PR first. Two builders on
+  one component (Editor) worked because each kept its code in separate sections; four conflicts still needed reading.
+  Two builders independently built the same harness feature (`data-demo-progress`): name shared infrastructure in the
+  briefs and give it to one builder. The reduced-motion fade list in reset.css is one line every builder appends to —
+  merge it as a set union, never by picking a side.
+
 ## Layouts (`layouts/`, 2026-09-15)
 
 A layout is a **frame**: the page chrome and its slots, never content. Eight ship, each

@@ -238,6 +238,57 @@
   }
 }
 
+/* Ring (Toast({ countdown: "ring" })): in place of the icon, a ring that
+   empties over --toast-duration round the seconds left (toast.js counts
+   them in [data-toast-secs]); it pauses with the clock. */
+.toast--ring {
+  --toast-ring-size: 1.75rem;
+}
+
+.toast__ring {
+  position: relative;
+  flex: 0 0 auto;
+  display: inline-grid;
+  place-items: center;
+  width: var(--toast-ring-size);
+  height: var(--toast-ring-size);
+  font-size: var(--font-size-2xs);
+  font-weight: var(--font-weight-semibold);
+  font-variant-numeric: tabular-nums;
+  line-height: 1;
+}
+
+.toast__ring svg {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  rotate: -90deg;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2;
+}
+
+.toast__ring-track {
+  opacity: 0.25;
+}
+
+.toast__ring-fill {
+  stroke-dasharray: 100;
+  stroke-linecap: round;
+  animation: toast-ring var(--toast-duration, 5s) linear forwards;
+}
+
+.toast-region.is-held .toast__ring-fill {
+  animation-play-state: paused;
+}
+
+@keyframes toast-ring {
+  to {
+    stroke-dashoffset: 100;
+  }
+}
+
 /* Stack (ToastRegion({ stack })): one grid cell, every toast in it, offset
    by toast.js (--toast-y, --toast-scale, --toast-z). The region takes the
    stack's height and, fanned out, the pointer, so moving between toasts

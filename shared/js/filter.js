@@ -26,7 +26,9 @@
  *
  * A row marked `data-filter-follow` belongs to the item before it (a
  * DataTable's detail row): it is never matched or counted, nothing inside
- * it is an item, and it is hidden whenever that item is.
+ * it is an item, and it is hidden whenever that item is. A row marked
+ * `data-filter-skip` (a DataTable section's heading or subtotal) is no
+ * item at all: never matched, counted or hidden.
  */
 (() => {
   // The item's text with element boundaries kept as line breaks, so
@@ -54,7 +56,11 @@
 
   function getItems(scope) {
     const table = scope.querySelector("table");
-    if (table) return [...table.querySelectorAll("tbody tr")].filter((row) => !row.closest("[data-filter-follow]"));
+    if (table) {
+      return [...table.querySelectorAll("tbody tr")].filter((row) =>
+        !row.closest("[data-filter-follow]") && !row.hasAttribute("data-filter-skip")
+      );
+    }
     return [...scope.querySelectorAll("[data-filter-item]")];
   }
 

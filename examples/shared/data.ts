@@ -53,6 +53,12 @@ export type DemoRoutes = {
   orderDetail?: (id: string) => string;
   /** The editor's Markdown preview route — receives `text`, answers with an HTML fragment. */
   preview: string;
+  /**
+   * The editor's `mentionAction` for the editor `id` — answers `?q=` with an
+   * `EditorMentionList`. Empty on a static page: the rendered people are
+   * filtered in the browser there.
+   */
+  mentions: (editorId: string) => string;
   /** The html editor's `sanitizeAction` — receives `html`, answers with the cleaned fragment; empty on a static page (the editor's own whitelist cleans there). */
   sanitize: string;
   /**
@@ -63,6 +69,8 @@ export type DemoRoutes = {
   createTag: string;
   /** The dropzone's upload form posts here (multipart); the server answers with the re-rendered `Dropzone`. */
   upload: string;
+  /** The editor's `autosave` route — receives the draft as a form field, answers 2xx when stored. */
+  autosave: string;
   /** Removes one stored file of the `#cat-dz-3` dropzone (POST); the server answers with that `Dropzone` re-rendered. */
   removeUpload: (name: string) => string;
   /** `Input.validateAction` for the handle field — answers a message (taken) or nothing; empty on a static page. */
@@ -81,6 +89,22 @@ export type DemoRoutes = {
   feedItem: string;
   /** A fragment that takes about a second — what the loading bar is for. */
   slow: string;
+  /**
+   * The card that edits in place (`#cat-card-edit`): `view` is the card,
+   * `edit` its CardEdit form (both GET, outer-swapped over each other),
+   * `save` where the form posts (the card again, or the form with errors).
+   */
+  cardEdit: (mode: "view" | "edit" | "save") => string;
+  /** Where an editable cell of the links grid posts (`DataTableColumn.edit`); the server answers with the cell's editor. */
+  gridCell: (id: string) => string;
+  /** The links grid's `live.action`: one row, for the `{key}` a push carries. */
+  gridRow: string;
+  /** A request that fails on purpose (a progress button's Failed face). */
+  fail: string;
+  /** Deletes one sample file (POST); answers with nothing, so the row's outer swap removes it. One URL for every row on a static page. */
+  deleteFile: (id: string) => string;
+  /** Dismisses one sample notification (POST); answers with nothing. One URL for every row on a static page. */
+  dismissNote: (id: string) => string;
 };
 
 /**
@@ -103,9 +127,11 @@ export const staticRoutes: DemoRoutes = {
   ordersFilter: "",
   ordersSort: (key, dir) => `?osort=${key}&odir=${dir}`,
   preview: "/preview",
+  mentions: () => "",
   sanitize: "",
   createTag: "",
   upload: "?upload",
+  autosave: "?autosave",
   removeUpload: (name) => `?remove=${name}`,
   checkHandle: "",
   invite: "?invite",
@@ -116,7 +142,22 @@ export const staticRoutes: DemoRoutes = {
   more: (list, page) => `?more=${list}&page=${page}`,
   feedItem: "?feed-item={n}",
   slow: "?slow",
+  cardEdit: (mode) => `?card-${mode}`,
+  gridCell: (id) => `?cell=${id}`,
+  gridRow: "?grid-row={key}",
+  fail: "?fail",
+  deleteFile: () => "?delete-file",
+  dismissNote: () => "?dismiss-note",
 };
+
+/**
+ * What an editor's image upload "stores" in the demos: one placeholder
+ * picture (the demos keep no files). The example app serves it at
+ * `/uploads/placeholder.svg`; the static site has a copy at
+ * `demo/uploads/placeholder.svg`.
+ */
+export const uploadedImageSvg =
+  `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 320 180"><rect width="320" height="180" rx="12" fill="#e7e2d8"/><circle cx="96" cy="72" r="22" fill="#b8ae9e"/><path d="M40 150l70-60 50 40 40-30 80 50z" fill="#9d9282"/></svg>`;
 
 /** Case-insensitive contains — what a server would do with `?q=`. */
 export const matches = (text: string, query: string): boolean =>
@@ -491,6 +532,15 @@ export function ordersTable(routes: DemoRoutes, state: OrdersState = {}): Html {
 }
 
 /* ------------------------------------------------ reviewers / commands */
+
+/** The people an editor's `@` list offers (`Editor({ mentions })`, and the app's mention route). */
+export const mentionPeople: { id: string; name: string; hint: string; initials: string }[] = [
+  { id: "maya", name: "Maya Patel", hint: "maya@acme.test", initials: "MP" },
+  { id: "jon", name: "Jon Reyes", hint: "jon@acme.test", initials: "JR" },
+  { id: "priya", name: "Priya Nair", hint: "priya@acme.test", initials: "PN" },
+  { id: "sam", name: "Sam Ortiz", hint: "sam@acme.test", initials: "SO" },
+  { id: "ada", name: "Ada Lovelace", hint: "ada@acme.test", initials: "AL" },
+];
 
 export const reviewerOptions: ComboboxOption[] = [
   { value: "gh", label: "Grace Hopper", group: "Your team" },

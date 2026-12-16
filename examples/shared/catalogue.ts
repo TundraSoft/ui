@@ -28,6 +28,7 @@ import { DateTimePicker, dateTimePresets } from "../../components/datetimepicker
 import { Dropdown } from "../../components/dropdown/dropdown.ts";
 import { Dropzone } from "../../components/dropzone/dropzone.ts";
 import { Editor } from "../../components/editor/editor.ts";
+import { cases as editorLiveCases } from "./catalogue/editor-live.ts";
 import { Empty } from "../../components/empty/empty.ts";
 import { FormActions, FormField, FormGrid } from "../../components/form-field/form-field.ts";
 import { CsrfField, Form } from "../../components/form/form.ts";
@@ -54,7 +55,9 @@ import { cases as tabsCases } from "./catalogue/tabs.ts";
 import { Textarea } from "../../components/textarea/textarea.ts";
 import { Timeline } from "../../components/timeline/timeline.ts";
 import { TimePicker } from "../../components/timepicker/timepicker.ts";
-import { Toast, ToastRegion } from "../../components/toast/toast.ts";
+import { Toast, ToastRegion, undoAttrs, UndoToast } from "../../components/toast/toast.ts";
+import { ListGroup } from "../../components/list-group/list-group.ts";
+import { renderAttrs } from "../../shared/attrs.ts";
 import { Toolbar } from "../../components/toolbar/toolbar.ts";
 import { InfoTip, tipAttrs, Tooltip } from "../../components/tooltip/tooltip.ts";
 import { Wizard } from "../../components/wizard/wizard.ts";
@@ -104,6 +107,7 @@ import { entry as tourEntry } from "./catalogue/tour.ts";
 import { entry as fabEntry } from "./catalogue/fab.ts";
 import { entry as codeEntry } from "./catalogue/code.ts";
 import { entry as diffEntry } from "./catalogue/diff.ts";
+import { editorSuggestCases } from "./catalogue/editor-suggest.ts";
 import { entry as repeaterEntry } from "./catalogue/repeater.ts";
 import { entry as fileInputEntry } from "./catalogue/file-input.ts";
 import { entry as choiceCardEntry } from "./catalogue/choice-card.ts";
@@ -118,8 +122,10 @@ import { entry as chatEntry } from "./catalogue/chat.ts";
 import { entry as liveStatusEntry } from "./catalogue/live-status.ts";
 import { entry as liveFeedEntry } from "./catalogue/live-feed.ts";
 import { entry as presenceEntry } from "./catalogue/presence.ts";
-import { entry as loadingBarEntry } from "./catalogue/loading-bar.ts";
+import { entry as loadingBarEntry, slowFragment } from "./catalogue/loading-bar.ts";
 import { entry as loadMoreEntry } from "./catalogue/load-more.ts";
+import { cardCases } from "./catalogue/card.ts";
+import { entry as cardGridEntry } from "./catalogue/card-grid.ts";
 import {
   commandItems,
   type DemoRoutes,
@@ -151,6 +157,8 @@ export type CatalogueState = {
   period?: PeriodState;
   /** The orders table's sort, filters, columns and open details. */
   orders?: OrdersState;
+  /** The links grid: the names its editable cells saved, by row id. */
+  gridNames?: Readonly<Record<string, string>>;
 };
 
 export type CatalogueCase = { label: string; html: Html };
@@ -255,6 +263,7 @@ const GROUP_OF: Record<string, CatalogueGroup> = {
   progress: "data",
   chart: "charts",
   card: "cards",
+  "card-grid": "cards",
   grid: "cards",
   "page-header": "cards",
   toolbar: "cards",
@@ -399,6 +408,7 @@ const splitEntries: ((routes: DemoRoutes, state: CatalogueState) => CatalogueEnt
   presenceEntry,
   loadingBarEntry,
   loadMoreEntry,
+  cardGridEntry,
 ];
 
 const c = (label: string, html: Html): CatalogueCase => ({ label, html });
@@ -830,26 +840,62 @@ function entries(routes: DemoRoutes, state: CatalogueState): Omit<CatalogueEntry
         ),
         c("block", Button({ label: "Block", block: true })),
         c(
-          "hold — press and hold to confirm; a quick click does nothing (#cat-btn-hold, #cat-btn-hold-outline)",
-          row(
-            Button({ id: "cat-btn-hold", label: "Delete project", variant: "danger", hold: true }),
-            Button({ id: "cat-btn-hold-outline", label: "Discard draft", variant: "outline", hold: 2000 }),
-          ),
+          "hold — press and hold to confirm; a quick click does nothing, a full hold shows a toast (#cat-btn-hold, #cat-btn-hold-outline)",
+          html`
+            ${row(
+              Button({
+                id: "cat-btn-hold",
+                label: "Delete project",
+                variant: "danger",
+                hold: true,
+                attrs: { "data-toast-open": "#cat-btn-hold-toast" },
+              }),
+              Button({
+                id: "cat-btn-hold-outline",
+                label: "Discard draft",
+                variant: "outline",
+                hold: 2000,
+                attrs: { "data-toast-open": "#cat-btn-hold-outline-toast" },
+              }),
+            )}<template id="cat-btn-hold-toast">${Toast({
+              variant: "success",
+              body: "Project deleted.",
+              meta: "just now",
+              dismissible: true,
+            })}</template><template
+              id="cat-btn-hold-outline-toast">${Toast({
+                variant: "success",
+                body: "Draft discarded.",
+                meta: "just now",
+                dismissible: true,
+              })}</template>
+          `,
         ),
         c(
-          "progress — the button fills while its upload or swap runs (#cat-btn-progress)",
-          row(
-            Button({
-              id: "cat-btn-progress",
-              label: "Publish",
-              progress: true,
-              attrs: { "data-action": routes.toast, "data-target": "#toast-region", "data-swap": "append" },
-            }),
-            Button({ label: "Save", variant: "outline", progress: true }),
-          ),
+          "progress — the button fills along its bottom edge while its request runs, then says Done with a tick (or Failed) for a moment; the width never moves (#cat-btn-progress, #cat-btn-progress-fail)",
+          html`
+            <div data-demo-runtime
+              class="stack stack--sm">${row(
+                Button({
+                  id: "cat-btn-progress",
+                  label: "Upload report",
+                  progress: true,
+                  attrs: { "data-action": routes.slow, "data-target": "#cat-btn-progress-out" },
+                }),
+                Button({
+                  id: "cat-btn-progress-fail",
+                  label: "Sync now",
+                  variant: "outline",
+                  progress: true,
+                  attrs: { "data-action": routes.fail, "data-target": "#cat-btn-progress-out" },
+                }),
+                Button({ label: "Save", variant: "ghost", progress: true, size: "lg" }),
+              )}<div id="cat-btn-progress-out" class="text-muted"></div><template data-demo-fragment="${routes
+                .slow}" data-demo-delay="1500" data-demo-progress>${slowFragment}</template></div>
+          `,
         ),
         c(
-          "CopyButton (#cat-copy)",
+          "CopyButton — the copy icon turns into a tick that draws itself, the label says Copied, then both ease back (#cat-copy)",
           row(
             CopyButton({ id: "cat-copy", value: "https://go.acme.com/spring" }),
             CopyButton({ value: "brv_ak_7f2c", label: "Copy key", icon: false, variant: "ghost" }),
@@ -937,6 +983,7 @@ function entries(routes: DemoRoutes, state: CatalogueState): Omit<CatalogueEntry
             })}</div>
           `,
         ),
+        ...cardCases(routes),
       ],
     },
     {
@@ -2556,6 +2603,7 @@ function entries(routes: DemoRoutes, state: CatalogueState): Omit<CatalogueEntry
             placeholder: "Tell us about yourself",
           }),
         ),
+        ...editorSuggestCases(routes),
         c(
           "html mode with sourceView — Visual / HTML: the HTML view is the editor's own textarea; going back, the source is cleaned (by the server here when there is a route, else by the editor's whitelist) before it is live markup again (#cat-ed-source)",
           Editor({
@@ -2648,6 +2696,7 @@ function entries(routes: DemoRoutes, state: CatalogueState): Omit<CatalogueEntry
             `,
           ),
         ),
+        ...editorLiveCases(routes),
       ],
     },
     {
@@ -3194,8 +3243,18 @@ function entries(routes: DemoRoutes, state: CatalogueState): Omit<CatalogueEntry
           `,
         ),
         c(
-          "type search + expand — folds to a button until used (#cat-search-expand)",
+          "type search + expand — folds to a button until used, and back when left empty (#cat-search-expand)",
           Input({ id: "cat-search-expand", name: "q", type: "search", expand: true, placeholder: "Search…" }),
+        ),
+        c(
+          'expand: { key: "/" } — press / anywhere outside a field to open and focus it; the key shows in the empty field (#cat-search-key)',
+          Input({
+            id: "cat-search-key",
+            name: "q2",
+            type: "search",
+            expand: { key: "/" },
+            placeholder: "Search links…",
+          }),
         ),
         c(
           "the invite form — email domains + tel countries + url scheme, validate + guard (#cat-invite; the app joins the parts)",
@@ -4639,15 +4698,54 @@ function entries(routes: DemoRoutes, state: CatalogueState): Omit<CatalogueEntry
           `,
         ),
         c(
-          "countdown — a bar runs down the time left; hover pauses it",
+          "countdown — bar (a bar runs down the time left) / ring (a ring empties round the seconds left); hover pauses both (#cat-toast-ring)",
           html`
             <div class="stack stack--sm">${Toast({
               variant: "ink",
               body: "Project archived",
               action: { label: "Undo" },
-              countdown: true,
+              countdown: "bar",
+              autoDismissMs: 600000,
+            })}${Toast({
+              id: "cat-toast-ring",
+              variant: "ink",
+              body: "Project archived",
+              action: { label: "Undo" },
+              countdown: "ring",
               autoDismissMs: 600000,
             })}</div>
+          `,
+        ),
+        c(
+          "undoAttrs + UndoToast — delete a row: it folds away and an Undo toast counts down on a ring; Undo puts it back where it was, and only when the countdown ends is the delete posted (#cat-undo-list)",
+          html`
+            <div
+              data-demo-runtime>${UndoToast({ id: "cat-undo-toast", ms: 5000 })}${ListGroup({
+                id: "cat-undo-list",
+                items: ["brand-guide.pdf", "launch-plan.docx", "hero-final.png", "pricing.xlsx"].map((file, i) => ({
+                  label: file,
+                  icon: Icon("file", { size: 16 }),
+                  attrs: { id: `cat-undo-row-${i}`, "data-undo-row": "" },
+                  badge: html`<form method="post" ${
+                    renderAttrs({
+                      action: routes.deleteFile(String(i)),
+                      "data-action": routes.deleteFile(String(i)),
+                      "data-target": `#cat-undo-row-${i}`,
+                      "data-swap": "outer",
+                      ...undoAttrs({ toast: "#cat-undo-toast", message: `“${file}” deleted` }),
+                    })
+                  }>${
+                    Button({
+                      type: "submit",
+                      iconOnly: true,
+                      variant: "ghost",
+                      size: "sm",
+                      iconStart: Icon("trash", { size: 15 }),
+                      attrs: { "aria-label": `Delete ${file}` },
+                    })
+                  }</form>`,
+                })),
+              })}<template data-demo-fragment="${routes.deleteFile("0")}" data-demo-delay="300"></template></div>
           `,
         ),
         c(

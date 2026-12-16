@@ -173,25 +173,120 @@
   color: var(--color-text-muted);
 }
 
-/* The toggle's job: with JS, pricing.js keeps data-billing on the root
-   and only the matching price shows; without it both show, and the
-   second is labelled by its period attribute. */
+/* The toggle's job: pricing.js keeps data-billing on the root (the
+   server renders it for the period it checked) and only the matching
+   price shows. */
 .pricing[data-billing="monthly"] .pricing__price[data-period="yearly"],
 .pricing[data-billing="yearly"] .pricing__price[data-period="monthly"] {
   display: none;
 }
 
-html:not(.js) .pricing__price[data-period="yearly"]::after {
-  content: " / yr";
+/* A numeric plan prints its price once, as a RollingNumber pricing.js
+   rolls between the periods; the two static prices beside it are for a
+   page without the script. */
+.pricing__price--static {
+  display: none;
+}
+
+/* Without the script both prices show, the second labelled by its
+   period. Keyed off the `scripting` media feature, not html:not(.js),
+   so a page with the script never flashes both while the bundle loads
+   (a browser without the feature keeps the scripted view). */
+@media (scripting: none) {
+  .pricing[data-billing] .pricing__price[data-period],
+  .pricing .pricing__price--static {
+    display: inline;
+  }
+
+  .pricing .pricing__price--live {
+    display: none;
+  }
+
+  .pricing__price[data-period="yearly"]::after {
+    content: " / yr";
+    font-size: var(--font-size-sm);
+    font-weight: var(--font-weight-normal);
+    color: var(--color-text-muted);
+  }
+
+  /* PricingTable's `labels.yearlySuffix`; hand-written markup without the
+     attribute keeps the English above. */
+  .pricing__price[data-period="yearly"][data-label-yearly-suffix]::after {
+    content: attr(data-label-yearly-suffix);
+  }
+
+  /* The total needs the script; the per-seat price line stands for it.
+     (Two classes: the total's own display comes later in the file.) */
+  .pricing .pricing__total {
+    display: none;
+  }
+}
+
+/* The saving badge pops in when yearly is picked (pricing.js adds
+   .is-entering as it clears `hidden`) and leaves through uiMotion.exit.
+   The wrapper fades and scales; the badge inside pops, which reduced
+   motion turns off while the fade stays (reset.css). */
+.pricing__save {
+  display: inline-flex;
+  margin-inline-start: var(--space-1);
+  /* It grows out of the switch beside it. */
+  transform-origin: left center;
+}
+
+[dir="rtl"] .pricing__save {
+  transform-origin: right center;
+}
+
+.pricing__save.is-entering {
+  animation: ui-scale-in var(--duration-enter) var(--ease-out);
+}
+
+.pricing__save.is-entering > .badge {
+  animation: ui-pop var(--duration-slow) var(--ease-spring);
+}
+
+.pricing__save.is-closing {
+  animation: ui-scale-out var(--duration-exit) var(--ease-exit) forwards;
+}
+
+/* A seat count: its control, then the total it multiplies out to. */
+.pricing__seats {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+  padding-block-start: var(--space-4);
+  border-block-start: var(--border-width) solid var(--color-border-subtle);
+}
+
+.pricing__seats-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-3);
+}
+
+.pricing__seats-label {
   font-size: var(--font-size-sm);
-  font-weight: var(--font-weight-normal);
+  font-weight: var(--font-weight-medium);
+}
+
+.pricing__total {
+  display: flex;
+  align-items: baseline;
+  flex-wrap: wrap;
+  gap: var(--space-1) var(--space-2);
+  margin: 0;
+  font-size: var(--font-size-sm);
   color: var(--color-text-muted);
 }
 
-/* PricingTable's `labels.yearlySuffix`; hand-written markup without the
-   attribute keeps the English above. */
-html:not(.js) .pricing__price[data-period="yearly"][data-label-yearly-suffix]::after {
-  content: attr(data-label-yearly-suffix);
+.pricing__total-value {
+  font-family: var(--font-family-display);
+  font-size: var(--font-size-xl);
+  font-weight: var(--font-weight-semibold);
+  letter-spacing: var(--letter-spacing-tight);
+  color: var(--color-text);
+  font-variant-numeric: tabular-nums;
 }
 
 .pricing__features {

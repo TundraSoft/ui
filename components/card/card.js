@@ -1,0 +1,116 @@
+/*
+ * Card (components/card): the three opt-in behaviours of `Card`.
+ *
+ * - `[data-card-menu]` (`Card({ menu })`): a right-click on the card, or
+ *   Shift+F10 / the context-menu key while focus is inside it, opens the
+ *   card's own ⋮ menu — the shown `[data-row-actions]` kebab (or, for an
+ *   icon strip on a phone, its `[data-action-strip-more]`), clicked, so the
+ *   Dropdown opens with focus on its first item exactly as from the
+ *   keyboard. One menu, as an Explorer row has. Text fields keep the
+ *   browser's own menu, and so does a card whose actions are all on show
+ *   (icons from 768px): there is nothing hidden to open.
+ * - `[data-card-select]` (`Card({ select })`): ticking the box marks its
+ *   card `.card--selected` (the stylesheet also does it with `:has()`).
+ * - `CardEdit` / `Card({ edit })`: when a swap brings in an edit form
+ *   (`form[data-card-editing]`), focus moves to its first field (the first
+ *   invalid one when the server sent it back with errors); when the card
+ *   comes back after Save or Cancel, focus returns to its Edit button.
+ *   Escape inside the form follows Cancel, unless something inside the
+ *   form took the key first or holds a list open.
+ */
+(() => {
+  const FIELD = "input, textarea, select, [contenteditable]:not([contenteditable='false'])";
+
+  /** The card whose menu a right-click or Shift+F10 at `target` opens. */
+  function cardOf(target) {
+    if (!(target instanceof Element)) return null;
+    // Inside the open menu itself, the key belongs to the menu.
+    if (target.closest("[data-row-actions-menu], .dropdown__panel")) return null;
+    return target.closest("[data-card-menu]");
+  }
+
+  function openMenu(card) {
+    const trigger = [...card.querySelectorAll("[data-row-actions], [data-action-strip-more]")]
+      .find((el) => el.closest("[data-card-menu]") === card && el.getClientRects().length > 0);
+    if (!trigger) return false;
+    if (trigger.getAttribute("aria-expanded") === "true") {
+      const panel = globalThis.uiFind(trigger.getAttribute("data-row-actions") ?? "");
+      (panel?.querySelector("a[href], button:not(:disabled)") ?? trigger).focus();
+    } else {
+      trigger.click();
+    }
+    return true;
+  }
+
+  document.addEventListener("contextmenu", (event) => {
+    if (event.target.closest?.(FIELD)) return;
+    const card = cardOf(event.target);
+    if (card && openMenu(card)) event.preventDefault();
+  });
+
+  document.addEventListener("keydown", (event) => {
+    if (event.key !== "ContextMenu" && !(event.key === "F10" && event.shiftKey)) return;
+    if (event.defaultPrevented || event.target.closest?.(FIELD)) return;
+    const card = cardOf(event.target);
+    if (card && openMenu(card)) event.preventDefault();
+  });
+
+  /* ------------------------------------------------------------ select */
+  const mark = (box) => box.closest(".card")?.classList.toggle("card--selected", box.checked);
+  document.addEventListener("change", (event) => {
+    if (event.target.matches?.("[data-card-select]")) mark(event.target);
+  });
+  // A box the browser restored (back / forward) or the server rendered.
+  globalThis.uiInit("[data-card-select]", mark);
+
+  /* -------------------------------------------------------------- edit */
+  /** Ids of edit forms on their way back to a card (Save or Cancel pressed). */
+  const returning = new Set();
+
+  document.addEventListener("click", (event) => {
+    const cancel = event.target.closest?.("[data-card-edit-cancel]");
+    const form = cancel?.closest("form[data-card-editing]");
+    if (form?.id) returning.add(form.id);
+  }, true);
+
+  document.addEventListener("submit", (event) => {
+    const form = event.target;
+    if (form instanceof HTMLFormElement && form.matches("[data-card-editing]") && form.id) returning.add(form.id);
+  }, true);
+
+  const shown = (el) => (el.checkVisibility ? el.checkVisibility() : el.getClientRects().length > 0);
+
+  function firstField(form) {
+    const invalid = [...form.querySelectorAll("[aria-invalid='true']")].find(shown);
+    if (invalid) return invalid;
+    const fields = form.querySelectorAll(
+      "input:not([type='hidden']):not(:disabled), textarea:not(:disabled), select:not(:disabled), " +
+        "button[role='combobox'], [contenteditable='true']",
+    );
+    return [...fields].find(shown) ?? null;
+  }
+
+  document.addEventListener("rapid:swapped", (event) => {
+    const node = event.target;
+    if (!(node instanceof Element)) return;
+    if (node.matches("form[data-card-editing]")) {
+      returning.delete(node.id);
+      firstField(node)?.focus({ preventScroll: true });
+      return;
+    }
+    if (node.id && returning.has(node.id)) {
+      returning.delete(node.id);
+      node.querySelector("[data-card-edit]")?.focus({ preventScroll: true });
+    }
+  });
+
+  document.addEventListener("keydown", (event) => {
+    if (event.key !== "Escape" || event.defaultPrevented) return;
+    const form = event.target.closest?.("form[data-card-editing]");
+    if (!form || form.querySelector("[aria-expanded='true']")) return;
+    const cancel = form.querySelector("[data-card-edit-cancel]");
+    if (!cancel) return;
+    event.preventDefault();
+    cancel.click();
+  });
+})();

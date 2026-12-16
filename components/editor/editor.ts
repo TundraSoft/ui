@@ -2,6 +2,7 @@ import { type Html, html } from "@tundralibs/rapid/ui";
 import { type Attrs, classAttrs, mergeAttrs, renderAttrs } from "../../shared/attrs.ts";
 import { Icon, type IconName } from "../../shared/icons.ts";
 import { labelAttrs, resolveLabels } from "../../shared/labels.ts";
+import { ComboboxList, type ComboboxListLabels, type ComboboxOption } from "../combobox/combobox.ts";
 import { Select, type SelectLabels } from "../select/select.ts";
 import { Textarea } from "../textarea/textarea.ts";
 
@@ -22,6 +23,30 @@ export type EditorMode = "markdown" | "html";
  * Preview view follow their own props.
  */
 export type EditorToolbar = "full" | "basic" | "minimal";
+
+/**
+ * How a markdown editor shows the server's preview. `"tab"`: Write and
+ * Preview take turns in one place. `"split"`: a third button, Split, puts
+ * the source and the preview side by side under ONE scrollbar — both
+ * panes move together, the preview keyed to the source by heading, and
+ * the preview is fetched again a moment after typing stops. Write stays
+ * the default view either way; `false` renders no preview at all.
+ */
+export type EditorPreview = "tab" | "split";
+
+/**
+ * Saving while someone writes: after `delay` ms without a keystroke the
+ * editor POSTs its value to `action` (urlencoded, the field named like
+ * the editor, with the CSRF and swap headers read from `<body data-*>`)
+ * and says so in the status bar — Saving…, Saved, or Not saved with a
+ * Retry button. Any 2xx reply is a save; the body is not read.
+ */
+export type EditorAutosave = {
+  /** The route that stores a draft. */
+  action: string;
+  /** Quiet time after the last keystroke before a save, in ms. @default 1500 */
+  delay?: number;
+};
 
 /**
  * The words an `Editor` prints of its own: every toolbar button, the
@@ -181,6 +206,31 @@ export type EditorLabels = {
   uploadFailedStatus: string;
   /** The status message for an upload whose reply held no usable URL (editor.js). @default "Upload failed: no URL returned" */
   uploadNoUrl: string;
+  /** Title and accessible name of the `/` list (`slash`). @default "Blocks" */
+  slashList: string;
+  /** Title and accessible name of the `@` list (`mentions`, `mentionAction`). @default "People" */
+  mentionList: string;
+  /** Title and accessible name of the `:` list (`emoji`). @default "Emoji" */
+  emojiList: string;
+  /* -- split preview, bubble toolbar, upload progress, autosave -- */
+  /** The Split view's button (markdown with `preview: "split"`). @default "Split" */
+  split: string;
+  /** Accessible name of the toolbar that floats over a selection (`bubble`). @default "Selection formatting" */
+  bubble: string;
+  /** An upload's line while it streams: `{name}` the file, `{percent}` how far (editor.js). @default "{name} · {percent}%" */
+  uploadProgress: string;
+  /** Accessible name of the button that removes a failed upload's placeholder. @default "Remove" */
+  uploadRemove: string;
+  /** Autosave: what the status bar shows between a keystroke and the save (editor.js). @default "Unsaved changes" */
+  autosaveUnsaved: string;
+  /** Autosave: while the draft is on its way (editor.js). @default "Saving…" */
+  autosaveSaving: string;
+  /** Autosave: once the server took it (editor.js). @default "Saved" */
+  autosaveSaved: string;
+  /** Autosave: the save failed; the Retry button shows beside it (editor.js). @default "Not saved" */
+  autosaveFailed: string;
+  /** Autosave: the button that tries a failed save again. @default "Retry" */
+  autosaveRetry: string;
 };
 
 /** English defaults of {@link EditorLabels}. */
@@ -261,7 +311,177 @@ export const EDITOR_LABELS: EditorLabels = {
   uploadFailed: "Upload failed",
   uploadFailedStatus: "Upload failed ({status})",
   uploadNoUrl: "Upload failed: no URL returned",
+  slashList: "Blocks",
+  mentionList: "People",
+  emojiList: "Emoji",
+  split: "Split",
+  bubble: "Selection formatting",
+  uploadProgress: "{name} · {percent}%",
+  uploadRemove: "Remove",
+  autosaveUnsaved: "Unsaved changes",
+  autosaveSaving: "Saving…",
+  autosaveSaved: "Saved",
+  autosaveFailed: "Not saved",
+  autosaveRetry: "Retry",
 };
+
+/* ------------------------------------------------------ suggestions */
+
+/**
+ * A block the `/` list offers (`Editor({ slash })`) — the toolbar's own
+ * commands: `h1`–`h3` set the line's heading level, `quote`, `ul`, `ol`
+ * and `task` prefix it, `table` and `hr` insert one, and `codeblock`,
+ * `image` and `link` open the editor's insert form.
+ */
+export type EditorSlashCommand =
+  | "h1"
+  | "h2"
+  | "h3"
+  | "quote"
+  | "codeblock"
+  | "ul"
+  | "ol"
+  | "task"
+  | "table"
+  | "image"
+  | "link"
+  | "hr";
+
+/** Every {@link EditorSlashCommand}, in the order `slash: true` lists them. */
+export const editorSlashCommands: EditorSlashCommand[] = [
+  "h1",
+  "h2",
+  "h3",
+  "quote",
+  "codeblock",
+  "ul",
+  "ol",
+  "task",
+  "table",
+  "image",
+  "link",
+  "hr",
+];
+
+/** A person the `@` list offers. */
+export type EditorMention = {
+  /** What the mention stores: `data-mention-id` in html mode, the `mention:` target in markdown. */
+  id: string;
+  /** The name shown in the list and written into the text (after an `@`). */
+  name: string;
+  /** A second line of the row, beside the name: a handle, an email, a team. */
+  hint?: string;
+  /** Before the name: an `Avatar({ size: "xs" })`, say. */
+  lead?: Html;
+};
+
+/** An emoji the `:` list offers: its shortcode (without colons) and the character inserted. */
+export type EditorEmoji = { name: string; char: string };
+
+/**
+ * The shortlist `emoji: true` offers: two dozen of the reactions people
+ * reach for in a comment, by their common shortcodes. Small on purpose —
+ * a full set is several thousand entries of data the kit would ship to
+ * every page; pass your own list (`emoji: [...]`) for more.
+ */
+export const EDITOR_EMOJI: EditorEmoji[] = [
+  { name: "smile", char: "\u{1F604}" },
+  { name: "grin", char: "\u{1F601}" },
+  { name: "joy", char: "\u{1F602}" },
+  { name: "wink", char: "\u{1F609}" },
+  { name: "heart_eyes", char: "\u{1F60D}" },
+  { name: "thinking", char: "\u{1F914}" },
+  { name: "sweat_smile", char: "\u{1F605}" },
+  { name: "sob", char: "\u{1F62D}" },
+  { name: "thumbsup", char: "\u{1F44D}" },
+  { name: "thumbsdown", char: "\u{1F44E}" },
+  { name: "clap", char: "\u{1F44F}" },
+  { name: "pray", char: "\u{1F64F}" },
+  { name: "wave", char: "\u{1F44B}" },
+  { name: "eyes", char: "\u{1F440}" },
+  { name: "tada", char: "\u{1F389}" },
+  { name: "rocket", char: "\u{1F680}" },
+  { name: "fire", char: "\u{1F525}" },
+  { name: "sparkles", char: "\u{2728}" },
+  { name: "heart", char: "\u{2764}\u{FE0F}" },
+  { name: "check", char: "\u{2705}" },
+  { name: "x", char: "\u{274C}" },
+  { name: "warning", char: "\u{26A0}\u{FE0F}" },
+  { name: "bulb", char: "\u{1F4A1}" },
+  { name: "memo", char: "\u{1F4DD}" },
+];
+
+/** The label key, icon (or glyph) and Markdown hint of each `/` command. */
+const SLASH: Record<EditorSlashCommand, { label: keyof EditorLabels; icon: IconName; glyph?: string; hint: string }> = {
+  h1: { label: "heading1", icon: "heading", glyph: "H1", hint: "#" },
+  h2: { label: "heading2", icon: "heading", glyph: "H2", hint: "##" },
+  h3: { label: "heading3", icon: "heading", glyph: "H3", hint: "###" },
+  quote: { label: "quote", icon: "quote", hint: ">" },
+  codeblock: { label: "codeblock", icon: "terminal", hint: "```" },
+  ul: { label: "ul", icon: "list", hint: "-" },
+  ol: { label: "ol", icon: "list", glyph: "1.", hint: "1." },
+  task: { label: "task", icon: "listChecks", hint: "- [ ]" },
+  table: { label: "table", icon: "table", hint: "| |" },
+  image: { label: "image", icon: "image", hint: "![ ]( )" },
+  link: { label: "link", icon: "link", hint: "[ ]( )" },
+  hr: { label: "hr", icon: "minus", hint: "---" },
+};
+
+/** The words of a suggestion list's hint bar and notes: the Combobox list's own. */
+const listLabels = (labels?: Partial<SelectLabels>): Partial<ComboboxListLabels> | undefined =>
+  labels
+    ? {
+      empty: labels.empty,
+      navigate: labels.navigate,
+      select: labels.select,
+      matchOne: labels.matchOne,
+      matchOther: labels.matchOther,
+    }
+    : undefined;
+
+const mentionOptions = (people: EditorMention[]): ComboboxOption[] =>
+  people.map((p) => ({ value: p.id, label: p.name, meta: p.hint, lead: p.lead }));
+
+export type EditorMentionListProps = {
+  /** The editor's `id`: the options' ids derive from it. */
+  id: string;
+  /** The people that match the query. */
+  people: EditorMention[];
+  /** What was typed after the `@` (the `q` the route received): marked in each name. */
+  query?: string;
+  /** The list's notes and hint bar (the same words as the editor's `selectLabels`). */
+  labels?: Partial<SelectLabels>;
+};
+
+/**
+ * What a `mentionAction` route answers: the `@` list's options for the
+ * text typed after the `@` (`?q=`), swapped into the editor's people
+ * list (`#<id>-mention-list`) by rAPId's runtime. The same markup as a
+ * `ComboboxList`, so a Combobox's own route can serve both.
+ */
+export function EditorMentionList(props: EditorMentionListProps): Html {
+  return ComboboxList({
+    id: `${props.id}-mention`,
+    options: mentionOptions(props.people),
+    query: props.query,
+    labels: listLabels(props.labels),
+  });
+}
+
+/** One suggestion list: hidden until its trigger is typed (shared/js/suggest.js places it at the caret). */
+function suggestPanel(id: string, trigger: string, name: string, list: Html, action?: string): Html {
+  return html`
+    <div class="editor__suggest" id="${id}" data-suggest-list="${trigger}" ${renderAttrs({
+      "data-suggest-min": trigger === ":" ? "2" : undefined,
+      "data-suggest-spaces": trigger === "@" ? "" : undefined,
+      "data-suggest-action": action || undefined,
+    })} hidden>
+      <div class="editor__suggest-title" aria-hidden="true">${name}</div>
+      <div class="combobox__options editor__suggest-options" role="listbox" id="${id}-list"
+        aria-label="${name}">${list}</div>
+    </div>
+  `;
+}
 
 export type EditorProps = {
   id: string;
@@ -322,14 +542,80 @@ export type EditorProps = {
   sanitizeAction?: string;
   /**
    * A route that stores an image dropped or pasted into the editor: it
-   * receives the file as multipart `file` (with the CSRF header read
-   * from `<body data-*>`) and answers with the stored image's URL as plain
-   * text. The editor shows an "Uploading…" placeholder meanwhile and then
-   * inserts `![name](url)` (markdown) or an `<img>` (html). Plain `fetch`,
-   * so it works without the runtime; without this prop a dropped file is
-   * ignored.
+   * receives the file as multipart `file` (with the CSRF and swap headers
+   * read from `<body data-*>`) and answers with the stored image's URL as
+   * plain text. Meanwhile a placeholder holds the image's place — in the
+   * text where the caret was (html), or in a tray above the status bar
+   * (markdown, where the text keeps an `![Uploading…]()` marker) — with a
+   * thumbnail, the name and a `<progress>` bar filled from the upload's
+   * own progress (XMLHttpRequest, so it works without the runtime). On
+   * success it becomes the image (`<img>` or `![name](url)`); on failure
+   * it stays, in an error state with the reason and a Remove button.
+   * Without this prop a dropped file is ignored.
    */
   uploadAction?: string;
+  /**
+   * Slash commands: `/` typed at the start of a line or after a space
+   * opens a list of blocks at the caret — headings, lists, quote, code
+   * block, table, image, link, rule; the toolbar's own commands. Typing
+   * filters it, ↑/↓ move, Enter or Tab runs one, Escape closes it and
+   * keeps the text. `true` offers every {@link EditorSlashCommand}; a list
+   * offers those, in that order. Both modes. @default false
+   */
+  slash?: boolean | EditorSlashCommand[];
+  /**
+   * Mentions: `@` (at the start of a line or after a space) opens a list
+   * of people at the caret. These are rendered into it and filtered as
+   * you type; with `mentionAction` and rAPId's runtime the server filters
+   * instead. A pick writes `[@Name](mention:<id>)` in markdown mode (a
+   * Markdown link whose `mention:` target your renderer resolves; the id
+   * URL-encoded, `[`, `]` and `\` in the name escaped) and a chip in html
+   * mode: `<a class="mention" data-mention-id="<id>">@Name</a>`, not
+   * editable as text, kept by the submitted HTML and the paste whitelist.
+   */
+  mentions?: EditorMention[];
+  /**
+   * A route that answers `?q=<text after the @>` with
+   * {@link EditorMentionList} for the people who match — fetched as you
+   * type (debounced) through `rapid.swap`. Without the runtime the
+   * rendered `mentions` are filtered in the browser.
+   */
+  mentionAction?: string;
+  /**
+   * Emoji: `:` and two letters (at the start of a line or after a space)
+   * open a list of emoji matching the shortcode; a pick inserts the
+   * character. `true` offers {@link EDITOR_EMOJI} (two dozen); pass a list
+   * for your own set. @default false
+   */
+  emoji?: boolean | EditorEmoji[];
+  /**
+   * Markdown only: how the server-rendered preview is shown (see
+   * {@link EditorPreview}). @default "tab"
+   */
+  preview?: EditorPreview | false;
+  /**
+   * A small toolbar that floats over selected text (bold, italic,
+   * strikethrough, link, plus underline in html mode and inline code in
+   * markdown), placed beside the selection and closed by Escape or a
+   * click elsewhere. Alt+F10 moves focus into it while it shows; the main
+   * toolbar stays the keyboard path to every command. @default false
+   */
+  bubble?: boolean;
+  /** Save drafts to the server after a pause (see {@link EditorAutosave}). */
+  autosave?: EditorAutosave;
+  /**
+   * Other people's carets and selections, as coloured markers with their
+   * names. Name of the rAPId live channel (`ui.live: true`) whose
+   * `rapid:push` events carry them: `data` is `{ id, name, offset, end?,
+   * tone? }` (or a list of those, or `{ cursors: [...] }`), offsets in
+   * characters of the text — the textarea's value in markdown, the
+   * visible text in html mode — `tone` 1–6 picks a colour (else one is
+   * derived from `id`), and `{ id, gone: true }` removes one. Presence
+   * only: nothing here merges edits. The editor reports its own caret as
+   * `editor:caret` (`detail: { start, end }`, same offsets) for the app
+   * to publish.
+   */
+  cursors?: string;
   /** Which toolbar groups render. @default "full" */
   toolbar?: EditorToolbar;
   /** The footer with the live word and character count. @default true */
@@ -439,6 +725,111 @@ function tool(t: Tool, disabled: boolean | undefined, l: EditorLabels): Html {
   `;
 }
 
+/** The `/`, `@` and `:` lists the props ask for, or nothing (the markup is then unchanged). */
+function suggestions(props: EditorProps, l: EditorLabels, mode: EditorMode): Html | undefined {
+  const panels: Html[] = [];
+  const lists = listLabels(props.selectLabels);
+  if (props.slash) {
+    const commands = props.slash === true ? editorSlashCommands : props.slash;
+    const options: ComboboxOption[] = commands.map((cmd) => {
+      const c = SLASH[cmd];
+      return {
+        value: cmd,
+        label: l[c.label],
+        // The Markdown each one writes, as a reminder of the shortcut (markdown mode).
+        meta: mode === "markdown" ? c.hint : undefined,
+        lead: c.glyph
+          ? html`<span class="editor__suggest-glyph" aria-hidden="true">${c.glyph}</span>`
+          : Icon(c.icon, { size: 15 }),
+      };
+    });
+    panels.push(
+      suggestPanel(
+        `${props.id}-slash`,
+        "/",
+        l.slashList,
+        ComboboxList({ id: `${props.id}-slash`, options, labels: lists }),
+      ),
+    );
+  }
+  if (props.mentions || props.mentionAction) {
+    panels.push(
+      suggestPanel(
+        `${props.id}-mention`,
+        "@",
+        l.mentionList,
+        EditorMentionList({ id: props.id, people: props.mentions ?? [], labels: props.selectLabels }),
+        props.mentionAction,
+      ),
+    );
+  }
+  if (props.emoji) {
+    const set = props.emoji === true ? EDITOR_EMOJI : props.emoji;
+    const options: ComboboxOption[] = set.map((e) => ({
+      value: e.char,
+      label: `:${e.name}:`,
+      lead: html`<span class="editor__suggest-emoji" aria-hidden="true">${e.char}</span>`,
+    }));
+    panels.push(
+      suggestPanel(
+        `${props.id}-emoji`,
+        ":",
+        l.emojiList,
+        ComboboxList({ id: `${props.id}-emoji`, options, labels: lists }),
+      ),
+    );
+  }
+  return panels.length ? html`${panels}` : undefined;
+}
+
+/** The commands the floating selection toolbar carries, per mode. */
+const BUBBLE: Record<EditorMode, ToolName[]> = {
+  html: ["bold", "italic", "underline", "strike", "link"],
+  markdown: ["bold", "italic", "strike", "code", "link"],
+};
+
+/** The floating selection toolbar (`bubble`): the same tools as the main toolbar, so the same handlers run them. */
+function bubbleBar(mode: EditorMode, disabled: boolean | undefined, l: EditorLabels): Html {
+  const tools = BUBBLE[mode].map((cmd) => TOOLS.find((t) => t.cmd === cmd)!);
+  return html`<div class="editor__bubble" data-editor-bubble role="toolbar" aria-label="${l.bubble}" hidden>${
+    tools.map((t) => tool(t, disabled, l))
+  }</div>`;
+}
+
+/**
+ * The upload placeholder, drawn once and cloned by editor.js for every
+ * image (inline in html mode, in the tray in markdown).
+ */
+function uploadTemplate(l: EditorLabels): Html {
+  return html`<template data-editor-upload-template><span class="editor__upload" contenteditable="false"
+      data-editor-uploading><img class="editor__upload-thumb" alt="" data-editor-upload-thumb><span
+        class="editor__upload-body"><span class="editor__upload-name" data-editor-upload-name></span><progress
+          class="progress progress--sm progress--accent editor__upload-bar" max="100"
+          data-editor-upload-bar></progress></span><button type="button"
+        class="editor__upload-remove" data-editor-upload-remove aria-label="${l.uploadRemove}" hidden>${
+    Icon("x", { size: 14 })
+  }</button></span></template>`;
+}
+
+/** The autosave state in the status bar: a dot, the words, a polite announcement, Retry. */
+function saveState(l: EditorLabels, disabled: boolean | undefined): Html {
+  return html`<span class="editor__save" data-editor-save data-state="idle"><span class="editor__save-dot"
+      aria-hidden="true"></span><span class="editor__save-text" data-editor-save-text aria-hidden="true"></span><span
+      class="sr-only" data-editor-save-live role="status"></span><button type="button" class="editor__save-retry"
+      data-editor-save-retry hidden${
+    renderAttrs({ disabled: disabled ? "" : undefined })
+  }>${l.autosaveRetry}</button></span>`;
+}
+
+/** Other people's carets: the layer over the text and the marker each one clones. */
+const CURSORS = html`
+  <div class="editor__cursors" data-editor-cursors-layer aria-hidden="true"></div>
+  <template
+    data-editor-cursor-template><span class="editor__cursor"><span class="editor__cursor-sel"
+          data-editor-cursor-sel hidden></span><span class="editor__cursor-caret" data-editor-cursor-caret><span
+            class="editor__cursor-name" data-field="name"></span></span></span></template>
+`;
+
 export function Editor(props: EditorProps): Html {
   const l = resolveLabels(EDITOR_LABELS, props.labels);
   const name = props.ariaLabel ?? props.label;
@@ -475,7 +866,24 @@ export function Editor(props: EditorProps): Html {
       <button type="button" class="editor__view" data-editor-view="${view}" aria-pressed="${pressed ? "true" : "false"}"
         ${renderAttrs({ disabled: props.disabled ? "" : undefined })}>${text}</button>
     `;
-  const views = mode === "markdown"
+  const previewKind = mode === "markdown" ? props.preview ?? "tab" : false;
+  const views = previewKind === "split"
+    ? html`
+      <span class="editor__views" role="group"
+        aria-label="${l.views}">${viewButton(
+          "write",
+          l.write,
+          true,
+        )}<button type="button" class="editor__view editor__view--split" data-editor-view="split" aria-pressed="false"
+              ${renderAttrs({ disabled: props.disabled ? "" : undefined })}>${l.split}</button>${viewButton(
+                "preview",
+                l.preview,
+                false,
+              )}</span>
+    `
+    : previewKind === false && mode === "markdown"
+    ? ""
+    : mode === "markdown"
     ? html`
       <span class="editor__views" role="group"
         aria-label="${l
@@ -502,6 +910,8 @@ export function Editor(props: EditorProps): Html {
     `
     : "";
 
+  const suggest = suggestions(props, l, mode);
+
   const source = Textarea({
     id: props.id,
     name: props.name,
@@ -510,7 +920,12 @@ export function Editor(props: EditorProps): Html {
     rows: props.rows ?? 8,
     disabled: props.disabled,
     // `ariaLabel` names the markdown textarea the way it names the html surface.
-    attrs: name ? { "aria-label": name } : undefined,
+    attrs: name || (suggest && mode === "markdown")
+      ? {
+        ...(name ? { "aria-label": name } : {}),
+        ...(suggest && mode === "markdown" ? { "data-suggest-field": "" } : {}),
+      }
+      : undefined,
     required: props.required,
     invalid: props.invalid,
     maxLength: mode === "markdown" ? props.maxLength : undefined,
@@ -524,6 +939,7 @@ export function Editor(props: EditorProps): Html {
           "aria-label": name ?? props.placeholder ?? l.label,
           "aria-invalid": props.invalid ? "true" : undefined,
           "data-placeholder": props.placeholder,
+          "data-suggest-field": suggest ? "" : undefined,
         })}></div>
     `
     : "";
@@ -575,15 +991,43 @@ export function Editor(props: EditorProps): Html {
     `
     : "";
 
+  const autosave = props.autosave?.action ? props.autosave : undefined;
   const status = props.statusBar === false ? "" : html`
     <div class="editor__status">
       <span class="editor__count" data-editor-count aria-live="off">${fill(l.count, {
         words: fill(l.wordsOther, { n: 0 }),
         characters: fill(l.charactersOther, { n: 0 }),
       })}</span>
-      <span class="editor__message" data-editor-message role="status" aria-live="polite"></span>
+      <span class="editor__message" data-editor-message role="status" aria-live="polite"></span>${autosave
+        ? saveState(l, props.disabled)
+        : ""}
     </div>
   `;
+  // Autosave without the status bar still needs a place to say how the save went.
+  const saveBar = props.statusBar === false && autosave
+    ? html`<div class="editor__status editor__status--save">${saveState(l, props.disabled)}</div>`
+    : "";
+
+  const previewPanel = previewKind === false
+    ? ""
+    : html`<div class="editor__preview" data-editor-preview-panel hidden aria-live="polite"></div>`;
+  // Split: the source and the preview share one scroll box (editor.css, editor.js).
+  const body = previewKind === "split"
+    ? html`
+      <div class="editor__split" data-editor-split>
+        <div class="editor__panes">${source}${previewPanel}</div>
+      </div>
+    `
+    : html`${source}${surface}${previewPanel}`;
+  const extras = html`${props.bubble ? bubbleBar(mode, props.disabled, l) : ""}${
+    props.uploadAction ? uploadTemplate(l) : ""
+  }${props.uploadAction && mode === "markdown" ? html`<div class="editor__uploads" data-editor-uploads></div>` : ""}${
+    props.cursors ? CURSORS : ""
+  }`;
+  const extended = Boolean(
+    previewKind === "split" || previewKind === false && mode === "markdown" ||
+      props.bubble || props.uploadAction || autosave || props.cursors,
+  );
 
   return html`
     <div${classAttrs(
@@ -599,6 +1043,10 @@ export function Editor(props: EditorProps): Html {
         "data-editor-sanitize": mode === "html" ? props.sanitizeAction || undefined : undefined,
         "data-editor-upload": props.uploadAction,
         "data-editor-max": props.maxLength === undefined ? undefined : String(props.maxLength),
+        "data-suggest": suggest ? "" : undefined,
+        "data-editor-autosave": autosave?.action,
+        "data-editor-autosave-delay": autosave?.delay === undefined ? undefined : String(autosave.delay),
+        "data-editor-cursors": props.cursors || undefined,
         // What editor.js says and inserts (it holds English only as a fallback).
         ...labelAttrs({
           fullscreen: l.fullscreen,
@@ -627,11 +1075,20 @@ export function Editor(props: EditorProps): Html {
           uploadFailed: l.uploadFailed,
           uploadFailedStatus: l.uploadFailedStatus,
           uploadNoUrl: l.uploadNoUrl,
+          uploadProgress: props.uploadAction ? l.uploadProgress : undefined,
+          autosaveUnsaved: autosave ? l.autosaveUnsaved : undefined,
+          autosaveSaving: autosave ? l.autosaveSaving : undefined,
+          autosaveSaved: autosave ? l.autosaveSaved : undefined,
+          autosaveFailed: autosave ? l.autosaveFailed : undefined,
         }),
       })}><div class="editor__toolbar" role="toolbar" aria-label="${l.toolbar}">${toolbar}<span
-          class="editor__spacer"></span>${views}${fullscreen}</div>${tableTools}${dialog}${source}${surface}${mode ===
-              "markdown"
-            ? html`<div class="editor__preview" data-editor-preview-panel hidden aria-live="polite"></div>`
-            : ""}${status}</div>
+          class="editor__spacer"></span>${views}${fullscreen}</div>${tableTools}${dialog}${suggest ??
+            ""}${extended
+            ? html`${body}${extras}`
+            : html`${source}${surface}${
+              mode === "markdown"
+                ? html`<div class="editor__preview" data-editor-preview-panel hidden aria-live="polite"></div>`
+                : ""
+            }`}${status}${saveBar}</div>
   `;
 }

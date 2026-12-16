@@ -1,0 +1,140 @@
+/*
+ * CardGrid: a responsive grid of cards, with the DataTable's selection
+ * idiom (a bar above the grid that turns to ink once a card is ticked) and
+ * Sortable's grid reorder. The bar keeps its room at rest (it offers
+ * "Select all N" there), so ticking the first card moves nothing below it.
+ */
+.card-grid {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+  min-width: 0;
+}
+
+.card-grid__form {
+  display: contents;
+}
+
+.card-grid__items {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(var(--card-grid-min), 100%), 1fr));
+  gap: var(--card-grid-gap);
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.card-grid__item {
+  display: flex;
+  min-width: 0;
+  /* The sortable lift paints its ground and shadow on the item: give it the card's corners. */
+  border-radius: var(--radius-md);
+
+  > .card {
+    flex: 1 1 auto;
+    min-width: 0;
+  }
+}
+
+/* ------------------------------------------------------------- the bar */
+.card-grid__bar {
+  position: sticky;
+  top: var(--scroll-padding-top);
+  /* Above a card's header controls (z-index 2), below its open menu. */
+  z-index: 3;
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+  min-height: var(--control-height-lg);
+  padding-block: var(--space-1);
+  padding-inline: var(--space-3);
+  border-radius: var(--radius-md);
+  color: var(--color-text);
+  font-size: var(--font-size-sm);
+  transition:
+    background-color var(--duration-fast) var(--ease-out),
+    color var(--duration-fast) var(--ease-out),
+    box-shadow var(--duration-fast) var(--ease-out);
+}
+
+.card-grid__bar.is-active {
+  background: var(--color-surface-inverse);
+  color: var(--color-text-inverse);
+  box-shadow: var(--shadow-lg);
+}
+
+/* At rest only "Select all N" shows (with the script: a page without it
+   shows the operations, which post whatever is ticked). */
+@media (scripting: enabled) {
+  .card-grid__bar:not(.is-active) :is(.card-grid__count, .card-grid__actions, .card-grid__clear) {
+    display: none;
+  }
+}
+
+.card-grid__count {
+  flex: none;
+  font-weight: var(--font-weight-medium);
+  font-variant-numeric: tabular-nums;
+}
+
+.card-grid__actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2);
+  margin-inline-start: auto;
+}
+
+.card-grid__all[hidden] {
+  display: none;
+}
+
+.card-grid__bar.is-active .btn {
+  background: transparent;
+  border-color: var(--color-text-muted);
+  @supports (color: color-mix(in oklab, red, blue)) {
+    border-color: color-mix(in oklab, var(--color-text-inverse) 22%, transparent);
+  }
+  color: var(--color-text-inverse);
+  box-shadow: none;
+}
+
+.card-grid__bar.is-active .btn--ghost {
+  border-color: transparent;
+}
+
+.card-grid__bar.is-active .btn--danger {
+  background: var(--color-danger);
+  border-color: var(--color-danger);
+  color: var(--color-danger-contrast);
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .card-grid__bar.is-active .btn:hover:where(:not(:disabled, .btn--danger)) {
+    background: var(--color-surface-sunken);
+    color: var(--color-text);
+    @supports (color: color-mix(in oklab, red, blue)) {
+      background: color-mix(in oklab, var(--color-text-inverse) 12%, transparent);
+      color: var(--color-text-inverse);
+    }
+  }
+}
+
+.card-grid__bar.is-active .btn:focus-visible {
+  outline-color: currentColor;
+}
+
+@media (forced-colors: active) {
+  /* The ink ground is dropped: an outline says the bar is active. */
+  .card-grid__bar.is-active {
+    outline: var(--border-width-thick) solid CanvasText;
+  }
+}
+
+@media print {
+  .card-grid__bar {
+    display: none;
+  }
+}

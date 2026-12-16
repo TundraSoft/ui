@@ -608,11 +608,11 @@ Explorer<Link>({
                 <div class="explorer__actions">
                   <span class="explorer__quick">
                     <button type="button" class="btn btn--ghost btn--sm btn--icon btn--copy" title="Copy short link" data-copy="https://brv.ly/pricing" data-copy-announce="Copied" aria-label="Copy short link">
-                      <span class="btn__copy-label" data-copy-label>
-                        <svg width="15" height="15" width="2" width="12" height="12" …>…</svg>
-                      </span>
-                      <span class="btn__copy-done" data-copy-done>
-                        <svg width="15" height="15" width="2" …>…</svg>
+                      <span class="btn__copy-icon" aria-hidden="true">
+                        <span class="btn__copy-glyph">
+                          <svg width="15" height="15" width="2" width="12" height="12" …>…</svg>
+                        </span>
+                        <svg width="15" height="15" …>…</svg>
                       </span>
                     </button>
                     <a class="btn btn--ghost btn--sm btn--icon" aria-label="Open" title="Open" href="/links/pricing">

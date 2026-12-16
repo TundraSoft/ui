@@ -43,7 +43,15 @@
 .card--clickable {
   cursor: pointer;
   text-align: inherit;
-  transition: box-shadow var(--transition-fast), border-color var(--transition-fast), transform var(--transition-fast);
+  /* The lift and the press are `translate` and `scale`, not `transform`:
+     they compose with a transform the card already has — the tilt of
+     effectAttrs({ tilt }) is one, and a `transform` lift used to replace it
+     for as long as the pointer was over the card. */
+  transition:
+    box-shadow var(--transition-fast),
+    border-color var(--transition-fast),
+    translate var(--transition-fast),
+    scale var(--transition-fast);
 
   &:hover,
   &:focus-within {
@@ -53,13 +61,15 @@
 
     /* A lift on a touch screen sticks after the tap: real pointers only. */
     @media (hover: hover) and (pointer: fine) {
-      transform: translateY(-2px);
+      translate: 0 -2px;
     }
   }
 
   &:active {
-    transform: translateY(0) scale(0.995);
+    translate: 0 0;
   }
+
+  @mixin press 0.995;
 
   &:focus-visible {
     @mixin focus-ring var(--ring-offset);
@@ -239,4 +249,116 @@
 /* Destructive-actions card ("danger zone"). */
 .card--danger {
   border-color: var(--color-danger-soft-text);
+}
+
+/* ---------------------------------------------------- Card({ status }) */
+/* The state's colour on the start edge (logical: the right in RTL). The
+   words travel beside it (a badge, or screen-reader text), so colour is
+   never the only carrier. */
+.card--status {
+  border-inline-start-width: var(--card-status-width);
+  border-inline-start-color: var(--card-status-color);
+}
+
+.card--status-neutral {
+  --card-status-color: var(--color-text-subtle);
+}
+
+.card--status-success {
+  --card-status-color: var(--color-success);
+}
+
+.card--status-warning {
+  --card-status-color: var(--color-warning);
+}
+
+.card--status-danger {
+  --card-status-color: var(--color-danger);
+}
+
+.card--status-info {
+  --card-status-color: var(--color-info);
+}
+
+.card__status {
+  flex: none;
+}
+
+/* ---------------------------------------------------- Card({ select }) */
+.card__select {
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  /* A 24px target (WCAG 2.5.8) around the box. */
+  min-width: 24px;
+  min-height: 24px;
+  margin: -4px;
+  cursor: pointer;
+}
+
+/* Above the stretched label below, so the box itself takes its own click. */
+.card__select-input {
+  position: relative;
+  z-index: 2;
+  width: 16px;
+  height: 16px;
+  margin: 0;
+  accent-color: var(--color-accent);
+  cursor: pointer;
+}
+
+/* A card that is no link is its checkbox's label: a click anywhere on it
+   ticks it, like a row. The header's actions and the footer (z-index 2)
+   stay above, so their controls keep their own clicks. */
+.card--select-whole {
+  cursor: pointer;
+
+  .card__select::after {
+    content: "";
+    position: absolute;
+    inset: 0;
+    z-index: 1;
+    border-radius: inherit;
+  }
+}
+
+/* Ticked: card.js sets .card--selected; this covers a page without it. */
+.card--selectable:has(.card__select-input:checked) {
+  border-color: var(--color-primary);
+  box-shadow:
+    var(--shadow-inset-top),
+    0 0 0 1px var(--color-primary);
+}
+
+/* ---------------------------------------------------- Card({ menu, handle }) */
+.card .sortable__handle {
+  position: relative;
+  z-index: 2;
+  margin-inline-start: calc(-1 * var(--space-2));
+}
+
+/* ---------------------------------------------------- CardEdit */
+.card__fields {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+}
+
+.card__edit {
+  flex: none;
+}
+
+@media (forced-colors: active) {
+  /* Borders survive forced colours, in one system colour: the edge stays
+     a thick edge, the words say which state it is. */
+  .card--status {
+    border-inline-start-width: calc(var(--card-status-width) + var(--border-width-thick));
+  }
+
+  .card--selected,
+  .card--selectable:has(.card__select-input:checked) {
+    border-color: Highlight;
+    outline: var(--border-width-thick) solid Highlight;
+  }
 }

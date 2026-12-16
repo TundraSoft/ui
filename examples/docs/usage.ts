@@ -15,7 +15,7 @@ import { Avatar, AvatarGroup } from "../../components/avatar/avatar.ts";
 import { Badge, Chip } from "../../components/badge/badge.ts";
 import { Breadcrumb } from "../../components/breadcrumb/breadcrumb.ts";
 import { Button, ButtonGroup, CopyButton } from "../../components/button/button.ts";
-import { Card } from "../../components/card/card.ts";
+import { Card, CardEdit } from "../../components/card/card.ts";
 import { flags, sampleCountries } from "../shared/flags.ts";
 import { CardFields } from "../../components/card-fields/card-fields.ts";
 import { Chart, ChartScript } from "../../components/chart/chart.ts";
@@ -24,7 +24,7 @@ import { Accordion, Collapsible } from "../../components/collapsible/collapsible
 import { Combobox, ComboboxCreated, ComboboxList, TagInput } from "../../components/combobox/combobox.ts";
 import { ConsentBanner } from "../../components/consent/consent.ts";
 import { Command, CommandList } from "../../components/command/command.ts";
-import { DataTable, RowActions } from "../../components/data-table/data-table.ts";
+import { DataTable, DataTableCellEditor, DataTableRows, RowActions } from "../../components/data-table/data-table.ts";
 import { DatePicker } from "../../components/datepicker/datepicker.ts";
 import { DateTimePicker, dateTimePresets } from "../../components/datetimepicker/datetimepicker.ts";
 import { Dropdown } from "../../components/dropdown/dropdown.ts";
@@ -54,7 +54,7 @@ import { TabLinks, Tabs } from "../../components/tabs/tabs.ts";
 import { Textarea } from "../../components/textarea/textarea.ts";
 import { Timeline } from "../../components/timeline/timeline.ts";
 import { TimePicker } from "../../components/timepicker/timepicker.ts";
-import { Toast, ToastRegion } from "../../components/toast/toast.ts";
+import { Toast, ToastRegion, undoAttrs, UndoToast } from "../../components/toast/toast.ts";
 import { Toolbar } from "../../components/toolbar/toolbar.ts";
 import { Tooltip } from "../../components/tooltip/tooltip.ts";
 import { Wizard } from "../../components/wizard/wizard.ts";
@@ -67,6 +67,7 @@ import { SidebarLayout } from "../../layouts/sidebar/sidebar.ts";
 import { SplitLayout } from "../../layouts/split/split.ts";
 import { StackedLayout } from "../../layouts/stacked/stacked.ts";
 import { Icon } from "../../shared/icons.ts";
+import { renderAttrs } from "../../shared/attrs.ts";
 import { usage as sheetUsage } from "./usage/sheet.ts";
 import { usage as bannerUsage } from "./usage/banner.ts";
 import { usage as descriptionListUsage } from "./usage/description-list.ts";
@@ -93,6 +94,7 @@ import { usage as statusIslandUsage } from "./usage/status-island.ts";
 import { usage as streamingTextUsage } from "./usage/streaming-text.ts";
 import { usage as likeButtonUsage } from "./usage/like-button.ts";
 import { usage as actionStripUsage } from "./usage/action-strip.ts";
+import { usage as cardGridUsage } from "./usage/card-grid.ts";
 import { usage as liquidGaugeUsage } from "./usage/liquid-gauge.ts";
 import { usage as ratingUsage } from "./usage/rating.ts";
 import { usage as separatorUsage } from "./usage/separator.ts";
@@ -125,6 +127,7 @@ import { usage as liveFeedUsage } from "./usage/live-feed.ts";
 import { usage as presenceUsage } from "./usage/presence.ts";
 import { usage as loadingBarUsage } from "./usage/loading-bar.ts";
 import { usage as loadMoreUsage } from "./usage/load-more.ts";
+import { usage as editorLiveUsage } from "./usage/editor-live.ts";
 
 export type UsageExample = {
   title: string;
@@ -165,6 +168,7 @@ const splitUsage: Record<string, UsageExample[]>[] = [
   streamingTextUsage,
   likeButtonUsage,
   actionStripUsage,
+  cardGridUsage,
   liquidGaugeUsage,
   ratingUsage,
   separatorUsage,
@@ -197,6 +201,7 @@ const splitUsage: Record<string, UsageExample[]>[] = [
   presenceUsage,
   loadingBarUsage,
   loadMoreUsage,
+  editorLiveUsage,
 ];
 
 type Invoice = { id: string; client: string; status: string; total: string };
@@ -256,7 +261,19 @@ const ownUsage: Record<string, UsageExample[]> = {
     },
     {
       title: "A submit that fills with its upload",
+      note:
+        "Inside a `form[data-action]`: the bar fills from `rapid:progress`, then the button reads Done (or Failed) for a moment.",
       render: () => Button({ label: "Upload", type: "submit", progress: true }),
+    },
+    {
+      title: "A progress button in another language",
+      render: () =>
+        Button({
+          label: "Synchroniser",
+          progress: true,
+          labels: { done: "Terminé", failed: "Échec" },
+          attrs: { "data-action": "/sync", "data-target": "#sync-status" },
+        }),
     },
     {
       title: "Copy a short link",
@@ -306,6 +323,62 @@ const ownUsage: Record<string, UsageExample[]> = {
           `,
           footer: Badge({ label: "Active", variant: "success", dot: true }),
         }),
+    },
+    {
+      title: "A card with a status edge and a ⋮ menu that a right-click opens too",
+      note:
+        "The menu is `RowActions`: Delete is a POST form that asks first. A right-click on the card, or Shift+F10 inside it, opens the same menu.",
+      render: () =>
+        Card({
+          id: "domain-promo",
+          title: "promo.acme.com",
+          subtitle: "Certificate expired 2 days ago",
+          status: { tone: "danger", label: "Failing" },
+          menu: {
+            csrfToken: "token-from-view",
+            items: [
+              { label: "Open settings", href: "/domains/promo" },
+              { label: "Renew certificate", post: "/domains/promo/renew", target: "#domain-promo" },
+              {
+                label: "Remove",
+                danger: true,
+                post: "/domains/promo/delete",
+                confirm: "Links on this domain stop working.",
+                confirmTitle: "Remove promo.acme.com?",
+              },
+            ],
+          },
+        }),
+    },
+    {
+      title: "Edit in place: the card and the form it morphs into",
+      note:
+        "Edit swaps the card for `CardEdit` (outer, into `#org-acme`); Save answers with the card again. Both carry `data-morph`, so the swap's View Transition grows one into the other.",
+      render: () =>
+        html`${
+          Card({
+            id: "org-acme",
+            title: "Acme Inc.",
+            subtitle: "Business · 12 seats",
+            edit: { href: "/orgs/acme/edit" },
+            body: html`<p>Domain: go.acme.com</p>`,
+          })
+        }${
+          CardEdit({
+            id: "org-acme-form",
+            title: "Edit organisation",
+            action: "/orgs/acme",
+            cancelHref: "/orgs/acme/card",
+            csrfToken: "token-from-view",
+            fields: html`${
+              FormField({
+                id: "org-name",
+                label: "Name",
+                control: Input({ id: "org-name", name: "name", value: "Acme Inc." }),
+              })
+            }`,
+          })
+        }`,
     },
   ],
   "components/chart": [
@@ -877,6 +950,66 @@ const ownUsage: Record<string, UsageExample[]> = {
           empty: Empty({ variant: "inline", title: "No invoices yet", icon: "invoice" }),
         }),
     },
+    {
+      title: "Sections that fold, with subtotals and headings that stick",
+      note:
+        'With `groups`, each `rowGroup` becomes a `<tbody>` of its own: `collapsible` puts a real button in its heading (the folded state survives a sort swap), `count` words the rows, `subtotal` closes each group (a function of its rows, or values per group), `sticky` keeps the heading under the column header while its rows scroll. On a phone (`responsive: "cards"`) heading and subtotal sit above the group\'s cards.',
+      render: () => {
+        type Link = { id: string; name: string; team: string; clicks: number; week: number[] };
+        const links: Link[] = [
+          { id: "spring", name: "Spring launch", team: "Marketing", clicks: 4812, week: [3, 5, 4, 8, 9, 7, 10] },
+          { id: "n42", name: "Newsletter #42", team: "Marketing", clicks: 1930, week: [9, 7, 6, 4, 3, 3, 2] },
+          { id: "docs", name: "Docs home", team: "Product", clicks: 6105, week: [6, 6, 7, 7, 8, 8, 9] },
+        ];
+        return DataTable<Link>({
+          id: "links",
+          responsive: "cards",
+          maxHeight: "md",
+          columns: [
+            { key: "name", label: "Link" },
+            { key: "week", label: "Last 7 days", chart: { type: "bars" } },
+            { key: "clicks", label: "Clicks", numeric: true, chart: { type: "bar" } },
+          ],
+          rows: links,
+          rowKey: (r) => r.id,
+          rowGroup: (r) => r.team,
+          groups: {
+            collapsible: true,
+            sticky: true,
+            count: true,
+            subtotal: (rows) => ({ clicks: rows.reduce((n, r) => n + r.clicks, 0) }),
+          },
+        });
+      },
+    },
+    {
+      title: "Cells edited in place, rows the server pushes",
+      note:
+        "`edit` makes a column's cells InlineEdits: each is a small form of its own posting to `action(row)` and swapping the reply in (Enter or F2 edits, Escape cancels); the route answers with `DataTableCellEditor` — saved, or open with the error. `live` listens on a rAPId channel and fetches `action` for each push: the route answers with `DataTableRows`, a known key replaces its row, a new one lands on top, and both glow for a moment.",
+      render: () => {
+        type Link = { id: string; name: string; clicks: number };
+        const props = {
+          id: "live-links",
+          columns: [
+            { key: "name", label: "Name", edit: { action: (r: Link) => `/links/${r.id}/name`, required: true } },
+            { key: "clicks", label: "Clicks", numeric: true },
+          ],
+          rows: [{ id: "spring", name: "Spring launch", clicks: 4812 }],
+          rowKey: (r: Link) => r.id,
+          csrfToken: "tok",
+          live: { channel: "links", action: "/links/row?key={key}", max: 50 },
+        };
+        // The page, and what its two routes answer with.
+        return html`
+          ${DataTable<Link>(props)}${DataTableCellEditor<Link>(props, "name", props.rows[0], {
+            error: "A link needs a name.",
+            value: "",
+          })}<table>
+            <tbody>${DataTableRows<Link>(props, [{ id: "n1", name: "New link", clicks: 40 }])}</tbody>
+          </table>
+        `;
+      },
+    },
   ],
   "components/datepicker": [
     {
@@ -998,6 +1131,21 @@ const ownUsage: Record<string, UsageExample[]> = {
           mode: "markdown",
           previewAction: "/fragments/preview",
           placeholder: "Write in Markdown…",
+        }),
+    },
+    {
+      title: "Slash commands, mentions and emoji",
+      note:
+        '`/` at a line start lists blocks, `@` lists people (the route answers `?q=` with `EditorMentionList`), `:` and two letters list emoji. A mention is written `[@Name](mention:<id>)` in Markdown and as an `<a class="mention" data-mention-id>` chip in html mode.',
+      render: () =>
+        Editor({
+          id: "update",
+          name: "update",
+          slash: true,
+          mentions: [{ id: "maya", name: "Maya Patel", hint: "maya@acme.test" }],
+          mentionAction: "/people/mentions",
+          emoji: true,
+          placeholder: "Type / for blocks, @ for people, : for emoji…",
         }),
     },
     {
@@ -1269,6 +1417,13 @@ const ownUsage: Record<string, UsageExample[]> = {
     },
   ],
   "components/input": [
+    {
+      title: "A search in the header that / opens",
+      note:
+        "It rests as a button; `/` pressed outside a field opens and focuses it, and it folds back when left empty.",
+      render: () =>
+        Input({ id: "site-search", name: "q", type: "search", expand: { key: "/" }, placeholder: "Search…" }),
+    },
     {
       title: "A code typed as text, with the number pad",
       note:
@@ -2126,6 +2281,23 @@ const ownUsage: Record<string, UsageExample[]> = {
   ],
   "components/toast": [
     {
+      title: "A delete that can be undone",
+      note:
+        "The form posts the delete; with the runtime the row folds away and the post waits for the ring to run out, so Undo needs no server route.",
+      render: () =>
+        html`
+          ${UndoToast({ id: "undo-file", ms: 6000 })}<ul class="list-group">
+            <li id="file-42" data-undo-row><span>brand-guide.pdf</span><form method="post" ${renderAttrs({
+              action: "/files/42/delete",
+              "data-action": "/files/42/delete",
+              "data-target": "#file-42",
+              "data-swap": "outer",
+              ...undoAttrs({ toast: "#undo-file", message: "“brand-guide.pdf” deleted" }),
+            })}>${Button({ label: "Delete", type: "submit", variant: "ghost", size: "sm" })}</form></li>
+          </ul>
+        `,
+    },
+    {
       title: "A stacked region, and an undo toast that counts down",
       render: () =>
         ToastRegion({
@@ -2135,7 +2307,7 @@ const ownUsage: Record<string, UsageExample[]> = {
               variant: "ink",
               body: "Project archived",
               action: { label: "Undo" },
-              countdown: true,
+              countdown: "ring",
               autoDismissMs: 8000,
             }),
           ],
@@ -2418,4 +2590,11 @@ const ownUsage: Record<string, UsageExample[]> = {
   ],
 };
 
-export const usage: Record<string, UsageExample[]> = Object.assign({}, ownUsage, ...splitUsage);
+/** A key in more than one place (a component with a file of extra examples) keeps them all, in that order. */
+export const usage: Record<string, UsageExample[]> = [ownUsage, ...splitUsage].reduce(
+  (all: Record<string, UsageExample[]>, part) => {
+    for (const [key, examples] of Object.entries(part)) all[key] = [...(all[key] ?? []), ...examples];
+    return all;
+  },
+  {},
+);

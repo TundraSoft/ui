@@ -11,7 +11,7 @@
 import { type Html, html, render } from "@tundralibs/rapid/ui";
 import { ensureDir, writeTextFile } from "@tundralibs/compat/file";
 import { catalogue } from "../shared/catalogue.ts";
-import { consentSampleScript, staticRoutes } from "../shared/data.ts";
+import { consentSampleScript, staticRoutes, uploadedImageSvg } from "../shared/data.ts";
 import { layoutNames, layoutSamples } from "../shared/layout-samples.ts";
 import { catalogueCss } from "../shared/catalogue.ts";
 import { themeBuilderCss, themeBuilderJs } from "../shared/theme-builder.ts";
@@ -180,6 +180,9 @@ await writeTextFile(
 await writeTextFile("demo/site.js", siteJs);
 await writeTextFile("demo/frames/frame.js", frameJs);
 await writeTextFile("demo/consent-sample.js", consentSampleScript);
+// What the editor's upload stand-in answers with (the catalogue's editor cases).
+await ensureDir("demo/uploads");
+await writeTextFile("demo/uploads/placeholder.svg", uploadedImageSvg);
 await writeTextFile(
   "demo/pages.json",
   JSON.stringify(

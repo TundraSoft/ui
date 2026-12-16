@@ -692,6 +692,96 @@ for (const name of layoutNames) {
     );
     ok(await stillSamePage(page), "forms page: the sanitise request caused a navigation");
   }
+  // The editor's @ list with a real mention route: what the person types
+  // after the @ is sent as `q` and the server's EditorMentionList (the
+  // query marked in each name) replaces the rendered people.
+  {
+    const field = "#cat-ed-suggest-md";
+    await click(page, field);
+    await page.$eval(field, (el) => {
+      const ta = el as HTMLTextAreaElement;
+      ta.setSelectionRange(ta.value.length, ta.value.length);
+    });
+    await page.keyboard.type("Thanks @lov");
+    const served = await page.waitForFunction(
+      (sel) => {
+        const panel = document.querySelector<HTMLElement>(`${sel}-mention`);
+        const options = [...(panel?.querySelectorAll("[role=option]:not([hidden])") ?? [])];
+        return panel && !panel.hidden && options.length === 1 && options[0].querySelector(".combobox__match")
+          ? options[0].textContent
+          : null;
+      },
+      { timeout: 5000 },
+      field,
+    ).then((h) => h.jsonValue()).catch(() => null);
+    ok(
+      typeof served === "string" && served.includes("Ada Lovelace"),
+      `forms page: the editor's @ list was not filtered by the mention route (${served})`,
+    );
+    await page.keyboard.press("Enter");
+    await pause(200);
+    const written = await page.$eval(field, (el) => (el as HTMLTextAreaElement).value);
+    ok(
+      written.endsWith("Thanks [@Ada Lovelace](mention:ada) "),
+      `forms page: picking from the served @ list did not write the mention (${JSON.stringify(written)})`,
+    );
+    ok(await stillSamePage(page), "forms page: the mention search caused a navigation");
+  }
+  // The editor ideas against real routes: Split's preview from /fragments/preview, an image
+  // uploaded over XMLHttpRequest to /fragments/upload, and an autosave that reaches the server.
+  {
+    await click(page, '#cat-ed-split-editor [data-editor-view="split"]');
+    await page.waitForFunction(
+      () => document.querySelectorAll("#cat-ed-split-editor [data-editor-preview-panel] h2").length >= 4,
+      { timeout: 5000 },
+    ).catch(() => fail("forms page: the editor's Split preview was not rendered by the server"));
+    await page.$eval("#cat-ed-split", (el) => {
+      const ta = el as HTMLTextAreaElement;
+      ta.focus();
+      ta.setSelectionRange(ta.value.length, ta.value.length);
+    });
+    await page.keyboard.type("\n\n## From the server");
+    await page.waitForFunction(
+      () =>
+        [...document.querySelectorAll("#cat-ed-split-editor [data-editor-preview-panel] h2")].some((h) =>
+          h.textContent === "From the server"
+        ),
+      { timeout: 4000 },
+    ).catch(() => fail("forms page: typing in Split did not fetch a fresh preview"));
+
+    await page.$eval("#cat-ed-drop-editor", (el) => el.scrollIntoView({ block: "center", behavior: "instant" }));
+    await page.$eval("#cat-ed-drop-editor [data-editor-surface]", async (el) => {
+      (el as HTMLElement).focus();
+      const canvas = document.createElement("canvas");
+      canvas.width = canvas.height = 40;
+      const blob: Blob = await new Promise((r) => canvas.toBlob((b) => r(b!), "image/png"));
+      const dt = new DataTransfer();
+      dt.items.add(new File([blob], "poster.png", { type: "image/png" }));
+      el.dispatchEvent(new DragEvent("drop", { dataTransfer: dt, bubbles: true, cancelable: true }));
+    });
+    await page.waitForFunction(
+      () =>
+        !!document.querySelector(
+          '#cat-ed-drop-editor [data-editor-surface] img[src^="/uploads/placeholder.svg?name=poster.png"]',
+        ) && !document.querySelector("#cat-ed-drop-editor .editor__upload"),
+      { timeout: 5000 },
+    ).catch(() => fail("forms page: an image dropped into the editor did not upload in place"));
+
+    await page.$eval("#cat-ed-live-editor", (el) => el.scrollIntoView({ block: "center", behavior: "instant" }));
+    await page.click("#cat-ed-live-editor [data-editor-surface]");
+    await page.keyboard.press("End");
+    await page.keyboard.type(" Autosaved by the app suite.");
+    await page.waitForFunction(
+      () => document.querySelector("#cat-ed-live-editor [data-editor-save]")?.getAttribute("data-state") === "saved",
+      { timeout: 6000 },
+    ).catch(() => fail("forms page: the editor's autosave never reached Saved"));
+    const stored = await page.evaluate(() => fetch("/fragments/autosave?field=doc").then((r) => r.text()));
+    ok(
+      stored.includes("Autosaved by the app suite."),
+      `forms page: the autosaved draft did not reach the server (${stored.slice(-120)})`,
+    );
+    ok(await stillSamePage(page), "forms page: the editor's requests caused a navigation");
+  }
   // A real multipart upload: pending row on submit, then the server's row.
   {
     const samplePath = `${outDir}/sample-upload.txt`;
@@ -983,6 +1073,25 @@ for (
   ok(text.includes('<meta charset="utf-8">'), "core: charset");
   ok(/<body data-swap-header="rapid-swap">/.test(text), "core: <body> attributes");
   ok((text.match(/data-confirm-dialog/g) ?? []).length === 1, "core: one ConfirmModal per page");
+  // #162: the core's per-request bodyEnd and a route's own head/bodyEnd (rAPId ≥ 0.20).
+  const errs = await (await fetch(`${base}/errors`)).text();
+  const head = errs.slice(0, errs.indexOf("</head>"));
+  ok(head.includes('<template data-route-head="errors"></template>'), "core: a route's head reaches <head>");
+  ok(
+    errs.indexOf('data-core-end="/errors"') > 0 &&
+      errs.indexOf('data-route-end="/errors"') > errs.indexOf('data-core-end="/errors"') &&
+      errs.indexOf('data-route-end="/errors"') < errs.indexOf("</body>"),
+    "core: the core's bodyEnd, then the route's, end the body",
+  );
+  ok(
+    !plain.includes("data-core-end") && !plain.includes("data-route-end"),
+    "core: per-request slots stay off other pages",
+  );
+  const swapped = await (await fetch(`${base}/errors`, { headers: { "rapid-swap": "1" } })).text();
+  ok(
+    !swapped.includes("data-route-head") && !swapped.includes("data-route-end"),
+    "core: a swap carries no route slots",
+  );
   // The server's data-theme beats a choice stored in this browser, and is stored in its place.
   const page = await open("/?theme=dark");
   await page.evaluate(() => localStorage.setItem("ui-theme", "light"));
@@ -1486,6 +1595,79 @@ for (
     await page.$eval("#cat-presence-main", (el) => el.scrollIntoView({ block: "end", behavior: "instant" }));
     await page.screenshot({ path: `${outDir}/data-live.png` });
     await page.close();
+  }
+
+  /* DataTable: a cell saved by its route, rows the server publishes. */
+  {
+    const page = await openProbed("/components/data");
+    await page.waitForFunction(() => (globalThis as unknown as Probe).__live.includes(true), { timeout: 5000 })
+      .catch(() => fail("data grid: /components/data never connected, so the live table did not ask for its channel"));
+    const until = (fn: string, label: string) => page.waitForFunction(fn, { timeout: 5000 }).catch(() => fail(label));
+
+    // Edit by keyboard: F2, type, Enter — the route saves and answers with the cell.
+    const root = "#cat-grid-edit-edit-name-spring";
+    await page.$eval(`${root} [data-inline-edit-open]`, (el) => {
+      el.scrollIntoView({ block: "center", behavior: "instant" });
+      (el as HTMLElement).focus();
+    });
+    await page.keyboard.press("F2");
+    await pause(150);
+    await page.$eval(`${root}-input`, (el) => ((el as HTMLInputElement).value = ""));
+    await page.keyboard.type("Spring sale");
+    await page.keyboard.press("Enter");
+    await until(
+      `document.querySelector("${root} .inline-edit__value")?.textContent.trim() === "Spring sale" && !document.querySelector("${root}").hasAttribute("data-editing")`,
+      "data grid: a cell saved by keyboard never came back from its route",
+    );
+    await settled(page);
+    ok(await stillSamePage(page), "data grid: saving a cell navigated instead of swapping it");
+    ok(
+      await page.evaluate((sel) => document.activeElement?.closest(sel) !== null, root),
+      "data grid: focus left the cell after its save",
+    );
+    // The server refuses an empty name: the cell comes back open with the message.
+    const refused = await page.evaluate(async () => {
+      const res = await fetch("/fragments/grid-cell?id=spring", {
+        method: "POST",
+        headers: { "content-type": "application/x-www-form-urlencoded", "rapid-swap": "1" },
+        body: "name=",
+      });
+      return await res.text();
+    });
+    ok(
+      refused.includes("data-editing") && refused.includes("A link needs a name.") &&
+        refused.includes('id="cat-grid-edit-edit-name-spring"') && !refused.includes("<html"),
+      "data grid: an empty name did not come back as the cell's editor with its message",
+    );
+
+    // A publish of a new key lands on top and glows; a known key replaces its row.
+    await app.publish("cat-grid-live", { key: "n9" });
+    await until(
+      `document.querySelector("#cat-grid-live tr[data-row-key]")?.dataset.rowKey === "n9"`,
+      "data grid: a published row never landed on top of the live table",
+    );
+    const landed = await page.$eval(
+      '#cat-grid-live tr[data-row-key="n9"]',
+      (row) => getComputedStyle((row as HTMLTableRowElement).cells[0]).backgroundColor,
+    );
+    ok(landed !== "rgba(0, 0, 0, 0)", `data grid: the published row does not glow (${landed})`);
+    await app.publish("cat-grid-live", { key: "docs" });
+    await until(
+      `document.querySelector('#cat-grid-live tr[data-row-key="docs"] .data-table__chart-value')?.textContent.trim() === "6,225"`,
+      "data grid: a published known key did not replace its row",
+    );
+    ok(
+      (await page.$$eval("#cat-grid-live tr[data-row-key]", (rows) => rows.length)) === 5,
+      "data grid: a published known key added a row instead of replacing it",
+    );
+    await page.close();
+    // The save is server state: a fresh page shows it.
+    const again = await open("/components/data");
+    ok(
+      (await again.$eval(`${root} .inline-edit__value`, (el) => el.textContent?.trim())) === "Spring sale",
+      "data grid: a saved cell is not what the page renders next time",
+    );
+    await again.close();
   }
 }
 

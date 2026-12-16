@@ -124,11 +124,32 @@ export const siteCss = `/* Harness-only layout for the demo site — not part of
  * the first new element, or the parent when the fragment is empty). A URL
  * with no template ends in `rapid:error`. A newer request on the same
  * target supersedes the one in flight, without an event, as in the runtime.
+ * The submit of a `form[data-action]` inside that element is answered
+ * the same way (method: `data-method`, else the form's `method`, else POST), and every `[data-demo-field="<name>"]` in
+ * the reply takes the posted value of that field as its text. With
+ * `data-demo-transition` on the `[data-demo-runtime]` element the DOM
+ * change runs inside `document.startViewTransition`, as the runtime's
+ * swaps do (morphs between `[data-morph]` pairs).
  *
- * \`[data-demo-create="<field>"]\` on a Combobox with a create form and no
- * \`createAction\` answers \`combobox:creating\` the way a page's own callback
- * would: after 300 ms, \`done()\` with the value \`<field value>:<text>\` and
- * the lead cloned from \`<template data-demo-lead="<field value>">\`.
+ * The same templates answer a component's own requests (`fetch` and
+ * `XMLHttpRequest`, for the exact URL a template names; any other URL goes
+ * to the network as usual): after the delay, with the template's text, or
+ * with `data-demo-status` as the HTTP status. An XMLHttpRequest that sends
+ * a body reports upload progress in steps over the delay, as a real upload
+ * would. `data-demo-render="markdown"` makes a template a stand-in for a
+ * Markdown preview route: it answers with the posted `text` field rendered
+ * by a deliberately small renderer (headings, lists, quotes, fenced code,
+ * bold, italic, code), everything escaped — the static pages' preview.
+ *
+ * `[data-demo-create="<field>"]` on a Combobox with a create form and no
+ * `createAction` answers `combobox:creating` the way a page's own callback
+ * would: after 300 ms, `done()` with the value `<field value>:<text>` and
+ * the lead cloned from `<template data-demo-lead="<field value>">`.
+ *
+ * A template with `data-demo-progress` (optionally a byte total, default
+ * 100) also reports an upload while it waits: `rapid:progress { url,
+ * loaded, total }` on the target in eight even steps, the last one full,
+ * as the runtime does while a multipart body streams.
  */
 export const demoHarnessJs = `/* Demo harness: rAPId stand-ins (examples/pages/site/assets.ts). */
 (() => {
@@ -166,6 +187,10 @@ export const demoHarnessJs = `/* Demo harness: rAPId stand-ins (examples/pages/s
     const target = typeof into === "string" ? document.querySelector(into) : into;
     if (!url || !target) return Promise.resolve(false);
     const mode = (opts && opts.swap) || "replace";
+    const method = ((opts && opts.method) || "GET").toUpperCase();
+    const posted = opts && opts.data;
+    const transition = Boolean(target.closest("[data-demo-transition]")) &&
+      typeof document.startViewTransition === "function";
     let template = null;
     document.querySelectorAll("template[data-demo-fragment]").forEach((t) => {
       if (t.getAttribute("data-demo-fragment") === url) template = t;
@@ -173,8 +198,18 @@ export const demoHarnessJs = `/* Demo harness: rAPId stand-ins (examples/pages/s
     const flight = {};
     flights.set(target, flight);
     target.setAttribute("aria-busy", "true");
-    emit(target, "rapid:request", { url, method: "GET" });
+    emit(target, "rapid:request", { url, method });
     const wait = Number(template && template.getAttribute("data-demo-delay")) || 500;
+    if (template && template.hasAttribute("data-demo-progress")) {
+      const total = Number(template.getAttribute("data-demo-progress")) || 100;
+      const steps = 8;
+      for (let i = 1; i <= steps; i++) {
+        setTimeout(() => {
+          if (flights.get(target) !== flight) return;
+          emit(target, "rapid:progress", { url, loaded: Math.round((total * i) / steps), total });
+        }, (wait * i) / (steps + 1));
+      }
+    }
     return new Promise((resolve) => {
       setTimeout(() => {
         if (flights.get(target) !== flight) return resolve(false);
@@ -184,22 +219,156 @@ export const demoHarnessJs = `/* Demo harness: rAPId stand-ins (examples/pages/s
           emit(target, "rapid:error", { status: 404, body: "" });
           return resolve(false);
         }
-        const fragment = template.content.cloneNode(true);
+        let fragment = template.content.cloneNode(true);
+        if (template.hasAttribute("data-demo-render")) {
+          const rendered = document.createElement("template");
+          rendered.innerHTML = markdown(fieldOf(opts && opts.body, "text"));
+          fragment = rendered.content;
+        }
+        if (posted) {
+          fragment.querySelectorAll("[data-demo-field]").forEach((el) => {
+            const value = posted.get(el.getAttribute("data-demo-field"));
+            if (typeof value === "string") el.textContent = value;
+          });
+        }
         const roots = [...fragment.children];
         let node = target;
-        if (mode === "outer") {
-          const parent = target.parentNode;
-          target.replaceWith(fragment);
-          node = roots[0] || parent;
-        } else if (mode === "append") target.append(fragment);
-        else if (mode === "prepend") target.prepend(fragment);
-        else target.replaceChildren(fragment);
-        emit(node, "rapid:swapped", { status: 200, url, method: "GET", swap: mode });
-        resolve(true);
+        const update = () => {
+          if (mode === "outer") {
+            const parent = target.parentNode;
+            target.replaceWith(fragment);
+            node = roots[0] || parent;
+          } else if (mode === "append") target.append(fragment);
+          else if (mode === "prepend") target.prepend(fragment);
+          else target.replaceChildren(fragment);
+        };
+        const done = () => {
+          emit(node, "rapid:swapped", { status: 200, url, method, swap: mode });
+          resolve(true);
+        };
+        if (transition) document.startViewTransition(update).updateCallbackDone.then(done, done);
+        else {
+          update();
+          done();
+        }
       }, wait);
     });
   };
   window.rapid = { swap };
+
+  /* A component's own requests (an editor's preview, autosave, upload). */
+  const templateFor = (url) => {
+    let found = null;
+    document.querySelectorAll("template[data-demo-fragment]").forEach((t) => {
+      if (t.getAttribute("data-demo-fragment") === String(url)) found = t;
+    });
+    return found;
+  };
+  const fieldOf = (body, name) => {
+    if (typeof body === "string") return new URLSearchParams(body).get(name) || "";
+    if (body instanceof URLSearchParams || body instanceof FormData) return String(body.get(name) || "");
+    return "";
+  };
+  const answer = (template, body) =>
+    template.hasAttribute("data-demo-render") ? markdown(fieldOf(body, "text")) : template.innerHTML;
+  const delayOf = (template) => Number(template.getAttribute("data-demo-delay")) || 500;
+  const statusOf = (template) => Number(template.getAttribute("data-demo-status")) || 200;
+  const realFetch = window.fetch.bind(window);
+  window.fetch = (input, init) => {
+    const template = templateFor(typeof input === "string" ? input : input && input.url);
+    if (!template) return realFetch(input, init);
+    return new Promise((resolve) =>
+      setTimeout(() =>
+        resolve(new Response(answer(template, init && init.body), {
+          status: statusOf(template),
+          headers: { "content-type": "text/html; charset=utf-8" },
+        })), delayOf(template))
+    );
+  };
+  const open = XMLHttpRequest.prototype.open;
+  const send = XMLHttpRequest.prototype.send;
+  XMLHttpRequest.prototype.open = function (method, url, ...rest) {
+    this.demoTemplate = templateFor(url);
+    return open.call(this, method, url, ...rest);
+  };
+  XMLHttpRequest.prototype.send = function (body) {
+    const template = this.demoTemplate;
+    if (!template) return send.call(this, body);
+    const xhr = this;
+    const wait = delayOf(template);
+    const total = body && body instanceof FormData
+      ? [...body.values()].reduce((n, v) => n + (typeof v === "string" ? v.length : v.size), 0) || 1
+      : 0;
+    const steps = total ? 8 : 0;
+    const define = (name, value) => Object.defineProperty(xhr, name, { configurable: true, get: () => value });
+    for (let i = 1; i <= steps; i++) {
+      setTimeout(() => {
+        const loaded = Math.round((total * i) / steps);
+        xhr.upload.dispatchEvent(new ProgressEvent("progress", { lengthComputable: true, loaded, total }));
+      }, (wait * i) / (steps + 1));
+    }
+    setTimeout(() => {
+      define("readyState", 4);
+      define("status", statusOf(template));
+      define("responseText", answer(template, body));
+      define("response", answer(template, body));
+      xhr.dispatchEvent(new ProgressEvent("load"));
+      xhr.dispatchEvent(new ProgressEvent("loadend"));
+    }, wait);
+  };
+
+  /* The Markdown preview stand-in: small, escaped, for the demo only. */
+  function markdown(src) {
+    const esc = (t) => t.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
+    const inline = (t) =>
+      esc(t)
+        .replace(/\\*\\*(.+?)\\*\\*/g, "<strong>$1</strong>")
+        .replace(/(^|[^\\w])_(.+?)_(?!\\w)/g, "$1<em>$2</em>")
+        .replace(/~~(.+?)~~/g, "<s>$1</s>")
+        .replace(/\x60(.+?)\x60/g, "<code>$1</code>");
+    const out = [];
+    const lines = String(src).replace(/\\r/g, "").split("\\n");
+    let list = "";
+    let para = [];
+    const flush = () => {
+      if (para.length) out.push("<p>" + para.map(inline).join(" ") + "</p>");
+      para = [];
+      if (list) out.push("</" + list + ">");
+      list = "";
+    };
+    for (let i = 0; i < lines.length; i++) {
+      const line = lines[i];
+      if (/^\x60\x60\x60/.test(line)) {
+        flush();
+        const code = [];
+        while (++i < lines.length && !/^\x60\x60\x60/.test(lines[i])) code.push(lines[i]);
+        out.push("<pre><code>" + esc(code.join("\\n")) + "</code></pre>");
+        continue;
+      }
+      const h = /^(#{1,6})\\s+(.*)$/.exec(line);
+      const item = /^\\s*(?:([-*+])|\\d+\\.)\\s+(?:\\[[ xX]\\]\\s+)?(.*)$/.exec(line);
+      if (h) {
+        flush();
+        out.push("<h" + h[1].length + ">" + inline(h[2]) + "</h" + h[1].length + ">");
+      } else if (item) {
+        const kind = item[1] ? "ul" : "ol";
+        if (para.length || list !== kind) flush();
+        if (!list) out.push("<" + (list = kind) + ">");
+        out.push("<li>" + inline(item[2]) + "</li>");
+      } else if (/^>\\s?/.test(line)) {
+        flush();
+        out.push("<blockquote><p>" + inline(line.replace(/^>\\s?/, "")) + "</p></blockquote>");
+      } else if (/^-{3,}\\s*$/.test(line)) {
+        flush();
+        out.push("<hr>");
+      } else if (line.trim()) {
+        if (list) flush();
+        para.push(line.trim());
+      } else flush();
+    }
+    flush();
+    return out.join("") || "<p>Nothing to preview.</p>";
+  }
   document.addEventListener("click", (event) => {
     if (event.defaultPrevented || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
     const el = event.target.closest?.("[data-action]");
@@ -208,6 +377,18 @@ export const demoHarnessJs = `/* Demo harness: rAPId stand-ins (examples/pages/s
     let target = el;
     if (el.dataset.target) target = document.querySelector(el.dataset.target);
     swap(el.dataset.action, target, { swap: el.dataset.swap });
+  });
+  document.addEventListener("submit", (event) => {
+    const form = event.target;
+    if (event.defaultPrevented || !(form instanceof HTMLFormElement)) return;
+    if (!form.dataset.action || !form.closest("[data-demo-runtime]")) return;
+    event.preventDefault();
+    const target = form.dataset.target ? document.querySelector(form.dataset.target) : form;
+    swap(form.dataset.action, target, {
+      swap: form.dataset.swap,
+      method: form.dataset.method || form.getAttribute("method") || "POST",
+      data: new FormData(form, event.submitter),
+    });
   });
 })();
 `;

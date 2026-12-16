@@ -27,6 +27,7 @@ import { StackedLayout } from "../../layouts/stacked/stacked.ts";
 import { Navbar } from "../../components/navbar/navbar.ts";
 import { Button } from "../../components/button/button.ts";
 import { Card } from "../../components/card/card.ts";
+import { DataTableCellEditor } from "../../components/data-table/data-table.ts";
 import { Grid, GridCol } from "../../components/grid/grid.ts";
 import { PageHeader } from "../../components/page-header/page-header.ts";
 import { Stat } from "../../components/stat/stat.ts";
@@ -50,9 +51,18 @@ import { APEXCHARTS } from "../../components/chart/chart.ts";
 import { layoutIndex, type LayoutName, layoutNames, layoutSamples } from "../shared/layout-samples.ts";
 import { catalogue, catalogueCss, type CatalogueGroup, catalogueGroups, catalogueHtml } from "../shared/catalogue.ts";
 import { feedChannels, feedItemFragment } from "../shared/catalogue/live-feed.ts";
+import {
+  gridChannels,
+  gridEditProps,
+  gridLinks,
+  gridLogFragment,
+  gridRowFragment,
+} from "../shared/catalogue/data-grid.ts";
 import { slowFragment } from "../shared/catalogue/loading-bar.ts";
+import { acmeCard, acmeForm } from "../shared/catalogue/card.ts";
 import { moreList, moreLists, morePage } from "../shared/catalogue/load-more.ts";
 import { presenceChannels } from "../shared/catalogue/presence.ts";
+import { mentionFragment } from "../shared/catalogue/editor-suggest.ts";
 import { demoHarnessJs } from "../pages/site/assets.ts";
 import {
   commandItems,
@@ -78,6 +88,7 @@ import {
   tagKindChip,
   tagKinds,
   tagOptions,
+  uploadedImageSvg,
 } from "../shared/data.ts";
 
 export type AppOptions = {
@@ -186,6 +197,8 @@ type GroupData = {
   invoiceEdits: InvoiceEdits;
   orders: OrdersState;
   period: PeriodState;
+  /** The names the links grid's editable cells saved (per process). */
+  gridNames?: Record<string, string>;
   fragment: "projects" | "invoices" | "orders" | "period" | false;
 };
 /** The orders table's state as its query string — what its sort links carry besides the sort. */
@@ -218,9 +231,11 @@ const appRoutes = (period: PeriodState): DemoRoutes => {
     ordersSort: (key, d, state) => `/components/data?${ordersQuery(state, { key, dir: d })}`,
     orderDetail: (id) => `/fragments/order?id=${encodeURIComponent(id)}`,
     preview: "/fragments/preview",
+    mentions: (editorId) => `/fragments/mentions?editor=${encodeURIComponent(editorId)}`,
     sanitize: "/fragments/sanitize",
     createTag: "/fragments/tags/create",
     upload: "/fragments/upload",
+    autosave: "/fragments/autosave",
     removeUpload: (name) => `/fragments/stored?remove=${encodeURIComponent(name)}`,
     checkHandle: "/fragments/check-handle",
     invite: "/forms/invite",
@@ -231,6 +246,13 @@ const appRoutes = (period: PeriodState): DemoRoutes => {
     more: (list, page) => `/fragments/more?list=${list}&page=${page}`,
     feedItem: "/fragments/feed-item?n={n}",
     slow: "/fragments/slow",
+    cardEdit: (mode) => `/fragments/card/${mode}`,
+    gridCell: (id) => `/fragments/grid-cell?id=${encodeURIComponent(id)}`,
+    gridRow: "/fragments/grid-row?key={key}",
+    // A route that throws on purpose: the request fails with a 500.
+    fail: "/errors/boom",
+    deleteFile: (id) => `/fragments/files/delete?id=${encodeURIComponent(id)}`,
+    dismissNote: (id) => `/fragments/notes/dismiss?id=${encodeURIComponent(id)}`,
   };
 };
 const GroupPage = template<GroupData>((data) => {
@@ -246,6 +268,7 @@ const GroupPage = template<GroupData>((data) => {
     invoiceEdits: data.invoiceEdits,
     period: data.period,
     orders: data.orders,
+    gridNames: data.gridNames,
   })
     .filter((e) => e.group === data.group);
   return html`${PageHeader({ title: group.title, subtitle: group.blurb })}${catalogueHtml(entries)}`;
@@ -690,11 +713,26 @@ function demoSanitise(source: string): string {
 // `raw()` on text this function has just escaped and rebuilt, never on the request's own.
 const SanitizeFragment = template<{ html: string }>((d) => raw(demoSanitise(d.html)), "SanitizeFragment");
 
+/** The last autosaved draft of a field, as text (what the suite checks the save by). */
+const AutosaveDraft = template<{ text: string }>((d) => html`${d.text}`, "AutosaveDraft");
+/** Editor autosave drafts by field name; the demo keeps them in memory. */
+const drafts = new Map<string, string>();
+
 /**
  * The tag picker's create route (`Combobox.createAction`): a new tag comes
  * back as `ComboboxCreated`; a missing or taken name re-renders the fields
  * with the message (§6).
  */
+/* The card that edits in place: the card, its form, or the form again with the name refused. */
+type CardEditData = { mode: "view" | "edit"; name: string; domain: string; error?: string };
+const CardEditFragment = template<CardEditData>((d) => {
+  const routes = appRoutes({});
+  return d.mode === "view"
+    ? acmeCard(routes, d.name, d.domain)
+    : acmeForm(routes, { name: d.name, domain: d.domain }, d.error);
+}, "CardEditFragment");
+const acme = { name: "Acme Inc.", domain: "go.acme.com" };
+
 const TagCreateFragment = template<{ name: string; kind: string; error?: string }>(
   (d) =>
     d.error ? tagCreateFields("cat-cb-create-new", { name: d.name, kind: d.kind, error: d.error }) : ComboboxCreated({
@@ -726,6 +764,12 @@ const ReviewersFragment = template<{ q: string }>(
   "ReviewersFragment",
 );
 
+// Editor.mentionAction: the people whose name or address matches `q`, for the editor named by `editor`.
+const MentionsFragment = template<{ editor: string; q: string }>(
+  (d) => mentionFragment(d.editor, d.q),
+  "MentionsFragment",
+);
+
 const CommandsFragment = template<{ q: string }>(
   (d) => CommandList({ id: "palette", query: d.q, items: commandItems.filter((i) => matches(i.label, d.q)) }),
   "CommandsFragment",
@@ -733,9 +777,6 @@ const CommandsFragment = template<{ q: string }>(
 
 const favicon =
   `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32"><rect width="32" height="32" rx="7" fill="#1c1c1e"/><text x="16" y="22" font-family="system-ui,sans-serif" font-size="17" font-weight="700" fill="#fff" text-anchor="middle">U</text></svg>`;
-
-const uploadedImage =
-  `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 320 180"><rect width="320" height="180" rx="12" fill="#e7e2d8"/><circle cx="96" cy="72" r="22" fill="#b8ae9e"/><path d="M40 150l70-60 50 40 40-30 80 50z" fill="#9d9282"/></svg>`;
 
 const css = `/* Example-app chrome — not part of the library. */
 ${catalogueCss}`;
@@ -768,6 +809,10 @@ export async function createApp(options: AppOptions = {}): Promise<Application> 
         // The catalogue's event buttons (`data-demo-event`) need their harness here too.
         scripts: [APEXCHARTS, "/demo-harness.js"],
         head: html`<link rel="icon" href="/favicon.svg">`,
+        // Per request (#162): the core decides from the page in view; here a
+        // marker on the error pages only, which test-app.ts looks for.
+        bodyEnd: (_data, view) =>
+          view.path.startsWith("/errors") ? html`<template data-core-end="${view.path}"></template>` : undefined,
         // What rAPId's htmlDocument keeps fixed: a viewport that lets a
         // layout read env(safe-area-inset-*), a theme the server already
         // knows on <html> (no light flash before theme-toggle.js runs —
@@ -791,7 +836,7 @@ export async function createApp(options: AppOptions = {}): Promise<Application> 
   // The channels the catalogue's LiveFeed and Presence cases subscribe to. Pushes are
   // one-way: `app.publish(channel, data)` (the suite does exactly that) reaches every
   // page that asked for the channel through `rapid.live.connect`.
-  for (const channel of [...feedChannels, ...presenceChannels]) app.channel(channel);
+  for (const channel of [...feedChannels, ...presenceChannels, ...gridChannels]) app.channel(channel);
 
   app.get("/app.css", () => ({ content: css, headers: { "content-type": "text/css; charset=utf-8" } }));
   app.get("/demo-harness.js", () => ({
@@ -804,7 +849,10 @@ export async function createApp(options: AppOptions = {}): Promise<Application> 
   }));
   app.get("/favicon.svg", () => ({ content: favicon, headers: { "content-type": "image/svg+xml" } }));
   // What the editor's image upload "stores": a placeholder picture (the demo keeps no files).
-  app.get("/uploads/placeholder.svg", () => ({ content: uploadedImage, headers: { "content-type": "image/svg+xml" } }));
+  app.get(
+    "/uploads/placeholder.svg",
+    () => ({ content: uploadedImageSvg, headers: { "content-type": "image/svg+xml" } }),
+  );
 
   app.get(
     "/",
@@ -832,6 +880,8 @@ export async function createApp(options: AppOptions = {}): Promise<Application> 
   );
   // What the invoices bulk form has done: per process, so every boot starts clean.
   const invoiceEdits: Required<InvoiceEdits> = { deleted: [], assigned: [] };
+  // The links grid's saved names (DataTableColumn.edit): per process too.
+  const gridNames: Record<string, string> = {};
   for (const group of catalogueGroups) {
     app.get(`/components/${group.id}`, {
       template: {
@@ -846,7 +896,7 @@ export async function createApp(options: AppOptions = {}): Promise<Application> 
       },
       layout: shell("components"),
     }, (ctx) => ({
-      content: groupData(group.id, ctx.url, ctx.isSwap, invoiceEdits),
+      content: { ...groupData(group.id, ctx.url, ctx.isSwap, invoiceEdits), gridNames },
     }));
   }
   // The invoices bulk form: `op` names the button that submitted, `selected`
@@ -901,7 +951,17 @@ export async function createApp(options: AppOptions = {}): Promise<Application> 
 
   app.get(
     "/errors",
-    { template: { render: ErrorsPage, title: "Error pages" }, layout: shell("errors") },
+    {
+      template: {
+        render: ErrorsPage,
+        title: "Error pages",
+        // A route's own head and bodyEnd (rAPId ≥ 0.20): the core renders
+        // them after its own, on a full page only (never on a swap).
+        head: html`<template data-route-head="errors"></template>`,
+        bodyEnd: (_d: unknown, view: { path: string }) => html`<template data-route-end="${view.path}"></template>`,
+      },
+      layout: shell("errors"),
+    },
     () => ({ content: {} }),
   );
   app.get("/errors/boom", { template: ErrorsPage, layout: shell("errors") }, () => {
@@ -944,6 +1004,16 @@ export async function createApp(options: AppOptions = {}): Promise<Application> 
     await wait(900);
     return { content: {} };
   });
+  // An undoable delete (Toast undoAttrs) and a dismissed row (SwipeRow
+  // action): the swap's reply is nothing, so the row's outer swap removes
+  // it; without the runtime the post comes back to the page.
+  for (const [path, back] of [["/fragments/files/delete", "feedback"], ["/fragments/notes/dismiss", "navigation"]]) {
+    app.post(
+      path,
+      { template: { render: Static("Removed", html``), prefer: "html" as const } },
+      (ctx) => ctx.isSwap ? { content: {} } : { content: {}, redirect: `/components/${back}` },
+    );
+  }
   // The dropzone's upload form: a multipart post the runtime streams over
   // XMLHttpRequest (rapid:progress fills the pending rows); the reply is
   // the re-rendered Dropzone with the server's own rows for what landed.
@@ -994,6 +1064,25 @@ export async function createApp(options: AppOptions = {}): Promise<Application> 
     if (!ctx.isSwap) return { content: result, redirect: "/components/forms" };
     return { content: result };
   });
+  // The card that edits in place (catalogue #cat-card-edit): GET the card or
+  // its form (each outer-swapped over the other), POST a save — the card
+  // with what was saved, or the form again (422) when the name is empty;
+  // without the runtime, a redirect back to the page (PRG).
+  for (const mode of ["view", "edit"] as const) {
+    app.get(`/fragments/card/${mode}`, { template: CardEditFragment }, () => ({ content: { mode, ...acme } }));
+  }
+  app.post("/fragments/card/save", { template: CardEditFragment }, async (ctx) => {
+    const body = ((await ctx.payload) ?? {}) as Record<string, string>;
+    const name = String(body.name ?? "").trim();
+    const domain = String(body.domain ?? "").trim();
+    if (!name) {
+      return { status: 422, content: { mode: "edit" as const, name, domain, error: "Name the organisation." } };
+    }
+    acme.name = name;
+    acme.domain = domain;
+    const content = { mode: "view" as const, ...acme };
+    return ctx.isSwap ? { content } : { content, redirect: "/components/cards#cat-card-edit" };
+  });
   // Combobox.createAction: the create form's fields come in, a ComboboxCreated (or the form again, 422) goes back.
   app.post("/fragments/tags/create", { template: TagCreateFragment }, async (ctx) => {
     const body = ((await ctx.payload) ?? {}) as Record<string, string>;
@@ -1008,6 +1097,16 @@ export async function createApp(options: AppOptions = {}): Promise<Application> 
     const body = ((await ctx.payload) ?? {}) as Record<string, string>;
     return { content: { html: String(body.html ?? "") } };
   });
+  // Editor.autosave: the draft comes in under the editor's field name. The demo
+  // keeps the last one per field for as long as the process runs (test-app.ts reads it).
+  app.post("/fragments/autosave", { template: Static("AutosaveFragment", html``) }, async (ctx) => {
+    const body = ((await ctx.payload) ?? {}) as Record<string, unknown>;
+    for (const [key, value] of Object.entries(body)) if (typeof value === "string") drafts.set(key, value);
+    return { content: {} };
+  });
+  app.get("/fragments/autosave", { template: AutosaveDraft }, (ctx) => ({
+    content: { text: drafts.get(new URL(ctx.url).searchParams.get("field") ?? "") ?? "" },
+  }));
   app.post("/fragments/preview", { template: PreviewFragment }, async (ctx) => {
     const body = ((await ctx.payload) ?? {}) as Record<string, string>;
     return { content: { text: String(body.text ?? "") } };
@@ -1017,11 +1116,39 @@ export async function createApp(options: AppOptions = {}): Promise<Application> 
     { template: ReviewersFragment },
     (ctx) => ({ content: { q: new URL(ctx.url).searchParams.get("q") ?? "" } }),
   );
+  app.get("/fragments/mentions", { template: MentionsFragment }, (ctx) => {
+    const query = new URL(ctx.url).searchParams;
+    return { content: { editor: query.get("editor") ?? "", q: query.get("q") ?? "" } };
+  });
   app.get(
     "/fragments/commands",
     { template: CommandsFragment },
     (ctx) => ({ content: { q: new URL(ctx.url).searchParams.get("q") ?? "" } }),
   );
+
+  // An editable cell of the links grid (DataTableColumn.edit): the InlineEdit
+  // posts `name`; a swap gets the cell's editor back — saved, or open with
+  // the message when the server refuses the value. Without JavaScript the
+  // form posts here as a page: back to the table (PRG).
+  app.post("/fragments/grid-cell", { template: GridCellFragment }, async (ctx) => {
+    const id = new URL(ctx.url).searchParams.get("id") ?? "";
+    if (!gridLinks.some((row) => row.id === id)) throw new Error("No such link.");
+    const body = ((await ctx.payload) ?? {}) as Record<string, string>;
+    const name = String(body.name ?? "").trim().slice(0, 40);
+    if (name) gridNames[id] = name;
+    if (!ctx.isSwap) return { content: { id, names: gridNames }, redirect: "/components/data#cat-grid-edit" };
+    return { content: name ? { id, names: gridNames } : { id, names: gridNames, error: "A link needs a name." } };
+  });
+  // DataTable.live's `action`: the row a push names, rendered by the server.
+  // A known link comes back with more clicks each time it is pushed.
+  const gridBumps = new Map<string, number>();
+  app.get("/fragments/grid-row", { template: GridRowFragment }, (ctx) => {
+    const q = new URL(ctx.url).searchParams;
+    const key = (q.get("key") ?? "").slice(0, 16);
+    const bump = (gridBumps.get(key) ?? 0) + 1;
+    gridBumps.set(key, bump);
+    return { content: { key, bump, log: q.has("log") } };
+  });
 
   // A composed page (rAPId compose): its parts are routes of a mounted module.
   await app.modules({ modules: [{ Parts }] });
@@ -1045,6 +1172,16 @@ const MoreFragment = template<{ list: string; page: number; swap: boolean }>((d)
   return d.swap ? morePage(routes, d.list, d.page) : moreList(routes, d.list, d.page);
 }, "MoreFragment");
 const FeedItemFragment = template<{ n: string }>((d) => feedItemFragment(d.n), "FeedItemFragment");
+const gridRoutes = appRoutes({ start: "2026-09-14", end: "2026-09-22" });
+const GridCellFragment = template<{ id: string; names: Record<string, string>; error?: string }>((d) => {
+  const props = gridEditProps(gridRoutes, d.names);
+  const row = props.rows.find((r) => r.id === d.id) ?? gridLinks.find((r) => r.id === d.id)!;
+  return DataTableCellEditor(props, "name", row, d.error ? { error: d.error, value: "" } : {});
+}, "GridCellFragment");
+const GridRowFragment = template<{ key: string; bump: number; log: boolean }>(
+  (d) => (d.log ? gridLogFragment(gridRoutes, d.key) : gridRowFragment(gridRoutes, d.key, d.bump)),
+  "GridRowFragment",
+);
 
 const CheckHandleFragment = template<{ message: string }>((d) => html`${d.message}`, "CheckHandleFragment");
 const InviteFragment = template<{ email: string; phone: string; website: string }>(

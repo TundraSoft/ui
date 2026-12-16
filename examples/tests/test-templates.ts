@@ -11,7 +11,7 @@ import { pathExists, readTextFile } from "@tundralibs/compat/file";
 import { exit } from "@tundralibs/compat/runtime";
 import { Button } from "../../components/button/button.ts";
 import { Combobox, ComboboxList, TagInput } from "../../components/combobox/combobox.ts";
-import { DataTable, RowActions } from "../../components/data-table/data-table.ts";
+import { DataTable, DataTableCellEditor, DataTableRows, RowActions } from "../../components/data-table/data-table.ts";
 import { DatePicker, formatWeek, isoWeek, weekDates } from "../../components/datepicker/datepicker.ts";
 import { formatMonth, MonthPicker, YearPicker } from "../../components/monthpicker/monthpicker.ts";
 import { Dropzone } from "../../components/dropzone/dropzone.ts";
@@ -843,6 +843,120 @@ function doubledAttributes(markup: string, name: string): string[] {
   same(picksFrom({}, "city"), { picked: [], created: [] }, "picksFrom, nothing posted");
 }
 
+/* ------------------------- Card: menu, select, status, edit; CardGrid */
+{
+  const { Card, CardEdit, CardHeader } = await import("../../components/card/card.ts");
+  const { CardGrid } = await import("../../components/card-grid/card-grid.ts");
+  const fnv = (text: string) => {
+    let h = 0x811c9dc5;
+    for (let i = 0; i < text.length; i++) h = Math.imul(h ^ text.charCodeAt(i), 0x01000193) >>> 0;
+    return h.toString(16);
+  };
+  // Cards that use none of the new props render what they always did, to
+  // the byte (downstream apps style and read this markup). FNV-1a of the
+  // render; change the constant only with a deliberate change to it.
+  const legacy = out(html`${[
+    Card({ title: "T", subtitle: "S", body: "B", footer: "F", footerSplit: true, avatar: "A", actions: "X" }),
+    Card({ href: "/x", body: "B", variant: "elevated", interactive: true, selected: true }),
+    Card({ href: "/x", title: "T", media: { src: "/i.png", alt: "", ratio: "square", overlay: "O" } }),
+    Card({ as: "a", href: "/x", title: "T", orientation: "horizontal", attrs: { class: "mine", "data-x": "1" } }),
+    Card({ as: "button", interactive: true, body: "B", id: "c1", flush: true }),
+    Card({ interactive: true, body: "B", variant: "danger", labels: { view: "Voir" } }),
+    CardHeader({ title: "Only" }),
+  ]}`);
+  check(fnv(legacy) === "99afcfbb", `Card: the markup of a card without the new props changed (hash ${fnv(legacy)})`);
+  for (const added of ["data-card-", "card--status", "card__select", "data-morph", "card__edit"]) {
+    check(!legacy.includes(added), `Card: "${added}" appears in a card that asked for none of it`);
+  }
+
+  // The new props: the menu is RowActions in the header's end slot, the card says it opens on a right-click.
+  const full = out(Card({
+    id: "c",
+    title: "Spring & co",
+    menu: { items: [{ label: "Open", href: "#" }, { label: "Delete", post: "/d", danger: true, confirm: "Sure?" }] },
+    select: { value: "c", form: "g-bulk", checked: true },
+    status: { tone: "danger", label: "Failing" },
+    edit: { href: "/c/edit" },
+  }));
+  check(
+    full.includes('data-card-menu=""') && full.includes('id="c-menu"') &&
+      full.includes('aria-label="Actions for Spring &amp; co"') &&
+      /<form[^>]*method="post"[^>]*action="\/d"/.test(full),
+    "Card menu: the RowActions Dropdown with the card's name, its destructive item a POST form",
+  );
+  check(
+    /<input type="checkbox"[^>]*form="g-bulk"[^>]*checked[^>]*aria-label="Select Spring &amp; co"/.test(full) &&
+      full.includes("card--selected") && full.includes("card--select-whole"),
+    "Card select: a named checkbox joining the given form; the card ticked and its own label",
+  );
+  check(
+    full.includes("card--status-danger") && />Failing<\/span>/.test(full) &&
+      out(Card({ title: "T", status: { tone: "neutral", label: "Paused", badge: false } })).includes(
+        '<span class="sr-only card__status-text">Paused</span>',
+      ),
+    "Card status: the tone class and the state in words (a badge, or screen-reader text)",
+  );
+  check(
+    full.includes('data-morph="c"') &&
+      /href="\/c\/edit" data-action="\/c\/edit" data-target="#c" data-swap="outer"/.test(full),
+    "Card edit: the Edit link swaps the card (outer) and the card is named for the morph",
+  );
+  let threw = false;
+  try {
+    Card({ title: "T", menu: { items: [] } });
+  } catch {
+    threw = true;
+  }
+  check(threw, "Card menu: a card without an id (or menu.id) is refused — the menu's ids derive from it");
+
+  const form = out(CardEdit({
+    id: "c",
+    action: "/c",
+    cancelHref: "/c/card",
+    fields: html`<input name="name">`,
+    csrfToken: "tok",
+  }));
+  check(
+    /^<form class="card card--editing"\s+method="post" action="\/c" data-action="\/c" data-target="#c" data-swap="outer" data-morph="c" data-card-editing="" id="c">/
+      .test(form.trim()) &&
+      form.includes('name="_csrf" value="tok"') && count(form, "<form") === 1 &&
+      form.includes("data-card-edit-cancel>Cancel</a>"),
+    `CardEdit: one form, the card's id, posting and swapping into it, with the CSRF field and Cancel (${
+      form.trim().slice(0, 200)
+    })`,
+  );
+
+  const grid = out(CardGrid({
+    id: "g",
+    selectable: true,
+    selected: ["b"],
+    bulkAction: "/bulk",
+    bulkActions: html`<button type="submit" name="op" value="x">X</button>`,
+    sortable: true,
+    items: [
+      { key: "a", label: "A", title: "A", menu: { items: [{ label: "Del", post: "/d" }] } },
+      { key: "b", label: "B", title: "B" },
+      { key: "c", label: "C", title: "C", selectable: false },
+    ],
+  }));
+  // The bulk form holds the bar only: a card's own posting menu item keeps a form of its own.
+  const bulkForm = grid.match(/<form class="card-grid__form"[\s\S]*?<\/form>/)?.[0] ?? "";
+  check(
+    bulkForm.includes('id="g-bulk"') && !bulkForm.includes("card__") && count(grid, 'form="g-bulk"') === 2 &&
+      !grid.includes('value="c" form="g-bulk"'),
+    "CardGrid: the bulk form holds the bar; the selectable cards' boxes join it by `form`",
+  );
+  check(
+    grid.includes("card-grid__bar is-active") && grid.includes(">1 selected<") && grid.includes(">Select all 2<") &&
+      count(grid, "data-sortable-item=") === 3 && grid.includes('id="g-handle-a"') && grid.includes('id="g-a"'),
+    "CardGrid: a rendered selection shows the bar active with its count; every card is a sortable item with a handle",
+  );
+  check(
+    !out(CardGrid({ id: "h", items: [{ key: "a", label: "A", title: "A" }] })).includes("card-grid__bar"),
+    "CardGrid: no bar and no form without selection",
+  );
+}
+
 /* --------------- DataTable: detail rows, the Columns menu, column filters */
 {
   type Row = { id: string; name: string; status: string; total: string };
@@ -1065,6 +1179,168 @@ function doubledAttributes(markup: string, name: string): string[] {
   check(
     !none.includes("data-table__expand") && !none.includes("data-table--expandable"),
     "DataTable: a toggle column with no detail to open",
+  );
+}
+
+/* ---------------------- Editor suggestions and DiffView word marks (2026-12-17) */
+{
+  const { Editor } = await import("../../components/editor/editor.ts");
+  const { diffLines, DiffView, diffWords } = await import("../../components/diff/diff.ts");
+  const fnv = (text: string) => {
+    let h = 0x811c9dc5;
+    for (let i = 0; i < text.length; i++) h = Math.imul(h ^ text.charCodeAt(i), 0x01000193) >>> 0;
+    return h.toString(16);
+  };
+  // An Editor or a DiffView that asks for none of the new props renders
+  // what it always did, to the byte (FNV-1a of the render; change the
+  // constants only with a deliberate change to that markup).
+  const editors = out(
+    html`${Editor({ id: "a", name: "a", previewAction: "/p", maxLength: 9 })}${
+      Editor({ id: "b", name: "b", mode: "html", sourceView: true, ariaLabel: "X", value: "<p>x</p>" })
+    }`,
+  );
+  const lines = diffLines("a\nb\nc d", "a\nB\nc e\nf");
+  const diffs = out(html`${DiffView({ lines, title: "t" })}${DiffView({ lines, view: "split", maxHeight: "sm" })}`);
+  const fresh = { editors: fnv(editors), diffs: fnv(diffs) };
+  check(
+    fresh.editors === "70e70ad9" && fresh.diffs === "2d7010e7",
+    `Editor / DiffView without the new props no longer render their original markup (${JSON.stringify(fresh)})`,
+  );
+  for (const added of ["data-suggest", "editor__suggest", "mention"]) {
+    check(!editors.includes(added), `Editor: "${added}" appears in an editor that asked for none of it`);
+  }
+  check(!diffs.includes("diff__word"), "DiffView: word marks in a line diff");
+
+  // The suggestion lists render only what was asked, with stable ids.
+  const md = out(Editor({ id: "s", name: "s", slash: ["h2", "hr"], emoji: [{ name: "ok", char: "+" }] }));
+  check(
+    md.includes('data-suggest-list="/"') && md.includes('data-suggest-list=":"') &&
+      !md.includes('data-suggest-list="@"') && md.includes('id="s-slash-list"') &&
+      md.includes('id="s-slash-opt-1"') && !md.includes('id="s-slash-opt-2"') && md.includes('data-suggest-min="2"') &&
+      /<textarea[^>]*data-suggest-field/.test(md) && md.includes(`data-suggest=""`),
+    "Editor: slash / emoji lists are not rendered as asked",
+  );
+  const rich = out(Editor({ id: "r", name: "r", mode: "html", mentions: [], mentionAction: "/m" }));
+  check(
+    rich.includes('data-suggest-list="@"') && rich.includes('data-suggest-action="/m"') &&
+      rich.includes("data-suggest-spaces") && /data-editor-surface[^>]*data-suggest-field/.test(rich) &&
+      !/<textarea[^>]*data-suggest-field/.test(rich),
+    "Editor: an html editor's @ list (the surface types, the textarea in the HTML view does not)",
+  );
+
+  // diffWords: joins back to both texts, one removal and one addition per stretch.
+  const runs = diffWords("a link and a QR code for the poster.", "a tracked link, a QR code and a short guide.");
+  const join = (keep: string) => runs.filter((r) => r.type !== keep).map((r) => r.text).join("");
+  check(
+    join("add") === "a link and a QR code for the poster." &&
+      join("remove") === "a tracked link, a QR code and a short guide." &&
+      JSON.stringify(runs) === JSON.stringify([
+          { type: "same", text: "a " },
+          { type: "remove", text: "link and" },
+          { type: "add", text: "tracked link," },
+          { type: "same", text: " a QR code " },
+          { type: "remove", text: "for the poster." },
+          { type: "add", text: "and a short guide." },
+        ]),
+    `diffWords: ${JSON.stringify(runs)}`,
+  );
+  const worded = diffLines("one two\nsame", "one three\nsame\nnew", { granularity: "word" });
+  check(
+    worded.filter((l) => l.words).length === 2 && !worded.find((l) => l.text === "new")?.words &&
+      out(DiffView({ lines: worded, view: "inline" })).includes(
+        '<del class="diff__word diff__word--remove">two</del><ins class="diff__word diff__word--add">three</ins>',
+      ),
+    `diffLines granularity word / DiffView inline: ${JSON.stringify(worded)}`,
+  );
+}
+
+/* ------------- DataTable: sections, tiny charts, editable cells, pushes */
+{
+  type Row = { id: string; name: string; team: string; clicks: number; week: number[] };
+  const rows: Row[] = [
+    { id: "a", name: "Alpha", team: "One", clicks: 50, week: [1, 2, 4] },
+    { id: "b", name: "Beta", team: "One", clicks: 100, week: [4, 2, 0] },
+    { id: "c", name: "Gamma", team: "Two & co", clicks: 25, week: [2, 2, 2] },
+  ];
+  const props = {
+    id: "g",
+    selectable: true,
+    bulkAction: "/bulk",
+    bulkActions: html`<button type="submit">X</button>`,
+    csrfToken: "tok",
+    columns: [
+      { key: "name", label: "Name", edit: { action: (r: Row) => `/cell?id=${r.id}`, required: true } },
+      { key: "week", label: "Week", chart: { type: "bars" as const } },
+      { key: "clicks", label: "Clicks", numeric: true, chart: { type: "bar" as const } },
+    ],
+    rows,
+    rowKey: (r: Row) => r.id,
+    rowGroup: (r: Row) => r.team,
+    rowActions: () => html`<a href="/x">Open</a>`,
+    groups: {
+      collapsible: true,
+      collapsed: (group: string) => group === "Two & co",
+      sticky: true,
+      count: true,
+      subtotal: (list: readonly Row[]) => ({ clicks: list.reduce((n, r) => n + r.clicks, 0) }),
+    },
+    live: { channel: "links", action: "/row?key={key}", insert: "append" as const, max: 20 },
+  };
+  const grid = out(DataTable<Row>(props)).replace(/\s+/g, " ");
+  check(nestedForms(grid) === 0, `DataTable with sections and editable cells nests ${nestedForms(grid)} form(s)`);
+  check(!/ style="/.test(grid), "DataTable with charts writes an inline style");
+  check(doubledAttributes(grid, "class").length === 0, "DataTable with sections doubles a class attribute");
+  check(count(grid, '<tbody class="data-table__section"') === 2, "DataTable: one <tbody> per group");
+  check(
+    /<tbody class="data-table__section" id="g-group-1" data-group="Two &amp; co" data-collapsed="">/.test(grid) &&
+      /aria-expanded="false" aria-controls="g-group-1" data-group-toggle/.test(grid) &&
+      /aria-expanded="true" aria-controls="g-group-0" data-group-toggle/.test(grid),
+    "DataTable: a folded group's section and its toggle do not agree",
+  );
+  check(
+    grid.includes("2 rows") && grid.includes("1 row<"),
+    "DataTable: groups.count does not word one row and many",
+  );
+  check(
+    count(grid, 'class="data-table__subtotal" data-filter-skip') === 2 && grid.includes(">150<") &&
+      grid.includes(">25<") && count(grid, 'class="data-table__group" data-filter-skip') === 2,
+    "DataTable: a subtotal per group, both rows skipped by the filter",
+  );
+  // The bar's length is the value over the column's largest; the series is
+  // spoken as text, the picture is hidden.
+  check(
+    /<rect class="data-table__chart-fill" width="50" height="10">/.test(grid) &&
+      /<rect class="data-table__chart-fill" width="100" height="10">/.test(grid) &&
+      /<rect class="data-table__chart-fill" width="25" height="10">/.test(grid),
+    "DataTable: chart bar widths are not the value over the column's largest",
+  );
+  check(
+    count(grid, 'aria-hidden="true" focusable="false"') >= 6 && grid.includes("Week: 1, 2, 4"),
+    "DataTable: a chart's picture is not hidden, or its series not written out",
+  );
+  // An editable cell is its own form, in no other: the row's checkbox joins
+  // the bulk form by `form=`.
+  check(
+    count(grid, "data-inline-edit") >= 3 && /form="g-bulk"/.test(grid) &&
+      /data-action="\/cell\?id=a" data-target="#g-edit-name-a" data-swap="outer"/.test(grid),
+    "DataTable: an editable cell is not an InlineEdit swapping itself",
+  );
+  check(
+    /data-live-channel="links" data-live-action="\/row\?key=\{key\}" data-live-key="key" data-live-insert="append" data-live-max="20"/
+      .test(grid),
+    "DataTable: live options are not on the root",
+  );
+  // What the routes answer with: rows alone (no section, no heading), and a cell.
+  const only = out(DataTableRows<Row>(props, [rows[2]]));
+  check(
+    only.trim().startsWith("<tr") && count(only, "data-row-key=") === 1 && !only.includes("data-table__group") &&
+      !only.includes("<tbody"),
+    "DataTableRows: not the rows alone",
+  );
+  const cell = out(DataTableCellEditor<Row>(props, "name", rows[0], { error: "Needed", value: "" }));
+  check(
+    cell.includes('id="g-edit-name-a"') && cell.includes("data-editing") && cell.includes("Needed"),
+    "DataTableCellEditor: not the cell's editor with the error",
   );
 }
 
@@ -1335,7 +1611,7 @@ if (await pathExists("dist/ui.js") && await pathExists("dist/ui.css")) {
   const kept = [...(reset.match(/:is\(\s*\.back-to-top[\s\S]*?\)\s*,/)?.[0] ?? "").matchAll(/\.[a-z][\w-]*/g)]
     .map((m) => m[0]);
   check(kept.length > 20, "styles/reset.css: the reduced-motion fade list was not found");
-  const shared = /animation(?:-name)?:\s*ui-(?:fade|float|drop|scale|rise|sink|slide|arrive)-?[a-z-]*/;
+  const shared = /animation(?:-name)?:\s*ui-(?:fade|float|drop|scale|rise|sink|slide|arrive|fold)-?[a-z-]*/;
   const missing = new Set<string>();
   for (const rule of css.matchAll(/([^{}]+)\{([^{}]*)\}/g)) {
     if (!shared.test(rule[2])) continue;
@@ -1383,7 +1659,8 @@ if (await pathExists("dist/ui.js") && await pathExists("dist/ui.css")) {
   );
   const { INFO_TIP_LABELS, InfoTip } = await import("../../components/tooltip/tooltip.ts");
   const { CALENDAR_LABELS, Calendar } = await import("../../components/calendar/calendar.ts");
-  const { CARD_LABELS, Card } = await import("../../components/card/card.ts");
+  const { CARD_EDIT_LABELS, CARD_LABELS, Card, CardEdit } = await import("../../components/card/card.ts");
+  const { CARD_GRID_LABELS, CardGrid } = await import("../../components/card-grid/card-grid.ts");
   const { CARD_FIELDS_LABELS, CardFields } = await import("../../components/card-fields/card-fields.ts");
   const { CAROUSEL_LABELS, Carousel } = await import("../../components/carousel/carousel.ts");
   const { CHART_TEXT, Chart } = await import("../../components/chart/chart.ts");
@@ -1509,8 +1786,12 @@ if (await pathExists("dist/ui.js") && await pathExists("dist/ui.css")) {
   await translated(
     "Button",
     BUTTON_LABELS,
-    out(HoldButton({ label: "1", hold: true, labels: marked(BUTTON_LABELS) })),
-    { own: false },
+    out(
+      html`${HoldButton({ label: "1", hold: true, labels: marked(BUTTON_LABELS) })}${
+        HoldButton({ label: "2", progress: true, labels: marked(BUTTON_LABELS) })
+      }`,
+    ),
+    { own: false, script: "components/button/button.js" },
   );
   await translated(
     "LikeButton",
@@ -1554,7 +1835,49 @@ if (await pathExists("dist/ui.js") && await pathExists("dist/ui.css")) {
       }));
     await translated("Calendar", CALENDAR_LABELS, out(html`${year}`));
   }
-  await translated("Card", CARD_LABELS, out(Card({ href: "#", body: "1", labels: marked(CARD_LABELS) })));
+  {
+    const l = marked(CARD_LABELS);
+    const all = html`${Card({ href: "#", body: "1", labels: l })}${
+      Card({
+        id: "c",
+        title: "1",
+        body: "1",
+        labels: l,
+        menu: { items: [{ label: "1", href: "#" }] },
+        select: { value: "1" },
+        edit: { href: "#" },
+        status: { tone: "success", label: "1" },
+      })
+    }`;
+    await translated("Card", CARD_LABELS, out(all));
+    await translated(
+      "CardEdit",
+      CARD_EDIT_LABELS,
+      out(
+        CardEdit({
+          id: "e",
+          title: "1",
+          action: "#",
+          cancelHref: "#",
+          fields: html``,
+          labels: marked(CARD_EDIT_LABELS),
+        }),
+      ),
+    );
+    await translated(
+      "CardGrid",
+      CARD_GRID_LABELS,
+      out(CardGrid({
+        id: "g",
+        selectable: true,
+        bulkAction: "#",
+        bulkActions: html``,
+        items: [{ key: "1", label: "1", title: "1", labels: { select: "«#9.9»{title}" } }],
+        labels: marked(CARD_GRID_LABELS),
+      })),
+      { script: "components/card-grid/card-grid.js" },
+    );
+  }
   await translated(
     "CardFields",
     CARD_FIELDS_LABELS,
@@ -1658,11 +1981,35 @@ if (await pathExists("dist/ui.js") && await pathExists("dist/ui.css")) {
       out(
         html`${Editor({ id: "m", name: "m", labels: l, selectLabels: sl })}${
           Editor({ id: "h", name: "h", mode: "html", sourceView: true, labels: l, selectLabels: sl })
+        }${
+          // The suggestion lists: the slash commands' names are the toolbar's
+          // labels; a person's name and an emoji's are the caller's data.
+          Editor({
+            id: "s",
+            name: "s",
+            labels: l,
+            selectLabels: sl,
+            slash: true,
+            mentions: [{ id: "1", name: "7" }],
+            emoji: [{ name: "8", char: "+" }],
+          })}${
+          Editor({
+            id: "x",
+            name: "x",
+            preview: "split",
+            previewAction: "/p",
+            bubble: true,
+            uploadAction: "/u",
+            autosave: { action: "/a" },
+            cursors: "c",
+            labels: l,
+            selectLabels: sl,
+          })
         }`,
       ),
       // The code-block form's language options are identifiers, not words.
       {
-        script: ["components/editor/editor.js", "components/combobox/combobox.js"],
+        script: ["components/editor/editor.js", "components/combobox/combobox.js", "shared/js/suggest.js"],
         allow: ["js", "ts", "html", "css", "json", "bash", "sql", "python"],
       },
     );
@@ -2124,6 +2471,7 @@ if (await pathExists("dist/ui.js") && await pathExists("dist/ui.css")) {
     );
     const { CORE_LABELS, createCoreTemplate } = await import("../../templates/core.ts");
     const { CONFIRM_MODAL_LABELS: ASK_LABELS } = await import("../../components/modal/modal.ts");
+    const { INLINE_EDIT_LABELS } = await import("../../components/inline-edit/inline-edit.ts");
 
     type Row = { id: string; a: string };
     const rows: Row[] = [{ id: "1", a: "2" }, { id: "3", a: "4" }];
@@ -2175,10 +2523,33 @@ if (await pathExists("dist/ui.js") && await pathExists("dist/ui.css")) {
         inputLabels: { clear: "«c»" },
       });
       const none = table.DataTable<Row>({ id: "e", columns: [column], rows: [], rowKey, labels: l });
-      await translated("DataTable", DATA_TABLE_LABELS, out(html`${full}${client}${none}`), {
+      // The data-grid opt-ins: a one-row and a two-row section (both counts)
+      // with a subtotal, a column of tiny bars, an editable column, pushes.
+      type GridRow = Row & { g: string; n: number[] };
+      const grid = table.DataTable<GridRow>({
+        id: "g",
+        columns: [
+          { key: "a", label: "5", edit: { action: (row) => `/cell?id=${row.id}` } },
+          { key: "n", label: "7", chart: { type: "bars" } },
+        ],
+        rows: [{ id: "1", a: "2", g: "x", n: [1, 2] }, { id: "3", a: "4", g: "y", n: [3, 4] }, {
+          id: "5",
+          a: "6",
+          g: "y",
+          n: [5, 6],
+        }],
+        rowKey,
+        rowGroup: (row) => row.g,
+        groups: { collapsible: true, count: true, subtotal: () => ({}) },
+        live: { channel: "c", action: "/row?key={key}" },
+        labels: l,
+        editLabels: marked(INLINE_EDIT_LABELS),
+      });
+      await translated("DataTable", DATA_TABLE_LABELS, out(html`${full}${client}${none}${grid}`), {
         // Whatever `data-label-*` its filter controls and menu carry is read by their own scripts.
         script: [
           "components/data-table/data-table.js",
+          "components/inline-edit/inline-edit.js",
           "components/combobox/combobox.js",
           "components/select/select.js",
           "components/dropdown/dropdown.js",
@@ -2246,6 +2617,34 @@ if (await pathExists("dist/ui.js") && await pathExists("dist/ui.css")) {
       check(
         asked.includes('aria-label="«bar»"') && asked.includes("data-loading-bar"),
         "createCoreTemplate({ loadingBar: { ariaLabel } }) does not reach the LoadingBar",
+      );
+      // #162: head and bodyEnd, fixed or per request, then the route's own.
+      const slots = out(
+        createCoreTemplate({
+          head: (_d, v) => html`<meta name="core-head" content="${v.path}">`,
+          bodyEnd: html`<template data-core-end></template>`,
+          toastRegion: false,
+          confirmDialog: false,
+        }).render(
+          {
+            body: html`<main>1</main>`,
+            head: html`<link rel="preload" href="/r.png" as="image">`,
+            bodyEnd: html`<template data-route-end></template>`,
+          },
+          view,
+        ) as Html,
+      );
+      const at = (needle: string) => slots.indexOf(needle);
+      check(
+        at('<meta name="core-head" content="/">') > 0 && at('<link rel="preload"') > at('name="core-head"') &&
+          at('<link rel="preload"') < at("</head>") && at("data-core-end") > at("ui.js") &&
+          at("data-route-end") > at("data-core-end") && at("data-route-end") < at("</body>"),
+        `createCoreTemplate: head/bodyEnd slots and the route's own are missing or out of order (${slots})`,
+      );
+      const none = out(createCoreTemplate({ bodyEnd: () => undefined }).render({ body: html`1` }, view) as Html);
+      check(
+        none === out(createCoreTemplate({}).render({ body: html`1` }, view) as Html),
+        "createCoreTemplate: a slot function returning undefined changed the document",
       );
       const plain = page({ confirmDialog: true, loadingBar: true });
       check(
@@ -2886,7 +3285,8 @@ if (await pathExists("dist/ui.js") && await pathExists("dist/ui.css")) {
     "../../components/testimonial/testimonial.ts"
   );
   const time = await import("../../components/timepicker/timepicker.ts");
-  const { Toast, TOAST_LABELS } = await import("../../components/toast/toast.ts");
+  const { Toast, TOAST_LABELS, UNDO_TOAST_LABELS, UndoToast } = await import("../../components/toast/toast.ts");
+  const { SWIPE_LABELS, SwipeRow } = await import("../../components/effects/effects.ts");
   const { NOTIFICATION_BELL_LABELS, NotificationBell } = await import(
     "../../components/notification-bell/notification-bell.ts"
   );
@@ -2963,8 +3363,18 @@ if (await pathExists("dist/ui.js") && await pathExists("dist/ui.css")) {
   );
   labelled("PricingTable", PRICING_LABELS, (labels) =>
     PricingTable({
-      toggle: { monthly: "1", yearly: "2" },
-      plans: [{ name: "1", price: "2", priceYearly: "3", features: [], action: html`<a href="#">4</a>` }],
+      toggle: { monthly: "1", yearly: "2", save: true },
+      plans: [
+        { name: "1", price: "2", priceYearly: "3", features: [], action: html`<a href="#">4</a>` },
+        {
+          name: "5",
+          amount: 6,
+          amountYearly: 5,
+          seats: { id: "s", max: 9 },
+          features: [],
+          action: html`<a href="#">7</a>`,
+        },
+      ],
       labels,
     }), { readers: ["components/pricing/pricing.css"] });
   labelled(
@@ -3026,6 +3436,13 @@ if (await pathExists("dist/ui.js") && await pathExists("dist/ui.css")) {
     { readers: ["components/timepicker/timepicker.js"] },
   );
   labelled("Toast", TOAST_LABELS, (labels) => Toast({ body: "1", labels }));
+  labelled("UndoToast", UNDO_TOAST_LABELS, (labels) => UndoToast({ id: "u", labels }));
+  labelled(
+    "SwipeRow",
+    SWIPE_LABELS,
+    (labels) => html`${SwipeRow({ content: one, item: "2", labels })}${SwipeRow({ content: one, labels })}`,
+    { readers: ["shared/js/swipe.js"] },
+  );
   labelled(
     "NotificationBell",
     NOTIFICATION_BELL_LABELS,
@@ -3424,6 +3841,70 @@ if (await pathExists("dist/ui.js") && await pathExists("dist/ui.css")) {
     ),
     "Editor: an empty sanitizeAction is still rendered as a route",
   );
+
+  // The editor ideas (split preview, bubble, uploads in place, autosave, cursors) are opt-in: an editor
+  // without them renders what it always did, to the byte (FNV-1a of the render; change the constants
+  // only with a deliberate change to that markup).
+  {
+    const fnv1a = (text: string) => {
+      let h = 0x811c9dc5;
+      for (let i = 0; i < text.length; i++) h = Math.imul(h ^ text.charCodeAt(i), 0x01000193) >>> 0;
+      return h.toString(16);
+    };
+    const md = render(Editor({
+      id: "m",
+      name: "m",
+      value: "# Hi\n\ntext",
+      previewAction: "/p",
+      maxLength: 200,
+      placeholder: "Write",
+    }));
+    const rich = render(Editor({
+      id: "h",
+      name: "h",
+      mode: "html",
+      value: "<p>x</p>",
+      sourceView: true,
+      sanitizeAction: "/s",
+      toolbar: "basic",
+      statusBar: false,
+    }));
+    check(
+      fnv1a(md) === "aeba40d5" && fnv1a(rich) === "4c0710cc",
+      `Editor: the markup of an editor without the new props changed (hashes ${fnv1a(md)} ${fnv1a(rich)})`,
+    );
+    const split = out(Editor({ id: "s", name: "s", preview: "split", previewAction: "/p" }));
+    check(
+      count(split, /data-editor-view="(write|split|preview)"/g) === 3 && split.includes("data-editor-split") &&
+        split.indexOf('data-editor-view="split"') < split.indexOf('data-editor-view="preview"'),
+      'Editor preview: "split" renders no Write / Split / Preview switch or no split box',
+    );
+    check(
+      !out(Editor({ id: "n", name: "n", preview: false })).includes("data-editor-view"),
+      "Editor preview: false still renders the Write / Preview switch",
+    );
+    check(
+      count(out(Editor({ id: "n", name: "n", mode: "html", preview: "split" })), /data-editor-view=/g) === 0,
+      "Editor html mode renders a Markdown preview switch",
+    );
+    const saving = out(Editor({
+      id: "a",
+      name: "a",
+      statusBar: false,
+      autosave: { action: "/save", delay: 900 },
+      cursors: "doc-1",
+    }));
+    check(
+      saving.includes('data-editor-autosave="/save"') && saving.includes('data-editor-autosave-delay="900"') &&
+        saving.includes('data-editor-cursors="doc-1"') && saving.includes("editor__status--save") &&
+        saving.includes('role="status"') && saving.includes("data-editor-cursor-template"),
+      "Editor autosave / cursors: the route, the delay, the channel or the save state are missing",
+    );
+    check(
+      !out(Editor({ id: "a", name: "a", autosave: { action: "" } })).includes("data-editor-save"),
+      "Editor: an empty autosave action still renders a save state",
+    );
+  }
 
   // #121 — the style hashes are in source-list form (the browser suite checks them against what the engine injects).
   check(
