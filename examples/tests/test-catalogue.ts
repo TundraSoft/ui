@@ -14578,6 +14578,238 @@ async function brevilyAsks(group: string): Promise<void> {
   }
 }
 
+/* ------------------------------------------------ the pricing box mocks
+ * PricingTable's numeric amounts roll between the periods (RollingNumber),
+ * the saving badge pops in on yearly and leaves through uiMotion.exit, a
+ * plan's seat field multiplies out to a rolling total and posts as a real
+ * named field; at 375, under reduced motion, without the script and in
+ * right-to-left. */
+async function pricingMocks(group: string): Promise<void> {
+  if (group !== "marketing") return;
+  const open = async (width = 1280, options: { js?: boolean; reduced?: boolean } = {}) => {
+    const p = await browser.newPage();
+    await p.emulateMediaFeatures([
+      { name: "prefers-color-scheme", value: "light" },
+      { name: "prefers-reduced-motion", value: options.reduced ? "reduce" : "no-preference" },
+    ]);
+    if (options.js === false) await p.setJavaScriptEnabled(false);
+    await p.setViewport({ width, height: 900 });
+    p.on("pageerror", (e) => fail(`${fileOf("pricing")} (pricing mocks): pageerror: ${e}`));
+    await p.goto(`file://${root}/${fileOf("pricing")}`, { waitUntil: "networkidle0", timeout: 30000 });
+    return p;
+  };
+
+  // Monthly / yearly: the prices roll, the saving pops in and out.
+  const p = await open();
+  const roll = await p.evaluate(async () => {
+    const sleep = (ms: number) => new Promise((done) => setTimeout(done, ms));
+    const root = document.querySelector<HTMLElement>("#cat-pricing-roll")!;
+    root.scrollIntoView({ block: "center", behavior: "instant" });
+    const prices = () =>
+      [...root.querySelectorAll(".pricing__price--live .rolling-number__text")].map((el) => el.textContent);
+    const shown = () =>
+      [...root.querySelectorAll<HTMLElement>(".pricing__price")].filter((el) => getComputedStyle(el).display !== "none")
+        .map((el) => (el.querySelector(".rolling-number__text") ?? el).textContent!.replace(/\s+/g, ""));
+    const save = root.querySelector<HTMLElement>("[data-pricing-save]")!;
+    const strip = () =>
+      root.querySelectorAll<HTMLElement>(".pricing__plan")[1].querySelector(".rolling-number__strip")!;
+    const before = { prices: prices(), shown: shown(), save: getComputedStyle(save).display };
+    root.querySelector<HTMLElement>('input[value="yearly"]')!.click();
+    await sleep(40);
+    const during = {
+      rolling: strip().getAnimations().some((a) => (a as CSSTransition).transitionProperty === "translate"),
+      saveShown: getComputedStyle(save).display !== "none",
+      pop: save.getAnimations({ subtree: true }).map((a) => (a as CSSAnimation).animationName).sort().join(","),
+    };
+    await sleep(900);
+    const strips = [
+      ...root.querySelectorAll<HTMLElement>(".pricing__plan")[1].querySelectorAll(".rolling-number__strip"),
+    ]
+      .map((s) =>
+        Math.round(
+          new DOMMatrix(getComputedStyle(s).transform).f ||
+            parseFloat(getComputedStyle(s).translate.split(" ")[1] ?? "0"),
+        )
+      );
+    const yearly = { prices: prices(), billing: root.dataset.billing, save: save.textContent!.trim(), strips };
+    root.querySelector<HTMLElement>('input[value="monthly"]')!.click();
+    await sleep(30);
+    const closing = save.classList.contains("is-closing") && !save.hidden;
+    await sleep(600);
+    return { before, during, yearly, closing, after: { prices: prices(), hidden: save.hidden } };
+  });
+  check(
+    JSON.stringify(roll.before.prices) === '["$0","$24","$59"]' &&
+      JSON.stringify(roll.before.shown) === '["$0","$24","$59"]' && roll.before.save === "none",
+    `marketing: numeric plans open on the monthly amounts, one price each, the saving hidden (${
+      JSON.stringify(roll.before)
+    })`,
+  );
+  check(
+    roll.during.rolling && roll.during.saveShown && roll.during.pop === "ui-pop,ui-scale-in",
+    `marketing: picking yearly rolls the digits and pops the saving in (${JSON.stringify(roll.during)})`,
+  );
+  check(
+    JSON.stringify(roll.yearly.prices) === '["$0","$19","$49"]' && roll.yearly.billing === "yearly" &&
+      roll.yearly.save === "Save 21%" && roll.yearly.strips.length === 2 && roll.yearly.strips[1] < 0,
+    `marketing: yearly shows the yearly amounts, the strips moved, "Save 21%" from the featured plan (${
+      JSON.stringify(roll.yearly)
+    })`,
+  );
+  check(
+    roll.closing && roll.after.hidden && JSON.stringify(roll.after.prices) === '["$0","$24","$59"]',
+    `marketing: back to monthly the saving leaves through uiMotion.exit and the prices roll back (${
+      JSON.stringify({ closing: roll.closing, after: roll.after })
+    })`,
+  );
+
+  // Seats: the total rolls with the count, in the table's currency, and posts.
+  const seats = await p.evaluate(async () => {
+    const sleep = (ms: number) => new Promise((done) => setTimeout(done, ms));
+    const root = document.querySelector<HTMLElement>("#cat-pricing-seats")!;
+    root.scrollIntoView({ block: "center", behavior: "instant" });
+    const totals = () =>
+      [...root.querySelectorAll(".pricing__total .rolling-number__text")].map((el) => el.textContent);
+    const form = document.querySelector<HTMLFormElement>("#cat-pricing-checkout")!;
+    const posted = () => [...new FormData(form)].map(([k, v]) => `${k}=${v}`).join("&");
+    const opened = {
+      totals: totals(),
+      billing: root.dataset.billing,
+      save: !root.querySelector<HTMLElement>("[data-pricing-save]")!.hidden,
+    };
+    const range = document.querySelector<HTMLInputElement>("#cat-seats-team")!;
+    range.value = "12";
+    range.dispatchEvent(new Event("input", { bubbles: true }));
+    document.querySelector<HTMLElement>('#cat-seats-business ~ [data-number-step="up"]')!.click();
+    await sleep(700);
+    const moved = {
+      totals: totals(),
+      posted: posted(),
+      output: root.querySelector("[data-slider-output]")!.textContent,
+    };
+    root.querySelector<HTMLElement>('input[value="monthly"]')!.click();
+    await sleep(700);
+    const live = [...root.querySelectorAll("[data-pricing-total]")].map((el) => el.getAttribute("aria-live"));
+    return { opened, moved, monthly: { totals: totals(), posted: posted() }, live };
+  });
+  check(
+    JSON.stringify(seats.opened) === '{"totals":["€152","€990.00"],"billing":"yearly","save":true}',
+    `marketing: a table opened on yearly renders the yearly totals (19 × 8, 49.50 × 20) and the saving (${
+      JSON.stringify(seats.opened)
+    })`,
+  );
+  check(
+    JSON.stringify(seats.moved.totals) === '["€228","€1,237.50"]' && seats.moved.output === "12" &&
+      seats.moved.posted === "billing=yearly&team-seats=12&business-seats=25",
+    `marketing: moving the slider and stepping the number roll the totals and the form posts the counts (${
+      JSON.stringify(seats.moved)
+    })`,
+  );
+  check(
+    JSON.stringify(seats.monthly.totals) === '["€288","€1,487.50"]' &&
+      seats.monthly.posted.startsWith("billing=monthly&") &&
+      seats.live.every((v) => v === "polite"),
+    `marketing: monthly re-multiplies the totals by the monthly amounts, and each total is a polite live region (${
+      JSON.stringify(seats.monthly)
+    }, ${seats.live})`,
+  );
+
+  // Right to left: a rolled number still reads left to right.
+  const rtl = await p.evaluate(() => {
+    document.documentElement.dir = "rtl";
+    const cols = [
+      ...document.querySelectorAll("#cat-pricing-seats .pricing__total .rolling-number__digits")[0].children,
+    ]
+      .map((c) => c.getBoundingClientRect().left);
+    document.documentElement.dir = "ltr";
+    return cols;
+  });
+  check(
+    rtl.length >= 3 && rtl.every((x, i) => i === 0 || x > rtl[i - 1]),
+    `marketing: in right-to-left a rolling total's columns keep their order (${rtl.map(Math.round)})`,
+  );
+  await p.close();
+
+  // Phone: plans stack, the seat control and total fit their card.
+  const phone = await open(375);
+  const fit = await phone.evaluate(() => {
+    const root = document.querySelector<HTMLElement>("#cat-pricing-seats")!;
+    const plans = [...root.querySelectorAll<HTMLElement>(".pricing__plan")].map((el) => el.getBoundingClientRect());
+    const inside = [...root.querySelectorAll<HTMLElement>(".pricing__seats, .pricing__total, .slider__input")]
+      .every((el) => {
+        const r = el.getBoundingClientRect();
+        const card = el.closest(".pricing__plan")!.getBoundingClientRect();
+        return r.left >= card.left - 0.5 && r.right <= card.right + 0.5 && r.width > 0;
+      });
+    return {
+      stacked: plans[1].top >= plans[0].bottom,
+      inside,
+      overflow: document.documentElement.scrollWidth - document.documentElement.clientWidth,
+    };
+  });
+  check(
+    fit.stacked && fit.inside && fit.overflow <= 0,
+    `marketing: at 375 the seat plans stack and the control and total fit their card (${JSON.stringify(fit)})`,
+  );
+  await phone.close();
+
+  // Reduced motion: the digits change without rolling, the saving only fades.
+  const calm = await open(1280, { reduced: true });
+  const still = await calm.evaluate(async () => {
+    const sleep = (ms: number) => new Promise((done) => setTimeout(done, ms));
+    const root = document.querySelector<HTMLElement>("#cat-pricing-roll")!;
+    root.querySelector<HTMLElement>('input[value="yearly"]')!.click();
+    await sleep(40);
+    const save = root.querySelector<HTMLElement>("[data-pricing-save]")!;
+    const anims = save.getAnimations({ subtree: true }).map((a) => ({
+      name: (a as CSSAnimation).animationName,
+      ms: Number(a.effect?.getComputedTiming().duration),
+    }));
+    const rolling = [...root.querySelectorAll<HTMLElement>(".rolling-number__strip")]
+      .some((s) =>
+        s.getAnimations().some((a) => a.playState === "running" && Number(a.effect?.getComputedTiming().duration) > 1)
+      );
+    return {
+      prices: [...root.querySelectorAll(".pricing__price--live .rolling-number__text")].map((e) => e.textContent),
+      anims,
+      rolling,
+    };
+  });
+  const fade = still.anims.find((a) => a.name === "ui-scale-in");
+  const pop = still.anims.find((a) => a.name === "ui-pop");
+  check(
+    !still.rolling && JSON.stringify(still.prices) === '["$0","$19","$49"]' && fade && fade.ms >= 100 &&
+      (!pop || pop.ms < 1),
+    `marketing: under reduced motion the digits snap, the saving fades and does not pop (${JSON.stringify(still)})`,
+  );
+  await calm.close();
+
+  // Without the script: both prices read, the total gives way to the per-seat line, the field still posts.
+  const bare = await open(1280, { js: false });
+  const nojs = await bare.evaluate(() => {
+    const root = document.querySelector<HTMLElement>("#cat-pricing-seats")!;
+    const display = (sel: string) =>
+      [...root.querySelectorAll<HTMLElement>(sel)].map((el) => getComputedStyle(el).display);
+    return {
+      statics: display(".pricing__price--static"),
+      live: display(".pricing__price--live"),
+      total: display(".pricing__total"),
+      period: display(".pricing__period"),
+      save: getComputedStyle(root.querySelector("[data-pricing-save]")!).display,
+      posted: [...new FormData(document.querySelector<HTMLFormElement>("#cat-pricing-checkout")!)].map(([k]) => k),
+    };
+  });
+  check(
+    nojs.statics.length === 4 && nojs.statics.every((d) => d !== "none") && nojs.live.every((d) => d === "none") &&
+      nojs.total.every((d) => d === "none") && nojs.period.every((d) => d !== "none") && nojs.save !== "none" &&
+      nojs.posted.includes("team-seats") && nojs.posted.includes("business-seats"),
+    `marketing: without the script both prices and the per-seat line show, the total hides, the seats post (${
+      JSON.stringify(nojs)
+    })`,
+  );
+  await bare.close();
+}
+
 async function motionEffects(group: string): Promise<void> {
   const open = async (name: string, width = 1280) => {
     const p = await browser.newPage();
@@ -16878,6 +17110,7 @@ for (const group of catalogueGroups) {
   await sectionFiveFixes(group.id);
   await motionEffects(group.id).catch((e) => fail(`${group.id}: the motion checks threw: ${e}`));
   await brevilyAsks(group.id).catch((e) => fail(`${group.id}: the Brevily asks checks threw: ${e}`));
+  await pricingMocks(group.id).catch((e) => fail(`${group.id}: the pricing mock checks threw: ${e}`));
 }
 
 await browser.close();

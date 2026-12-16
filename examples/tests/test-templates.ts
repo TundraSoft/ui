@@ -2963,8 +2963,18 @@ if (await pathExists("dist/ui.js") && await pathExists("dist/ui.css")) {
   );
   labelled("PricingTable", PRICING_LABELS, (labels) =>
     PricingTable({
-      toggle: { monthly: "1", yearly: "2" },
-      plans: [{ name: "1", price: "2", priceYearly: "3", features: [], action: html`<a href="#">4</a>` }],
+      toggle: { monthly: "1", yearly: "2", save: true },
+      plans: [
+        { name: "1", price: "2", priceYearly: "3", features: [], action: html`<a href="#">4</a>` },
+        {
+          name: "5",
+          amount: 6,
+          amountYearly: 5,
+          seats: { id: "s", max: 9 },
+          features: [],
+          action: html`<a href="#">7</a>`,
+        },
+      ],
       labels,
     }), { readers: ["components/pricing/pricing.css"] });
   labelled(

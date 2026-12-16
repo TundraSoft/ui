@@ -18,6 +18,13 @@ Plans side by side, one of them the obvious choice. Stacks on a phone;
 the action buttons line up along the bottom whatever the feature
 counts. A `toggle` adds the monthly/yearly switch.
 
+A plan with a numeric `amount` prints it as a `RollingNumber` in the
+table's `currency`, so the digits roll when the period changes, and may
+carry `seats`: a Slider or NumberInput whose total (amount × seats)
+rolls as it moves. `toggle.save` adds a saving badge that pops in while
+yearly is picked. Everything posts and reads without the script: both
+prices show, the seat field submits, the total is hidden.
+
 ## Types
 
 ### `PricingLabels`
@@ -28,6 +35,46 @@ The text `PricingTable` prints of its own.
 | --- | --- | --- | --- |
 | `billingPeriod` | `string` | yes | Accessible name of the monthly / yearly switch. Default "Billing period". |
 | `yearlySuffix` | `string` | yes | Printed after a yearly price on a page without the script, where both prices show (pricing.css reads it from `data-label-yearly-suffix`). Default " / yr". |
+| `save` | `string` | yes | The saving badge of `toggle.save: true`; `{percent}` is the saving, worked out from the plans' `amount` and `amountYearly`. Default "Save {percent}%". |
+| `seats` | `string` | yes | Label of a plan's seat control (a `seats.label` wins). Default "Seats". |
+| `total` | `string` | yes | Word before a plan's seat total. Default "Total". |
+| `totalPeriod` | `string` | yes | Words after a plan's seat total (a `seats.period` wins). Default "per month". |
+
+### `PricingPeriod`
+
+A billing period of the monthly / yearly switch.
+
+- `"monthly"`
+- `"yearly"`
+
+### `PricingSeatsControl`
+
+The control a plan's seat count is set with: the kit's `Slider` (a
+native range) or its `NumberInput` (a native number field with − / +).
+
+- `"slider"`
+- `"number"`
+
+### `PricingSeats`
+
+A seat count on a plan. The control is a real named field — put the
+table inside a `<form>` (the plan's `action` a submit button) and the
+checkout route receives the count. pricing.js multiplies the plan's
+current `amount` by it and rolls the total as it changes; without the
+script the field still posts and the per-seat price line stands, the
+total hidden.
+
+| Prop | Type | Required | Description |
+| --- | --- | --- | --- |
+| `id` | `string` | yes | Id of the field (its label's `for`). |
+| `name` | `string` |  | The field's name, what the form posts. Give each plan its own when several carry seats. @default "seats" |
+| `min` | `number` |  | Default: 1. |
+| `max` | `number` | yes |  |
+| `step` | `number` |  | Default: 1. |
+| `value` | `number` |  | The count the page opens with (the server's, after a round trip). @default min |
+| `label` | `string` |  | The control's label. @default labels.seats |
+| `control` | `PricingSeatsControl` |  | Default: "slider". |
+| `period` | `string` |  | Words after the total: what `amount` is per. @default labels.totalPeriod |
 
 ### `PricingColumns`
 
@@ -47,8 +94,11 @@ Plans per row from 768px up (they stack below).
 | Prop | Type | Required | Description |
 | --- | --- | --- | --- |
 | `name` | `string` | yes |  |
-| `price` | `string | Html` | yes | The price as shown — "$12", "Free", "Let's talk". |
+| `price` | `string | Html` |  | The price as shown — "$12", "Free", "Let's talk". Required unless `amount` is set, which replaces it. |
 | `priceYearly` | `string | Html` |  | The price under the yearly toggle; without it the plan shows `price` in both. |
+| `amount` | `number` |  | The price as a number, in the table's `currency`: printed with `Intl.NumberFormat` (no fraction digits when every amount of the plan is whole) as a `RollingNumber`, so the digits roll when the period changes. Replaces `price`. |
+| `amountYearly` | `number` |  | The `amount` under the yearly toggle, in the same unit (per seat per month, say). @default amount |
+| `seats` | `PricingSeats` |  | A seat count whose total (`amount` × seats) rolls as it changes. Needs `amount`. |
 | `period` | `string` |  | "per seat / month" — the line under the price. |
 | `description` | `string | Html` |  |  |
 | `features` | `PricingFeature[]` | yes |  |
@@ -63,7 +113,9 @@ Plans per row from 768px up (they stack below).
 | `monthly` | `string` | yes | Label of the first option. @default "Monthly" |
 | `yearly` | `string` | yes | Label of the second option. @default "Yearly" |
 | `name` | `string` |  | The radio group's name, if the choice should submit. @default "billing" |
-| `note` | `string` |  | A note beside the yearly option — "save 20%". |
+| `note` | `string` |  | A note beside the yearly option — "save 20%". Always shown. |
+| `value` | `PricingPeriod` |  | The period the page opens on — what the server read from the submitted `name`, so a `?billing=yearly` round trip renders yearly. Default: "monthly". |
+| `save` | `string | "true"` |  | A badge that pops in beside the switch while yearly is picked and leaves when monthly is: its text, or `true` for `labels.save` with the saving worked out from the plans' `amount` / `amountYearly` (the featured plan's, else the largest). Without the script it shows. |
 
 ### `PricingTableProps`
 
@@ -72,7 +124,10 @@ Plans per row from 768px up (they stack below).
 | `plans` | `PricingPlan[]` | yes |  |
 | `columns` | `PricingColumns` |  | Default: "3". |
 | `toggle` | `PricingToggle` |  | A monthly / yearly switch above the plans: real radios (they submit, they work without JS); pricing.js mirrors the choice to `data-billing` on the root and the stylesheet shows the matching price. Without JS both prices show, labelled. |
+| `currency` | `string` |  | ISO 4217 code every `amount` is in. @default "USD" |
+| `locale` | `string` |  | The locale the server formats amounts in (pricing.js uses `<html lang>`). @default "en" |
 | `labels` | `Partial` |  | Built-in text; see `PricingLabels`. |
+| `numberLabels` | `Partial` |  | Built-in text of a `control: "number"` seat field's steppers. |
 | `attrs` | `Attrs` |  |  |
 
 ## Constants
@@ -124,11 +179,11 @@ PricingTable({
 <div class="pricing pricing--3" data-pricing="" data-billing="monthly">
   <div class="pricing__toggle" role="radiogroup" aria-label="Billing period">
     <label class="pricing__toggle-option">
-      <input class="pricing__toggle-input" type="radio" name="billing" value="monthly" checked data-pricing-period>
+      <input class="pricing__toggle-input" type="radio" name="billing" value="monthly" checked="" data-pricing-period="">
       <span class="pricing__toggle-label">Monthly</span>
     </label>
     <label class="pricing__toggle-option">
-      <input class="pricing__toggle-input" type="radio" name="billing" value="yearly" data-pricing-period>
+      <input class="pricing__toggle-input" type="radio" name="billing" value="yearly" data-pricing-period="">
       <span class="pricing__toggle-label">Yearly</span>
     </label>
     <span class="pricing__toggle-note">save 20%</span>
@@ -231,14 +286,181 @@ PricingTable({
 </div>
 ```
 
+### Prices that roll, a saving badge and a seat total, in a checkout form
+
+Numeric amounts roll between the periods; the seat field is a real named field, so the form posts the count with the plan and the period. Read `billing` back into `toggle.value` after a round trip.
+
+```ts
+html`<form method="post" action="/checkout">${
+  PricingTable({
+    currency: "USD",
+    toggle: { monthly: "Monthly", yearly: "Yearly", value: "monthly", save: true },
+    plans: [
+      {
+        name: "Team",
+        amount: 24,
+        amountYearly: 19,
+        period: "per seat / month",
+        seats: { id: "team-seats", name: "seats", min: 1, max: 50, value: 8 },
+        features: ["Unlimited invoices", "Reminders"],
+        action: Button({ label: "Choose Team", type: "submit", attrs: { name: "plan", value: "team" } }),
+        featured: true,
+      },
+      {
+        name: "Business",
+        amount: 59,
+        amountYearly: 49,
+        period: "per seat / month",
+        seats: { id: "business-seats", name: "business-seats", min: 5, max: 500, step: 5, control: "number" },
+        features: ["Everything in Team", "Approvals"],
+        action: Button({
+          label: "Choose Business",
+          type: "submit",
+          variant: "outline",
+          attrs: { name: "plan", value: "business" },
+        }),
+      },
+    ],
+  })
+}</form>`
+```
+
+```html
+<form method="post" action="/checkout">
+  <div class="pricing pricing--3" data-pricing="" data-billing="monthly">
+    <div class="pricing__toggle" role="radiogroup" aria-label="Billing period">
+      <label class="pricing__toggle-option">
+        <input class="pricing__toggle-input" type="radio" name="billing" value="monthly" checked="" data-pricing-period="">
+        <span class="pricing__toggle-label">Monthly</span>
+      </label>
+      <label class="pricing__toggle-option">
+        <input class="pricing__toggle-input" type="radio" name="billing" value="yearly" data-pricing-period="">
+        <span class="pricing__toggle-label">Yearly</span>
+      </label>
+      <span class="pricing__save" data-pricing-save="" data-noscript-open="" hidden="">
+        <span class="badge badge--success">Save 21%</span>
+      </span>
+    </div>
+    <div class="pricing__plans">
+      <div class="pricing__plan pricing__plan--featured" data-pricing-plan="" data-amount-monthly="24" data-amount-yearly="19">
+        <div class="pricing__head">
+          <h3 class="pricing__name">Team</h3>
+        </div>
+        <div class="pricing__amount">
+          <span class="pricing__price pricing__price--live" data-pricing-price>
+            <span class="rolling-number" data-rolling-number="" data-value="24" data-format="{&quot;style&quot;:&quot;currency&quot;,&quot;currency&quot;:&quot;USD&quot;,&quot;minimumFractionDigits&quot;:0,&quot;maximumFractionDigits&quot;:0}">$24</span>
+          </span>
+          <span class="pricing__price pricing__price--static" data-period="monthly">$24</span>
+          <span data-label-yearly-suffix=" / yr" class="pricing__price pricing__price--static" data-period="yearly">$19</span>
+          <span class="pricing__period">per seat / month</span>
+        </div>
+        <div class="pricing__seats" data-pricing-seats>
+          <div class="slider" data-slider>
+            <div class="slider__head">
+              <label class="slider__label" for="team-seats">Seats</label>
+              <output class="slider__value" for="team-seats" data-slider-output>8</output>
+            </div>
+            <div class="slider__control">
+              <input class="slider__input" id="team-seats" name="seats" type="range" min="1" max="50" step="1" value="8">
+              <span class="slider__track"></span>
+              <span class="slider__fill"></span>
+              <span class="slider__thumb"></span>
+            </div>
+            <div class="slider__scale">
+              <span>1</span>
+              <span>50</span>
+            </div>
+          </div>
+          <p class="pricing__total" data-pricing-total aria-atomic="true">
+            <span class="pricing__total-label">Total</span>
+            <span class="pricing__total-value">
+              <span class="rolling-number" data-rolling-number="" data-value="192" data-format="{&quot;style&quot;:&quot;currency&quot;,&quot;currency&quot;:&quot;USD&quot;,&quot;minimumFractionDigits&quot;:0,&quot;maximumFractionDigits&quot;:0}">$192</span>
+            </span>
+            <span class="pricing__total-period">per month</span>
+          </p>
+        </div>
+        <ul class="pricing__features">
+          <li class="pricing__feature">
+            <span class="pricing__feature-icon" aria-hidden="true">
+              <svg width="14" height="14" width="2" …>…</svg>
+            </span>
+            Unlimited invoices
+          </li>
+          <li class="pricing__feature">
+            <span class="pricing__feature-icon" aria-hidden="true">
+              <svg width="14" height="14" width="2" …>…</svg>
+            </span>
+            Reminders
+          </li>
+        </ul>
+        <div class="pricing__action">
+          <button type="submit" class="btn" name="plan" value="team">Choose Team</button>
+        </div>
+      </div>
+      <div class="pricing__plan" data-pricing-plan="" data-amount-monthly="59" data-amount-yearly="49">
+        <div class="pricing__head">
+          <h3 class="pricing__name">Business</h3>
+        </div>
+        <div class="pricing__amount">
+          <span class="pricing__price pricing__price--live" data-pricing-price>
+            <span class="rolling-number" data-rolling-number="" data-value="59" data-format="{&quot;style&quot;:&quot;currency&quot;,&quot;currency&quot;:&quot;USD&quot;,&quot;minimumFractionDigits&quot;:0,&quot;maximumFractionDigits&quot;:0}">$59</span>
+          </span>
+          <span class="pricing__price pricing__price--static" data-period="monthly">$59</span>
+          <span data-label-yearly-suffix=" / yr" class="pricing__price pricing__price--static" data-period="yearly">$49</span>
+          <span class="pricing__period">per seat / month</span>
+        </div>
+        <div class="pricing__seats" data-pricing-seats>
+          <div class="pricing__seats-row">
+            <label class="pricing__seats-label" for="business-seats">Seats</label>
+            <div class="number-input number-input--sm" data-number-input>
+              <button type="button" class="number-input__step" data-number-step="down" aria-label="Decrease" tabindex="-1">
+                <svg width="14" height="14" width="2" …>…</svg>
+              </button>
+              <input class="input number-input__field input--sm" type="number" inputmode="decimal" id="business-seats" name="business-seats" value="5" min="5" max="500" step="5">
+              <button type="button" class="number-input__step" data-number-step="up" aria-label="Increase" tabindex="-1">
+                <svg width="14" height="14" width="2" …>…</svg>
+              </button>
+            </div>
+          </div>
+          <p class="pricing__total" data-pricing-total aria-atomic="true">
+            <span class="pricing__total-label">Total</span>
+            <span class="pricing__total-value">
+              <span class="rolling-number" data-rolling-number="" data-value="295" data-format="{&quot;style&quot;:&quot;currency&quot;,&quot;currency&quot;:&quot;USD&quot;,&quot;minimumFractionDigits&quot;:0,&quot;maximumFractionDigits&quot;:0}">$295</span>
+            </span>
+            <span class="pricing__total-period">per month</span>
+          </p>
+        </div>
+        <ul class="pricing__features">
+          <li class="pricing__feature">
+            <span class="pricing__feature-icon" aria-hidden="true">
+              <svg width="14" height="14" width="2" …>…</svg>
+            </span>
+            Everything in Team
+          </li>
+          <li class="pricing__feature">
+            <span class="pricing__feature-icon" aria-hidden="true">
+              <svg width="14" height="14" width="2" …>…</svg>
+            </span>
+            Approvals
+          </li>
+        </ul>
+        <div class="pricing__action">
+          <button type="submit" class="btn btn--outline" name="plan" value="business">Choose Business</button>
+        </div>
+      </div>
+    </div>
+  </div>
+</form>
+```
+
 ## CSS hooks
 
 Classes defined by `components/pricing/pricing.css` — structural, token-driven; override from an unlayered stylesheet (see [Theming](../UI-Theming.md)):
 
-`.btn`, `.js`, `.pricing`, `.pricing--2`, `.pricing--3`, `.pricing--4`, `.pricing__action`, `.pricing__amount`, `.pricing__badge`, `.pricing__description`, `.pricing__feature`, `.pricing__feature--off`, `.pricing__feature-icon`, `.pricing__features`, `.pricing__head`, `.pricing__name`, `.pricing__period`, `.pricing__plan`, `.pricing__plan--featured`, `.pricing__plans`, `.pricing__price`, `.pricing__toggle`, `.pricing__toggle-input`, `.pricing__toggle-label`, `.pricing__toggle-note`, `.pricing__toggle-option`
+`.badge`, `.btn`, `.is-entering`, `.js`, `.pricing`, `.pricing--2`, `.pricing--3`, `.pricing--4`, `.pricing__action`, `.pricing__amount`, `.pricing__badge`, `.pricing__description`, `.pricing__feature`, `.pricing__feature--off`, `.pricing__feature-icon`, `.pricing__features`, `.pricing__head`, `.pricing__name`, `.pricing__period`, `.pricing__plan`, `.pricing__plan--featured`, `.pricing__plans`, `.pricing__price`, `.pricing__price--live`, `.pricing__price--static`, `.pricing__save`, `.pricing__seats`, `.pricing__seats-label`, `.pricing__seats-row`, `.pricing__toggle`, `.pricing__toggle-input`, `.pricing__toggle-label`, `.pricing__toggle-note`, `.pricing__toggle-option`, `.pricing__total`, `.pricing__total-value`
 
 ## Behaviour
 
 `components/pricing/pricing.js` ships in `ui.js` (delegated on `document`, re-initialised after a rAPId swap).
 
-Attributes it reads or writes: `data-billing`, `data-pricing`, `data-pricing-period`.
+Attributes it reads or writes: `data-amount-monthly`, `data-billing`, `data-pricing`, `data-pricing-period`, `data-pricing-plan`, `data-pricing-price`, `data-pricing-save`, `data-pricing-seats`, `data-pricing-total`, `data-rolling-number`.
