@@ -11,7 +11,7 @@ import { pathExists, readTextFile } from "@tundralibs/compat/file";
 import { exit } from "@tundralibs/compat/runtime";
 import { Button } from "../../components/button/button.ts";
 import { Combobox, ComboboxList, TagInput } from "../../components/combobox/combobox.ts";
-import { DataTable, RowActions } from "../../components/data-table/data-table.ts";
+import { DataTable, DataTableCellEditor, DataTableRows, RowActions } from "../../components/data-table/data-table.ts";
 import { DatePicker, formatWeek, isoWeek, weekDates } from "../../components/datepicker/datepicker.ts";
 import { formatMonth, MonthPicker, YearPicker } from "../../components/monthpicker/monthpicker.ts";
 import { Dropzone } from "../../components/dropzone/dropzone.ts";
@@ -1068,6 +1068,96 @@ function doubledAttributes(markup: string, name: string): string[] {
   );
 }
 
+/* ------------- DataTable: sections, tiny charts, editable cells, pushes */
+{
+  type Row = { id: string; name: string; team: string; clicks: number; week: number[] };
+  const rows: Row[] = [
+    { id: "a", name: "Alpha", team: "One", clicks: 50, week: [1, 2, 4] },
+    { id: "b", name: "Beta", team: "One", clicks: 100, week: [4, 2, 0] },
+    { id: "c", name: "Gamma", team: "Two & co", clicks: 25, week: [2, 2, 2] },
+  ];
+  const props = {
+    id: "g",
+    selectable: true,
+    bulkAction: "/bulk",
+    bulkActions: html`<button type="submit">X</button>`,
+    csrfToken: "tok",
+    columns: [
+      { key: "name", label: "Name", edit: { action: (r: Row) => `/cell?id=${r.id}`, required: true } },
+      { key: "week", label: "Week", chart: { type: "bars" as const } },
+      { key: "clicks", label: "Clicks", numeric: true, chart: { type: "bar" as const } },
+    ],
+    rows,
+    rowKey: (r: Row) => r.id,
+    rowGroup: (r: Row) => r.team,
+    rowActions: () => html`<a href="/x">Open</a>`,
+    groups: {
+      collapsible: true,
+      collapsed: (group: string) => group === "Two & co",
+      sticky: true,
+      count: true,
+      subtotal: (list: readonly Row[]) => ({ clicks: list.reduce((n, r) => n + r.clicks, 0) }),
+    },
+    live: { channel: "links", action: "/row?key={key}", insert: "append" as const, max: 20 },
+  };
+  const grid = out(DataTable<Row>(props)).replace(/\s+/g, " ");
+  check(nestedForms(grid) === 0, `DataTable with sections and editable cells nests ${nestedForms(grid)} form(s)`);
+  check(!/ style="/.test(grid), "DataTable with charts writes an inline style");
+  check(doubledAttributes(grid, "class").length === 0, "DataTable with sections doubles a class attribute");
+  check(count(grid, '<tbody class="data-table__section"') === 2, "DataTable: one <tbody> per group");
+  check(
+    /<tbody class="data-table__section" id="g-group-1" data-group="Two &amp; co" data-collapsed="">/.test(grid) &&
+      /aria-expanded="false" aria-controls="g-group-1" data-group-toggle/.test(grid) &&
+      /aria-expanded="true" aria-controls="g-group-0" data-group-toggle/.test(grid),
+    "DataTable: a folded group's section and its toggle do not agree",
+  );
+  check(
+    grid.includes("2 rows") && grid.includes("1 row<"),
+    "DataTable: groups.count does not word one row and many",
+  );
+  check(
+    count(grid, 'class="data-table__subtotal" data-filter-skip') === 2 && grid.includes(">150<") &&
+      grid.includes(">25<") && count(grid, 'class="data-table__group" data-filter-skip') === 2,
+    "DataTable: a subtotal per group, both rows skipped by the filter",
+  );
+  // The bar's length is the value over the column's largest; the series is
+  // spoken as text, the picture is hidden.
+  check(
+    /<rect class="data-table__chart-fill" width="50" height="10">/.test(grid) &&
+      /<rect class="data-table__chart-fill" width="100" height="10">/.test(grid) &&
+      /<rect class="data-table__chart-fill" width="25" height="10">/.test(grid),
+    "DataTable: chart bar widths are not the value over the column's largest",
+  );
+  check(
+    count(grid, 'aria-hidden="true" focusable="false"') >= 6 && grid.includes("Week: 1, 2, 4"),
+    "DataTable: a chart's picture is not hidden, or its series not written out",
+  );
+  // An editable cell is its own form, in no other: the row's checkbox joins
+  // the bulk form by `form=`.
+  check(
+    count(grid, "data-inline-edit") >= 3 && /form="g-bulk"/.test(grid) &&
+      /data-action="\/cell\?id=a" data-target="#g-edit-name-a" data-swap="outer"/.test(grid),
+    "DataTable: an editable cell is not an InlineEdit swapping itself",
+  );
+  check(
+    /data-live-channel="links" data-live-action="\/row\?key=\{key\}" data-live-key="key" data-live-insert="append" data-live-max="20"/
+      .test(grid),
+    "DataTable: live options are not on the root",
+  );
+  // What the routes answer with: rows alone (no section, no heading), and a cell.
+  const only = out(DataTableRows<Row>(props, [rows[2]]));
+  check(
+    only.trim().startsWith("<tr") && count(only, "data-row-key=") === 1 && !only.includes("data-table__group") &&
+      !only.includes("<tbody"),
+    "DataTableRows: not the rows alone",
+  );
+  const cell = out(DataTableCellEditor<Row>(props, "name", rows[0], { error: "Needed", value: "" }));
+  check(
+    cell.includes('id="g-edit-name-a"') && cell.includes("data-editing") && cell.includes("Needed"),
+    "DataTableCellEditor: not the cell's editor with the error",
+  );
+}
+
 /* ------------------------------------- Navbar: the markup that must not move */
 {
   // Brevily's website and console style .navbar* themselves: a Navbar that
@@ -2076,6 +2166,7 @@ if (await pathExists("dist/ui.js") && await pathExists("dist/ui.css")) {
     );
     const { CORE_LABELS, createCoreTemplate } = await import("../../templates/core.ts");
     const { CONFIRM_MODAL_LABELS: ASK_LABELS } = await import("../../components/modal/modal.ts");
+    const { INLINE_EDIT_LABELS } = await import("../../components/inline-edit/inline-edit.ts");
 
     type Row = { id: string; a: string };
     const rows: Row[] = [{ id: "1", a: "2" }, { id: "3", a: "4" }];
@@ -2127,10 +2218,33 @@ if (await pathExists("dist/ui.js") && await pathExists("dist/ui.css")) {
         inputLabels: { clear: "«c»" },
       });
       const none = table.DataTable<Row>({ id: "e", columns: [column], rows: [], rowKey, labels: l });
-      await translated("DataTable", DATA_TABLE_LABELS, out(html`${full}${client}${none}`), {
+      // The data-grid opt-ins: a one-row and a two-row section (both counts)
+      // with a subtotal, a column of tiny bars, an editable column, pushes.
+      type GridRow = Row & { g: string; n: number[] };
+      const grid = table.DataTable<GridRow>({
+        id: "g",
+        columns: [
+          { key: "a", label: "5", edit: { action: (row) => `/cell?id=${row.id}` } },
+          { key: "n", label: "7", chart: { type: "bars" } },
+        ],
+        rows: [{ id: "1", a: "2", g: "x", n: [1, 2] }, { id: "3", a: "4", g: "y", n: [3, 4] }, {
+          id: "5",
+          a: "6",
+          g: "y",
+          n: [5, 6],
+        }],
+        rowKey,
+        rowGroup: (row) => row.g,
+        groups: { collapsible: true, count: true, subtotal: () => ({}) },
+        live: { channel: "c", action: "/row?key={key}" },
+        labels: l,
+        editLabels: marked(INLINE_EDIT_LABELS),
+      });
+      await translated("DataTable", DATA_TABLE_LABELS, out(html`${full}${client}${none}${grid}`), {
         // Whatever `data-label-*` its filter controls and menu carry is read by their own scripts.
         script: [
           "components/data-table/data-table.js",
+          "components/inline-edit/inline-edit.js",
           "components/combobox/combobox.js",
           "components/select/select.js",
           "components/dropdown/dropdown.js",

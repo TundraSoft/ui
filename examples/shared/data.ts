@@ -74,6 +74,10 @@ export type DemoRoutes = {
   feedItem: string;
   /** A fragment that takes about a second — what the loading bar is for. */
   slow: string;
+  /** Where an editable cell of the links grid posts (`DataTableColumn.edit`); the server answers with the cell's editor. */
+  gridCell: (id: string) => string;
+  /** The links grid's `live.action`: one row, for the `{key}` a push carries. */
+  gridRow: string;
 };
 
 /**
@@ -108,6 +112,8 @@ export const staticRoutes: DemoRoutes = {
   more: (list, page) => `?more=${list}&page=${page}`,
   feedItem: "?feed-item={n}",
   slow: "?slow",
+  gridCell: (id) => `?cell=${id}`,
+  gridRow: "?grid-row={key}",
 };
 
 /** Case-insensitive contains — what a server would do with `?q=`. */

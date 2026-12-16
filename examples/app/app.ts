@@ -226,6 +226,8 @@ const appRoutes = (period: PeriodState): DemoRoutes => {
     more: (list, page) => `/fragments/more?list=${list}&page=${page}`,
     feedItem: "/fragments/feed-item?n={n}",
     slow: "/fragments/slow",
+    gridCell: (id) => `/fragments/grid-cell?id=${encodeURIComponent(id)}`,
+    gridRow: "/fragments/grid-row?key={key}",
   };
 };
 const GroupPage = template<GroupData>((data) => {

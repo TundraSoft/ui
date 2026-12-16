@@ -1,10 +1,11 @@
-import { type Html, html } from "@tundralibs/rapid/ui";
+import { type Html, html, render } from "@tundralibs/rapid/ui";
 import { type Attrs, classAttrs, mergeAttrs, renderAttrs } from "../../shared/attrs.ts";
 import { cx } from "../../shared/classnames.ts";
 import { Icon } from "../../shared/icons.ts";
-import { resolveLabels } from "../../shared/labels.ts";
+import { labelAttrs, resolveLabels } from "../../shared/labels.ts";
 import { Checkbox } from "../choice/choice.ts";
 import { Dropdown, type DropdownLabels } from "../dropdown/dropdown.ts";
+import { InlineEdit, type InlineEditBlur, type InlineEditLabels } from "../inline-edit/inline-edit.ts";
 import { Input, type InputProps } from "../input/input.ts";
 import { Select, type SelectProps } from "../select/select.ts";
 import { Skeleton } from "../skeleton/skeleton.ts";
@@ -139,6 +140,28 @@ export type DataTableLabels = {
   searchEmpty: string;
   /** Client-side filters: what shows when no row matches. @default "No matching rows." */
   noMatches: string;
+  /** `groups.count`: a group heading's count with one row. @default "1 row" */
+  groupCountOne: string;
+  /** `groups.count` otherwise; `{n}` is the number. @default "{n} rows" */
+  groupCountOther: string;
+  /** `groups.subtotal`: the subtotal row's heading, in the first column. @default "Subtotal" */
+  subtotal: string;
+  /**
+   * Accessible name of an editable cell (`DataTableColumn.edit`); `{column}`
+   * is the column's label, `{row}` is `rowLabel(row)`. @default "{column} of {row}"
+   */
+  editCell: string;
+  /**
+   * What a `bars` chart reads out (`DataTableColumn.chart`); `{label}` is
+   * the series' name, `{values}` its values, comma-separated. @default "{label}: {values}"
+   */
+  chartSeries: string;
+  /** `live`: announced when one pushed row lands (data-table.js). @default "1 new row" */
+  liveAddedOne: string;
+  /** `live`: announced when several land at once; `{n}` is the number. @default "{n} new rows" */
+  liveAddedOther: string;
+  /** `live`: announced when a push replaced a row that was showing. @default "A row was updated" */
+  liveUpdated: string;
 };
 
 /** English defaults of {@link DataTableLabels}. */
@@ -166,6 +189,80 @@ export const DATA_TABLE_LABELS: DataTableLabels = {
   searchPlaceholder: "Search…",
   searchEmpty: "No matches.",
   noMatches: "No matching rows.",
+  groupCountOne: "1 row",
+  groupCountOther: "{n} rows",
+  subtotal: "Subtotal",
+  editCell: "{column} of {row}",
+  chartSeries: "{label}: {values}",
+  liveAddedOne: "1 new row",
+  liveAddedOther: "{n} new rows",
+  liveUpdated: "A row was updated",
+};
+
+/**
+ * The tiny chart a column draws in every row (`DataTableColumn.chart`):
+ * `bar` is one horizontal bar from the row's number, as long as its share
+ * of `max`, with the number written beside it; `bars` is a row of small
+ * columns from a series (a week of clicks), each as tall as its share of
+ * the series' largest value — for a screen reader the series is text.
+ */
+export type DataTableChartType = "bar" | "bars";
+
+/**
+ * A column of tiny charts. Drawn on the server as an inline SVG whose
+ * shapes are sized by attributes in the SVG's own coordinates, so the
+ * lengths need no inline style (CSP) and no script; the colours are the
+ * `--data-table-chart-*` knobs. The chart is hidden from assistive
+ * technology: the value (`bar`) or the series (`bars`, visually hidden)
+ * is in the cell as text.
+ */
+export type DataTableChart<T> = {
+  type: DataTableChartType;
+  /** The number (`bar`) or the series (`bars`). @default the row's value for the column key */
+  value?: (row: T) => number | readonly number[];
+  /**
+   * What a full bar stands for. @default `bar`: the largest value in the
+   * column on this page; `bars`: the largest value of the row's own series
+   */
+  max?: number;
+  /** A value as text: beside a `bar`, read out for `bars`. @default the number with en-US grouping */
+  format?: (value: number) => string;
+  /** `bars`: the series' name, read before its values (`labels.chartSeries`). @default the column's label */
+  label?: string;
+};
+
+/**
+ * Cells edited in place (`DataTableColumn.edit`): each is the kit's
+ * `InlineEdit` — the value as a button that opens a small field with Save
+ * and Cancel, Enter or F2 to edit, Escape to cancel — and each is a small
+ * `<form method="post">` of its own (the rows are in no form, so it never
+ * nests in the bulk form). The form is a rAPId swap of the editor itself
+ * (`outer` into `#<id>-edit-<column>-<key>`): answer it with
+ * `DataTableCellEditor(props, columnKey, row)` for the saved row, or with
+ * `{ error }` and the rejected value; without the runtime it is a plain
+ * POST — answer that with a redirect (PRG). The CSRF field is the table's
+ * `csrfToken`. Validation is form.js's: `required`, `maxLength` and
+ * `inputAttrs` are native constraints.
+ */
+export type DataTableCellEdit<T> = {
+  /** Where the cell's form posts: one URL per row (`/links/${row.id}`). */
+  action: (row: T) => string;
+  /** The field's name. @default the column key */
+  name?: string;
+  /** The value in the field. @default the row's value for the column key, as text */
+  value?: (row: T) => string;
+  /** Whether this row's cell can be edited; one that cannot shows its value as usual. @default every row */
+  editable?: (row: T) => boolean;
+  /** Native constraint: the value cannot be empty. */
+  required?: boolean;
+  /** Native constraint: the longest value, in characters. */
+  maxLength?: number;
+  /** Text for a missing `required` value. Default: the browser's own. */
+  requiredMessage?: string;
+  /** Anything else for the field: `type`, `pattern`, `inputmode`, `data-msg-*`. */
+  inputAttrs?: Attrs;
+  /** What focus leaving an open editor does (`InlineEdit.blur`). @default "keep" */
+  blur?: InlineEditBlur;
 };
 
 export type DataTableColumn<T> = {
@@ -204,6 +301,10 @@ export type DataTableColumn<T> = {
   hidden?: boolean;
   /** A filter control under this column's heading — see {@link DataTableFilter}. */
   filter?: DataTableFilter;
+  /** Draw the column's number as a tiny chart in every row — see {@link DataTableChart}. Replaces `render`. */
+  chart?: DataTableChart<T>;
+  /** Edit the column's cells in place — see {@link DataTableCellEdit}. Replaces `render` in rows it can edit. */
+  edit?: DataTableCellEdit<T>;
 };
 
 /**
@@ -244,6 +345,77 @@ export type DataTableSelectAll = {
  * numbers right-aligned, the checkbox and the actions at the corners.
  */
 export type DataTableResponsive = "scroll" | "cards";
+
+/** A subtotal row's values, by column key; a column with none keeps an empty cell. */
+export type DataTableSubtotal = Readonly<Record<string, Html | string | number>>;
+
+/**
+ * Sections for the `rowGroup` headings (`DataTable.groups`). Any of these
+ * turns each group into a `<tbody class="data-table__section">` of its own
+ * whose heading row is a `<th scope="rowgroup">`; a table with no `groups`
+ * draws its headings as before. A group is a run of consecutive rows with
+ * one label, as with `rowGroup` alone. A group's key — what `collapsed`
+ * and `subtotal` receive — is its label as text (an `Html` label: its
+ * markup).
+ */
+export type DataTableGroups<T> = {
+  /**
+   * A button in each heading (`aria-expanded`, `aria-controls` naming the
+   * section) folds and unfolds the group's rows; data-table.js remembers
+   * what is folded per table id and re-applies it after a GET swap, and
+   * fires `data-table:group` (`detail: { group, collapsed }`). On a page
+   * without the script every group shows.
+   */
+  collapsible?: boolean;
+  /** The groups the server renders folded (`collapsible`). */
+  collapsed?: (group: string, rows: readonly T[]) => boolean;
+  /**
+   * The heading of the group being read sticks under the column header
+   * while its rows scroll past (in a capped box, `maxHeight`; on a phone
+   * with `responsive: "cards"` under the page's sticky header).
+   */
+  sticky?: boolean;
+  /** The group's row count beside its label (`labels.groupCountOne` / `groupCountOther`). */
+  count?: boolean;
+  /**
+   * A subtotal row closing each group, `labels.subtotal` in its first
+   * column: values by column key — worked out from the group's rows, or
+   * given per group key. A folded group keeps its subtotal in view; on a
+   * phone (`responsive: "cards"`) it sits under the heading, above the cards.
+   */
+  subtotal?: ((rows: readonly T[], group: string) => DataTableSubtotal) | Readonly<Record<string, DataTableSubtotal>>;
+};
+
+/** Where a pushed row that is not in the table yet goes (`DataTable.live`). */
+export type DataTableLiveInsert = "prepend" | "append";
+
+/**
+ * Rows the server pushes (`DataTable.live`). The table asks rAPId's live
+ * bridge for `channel` (`uiLive.connect`, never a socket of its own); on
+ * each `rapid:push` for it, data-table.js fills `action` from the push's
+ * data and fetches it with `window.rapid.swap` — the server renders the
+ * row (`DataTableRows(props, [row])`), the script never builds one. A row
+ * already showing with the pushed key is replaced in place (`outer`); any
+ * other lands at the table's start or end (`insert`). Each glows briefly
+ * (`--data-table-glow-*`; under reduced motion the glow still fades, it
+ * does not move) and the change is announced politely. Pushes are fetched
+ * one after another. Without the runtime nothing arrives.
+ */
+export type DataTableLive = {
+  /** The channel (`rapid:push` `detail.channel`). */
+  channel: string;
+  /**
+   * The URL of one row's fragment: `{field}` is that field of the push's
+   * data, URL-encoded (`/links/row?id={key}`); a push missing one is skipped.
+   */
+  action: string;
+  /** The push field holding the row's key (`rowKey`). @default "key" */
+  key?: string;
+  /** Where a new row goes. @default "prepend" */
+  insert?: DataTableLiveInsert;
+  /** Keep at most this many rows: the oldest at the other end go. */
+  max?: number;
+};
 
 export type DataTableProps<T> = {
   /** Required: history push refuses a region with no id. */
@@ -304,7 +476,10 @@ export type DataTableProps<T> = {
    * @default `#<id>`
    */
   swapTarget?: string;
-  /** `view.csrfToken`: a hidden CSRF field in the bulk form, for a submit without the runtime (which sends the header). */
+  /**
+   * `view.csrfToken`: a hidden CSRF field in the bulk form and in every
+   * editable cell's form, for a submit without the runtime (which sends the header).
+   */
   csrfToken?: string;
   /** The form field rAPId's `csrf()` middleware reads. @default "_csrf" */
   csrfField?: string;
@@ -401,6 +576,15 @@ export type DataTableProps<T> = {
   filterAction?: string;
   /** Hidden fields the filter form carries: the sort, the visible columns, anything the URL must keep. */
   filterFields?: DataTableFields;
+  /**
+   * Sections for the `rowGroup` headings: groups that fold, a subtotal row
+   * per group, headings that stick — see {@link DataTableGroups}.
+   */
+  groups?: DataTableGroups<T>;
+  /** Rows the server pushes over rAPId's live bridge — see {@link DataTableLive}. */
+  live?: DataTableLive;
+  /** Built-in text of the `InlineEdit` an editable cell renders (`DataTableColumn.edit`). */
+  editLabels?: Partial<InlineEditLabels>;
   /** Built-in text, any subset replaced — see {@link DataTableLabels}. */
   labels?: Partial<DataTableLabels>;
   /**
@@ -645,12 +829,18 @@ function cell(value: unknown): string {
   return String(value);
 }
 
-/** A body cell's attributes: the column's own, with its class merged in. */
+/**
+ * A body cell's attributes: the column's own, with its class merged in.
+ * `content` (a chart, an editor) takes the place of `render` and adds
+ * `ownClass`; without it the cell is what it always was.
+ */
 function cellOf<T extends Record<string, unknown>>(
   col: DataTableColumn<T>,
   row: T,
   labelled: boolean,
   colAttrs: Attrs = {},
+  content?: Html,
+  ownClass?: string,
 ): Html {
   const own = typeof col.cellAttrs === "function" ? col.cellAttrs(row) : col.cellAttrs ?? {};
   const { class: extraClass, ...extra } = own;
@@ -659,11 +849,126 @@ function cellOf<T extends Record<string, unknown>>(
       col.pinned && "data-table__cell--pinned",
       col.mono && "data-table__mono",
       col.numeric && "data-table__num",
+      ownClass,
       extraClass,
-    )}" ${renderAttrs(mergeAttrs({ "data-label": labelled ? col.label : undefined, ...extra }, colAttrs))}>${col.render
-      ? col.render(row)
-      : cell(row[col.key])}</td>
+    )}" ${renderAttrs(mergeAttrs({ "data-label": labelled ? col.label : undefined, ...extra }, colAttrs))}>${content ??
+      (col.render ? col.render(row) : cell(row[col.key]))}</td>
   `;
+}
+
+/** A finite number, or 0. */
+const num = (value: unknown): number => (typeof value === "number" && Number.isFinite(value) ? value : 0);
+
+/** A chart's value for a row: its own `value`, else the row's value for the column. */
+function chartValue<T extends Record<string, unknown>>(col: DataTableColumn<T>, row: T): number | readonly number[] {
+  const value = col.chart?.value ? col.chart.value(row) : row[col.key];
+  if (Array.isArray(value)) return value.map(num);
+  return typeof value === "string" ? num(Number(value)) : num(value);
+}
+
+/** SVG lengths: two decimals are plenty, and the markup stays stable. */
+const svgLength = (n: number) => String(Math.round(n * 100) / 100);
+
+/**
+ * One tiny chart. The SVG's shapes are sized by attributes in its own
+ * coordinates (a 100-wide box for a bar; ten units per column for a
+ * series) and the SVG is stretched to the cell's chart size by CSS, so no
+ * length needs an inline style. A `bar` grows from the inline start (CSS
+ * mirrors it right to left).
+ */
+function chartHtml<T extends Record<string, unknown>>(
+  col: DataTableColumn<T>,
+  row: T,
+  columnMax: number,
+  labels: DataTableLabels,
+): Html {
+  const chart = col.chart!;
+  const format = chart.format ?? fmtCount;
+  const value = chartValue(col, row);
+  if (chart.type === "bars") {
+    const series = typeof value === "number" ? [value] : value;
+    const max = chart.max ?? Math.max(0, ...series);
+    const bars = series.map((v, i) => {
+      const h = max > 0 ? Math.min(20, Math.max(0, (v / max) * 20)) : 0;
+      return html`<rect class="data-table__chart-fill" x="${svgLength(i * 10 + 1)}" y="${
+        svgLength(20 - h)
+      }" width="8" height="${svgLength(h)}"></rect>`;
+    });
+    const read = labels.chartSeries
+      .replace("{label}", () => chart.label ?? col.label)
+      .replace("{values}", () => series.map(format).join(", "));
+    return html`
+      <span
+        class="data-table__chart data-table__chart--bars"><svg class="data-table__chart-svg" viewBox="0 0 ${String(
+          Math.max(1, series.length) * 10,
+        )} 20" preserveAspectRatio="none" aria-hidden="true" focusable="false">${bars}</svg><span class="sr-only">${read}</span></span>
+    `;
+  }
+  const v = typeof value === "number" ? value : num(value[0]);
+  const max = chart.max ?? columnMax;
+  const share = max > 0 ? Math.min(100, Math.max(0, (v / max) * 100)) : 0;
+  return html`
+    <span
+      class="data-table__chart data-table__chart--bar"><svg class="data-table__chart-svg" viewBox="0 0 100 10" preserveAspectRatio="none" aria-hidden="true" focusable="false"><rect class="data-table__chart-track" width="100" height="10"></rect><rect class="data-table__chart-fill" width="${svgLength(
+        share,
+      )}" height="10"></rect></svg><span class="data-table__chart-value">${format(v)}</span></span>
+  `;
+}
+
+/** A key as it may appear in an id: no whitespace. */
+const idPart = (key: string) => key.replace(/\s/g, "_");
+
+/** Options of {@link DataTableCellEditor}: the server's verdict on a rejected value. */
+export type DataTableCellEditorOptions = {
+  /** The server's message: the editor renders open with it under the field. */
+  error?: string;
+  /** With `error`: the rejected value, shown in the field (the row's value is what Cancel goes back to). */
+  value?: string;
+};
+
+/**
+ * The editor of one editable cell (`DataTableColumn.edit`) — what the
+ * cell's form swap is answered with. Pass the props the table renders
+ * with, the column's key and the row as saved; with `{ error, value }`
+ * it renders open with the message and the rejected value (answer that
+ * with a 2xx, or name the status in the runtime's `swapStatus`).
+ * The id is `<table id>-edit-<column key>-<row key>`.
+ */
+export function DataTableCellEditor<T extends Record<string, unknown>>(
+  props: DataTableProps<T>,
+  columnKey: string,
+  row: T,
+  options: DataTableCellEditorOptions = {},
+): Html {
+  const col = props.columns.find((c) => c.key === columnKey);
+  const edit = col?.edit;
+  if (!col || !edit) throw new Error(`DataTableCellEditor: column "${columnKey}" has no \`edit\``);
+  const L = resolveLabels(DATA_TABLE_LABELS, props.labels);
+  const key = props.rowKey(row);
+  const id = `${props.id}-edit-${col.key}-${idPart(key)}`;
+  const saved = edit.value ? edit.value(row) : cell(row[col.key]);
+  const action = edit.action(row);
+  const rejected = options.error !== undefined;
+  return InlineEdit({
+    id,
+    name: edit.name ?? col.key,
+    value: rejected && options.value !== undefined ? options.value : saved,
+    savedValue: rejected ? saved : undefined,
+    error: options.error,
+    ariaLabel: L.editCell.replace("{column}", () => col.label).replace("{row}", () => props.rowLabel?.(row) ?? key),
+    size: "sm",
+    icons: true,
+    blur: edit.blur,
+    required: edit.required,
+    maxLength: edit.maxLength,
+    requiredMessage: edit.requiredMessage,
+    inputAttrs: edit.inputAttrs,
+    action,
+    csrfToken: props.csrfToken,
+    csrfField: props.csrfField,
+    labels: props.editLabels,
+    attrs: { "data-action": action, "data-target": `#${id}`, "data-swap": "outer" },
+  });
 }
 
 const fmtCount = (n: number) => n.toLocaleString("en-US");
@@ -760,6 +1065,29 @@ function detailRow(id: string, key: string, detail: RowDetail, span: number, lab
 export function DataTable<T extends Record<string, unknown>>(
   props: DataTableProps<T>,
 ): Html {
+  return renderTable(props);
+}
+
+/**
+ * Rows of a table and nothing around them: the `<tr>`s (with their detail
+ * rows) that `DataTable(props)` would draw for `rows`, cell for cell — the
+ * fragment to answer a pushed row's `live.action` with, or any swap that
+ * puts rows into an existing table. Pass the props the table renders with
+ * (its `rows` too: which columns show, whether rows have a selection or a
+ * detail cell, how long a full bar is, are worked out from them). No group
+ * headings or subtotals are drawn.
+ */
+export function DataTableRows<T extends Record<string, unknown>>(
+  props: DataTableProps<T>,
+  rows: readonly T[],
+): Html {
+  return renderTable(props, rows);
+}
+
+function renderTable<T extends Record<string, unknown>>(
+  props: DataTableProps<T>,
+  only?: readonly T[],
+): Html {
   const selected = new Set(props.selected ?? []);
   const canSelect = (row: T) => props.rowSelectable?.(row) ?? true;
   const selectableRows = props.rows.filter(canSelect);
@@ -809,15 +1137,20 @@ export function DataTable<T extends Record<string, unknown>>(
   const shown = colAttrs.filter((attrs) => attrs.hidden === undefined).length;
 
   // Detail rows. A table none of whose rows has one draws no toggle column.
-  const detailId = (key: string) => `${props.id}-detail-${key.replace(/\s/g, "_")}`;
-  const details = props.rows.map((row) => {
+  const detailId = (key: string) => `${props.id}-detail-${idPart(key)}`;
+  const detailCache = new Map<T, RowDetail | undefined>();
+  const detailOf = (row: T): RowDetail | undefined => {
+    if (detailCache.has(row)) return detailCache.get(row);
     const content = props.rowDetail?.(row);
     const action = props.rowDetailAction?.(row) || undefined;
-    return content === undefined && action === undefined
+    const detail = content === undefined && action === undefined
       ? undefined
       : { content, action, open: Boolean(props.expanded?.(row)) };
-  });
-  const expandable = details.some(Boolean);
+    detailCache.set(row, detail);
+    return detail;
+  };
+  const expandable = props.rows.some((row) => detailOf(row) !== undefined) ||
+    Boolean(only?.some((row) => detailOf(row) !== undefined));
   // A function replacer: a `$` in a row's name is text, not a pattern.
   const rowLabel = (row: T, key: string) => L.expand.replace("{row}", () => props.rowLabel?.(row) ?? key);
   const selectRow = (key: string) => L.selectRow.replace("{key}", () => key);
@@ -900,23 +1233,34 @@ export function DataTable<T extends Record<string, unknown>>(
     : "";
 
   const span = shown + (selectable ? 1 : 0) + (expandable ? 1 : 0) + (props.rowActions ? 1 : 0);
-  let lastGroup: unknown;
-  const body = props.rows.map((row, index) => {
-    const group = props.rowGroup?.(row);
-    const groupKey = group === undefined ? undefined : typeof group === "string" ? group : String(group);
-    const heading = group !== undefined && (index === 0 || groupKey !== lastGroup)
-      ? html`
-        <tr class="data-table__group">
-          <th scope="colgroup" colspan="${String(span)}">${group}</th>
-        </tr>
-      `
-      : "";
-    lastGroup = groupKey;
+
+  // A column that draws a bar: the largest value on the page is a full bar.
+  const chartMax = props.columns.map((col) => {
+    if (col.chart?.type !== "bar" || col.chart.max !== undefined) return 0;
+    return Math.max(
+      0,
+      ...props.rows.map((row) => {
+        const value = chartValue(col, row);
+        return typeof value === "number" ? value : num(value[0]);
+      }),
+    );
+  });
+  const cellHtml = (col: DataTableColumn<T>, row: T, i: number): Html => {
+    if (col.chart) {
+      return cellOf(col, row, cards, colAttrs[i], chartHtml(col, row, chartMax[i], L), "data-table__cell--chart");
+    }
+    if (col.edit && (col.edit.editable?.(row) ?? true)) {
+      return cellOf(col, row, cards, colAttrs[i], DataTableCellEditor(props, col.key, row), "data-table__cell--edit");
+    }
+    return cellOf(col, row, cards, colAttrs[i]);
+  };
+
+  const rowHtml = (row: T, heading: Html | string): Html => {
     const key = props.rowKey(row);
     const isSelected = selected.has(key) && canSelect(row);
     const own = props.rowAttrs?.(row) ?? {};
     const { class: rowClass, ...rowRest } = own;
-    const detail = details[index];
+    const detail = detailOf(row);
     const rowCls = cx(
       "data-table__row",
       isSelected && "data-table__row--selected",
@@ -942,10 +1286,99 @@ export function DataTable<T extends Record<string, unknown>>(
             )} data-select-row value="${key}"></td>
         `
         : html`<td class="data-table__select"></td>`}${expandCell}${props.columns.map((col, i) =>
-          cellOf(col, row, cards, colAttrs[i])
+          cellHtml(col, row, i)
         )}${props.rowActions ? html`<td class="data-table__actions">${props.rowActions(row)}</td>` : ""}</tr>${after}
     `;
+  };
+
+  // DataTableRows: the rows alone.
+  if (only) return html`${only.map((row) => rowHtml(row, ""))}`;
+
+  // Sections (`groups`): one <tbody> per run of rows with one label.
+  const groups = props.groups;
+  const sectioned = Boolean(groups && props.rowGroup);
+  let lastGroup: unknown;
+  const body = sectioned ? [] : props.rows.map((row, index) => {
+    const group = props.rowGroup?.(row);
+    const groupKey = group === undefined ? undefined : typeof group === "string" ? group : String(group);
+    const heading = group !== undefined && (index === 0 || groupKey !== lastGroup)
+      ? html`
+        <tr class="data-table__group">
+          <th scope="colgroup" colspan="${String(span)}">${group}</th>
+        </tr>
+      `
+      : "";
+    lastGroup = groupKey;
+    return rowHtml(row, heading);
   });
+
+  type Run = { group: string | Html | undefined; key: string; rows: T[] };
+  const runs: Run[] = [];
+  if (sectioned) {
+    for (const row of props.rows) {
+      const group = props.rowGroup!(row);
+      const key = group === undefined ? "" : typeof group === "string" ? group : render(group);
+      const last = runs[runs.length - 1];
+      if (last && last.key === key && (last.group === undefined) === (group === undefined)) last.rows.push(row);
+      else runs.push({ group, key, rows: [row] });
+    }
+  }
+  // A subtotal row: the column's value under each column, `labels.subtotal`
+  // in the first one when it has none; the leading and trailing cells keep
+  // the selection, toggle and actions columns aligned.
+  const subtotalRow = (values: DataTableSubtotal) =>
+    html`<tr class="data-table__subtotal" data-filter-skip>${
+      selectable ? html`<td class="data-table__select"></td>` : ""
+    }${expandable ? html`<td class="data-table__expand"></td>` : ""}${
+      props.columns.map((col, i) => {
+        const value = values[col.key];
+        const cls = cx(
+          col.pinned && "data-table__cell--pinned",
+          col.mono && "data-table__mono",
+          col.numeric && "data-table__num",
+        );
+        if (value === undefined && i === 0) {
+          return html`<th${
+            classAttrs("data-table__subtotal-label", { scope: "row", ...colAttrs[i] }, cls)
+          }>${L.subtotal}</th>`;
+        }
+        const label = cards && value !== undefined ? col.label : undefined;
+        return html`<td${classAttrs(cls, mergeAttrs({ "data-label": label }, colAttrs[i]))}>${
+          value === undefined ? "" : typeof value === "number" ? fmtCount(value) : value
+        }</td>`;
+      })
+    }${props.rowActions ? html`<td class="data-table__actions"></td>` : ""}</tr>`;
+  const sectionHtml = (run: Run, n: number): Html => {
+    const id = `${props.id}-group-${n}`;
+    const folded = Boolean(groups?.collapsible && groups.collapsed?.(run.key, run.rows));
+    const count = !groups?.count
+      ? ""
+      : html`<span class="data-table__group-count">${
+        run.rows.length === 1 ? L.groupCountOne : L.groupCountOther.replace("{n}", () => fmtCount(run.rows.length))
+      }</span>`;
+    const label = html`<span class="data-table__group-label">${run.group ?? ""}</span>${count}`;
+    const title = groups?.collapsible
+      ? html`
+        <button type="button" class="data-table__group-toggle" aria-expanded="${folded
+          ? "false"
+          : "true"}" aria-controls="${id}"
+          data-group-toggle>${Icon("chevronDown", { size: 14 })}${label}</button>
+      `
+      : label;
+    const heading = run.group === undefined ? "" : html`
+      <tr class="data-table__group" data-filter-skip>
+        <th scope="rowgroup" colspan="${String(span)}">${title}</th>
+      </tr>
+    `;
+    const subtotal = groups?.subtotal;
+    const values = typeof subtotal === "function" ? subtotal(run.rows, run.key) : subtotal?.[run.key];
+    return html`<tbody${
+      classAttrs("data-table__section", { id, "data-group": run.key, "data-collapsed": folded ? "" : undefined })
+    }>${heading}${run.rows.map((row) => rowHtml(row, ""))}${values ? subtotalRow(values) : ""}</tbody>`;
+  };
+  const bodies = sectioned
+    ? runs.length ? html`${runs.map(sectionHtml)}` : html`<tbody></tbody>`
+    : html`<tbody>${props.rows.length ? body : ""}</tbody>`;
 
   const count = selected.size === 1 ? L.countOne : L.countOther.replace("{n}", fmtCount(selected.size));
   const all = props.selectAll;
@@ -1034,10 +1467,8 @@ export function DataTable<T extends Record<string, unknown>>(
         tabindex: props.maxHeight || props.pinEnd ? "0" : undefined,
         role: props.pinEnd ? "group" : undefined,
         "aria-label": props.pinEnd ? props.ariaLabel ?? props.scrollLabel ?? props.title ?? L.scroll : undefined,
-      })}>${filterForm}${bulkForm}<table class="data-table__table"><thead>${head}${filterRow}</thead><tbody>${props.rows
-          .length
-        ? body
-        : ""}</tbody></table>${props.rows.length
+      })}>${filterForm}${bulkForm}<table class="data-table__table"><thead>${head}${filterRow}</thead>${bodies}</table>${props
+          .rows.length
         ? noMatches
         : html`<div class="data-table__empty">${props.empty ?? L.empty}</div>`}</div>
   `;
@@ -1082,13 +1513,29 @@ export function DataTable<T extends Record<string, unknown>>(
     })
     : "";
 
+  // Rows the server pushes: what data-table.js needs to fetch and place
+  // them, and the words it announces them with.
+  const live = props.live;
+  const liveAttrs: Attrs = live
+    ? {
+      "data-live-channel": live.channel,
+      "data-live-action": live.action,
+      "data-live-key": live.key ?? "key",
+      "data-live-insert": live.insert ?? "prepend",
+      "data-live-max": live.max === undefined ? undefined : String(live.max),
+      ...labelAttrs({ liveOne: L.liveAddedOne, liveOther: L.liveAddedOther, liveUpdated: L.liveUpdated }),
+    }
+    : {};
   const rootAttrs = classAttrs(
     "data-table",
-    mergeAttrs(props.attrs, { id: props.id, "data-filter-scope": clientFilters ? "" : undefined }),
+    mergeAttrs(props.attrs, { id: props.id, "data-filter-scope": clientFilters ? "" : undefined, ...liveAttrs }),
     cards && "data-table--cards",
     props.pinEnd && "data-table--pin-end",
     expandable && "data-table--expandable",
     hasFilters && "data-table--filters",
+    sectioned && "data-table--groups",
+    sectioned && groups?.sticky && "data-table--sticky-groups",
+    live && "data-table--live",
   );
   return html`<div ${rootAttrs}>${
     props.title || props.toolbar || toggle

@@ -146,6 +146,8 @@ export type CatalogueState = {
   period?: PeriodState;
   /** The orders table's sort, filters, columns and open details. */
   orders?: OrdersState;
+  /** The links grid: the names its editable cells saved, by row id. */
+  gridNames?: Readonly<Record<string, string>>;
 };
 
 export type CatalogueCase = { label: string; html: Html };

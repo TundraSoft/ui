@@ -52,6 +52,31 @@
  * pick in a select and Enter in a text filter submit it with
  * `requestSubmit()`, so the runtime swaps instead of navigating. (Client
  * mode is shared/js/filter.js.)
+ *
+ * Sections (`groups`): [data-group-toggle] in a section's heading folds
+ * the section (`data-collapsed` on its tbody, which CSS reads; the rows
+ * coming back fade in while the section is `.is-unfolding`). What is
+ * folded is remembered per table id and re-applied after a GET swap, like
+ * the selection. Fires `data-table:group` (`detail: { group, collapsed }`)
+ * on the section. Sticky headings sit under the header's measured height
+ * (`--data-table-head-height` on the scroll box), measured on setup, after
+ * swaps and on resize — never while the box is a passing sliver.
+ *
+ * Editable cells (`DataTableColumn.edit`): each is an InlineEdit, which
+ * does the editing; F2 in a cell opens its editor, as Enter on the value
+ * does.
+ *
+ * Rows that arrive (`live`): the table asks the live bridge for
+ * `data-live-channel` (`uiLive.connect`). A `rapid:push` on it fills
+ * `{field}`s of `data-live-action` from the push's data and fetches the
+ * row the server renders with `window.rapid.swap`: in place of the row
+ * already showing with the pushed key (`data-live-key` names the field),
+ * else at the start or end of the table (`data-live-insert`), dropping
+ * the oldest rows beyond `data-live-max`. Pushes are fetched one after
+ * another. A row that arrives — by a push, or by any swap that replaces a
+ * row of a table — glows (`.data-table__row--arrived`, for
+ * `--data-table-glow-duration`), and the change is announced through
+ * `uiLive.announce` in the words of `data-label-live-one|other|updated`.
  */
 (() => {
   /** table id → Set of checked row keys, as of the last change. */
@@ -657,20 +682,257 @@
     });
   }
 
+  /* ------------------------------------------------------------- sections */
+  /** table id → Map(group key → folded?), as of the last fold or swap. */
+  const groupMemory = new Map();
+  /** This table's own sections (not those of a table inside a detail). */
+  const sectionsOf = (table) =>
+    [...table.querySelectorAll("tbody.data-table__section")].filter((section) =>
+      section.closest(".data-table") === table
+    );
+  const groupToggleOf = (section) => section.querySelector(":scope > .data-table__group [data-group-toggle]");
+
+  function captureGroups(table) {
+    if (!table.id) return;
+    const sections = sectionsOf(table).filter(groupToggleOf);
+    if (!sections.length) return groupMemory.delete(table.id);
+    groupMemory.set(
+      table.id,
+      new Map(sections.map((section) => [section.getAttribute("data-group"), section.hasAttribute("data-collapsed")])),
+    );
+  }
+
+  function setFolded(section, folded, animate) {
+    if (section.hasAttribute("data-collapsed") === folded) return false;
+    const toggle = groupToggleOf(section);
+    // Focus in a row that is going away moves to the section's toggle.
+    const focused = document.activeElement;
+    if (
+      folded && toggle && section.contains(focused) && !focused.closest(".data-table__group, .data-table__subtotal")
+    ) {
+      toggle.focus({ preventScroll: true });
+    }
+    section.toggleAttribute("data-collapsed", folded);
+    toggle?.setAttribute("aria-expanded", String(!folded));
+    section.classList.remove("is-unfolding");
+    if (!folded && animate) {
+      const cell = section.querySelector(":scope > .data-table__row > td");
+      if (cell) {
+        section.classList.add("is-unfolding");
+        afterAnimation(cell, () => section.classList.remove("is-unfolding"));
+      }
+    }
+    return true;
+  }
+
+  document.addEventListener("click", (event) => {
+    const toggle = event.target.closest?.("[data-group-toggle]");
+    const section = toggle?.closest("tbody.data-table__section");
+    if (!section) return;
+    const folded = !section.hasAttribute("data-collapsed");
+    if (!setFolded(section, folded, true)) return;
+    const table = section.closest(".data-table");
+    if (table) captureGroups(table);
+    section.dispatchEvent(
+      new CustomEvent("data-table:group", {
+        bubbles: true,
+        detail: { group: section.getAttribute("data-group"), collapsed: folded },
+      }),
+    );
+  });
+
+  // After a sort or page swap: the groups the person had folded stay folded.
+  function restoreGroups(table) {
+    const memory = table.id && groupMemory.get(table.id);
+    if (!memory) return;
+    sectionsOf(table).forEach((section) => {
+      const folded = memory.get(section.getAttribute("data-group"));
+      if (typeof folded === "boolean" && groupToggleOf(section)) setFolded(section, folded, false);
+    });
+  }
+
+  /* A heading sticks under the header, which a filter row makes taller
+     than its token: the measured height goes on the scroll box. Measured
+     on setup, after swaps and on resize, not from an observer; and never
+     while the box is a sliver (a full-page screenshot shrinks the page to
+     1×1 for a moment — see fitDetails). */
+  const STICKY_BOX = ".data-table--sticky-groups .data-table__scroll";
+  function fitHead(box) {
+    const head = box.querySelector(":scope > .data-table__table > thead");
+    if (!head || box.clientWidth < MIN_DETAIL_WIDTH) return;
+    const height = head.getBoundingClientRect().height;
+    // The card layout hides the header (a 1px box): nothing to sit under.
+    if (height < 8) return;
+    box.style.setProperty("--data-table-head-height", `${height}px`);
+  }
+  const fitHeads = () => document.querySelectorAll(STICKY_BOX).forEach(fitHead);
+  addEventListener("resize", fitHeads);
+
+  /* --------------------------------------------------------- editable cells */
+  // F2 opens a cell's editor, as Enter on its value does.
+  document.addEventListener("keydown", (event) => {
+    if (event.key !== "F2" || event.defaultPrevented || event.isComposing) return;
+    const cell = event.target.closest?.(".data-table td.data-table__cell--edit");
+    const open = cell?.querySelector("[data-inline-edit-open]");
+    if (!open || open.disabled || open.closest("[data-editing]")) return;
+    event.preventDefault();
+    open.click();
+  });
+
+  /* ------------------------------------------------------------ pushed rows */
+  const ARRIVED = "data-table__row--arrived";
+  const glowTimers = new WeakMap();
+  /** The glow's length in ms, from the token (`--data-table-glow-duration`). */
+  function glowTime(row) {
+    const value = getComputedStyle(row).getPropertyValue("--data-table-glow-duration").trim();
+    const n = parseFloat(value);
+    if (!Number.isFinite(n)) return 2000;
+    return value.endsWith("ms") ? n : n * 1000;
+  }
+  /**
+   * Marks a row while it glows. The mark goes after the token's time,
+   * whatever ran: with reduced motion the glow is a still ground, and in a
+   * contrast theme a rule, neither of which ends in an animationend.
+   */
+  function glow(row) {
+    if (!row?.isConnected) return;
+    clearTimeout(glowTimers.get(row));
+    row.classList.remove(ARRIVED);
+    void row.offsetWidth; // a second glow in a row starts over
+    row.classList.add(ARRIVED);
+    glowTimers.set(row, setTimeout(() => row.classList.remove(ARRIVED), glowTime(row) + 100));
+  }
+
+  const LIVE_WORDS = {
+    one: ["data-label-live-one", "1 new row"],
+    other: ["data-label-live-other", "{n} new rows"],
+    updated: ["data-label-live-updated", "A row was updated"],
+  };
+  // The words the template rendered on the root; the English is only for
+  // hand-written markup that left them out.
+  const liveWords = (table, name, n) =>
+    (table.getAttribute(LIVE_WORDS[name][0]) || LIVE_WORDS[name][1]).replace("{n}", () => String(n));
+
+  /** The action URL with each `{field}` filled from the push, or null when one is missing. */
+  function liveUrl(action, data) {
+    let complete = true;
+    const url = action.replace(/\{([A-Za-z0-9_-]+)\}/g, (_, field) => {
+      const value = globalThis.uiLive ? globalThis.uiLive.value(data, field) : null;
+      if (value === null) {
+        complete = false;
+        return "";
+      }
+      return encodeURIComponent(value);
+    });
+    return complete && url ? url : null;
+  }
+
+  /** This table's own data rows (a table inside a detail keeps its own). */
+  const ownRows = (table) =>
+    [...table.querySelectorAll("tr[data-row-key]")].filter((row) => row.closest(".data-table") === table);
+
+  async function swapInto(url, target, swap) {
+    try {
+      return Boolean(await globalThis.rapid.swap(url, target, { swap }));
+    } catch {
+      return false;
+    }
+  }
+
+  /** A row and the detail row that follows it. */
+  function removeRow(row) {
+    const next = row.nextElementSibling;
+    if (next?.matches("tr[data-detail-for]")) next.remove();
+    row.remove();
+  }
+
+  function trimRows(table, fromEnd) {
+    const max = Number(table.getAttribute("data-live-max"));
+    if (!(max > 0)) return;
+    const rows = ownRows(table);
+    while (rows.length > max) {
+      const old = fromEnd ? rows.pop() : rows.shift();
+      // Focus never falls to <body> with the row it was in.
+      if (old.contains(document.activeElement)) table.querySelector(".data-table__scroll")?.focus?.();
+      removeRow(old);
+    }
+  }
+
+  async function landRow(table, url, key) {
+    if (!table.isConnected) return;
+    const existing = key === null ? undefined : ownRows(table).find((row) => row.getAttribute("data-row-key") === key);
+    if (existing) {
+      // An outer swap of the row: the reply brings the row (and its detail
+      // row, which replaces the old one). The glow comes from rapid:swapped.
+      const oldDetail = existing.nextElementSibling?.matches("tr[data-detail-for]")
+        ? existing.nextElementSibling
+        : null;
+      if (!(await swapInto(url, existing, "outer"))) return;
+      const fresh = ownRows(table).find((row) => row.getAttribute("data-row-key") === key);
+      if (oldDetail && fresh && fresh.nextElementSibling !== oldDetail) oldDetail.remove();
+      globalThis.uiLive?.announce(liveWords(table, "updated", 1));
+      return;
+    }
+    const grid = table.querySelector(".data-table__table");
+    const append = table.getAttribute("data-live-insert") === "append";
+    const body = grid && (append ? grid.tBodies[grid.tBodies.length - 1] : grid.tBodies[0]);
+    if (!body) return;
+    const before = new Set(body.rows);
+    if (!(await swapInto(url, body, append ? "append" : "prepend"))) return;
+    const added = [...body.rows].filter((row) => !before.has(row) && row.matches("tr[data-row-key]"));
+    if (!added.length) return;
+    added.forEach(glow);
+    trimRows(table, !append);
+    // The empty state of a table that had no rows goes with the first one.
+    table.querySelectorAll(".data-table__empty:not([data-filter-empty])").forEach((empty) => {
+      if (empty.closest(".data-table") === table) empty.hidden = true;
+    });
+    globalThis.uiLive?.announce(
+      added.length === 1 ? liveWords(table, "one", 1) : liveWords(table, "other", added.length),
+    );
+  }
+
+  /** table → the pushes in flight, one after another. */
+  const liveChains = new WeakMap();
+  function receive(table, data) {
+    if (typeof globalThis.rapid?.swap !== "function") return;
+    const url = liveUrl(table.getAttribute("data-live-action") || "", data);
+    if (!url) return;
+    const key = globalThis.uiLive?.value(data, table.getAttribute("data-live-key") || "key") ?? null;
+    const chain = (liveChains.get(table) || Promise.resolve()).then(() => landRow(table, url, key)).catch(() => {});
+    liveChains.set(table, chain);
+  }
+
+  document.addEventListener("rapid:push", (event) => {
+    const detail = event.detail;
+    if (!detail || typeof detail.channel !== "string") return;
+    document.querySelectorAll(".data-table[data-live-channel]").forEach((table) => {
+      if (table.getAttribute("data-live-channel") === detail.channel) receive(table, detail.data);
+    });
+  });
+
+  globalThis.uiInit(".data-table[data-live-channel]", (table) => {
+    globalThis.uiLive?.connect(table.getAttribute("data-live-channel"));
+    globalThis.uiLive?.announcer();
+  });
+
   function initAll(keepSelection) {
     // Columns first: hiding one changes the widths everything below fits to.
     initColumns();
     watchPinned();
     watchDetails();
+    fitHeads();
     document.querySelectorAll(".data-table").forEach(nameRows);
     document.querySelectorAll(".data-table").forEach((table) => {
       if (keepSelection) {
         restore(table);
         restoreDetails(table);
+        restoreGroups(table);
       }
       refresh(table);
       remember(table);
       captureDetails(table);
+      captureGroups(table);
     });
   }
 
@@ -678,5 +940,9 @@
   document.addEventListener("rapid:swapped", (event) => {
     const method = String(event.detail?.method ?? "get").toLowerCase();
     initAll(method === "get");
+    // A swap that put a row in place of a row: the row glows.
+    if (event.target.matches?.("tr.data-table__row[data-row-key]") && event.target.closest(".data-table")) {
+      glow(event.target);
+    }
   });
 })();
