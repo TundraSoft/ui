@@ -169,3 +169,61 @@
 .diff--lg {
   --diff-max-height: 32rem;
 }
+
+/* Word marks (`DiffLine.words`): the words that changed inside a changed
+   line, on a stronger tone than the line's own, struck when removed and
+   underlined when added — the line is legible without its colours. */
+.diff__word {
+  border-radius: 2px;
+  text-decoration-thickness: var(--border-width-thick);
+  text-underline-offset: 0.2em;
+}
+
+.diff__word--remove {
+  background: var(--color-danger);
+  color: var(--color-danger-contrast);
+  text-decoration-line: line-through;
+  @supports (color: color-mix(in oklab, red, blue)) {
+    background: color-mix(in oklab, var(--color-danger) 24%, var(--color-danger-soft));
+    color: var(--color-danger-soft-text);
+  }
+}
+
+.diff__word--add {
+  background: var(--color-success);
+  color: var(--color-success-contrast);
+  text-decoration-line: underline;
+  @supports (color: color-mix(in oklab, red, blue)) {
+    background: color-mix(in oklab, var(--color-success) 24%, var(--color-success-soft));
+    color: var(--color-success-soft-text);
+  }
+}
+
+/* Inline: a changed line drawn once, its removed and added words in place. */
+.diff--inline .diff__line--change .diff__text::before {
+  content: "\00B1";
+  color: var(--color-text-subtle);
+}
+
+.diff--inline .diff__line--change .diff__no {
+  background: var(--color-surface-alt);
+}
+
+/* Forced colours drop the marks' grounds: the strike and the underline
+   still say which is which, and the added words take the highlight. */
+@media (forced-colors: active) {
+  .diff__word--add {
+    forced-color-adjust: none;
+    background: Highlight;
+    color: HighlightText;
+  }
+
+  .diff__word--remove {
+    text-decoration-style: double;
+  }
+}
+
+/* A removal right beside its replacement: a hair of room between the two marks. */
+.diff__word--remove + .diff__word--add {
+  margin-inline-start: 2px;
+}

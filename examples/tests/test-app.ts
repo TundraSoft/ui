@@ -692,6 +692,41 @@ for (const name of layoutNames) {
     );
     ok(await stillSamePage(page), "forms page: the sanitise request caused a navigation");
   }
+  // The editor's @ list with a real mention route: what the person types
+  // after the @ is sent as `q` and the server's EditorMentionList (the
+  // query marked in each name) replaces the rendered people.
+  {
+    const field = "#cat-ed-suggest-md";
+    await click(page, field);
+    await page.$eval(field, (el) => {
+      const ta = el as HTMLTextAreaElement;
+      ta.setSelectionRange(ta.value.length, ta.value.length);
+    });
+    await page.keyboard.type("Thanks @lov");
+    const served = await page.waitForFunction(
+      (sel) => {
+        const panel = document.querySelector<HTMLElement>(`${sel}-mention`);
+        const options = [...(panel?.querySelectorAll("[role=option]:not([hidden])") ?? [])];
+        return panel && !panel.hidden && options.length === 1 && options[0].querySelector(".combobox__match")
+          ? options[0].textContent
+          : null;
+      },
+      { timeout: 5000 },
+      field,
+    ).then((h) => h.jsonValue()).catch(() => null);
+    ok(
+      typeof served === "string" && served.includes("Ada Lovelace"),
+      `forms page: the editor's @ list was not filtered by the mention route (${served})`,
+    );
+    await page.keyboard.press("Enter");
+    await pause(200);
+    const written = await page.$eval(field, (el) => (el as HTMLTextAreaElement).value);
+    ok(
+      written.endsWith("Thanks [@Ada Lovelace](mention:ada) "),
+      `forms page: picking from the served @ list did not write the mention (${JSON.stringify(written)})`,
+    );
+    ok(await stillSamePage(page), "forms page: the mention search caused a navigation");
+  }
   // A real multipart upload: pending row on submit, then the server's row.
   {
     const samplePath = `${outDir}/sample-upload.txt`;

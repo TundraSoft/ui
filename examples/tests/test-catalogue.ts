@@ -14287,6 +14287,264 @@ async function staticDemoResults(group: string): Promise<void> {
 
 /* Motion round (2026-12-16): what each new effect must do, measured. */
 /**
+ * The editor's suggestion lists and the word diff (the "Markdown and
+ * WYSIWYG editors" mocks, part B, 2026-12-17): `/` opens the block list
+ * under the trigger character and a filtered pick sets a heading in both
+ * modes, Escape closes it and keeps the text, `@` lists people and writes
+ * a mention (a chip in html mode that the submitted HTML and the paste
+ * whitelist keep), `:sm` lists emoji and inserts one, nothing opens while
+ * an IME composes, and a word diff marks only the words that changed.
+ */
+async function editorMocksB(group: string): Promise<void> {
+  if (group !== "forms" && group !== "cards") return;
+  const p = await openPage();
+  const visible = (sel: string) =>
+    p.$$eval(`${sel} [role=option]:not([hidden])`, (els) => els.map((e) => e.textContent?.trim() ?? ""));
+  const shown = (sel: string) => p.$eval(sel, (el) => !(el as HTMLElement).hidden);
+  const marks = (sel: string) =>
+    p.$eval(sel, (el) => ({
+      del: [...el.querySelectorAll("del.diff__word")].map((d) => d.textContent),
+      ins: [...el.querySelectorAll("ins.diff__word")].map((d) => d.textContent),
+      unmarkedRows: [...el.querySelectorAll("tr")].filter((tr) => !tr.querySelector(".diff__word")).map((tr) =>
+        tr.querySelector(".diff__text")?.textContent ?? ""
+      ),
+    }));
+
+  if (group === "forms") {
+    await go(p, "editor");
+    /* ---- markdown */
+    const md = "#cat-ed-suggest-md";
+    await p.evaluate((sel) => {
+      document.querySelector(`${sel}-editor`)!.scrollIntoView({ block: "center", behavior: "instant" });
+      const ta = document.querySelector<HTMLTextAreaElement>(sel)!;
+      ta.focus();
+      ta.setSelectionRange(ta.value.length, ta.value.length);
+    }, md);
+    await p.keyboard.type("/");
+    await pause();
+    const opened = await p.evaluate((sel) => {
+      const ta = document.querySelector<HTMLTextAreaElement>(sel)!;
+      const panel = document.querySelector<HTMLElement>(`${sel}-slash`)!;
+      const t = ta.getBoundingClientRect();
+      const r = panel.getBoundingClientRect();
+      const line = parseFloat(getComputedStyle(ta).lineHeight);
+      const pad = parseFloat(getComputedStyle(ta).paddingLeft);
+      return {
+        hidden: panel.hidden,
+        position: getComputedStyle(panel).position,
+        // "/" is the first character of the textarea's third line.
+        dx: Math.round(r.left - (t.left + ta.clientLeft + pad)),
+        dy: Math.round(r.top - (t.top + ta.clientTop + parseFloat(getComputedStyle(ta).paddingTop) + 3 * line)),
+        active: ta.getAttribute("aria-activedescendant"),
+        options: panel.querySelectorAll("[role=option]:not([hidden])").length,
+      };
+    }, md);
+    check(
+      !opened.hidden && opened.position === "fixed" && Math.abs(opened.dx) <= 4 && opened.dy >= 0 && opened.dy <= 10 &&
+        opened.active === "cat-ed-suggest-md-slash-opt-0" && opened.options === 12,
+      `forms: "/" did not open the block list at the caret (${JSON.stringify(opened)})`,
+    );
+    await p.keyboard.type("h2");
+    await pause();
+    const filtered = await visible(`${md}-slash`);
+    await p.keyboard.press("Enter");
+    await pause();
+    const afterHeading = await p.$eval(md, (el) => (el as HTMLTextAreaElement).value);
+    check(
+      filtered.length === 1 && filtered[0].includes("Heading 2") && afterHeading.endsWith("\n## ") &&
+        !(await shown(`${md}-slash`)),
+      `forms: "/h2" + Enter did not make a heading in markdown (${JSON.stringify({ filtered, afterHeading })})`,
+    );
+    // Escape closes the list and keeps the text; the same token stays closed while typing on.
+    await p.keyboard.type("Plan /qu");
+    await pause();
+    const quoteOpen = await shown(`${md}-slash`);
+    await p.keyboard.press("Escape");
+    await pause();
+    await p.keyboard.type("o");
+    await pause();
+    const afterEscape = {
+      open: await shown(`${md}-slash`),
+      value: await p.$eval(md, (el) => (el as HTMLTextAreaElement).value),
+      active: await p.$eval(md, (el) => el.getAttribute("aria-activedescendant")),
+    };
+    check(
+      quoteOpen && !afterEscape.open && afterEscape.value.endsWith("## Plan /quo") && afterEscape.active === null,
+      `forms: Escape did not close the block list and keep the text (${JSON.stringify({ quoteOpen, afterEscape })})`,
+    );
+    for (let i = 0; i < 4; i++) await p.keyboard.press("Backspace");
+    // @ lists people; the pick is a Markdown link to mention:<id>.
+    await p.keyboard.type("@ma");
+    await pause(400);
+    const people = await visible(`${md}-mention`);
+    await p.keyboard.press("Enter");
+    await pause();
+    // :sm lists emoji; the pick is the character.
+    await p.keyboard.type(":s");
+    await pause();
+    const oneLetter = await shown(`${md}-emoji`);
+    await p.keyboard.type("m");
+    await pause();
+    const emoji = await visible(`${md}-emoji`);
+    await p.keyboard.press("Enter");
+    await pause();
+    const mdValue = await p.$eval(md, (el) => (el as HTMLTextAreaElement).value);
+    check(
+      people.length === 1 && people[0].includes("Maya Patel") &&
+        mdValue.endsWith("## Plan [@Maya Patel](mention:maya) \u{1F604} "),
+      `forms: "@ma" did not write a mention in markdown (${JSON.stringify({ people, mdValue })})`,
+    );
+    check(
+      !oneLetter && emoji.some((e) => e.includes(":smile:")) && emoji.every((e) => e.includes("sm")),
+      `forms: ":sm" did not list emoji (one letter open ${oneLetter}; ${JSON.stringify(emoji)})`,
+    );
+    // No list opens while an IME composes, even for a trigger character.
+    await p.keyboard.press("Enter");
+    const cdp = await p.createCDPSession();
+    await cdp.send("Input.imeSetComposition", { text: "/", selectionStart: 1, selectionEnd: 1 });
+    await pause();
+    const composing = await shown(`${md}-slash`);
+    await cdp.send("Input.imeSetComposition", { text: "/h", selectionStart: 2, selectionEnd: 2 });
+    await pause();
+    const stillComposing = await shown(`${md}-slash`);
+    await cdp.send("Input.insertText", { text: "" });
+    await cdp.detach();
+    check(!composing && !stillComposing, "forms: a suggestion list opened in the middle of an IME composition");
+    await p.keyboard.press("Escape");
+
+    /* ---- html */
+    const ht = "#cat-ed-suggest-html";
+    await p.evaluate((sel) => {
+      document.querySelector(`${sel}-editor`)!.scrollIntoView({ block: "center", behavior: "instant" });
+    }, ht);
+    await p.click(`${ht}-editor [data-editor-surface] p:last-child`);
+    await p.keyboard.type("/head");
+    await pause();
+    const htmlList = await visible(`${ht}-slash`);
+    const caretGap = await p.evaluate((sel) => {
+      const panel = document.querySelector<HTMLElement>(`${sel}-slash`)!.getBoundingClientRect();
+      const para = document.querySelector(`${sel}-editor [data-editor-surface] p:last-child`)!.getBoundingClientRect();
+      return { dx: Math.round(panel.left - para.left), dy: Math.round(panel.top - para.bottom) };
+    }, ht);
+    await p.keyboard.press("ArrowDown");
+    await p.keyboard.press("Enter");
+    await pause();
+    await p.keyboard.type("Agenda");
+    await pause();
+    const htmlHeading = await p.$eval(`${ht}-editor [data-editor-surface]`, (el) => el.innerHTML);
+    check(
+      htmlList.length === 3 && Math.abs(caretGap.dx) <= 4 && caretGap.dy >= -2 && caretGap.dy <= 12 &&
+        htmlHeading.endsWith("<h2>Agenda</h2>"),
+      `forms: "/head", ↓, Enter did not make a heading in html mode (${
+        JSON.stringify({ htmlList, caretGap, htmlHeading })
+      })`,
+    );
+    // Escape keeps the "/" typed.
+    await p.keyboard.press("Enter");
+    await p.keyboard.type("Ask /");
+    await pause();
+    const htmlOpen = await shown(`${ht}-slash`);
+    await p.keyboard.press("Escape");
+    await pause();
+    const htmlEscaped = {
+      open: await shown(`${ht}-slash`),
+      text: await p.$eval(`${ht}-editor [data-editor-surface] p:last-child`, (el) => el.textContent),
+    };
+    check(
+      htmlOpen && !htmlEscaped.open && htmlEscaped.text?.replace(/ /g, " ") === "Ask /",
+      `forms: Escape in html mode did not keep the text (${JSON.stringify({ htmlOpen, htmlEscaped })})`,
+    );
+    await p.keyboard.press("Backspace");
+    await p.keyboard.type("@pri");
+    await pause(400);
+    const htmlPeople = await visible(`${ht}-mention`);
+    await p.keyboard.press("Enter");
+    await pause();
+    await p.keyboard.type("and :tad");
+    await pause();
+    await p.keyboard.press("Tab");
+    await pause();
+    const chip = await p.evaluate((sel) => {
+      const surface = document.querySelector(`${sel}-editor [data-editor-surface]`)!;
+      const a = surface.querySelector<HTMLElement>('a.mention[data-mention-id="priya"]');
+      const ta = document.querySelector<HTMLTextAreaElement>(sel)!;
+      return {
+        chip: a
+          ? { text: a.textContent, editable: a.getAttribute("contenteditable"), inP: a.parentElement?.tagName }
+          : null,
+        line: surface.querySelector("p:last-child")?.textContent?.replace(/ /g, " "),
+        submitted: ta.value,
+      };
+    }, ht);
+    check(
+      htmlPeople.length === 1 && chip.chip?.text === "@Priya Nair" && chip.chip.editable === "false" &&
+        chip.chip.inP === "P" && chip.line === "Ask @Priya Nair and \u{1F389} " &&
+        chip.submitted.includes('<a class="mention" data-mention-id="priya">@Priya Nair</a>') &&
+        chip.submitted.includes('<a class="mention" data-mention-id="jon">@Jon Reyes</a>') &&
+        !chip.submitted.includes("contenteditable"),
+      `forms: the html mention chip (${JSON.stringify({ htmlPeople, chip })})`,
+    );
+    // A pasted chip survives the paste whitelist; a hostile one does not.
+    const pasted = await p.evaluate((sel) => {
+      const surface = document.querySelector<HTMLElement>(`${sel}-editor [data-editor-surface]`)!;
+      surface.focus();
+      const range = document.createRange();
+      range.selectNodeContents(surface.querySelector("p:last-child")!);
+      range.collapse(false);
+      const s = getSelection()!;
+      s.removeAllRanges();
+      s.addRange(range);
+      const data = new DataTransfer();
+      data.setData(
+        "text/html",
+        '<p><a class="mention" data-mention-id="sam" onclick="window.__owned=1">@Sam Ortiz</a>' +
+          '<a class="mention" data-mention-id="x&quot; onmouseover=&quot;1">@Evil</a></p>',
+      );
+      data.setData("text/plain", "@Sam Ortiz @Evil");
+      surface.dispatchEvent(new ClipboardEvent("paste", { clipboardData: data, bubbles: true, cancelable: true }));
+      const sam = surface.querySelector('a.mention[data-mention-id="sam"]');
+      return {
+        sam: sam ? { editable: sam.getAttribute("contenteditable"), onclick: sam.hasAttribute("onclick") } : null,
+        evil: surface.querySelectorAll("a.mention").length,
+        submitted: document.querySelector<HTMLTextAreaElement>(sel)!.value,
+      };
+    }, ht);
+    check(
+      pasted.sam?.editable === "false" && !pasted.sam.onclick && pasted.evil === 3 &&
+        pasted.submitted.includes('<a class="mention" data-mention-id="sam">@Sam Ortiz</a>') &&
+        !pasted.submitted.includes("onclick") && !pasted.submitted.includes("onmouseover"),
+      `forms: a pasted mention chip (${JSON.stringify(pasted).slice(0, 600)})`,
+    );
+
+    /* ---- the editor's compare: a word diff of two versions */
+    const versions = await marks("#cat-ed-versions");
+    check(
+      JSON.stringify(versions.del) === JSON.stringify(["Monday.", "link and", "for the poster."]) &&
+        JSON.stringify(versions.ins) === JSON.stringify(["Tuesday at 9am.", "tracked link,", "and a short guide."]) &&
+        versions.unmarkedRows.some((t) => t === "Reports refresh hourly and are emailed on Fridays.") &&
+        versions.unmarkedRows.some((t) => t === "Questions go to the launch channel."),
+      `forms: the versions word diff marks more than the changed words (${JSON.stringify(versions)})`,
+    );
+  }
+
+  if (group === "cards") {
+    await go(p, "diff");
+    for (const view of ["unified", "split", "inline"]) {
+      const m = await marks(`#cat-diff-words-${view}`);
+      check(
+        JSON.stringify(m.del) === JSON.stringify(["hourly", "Fridays."]) &&
+          JSON.stringify(m.ins) === JSON.stringify(["every 15 minutes", "Fridays to the whole team."]) &&
+          m.unmarkedRows.some((t) => t.includes("The archive keeps ninety days.")),
+        `cards: the ${view} word diff marks the wrong words (${JSON.stringify(m)})`,
+      );
+    }
+    const line = await marks("#cat-diff-words-line");
+    check(line.del.length === 0 && line.ins.length === 0, "cards: granularity line marked words");
+  }
+  await p.close();
+}
+
+/**
  * Brevily's shared-UI asks (2026-12-16): the Combobox create form, the
  * ActionStrip and its one ActionSheet, InfoTip / data-tip / the warm
  * tooltip, a Popover opened from a trigger elsewhere, the confirm dialog's
@@ -17655,6 +17913,7 @@ for (const group of catalogueGroups) {
   await staticDemoResults(group.id).catch((e) => fail(`${group.id}: the static demo checks threw: ${e}`));
   await pricingMocks(group.id).catch((e) => fail(`${group.id}: the pricing mock checks threw: ${e}`));
   await cardMocks(group.id).catch((e) => fail(`${group.id}: the card checks threw: ${e}`));
+  await editorMocksB(group.id).catch((e) => fail(`${group.id}: the editor suggestion checks threw: ${e}`));
 }
 
 await browser.close();
