@@ -1,0 +1,87 @@
+/* NotificationBell: the count sits on the bell's shoulder; a ring is a
+   short swing from the bell's top (notification-bell.js plays it). */
+.bell {
+  position: relative;
+}
+
+.bell--bare {
+  display: inline-grid;
+  place-items: center;
+}
+
+.bell__icon {
+  display: inline-grid;
+  place-items: center;
+  transform-origin: 50% 2px;
+}
+
+.bell.is-ringing .bell__icon {
+  animation: bell-ring calc(var(--duration-slow) * 2.5) var(--ease-out);
+}
+
+@keyframes bell-ring {
+  10% {
+    rotate: 14deg;
+  }
+
+  25% {
+    rotate: -12deg;
+  }
+
+  40% {
+    rotate: 9deg;
+  }
+
+  55% {
+    rotate: -6deg;
+  }
+
+  70% {
+    rotate: 3deg;
+  }
+
+  85% {
+    rotate: -1deg;
+  }
+}
+
+.bell__badge {
+  position: absolute;
+  top: calc(var(--space-1) * -0.5);
+  inset-inline-end: calc(var(--space-1) * -0.5);
+  display: inline-flex;
+  align-items: center;
+  min-width: 1.15rem;
+  height: 1.15rem;
+  padding-inline: var(--space-1);
+  justify-content: center;
+  border: var(--border-width-thick) solid var(--color-surface);
+  border-radius: var(--radius-full);
+  background: var(--color-danger);
+  color: var(--color-danger-contrast);
+  font-size: var(--font-size-2xs);
+  font-weight: var(--font-weight-semibold);
+  line-height: 1;
+  pointer-events: none;
+}
+
+.bell__badge[hidden] {
+  display: none;
+}
+
+.bell__badge:not([hidden]) {
+  animation: ui-scale-in var(--duration-base) var(--ease-spring);
+}
+
+.bell__badge .rolling-number {
+  line-height: 1;
+}
+
+@media (forced-colors: active) {
+  .bell__badge {
+    border-color: Canvas;
+    background: Highlight;
+    color: HighlightText;
+    forced-color-adjust: none;
+  }
+}

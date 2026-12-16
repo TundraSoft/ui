@@ -237,20 +237,172 @@
   }
 }
 
-/* CopyButton: the label and its "Copied" twin share one box; copy.js
-   marks the button `data-copied` for two seconds. */
+/* CopyButton: the label and its "Copied" twin share one grid cell, so the
+   button keeps one width. copy.js marks it `data-copied` for two seconds:
+   the label shrinks away, the twin grows in and its tick draws itself. */
+.btn--copy {
+  display: inline-grid;
+  place-items: center;
+}
+
 .btn--copy .btn__copy-label,
 .btn--copy .btn__copy-done {
+  grid-area: 1 / 1;
   display: inline-flex;
   align-items: center;
   gap: var(--space-1);
+  transition: opacity var(--duration-fast) var(--ease-out), scale var(--duration-base) var(--ease-spring), visibility
+    0s;
 }
 
+/* The hidden twin is visibility: hidden (out of the accessible name), set
+   only once its fade has run. */
 .btn--copy .btn__copy-done,
 .btn--copy[data-copied] .btn__copy-label {
-  display: none;
+  opacity: 0;
+  scale: 0.6;
+  visibility: hidden;
+  transition: opacity var(--duration-fast) var(--ease-out), scale var(--duration-base) var(--ease-spring),
+    visibility 0s linear var(--duration-fast);
 }
 
 .btn--copy[data-copied] .btn__copy-done {
+  opacity: 1;
+  scale: 1;
+  visibility: visible;
+}
+
+.btn--copy:is(.btn--outline, .btn--ghost)[data-copied] .btn__copy-done {
+  color: var(--color-success);
+}
+
+.btn--copy .btn__copy-done polyline {
+  stroke-dasharray: 24;
+  stroke-dashoffset: 24;
+}
+
+.btn--copy[data-copied] .btn__copy-done polyline {
+  stroke-dashoffset: 0;
+  transition: stroke-dashoffset var(--duration-slow) var(--ease-out) var(--duration-fast);
+}
+
+/* Hold to confirm (hold): the fill is a copy of the label in the fill's
+   colours, clipped from the inline end and swept open while the button is
+   held (button.js sets --btn-hold-duration); letting go rubs it back. */
+.btn--hold {
+  --btn-hold-fill: var(--color-accent);
+  --btn-hold-text: var(--color-accent-contrast);
+
+  position: relative;
+  isolation: isolate;
+  user-select: none;
+  -webkit-user-select: none;
+  -webkit-touch-callout: none;
+}
+
+.btn--hold:is(.btn--secondary, .btn--outline, .btn--subtle, .btn--ghost) {
+  --btn-hold-fill: var(--color-text);
+  --btn-hold-text: var(--color-surface);
+}
+
+.btn--hold:is(.btn--accent, .btn--danger) {
+  --btn-hold-fill: var(--color-primary);
+  --btn-hold-text: var(--color-primary-contrast);
+}
+
+.btn__hold {
+  position: absolute;
+  inset: calc(var(--border-width) * -1);
   display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: inherit;
+  border-radius: inherit;
+  background: var(--btn-hold-fill);
+  color: var(--btn-hold-text);
+  clip-path: inset(0 100% 0 0);
+  pointer-events: none;
+  transition: clip-path var(--duration-slow) var(--ease-out);
+}
+
+[dir="rtl"] .btn__hold {
+  clip-path: inset(0 0 0 100%);
+}
+
+.btn--hold.is-holding .btn__hold,
+.btn--hold.is-held .btn__hold {
+  clip-path: inset(0);
+  transition: clip-path var(--btn-hold-duration, 1200ms) linear;
+}
+
+.btn--hold.is-holding {
+  scale: 0.97;
+}
+
+.btn--hold.is-held {
+  animation: ui-pop var(--duration-slow) var(--ease-spring);
+}
+
+/* Progress (progress): a bar along the bottom edge in the text colour,
+   filled from --btn-progress (button.js), sweeping while the total is
+   unknown. */
+.btn--progress {
+  position: relative;
+  overflow: hidden;
+}
+
+.btn__progress {
+  position: absolute;
+  inset-inline: 0;
+  inset-block-end: 0;
+  height: var(--border-width-thick);
+  background: currentColor;
+  opacity: 0;
+  transform: scaleX(var(--btn-progress, 0));
+  transform-origin: left;
+  pointer-events: none;
+  transition: transform var(--duration-base) linear, opacity var(--duration-fast) var(--ease-out);
+}
+
+[dir="rtl"] .btn__progress {
+  transform-origin: right;
+}
+
+.btn--progress.is-progressing {
+  cursor: progress;
+}
+
+.btn--progress.is-progressing .btn__progress {
+  opacity: 0.85;
+}
+
+.btn--progress.is-indeterminate .btn__progress {
+  transform: scaleX(0.35);
+  animation: btn-progress-sweep calc(var(--duration-slow) * 4) var(--ease-in-out) infinite;
+}
+
+@keyframes btn-progress-sweep {
+  from {
+    translate: -100% 0;
+  }
+
+  to {
+    translate: 290% 0;
+  }
+}
+
+@media (forced-colors: active) {
+  .btn__hold {
+    background: Highlight;
+    color: HighlightText;
+    forced-color-adjust: none;
+  }
+
+  .btn__progress {
+    background: Highlight;
+  }
+}
+
+[dir="rtl"] .btn--progress.is-indeterminate .btn__progress {
+  animation-direction: reverse;
 }

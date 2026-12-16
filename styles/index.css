@@ -132,3 +132,15 @@
 @import "../components/presence/presence.css" layer(components);
 @import "../components/loading-bar/loading-bar.css" layer(components);
 @import "../components/load-more/load-more.css" layer(components);
+
+/* Feedback that moves (2026-12-16) */
+@import "../components/rolling-number/rolling-number.css" layer(components);
+@import "../components/notification-bell/notification-bell.css" layer(components);
+@import "../components/status-island/status-island.css" layer(components);
+@import "../components/streaming-text/streaming-text.css" layer(components);
+@import "../components/like-button/like-button.css" layer(components);
+@import "../components/liquid-gauge/liquid-gauge.css" layer(components);
+
+/* Motion effects (2026-12-16) — after every component, so a ripple host's
+   overflow and a hold fill's clip win over a component's own rules. */
+@import "../components/effects/effects.css" layer(components);

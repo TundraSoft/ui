@@ -44,6 +44,14 @@ export type NumberInputProps = {
   unit?: string;
   /** @default "plain" */
   format?: NumberInputFormat;
+  /**
+   * Drag left or right on the field's label (a `FormField` label, or any
+   * `<label for>` naming it) or on the unit to change the value, like a
+   * design tool: one step per `scrub` pixels (`true` = 4), Shift for ten
+   * steps. Typing, the steppers and the arrow keys still work; without the
+   * script the label is a plain label.
+   */
+  scrub?: boolean | number;
   /** Built-in text — the accessible names of the two steppers; see `NumberInputLabels`. */
   labels?: Partial<NumberInputLabels>;
   /** Extra attributes on the root; a `class` merges. */
@@ -79,7 +87,10 @@ export function NumberInput(props: NumberInputProps): Html {
       size !== "md" && `number-input--${size}`,
       props.invalid && "number-input--invalid",
       props.disabled && "number-input--disabled",
-    )} data-number-input${renderAttrs({ "data-number-group": props.format === "group" ? "" : undefined })}>
+    )} data-number-input${renderAttrs({
+      "data-number-group": props.format === "group" ? "" : undefined,
+      "data-number-scrub": props.scrub ? String(props.scrub === true ? 4 : props.scrub) : undefined,
+    })}>
       ${stepper("down", labels.decrement, "minus")}<input
         class="${cx("input", "number-input__field", size !== "md" && `input--${size}`)}"
         type="number"

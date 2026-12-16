@@ -970,18 +970,27 @@ return DataTable<Invoice>({
               <li data-dropdown-item>
                 <label class="choice">
                   <input type="checkbox" class="choice__input" data-col-toggle="client" name="cols" value="client" checked="">
+                  <span class="choice__mark" aria-hidden="true">
+                    <svg …>…</svg>
+                  </span>
                   <span class="choice__label">Client</span>
                 </label>
               </li>
               <li data-dropdown-item>
                 <label class="choice">
                   <input type="checkbox" class="choice__input" data-col-toggle="status" name="cols" value="status" checked="">
+                  <span class="choice__mark" aria-hidden="true">
+                    <svg …>…</svg>
+                  </span>
                   <span class="choice__label">Status</span>
                 </label>
               </li>
               <li data-dropdown-item>
                 <label class="choice">
                   <input type="checkbox" class="choice__input" data-col-toggle="total" name="cols" value="total">
+                  <span class="choice__mark" aria-hidden="true">
+                    <svg …>…</svg>
+                  </span>
                   <span class="choice__label">Total</span>
                 </label>
               </li>
@@ -1137,18 +1146,27 @@ DataTable<Invoice>({
               <li data-dropdown-item>
                 <label class="choice">
                   <input type="checkbox" class="choice__input" data-col-toggle="client" name="cols" value="client" checked="">
+                  <span class="choice__mark" aria-hidden="true">
+                    <svg …>…</svg>
+                  </span>
                   <span class="choice__label">Client</span>
                 </label>
               </li>
               <li data-dropdown-item>
                 <label class="choice">
                   <input type="checkbox" class="choice__input" data-col-toggle="status" name="cols" value="status" checked="">
+                  <span class="choice__mark" aria-hidden="true">
+                    <svg …>…</svg>
+                  </span>
                   <span class="choice__label">Status</span>
                 </label>
               </li>
               <li data-dropdown-item>
                 <label class="choice">
                   <input type="checkbox" class="choice__input" data-col-toggle="total" name="cols" value="total">
+                  <span class="choice__mark" aria-hidden="true">
+                    <svg …>…</svg>
+                  </span>
                   <span class="choice__label">Total</span>
                 </label>
               </li>

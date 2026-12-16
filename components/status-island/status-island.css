@@ -1,0 +1,174 @@
+/* StatusIsland: a fixed pill at the top (or bottom) middle. Its width
+   follows its text through a grid track that animates (status-island.js
+   measures the new content and writes --island-w), its corners loosen
+   when it opens into a card, and the state icon cross-fades. */
+.status-island {
+  position: fixed;
+  top: var(--space-3);
+  inset-inline-start: 50%;
+  translate: -50% 0;
+  z-index: var(--z-toast);
+  display: grid;
+  width: var(--island-w, auto);
+  max-width: calc(100vw - 2 * var(--space-4));
+  padding: var(--space-2) var(--space-3);
+  border-radius: var(--radius-full);
+  background: var(--color-surface-inverse);
+  color: var(--color-text-inverse);
+  box-shadow: var(--shadow-lg);
+  font-size: var(--font-size-sm);
+  overflow: hidden;
+  animation: ui-float-in var(--duration-enter) var(--ease-spring);
+  transition: width var(--duration-slow) var(--ease-spring), border-radius var(--duration-slow) var(--ease-spring),
+    background var(--duration-base) var(--ease-out);
+}
+
+[dir="rtl"] .status-island {
+  translate: 50% 0;
+}
+
+.status-island--bottom {
+  top: auto;
+  bottom: var(--space-3);
+}
+
+.status-island[hidden] {
+  display: none;
+}
+
+.status-island.is-closing {
+  animation: ui-float-out var(--duration-exit) var(--ease-in) forwards;
+}
+
+.status-island.is-open {
+  border-radius: var(--radius-lg);
+}
+
+.status-island__bar {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  min-width: 0;
+}
+
+.status-island__icon {
+  display: inline-grid;
+  flex: 0 0 auto;
+  place-items: center;
+  width: 1.25rem;
+  height: 1.25rem;
+}
+
+.status-island__icon > * {
+  grid-area: 1 / 1;
+  display: inline-grid;
+  place-items: center;
+  opacity: 0;
+  scale: 0.5;
+  transition: opacity var(--duration-base) var(--ease-out), scale var(--duration-base) var(--ease-spring);
+}
+
+.status-island[data-state="busy"] [data-for="busy"],
+.status-island[data-state="done"] [data-for="done"],
+.status-island[data-state="error"] [data-for="error"] {
+  opacity: 1;
+  scale: 1;
+}
+
+.status-island[data-state="done"] .status-island__icon {
+  border-radius: var(--radius-full);
+  background: var(--color-success);
+  color: var(--color-success-contrast);
+}
+
+.status-island[data-state="error"] .status-island__icon {
+  border-radius: var(--radius-full);
+  background: var(--color-danger);
+  color: var(--color-danger-contrast);
+}
+
+.status-island__spinner {
+  width: 0.9rem;
+  height: 0.9rem;
+  border: var(--border-width-thick) solid currentColor;
+  border-inline-end-color: transparent;
+  border-radius: var(--radius-full);
+  animation: btn-spin 700ms linear infinite;
+}
+
+.status-island__text {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.status-island__text.is-changing {
+  animation: ui-arrive var(--duration-slow) var(--ease-out);
+}
+
+.status-island__toggle {
+  display: inline-grid;
+  place-items: center;
+  flex: 0 0 auto;
+  width: 24px;
+  height: 24px;
+  margin-inline-start: auto;
+  border: 0;
+  border-radius: var(--radius-full);
+  background: transparent;
+  color: inherit;
+  cursor: pointer;
+  transition: rotate var(--duration-base) var(--ease-out);
+}
+
+.status-island__toggle[aria-expanded="true"] {
+  rotate: 180deg;
+}
+
+.status-island__toggle:focus-visible {
+  @mixin focus-ring var(--ring-offset);
+}
+
+.status-island__toggle[hidden] {
+  display: none;
+}
+
+.status-island__detail {
+  padding-block: var(--space-2) var(--space-1);
+  font-size: var(--font-size-xs);
+  animation: ui-fade-in var(--duration-slow) var(--ease-out);
+}
+
+.status-island__detail[hidden] {
+  display: none;
+}
+
+/* A thin bar along the bottom when the work reports progress. */
+.status-island__progress {
+  position: absolute;
+  inset-inline: 0;
+  bottom: 0;
+  height: var(--border-width-thick);
+  background: currentColor;
+  opacity: 0;
+  transform: scaleX(var(--island-progress, 0));
+  transform-origin: left;
+  transition: transform var(--duration-base) linear, opacity var(--duration-base);
+}
+
+.status-island.has-progress .status-island__progress {
+  opacity: 0.5;
+}
+
+@media (forced-colors: active) {
+  .status-island {
+    border: var(--border-width) solid CanvasText;
+  }
+}
+
+@media print {
+  .status-island {
+    display: none;
+  }
+}

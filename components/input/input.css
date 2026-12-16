@@ -97,6 +97,9 @@
 /* Floating label mutation */
 
 .input-float {
+  --input-float-lift: 0.7rem;
+  --input-float-scale: 0.72;
+
   position: relative;
 }
 
@@ -110,19 +113,33 @@
   position: absolute;
   inset-inline-start: var(--space-3);
   top: 50%;
-  transform: translateY(-50%);
   font-size: var(--font-size-base);
   color: var(--color-text-muted);
   pointer-events: none;
-  transition: top var(--transition-fast), font-size var(--transition-fast),
-    color var(--transition-fast);
+  /* Floats by transform, not by top/font-size: no relayout per frame, and
+     it lifts in step with the focus ring (a gliding one included). */
+  transform-origin: 0 50%;
+  transform: translateY(-50%);
+  transition: transform var(--duration-slow) var(--ease-spring), color var(--duration-fast) var(--ease-out);
 }
 
-.input-float .input:focus ~ .input-float__label,
-.input-float .input:not(:placeholder-shown) ~ .input-float__label {
-  top: var(--space-3);
-  font-size: var(--font-size-2xs);
+[dir="rtl"] .input-float__label {
+  transform-origin: 100% 50%;
+}
+
+.input-float .input:is(:focus, :not(:placeholder-shown), :autofill) ~ .input-float__label {
+  transform: translateY(calc(-50% - var(--input-float-lift))) scale(var(--input-float-scale));
   color: var(--color-text-subtle);
+}
+
+/* While focused the label takes the ring's colour; an invalid field keeps
+   the danger colour, focused or not. */
+.input-float .input:focus-visible ~ .input-float__label {
+  color: var(--ring-color);
+}
+
+.input-float .input:is([aria-invalid="true"], .input--invalid) ~ .input-float__label {
+  color: var(--color-danger);
 }
 
 /* Prefix/suffix/dropdown-combo mutation. v2 draws one border around the
@@ -411,6 +428,76 @@ html.js .input-clear > .input {
 
 .input-clear__button:focus-visible {
   @mixin focus-ring var(--ring-offset);
+}
+
+/* Expanding search (expand): a button at rest; open, the field grows out
+   of it. Without the script (no .js) the toggle is hidden and the field
+   is simply there. */
+.input-expand {
+  --input-expand-width: 16rem;
+
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  max-width: 100%;
+}
+
+.input-expand__field {
+  display: block;
+  inline-size: var(--input-expand-width);
+  max-inline-size: 100%;
+}
+
+.input-expand__toggle {
+  position: absolute;
+  inset-inline-start: 0;
+  z-index: 1;
+  display: inline-grid;
+  place-items: center;
+  width: var(--control-height-md);
+  height: var(--control-height-md);
+  border: var(--border-width) solid transparent;
+  border-radius: var(--radius-md);
+  background: transparent;
+  color: var(--color-text-muted);
+  cursor: pointer;
+  transition: color var(--duration-fast) var(--ease-out), background var(--duration-fast) var(--ease-out);
+}
+
+.input-expand__toggle:hover {
+  color: var(--color-text);
+}
+
+.input-expand__toggle:focus-visible {
+  @mixin focus-ring var(--ring-offset);
+}
+
+html.js .input-expand .input {
+  padding-inline-start: var(--control-height-md);
+}
+
+html.js .input-expand .input-expand__field {
+  transition: inline-size var(--duration-slow) var(--ease-spring), opacity var(--duration-fast) var(--ease-out);
+}
+
+/* Folded: the field is the button's width and paints nothing of its own,
+   so the button reads as a plain icon button. */
+html.js .input-expand:not(.is-open) .input-expand__field {
+  inline-size: var(--control-height-md);
+  overflow: clip;
+  opacity: 0;
+  visibility: hidden;
+  transition: inline-size var(--duration-base) var(--ease-in), opacity var(--duration-fast) var(--ease-out),
+    visibility 0s linear var(--duration-base);
+}
+
+html.js .input-expand:not(.is-open) .input-expand__toggle {
+  border-color: var(--color-border-control);
+  background: var(--color-surface);
+}
+
+html.js .input-expand:not(.is-open) .input-expand__toggle:hover {
+  background: var(--color-surface-alt);
 }
 
 /* Composite fields: the local part / number / rest takes the room; the

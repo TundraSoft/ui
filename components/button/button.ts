@@ -29,8 +29,35 @@ export type ButtonProps = {
   disabled?: boolean;
   loading?: boolean;
   block?: boolean;
+  /**
+   * Press and hold to confirm: a fill sweeps across while the button is
+   * held (pointer, Space or Enter) and the click goes through only when it
+   * is full; letting go early cancels. A number is the hold in ms. @default 1200
+   * A click from assistive technology (no key or pointer down) goes
+   * straight through — pair a destructive one with `data-confirm` if it
+   * must still ask. Without the script it is a plain button.
+   */
+  hold?: boolean | number;
+  /**
+   * The button shows the progress of the request it starts — the submit of
+   * its `form[data-action]`, or its own `data-action` — as a bar along its
+   * bottom edge, filled from rAPId's `rapid:progress` (an upload) and
+   * indeterminate while the total is unknown; it pops once on success.
+   */
+  progress?: boolean;
+  /** Built-in text; see `ButtonLabels`. */
+  labels?: Partial<ButtonLabels>;
   attrs?: Attrs;
 };
+
+/** The text a `Button` prints of its own. */
+export type ButtonLabels = {
+  /** Read after the label of a `hold` button (visually hidden). @default "press and hold to confirm" */
+  hold: string;
+};
+
+/** English defaults of `ButtonLabels`. */
+export const BUTTON_LABELS: ButtonLabels = { hold: "press and hold to confirm" };
 
 const VARIANT_CLASS: Record<ButtonVariant, string> = {
   primary: "",
@@ -56,9 +83,17 @@ export function Button(props: ButtonProps): Html {
     props.iconOnly && "btn--icon",
     props.block && "btn--block",
     props.loading && "btn--loading",
+    Boolean(props.hold) && "btn--hold",
+    props.progress && "btn--progress",
   );
 
-  const inner = html`${props.iconStart}${props.label}${props.iconEnd}`;
+  const content = html`${props.iconStart}${props.label}${props.iconEnd}`;
+  const hold = Boolean(props.hold) &&
+    html`<span class="btn__hold" aria-hidden="true">${content}</span><span class="sr-only">, ${
+      resolveLabels(BUTTON_LABELS, props.labels).hold
+    }</span>`;
+  const progress = props.progress && html`<span class="btn__progress" aria-hidden="true"></span>`;
+  const inner = hold || progress ? html`${content}${hold}${progress}` : content;
 
   if (props.href && !props.disabled) {
     const attrs: Attrs = mergeAttrs(props.attrs, {
@@ -72,6 +107,8 @@ export function Button(props: ButtonProps): Html {
     id: props.id,
     disabled: props.disabled ? "" : undefined,
     "aria-busy": props.loading ? "true" : undefined,
+    "data-hold-confirm": props.hold ? String(props.hold === true ? 1200 : props.hold) : undefined,
+    "data-button-progress": props.progress ? "" : undefined,
   });
 
   return inline(html`

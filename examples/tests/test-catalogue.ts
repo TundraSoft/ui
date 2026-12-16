@@ -84,6 +84,9 @@ for await (const dir of readDir("components", { includeFiles: false })) {
   const { Meter, Progress, ProgressRing, Spinner } = await import("../../components/progress/progress.ts");
   const { Switch } = await import("../../components/switch/switch.ts");
   const { LiveStatus } = await import("../../components/live-status/live-status.ts");
+  const { RollingNumber } = await import("../../components/rolling-number/rolling-number.ts");
+  const { NotificationBell } = await import("../../components/notification-bell/notification-bell.ts");
+  const { LikeButton } = await import("../../components/like-button/like-button.ts");
   const { Icon } = await import("../../shared/icons.ts");
   const inlines = {
     Avatar: Avatar({ initials: "AB" }),
@@ -103,6 +106,10 @@ for await (const dir of readDir("components", { includeFiles: false })) {
     MeterField: Meter({ value: 1, label: "x", showValue: true }),
     Spinner: Spinner(),
     Switch: Switch({ label: "x" }),
+    RollingNumber: RollingNumber({ value: 1 }),
+    NotificationBell: NotificationBell({ count: 1 }),
+    NotificationBellBare: NotificationBell({ count: 1, bare: true }),
+    LikeButton: LikeButton({ id: "l", count: 1 }),
     LiveStatus: LiveStatus({ variant: "inline" }),
     LiveStatusBar: LiveStatus(),
     Icon: Icon("x"),
@@ -11705,12 +11712,15 @@ async function formsBatch(group: string): Promise<void> {
           mixed: box.indeterminate,
           checked: box.checked,
           hook: box.hasAttribute("data-indeterminate"),
-          dash: style.appearance === "none" && style.backgroundImage.includes("gradient"),
+          // The dash is the mark's SVG line, drawn in (stroke-dashoffset 0) while indeterminate.
+          dash: style.appearance === "none" &&
+            getComputedStyle(box.parentElement!.querySelector(".choice__dash")!).strokeDashoffset === "0px",
         };
       });
     let dash = await mixed();
     check(dash.mixed && dash.dash && !dash.checked, `choice: indeterminate is not set and drawn (${json(dash)})`);
     await p.click("#cat-ch-mixed");
+    await pause(400); // the dash undraws over a short transition
     dash = await mixed();
     check(
       !dash.mixed && dash.checked && !dash.hook && !dash.dash,
@@ -11783,10 +11793,16 @@ async function formsBatch(group: string): Promise<void> {
     const n = await open("choice", 1280, false);
     const plain = await n.$eval("#cat-ch-mixed", (el) => {
       const box = el as HTMLInputElement;
-      return { mixed: box.matches(":indeterminate"), checked: box.checked, drawn: getComputedStyle(box).appearance };
+      const mark = box.parentElement!.querySelector(".choice__mark")!;
+      const offset = (sel: string) => getComputedStyle(mark.querySelector(sel)!).strokeDashoffset;
+      return {
+        mixed: box.matches(":indeterminate"),
+        checked: box.checked,
+        drawn: offset(".choice__dash") !== "0px" && offset(".choice__tick") !== "0px",
+      };
     });
     check(
-      !plain.mixed && !plain.checked && plain.drawn !== "none",
+      !plain.mixed && !plain.checked && plain.drawn,
       `choice: without script an indeterminate box is not a plain unchecked one (${json(plain)})`,
     );
     await n.close();
@@ -14155,6 +14171,328 @@ async function realtimeKit(group: string): Promise<void> {
  * paints more than one flat colour forced; and that a focus ring drawn
  * normally is drawn forced too.
  */
+/* Motion round (2026-12-16): what each new effect must do, measured. */
+async function motionEffects(group: string): Promise<void> {
+  const open = async (name: string, width = 1280) => {
+    const p = await browser.newPage();
+    await p.emulateMediaFeatures([{ name: "prefers-color-scheme", value: "light" }]);
+    await p.setViewport({ width, height: 900 });
+    p.on("pageerror", (e) => fail(`${fileOf(name)} (motion): pageerror: ${e}`));
+    await p.goto(`file://${root}/${fileOf(name)}`, { waitUntil: "networkidle0", timeout: 30000 });
+    return p;
+  };
+  const centre = async (p: Page, selector: string) => {
+    await p.$eval(selector, (el) => el.scrollIntoView({ block: "center", behavior: "instant" }));
+    const box = await p.$eval(selector, (el) => {
+      const r = el.getBoundingClientRect();
+      return { x: r.left + r.width / 2, y: r.top + r.height / 2, w: r.width, h: r.height };
+    });
+    return box;
+  };
+
+  if (group === "forms") {
+    const p = await open("rating");
+    // Only newly filled stars pop; the server-rendered ones never replay.
+    const before = await p.evaluate(() =>
+      document.getAnimations().filter((a) => (a as CSSAnimation).animationName === "ui-pop").length
+    );
+    await p.$eval('#cat-rating-pop label[for="cat-rating-pop-4"]', (el) => (el as HTMLElement).click());
+    await pause(60);
+    const pops = await p.evaluate(() =>
+      document.getAnimations().filter((a) =>
+        (a as CSSAnimation).animationName === "ui-pop" &&
+        document.querySelector("#cat-rating-pop")?.contains((a.effect as KeyframeEffect).target as Node)
+      ).length
+    );
+    check(
+      before === 0 && pops === 2,
+      `forms: rating pop plays on the two newly filled stars only (${before}, ${pops})`,
+    );
+    // Liquid: a pick pours into the new stars, a filled star's level is full.
+    await p.$eval('#cat-rating-liquid label[for="cat-rating-liquid-4"]', (el) => (el as HTMLElement).click());
+    await pause(1800);
+    const levels = await p.$$eval(
+      "#cat-rating-liquid .liquid__level",
+      (gs) => gs.map((g) => new DOMMatrix(getComputedStyle(g).transform).f),
+    );
+    check(
+      levels.length === 5 && levels[0] > 20 && levels[1] < 3 && levels[4] < 3,
+      `forms: liquid rating fills stars 1–4 and leaves star 5 empty (${levels.join(",")})`,
+    );
+    const ro = await p.$$eval(
+      "#cat-rating-ro-liquid .liquid__level",
+      (gs) => gs.map((g) => g.getAttribute("transform")),
+    );
+    check(
+      ro.length === 5 && ro[3] === ro[0] && ro[4] !== ro[0] && ro[4] !== "translate(0 21.7)",
+      `forms: a read-only liquid rating (4.3) draws four full stars and a third of the fifth (${ro.join(" | ")})`,
+    );
+    await p.close();
+
+    const q = await open("input");
+    // Expanding search: folded to its button, opens on the toggle, folds when left empty.
+    const width = () =>
+      q.$eval("#cat-search-expand", (el) => el.closest(".input-expand")!.getBoundingClientRect().width);
+    const folded = await width();
+    await q.click('[aria-controls="cat-search-expand"]');
+    await pause(500);
+    const opened = await q.$eval("#cat-search-expand", (el) => ({
+      w: el.closest(".input-expand")!.getBoundingClientRect().width,
+      focus: document.activeElement === el,
+    }));
+    await q.keyboard.press("Escape");
+    await pause(500);
+    const refolded = await width();
+    check(
+      folded < 60 && opened.w > 150 && opened.focus && refolded < 60,
+      `forms: an expanding search folds, opens focused and folds again (${folded}, ${
+        JSON.stringify(opened)
+      }, ${refolded})`,
+    );
+    // A floating label floats by transform, and turns the danger colour on an invalid field.
+    const label = await q.$eval(
+      "#cat-fl-2 ~ .input-float__label, .input-float:has(#cat-fl-2) .input-float__label",
+      (el) => getComputedStyle(el).transform,
+    ).catch(() => "none");
+    check(label !== "none", `forms: a filled floating label is moved by a transform (${label})`);
+    await q.close();
+
+    const r = await open("form");
+    // A submit with an empty required field shakes the field it focuses.
+    const shook = await r.evaluate(async () => {
+      const form = document.querySelector("form[data-validate]") as HTMLFormElement | null;
+      if (!form) return "no form";
+      let seen: boolean = false as boolean;
+      const watch = new MutationObserver(() => {
+        if (form.querySelector(".is-shaking")) seen = true;
+      });
+      watch.observe(form, { subtree: true, attributes: true, attributeFilter: ["class"] });
+      form.requestSubmit();
+      await new Promise((ok) => setTimeout(ok, 100));
+      watch.disconnect();
+      return seen;
+    });
+    check(shook === true, `forms: a vetoed submit shakes the first invalid field (${shook})`);
+    await r.close();
+
+    const s = await open("switch");
+    // The switch thumb squashes wider while pressed.
+    const rest = await s.$eval(".switch__thumb", (el) => el.getBoundingClientRect().width);
+    const box = await centre(s, ".switch__track");
+    await s.mouse.move(box.x, box.y);
+    await s.mouse.down();
+    await pause(300);
+    const pressed = await s.$eval(".switch__thumb", (el) => el.getBoundingClientRect().width);
+    await s.mouse.up();
+    check(pressed > rest + 3, `forms: a pressed switch thumb squashes wider (${rest} → ${pressed})`);
+    await s.close();
+  }
+
+  if (group === "actions") {
+    const p = await open("button");
+    await p.evaluate(() => {
+      (globalThis as unknown as { holdClicks: number }).holdClicks = 0;
+      document.querySelector("#cat-btn-hold")?.addEventListener("click", () => {
+        (globalThis as unknown as { holdClicks: number }).holdClicks++;
+      });
+    });
+    const box = await centre(p, "#cat-btn-hold");
+    await p.mouse.click(box.x, box.y);
+    await pause(200);
+    const quick = await p.evaluate(() => (globalThis as unknown as { holdClicks: number }).holdClicks);
+    await p.mouse.move(box.x, box.y);
+    await p.mouse.down();
+    await pause(500);
+    const mid = await p.$eval("#cat-btn-hold .btn__hold", (el) => getComputedStyle(el).clipPath);
+    await pause(1100);
+    await p.mouse.up();
+    await pause(200);
+    const held = await p.evaluate(() => (globalThis as unknown as { holdClicks: number }).holdClicks);
+    check(
+      quick === 0 && held === 1 && mid !== "inset(0px 100% 0px 0px)",
+      `actions: hold to confirm ignores a quick click and confirms a hold (${quick}, ${held}, ${mid})`,
+    );
+    // Copy keeps one width when its label turns into the tick.
+    const w = await p.$eval("#cat-copy", (el) => el.getBoundingClientRect().width);
+    await p.$eval("#cat-copy", (el) => el.setAttribute("data-copied", ""));
+    await pause(300);
+    const w2 = await p.$eval("#cat-copy", (el) => el.getBoundingClientRect().width);
+    check(Math.abs(w - w2) < 1, `actions: CopyButton keeps its width when copied (${w} → ${w2})`);
+    await p.close();
+
+    const e = await open("effects");
+    const rb = await centre(e, "#cat-fx-ripple");
+    await e.mouse.move(rb.x - 10, rb.y);
+    await e.mouse.down();
+    const ripple = await e.$eval("#cat-fx-ripple", (el) => el.querySelectorAll(".effect-ripple").length);
+    await e.mouse.up();
+    check(ripple === 1, `actions: a press on a ripple host adds one ripple (${ripple})`);
+    const mb = await centre(e, "#cat-fx-magnetic");
+    await e.mouse.move(mb.x + mb.w / 2 + 10, mb.y);
+    await pause(400);
+    const pulled = await e.$eval("#cat-fx-magnetic", (el) => getComputedStyle(el).translate);
+    check(
+      pulled !== "none" && pulled !== "0px",
+      `actions: a magnetic button leans towards a nearby pointer (${pulled})`,
+    );
+    await e.$eval("#cat-fx-glide-1", (el) => (el as HTMLElement).focus({ focusVisible: true } as FocusOptions));
+    await e.keyboard.press("Tab");
+    await pause(400);
+    const ring = await e.evaluate(() => {
+      const glide = document.querySelector(".effect-glide");
+      return glide ? { on: glide.classList.contains("is-on"), danger: glide.classList.contains("is-danger") } : null;
+    });
+    check(
+      ring?.on && ring.danger,
+      `actions: the focus ring glides to the invalid field and turns red (${JSON.stringify(ring)})`,
+    );
+    await e.close();
+
+    const l = await open("like-button");
+    await l.click("#cat-like-liquid");
+    await pause(1800);
+    const like = await l.$eval("#cat-like-liquid", (el) => ({
+      pressed: el.getAttribute("aria-pressed"),
+      count: el.querySelector(".rolling-number__text")?.textContent,
+      level: new DOMMatrix(getComputedStyle(el.querySelector(".liquid__level")!).transform).f,
+    }));
+    check(
+      like.pressed === "true" && like.count === "129" && like.level < 5,
+      `actions: a liquid like fills, presses and counts up (${JSON.stringify(like)})`,
+    );
+    await l.close();
+  }
+
+  if (group === "feedback") {
+    const p = await open("toast");
+    for (let i = 0; i < 3; i++) {
+      await p.$eval('[data-toast-region="#cat-toast-stack"]', (el) => (el as HTMLElement).click());
+      await pause(150);
+    }
+    await pause(400);
+    const stack = await p.$eval("#cat-toast-stack", (region) => ({
+      toasts: region.querySelectorAll(":scope > .toast").length,
+      ys: [...region.querySelectorAll<HTMLElement>(":scope > .toast")].map((t) =>
+        t.style.getPropertyValue("--toast-y")
+      ),
+      height: region.getBoundingClientRect().height,
+    }));
+    check(
+      stack.toasts === 3 && new Set(stack.ys).size === 3 && stack.height < 140,
+      `feedback: a stacked region lays toasts on one another (${JSON.stringify(stack)})`,
+    );
+    // Swipe: drag the front toast past a third of its width and it is gone.
+    const front = await p.$eval("#cat-toast-stack > .toast:last-child", (el) => {
+      const r = el.getBoundingClientRect();
+      return { x: r.left + 24, y: r.top + r.height / 2, w: r.width };
+    });
+    await p.mouse.move(front.x, front.y);
+    await p.mouse.down();
+    for (let dx = 8; dx <= front.w * 0.6; dx += 24) await p.mouse.move(front.x + dx, front.y);
+    await p.mouse.up();
+    await pause(900);
+    const left = await p.$eval("#cat-toast-stack", (region) => region.querySelectorAll(":scope > .toast").length);
+    check(left === 2, `feedback: a toast dragged sideways past the threshold is dismissed (${left} left)`);
+    await p.close();
+
+    const b = await open("notification-bell");
+    await b.click('[data-demo-detail*="cat-bell"]');
+    await pause(120);
+    const bell = await b.$eval("#cat-bell", (el) => ({
+      ringing: el.classList.contains("is-ringing"),
+      badge: !(el.querySelector(".bell__badge") as HTMLElement).hidden,
+      name: el.querySelector("[data-bell-name]")?.textContent,
+    }));
+    check(
+      bell.ringing && bell.badge && bell.name === "Notifications, 1 unread",
+      `feedback: a pushed count rings the bell and renames it (${JSON.stringify(bell)})`,
+    );
+    await b.close();
+
+    const i = await open("status-island");
+    await i.click("#cat-island-busy");
+    await pause(500);
+    const busy = await i.$eval("#cat-island", (el) => ({
+      hidden: (el as HTMLElement).hidden,
+      state: (el as HTMLElement).dataset.state,
+      text: el.querySelector("[data-island-text]")?.textContent,
+      w: el.getBoundingClientRect().width,
+    }));
+    await i.click("#cat-island-done");
+    await pause(80);
+    const moving = await i.$eval("#cat-island", (el) => (el as HTMLElement).style.getPropertyValue("--island-w"));
+    check(
+      !busy.hidden && busy.state === "busy" && busy.text === "Uploading 2 files" && moving !== "",
+      `feedback: the island shows a pushed state and morphs its width to the next (${JSON.stringify(busy)}, ${moving})`,
+    );
+    await i.close();
+
+    const t = await open("streaming-text");
+    await t.click('[data-demo-detail*="part {n}"], [data-demo-detail*="part"]');
+    await pause(80);
+    const words = await t.$eval("#cat-stream", (el) => ({
+      words: el.querySelectorAll(".streaming-text__word").length,
+      busy: el.getAttribute("aria-busy"),
+    }));
+    await t.click('[data-demo-detail*="done"]');
+    await pause(80);
+    const done = await t.$eval("#cat-stream", (el) => ({
+      words: el.querySelectorAll(".streaming-text__word").length,
+      busy: el.getAttribute("aria-busy"),
+    }));
+    check(
+      words.words > 3 && words.busy === "true" && done.words === 0 && done.busy === null,
+      `feedback: pushed words arrive as spans and settle into text when done (${JSON.stringify([words, done])})`,
+    );
+    await t.close();
+  }
+
+  if (group === "data") {
+    const g = await open("liquid-gauge");
+    await g.click('[data-demo-detail*="\\"value\\":25"]');
+    await pause(120);
+    const gauge = await g.$eval("#cat-gauge", (el) => ({
+      now: el.getAttribute("aria-valuenow"),
+      text: el.getAttribute("aria-valuetext"),
+      draining: el.querySelector(".liquid")!.classList.contains("is-draining"),
+      detail: el.querySelector("[data-gauge-detail]")?.textContent,
+    }));
+    check(
+      gauge.now === "25" && gauge.text === "25%" && gauge.draining && gauge.detail === "2.5 of 10 GB",
+      `data: a pushed value drains the gauge and updates the meter (${JSON.stringify(gauge)})`,
+    );
+    await g.close();
+
+    const r = await open("rolling-number");
+    await r.click('[data-demo-detail*="999"]');
+    await pause(60);
+    const roll = await r.$eval("#cat-rolling", (el) => ({
+      text: el.querySelector(".rolling-number__text")?.textContent,
+      digits: [...el.querySelectorAll<HTMLElement>(".rolling-number__column")].map((c) =>
+        c.dataset.digit ?? c.textContent
+      )
+        .join(""),
+    }));
+    check(
+      roll.text === "999" && roll.digits === "999",
+      `data: a pushed value rolls the digits (${JSON.stringify(roll)})`,
+    );
+    await r.close();
+
+    const k = await open("skeleton");
+    // The skeleton reads as a shape against the page's own ground.
+    const contrast = await k.$eval(".skeleton", (el) => {
+      const lum = (c: string) => {
+        const [r, g, b] = (c.match(/[\d.]+/g) ?? []).map(Number);
+        return 0.2126 * r + 0.7152 * g + 0.0722 * b;
+      };
+      return lum(getComputedStyle(document.body).backgroundColor) - lum(getComputedStyle(el).backgroundColor);
+    });
+    check(contrast > 10, `data: a skeleton stands out from the page (${contrast.toFixed(1)})`);
+    await k.close();
+  }
+}
+
 async function forcedColours(list: typeof entries): Promise<void> {
   const STATES = [
     ["aria-current", "[aria-current]:not([aria-current='false'])"],
@@ -16045,6 +16383,7 @@ for (const group of catalogueGroups) {
   await rtlFixes(group.id);
   await printLayer(group.id);
   await sectionFiveFixes(group.id);
+  await motionEffects(group.id).catch((e) => fail(`${group.id}: the motion checks threw: ${e}`));
 }
 
 await browser.close();

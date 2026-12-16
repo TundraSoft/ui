@@ -80,6 +80,13 @@ import { entry as revealEntry } from "./catalogue/reveal.ts";
 import { entry as listGroupEntry } from "./catalogue/list-group.ts";
 import { entry as toggleEntry } from "./catalogue/toggle.ts";
 import { entry as kbdEntry } from "./catalogue/kbd.ts";
+import { entry as effectsEntry } from "./catalogue/effects.ts";
+import { entry as rollingNumberEntry } from "./catalogue/rolling-number.ts";
+import { entry as notificationBellEntry } from "./catalogue/notification-bell.ts";
+import { entry as statusIslandEntry } from "./catalogue/status-island.ts";
+import { entry as streamingTextEntry } from "./catalogue/streaming-text.ts";
+import { entry as likeButtonEntry } from "./catalogue/like-button.ts";
+import { entry as liquidGaugeEntry } from "./catalogue/liquid-gauge.ts";
 import { entry as ratingEntry } from "./catalogue/rating.ts";
 import { entry as separatorEntry } from "./catalogue/separator.ts";
 import { entry as ratioEntry } from "./catalogue/ratio.ts";
@@ -310,6 +317,13 @@ const GROUP_OF: Record<string, CatalogueGroup> = {
   "presence": "data",
   "loading-bar": "feedback",
   "load-more": "navigation",
+  "effects": "actions",
+  "rolling-number": "data",
+  "notification-bell": "feedback",
+  "status-island": "feedback",
+  "streaming-text": "feedback",
+  "like-button": "actions",
+  "liquid-gauge": "data",
 };
 
 /**
@@ -339,6 +353,13 @@ const splitEntries: ((routes: DemoRoutes, state: CatalogueState) => CatalogueEnt
   listGroupEntry,
   toggleEntry,
   kbdEntry,
+  effectsEntry,
+  rollingNumberEntry,
+  notificationBellEntry,
+  statusIslandEntry,
+  streamingTextEntry,
+  likeButtonEntry,
+  liquidGaugeEntry,
   ratingEntry,
   separatorEntry,
   ratioEntry,
@@ -801,6 +822,25 @@ function entries(routes: DemoRoutes, state: CatalogueState): Omit<CatalogueEntry
           ),
         ),
         c("block", Button({ label: "Block", block: true })),
+        c(
+          "hold — press and hold to confirm; a quick click does nothing (#cat-btn-hold, #cat-btn-hold-outline)",
+          row(
+            Button({ id: "cat-btn-hold", label: "Delete project", variant: "danger", hold: true }),
+            Button({ id: "cat-btn-hold-outline", label: "Discard draft", variant: "outline", hold: 2000 }),
+          ),
+        ),
+        c(
+          "progress — the button fills while its upload or swap runs (#cat-btn-progress)",
+          row(
+            Button({
+              id: "cat-btn-progress",
+              label: "Publish",
+              progress: true,
+              attrs: { "data-action": routes.toast, "data-target": "#toast-region", "data-swap": "append" },
+            }),
+            Button({ label: "Save", variant: "outline", progress: true }),
+          ),
+        ),
         c(
           "CopyButton (#cat-copy)",
           row(
@@ -3078,6 +3118,10 @@ function entries(routes: DemoRoutes, state: CatalogueState): Omit<CatalogueEntry
           `,
         ),
         c(
+          "type search + expand — folds to a button until used (#cat-search-expand)",
+          Input({ id: "cat-search-expand", name: "q", type: "search", expand: true, placeholder: "Search…" }),
+        ),
+        c(
           "the invite form — email domains + tel countries + url scheme, validate + guard (#cat-invite; the app joins the parts)",
           inviteForm(routes),
         ),
@@ -4468,6 +4512,34 @@ function entries(routes: DemoRoutes, state: CatalogueState): Omit<CatalogueEntry
               body: "Auto-dismiss 60s",
               autoDismissMs: 60000,
             })}</div>
+          `,
+        ),
+        c(
+          "countdown — a bar runs down the time left; hover pauses it",
+          html`
+            <div class="stack stack--sm">${Toast({
+              variant: "ink",
+              body: "Project archived",
+              action: { label: "Undo" },
+              countdown: true,
+              autoDismissMs: 600000,
+            })}</div>
+          `,
+        ),
+        c(
+          "ToastRegion stack — toasts lie on one another and fan out on hover; drag one sideways to dismiss it (#cat-toast-stack)",
+          html`
+            ${Button({
+              label: "Add to the stack",
+              variant: "outline",
+              size: "sm",
+              attrs: { "data-toast-open": "#cat-toast-stack-template", "data-toast-region": "#cat-toast-stack" },
+            })}<template id="cat-toast-stack-template">${Toast({
+              body: "Invite sent",
+              meta: "ava@example.com",
+              autoDismissMs: 8000,
+              countdown: true,
+            })}</template>${ToastRegion({ id: "cat-toast-stack", position: "bottom-start", stack: true, max: 5 })}
           `,
         ),
         c(

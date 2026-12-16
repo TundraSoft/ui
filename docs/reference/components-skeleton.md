@@ -121,4 +121,12 @@ SkeletonCard()
 
 Classes defined by `components/skeleton/skeleton.css` — structural, token-driven; override from an unlayered stylesheet (see [Theming](../UI-Theming.md)):
 
-`.skeleton`, `.skeleton--avatar`, `.skeleton--block`, `.skeleton--circle`, `.skeleton--text`, `.skeleton--title`, `.skeleton--w-full`, `.skeleton--w-half`, `.skeleton--w-lg`, `.skeleton--w-md`, `.skeleton--w-sm`, `.skeleton--w-xl`, `.skeleton--w-xs`, `.skeleton-card`, `.skeleton-row`, `.skeleton-stack`, `.skeleton-table`, `.skeleton-table__head`, `.skeleton-table__row`
+`.is-arriving`, `.skeleton`, `.skeleton--avatar`, `.skeleton--block`, `.skeleton--circle`, `.skeleton--text`, `.skeleton--title`, `.skeleton--w-full`, `.skeleton--w-half`, `.skeleton--w-lg`, `.skeleton--w-md`, `.skeleton--w-sm`, `.skeleton--w-xl`, `.skeleton--w-xs`, `.skeleton-card`, `.skeleton-row`, `.skeleton-stack`, `.skeleton-table`, `.skeleton-table__head`, `.skeleton-table__row`
+
+## Behaviour
+
+`components/skeleton/skeleton.js` ships in `ui.js` (delegated on `document`, re-initialised after a rAPId swap).
+
+Attributes it reads or writes: `data-action`, `data-load`, `data-part`.
+
+Events: `rapid:swapped`.

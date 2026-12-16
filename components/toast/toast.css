@@ -205,3 +205,83 @@
   background: var(--color-info-soft);
   color: var(--color-info);
 }
+
+/* Countdown (Toast({ countdown })): a bar along the bottom edge runs down
+   the toast's own --toast-duration (toast.js), paused with the clock. */
+.toast--countdown {
+  position: relative;
+  overflow: hidden;
+}
+
+.toast__countdown {
+  position: absolute;
+  inset-inline: 0;
+  inset-block-end: 0;
+  height: var(--border-width-thick);
+  background: currentColor;
+  opacity: 0.35;
+  transform-origin: left;
+  animation: toast-countdown var(--toast-duration, 5s) linear forwards;
+}
+
+[dir="rtl"] .toast__countdown {
+  transform-origin: right;
+}
+
+.toast-region.is-held .toast__countdown {
+  animation-play-state: paused;
+}
+
+@keyframes toast-countdown {
+  to {
+    transform: scaleX(0);
+  }
+}
+
+/* Stack (ToastRegion({ stack })): one grid cell, every toast in it, offset
+   by toast.js (--toast-y, --toast-scale, --toast-z). The region takes the
+   stack's height and, fanned out, the pointer, so moving between toasts
+   never crosses a gap that would fold it again. */
+html.js .toast-region--stack {
+  display: grid;
+  height: var(--toast-stack-height, auto);
+  max-height: none;
+  overflow: visible;
+  transition: height var(--duration-slow) var(--ease-spring);
+}
+
+html.js .toast-region--stack.is-expanded {
+  pointer-events: auto;
+}
+
+html.js .toast-region--stack > .toast {
+  grid-area: 1 / 1;
+  align-self: end;
+  z-index: var(--toast-z, 0);
+  translate: var(--swipe-x, 0px) var(--toast-y, 0px);
+  scale: var(--toast-scale, 1);
+  transform-origin: bottom center;
+  transition: translate var(--duration-slow) var(--ease-spring), scale var(--duration-slow) var(--ease-spring),
+    opacity var(--duration-base) var(--ease-out);
+}
+
+html.js .toast-region--stack:is(.toast-region--top-end, .toast-region--top-start, .toast-region--top-center) > .toast {
+  align-self: start;
+  transform-origin: top center;
+}
+
+/* Behind the front toast only the edge shows: its content would read
+   through as noise. */
+html.js .toast-region--stack:not(.is-expanded) > .toast:not(:last-child) > * {
+  opacity: 0;
+  transition: opacity var(--duration-fast) var(--ease-out);
+}
+
+html.js .toast-region--stack > .toast.is-buried {
+  opacity: 0;
+  pointer-events: none;
+}
+
+html.js .toast-region--stack > .toast.is-swiping {
+  transition: none;
+}

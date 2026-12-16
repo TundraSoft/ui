@@ -78,6 +78,11 @@
     const tabs = tab.closest(".tabs");
     if (!tabs) return;
     const changed = tab.getAttribute("aria-selected") !== "true";
+    // Direction-aware: the new panel slides in from the side of the tab
+    // that was picked — forward from the end, back from the start.
+    const all = [...tabs.querySelectorAll(":scope > .tabs__list > .tabs__tab")];
+    const from = all.findIndex((t) => t.getAttribute("aria-selected") === "true");
+    const dir = from < 0 ? 0 : Math.sign(all.indexOf(tab) - from);
     tabs.querySelectorAll(":scope > .tabs__list > .tabs__tab").forEach((candidate) => {
       const selected = candidate === tab;
       candidate.setAttribute("aria-selected", String(selected));
@@ -89,6 +94,10 @@
       panel.toggleAttribute("hidden", !mine);
       if (mine) shown = panel;
     });
+    if (changed && dir && shown && !globalThis.uiMotion?.reduced()) {
+      shown.style.setProperty("--tabs-dir", String(dir));
+      globalThis.uiMotion?.beat(shown, "is-entering");
+    }
     reveal(tab.parentElement);
     place(tab.parentElement);
     if (changed) tab.dispatchEvent(new CustomEvent("tabs:change", { bubbles: true, detail: { tab, panel: shown } }));

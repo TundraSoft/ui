@@ -67,7 +67,18 @@ it is an inert button — pair it with the visible text it copies.
 | `disabled` | `boolean` |  |  |
 | `loading` | `boolean` |  |  |
 | `block` | `boolean` |  |  |
+| `hold` | `boolean | number` |  | Press and hold to confirm: a fill sweeps across while the button is held (pointer, Space or Enter) and the click goes through only when it is full; letting go early cancels. A number is the hold in ms. @default 1200 A click from assistive technology (no key or pointer down) goes straight through — pair a destructive one with `data-confirm` if it must still ask. Without the script it is a plain button. |
+| `progress` | `boolean` |  | The button shows the progress of the request it starts — the submit of its `form[data-action]`, or its own `data-action` — as a bar along its bottom edge, filled from rAPId's `rapid:progress` (an upload) and indeterminate while the total is unknown; it pops once on success. |
+| `labels` | `Partial` |  | Built-in text; see `ButtonLabels`. |
 | `attrs` | `Attrs` |  |  |
+
+### `ButtonLabels`
+
+The text a `Button` prints of its own.
+
+| Prop | Type | Required | Description |
+| --- | --- | --- | --- |
+| `hold` | `string` | yes | Read after the label of a `hold` button (visually hidden). @default "press and hold to confirm" |
 
 ### `CopyButtonLabels`
 
@@ -95,11 +106,39 @@ The words a `CopyButton` prints of its own.
 
 ## Constants
 
+- `BUTTON_LABELS`: `ButtonLabels` — English defaults of `ButtonLabels`.
 - `COPY_BUTTON_LABELS`: `CopyButtonLabels` — English defaults of {@link CopyButtonLabels}.
 
 ## Usage
 
 Each example as the rAPId call and the HTML it renders — the markup a plain page writes by hand. Icons are inline SVG in the real output; they are shortened to `<svg …>…</svg>` here.
+
+### A destructive action held to confirm
+
+```ts
+Button({ label: "Delete project", variant: "danger", hold: true })
+```
+
+```html
+<button type="button" class="btn btn--danger btn--hold" data-hold-confirm="1200">
+  Delete project
+  <span class="btn__hold" aria-hidden="true">Delete project</span>
+  <span class="sr-only">, press and hold to confirm</span>
+</button>
+```
+
+### A submit that fills with its upload
+
+```ts
+Button({ label: "Upload", type: "submit", progress: true })
+```
+
+```html
+<button type="submit" class="btn btn--progress" data-button-progress="">
+  Upload
+  <span class="btn__progress" aria-hidden="true"></span>
+</button>
+```
 
 ### Copy a short link
 
@@ -203,4 +242,10 @@ ButtonGroup({
 
 Classes defined by `components/button/button.css` — structural, token-driven; override from an unlayered stylesheet (see [Theming](../UI-Theming.md)):
 
-`.btn`, `.btn--accent`, `.btn--block`, `.btn--copy`, `.btn--danger`, `.btn--ghost`, `.btn--icon`, `.btn--lg`, `.btn--loading`, `.btn--outline`, `.btn--secondary`, `.btn--sm`, `.btn--subtle`, `.btn-group`, `.btn__copy-done`, `.btn__copy-label`, `.dropdown`
+`.btn`, `.btn--accent`, `.btn--block`, `.btn--copy`, `.btn--danger`, `.btn--ghost`, `.btn--hold`, `.btn--icon`, `.btn--lg`, `.btn--loading`, `.btn--outline`, `.btn--progress`, `.btn--secondary`, `.btn--sm`, `.btn--subtle`, `.btn-group`, `.btn__copy-done`, `.btn__copy-label`, `.btn__hold`, `.btn__progress`, `.dropdown`
+
+## Behaviour
+
+`components/button/button.js` ships in `ui.js` (delegated on `document`, re-initialised after a rAPId swap).
+
+Attributes it reads or writes: `data-action`, `data-button-progress`, `data-confirm`, `data-hold-confirm`.

@@ -15,5 +15,11 @@ export const usage: Record<string, UsageExample[]> = {
       note: "Read-only renders an image named with the value; halves are drawn.",
       render: () => Rating({ id: "avg", label: "Average rating", value: 4.5, readOnly: true, size: "sm" }),
     },
+    {
+      title: "Hearts that fill with liquid",
+      note: "`effect` picks how a pick fills (`pop`, `sweep`, `spark`, `liquid`); read-only liquid shows fractions.",
+      render: () =>
+        Rating({ id: "love", name: "love", ariaLabel: "How much did you love it?", effect: "liquid", shape: "heart" }),
+    },
   ],
 };

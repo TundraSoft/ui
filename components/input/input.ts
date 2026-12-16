@@ -47,6 +47,8 @@ export type InputLabels = {
   maskDate: string;
   /** The same for a `time` mask. @default "Enter a time between 00:00 and 23:59" */
   maskTime: string;
+  /** Accessible name of the button that opens a search field with `expand`. @default "Search" */
+  expand: string;
 };
 
 /** English defaults of {@link InputLabels}. */
@@ -57,6 +59,7 @@ export const INPUT_LABELS: InputLabels = {
   countryCode: "Country code",
   maskDate: "Enter a real date",
   maskTime: "Enter a time between 00:00 and 23:59",
+  expand: "Search",
 };
 
 /**
@@ -146,6 +149,14 @@ export type InputProps = {
   scheme?: string;
   /** `type: "search"`: a clear button inside the field (default on for search). Clearing fires `input`, so a `filter.js` scope resets too. */
   clearable?: boolean;
+  /**
+   * `type: "search"`: the field rests as a search button and grows into a
+   * field when pressed (or focused by a shortcut); it folds back when it
+   * loses focus empty, or on Escape. A field rendered with a value starts
+   * open. Without the script it is a plain search field. The open width is
+   * `--input-expand-width` (16rem).
+   */
+  expand?: boolean;
   /**
    * `type: "password"` only: show the strength bar (new passwords). The
    * password field has a Show/Hide toggle by default, the bar with
@@ -347,6 +358,21 @@ function ClearableField(control: Html, id: string | undefined, label: string): H
       data-input-clear>${control}<button type="button" class="input-clear__button js-only" data-input-clear-button${renderAttrs(
         { "aria-controls": id },
       )} aria-label="${label}" hidden>&times;</button></span>
+  `;
+}
+
+/** A search field that rests as a button (`expand`); input.js opens and folds it. */
+function ExpandingField(control: Html, props: InputProps, label: string): Html {
+  const id = props.id ?? props.attrs?.id ?? props.name;
+  return html`
+    <span class="input-expand"
+      data-input-expand${renderAttrs({
+        "data-input-expand-open": props.value ? "" : undefined,
+      })}><button type="button" class="input-expand__toggle js-only" data-input-expand-toggle aria-expanded="false"${renderAttrs(
+        { "aria-controls": id },
+      )} aria-label="${label}">${Icon("search", {
+        size: 16,
+      })}</button><span class="input-expand__field">${control}</span></span>
   `;
 }
 
@@ -717,6 +743,8 @@ export function Input(props: InputProps): Html {
     const id = props.id ?? props.attrs?.id ?? props.name;
     control = ClearableField(id ? nativeInput(props, { id }) : nativeInput(props), id, l.clear);
   } else control = nativeInput(props);
+
+  if (props.type === "search" && props.expand) control = ExpandingField(control, props, l.expand);
 
   if (props.counter && props.maxLength) {
     const id = props.id ?? props.name ?? "";

@@ -12,6 +12,12 @@
   padding: 0;
   border: none;
   color: var(--color-border-strong);
+  /* The fill colour: a theme or a page retunes it here. */
+  --rating-color: var(--color-warning);
+}
+
+.rating--heart {
+  --rating-color: var(--color-danger);
 }
 
 .rating--readonly {
@@ -41,16 +47,29 @@
 }
 
 /* Filled: the picked star and every later sibling (= every lower star). */
-.rating__input:checked ~ .rating__label .rating__star svg,
-.rating__input:checked ~ .rating__label .rating__star,
-.rating:not(.rating--disabled) .rating__label:hover .rating__star,
-.rating:not(.rating--disabled) .rating__label:hover ~ .rating__label .rating__star {
-  color: var(--color-warning);
+.rating__input:checked ~ .rating__label .rating__star {
+  color: var(--rating-color);
 }
 
-.rating__input:checked ~ .rating__label .rating__star svg,
-.rating:not(.rating--disabled) .rating__label:hover .rating__star svg,
-.rating:not(.rating--disabled) .rating__label:hover ~ .rating__label .rating__star svg {
+.rating__input:checked ~ .rating__label .rating__star svg {
+  fill: currentColor;
+}
+
+/* Sweep and liquid draw their own fill: the plain one stays off (the
+   outline still colours, the liquid's outline included). */
+.rating--sweep .rating__input:checked ~ .rating__label .rating__star > svg,
+.rating--liquid .rating__input:checked ~ .rating__label .rating__star svg {
+  fill: none;
+}
+
+/* Hover previews the pick: last, so it wins over the effects' own fill. */
+.rating:not(.rating--disabled) .rating__label:hover .rating__star,
+.rating:not(.rating--disabled) .rating__label:hover ~ .rating__label .rating__star {
+  color: var(--rating-color);
+}
+
+.rating:not(.rating--disabled, .rating--liquid) .rating__label:hover .rating__star svg,
+.rating:not(.rating--disabled, .rating--liquid) .rating__label:hover ~ .rating__label .rating__star svg {
   fill: currentColor;
 }
 
@@ -73,7 +92,7 @@
 
 /* Read-only: full, half (a clipped second star over an empty one), empty. */
 .rating__star--full {
-  color: var(--color-warning);
+  color: var(--rating-color);
 }
 
 .rating__star--full svg {
@@ -86,7 +105,7 @@
   position: absolute;
   inset: 0;
   display: inline-flex;
-  color: var(--color-warning);
+  color: var(--rating-color);
   clip-path: inset(0 50% 0 0);
 }
 
@@ -109,4 +128,175 @@
 
 .rating--lg {
   gap: var(--space-2);
+}
+
+/* ------------------------------------------------------------- effects
+   One-off animations hang off classes rating.js puts on a pick's labels
+   (`is-filling` on each newly filled star, `is-picked` on the picked
+   one), transitions off `data-rating-live` (set by the first pick) — so
+   the server-rendered value never replays on load. The stagger between
+   stars is --rating-delay, which rating.js writes on each label. */
+
+/* Pop: each newly filled star pops in, one after another. */
+.rating--pop .rating__label.is-filling .rating__star {
+  animation: ui-pop var(--duration-slow) var(--ease-spring) var(--rating-delay, 0ms) both;
+}
+
+/* Sweep: a second, filled copy wipes in across the row. */
+.rating__sweep {
+  position: absolute;
+  inset: 0;
+  display: inline-flex;
+  color: var(--rating-color);
+  clip-path: inset(0 100% 0 0);
+}
+
+.rating__sweep svg {
+  fill: currentColor;
+}
+
+[dir="rtl"] .rating__sweep {
+  clip-path: inset(0 0 0 100%);
+}
+
+.rating__input:checked ~ .rating__label .rating__sweep {
+  clip-path: inset(0);
+}
+
+.rating--sweep[data-rating-live] .rating__sweep {
+  transition: clip-path var(--duration-base) linear var(--rating-delay, 0ms);
+}
+
+/* Spark: the picked star pops and throws a ring of eight sparks — dots
+   of one pseudo-element's box-shadow, scaled out from its centre. */
+.rating--spark {
+  --rating-spark-r: 15px;
+}
+
+.rating--spark.rating--sm {
+  --rating-spark-r: 11px;
+}
+
+.rating--spark.rating--lg {
+  --rating-spark-r: 21px;
+}
+
+.rating--spark .rating__star::after {
+  content: "";
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  width: 3px;
+  height: 3px;
+  margin: -1.5px;
+  border-radius: var(--radius-full);
+  opacity: 0;
+  pointer-events: none;
+  --rating-spark-d: calc(var(--rating-spark-r) * 0.707);
+  box-shadow: 0 calc(var(--rating-spark-r) * -1) var(--rating-color),
+    var(--rating-spark-d) calc(var(--rating-spark-d) * -1) var(--rating-color), var(--rating-spark-r) 0
+    var(--rating-color),
+    var(--rating-spark-d) var(--rating-spark-d) var(--rating-color), 0 var(--rating-spark-r) var(--rating-color),
+    calc(var(--rating-spark-d) * -1) var(--rating-spark-d) var(--rating-color),
+    calc(var(--rating-spark-r) * -1) 0 var(--rating-color),
+    calc(var(--rating-spark-d) * -1) calc(var(--rating-spark-d) * -1) var(--rating-color);
+}
+
+.rating--spark .rating__label.is-picked .rating__star {
+  animation: ui-pop var(--duration-slow) var(--ease-spring);
+}
+
+.rating--spark .rating__label.is-picked .rating__star::after {
+  animation: rating-spark calc(var(--duration-slow) * 2) var(--ease-out);
+}
+
+@keyframes rating-spark {
+  0% {
+    opacity: 1;
+    transform: scale(0.4);
+  }
+
+  70% {
+    opacity: 0.9;
+  }
+
+  100% {
+    opacity: 0;
+    transform: scale(1.35);
+  }
+}
+
+/* Liquid: each star is a liquid (shared/liquid.ts, styles/motion.css);
+   a filled star's level is full, the others empty, and a newly filled
+   one pours. Hover only colours the outline. */
+.rating__star--liquid .liquid {
+  --liquid: var(--rating-color);
+}
+
+.rating--sm .rating__star--liquid .liquid {
+  width: 14px;
+  height: 14px;
+}
+
+.rating--md .rating__star--liquid .liquid {
+  width: 20px;
+  height: 20px;
+}
+
+.rating--lg .rating__star--liquid .liquid {
+  width: 28px;
+  height: 28px;
+}
+
+.rating--liquid:not(.rating--readonly) .liquid__level {
+  transform: translateY(var(--liquid-empty));
+}
+
+.rating--liquid:not(.rating--readonly) .rating__input:checked ~ .rating__label .liquid__level {
+  transform: translateY(var(--liquid-full));
+}
+
+.rating--liquid[data-rating-live] .liquid__level {
+  transition: transform 900ms cubic-bezier(0.55, 0, 0.35, 1) var(--rating-delay, 0ms);
+}
+
+.rating--liquid[data-rating-live] .rating__input:checked ~ .rating__label .liquid__level {
+  transition: transform 1300ms cubic-bezier(0.22, 1.45, 0.45, 1) var(--rating-delay, 0ms);
+}
+
+.rating--liquid .rating__input:checked ~ .rating__label .liquid__wave--back {
+  animation: liquid-wave-back 3.2s linear infinite;
+}
+
+.rating--liquid .rating__input:checked ~ .rating__label .liquid__wave--front {
+  animation: liquid-wave-front 2s linear infinite;
+}
+
+.rating--liquid .rating__label.is-filling .liquid__slosh {
+  animation: liquid-slosh 2s ease-out var(--rating-delay, 0ms) both;
+}
+
+.rating--liquid .rating__label.is-filling .liquid__stream {
+  animation: liquid-pour 1100ms var(--ease-in-out) var(--rating-delay, 0ms) both;
+}
+
+.rating--liquid .rating__label.is-filling .liquid__bubble {
+  animation: liquid-bubble 1300ms ease-out calc(var(--rating-delay, 0ms) + 350ms) both;
+}
+
+.rating--liquid :is(.rating__star--full, .rating__star--part) .liquid {
+  color: var(--rating-color);
+}
+
+@media (forced-colors: active) {
+  .rating__input:checked ~ .rating__label .rating__star,
+  .rating__star--full,
+  .rating__sweep,
+  .rating__star--half .rating__half {
+    color: Highlight;
+  }
+
+  .rating--spark .rating__star::after {
+    display: none;
+  }
 }

@@ -54,6 +54,11 @@ export type ChoiceProps = {
   attrs?: Attrs;
 };
 
+const CHOICE_MARK = html`
+  <span class="choice__mark"
+    aria-hidden="true"><svg viewBox="0 0 16 16"><polyline class="choice__tick" points="3.5 8.5 6.6 11.4 12.5 4.8" pathLength="1"/><line class="choice__dash" x1="4" y1="8" x2="12" y2="8" pathLength="1"/></svg></span>
+`;
+
 /**
  * A native checkbox or radio inside its label. With `hint` or `error` the
  * text sits under the label and describes the input, and the label alone
@@ -91,10 +96,13 @@ export function Choice(props: ChoiceProps): Html {
   const hint = props.hint &&
     text("hint", props.hint, { class: "choice__hint form-field__help", hidden: props.error ? "" : undefined });
   const input = classAttrs("choice__input", attrs, invalid && "choice__input--invalid");
+  // The drawn tick (and the indeterminate dash) for a checkbox: an SVG over
+  // the box, so the stroke can draw itself in. A radio needs no mark.
+  const mark = box ? CHOICE_MARK : "";
 
   return html`<label${
     renderAttrs({ class: cx("choice", described && "choice--described") })
-  }><input type="${props.type}" ${input}>${label}${error}${hint}</label>`;
+  }><input type="${props.type}" ${input}>${mark}${label}${error}${hint}</label>`;
 }
 
 /** `Choice` as a checkbox. */

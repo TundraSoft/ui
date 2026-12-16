@@ -161,7 +161,8 @@ collapses to 1 col below md), tabs, collapsible/accordion, dropdown, wizard, pag
 toast, badge/chip, avatar, breadcrumb, tooltip (CSS-only), progress/spinner, timepicker, datetimepicker, chart
 (ApexCharts only — see "Charts" below), consent (analytics consent banner, 2026-10-19), explorer (2026-12-10). Added
 2026-12-02 (see "Additions round"): live-status, live-feed, presence, loading-bar, load-more, repeater, file-input,
-choice-card, monthpicker, sortable, inline-edit, chat, section, compare-table, logo-cloud.
+choice-card, monthpicker, sortable, inline-edit, chat, section, compare-table, logo-cloud. Added 2026-12-16 (see "Motion
+round"): effects, rolling-number, notification-bell, status-island, streaming-text, like-button, liquid-gauge.
 
 **v2 additions (2026-09-14, migrated from a design-agent revamp):** data-table (dense, sticky header, selection + bulk
 bar, pinned/numeric/ mono columns), combobox (single/multi, server-swapped listbox, keyboard nav), datepicker
@@ -1630,6 +1631,64 @@ is `:focus-visible`. A wrapper around a text field still rings on a click: brows
 that takes typing, whatever focused it. `sectionFiveFixes()` checks it on the Select (none after a click, the ring after
 Tab). The Data Grid "filter chips" in the same ask are Brevily's own `.brv-c-chips` (`moreFilters` in
 `core/views/helpers.ts`), not kit markup.
+
+**Motion round (2026-12-16, one PR): micro-interactions as library surface.** The user walked a local demo of 28 effects
+and asked for all of them in the kit, plus more Rating options. What changed, and the rules that fell out:
+
+- **Forms**: the Switch thumb squashes wider while pressed (`--switch-thumb-press-width`); checkbox and radio are drawn
+  (`appearance: none`) and the checkbox tick/dash is an SVG `.choice__mark` that draws in (`stroke-dashoffset`); a
+  floating label moves by `transform` (`--input-float-lift` / `--input-float-scale`) and turns the danger colour on an
+  invalid field; a vetoed submit **shakes** the first invalid control (`uiMotion.shake(control)` shakes the control's
+  frame, `uiMotion.beat(el, class)` replays any one-off class); `NumberInput({ scrub })` — drag its label or unit
+  sideways (Shift ×10, never on touch); `Input({ type: "search", expand: true })` rests as a button
+  (`InputLabels.expand`).
+- **Actions**: `Button({ hold })` (`data-hold-confirm` ms; a capture-phase click listener stops every click a hold did
+  not earn, except one from assistive technology — no pointer or key went down; `ButtonLabels.hold` is the hidden hint);
+  `Button({ progress })` fills along its bottom edge from `rapid:progress` — **only once `rapid:request` says the
+  request left**, so a page without the runtime never fills; CopyButton keeps one width (label and tick share a grid
+  cell). `shared/js/requests.js` (`uiRequests.watch(trigger, form?)` → `start/progress/done`) is the shared way to
+  follow the request a click starts; match by URL path, else by the swap target (an `outer` swap's new element by id).
+- **`components/effects/`** (`effectAttrs({ ripple, magnetic, tilt, spotlight, burst, focusGlide, morph })`): ripple,
+  magnetic pull, velocity tilt with a shine (`--effect-shine-color`), a spotlight across a group (border glow under
+  `@supports (mask-composite: exclude)`), confetti on click or on a swap's success, one **gliding focus ring** for a
+  form (it follows floating labels and turns red on `aria-invalid`), and `morph` (a `view-transition-name` +
+  `view-transition-class: morph`, so a rAPId swap grows one element into the next). `<body data-ripple>` covers every
+  button, clickable card and list item. `uiEffects.{ripple, burst}` for scripts.
+- **Menus**: a Dropdown panel flips above its trigger when there is no room (`dropdown__panel--above`, also for the
+  fixed panel) and scales from the trigger (`--dropdown-origin`); Tabs panels slide in from the side of the tab that was
+  picked (`--tabs-dir`); `.popover` is `width: fit-content` (a flex column stretched it, and the panel centred on the
+  stretched root).
+- **Feedback**: `Toast({ countdown })` (a bar over `--toast-duration`, paused with the clock), `ToastRegion({ stack })`
+  (one grid cell, offsets `--toast-y/--toast-scale/--toast-z` written by toast.js, fanned out while hovered or focused;
+  content behind the front toast is hidden), **swipe to dismiss** (`shared/js/swipe.js`, any `.toast[data-dismissible]`
+  or `[data-swipe-dismiss]`: 4px sideways threshold so a click still clicks, axis lock, resistance past a third of the
+  width, fly-off then a click on the element's own `[data-dismiss]`). New: `RollingNumber` (digit columns that roll;
+  screen readers read the plain text), `NotificationBell` (rings and rolls on a rise; renames itself "…, N unread"),
+  `StatusIsland` (a fixed pill morphing between `idle | busy | done | error`; every state's icon is in the markup and
+  CSS picks one, so the script never builds markup; pushed `detail` lines are `textContent`).
+- **Loading**: the skeleton ground is `--color-border` (the subtle border vanished on the page canvas); a `data-load`
+  region or a compose part whose fragment lands plays `is-arriving` (children sharpen in, staggered — skeleton.js);
+  `StreamingText` appends pushed words as spans that sharpen in, `aria-busy` until `done`, then collapses them back to
+  one text node.
+- **Rating** `effect: "pop" | "sweep" | "spark" | "liquid"` and `shape: "star" | "heart"` (a heart takes
+  `--color-danger`; `--rating-color` is the knob). One-off animations hang off classes rating.js puts on the pick's
+  labels (`is-filling` on each newly filled star, `is-picked` on the picked one) and transitions off `data-rating-live`:
+  **an animation keyed to `:checked ~` with a gate attribute replays on every already-filled star the moment the gate
+  appears** — that was the first version's bug. The stagger is `--rating-delay`, written in the `change` handler (before
+  the next style recalc). Read-only liquid draws fractions (4.3 = a third of the fifth star).
+- **The liquid** (`shared/liquid.ts` `Liquid({ id, shape, fraction })`, shapes star/heart/circle/jug/drop; drawing rules
+  and keyframes in `styles/motion.css`, base layer, so a custom build has them): the level group's `transform` attribute
+  carries the server-rendered level, CSS (a filled state, `--liquid-empty/full` per shape) or `uiLiquid.level()`
+  (`--liquid-y`) take over — a presentation attribute loses to any CSS `transform`. Used by Rating, `LikeButton`
+  (`effect: "liquid" | "pop" | "burst"`, `shape`, a submit button posting the change it asks for, value flipped a tick
+  after the click so the form takes this press's value) and `LiquidGauge` (`role="meter"`, pours or drains on
+  `data-value` / `uiGauge.set` / a push / a swap keeping its id).
+- **Catalogue demos drive the live components through the harness's `data-demo-event="rapid:push"`** (the static site
+  and the app share it): the bell, rolling number, island, stream and gauge cases each follow a `cat-*` channel.
+  `motionEffects()` in `test-catalogue.ts` pins the behaviour; the new inline components are in the inline-whitespace
+  list and the new labels in `translated()`.
+- Learned: a custom property that names itself after a find-and-replace (`--rating-color: var(--rating-color)`) is a
+  cycle — invalid at computed time, so `color` silently falls back to inheritance and everything "works" in grey.
 
 ## Layouts (`layouts/`, 2026-09-15)
 

@@ -201,6 +201,48 @@
     control.focus();
   });
 
+  /* ------------------------------------------------ expanding search */
+  // [data-input-expand]: the toggle opens the field and focuses it; the
+  // field folds back when focus leaves it empty, or on Escape (focus then
+  // returns to the toggle). Focus arriving in the field by any route (a
+  // shortcut, a label) opens it too.
+  const expandField = (root) => root.querySelector(".input-expand__field input");
+  function setExpanded(root, open) {
+    root.classList.toggle("is-open", open);
+    root.querySelector("[data-input-expand-toggle]")?.setAttribute("aria-expanded", String(open));
+  }
+  document.addEventListener("click", (event) => {
+    const toggle = event.target.closest?.("[data-input-expand-toggle]");
+    if (!toggle) return;
+    const root = toggle.closest("[data-input-expand]");
+    setExpanded(root, true);
+    expandField(root)?.focus();
+  });
+  document.addEventListener("focusin", (event) => {
+    const root = event.target.closest?.("[data-input-expand]");
+    if (root && event.target === expandField(root)) setExpanded(root, true);
+  });
+  document.addEventListener("focusout", (event) => {
+    const root = event.target.closest?.("[data-input-expand]");
+    if (!root || root.contains(event.relatedTarget)) return;
+    // A press on the toggle or the clear button keeps it open.
+    if (globalThis.uiPointer?.pressedIn?.(root)) return;
+    if (!expandField(root)?.value) setExpanded(root, false);
+  });
+  document.addEventListener("keydown", (event) => {
+    if (event.key !== "Escape") return;
+    const root = event.target.closest?.("[data-input-expand]");
+    const field = root && expandField(root);
+    if (!field || event.target !== field || !root.classList.contains("is-open")) return;
+    if (field.value) return; // the first Escape is the browser's: it clears the search
+    event.preventDefault();
+    setExpanded(root, false);
+    root.querySelector("[data-input-expand-toggle]")?.focus();
+  });
+  globalThis.uiInit("[data-input-expand]", (root) => {
+    if (root.hasAttribute("data-input-expand-open") || expandField(root)?.value) setExpanded(root, true);
+  });
+
   /* ----------------------------------------------------- autosize */
   // `field-sizing: content` covers the no-JS case; with JS the height is
   // set from scrollHeight regardless (a `rows` attribute otherwise wins in
