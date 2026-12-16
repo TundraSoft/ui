@@ -99,7 +99,7 @@
 
 /* Leaving (toast.js / dismiss.js add .is-closing and remove after). */
 .toast.is-closing {
-  animation: ui-sink-out var(--duration-exit) var(--ease-in) forwards;
+  animation: ui-sink-out var(--duration-exit) var(--ease-exit) forwards;
 }
 
 /* A stack at the top drops in and lifts out instead. */
@@ -112,7 +112,7 @@
 .toast-region--top-end .toast.is-closing,
 .toast-region--top-start .toast.is-closing,
 .toast-region--top-center .toast.is-closing {
-  animation: ui-float-out var(--duration-exit) var(--ease-in) forwards;
+  animation: ui-float-out var(--duration-exit) var(--ease-exit) forwards;
 }
 
 .toast__icon {
@@ -247,7 +247,7 @@ html.js .toast-region--stack {
   height: var(--toast-stack-height, auto);
   max-height: none;
   overflow: visible;
-  transition: height var(--duration-slow) var(--ease-spring);
+  transition: height var(--duration-slow) var(--ease-out);
 }
 
 html.js .toast-region--stack.is-expanded {
@@ -261,7 +261,10 @@ html.js .toast-region--stack > .toast {
   translate: var(--swipe-x, 0px) var(--toast-y, 0px);
   scale: var(--toast-scale, 1);
   transform-origin: bottom center;
-  transition: translate var(--duration-slow) var(--ease-spring), scale var(--duration-slow) var(--ease-spring),
+  /* No overshoot: every toast that lands moves the whole stack, and a
+     bounce on each would read as wobble. Calm and a touch slow, like
+     Sonner's — it is a transition, so a toast landing mid-move retargets. */
+  transition: translate var(--duration-settle) var(--ease-settle), scale var(--duration-settle) var(--ease-settle),
     opacity var(--duration-base) var(--ease-out);
 }
 

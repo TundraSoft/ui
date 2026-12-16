@@ -19,6 +19,7 @@ import { DataTable, RowActions } from "../../components/data-table/data-table.ts
 import type { DatePickerProps } from "../../components/datepicker/datepicker.ts";
 import { Input } from "../../components/input/input.ts";
 import { Pagination } from "../../components/pagination/pagination.ts";
+import { Select } from "../../components/select/select.ts";
 
 export type Dir = "asc" | "desc";
 
@@ -54,6 +55,12 @@ export type DemoRoutes = {
   preview: string;
   /** The html editor's `sanitizeAction` — receives `html`, answers with the cleaned fragment; empty on a static page (the editor's own whitelist cleans there). */
   sanitize: string;
+  /**
+   * Where the tag picker's create form saves (`Combobox.createAction`);
+   * the server answers `ComboboxCreated` or the fields again. Empty on a
+   * static page — there the typed text is added in the browser.
+   */
+  createTag: string;
   /** The dropzone's upload form posts here (multipart); the server answers with the re-rendered `Dropzone`. */
   upload: string;
   /** The editor's `autosave` route — receives the draft as a form field, answers 2xx when stored. */
@@ -99,6 +106,7 @@ export const staticRoutes: DemoRoutes = {
   ordersSort: (key, dir) => `?osort=${key}&odir=${dir}`,
   preview: "/preview",
   sanitize: "",
+  createTag: "",
   upload: "?upload",
   autosave: "?autosave",
   removeUpload: (name) => `?remove=${name}`,
@@ -556,4 +564,76 @@ export function storedDropzone(routes: DemoRoutes, names: readonly string[] = st
       removeHref: routes.removeUpload(name),
     })),
   };
+}
+
+/* ----------------------------------------------------- tag picker (createForm) */
+
+/** The kinds a tag can be, and the chip each shows. */
+export const tagKinds = [
+  { value: "custom", label: "Custom" },
+  { value: "person", label: "Person" },
+  { value: "company", label: "Company" },
+  { value: "campaign", label: "Campaign" },
+] as const;
+
+const TAG_KIND_VARIANT = { custom: "neutral", person: "info", company: "success", campaign: "warning" } as const;
+
+/** A tag's kind chip — the option's `lead`, and its token's with `tokenLead`. */
+export const tagKindChip = (kind: string): Html =>
+  Badge({
+    label: tagKinds.find((k) => k.value === kind)?.label ?? kind,
+    variant: TAG_KIND_VARIANT[kind as keyof typeof TAG_KIND_VARIANT] ?? "neutral",
+  });
+
+/** The tags the picker starts with, grouped by kind. */
+export const tagOptions: ComboboxOption[] = [
+  ["custom", "launch"],
+  ["custom", "newsletter"],
+  ["person", "Maya Chen"],
+  ["person", "Jon Ortiz"],
+  ["company", "Acme"],
+  ["campaign", "Spring 26"],
+].map(([kind, label]) => ({
+  value: `${kind}:${label.toLowerCase().replace(/\s+/g, "-")}`,
+  label,
+  group: tagKinds.find((k) => k.value === kind)!.label,
+  lead: tagKindChip(kind),
+}));
+
+/**
+ * The create form's fields: the name (it gets what was typed) and a kind.
+ * Rendered by the page, and again by the route with an error (§6).
+ */
+export function tagCreateFields(
+  id: string,
+  o: { name?: string; kind?: string; error?: string } = {},
+): Html {
+  return html`${
+    FormField({
+      id: `${id}-name`,
+      label: "Name",
+      error: o.error,
+      control: (a) =>
+        Input({
+          id: `${id}-name`,
+          name: "name",
+          value: o.name,
+          required: true,
+          invalid: a.invalid,
+          attrs: { "data-combobox-create-text": "", "aria-describedby": a.describedBy, autocomplete: "off" },
+        }),
+    })
+  }${
+    FormField({
+      id: `${id}-kind`,
+      label: "Category",
+      control: Select({
+        id: `${id}-kind`,
+        name: "kind",
+        searchable: false,
+        value: o.kind ?? "custom",
+        options: tagKinds.map((k) => ({ value: k.value, label: k.label })),
+      }),
+    })
+  }`;
 }

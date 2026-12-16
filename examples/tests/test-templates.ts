@@ -1326,6 +1326,33 @@ if (await pathExists("dist/ui.js") && await pathExists("dist/ui.css")) {
     else if (!stack.includes(true)) outside++;
   }
   check(outside === 0, `dist/ui.css: ${outside} color-mix()/svh use(s) outside an @supports block`);
+
+  // Reduced motion keeps the fade of what appears and disappears: reset.css
+  // names the surfaces that get a short animation back. A rule playing a
+  // shared enter or exit keyframe on a surface missing from that list would
+  // pop in and out under reduced motion instead.
+  const reset = await readTextFile("styles/reset.css");
+  const kept = [...(reset.match(/:is\(\s*\.back-to-top[\s\S]*?\)\s*,/)?.[0] ?? "").matchAll(/\.[a-z][\w-]*/g)]
+    .map((m) => m[0]);
+  check(kept.length > 20, "styles/reset.css: the reduced-motion fade list was not found");
+  const shared = /animation(?:-name)?:\s*ui-(?:fade|float|drop|scale|rise|sink|slide|arrive)-?[a-z-]*/;
+  const missing = new Set<string>();
+  for (const rule of css.matchAll(/([^{}]+)\{([^{}]*)\}/g)) {
+    if (!shared.test(rule[2])) continue;
+    for (const selector of rule[1].split(",")) {
+      const subject = selector.trim().split(/[\s>+~]+/).pop() ?? "";
+      const ok = /::backdrop$/.test(subject)
+        ? /\.(?:modal|sheet|lightbox)\b/.test(selector)
+        : subject === "*"
+        ? kept.some((k) => selector.includes(k))
+        : kept.some((k) => new RegExp(`\\${k}(?![\\w]|-(?!-))`).test(subject));
+      if (!ok) missing.add(selector.trim());
+    }
+  }
+  check(
+    missing.size === 0,
+    `reset.css: add these animated surfaces to the reduced-motion fade list: ${[...missing].join(" | ")}`,
+  );
 } else {
   console.log("dist/ is not built: the bundle checks were skipped (run `deno task build`).");
 }
@@ -1351,6 +1378,10 @@ if (await pathExists("dist/ui.js") && await pathExists("dist/ui.css")) {
     "../../components/button/button.ts"
   );
   const { LIKE_BUTTON_LABELS, LikeButton } = await import("../../components/like-button/like-button.ts");
+  const { ACTION_SHEET_LABELS, ACTION_STRIP_LABELS, ActionSheet, ActionStrip } = await import(
+    "../../components/action-strip/action-strip.ts"
+  );
+  const { INFO_TIP_LABELS, InfoTip } = await import("../../components/tooltip/tooltip.ts");
   const { CALENDAR_LABELS, Calendar } = await import("../../components/calendar/calendar.ts");
   const { CARD_LABELS, Card } = await import("../../components/card/card.ts");
   const { CARD_FIELDS_LABELS, CardFields } = await import("../../components/card-fields/card-fields.ts");
@@ -1485,6 +1516,20 @@ if (await pathExists("dist/ui.js") && await pathExists("dist/ui.css")) {
     "LikeButton",
     LIKE_BUTTON_LABELS,
     out(LikeButton({ id: "l", count: 1, labels: marked(LIKE_BUTTON_LABELS) })),
+  );
+  await translated(
+    "ActionStrip",
+    ACTION_STRIP_LABELS,
+    out(ActionStrip({ id: "s", items: [{ label: "1", icon: "edit" }], labels: marked(ACTION_STRIP_LABELS) })),
+  );
+  await translated("ActionSheet", ACTION_SHEET_LABELS, out(ActionSheet({ labels: marked(ACTION_SHEET_LABELS) })), {
+    script: "components/action-strip/action-strip.js",
+    own: false,
+  });
+  await translated(
+    "InfoTip",
+    INFO_TIP_LABELS,
+    out(InfoTip({ id: "i", content: "1", labels: marked(INFO_TIP_LABELS) })),
   );
   {
     const l = marked(COPY_BUTTON_LABELS);
@@ -1872,6 +1917,9 @@ if (await pathExists("dist/ui.js") && await pathExists("dist/ui.css")) {
           selected: ["1"],
           query: "3",
           total: 40,
+          createForm: html`<input name="n" data-combobox-create-text>`,
+          createAction: "/create",
+          createButton: true,
           labels: l,
         })
       }${Combobox({ id: "b", name: "b", options: [cities[0]], required: true, labels: l })}${

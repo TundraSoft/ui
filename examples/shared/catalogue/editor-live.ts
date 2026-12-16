@@ -96,6 +96,7 @@ export function cases(routes: DemoRoutes): CatalogueCase[] {
       html`<div data-demo-runtime>${standIns(routes)}${
         Editor({
           id: "cat-ed-split",
+          label: "Launch plan",
           name: "plan",
           preview: "split",
           previewAction: routes.preview,
@@ -109,6 +110,7 @@ export function cases(routes: DemoRoutes): CatalogueCase[] {
       'preview false — no Write / Preview switch at all (a reply box); preview "tab" is the default the first case shows (#cat-ed-nopreview)',
       Editor({
         id: "cat-ed-nopreview",
+        label: "Reply",
         name: "reply",
         preview: false,
         toolbar: "basic",
@@ -121,6 +123,7 @@ export function cases(routes: DemoRoutes): CatalogueCase[] {
       "bubble in html mode — select some text and a small toolbar floats over it (bold, italic, underline, strikethrough, link); Alt+F10 moves into it, Escape leaves (#cat-ed-bubble)",
       Editor({
         id: "cat-ed-bubble",
+        label: "Summary",
         name: "summary-html",
         mode: "html",
         bubble: true,
@@ -134,6 +137,7 @@ export function cases(routes: DemoRoutes): CatalogueCase[] {
       html`<div data-demo-runtime>${
         Editor({
           id: "cat-ed-drop",
+          label: "Post",
           name: "post-html",
           mode: "html",
           uploadAction: routes.upload,
@@ -147,6 +151,7 @@ export function cases(routes: DemoRoutes): CatalogueCase[] {
       html`<div data-demo-runtime class="stack">${
         Editor({
           id: "cat-ed-live",
+          label: "Shared document",
           name: "doc",
           mode: "html",
           toolbar: "basic",
@@ -174,6 +179,7 @@ export function cases(routes: DemoRoutes): CatalogueCase[] {
       html`<div data-demo-runtime>${
         Editor({
           id: "cat-ed-offline",
+          label: "Draft",
           name: "draft",
           toolbar: "minimal",
           statusBar: false,

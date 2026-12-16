@@ -10,6 +10,7 @@ import {
 import { ConsentBanner, type ConsentBannerProps } from "../components/consent/consent.ts";
 import { LoadingBar, type LoadingBarProps } from "../components/loading-bar/loading-bar.ts";
 import { ConfirmModal, type ConfirmModalProps } from "../components/modal/modal.ts";
+import { ActionSheet, type ActionSheetProps } from "../components/action-strip/action-strip.ts";
 import { type ToastPosition, ToastRegion } from "../components/toast/toast.ts";
 import { type Attrs, renderAttrs } from "../shared/attrs.ts";
 import { resolveLabels } from "../shared/labels.ts";
@@ -96,6 +97,12 @@ export type CoreOptions = {
    */
   confirmDialog?: boolean | ConfirmModalProps;
   /**
+   * Render the page's `ActionSheet`, which every `ActionStrip`'s phone
+   * kebab opens (without it the kebab shows the icons in place). Its props
+   * instead of `true` word it. @default false
+   */
+  actionSheet?: boolean | ActionSheetProps;
+  /**
    * Render a `ConsentBanner` on every page (hidden until consent.js finds
    * no stored choice) — the analytics loaders run only after Accept.
    */
@@ -178,6 +185,9 @@ export function createCoreTemplate(options: CoreOptions = {}): RapidTemplate<Rap
   const confirmDialog = options.confirmDialog === false
     ? ""
     : ConfirmModal(typeof options.confirmDialog === "object" ? options.confirmDialog : {});
+  const actionSheet = options.actionSheet
+    ? ActionSheet(typeof options.actionSheet === "object" ? options.actionSheet : {})
+    : "";
 
   return template<RapidCoreData>((data, view) => {
     const css = assets === "cdn"
@@ -205,7 +215,8 @@ export function createCoreTemplate(options: CoreOptions = {}): RapidTemplate<Rap
         ${skipLink}${loadingBar}${data
           .body}${options.toastRegion === false ? "" : ToastRegion({
             position: options.toastPosition,
-          })}${confirmDialog}${options.consent ? ConsentBanner(options.consent) : ""}<script src="${view.runtimePath}"
+          })}${confirmDialog}${actionSheet}${options.consent ? ConsentBanner(options.consent) : ""}<script src="${view
+          .runtimePath}"
           defer></script>${options.history ? html`<script src="${HISTORY_PATH}" defer></script>` : ""}${options.live
             ? html`<script src="${LIVE_PATH}" defer></script>`
             : ""}${js}${extraJs.map((s) =>

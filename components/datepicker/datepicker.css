@@ -55,7 +55,7 @@ html:not(.js) .datepicker--client .datepicker__panel {
 }
 
 .datepicker:not(.datepicker--inline) .datepicker__panel.is-closing {
-  animation: ui-float-out var(--duration-exit) var(--ease-in) forwards;
+  animation: ui-float-out var(--duration-exit) var(--ease-exit) forwards;
 }
 
 .datepicker__trigger:disabled {
@@ -141,6 +141,9 @@ html:not(.js) .datepicker--client .datepicker__panel {
   &:focus-visible {
     @mixin focus-ring 1px;
   }
+  transition: scale var(--duration-fast) var(--ease-out);
+
+  @mixin press 0.9;
 }
 
 .datepicker__month {
@@ -184,6 +187,9 @@ html:not(.js) .datepicker--client .datepicker__panel {
   font-variant-numeric: tabular-nums;
   color: var(--color-text);
   cursor: pointer;
+  transition: scale var(--duration-fast) var(--ease-out);
+
+  @mixin press 0.92;
 }
 
 .datepicker__day:hover {

@@ -184,6 +184,13 @@ numbers right-aligned, the checkbox and the actions at the corners.
 - `"scroll"`
 - `"cards"`
 
+### `DataTableDensity`
+
+Row height and padding of a {@link DataTable}: `default` 34px rows, `compact` 28px.
+
+- `"default"`
+- `"compact"`
+
 ### `DataTableProps`
 
 | Prop | Type | Required | Description |
@@ -211,6 +218,8 @@ numbers right-aligned, the checkbox and the actions at the corners.
 | `countLabels` | `{ one: string; other: string }` |  | The bar's count, `{n}` standing for the number. Still honoured, and wins over `labels.countOne` / `labels.countOther`. **Deprecated.** Use `labels.countOne` and `labels.countOther`. |
 | `toolbar` | `Html` |  |  |
 | `footer` | `Html` |  |  |
+| `density` | `DataTableDensity` |  | Row height and cell padding. `compact` is 28px rows with tighter padding (a dashboard card, a side panel). @default "default" |
+| `flush` | `boolean` |  | No border, radius or ground of its own: the table is part of what holds it. A table that is a card's direct child (`Card({ content })`, beside its header and footer) is flush without this. @default false |
 | `rowActions` | `(row: T) => Html` |  |  |
 | `maxHeight` | `"sm" | "md" | "lg"` |  | Caps the scroll body (sm 240px / md 400px / lg 600px) so the sticky header has something to stick to. A step, not a length: it maps to `.data-table__scroll--*`, so no inline style is emitted (CSP). A theme can retune the steps via `--data-table-max-height` on that class. |
 | `pinEnd` | `boolean` |  | From 768px, pin the last column (the row actions, or the last of `columns` when there are none) and its header to the box's end while the rest scrolls sideways inside the box. While it overflows, the box is a tab stop, so the keyboard can scroll it, and the pinned cell draws an edge. Below 768px nothing is pinned, so a phone layout is untouched. |
@@ -241,16 +250,23 @@ numbers right-aligned, the checkbox and the actions at the corners.
 | `target` | `string` |  | With `post`: swap the reply `outer` into this selector (usually the table, `#<id>`) instead of navigating. |
 | `confirm` | `string` |  | Ask first: the question a confirmation dialog shows (modal.js, using the page's `ConfirmModal`; the browser's own `confirm()` without one). |
 | `confirmTitle` | `string` |  | With `confirm`: the dialog's heading for this action ("Delete invoice?"), instead of the page dialog's own. |
+| `confirmLabel` | `string` |  | With `confirm`: the OK button. @default the action's own label |
+| `confirmType` | `string` |  | With `confirm`: OK stays off until this word is typed (an id, a name). |
+| `confirmHold` | `boolean | number` |  | With `confirm`: OK must be held — `true` for 1.2 s, or the time in ms. |
 | `danger` | `boolean` |  | The destructive one — rendered last, after a separator, in the danger colour. |
+| `icon` | `IconName | Html` |  | `display: "icons"`: the icon button's glyph. Without one the item shows its label. |
 | `attrs` | `Attrs` |  |  |
 
 ### `RowActionsDisplay`
 
 How a row's actions open. `strip`: an in-row strip over the row's
 values. `menu`: a Dropdown anchored to the kebab, over the rows below.
+`icons`: an {@link ActionStrip} — icon buttons in the row from 768px,
+one kebab opening the page's ActionSheet below it.
 
 - `"strip"`
 - `"menu"`
+- `"icons"`
 
 ### `RowActionsLabels`
 
@@ -1338,7 +1354,7 @@ DataTable<Invoice>({
 
 Classes defined by `components/data-table/data-table.css` — structural, token-driven; override from an unlayered stylesheet (see [Theming](../UI-Theming.md)):
 
-`.btn`, `.btn--danger`, `.btn--icon`, `.choice`, `.choice__label`, `.data-table`, `.data-table--cards`, `.data-table--filters`, `.data-table--pin-end`, `.data-table__actions`, `.data-table__bulk`, `.data-table__bulk-all`, `.data-table__bulk-all-button`, `.data-table__bulk-count`, `.data-table__bulk-sep`, `.data-table__cell--pinned`, `.data-table__columns`, `.data-table__columns-apply`, `.data-table__columns-form`, `.data-table__columns-list`, `.data-table__detail`, `.data-table__detail-body`, `.data-table__detail-inner`, `.data-table__detail-link`, `.data-table__detail-skeleton`, `.data-table__detail-wrap`, `.data-table__empty`, `.data-table__expand`, `.data-table__expand-toggle`, `.data-table__filter`, `.data-table__filter-form`, `.data-table__filters`, `.data-table__filters--client`, `.data-table__footer`, `.data-table__form`, `.data-table__group`, `.data-table__mono`, `.data-table__num`, `.data-table__row`, `.data-table__row--expanded`, `.data-table__row--selected`, `.data-table__row-action-form`, `.data-table__row-actions`, `.data-table__row-actions-items`, `.data-table__row-actions-more`, `.data-table__row-actions-sep`, `.data-table__row-actions-view`, `.data-table__row-menu`, `.data-table__row-menu-item`, `.data-table__row-menu-item--danger`, `.data-table__row-menu-list`, `.data-table__row-menu-sep`, `.data-table__scroll`, `.data-table__scroll--lg`, `.data-table__scroll--md`, `.data-table__scroll--sm`, `.data-table__select`, `.data-table__sort`, `.data-table__table`, `.data-table__title`, `.data-table__toolbar`, `.dropdown__panel`, `.dropdown__trigger`, `.empty`, `.float-escaped`, `.is-closing`, `.is-opening`, `.js`, `.popover__arrow`, `.select`, `.table`
+`.btn`, `.btn--danger`, `.btn--icon`, `.card__body--flush`, `.card__footer`, `.card__header`, `.choice`, `.choice__label`, `.data-table`, `.data-table--cards`, `.data-table--compact`, `.data-table--filters`, `.data-table--flush`, `.data-table--pin-end`, `.data-table__actions`, `.data-table__bulk`, `.data-table__bulk-all`, `.data-table__bulk-all-button`, `.data-table__bulk-count`, `.data-table__bulk-sep`, `.data-table__cell--pinned`, `.data-table__columns`, `.data-table__columns-apply`, `.data-table__columns-form`, `.data-table__columns-list`, `.data-table__detail`, `.data-table__detail-body`, `.data-table__detail-inner`, `.data-table__detail-link`, `.data-table__detail-skeleton`, `.data-table__detail-wrap`, `.data-table__empty`, `.data-table__expand`, `.data-table__expand-toggle`, `.data-table__filter`, `.data-table__filter-form`, `.data-table__filters`, `.data-table__filters--client`, `.data-table__footer`, `.data-table__form`, `.data-table__group`, `.data-table__mono`, `.data-table__num`, `.data-table__row`, `.data-table__row--expanded`, `.data-table__row--selected`, `.data-table__row-action-form`, `.data-table__row-actions`, `.data-table__row-actions-items`, `.data-table__row-actions-more`, `.data-table__row-actions-sep`, `.data-table__row-actions-view`, `.data-table__row-menu`, `.data-table__row-menu-item`, `.data-table__row-menu-item--danger`, `.data-table__row-menu-list`, `.data-table__row-menu-sep`, `.data-table__scroll`, `.data-table__scroll--lg`, `.data-table__scroll--md`, `.data-table__scroll--sm`, `.data-table__select`, `.data-table__sort`, `.data-table__table`, `.data-table__title`, `.data-table__toolbar`, `.dropdown__panel`, `.dropdown__trigger`, `.empty`, `.float-escaped`, `.is-closing`, `.is-opening`, `.js`, `.popover__arrow`, `.select`, `.table`
 
 ## Behaviour
 

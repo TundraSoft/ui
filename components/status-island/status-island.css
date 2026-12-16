@@ -19,6 +19,9 @@
   font-size: var(--font-size-sm);
   overflow: hidden;
   animation: ui-float-in var(--duration-enter) var(--ease-spring);
+  /* The morph is width, not scale: scaling would stretch the text inside.
+     It is one fixed pill whose contents do not reflow around it, and it
+     changes a few times per task, so the width animation is affordable. */
   transition: width var(--duration-slow) var(--ease-spring), border-radius var(--duration-slow) var(--ease-spring),
     background var(--duration-base) var(--ease-out);
 }
@@ -37,7 +40,7 @@
 }
 
 .status-island.is-closing {
-  animation: ui-float-out var(--duration-exit) var(--ease-in) forwards;
+  animation: ui-float-out var(--duration-exit) var(--ease-exit) forwards;
 }
 
 .status-island.is-open {

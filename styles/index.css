@@ -27,6 +27,7 @@
 @import "../components/input/input.css" layer(components);
 @import "../components/textarea/textarea.css" layer(components);
 @import "../components/select/select.css" layer(components);
+@import "../components/action-strip/action-strip.css" layer(components);
 @import "../components/alert/alert.css" layer(components);
 @import "../components/form-field/form-field.css" layer(components);
 @import "../components/form/form.css" layer(components);

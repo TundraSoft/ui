@@ -21,7 +21,7 @@ import { CardFields } from "../../components/card-fields/card-fields.ts";
 import { Chart, ChartScript } from "../../components/chart/chart.ts";
 import { Checkbox, ChoiceGroup, Radio } from "../../components/choice/choice.ts";
 import { Accordion, Collapsible } from "../../components/collapsible/collapsible.ts";
-import { Combobox, ComboboxList, TagInput } from "../../components/combobox/combobox.ts";
+import { Combobox, ComboboxCreated, ComboboxList, TagInput } from "../../components/combobox/combobox.ts";
 import { ConsentBanner } from "../../components/consent/consent.ts";
 import { Command, CommandList } from "../../components/command/command.ts";
 import { DataTable, RowActions } from "../../components/data-table/data-table.ts";
@@ -92,6 +92,7 @@ import { usage as notificationBellUsage } from "./usage/notification-bell.ts";
 import { usage as statusIslandUsage } from "./usage/status-island.ts";
 import { usage as streamingTextUsage } from "./usage/streaming-text.ts";
 import { usage as likeButtonUsage } from "./usage/like-button.ts";
+import { usage as actionStripUsage } from "./usage/action-strip.ts";
 import { usage as liquidGaugeUsage } from "./usage/liquid-gauge.ts";
 import { usage as ratingUsage } from "./usage/rating.ts";
 import { usage as separatorUsage } from "./usage/separator.ts";
@@ -164,6 +165,7 @@ const splitUsage: Record<string, UsageExample[]>[] = [
   statusIslandUsage,
   streamingTextUsage,
   likeButtonUsage,
+  actionStripUsage,
   liquidGaugeUsage,
   ratingUsage,
   separatorUsage,
@@ -439,6 +441,54 @@ const ownUsage: Record<string, UsageExample[]> = {
     },
   ],
   "components/combobox": [
+    {
+      title: "Tags with a category: a create form, saved by a route",
+      render: () =>
+        html`${
+          Combobox({
+            id: "tags",
+            name: "tags",
+            label: "Tags",
+            multi: true,
+            tokenLead: true,
+            createButton: true,
+            createAction: "/tags/create",
+            options: [{ value: "person:maya", label: "Maya Chen", lead: html`<span class="badge">Person</span>` }],
+            createForm: html`${
+              FormField({
+                id: "tag-name",
+                label: "Name",
+                control: Input({
+                  id: "tag-name",
+                  name: "name",
+                  required: true,
+                  attrs: { "data-combobox-create-text": "" },
+                }),
+              })
+            }${
+              FormField({
+                id: "tag-kind",
+                label: "Category",
+                control: Select({
+                  id: "tag-kind",
+                  name: "kind",
+                  searchable: false,
+                  options: [{ value: "person", label: "Person" }, { value: "company", label: "Company" }],
+                }),
+              })
+            }`,
+          })
+        }`,
+    },
+    {
+      title: "What /tags/create answers when the tag is made",
+      render: () =>
+        ComboboxCreated({
+          value: "company:newsroom",
+          label: "Newsroom",
+          lead: html`<span class="badge">Company</span>`,
+        }),
+    },
     {
       title: "Pick a reviewer, filtered by the server",
       note:

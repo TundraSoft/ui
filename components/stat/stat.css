@@ -149,8 +149,11 @@
   transition: translate var(--transition-fast);
 }
 
-.stat__link:hover .stat__link-icon {
-  translate: var(--space-1) 0;
+/* Real pointers only: a tap leaves :hover behind on a touch screen. */
+@media (hover: hover) and (pointer: fine) {
+  .stat__link:hover .stat__link-icon {
+    translate: var(--space-1) 0;
+  }
 }
 
 [dir="rtl"] .stat__link-icon > svg {

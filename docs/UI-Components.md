@@ -237,6 +237,20 @@ is already added and ends with a row that adds the text as typed (`labels.create
 instead, answering with `ComboboxList({ id, options, query, create })` where an option's value and label are both the
 tag. Events are the Combobox's: `combobox:create` for a tag typed in, `combobox:change` for any change.
 
+**Creating with more than a name.** A tag with a category needs a small form, not just the typed text. `createForm`
+(your own fields, any kit controls; one marked `data-combobox-create-text` is prefilled with what was typed) renders a
+panel that the "Create …" row and the `createButton` (+) open beside the field. Save checks the fields' own rules, then:
+
+- with `createAction`, POSTs them (CSRF and swap headers from `<body data-*>`). A 200 answers with
+  `ComboboxCreated({ value, label, lead })`, which becomes the pick (a token in a multi, with `tokenLead` its `lead`
+  chip); a 422 answers with the fields again, the error in them, and the panel stays open;
+- without one, the cancelable `combobox:creating` event (`detail: { text, data, done, fail }`) lets your own code save
+  it: call `done({ value, label, lead })` or `fail(message)`. With neither, the typed text becomes the option, as a
+  plain create does.
+
+The new option joins the list, so removing its token later offers it again, and the fields go back to what they were
+rendered with. The fields stay `disabled` while the panel is shut, so a page without the script never posts them.
+
 ### [DatePicker](./reference/components-datepicker.md)
 
 ```ts
@@ -1015,6 +1029,11 @@ a select submit it. A GET form's fields replace the action's query string, which
 
 `labels` translates every piece of text these three write (`DataTableLabels`).
 
+**Compact, inside a card.** `density: "compact"` makes rows 28px (row controls 24px, still a touch target) and
+`--data-table-row-height` / `--data-table-cell-padding` retune either density. Put the table in `Card({ flush: true })`
+and it loses its own frame and padding, meeting the card's edges; a `Pagination` in the card's footer reads as the
+table's own.
+
 ### [Explorer](./reference/components-explorer.md)
 
 ```ts
@@ -1774,6 +1793,58 @@ caps at `--dropdown-max-height` and scrolls under the box. Popovers restore focu
 trigger when there is no room below. Tooltips show after `delay` (150ms) on hover and at once on focus, wrap at a
 readable measure, flip when there is no room on their `side`, and fall back to a CSS-only bubble without the script.
 
+```ts
+// One panel, opened from triggers anywhere on the page: it moves to whichever asked.
+Popover({ id: "help", content: html`<p>…</p>` });
+PopoverTrigger({ controls: "help", label: "What is this?", detached: true });
+
+InfoTip({
+  id: "tip-clicks",
+  content: "Clicks from the same browser in a day count once.",
+  ariaLabel: "About unique clicks",
+});
+Button({ label: "Edit", icon: Icon("edit"), iconOnly: true, attrs: tipAttrs("Edit") }); // the shared [data-tip] bubble
+html`<div data-tip-adopt>${chartFromElsewhere}</div>`; // its title attributes and SVG <title>s become tips
+```
+
+A popover without `trigger` is opened by any `PopoverTrigger({ detached: true })` (`data-popover-trigger="#id"`); the
+panel floats beside the trigger that opened it, Escape returns focus there. `InfoTip` is the (i) beside a label: a real
+button, 24px target, its bubble on focus as well as hover. For icon buttons and other dense controls, `tipAttrs(text)`
+(`data-tip`) shows one shared bubble the script makes once, so a toolbar of thirty buttons holds no thirty bubbles; once
+a tip has shown, the next within 400ms shows at once and without a fade (the same warm window applies to `Tooltip`).
+`[data-tip-adopt]` turns the `title`s inside markup you do not control (a chart, a third-party widget) into tips, and
+keeps their words for assistive technology (`aria-label` when nothing else names the element, else `aria-description`).
+
+### [ActionStrip](./reference/components-action-strip.md)
+
+```ts
+ActionStrip({
+  id: "link-42",
+  ariaLabel: "Actions for spring-sale",
+  items: [
+    { label: "Open", icon: "externalLink", href: "/l/42" },
+    { label: "Copy link", icon: "copy", attrs: { "data-copy": "https://brv.ly/spring" } },
+    {
+      label: "Delete link",
+      icon: "trash",
+      danger: true,
+      post: "/links/42/delete",
+      confirm: "Its clicks go too.",
+      confirmTitle: "Delete spring-sale?",
+      confirmType: "spring-sale", // or confirmHold: true
+    },
+  ],
+  csrfToken,
+});
+createCoreTemplate({ actionSheet: true }); // the one ActionSheet every strip on the page shares
+```
+
+Icon buttons with tips from 768px; below that one kebab opens the page's single `ActionSheet` (a bottom `Sheet`) listing
+the same actions as rows, so a list of fifty rows holds one sheet, not fifty menus. A pick runs the real item (its link,
+its POST form, its `data-confirm`), so every behaviour is written once. `always: true` keeps the icons on a phone.
+Without the script the strip shows its icons and wraps. `RowActions({ display: "icons" })` puts one in a `DataTable`
+row; it works the same on a card.
+
 ---
 
 ### [Toggle, ToggleGroup](./reference/components-toggle.md), [Fab](./reference/components-fab.md), [ContextMenu](./reference/components-context-menu.md)
@@ -1846,6 +1917,12 @@ Button({
 });
 ```
 
+The OK button says what the trigger says ("Delete invoice"; an icon button's name) unless `data-confirm-label` words it,
+and an empty `data-confirm` shows the heading alone. Two stronger asks for what cannot be undone:
+`data-confirm-type="acme"` keeps OK disabled until the word is typed, and `data-confirm-hold` (milliseconds, `1200` by
+default) makes OK a hold-to-confirm button. `RowAction` and `ActionStripItem` take the same as `confirmLabel`,
+`confirmType` and `confirmHold`.
+
 ### [Sheet](./reference/components-sheet.md), [Banner](./reference/components-banner.md)
 
 ```ts
@@ -1870,10 +1947,12 @@ Banner({
 ```
 
 A sheet is a native `<dialog>` that slides in from the side you name (`end`, `start`, `bottom`) — and from the bottom on
-every phone, where it becomes a bottom sheet with a drag handle. Backdrop click, Escape and `[data-sheet-close]` slide
-it out before it closes; `open` opens it on load and after a swap, the way a modal does. A banner is the page-level
-strip an alert is not: full width, centred text, one action, an optional close that `storageKey` remembers across
-visits; `sticky` keeps it at the top.
+every phone, where it becomes a bottom sheet with a drag handle. Dragged down by the handle or header, a bottom sheet
+follows the finger and closes when let go past a quarter of its height or flicked (faster than 0.11px/ms over the last
+100ms, the same rule as swiping a toast away); a smaller drag settles back. Backdrop click, Escape and
+`[data-sheet-close]` slide it out before it closes; `open` opens it on load and after a swap, the way a modal does. A
+banner is the page-level strip an alert is not: full width, centred text, one action, an optional close that
+`storageKey` remembers across visits; `sticky` keeps it at the top.
 
 ### [Tour](./reference/components-tour.md)
 

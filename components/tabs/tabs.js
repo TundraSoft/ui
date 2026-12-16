@@ -45,7 +45,8 @@
     event.preventDefault();
     // preventScroll: activate() scrolls the strip itself; the page stays put.
     next.focus({ preventScroll: true });
-    activate(next);
+    // Arrow keys walk the tabs fast and often: the panel swaps at once.
+    activate(next, { still: true });
   });
 
   // `within`: after a swap only a tab that arrived with the swapped markup
@@ -74,7 +75,7 @@
   addEventListener("hashchange", () => deepLink());
   document.addEventListener("rapid:swapped", (event) => deepLink(event.target));
 
-  function activate(tab) {
+  function activate(tab, { still = false } = {}) {
     const tabs = tab.closest(".tabs");
     if (!tabs) return;
     const changed = tab.getAttribute("aria-selected") !== "true";
@@ -94,7 +95,7 @@
       panel.toggleAttribute("hidden", !mine);
       if (mine) shown = panel;
     });
-    if (changed && dir && shown && !globalThis.uiMotion?.reduced()) {
+    if (changed && dir && shown && !still && !globalThis.uiMotion?.reduced()) {
       shown.style.setProperty("--tabs-dir", String(dir));
       globalThis.uiMotion?.beat(shown, "is-entering");
     }

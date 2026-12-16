@@ -190,7 +190,7 @@
 }
 
 .timepicker__list.is-closing {
-  animation: ui-drop-out var(--duration-exit) var(--ease-in) forwards;
+  animation: ui-drop-out var(--duration-exit) var(--ease-exit) forwards;
 }
 
 /* The list must stay in its own box; the root steps above siblings while open. */

@@ -106,4 +106,4 @@ Classes defined by `components/context-menu/context-menu.css` — structural, to
 
 `components/context-menu/context-menu.js` ships in `ui.js` (delegated on `document`, re-initialised after a rAPId swap).
 
-Attributes it reads or writes: `data-context-menu`, `data-context-menu-panel`, `data-toggle`.
+Attributes it reads or writes: `data-context-menu`, `data-context-menu-panel`, `data-side`, `data-toggle`.

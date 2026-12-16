@@ -80,7 +80,7 @@ for await (const dir of readDir("components", { includeFiles: false })) {
   const { Avatar, AvatarGroup } = await import("../../components/avatar/avatar.ts");
   const { Badge, Chip } = await import("../../components/badge/badge.ts");
   const { Button, ButtonGroup, CopyButton } = await import("../../components/button/button.ts");
-  const { Tooltip } = await import("../../components/tooltip/tooltip.ts");
+  const { InfoTip, Tooltip } = await import("../../components/tooltip/tooltip.ts");
   const { Meter, Progress, ProgressRing, Spinner } = await import("../../components/progress/progress.ts");
   const { Switch } = await import("../../components/switch/switch.ts");
   const { LiveStatus } = await import("../../components/live-status/live-status.ts");
@@ -110,6 +110,7 @@ for await (const dir of readDir("components", { includeFiles: false })) {
     NotificationBell: NotificationBell({ count: 1 }),
     NotificationBellBare: NotificationBell({ count: 1, bare: true }),
     LikeButton: LikeButton({ id: "l", count: 1 }),
+    InfoTip: InfoTip({ id: "i", content: "x" }),
     LiveStatus: LiveStatus({ variant: "inline" }),
     LiveStatusBar: LiveStatus(),
     Icon: Icon("x"),
@@ -3397,7 +3398,8 @@ async function perfFixes(group: string): Promise<void> {
 
   if (group === "actions") {
     const p = await open("tooltip");
-    const trigger = (await p.$(".tooltip"))!;
+    // A trigger large enough that 15px of scroll keeps the pointer on it.
+    const trigger = (await p.$(".tooltip:not(.info-tip)"))!;
     await trigger.evaluate((el) => el.scrollIntoView({ block: "center", behavior: "instant" }));
     await trigger.hover();
     await pause(500);
@@ -3768,7 +3770,7 @@ async function issueAsks(group: string): Promise<void> {
         open: (d as HTMLDialogElement).open,
         title: d.querySelector(".modal__title")?.textContent,
         text: d.querySelector("[data-confirm-text]")?.textContent,
-        ok: d.querySelector("[data-confirm-ok]")?.textContent,
+        ok: d.querySelector("[data-confirm-ok-text]")?.textContent,
       }));
       await p.click("#confirm-dialog .modal__footer [data-modal-close]");
       await pause(500);
@@ -9678,8 +9680,11 @@ async function tableFeatures(group: string): Promise<void> {
     // Everything at once: two text filters, two selects, the toolbar's
     // search box, selection and details.
     await centre(p, "#cat-dt-all");
-    await p.click(toggleOf("cat-dt-all", "a2"));
-    await p.click(toggleOf("cat-dt-all", "a4"));
+    // DOM clicks: a2's detail row slides open and pushes the rows down, so
+    // a pointer click aimed at a4 during that lands on a3 (the weekly
+    // health run caught it: details came back a2,a3).
+    await p.$eval(toggleOf("cat-dt-all", "a2"), (el) => (el as HTMLElement).click());
+    await p.$eval(toggleOf("cat-dt-all", "a4"), (el) => (el as HTMLElement).click());
     await pause(400);
     await type("#cat-dt-all-filter-name", "north");
     let state = await shape(p, "cat-dt-all");
@@ -10062,7 +10067,7 @@ async function consoleGaps(page: Page, group: string): Promise<void> {
       return {
         open: d.open,
         text: d.querySelector("[data-confirm-text]")!.textContent,
-        ok: d.querySelector("[data-confirm-ok]")!.textContent,
+        ok: d.querySelector("[data-confirm-ok-text]")!.textContent,
         danger: d.querySelector("[data-confirm-ok]")!.classList.contains("btn--danger"),
       };
     });
@@ -10706,7 +10711,8 @@ async function consoleGaps(page: Page, group: string): Promise<void> {
     await pause();
     const sent = await submits();
     check(
-      link.open && link.text === "Leave this page?" && !link.danger && link.ok === "Confirm" &&
+      // OK repeats the trigger's own words unless data-confirm-label words it.
+      link.open && link.text === "Leave this page?" && !link.danger && link.ok === "Leave (link)" &&
         stayed !== "#cat-confirmed" && went === "#cat-confirmed" &&
         del.text === "Delete it for good?" && del.ok === "Delete" && del.danger &&
         sent.length === 1 && sent[0].startsWith("Send (submit)|"),
@@ -13475,7 +13481,8 @@ async function realtimeKit(group: string): Promise<void> {
         `feedback: LoadingBar creeps under reduced motion (${shown.progress} → ${still.progress})`,
       );
       await send(p, "rapid:swapped", done, "#cat-lb-a");
-      await pause(80);
+      // Reduced motion keeps a 150ms fade and drops the wait for the fill.
+      await pause(240);
       check((await bar(p)).hidden, "feedback: LoadingBar lingers under reduced motion");
       await p.close();
     }
@@ -14159,6 +14166,419 @@ async function realtimeKit(group: string): Promise<void> {
 }
 
 /**
+ * Section 4 of the library review (2026-12-02): forced colours (a Windows
+ * contrast theme). The system replaces the palette and drops every
+ * background and shadow, so a state drawn with a fill alone vanished: a
+ * Switch read the same on and off, and so did the checked Segmented
+ * option, a pressed Toggle, the current page, an avatar's status dot. On
+ * every component page this flips each stateful element and compares the
+ * two screenshots, in normal and in forced colours (different normally,
+ * the same forced: a state nobody in high contrast can see); checks that
+ * what paints something normally (a switch, a dot, a skeleton, a bar)
+ * paints more than one flat colour forced; and that a focus ring drawn
+ * normally is drawn forced too.
+ */
+/* Motion round (2026-12-16): what each new effect must do, measured. */
+/**
+ * Brevily's shared-UI asks (2026-12-16): the Combobox create form, the
+ * ActionStrip and its one ActionSheet, InfoTip / data-tip / the warm
+ * tooltip, a Popover opened from a trigger elsewhere, the confirm dialog's
+ * type / hold / trigger-text options, and the compact flush DataTable.
+ */
+async function brevilyAsks(group: string): Promise<void> {
+  const open = async (name: string, width = 1280) => {
+    const p = await browser.newPage();
+    await p.emulateMediaFeatures([{ name: "prefers-color-scheme", value: "light" }]);
+    await p.setViewport({ width, height: 900 });
+    p.on("pageerror", (e) => fail(`${fileOf(name)} (brevily): pageerror: ${e}`));
+    await p.goto(`file://${root}/${fileOf(name)}`, { waitUntil: "networkidle0", timeout: 30000 });
+    return p;
+  };
+
+  if (group === "forms") {
+    const p = await open("combobox");
+    const r = await p.evaluate(async () => {
+      const sleep = (ms: number) => new Promise((done) => setTimeout(done, ms));
+      const input = document.querySelector<HTMLInputElement>("#cat-cb-create")!;
+      const root = input.closest<HTMLElement>("[data-combobox]")!;
+      const panel = document.querySelector<HTMLElement>("#cat-cb-create-create")!;
+      const fieldsetOff = panel.querySelector("fieldset")!.disabled;
+      input.scrollIntoView({ block: "center", behavior: "instant" });
+      input.focus();
+      input.value = "Retro board";
+      input.dispatchEvent(new Event("input", { bubbles: true }));
+      await sleep(250);
+      input.dispatchEvent(new KeyboardEvent("keydown", { key: "Enter", bubbles: true, cancelable: true }));
+      await sleep(300);
+      const opened = !panel.hidden;
+      const name = document.querySelector<HTMLInputElement>("#cat-cb-create-new-name")!;
+      const prefilled = name.value;
+      const focused = document.activeElement === name;
+      const native = document.querySelector<HTMLSelectElement>("#cat-cb-create-new-kind-native")!;
+      native.value = "campaign";
+      native.dispatchEvent(new Event("select:refresh", { bubbles: true }));
+      panel.querySelector<HTMLElement>("[data-combobox-create-save]")!.click();
+      await sleep(700);
+      const tokens = [...root.querySelectorAll(".combobox__token")].map((t) => ({
+        lead: t.querySelector(".combobox__token-lead")?.textContent?.trim(),
+        values: [...t.querySelectorAll<HTMLInputElement>("input[type=hidden]")].map((h) => `${h.name}=${h.value}`),
+      }));
+      const reset = name.value === "" && native.value === native.querySelector<HTMLOptionElement>("option[selected]")
+            ?.value;
+      // Remove the new token: its option is offered again.
+      root.querySelector<HTMLElement>('[data-combobox-remove="campaign:retro-board"]')?.click();
+      await sleep(100);
+      input.focus();
+      input.value = "Retro";
+      input.dispatchEvent(new Event("input", { bubbles: true }));
+      await sleep(250);
+      const offered = [...root.querySelectorAll<HTMLElement>("[role=option]:not([hidden])")].some((o) =>
+        o.textContent?.includes("Retro board") && !o.textContent.includes("Create")
+      );
+      // Escape closes the panel and returns to the field.
+      root.querySelector<HTMLElement>("[data-combobox-create-open]")!.click();
+      await sleep(250);
+      (document.activeElement as HTMLElement).dispatchEvent(
+        new KeyboardEvent("keydown", { key: "Escape", bubbles: true, cancelable: true }),
+      );
+      await sleep(400);
+      return {
+        opened,
+        prefilled,
+        focused,
+        fieldsetOff,
+        tokens,
+        reset,
+        offered,
+        escaped: panel.hidden,
+        back: document.activeElement === input,
+      };
+    });
+    check(
+      r.opened && r.prefilled === "Retro board" && r.focused,
+      `combobox: Enter on Create opens the create form, prefilled and focused (${JSON.stringify(r)})`,
+    );
+    check(r.fieldsetOff, "combobox: the create fields stay disabled at rest (a no-JS form never posts them)");
+    const made = r.tokens.find((t) => t.values.includes("tags=campaign:retro-board"));
+    check(
+      made?.lead === "Campaign",
+      `combobox: the callback's value and lead chip land on the token (${JSON.stringify(r.tokens)})`,
+    );
+    check(r.reset, "combobox: the create fields go back to their rendered values after a save");
+    check(r.offered, "combobox: a created option stays in the list once its token is removed");
+    check(r.escaped && r.back, "combobox: Escape closes the create form and focus returns to the field");
+    await p.close();
+  }
+
+  if (group === "forms") {
+    // A box rendered checked does not pop as the page loads; one a person
+    // checks does, once.
+    const p = await open("choice");
+    const r = await p.evaluate(async () => {
+      const pops = () => document.getAnimations().filter((a) => (a as CSSAnimation).animationName === "ui-pop").length;
+      const atLoad = pops();
+      const box = document.querySelector<HTMLInputElement>("#cat-ch-n1")!;
+      box.click(); // off
+      box.click(); // on again: a person's check
+      await new Promise((done) => setTimeout(done, 20));
+      return { atLoad, picked: pops(), popping: box.classList.contains("is-popping") };
+    });
+    check(
+      r.atLoad === 0 && r.picked === 1 && r.popping,
+      `choice: the pop answers a person's check, never a box rendered checked (${JSON.stringify(r)})`,
+    );
+    await p.close();
+  }
+
+  if (group === "actions") {
+    // A context menu opened at the viewport's right edge is pushed left and
+    // grows from the click, not from its own top left corner.
+    const cm = await open("context-menu");
+    const origin = await cm.evaluate(async () => {
+      const card = document.querySelector<HTMLElement>("#cat-ctx-card")!;
+      card.scrollIntoView({ block: "center", behavior: "instant" });
+      const r = card.getBoundingClientRect();
+      const x = innerWidth - 6;
+      card.dispatchEvent(
+        new MouseEvent("contextmenu", { bubbles: true, cancelable: true, clientX: x, clientY: r.top + 10 }),
+      );
+      await new Promise((done) => setTimeout(done, 50));
+      const panel = document.querySelector<HTMLElement>("#cat-ctx-menu")!;
+      const [ox] = panel.style.getPropertyValue("--context-menu-origin").split(" ").map(parseFloat);
+      return { ox, width: panel.offsetWidth, left: panel.offsetLeft, x };
+    });
+    check(
+      // The panel keeps a margin from the edge, so a click closer to it than
+      // that lies just outside: the origin is then the panel's nearest edge.
+      origin.ox > origin.width / 2 &&
+        Math.abs(origin.left + origin.ox - Math.min(origin.x, origin.left + origin.width)) <= 1,
+      `actions: a context menu pushed off the right edge grows from the click (${JSON.stringify(origin)})`,
+    );
+    await cm.close();
+
+    // Reduced motion keeps the fade of a panel and drops its movement.
+    const rm = await browser.newPage();
+    await rm.emulateMediaFeatures([{ name: "prefers-reduced-motion", value: "reduce" }]);
+    await rm.setViewport({ width: 1280, height: 900 });
+    await rm.goto(`file://${root}/${fileOf("dropdown")}`, { waitUntil: "networkidle0", timeout: 30000 });
+    const fade = await rm.evaluate(async () => {
+      const read = (panel: Element) =>
+        panel.getAnimations().map((a) => ({
+          name: (a as CSSAnimation).animationName,
+          ms: Number((a.effect as KeyframeEffect).getTiming().duration),
+          moves: (a.effect as KeyframeEffect).getKeyframes().some((k) => k.transform || k.translate || k.scale),
+        }));
+      const trigger = document.querySelector<HTMLElement>("#cat-dd-plain .dropdown__trigger")!;
+      trigger.scrollIntoView({ block: "center", behavior: "instant" });
+      trigger.click();
+      await new Promise((done) => setTimeout(done, 20));
+      const panel = document.querySelector(".dropdown__panel:not([hidden])")!;
+      const opening = read(panel);
+      document.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true }));
+      await new Promise((done) => setTimeout(done, 20));
+      const closing = read(panel);
+      await new Promise((done) => setTimeout(done, 300));
+      return { opening, closing, hidden: (panel as HTMLElement).hidden };
+    });
+    const [inAnim] = fade.opening;
+    const [outAnim] = fade.closing;
+    check(
+      inAnim?.ms === 150 && !inAnim.moves && outAnim?.ms === 150 && !outAnim.moves && fade.hidden,
+      `motion: under reduced motion a dropdown fades in and out in 150ms and does not move (${JSON.stringify(fade)})`,
+    );
+    await rm.close();
+
+    // ActionStrip: icons on a desktop, one kebab and the shared sheet on a phone.
+    let p = await open("action-strip");
+    const wide = await p.$eval("#cat-as-row", (el) => ({
+      items: getComputedStyle(el.querySelector(".action-strip__items")!).display,
+      more: getComputedStyle(el.querySelector(".action-strip__more")!).display,
+      tips: [...el.querySelectorAll("[data-tip]")].map((b) => b.getAttribute("data-tip")),
+      names: [...el.querySelectorAll(".sr-only")].map((s) => s.textContent),
+    }));
+    check(
+      wide.items === "flex" && wide.more === "none" && wide.tips.length === 4 && wide.names.includes("Delete link"),
+      `action-strip: icons with names and tips from 768px (${JSON.stringify(wide)})`,
+    );
+    await p.close();
+    p = await open("action-strip", 375);
+    const phone = await p.evaluate(async () => {
+      const sleep = (ms: number) => new Promise((done) => setTimeout(done, ms));
+      const strip = document.querySelector<HTMLElement>("#cat-as-row")!;
+      const more = strip.querySelector<HTMLElement>("[data-action-strip-more]")!;
+      const items = getComputedStyle(strip.querySelector(".action-strip__items")!).display;
+      more.focus();
+      more.click();
+      await sleep(450);
+      const sheet = document.querySelector<HTMLDialogElement>("#action-sheet")!;
+      const title = sheet.querySelector(".sheet__title")?.textContent;
+      const rows = [...sheet.querySelectorAll(".action-sheet__item")].map((b) => b.textContent?.trim());
+      const ruled = !!sheet.querySelector(".action-sheet__sep");
+      sheet.querySelector<HTMLElement>(".action-sheet__item--danger")!.click();
+      await sleep(600);
+      const ask = document.querySelector<HTMLDialogElement>("dialog[data-confirm-dialog]")!;
+      const asked = ask.open && !sheet.open;
+      const ok = ask.querySelector("[data-confirm-ok-text]")?.textContent;
+      ask.querySelector<HTMLElement>("[data-modal-close]")!.click();
+      await sleep(600);
+      return { items, title, rows, ruled, asked, ok, back: document.activeElement === more };
+    });
+    check(phone.items === "none", "action-strip: the icons hide below 768px");
+    check(
+      phone.title === "Actions for spring-sale" && phone.rows.join("|") === "Open|Copy link|Edit|Delete link" &&
+        phone.ruled,
+      `action-strip: the sheet is named for the strip and lists its items, danger after a rule (${
+        JSON.stringify(phone)
+      })`,
+    );
+    check(
+      phone.asked && phone.ok === "Delete link",
+      `action-strip: a pick runs the item: its confirmation asks, OK says the action (${JSON.stringify(phone)})`,
+    );
+    check(phone.back, "action-strip: focus returns to the kebab after the confirmation closes");
+    await p.close();
+
+    // Tooltip: the data-tip bubble, the warm window, adopted titles, InfoTip.
+    p = await open("tooltip");
+    const boxes = await p.$$eval("#cat-tip-row [data-tip]", (els) =>
+      els.map((el) => {
+        el.scrollIntoView({ block: "center", behavior: "instant" });
+        const r = el.getBoundingClientRect();
+        return { x: r.left + r.width / 2, y: r.top + r.height / 2 };
+      }));
+    await p.mouse.move(boxes[0].x, boxes[0].y);
+    await pause(400);
+    const first = await p.$eval(
+      "#ui-tip",
+      (t) => ({ text: t.textContent, instant: t.classList.contains("is-instant") }),
+    );
+    await p.mouse.move(boxes[1].x, boxes[1].y, { steps: 4 });
+    await pause(30);
+    const second = await p.$eval("#ui-tip", (t) => ({
+      text: t.textContent,
+      open: t.classList.contains("is-open"),
+      instant: t.classList.contains("is-instant"),
+    }));
+    check(
+      first.text === "Edit" && !first.instant,
+      `tooltip: data-tip shows the shared bubble after the delay (${JSON.stringify(first)})`,
+    );
+    check(
+      second.text === "Copy" && second.open && second.instant,
+      `tooltip: the next tip within the warm window shows at once, no fade (${JSON.stringify(second)})`,
+    );
+    await p.mouse.move(5, 5);
+    await pause(700);
+    await p.mouse.move(boxes[2].x, boxes[2].y);
+    await pause(30);
+    const cold = await p.$eval("#ui-tip", (t) => t.classList.contains("is-open") && t.textContent === "Download");
+    check(!cold, "tooltip: once the warm window has passed, the delay applies again");
+    const adopted = await p.$eval("#cat-tip-adopt", (el) => ({
+      titles: el.querySelectorAll("[title], title").length,
+      badge: el.querySelector(".badge")?.getAttribute("aria-description"),
+      rect: el.querySelector("rect")?.getAttribute("role") + ":" + el.querySelector("rect")?.getAttribute("aria-label"),
+    }));
+    check(
+      adopted.titles === 0 && adopted.badge === "Paused since 2 Dec" && adopted.rect === "img:Mon · 12",
+      `tooltip: data-tip-adopt moves titles into tips and keeps their words for assistive technology (${
+        JSON.stringify(adopted)
+      })`,
+    );
+    // A key press makes the next focus a keyboard one (:focus-visible).
+    await p.keyboard.press("Shift");
+    const info = await p.evaluate(async () => {
+      const b = document.querySelector<HTMLButtonElement>(".info-tip__button")!;
+      b.focus();
+      await new Promise((done) => setTimeout(done, 100));
+      return {
+        type: b.type,
+        named: b.getAttribute("aria-label"),
+        described: document.getElementById(b.getAttribute("aria-describedby") ?? "")?.classList.contains("is-open"),
+      };
+    });
+    check(
+      info.type === "button" && info.named === "About unique clicks" && info.described,
+      `tooltip: InfoTip is a named button that shows its bubble on focus (${JSON.stringify(info)})`,
+    );
+    await p.close();
+
+    // Popover opened from triggers elsewhere: one panel, moved to the trigger that asked.
+    p = await open("popover");
+    const pop = await p.evaluate(async () => {
+      const sleep = (ms: number) => new Promise((done) => setTimeout(done, ms));
+      const panel = document.querySelector<HTMLElement>("#cat-pop-shared")!;
+      const [a, b] = [...document.querySelectorAll<HTMLElement>('[data-popover-trigger="#cat-pop-shared"]')];
+      a.scrollIntoView({ block: "center", behavior: "instant" });
+      const centre = (el: Element) => {
+        const r = el.getBoundingClientRect();
+        return r.left + r.width / 2;
+      };
+      a.click();
+      await sleep(400);
+      const underA = Math.abs(centre(panel) - centre(a)) < 2;
+      b.click();
+      await sleep(400);
+      const underB = !panel.hidden && Math.abs(centre(panel) - centre(b)) < 2;
+      const expanded = [a.getAttribute("aria-expanded"), b.getAttribute("aria-expanded")].join();
+      document.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true }));
+      await sleep(400);
+      return { underA, underB, expanded, closed: panel.hidden, back: document.activeElement === b };
+    });
+    check(
+      pop.underA && pop.underB && pop.expanded === "false,true" && pop.closed && pop.back,
+      `popover: a detached panel opens under the trigger that asked and moves to the next (${JSON.stringify(pop)})`,
+    );
+    await p.close();
+  }
+
+  if (group === "feedback") {
+    const p = await open("modal");
+    const r = await p.evaluate(async () => {
+      const sleep = (ms: number) => new Promise((done) => setTimeout(done, ms));
+      const ask = document.querySelector<HTMLDialogElement>("dialog[data-confirm-dialog]")!;
+      const ok = ask.querySelector<HTMLButtonElement>("[data-confirm-ok]")!;
+      const cancel = async () => {
+        ask.querySelector<HTMLElement>("[data-modal-close]")!.click();
+        await sleep(500);
+      };
+      document.querySelector<HTMLElement>("#cat-confirm-type")!.click();
+      await sleep(300);
+      const input = ask.querySelector<HTMLInputElement>("[data-confirm-type-input]")!;
+      const typed = {
+        shown: !ask.querySelector<HTMLElement>("[data-confirm-type-field]")!.hidden,
+        focused: document.activeElement === input,
+        off: ok.disabled,
+        label: ask.querySelector("[data-confirm-ok-text]")?.textContent,
+      };
+      input.value = "acm";
+      input.dispatchEvent(new Event("input", { bubbles: true }));
+      const stillOff = ok.disabled;
+      input.value = "acme";
+      input.dispatchEvent(new Event("input", { bubbles: true }));
+      const on = !ok.disabled;
+      await cancel();
+      document.querySelector<HTMLElement>("#cat-confirm-hold")!.click();
+      await sleep(300);
+      const hold = { attr: ok.getAttribute("data-hold-confirm"), cls: ok.classList.contains("btn--hold") };
+      await cancel();
+      document.querySelector<HTMLElement>("#cat-confirm-bare")!.click();
+      await sleep(300);
+      const bare = {
+        text: ask.querySelector<HTMLElement>("[data-confirm-text]")!.hidden,
+        hold: ok.hasAttribute("data-hold-confirm"),
+        typeHidden: ask.querySelector<HTMLElement>("[data-confirm-type-field]")!.hidden,
+        label: ask.querySelector("[data-confirm-ok-text]")?.textContent,
+      };
+      await cancel();
+      return { typed, stillOff, on, hold, bare };
+    });
+    check(
+      r.typed.shown && r.typed.focused && r.typed.off && r.stillOff && r.on && r.typed.label === "Delete workspace",
+      `modal: data-confirm-type keeps OK off until the word is typed, and OK says the trigger's words (${
+        JSON.stringify(r)
+      })`,
+    );
+    check(
+      r.hold.attr === "1200" && r.hold.cls,
+      `modal: data-confirm-hold makes OK a hold button (${JSON.stringify(r.hold)})`,
+    );
+    check(
+      r.bare.text && !r.bare.hold && r.bare.typeHidden && r.bare.label === "Sign out everywhere",
+      `modal: an empty question shows the heading alone and the last trigger's options do not linger (${
+        JSON.stringify(r.bare)
+      })`,
+    );
+    await p.close();
+  }
+
+  if (group === "data") {
+    const p = await open("data-table");
+    const r = await p.$eval("#cat-dt-card", (t) => {
+      const cs = getComputedStyle(t);
+      const td = t.querySelector("tbody td")!.getBoundingClientRect();
+      const button = t.querySelector(".action-strip__item")!.getBoundingClientRect();
+      return {
+        border: cs.borderTopWidth,
+        ground: cs.backgroundColor,
+        bodyPadding: getComputedStyle(t.parentElement!).paddingTop,
+        row: td.height,
+        button: Math.round(button.height),
+      };
+    });
+    check(
+      r.border === "0px" && r.ground === "rgba(0, 0, 0, 0)" && r.bodyPadding === "0px",
+      `data-table: in a flush card the table has no frame of its own (${JSON.stringify(r)})`,
+    );
+    check(
+      // Subpixel layout can add half a pixel (28.5 at DPR 1).
+      Math.abs(r.row - 28) <= 0.5 && r.button >= 24,
+      `data-table: compact rows are 28px and their icon buttons keep a 24px target (${JSON.stringify(r)})`,
+    );
+    await p.close();
+  }
+}
+
+/**
  * The editor ideas (the "Markdown and WYSIWYG editors" mock, part A): the
  * Split preview under one scrollbar, the bubble toolbar, an upload in
  * place with a bar, autosave and pushed cursors — on the static page,
@@ -14518,20 +14938,6 @@ async function editorMocksA(group: string): Promise<void> {
   await p.close();
 }
 
-/**
- * Section 4 of the library review (2026-12-02): forced colours (a Windows
- * contrast theme). The system replaces the palette and drops every
- * background and shadow, so a state drawn with a fill alone vanished: a
- * Switch read the same on and off, and so did the checked Segmented
- * option, a pressed Toggle, the current page, an avatar's status dot. On
- * every component page this flips each stateful element and compares the
- * two screenshots, in normal and in forced colours (different normally,
- * the same forced: a state nobody in high contrast can see); checks that
- * what paints something normally (a switch, a dot, a skeleton, a bar)
- * paints more than one flat colour forced; and that a focus ring drawn
- * normally is drawn forced too.
- */
-/* Motion round (2026-12-16): what each new effect must do, measured. */
 async function motionEffects(group: string): Promise<void> {
   const open = async (name: string, width = 1280) => {
     const p = await browser.newPage();
@@ -14753,7 +15159,85 @@ async function motionEffects(group: string): Promise<void> {
     await pause(900);
     const left = await p.$eval("#cat-toast-stack", (region) => region.querySelectorAll(":scope > .toast").length);
     check(left === 2, `feedback: a toast dragged sideways past the threshold is dismissed (${left} left)`);
+    // A flick: short but fast at the end, so speed decides, not distance.
+    const flickAt = await p.$eval("#cat-toast-stack > .toast:last-child", (el) => {
+      const r = el.getBoundingClientRect();
+      return { x: r.left + 24, y: r.top + r.height / 2 };
+    });
+    await p.mouse.move(flickAt.x, flickAt.y);
+    await p.mouse.down();
+    for (const dx of [6, 20, 40, 60]) {
+      await p.mouse.move(flickAt.x + dx, flickAt.y);
+      await pause(12);
+    }
+    await p.mouse.up();
+    await pause(900);
+    const flicked = await p.$eval("#cat-toast-stack", (region) => region.querySelectorAll(":scope > .toast").length);
+    check(flicked === 1, `feedback: a quick 60px flick dismisses a toast (${flicked} left)`);
+    // A slow drag short of the threshold (a third of this 167px toast), held,
+    // then let go: it settles back.
+    const slowAt = await p.$eval("#cat-toast-stack > .toast:last-child", (el) => {
+      const r = el.getBoundingClientRect();
+      return { x: r.left + 24, y: r.top + r.height / 2 };
+    });
+    await p.mouse.move(slowAt.x, slowAt.y);
+    await p.mouse.down();
+    for (let dx = 3; dx <= 36; dx += 3) {
+      await p.mouse.move(slowAt.x + dx, slowAt.y);
+      await pause(40);
+    }
+    await pause(200);
+    await p.mouse.up();
+    await pause(700);
+    const kept = await p.$eval("#cat-toast-stack", (region) => ({
+      left: region.querySelectorAll(":scope > .toast").length,
+      x: (region.querySelector(":scope > .toast:last-child") as HTMLElement | null)?.style.getPropertyValue(
+        "--swipe-x",
+      ),
+    }));
+    check(kept.left === 1 && !kept.x, `feedback: a slow short drag settles back (${JSON.stringify(kept)})`);
     await p.close();
+
+    // A bottom sheet: dragged down by its handle it closes, a little drag settles back.
+    const sh = await open("sheet");
+    await sh.setViewport({ width: 375, height: 800 });
+    const openSheet = async () => {
+      await sh.$eval('[data-sheet-open="#cat-sheet-form"]', (el) => (el as HTMLElement).click());
+      await pause(500);
+      return await sh.$eval("#cat-sheet-form .sheet__handle", (el) => {
+        const r = el.getBoundingClientRect();
+        return { x: r.left + r.width / 2, y: r.top + r.height / 2 };
+      });
+    };
+    const dragBy = async (at: { x: number; y: number }, to: number, step: number, wait: number) => {
+      await sh.mouse.move(at.x, at.y);
+      await sh.mouse.down();
+      for (let dy = step; dy <= to; dy += step) {
+        await sh.mouse.move(at.x, at.y + dy);
+        await pause(wait);
+      }
+      await pause(wait > 20 ? 200 : 0);
+      await sh.mouse.up();
+    };
+    let handle = await openSheet();
+    await dragBy(handle, 40, 5, 40);
+    await pause(500);
+    const stays = await sh.$eval("#cat-sheet-form", (d) => ({
+      open: (d as HTMLDialogElement).open,
+      translate: (d.querySelector(".sheet__panel") as HTMLElement).style.translate,
+    }));
+    await dragBy(handle, 260, 20, 10);
+    await pause(700);
+    const shut = await sh.$eval("#cat-sheet-form", (d) => (d as HTMLDialogElement).open);
+    handle = await openSheet();
+    const fresh = await sh.$eval("#cat-sheet-form .sheet__panel", (el) => (el as HTMLElement).style.translate);
+    check(
+      stays.open && !stays.translate && !shut && !fresh,
+      `feedback: a bottom sheet closes when dragged down and settles back from a small drag (${
+        JSON.stringify({ stays, shut, fresh })
+      })`,
+    );
+    await sh.close();
 
     const b = await open("notification-bell");
     await b.click('[data-demo-detail*="cat-bell"]');
@@ -15393,6 +15877,15 @@ await pool(entries.filter((entry) => wanted(entry.group)), async (entry, _i, wor
   await page.click("[data-theme-toggle]");
   await page.waitForFunction(() => document.body.getAnimations().length === 0, { polling: 50, timeout: 5000 })
     .catch(() => {});
+  // On the heaviest pages a lane tab's clock can lag past that wait (the
+  // weekly health run read the light ground twice on data-table, theme
+  // already dark): wait for the outcome itself. A ground that never changes
+  // still fails below, only later.
+  await page.waitForFunction(
+    (light) => getComputedStyle(document.body).backgroundColor !== light,
+    { polling: 50, timeout: 15000 },
+    onPage.bg,
+  ).catch(() => {});
   const dark = await page.evaluate(() => ({
     theme: document.documentElement.dataset.theme,
     bg: getComputedStyle(document.body).backgroundColor,
@@ -16745,6 +17238,7 @@ for (const group of catalogueGroups) {
   await sectionFiveFixes(group.id);
   await motionEffects(group.id).catch((e) => fail(`${group.id}: the motion checks threw: ${e}`));
   await editorMocksA(group.id).catch((e) => fail(`${group.id}: the editor ideas checks threw: ${e}`));
+  await brevilyAsks(group.id).catch((e) => fail(`${group.id}: the Brevily asks checks threw: ${e}`));
 }
 
 await browser.close();

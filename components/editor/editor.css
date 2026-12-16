@@ -275,7 +275,7 @@
 }
 
 .editor__popover.is-closing {
-  animation: ui-float-out var(--duration-exit) var(--ease-in) forwards;
+  animation: ui-float-out var(--duration-exit) var(--ease-exit) forwards;
 }
 
 .editor__dialog {
@@ -519,7 +519,7 @@ html:not(.js) .editor__table-tools {
 }
 
 .editor__bubble.is-closing {
-  animation: ui-float-out var(--duration-exit) var(--ease-out) forwards;
+  animation: ui-float-out var(--duration-exit) var(--ease-exit) forwards;
 }
 
 /*
