@@ -30,7 +30,10 @@
  * (`requestSubmit()`). The script builds no request of its own: the hidden
  * inputs travel with their items, so DOM order is the submitted order.
  * `data-sortable-orientation`: vertical (default) | horizontal | grid.
- * `data-sortable-disabled` turns it all off. Marks a theme can style:
+ * `data-sortable-disabled` turns it all off. `data-sortable-lift`: the
+ * dragged item leans with the pointer's sideways speed (`--sortable-tilt`,
+ * at most 3°, eased every frame and decaying to level; sortable.css grows
+ * it and eases the shadow). Marks a theme can style:
  * `data-sortable-dragging` / `data-sortable-lifted` on the item,
  * `data-sortable-active` on the container while a pointer drags,
  * `data-sortable-grab` on a handle-less item; `[data-sortable-ignore]`
@@ -326,6 +329,10 @@
       boxes,
       clip: boxes.find((box) => box !== document.scrollingElement) ?? null,
       frame: 0,
+      lift: root.hasAttribute("data-sortable-lift") && !reduced(),
+      seen: { x: p.x, t: performance.now() },
+      aim: 0,
+      tilt: 0,
     };
     try {
       grip.setPointerCapture(p.id);
@@ -438,9 +445,19 @@
     return box.scrollLeft !== was[0] || box.scrollTop !== was[1];
   }
 
+  /** Drag lift: the lean eases towards the pointer's speed and decays to level. */
+  function lean(d) {
+    if (!d.lift) return;
+    d.tilt += (d.aim - d.tilt) * 0.3;
+    d.aim *= 0.85;
+    if (Math.abs(d.tilt) < 0.01 && Math.abs(d.aim) < 0.01) d.tilt = 0;
+    d.item.style.setProperty("--sortable-tilt", `${d.tilt.toFixed(2)}deg`);
+  }
+
   function tick() {
     const d = drag;
     if (!d) return;
+    lean(d);
     let scrolled = false;
     for (const box of d.boxes) scrolled = nudge(box, d) || scrolled;
     if (scrolled) follow();
@@ -465,6 +482,7 @@
       d.item.removeAttribute("data-sortable-dragging");
       d.item.style.removeProperty("--sortable-x");
       d.item.style.removeProperty("--sortable-y");
+      d.item.style.removeProperty("--sortable-tilt");
     };
     if (!d.item.isConnected) return rest(); // the list was swapped out mid-drag
     const items = itemsOf(d.item);
@@ -483,6 +501,12 @@
       start(press);
     }
     if (drag && event.pointerId === drag.id) {
+      if (drag.lift) {
+        const now = performance.now();
+        const speed = (event.clientX - drag.seen.x) / Math.max(1, now - drag.seen.t);
+        drag.aim = clamp(speed * 6, -3, 3);
+        drag.seen = { x: event.clientX, t: now };
+      }
       drag.px = event.clientX;
       drag.py = event.clientY;
       follow();

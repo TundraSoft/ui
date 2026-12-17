@@ -26,6 +26,18 @@ export const usage: Record<string, UsageExample[]> = {
         }),
     },
     {
+      title: "Plans in depth",
+      note:
+        '`effect: "depth"` centres one slide and turns its neighbours away, smaller as they leave the middle. Width, angle, shrink and an opt-in dim (for pictures: faded text fails contrast) are `--carousel-depth-*` knobs; reduced motion keeps a flat row.',
+      render: () =>
+        Carousel({
+          id: "plans",
+          label: "Plans",
+          effect: "depth",
+          items: ["Starter", "Team", "Business", "Enterprise"].map((name) => Card({ title: name, body: "Per seat" })),
+        }),
+    },
+    {
       title: "Screenshots that advance on their own",
       render: () =>
         Carousel({

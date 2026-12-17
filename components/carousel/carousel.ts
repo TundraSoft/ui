@@ -10,6 +10,12 @@ export type CarouselPerView = "1" | "2" | "3" | "auto";
 export type CarouselGap = "sm" | "md" | "lg";
 /** Where the prev/next buttons sit: in the bar under the slides, or at the slides' middle edges. */
 export type CarouselControls = "bar" | "sides";
+/**
+ * How the slides look as they move. `"depth"`: the slide in the middle
+ * faces you; the ones beside it turn away and shrink with their
+ * distance from the middle, so the row reads as a curved shelf.
+ */
+export type CarouselEffect = "none" | "depth";
 /** Stack the slides into a plain list below this breakpoint: 576 / 768 / 992px. */
 export type CarouselStack = "sm" | "md" | "lg";
 
@@ -72,6 +78,15 @@ export type CarouselProps = {
   /** The next slide peeks in at the edge, a hint there is more. */
   peek?: boolean;
   /**
+   * `"depth"`: slides snap to the middle (one at a time, each
+   * `--carousel-depth-width` wide, `perView` aside), the middle one faces
+   * you and the others turn away and shrink as they leave it — by the
+   * script, on every scroll frame. Without the script it is a strip of
+   * slides snapping to the middle; under reduced motion they sit flat.
+   * @default "none"
+   */
+  effect?: CarouselEffect;
+  /**
    * Below this breakpoint the track becomes a plain list (a grid of the
    * slides, no buttons, no dots, no autoplay) — what a narrow screen
    * reads best.
@@ -133,6 +148,7 @@ export function Carousel(props: CarouselProps): Html {
     props.stackReducedMotion && "carousel--stack-reduced",
     props.stackNoScript && "carousel--stack-noscript",
     props.scroll === "page" && "carousel--page",
+    props.effect === "depth" && "carousel--depth",
   );
   const iconSize = sides ? 20 : 16;
   const controls = props.controls !== false &&

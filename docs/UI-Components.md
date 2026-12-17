@@ -1329,6 +1329,10 @@ the list swapped away) restores the order and never leaves the page unselectable
 the container (a `<tbody>`, a `<table>`, a `DataTable`'s `attrs`), `sortableItemAttrs()` on each row and a
 `SortableHandle` in a cell; the items must be siblings under one parent.
 
+`lift: true` (on `SortableList` or `sortableAttrs`) is the drag lift: the picked-up item grows a little
+(`--sortable-lift-scale`, 1.03), its shadow eases in, and it leans with the pointer's sideways speed, settling level
+when the pointer stops. A keyboard lift grows without leaning. Reduced motion keeps the plain drag.
+
 ### [InlineEdit](./reference/components-inline-edit.md)
 
 ```ts
@@ -1379,6 +1383,7 @@ Avatar({ initials: "GH", size: "sm" });
 Avatar({ src, alt: "Grace" });
 Avatar({ initials: "JS", status: "online" }); // presence dot: online | away | busy | offline
 AvatarGroup({ avatars: [a, b, c] });
+AvatarGroup({ avatars: [a, b, c], fanout: true, names: ["Ada", "Grace", ""] }); // spreads and names on hover / focus / tap
 Stat({ label: "Revenue", value: "$48.2k", icon: Icon("coin"), tone: "success", trend: { label: "+12.4%", up: true } });
 Stat({
   label: "Signups",
@@ -1389,6 +1394,11 @@ Stat({
 Stat({ label: "Suspended", value: "12", note: "+3 this month", href: "/organisations?status=suspended" });
 ```
 
+`AvatarGroup({ fanout: true })` spreads its avatars one after another on hover (with a fine pointer), on keyboard focus
+(the group takes one Tab stop) or on a tap, and shows each `names` entry under its face; an empty name leaves that face
+unlabelled (the "+3"). The group is a `role="group"` named by `ariaLabel`, else the names joined. The gap and the
+stagger are `--avatar-group-spread` and `--avatar-group-step`; reduced motion spreads without moving through the steps.
+
 `note` is a line under the value. `href` turns the label into a link whose hit area covers the tile, or the whole card
 when the stat is a `Card`'s body. The link's accessible name stays the label.
 
@@ -1397,6 +1407,7 @@ when the stat is a `Card`'s body. The link's accessible name stays the label.
 ```ts
 RollingNumber({ id: "clicks-today", value: 12480, channel: "stats", key: "clicks" });
 RollingNumber({ id: "mrr", value: 4210.5, format: { style: "currency", currency: "USD" } });
+RollingNumber({ id: "visitors", value: 1280, effect: "odometer" });
 Badge({ label: RollingNumber({ id: "inbox-count", value: 7 }), variant: "danger" });
 LiquidGauge({
   id: "storage",
@@ -1415,6 +1426,11 @@ script formats new values with the same options in `<html lang>`). It changes wh
 `uiRolling.set(el, n)`, on a `rapid:push` on its `channel` (the number is `data[key]`, `value` by default), or when a
 swap brings in one with the same `id`, which rolls from the value the old one showed. Screen readers read the plain
 number; the columns are hidden decoration. Without the script, or under reduced motion, the number just changes.
+
+`effect: "odometer"` turns each wheel as far as its place travelled instead of the short way: from 1,280 to 1,337 the
+ones spin several laps, the tens five steps and the hundreds one, the fast wheels blurred at their edges. A turn is held
+to four laps (still landing on the right digit), the longer wheels take longer, and when the number changes length (999
+→ 1,000) it rolls as usual.
 
 A `LiquidGauge` is a `role="meter"` drawn as a vessel of liquid: storage used, a goal, a battery. Its surface rolls
 gently, a new value pours in with a small overshoot or drains away, and the percentage rolls with it. It moves on a
@@ -2254,6 +2270,24 @@ Card({ title: "Pro", body: "$24 / month", attrs: effectAttrs({ tilt: 8 }) });
 html`<div class="grid grid--3" ${renderAttrs(effectAttrs({ spotlight: true }))}>${planCards}</div>`;
 Form({ attrs: effectAttrs({ focusGlide: true }), content: signupFields });
 Card({ title: "Pro", href: "/plans/pro", interactive: true, attrs: effectAttrs({ morph: "plan-pro" }) });
+html`<h2 ${renderAttrs(effectAttrs({ decode: true }))}>Ship faster</h2>`;
+html`<form method="post" ${
+  renderAttrs({ "data-action": "/keys/4/delete", "data-target": "#key-4", ...effectAttrs({ fold: true }) })
+}>…</form>`;
+SwipeRow({
+  id: "mail-12",
+  content: Card({ title: "Invoice from Northwind" }),
+  fullSwipe: true,
+  actions: {
+    start: [{ label: "Pin", tone: "accent" }],
+    end: [{ label: "Archive", tone: "warning", action: "/mail/12/archive" }, {
+      label: "Delete",
+      tone: "danger",
+      action: "/mail/12/delete",
+    }],
+  },
+});
+Button({ label: "Dark mode", attrs: { "data-theme-toggle": "", "data-theme-transition": "wipe" } });
 ```
 
 `effectAttrs()` (from `@tundralibs/ui/effects`) returns `data-*` attributes to spread into any component's `attrs`, or
@@ -2277,8 +2311,28 @@ script, and under reduced motion and in forced colours each one stands still.
 - `morph` names an element for a shared-element transition: when a rAPId swap (which rides a View Transition) replaces
   it with an element carrying the same name, a card in a list and the hero of its page, the one grows into the other.
   Give each element on a page its own name. Browsers without View Transitions just swap.
+- `decode` scrambles the element's text and settles it from start to end when the element first scrolls into view;
+  `"hover"` also plays it on pointer entry. While it plays, a visually hidden copy carries the real text (the scramble
+  is `aria-hidden`) and the element's own markup comes back when it ends. `--effect-decode-color` colours the glyphs.
+- `fold` is the delete collapse: when the request the element starts leaves (its own `data-action`, or the submit of its
+  `form[data-action]`), the row folds away at once; if the reply is an error it unfolds and shakes. The row is the
+  selector given, else the element's `data-target`, else the nearest `[data-fold-row]`, `<tr>` or `<li>`. A delete that
+  can be undone is `undoAttrs` with an `UndoToast` instead.
 
-Scripts reach two of them directly: `uiEffects.ripple(el, x?, y?)` and `uiEffects.burst(el)`.
+Scripts reach three of them directly: `uiEffects.ripple(el, x?, y?)`, `uiEffects.burst(el)` and `uiEffects.decode(el)`.
+
+`SwipeRow({ actions })` is swipe actions, the mail-app row: dragging the row sideways (by finger or mouse) uncovers its
+`start` or `end` buttons, which stay open past a third of their width or after a flick. With `fullSwipe`, dragging past
+half the row stretches the outer button across it and lets go into it. Each action is a link (`href`), a POST form that
+swaps the row (`action`, `fields`, the row's `csrfToken`), or a button that fires `swipe:action`
+(`detail: { row, action }`). Nothing needs the gesture: ←/→ on the focused row open and close its sides, Tab into a
+button opens its side, Escape or a click elsewhere closes it, and one row is open at a time. Tones are
+`neutral | accent | success | warning | danger`; the width is `--swipe-action-width`. Without the script the buttons sit
+beside the row.
+
+`data-theme-transition="wipe"`, on a `[data-theme-toggle]` or on `<html>` for every toggle, is the dark mode wipe: the
+new palette grows as a circle from the toggle over `--theme-wipe-duration` (450ms), through a View Transition. A browser
+without View Transitions, reduced motion, or a click during a swap's own transition falls back to the cross-fade.
 
 ## Feedback
 
@@ -2517,6 +2571,21 @@ button opens it into a card. A page renders one; the server sets it by swapping 
 script calls `uiIsland.show(el, { state, text })`. Pushed text is always set as text, never markup. It is a polite
 `role="status"`, so each new line is announced once.
 
+### [StatusMark](./reference/components-status-mark.md)
+
+```ts
+StatusMark({ tone: "success", caption: "Payment sent" });
+StatusMark({ tone: "danger", size: "lg", caption: "Card declined" });
+StatusMark({ tone: "warning", size: "sm", draw: false, ariaLabel: "Needs attention" });
+```
+
+A checkmark drawn in: the ring draws round, then the tick (`success`), the cross (`danger`) or the exclamation mark
+(`warning`) strokes in and the mark settles with a small pop. It draws when it first scrolls into view, so a success
+screen swapped in by rAPId plays it then; `uiMarks.draw(el)` plays it again. `draw: false` renders it already drawn. It
+is an image named by `ariaLabel` (else "Done" / "Failed" / "Warning", `labels`), with an optional visible `caption`;
+`size` is `sm | md | lg` and the timings are `--status-mark-ring-duration` and `--status-mark-glyph-duration`. Reduced
+motion, print and the no-script page show it drawn.
+
 ### [StreamingText](./reference/components-streaming-text.md)
 
 ```ts
@@ -2750,7 +2819,10 @@ and `stackNoScript` turn the track into a plain grid of the slides below that br
 without the script. `scroll: "page"` drives the track from the page: pinned under the header with the slides filling the
 frame, in a band of that screen plus one per later slide; each slide holds for `hold` (default 0.8) of its screen and
 the outgoing one fades through the brief move; buttons, dots and keys scroll the page. A slide taller than the frame
-stacks the carousel instead of being clipped. The lightbox is a `<dialog>` opened by any `LightboxLink` (a plain link to
+stacks the carousel instead of being clipped. `effect: "depth"` is the carousel depth: the slide in the middle faces you
+and its neighbours turn away, and shrink as they leave it (`--carousel-depth-width`, `-turn`, `-shrink`; `-dim` fades
+them too, off by default because faded text falls below 4.5:1); slides snap to the middle and the buttons centre the
+next one. Reduced motion keeps a flat row. The lightbox is a `<dialog>` opened by any `LightboxLink` (a plain link to
 the full image without the script): keys, swipe, counter, caption, backdrop click, and focus back on the thumbnail.
 
 ### [Reveal, RevealGroup, Parallax, LazySection](./reference/components-reveal.md)

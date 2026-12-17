@@ -22,9 +22,21 @@ when `uiRolling.set(el, n)` is called, when a push arrives on its
 from the value the old one showed). Screen readers read the plain
 number; the columns are decoration. Without the script, or under
 reduced motion, the number simply changes. Put one inside a `Badge` to
-roll a count.
+roll a count. `effect: "odometer"` turns every column by the distance
+the number travelled instead (1,280 → 1,337: the ones spin laps, the
+tens five steps, the hundreds one).
 
 ## Types
+
+### `RollingNumberEffect`
+
+How a changed number moves. `"roll"`: each changed digit turns to its
+new value. `"odometer"`: every column turns as far as the number
+really travelled, like a meter's wheels — the ones spin laps while
+the thousands tick once.
+
+- `"roll"`
+- `"odometer"`
 
 ### `RollingNumberProps`
 
@@ -36,6 +48,7 @@ roll a count.
 | `locale` | `string` |  | The locale the server formats in. @default "en" |
 | `channel` | `string` |  | Follow a live channel: a `rapid:push` on it whose data carries `key` (default `"value"`) as a number sets the new value. |
 | `key` | `string` |  | With `channel`: the field of the push's data that holds the number. @default "value" |
+| `effect` | `RollingNumberEffect` |  | Default: "roll". |
 | `attrs` | `Attrs` |  |  |
 
 ## Usage
@@ -62,6 +75,18 @@ RollingNumber({ id: "mrr", value: 4210.5, format: { style: "currency", currency:
 <span class="rolling-number" id="mrr" data-rolling-number="" data-value="4210.5" data-format="{&quot;style&quot;:&quot;currency&quot;,&quot;currency&quot;:&quot;USD&quot;}">$4,210.50</span>
 ```
 
+### An odometer for a counter that jumps
+
+`effect: "odometer"` turns every wheel as far as its place travelled: from 1,280 to 1,337 the ones spin several laps, the tens five steps, the hundreds one. Without it each digit takes the short way.
+
+```ts
+RollingNumber({ id: "visitors", value: 1280, effect: "odometer" })
+```
+
+```html
+<span class="rolling-number rolling-number--odometer" id="visitors" data-rolling-number="" data-value="1280" data-rolling-effect="odometer">1,280</span>
+```
+
 ### A count in a badge
 
 ```ts
@@ -78,12 +103,12 @@ Badge({ label: RollingNumber({ id: "inbox-count", value: 7 }), variant: "danger"
 
 Classes defined by `components/rolling-number/rolling-number.css` — structural, token-driven; override from an unlayered stylesheet (see [Theming](../UI-Theming.md)):
 
-`.rolling-number`, `.rolling-number__column`, `.rolling-number__digits`, `.rolling-number__strip`, `.rolling-number__text`
+`.rolling-number`, `.rolling-number--odometer`, `.rolling-number__column`, `.rolling-number__digits`, `.rolling-number__strip`, `.rolling-number__text`
 
 ## Behaviour
 
 `components/rolling-number/rolling-number.js` ships in `ui.js` (delegated on `document`, re-initialised after a rAPId swap).
 
-Attributes it reads or writes: `data-format`, `data-live-channel`, `data-live-key`, `data-rolling-number`, `data-value`.
+Attributes it reads or writes: `data-format`, `data-live-channel`, `data-live-key`, `data-rolling-effect`, `data-rolling-number`, `data-value`.
 
 Events: `rapid:push`.

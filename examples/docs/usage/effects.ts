@@ -25,6 +25,57 @@ export const usage: Record<string, UsageExample[]> = {
       render: () => Card({ title: "Pro", body: "$24 / month", attrs: effectAttrs({ tilt: 8 }) }),
     },
     {
+      title: "A heading that decodes into place",
+      note:
+        '`decode` scrambles the text and settles it left to right when it scrolls into view (`"hover"` plays it again on pointer entry). Screen readers read the real text throughout; reduced motion skips it.',
+      render: () => html`<h2 ${renderAttrs(effectAttrs({ decode: true }))}>Ship faster with fewer meetings</h2>`,
+    },
+    {
+      title: "A delete that folds its row away",
+      note:
+        "`fold` collapses the row as soon as the request leaves (the `data-target`, else the nearest row or list item, or the selector given) and brings it back with a shake when the server answers with an error.",
+      render: () =>
+        html`<li id="key-4">Old API key <form method="post" action="/keys/4/delete" ${
+          renderAttrs({
+            "data-action": "/keys/4/delete",
+            "data-target": "#key-4",
+            "data-swap": "outer",
+            ...effectAttrs({ fold: true }),
+          })
+        }>${Button({ label: "Delete", size: "sm", variant: "ghost", type: "submit" })}</form></li>`,
+    },
+    {
+      title: "Swipe actions on a list row",
+      note:
+        "A drag (finger or mouse) uncovers the buttons; past half the row a `fullSwipe` runs the outer one. ←/→ on the focused row and Tab into a button open it too, so nothing needs a gesture. An action with `action` posts its own form and swaps the row; one with neither `href` nor `action` fires `swipe:action`.",
+      render: () =>
+        html`<ul class="stack">${
+          SwipeRow({
+            id: "mail-12",
+            content: Card({ title: "Invoice from Northwind", body: "Due on the 30th" }),
+            fullSwipe: true,
+            actions: {
+              start: [{ label: "Pin", tone: "accent" }],
+              end: [
+                { label: "Archive", tone: "warning", action: "/mail/12/archive" },
+                { label: "Delete", tone: "danger", action: "/mail/12/delete", attrs: effectAttrs({ fold: true }) },
+              ],
+            },
+          })
+        }</ul>`,
+    },
+    {
+      title: "A theme toggle that wipes",
+      note:
+        '`data-theme-transition="wipe"` on the toggle (or on `<html>` for every toggle) grows the new palette as a circle from the button through a View Transition. Without View Transitions or under reduced motion it cross-fades as before.',
+      render: () =>
+        Button({
+          label: "Dark mode",
+          variant: "ghost",
+          attrs: { "data-theme-toggle": "", "data-theme-transition": "wipe" },
+        }),
+    },
+    {
       title: "Any row that swipes away",
       note: "`swipe:dismiss` bubbles from the row whichever way it went: a drag, its ×, or Delete.",
       render: () =>

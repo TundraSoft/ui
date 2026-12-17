@@ -46,6 +46,15 @@ Where the prev/next buttons sit: in the bar under the slides, or at the slides' 
 - `"bar"`
 - `"sides"`
 
+### `CarouselEffect`
+
+How the slides look as they move. `"depth"`: the slide in the middle
+faces you; the ones beside it turn away and shrink with their
+distance from the middle, so the row reads as a curved shelf.
+
+- `"none"`
+- `"depth"`
+
 ### `CarouselStack`
 
 Stack the slides into a plain list below this breakpoint: 576 / 768 / 992px.
@@ -83,6 +92,7 @@ The words a `Carousel` prints of its own (all of them for screen readers).
 | `controls` | `boolean | CarouselControls` |  | Prev/next buttons: `true` / `"bar"` in the bar under the slides, `"sides"` one at each middle edge (44px, outside the slides when the page has room beside them, inside the edge when it does not), or `false` for none. @default "bar" |
 | `dots` | `boolean` |  | One dot per slide. @default true |
 | `peek` | `boolean` |  | The next slide peeks in at the edge, a hint there is more. |
+| `effect` | `CarouselEffect` |  | `"depth"`: slides snap to the middle (one at a time, each `--carousel-depth-width` wide, `perView` aside), the middle one faces you and the others turn away and shrink as they leave it — by the script, on every scroll frame. Without the script it is a strip of slides snapping to the middle; under reduced motion they sit flat. Default: "none". |
 | `stack` | `CarouselStack` |  | Below this breakpoint the track becomes a plain list (a grid of the slides, no buttons, no dots, no autoplay) — what a narrow screen reads best. |
 | `stackReducedMotion` | `boolean` |  | Stack whenever the reader asks for reduced motion (`prefers-reduced-motion: reduce`). |
 | `stackNoScript` | `boolean` |  | Stack on a page without the script, instead of the hand-scrolled strip. |
@@ -175,6 +185,90 @@ Carousel({
           <div class="card__body">
             <p>How Globex cut its month end to an afternoon.</p>
           </div>
+        </div>
+      </div>
+    </div>
+  </div>
+  <div class="carousel__bar">
+    <div class="carousel__dots" data-carousel-dots>
+      <button type="button" class="carousel__dot" data-carousel-to="0" aria-label="Go to slide 1" aria-current="true"></button>
+      <button type="button" class="carousel__dot" data-carousel-to="1" aria-label="Go to slide 2"></button>
+      <button type="button" class="carousel__dot" data-carousel-to="2" aria-label="Go to slide 3"></button>
+      <button type="button" class="carousel__dot" data-carousel-to="3" aria-label="Go to slide 4"></button>
+    </div>
+    <div class="carousel__controls">
+      <button type="button" class="btn btn--outline btn--icon carousel__button" data-carousel-prev aria-label="Previous slide">
+        <svg width="16" height="16" width="2" …>…</svg>
+      </button>
+      <button type="button" class="btn btn--outline btn--icon carousel__button" data-carousel-next aria-label="Next slide">
+        <svg width="16" height="16" width="2" …>…</svg>
+      </button>
+    </div>
+  </div>
+</section>
+```
+
+### Plans in depth
+
+`effect: "depth"` centres one slide and turns its neighbours away, smaller as they leave the middle. Width, angle, shrink and an opt-in dim (for pictures: faded text fails contrast) are `--carousel-depth-*` knobs; reduced motion keeps a flat row.
+
+```ts
+Carousel({
+  id: "plans",
+  label: "Plans",
+  effect: "depth",
+  items: ["Starter", "Team", "Business", "Enterprise"].map((name) => Card({ title: name, body: "Per seat" })),
+})
+```
+
+```html
+<section class="carousel carousel--per-1 carousel--depth" id="plans" data-carousel="" aria-roledescription="carousel" aria-label="Plans">
+  <div class="carousel__track" data-carousel-track tabindex="0">
+    <div class="carousel__slide" role="group" aria-roledescription="slide" aria-label="1 of 4" data-carousel-slide>
+      <div class="card">
+        <div class="card__content">
+          <div class="card__header">
+            <div class="card__heading">
+              <div class="card__title">Starter</div>
+            </div>
+          </div>
+          <div class="card__body">Per seat</div>
+        </div>
+      </div>
+    </div>
+    <div class="carousel__slide" role="group" aria-roledescription="slide" aria-label="2 of 4" data-carousel-slide>
+      <div class="card">
+        <div class="card__content">
+          <div class="card__header">
+            <div class="card__heading">
+              <div class="card__title">Team</div>
+            </div>
+          </div>
+          <div class="card__body">Per seat</div>
+        </div>
+      </div>
+    </div>
+    <div class="carousel__slide" role="group" aria-roledescription="slide" aria-label="3 of 4" data-carousel-slide>
+      <div class="card">
+        <div class="card__content">
+          <div class="card__header">
+            <div class="card__heading">
+              <div class="card__title">Business</div>
+            </div>
+          </div>
+          <div class="card__body">Per seat</div>
+        </div>
+      </div>
+    </div>
+    <div class="carousel__slide" role="group" aria-roledescription="slide" aria-label="4 of 4" data-carousel-slide>
+      <div class="card">
+        <div class="card__content">
+          <div class="card__header">
+            <div class="card__heading">
+              <div class="card__title">Enterprise</div>
+            </div>
+          </div>
+          <div class="card__body">Per seat</div>
         </div>
       </div>
     </div>
@@ -305,7 +399,7 @@ Carousel({
 
 Classes defined by `components/carousel/carousel.css` — structural, token-driven; override from an unlayered stylesheet (see [Theming](../UI-Theming.md)):
 
-`.carousel`, `.carousel--gap-lg`, `.carousel--gap-sm`, `.carousel--page`, `.carousel--peek`, `.carousel--per-2`, `.carousel--per-3`, `.carousel--per-auto`, `.carousel--stack-lg`, `.carousel--stack-md`, `.carousel--stack-noscript`, `.carousel--stack-reduced`, `.carousel--stack-sm`, `.carousel__bar`, `.carousel__button`, `.carousel__controls`, `.carousel__controls--sides`, `.carousel__dot`, `.carousel__dots`, `.carousel__frame`, `.carousel__pin`, `.carousel__side`, `.carousel__side--next`, `.carousel__side--prev`, `.carousel__slide`, `.carousel__track`, `.js`, `.sr-only`
+`.carousel`, `.carousel--depth`, `.carousel--gap-lg`, `.carousel--gap-sm`, `.carousel--page`, `.carousel--peek`, `.carousel--per-2`, `.carousel--per-3`, `.carousel--per-auto`, `.carousel--stack-lg`, `.carousel--stack-md`, `.carousel--stack-noscript`, `.carousel--stack-reduced`, `.carousel--stack-sm`, `.carousel__bar`, `.carousel__button`, `.carousel__controls`, `.carousel__controls--sides`, `.carousel__dot`, `.carousel__dots`, `.carousel__frame`, `.carousel__pin`, `.carousel__side`, `.carousel__side--next`, `.carousel__side--prev`, `.carousel__slide`, `.carousel__track`, `.js`, `.sr-only`
 
 ## Behaviour
 

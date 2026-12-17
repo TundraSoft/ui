@@ -64,6 +64,41 @@
   @mixin focus-ring calc(-1 * var(--ring-width));
 }
 
+/* Drag lift (data-sortable-lift): the picked-up item grows a touch and
+   leans with the pointer's sideways speed (--sortable-tilt, written by
+   sortable.js every frame, decaying to level when the pointer slows). The
+   scale and the shadow ease in on the lift and back out on the drop; the
+   lean is not transitioned while dragging (the script already smooths
+   it) and eases back to level after. */
+[data-sortable-lift] {
+  --sortable-lift-scale: 1.03;
+}
+
+[data-sortable-lift] [data-sortable-item] {
+  transition:
+    scale var(--sortable-duration) var(--sortable-ease),
+    rotate var(--sortable-duration) var(--sortable-ease),
+    box-shadow var(--sortable-duration) var(--sortable-ease);
+}
+
+[data-sortable-lift] [data-sortable-item]:is([data-sortable-dragging], [data-sortable-lifted]) {
+  scale: var(--sortable-lift-scale);
+}
+
+[data-sortable-lift] [data-sortable-item][data-sortable-dragging] {
+  rotate: var(--sortable-tilt, 0deg);
+  transition:
+    scale var(--sortable-duration) var(--sortable-ease),
+    box-shadow var(--sortable-duration) var(--sortable-ease);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  [data-sortable-lift] [data-sortable-item]:is([data-sortable-dragging], [data-sortable-lifted]) {
+    scale: none;
+    rotate: none;
+  }
+}
+
 /* While a drag runs nothing on the page selects (sortable.js takes the
    class off again however the drag ends). */
 html.is-sorting {

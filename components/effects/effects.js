@@ -6,6 +6,9 @@
  * the CSSOM (no style attribute in markup, so a strict CSP holds).
  *
  * [data-morph] names an element for the runtime's View Transitions.
+ * [data-decode] scrambles an element's text and settles it left to right.
+ * [data-fold] folds the row a delete removes as soon as its request
+ * leaves, and brings it back when the request fails.
  * A ripple on <body data-ripple> covers every .btn, .card--clickable and
  * .list-group__item on the page. Scripts can call
  * uiEffects.ripple(el, x, y) and uiEffects.burst(el).
@@ -331,5 +334,114 @@
     el.style.setProperty("view-transition-class", "morph");
   });
 
-  globalThis.uiEffects = { ripple, burst };
+  /* --------------------------------------------------------------- decode */
+  // The text runs through random characters and settles left to right, a
+  // short wave of scramble ahead of the settled part. A screen reader gets
+  // the plain text (a visually hidden copy) the whole time; the element's
+  // own nodes (links, emphasis) come back when it has settled. Plays when
+  // it first scrolls into view (and so whenever a swap brings it in), on
+  // pointer entry with data-decode="hover", and from uiEffects.decode(el).
+  const GLYPHS = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789#%&*+=<>/";
+  const PER = 28; // ms each character scrambles before it settles
+  const WAVE = 10; // characters scrambling at once
+  const decoding = new WeakMap();
+
+  function decode(el) {
+    if (!el?.isConnected || still()) return;
+    let run = decoding.get(el);
+    if (run) cancelAnimationFrame(run.frame);
+    else {
+      run = { nodes: [...el.childNodes], text: el.textContent };
+      decoding.set(el, run);
+    }
+    const text = run.text;
+    const reading = document.createElement("span");
+    reading.className = "effect-decode__text";
+    reading.textContent = text;
+    const show = span("effect-decode__show");
+    const done = document.createElement("span");
+    const noise = span("effect-decode__glyphs");
+    const rest = span("effect-decode__rest");
+    show.append(done, noise, rest);
+    el.replaceChildren(reading, show);
+    el.classList.add("is-decoding");
+    const start = performance.now();
+    const tick = (now) => {
+      const settled = Math.floor((now - start) / PER);
+      if (settled >= text.length || !el.isConnected) {
+        el.replaceChildren(...run.nodes);
+        el.classList.remove("is-decoding");
+        decoding.delete(el);
+        return;
+      }
+      const end = Math.min(text.length, settled + WAVE);
+      let scrambled = "";
+      for (let i = settled; i < end; i++) {
+        scrambled += /\s/.test(text[i]) ? text[i] : GLYPHS[(Math.random() * GLYPHS.length) | 0];
+      }
+      done.textContent = text.slice(0, settled);
+      noise.textContent = scrambled;
+      // The rest keeps its place (and the line breaks) unseen.
+      rest.textContent = text.slice(end);
+      run.frame = requestAnimationFrame(tick);
+    };
+    run.frame = requestAnimationFrame(tick);
+  }
+
+  const seen = typeof IntersectionObserver === "function"
+    ? new IntersectionObserver((entries) => {
+      for (const entry of entries) {
+        if (!entry.isIntersecting) continue;
+        seen.unobserve(entry.target);
+        decode(entry.target);
+      }
+    }, { threshold: 0.6 })
+    : null;
+  globalThis.uiInit("[data-decode]", (el) => {
+    seen?.observe(el);
+    if (el.getAttribute("data-decode") === "hover") {
+      el.addEventListener("pointerenter", (event) => {
+        if (!touch(event)) decode(el);
+      });
+    }
+  });
+
+  /* ----------------------------------------------------------------- fold */
+  // A delete that folds its row away: [data-fold] on a [data-action]
+  // button or on a form[data-action] (or its submit button). Once the
+  // runtime says the request left, the row folds (uiMotion.fold) and is
+  // hidden, so the reply (usually empty) replaces a row that is already
+  // gone; a failed request unfolds it again and shakes it. The row is the
+  // selector data-fold names, else the request's swap target, else the
+  // closest [data-fold-row], <tr> or <li>.
+  function foldRow(el, source) {
+    const named = el.getAttribute("data-fold");
+    if (named) return globalThis.uiFind(named);
+    const target = source.getAttribute("data-target");
+    return (target && globalThis.uiFind(target)) || source.closest("[data-fold-row], tr, li");
+  }
+  function watchFold(el, trigger, form) {
+    const row = foldRow(el, form ?? el);
+    if (!row) return;
+    const watch = globalThis.uiRequests.watch(trigger, form);
+    watch.start = () => globalThis.uiMotion.fold(row, () => (row.hidden = true));
+    watch.done = (ok) => {
+      if (ok || !row.isConnected) return;
+      globalThis.uiMotion.unfold(row);
+      // After it has opened: the shake and the unfold are both animations.
+      setTimeout(() => globalThis.uiMotion.beat(row, "is-shaking"), 260);
+    };
+  }
+  document.addEventListener("click", (event) => {
+    const el = event.target.closest?.("[data-fold][data-action]:not(form)");
+    if (el && !el.matches(":disabled") && !el.form) watchFold(el, el);
+  });
+  document.addEventListener("submit", (event) => {
+    const form = event.target;
+    if (!form?.matches?.("form[data-action]")) return;
+    const el = event.submitter?.closest?.("[data-fold]") ?? (form.matches("[data-fold]") ? form : null);
+    if (el) watchFold(el, event.submitter ?? form, form);
+  });
+
+  globalThis.uiEffects = { ripple, burst, decode };
 })();

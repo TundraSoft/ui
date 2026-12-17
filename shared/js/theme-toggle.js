@@ -14,6 +14,14 @@
  * dispatches `theme:change`
  * (`detail: { theme }`) on <html> — the hook an app uses to save the
  * choice to the person's profile, so every device follows.
+ *
+ * `data-theme-transition="wipe"` on the toggle (or on <html>, for every
+ * toggle) swaps the cross-fade for a circle of the new palette growing
+ * from the toggle over the page (a View Transition, `--theme-wipe-duration`,
+ * styles/motion.css). While it runs the page shows a snapshot and takes no
+ * clicks, so it is opt-in; it falls back to the cross-fade where View
+ * Transitions are missing, while another one (a rAPId swap) is running,
+ * and under reduced motion (no transition at all).
  */
 (() => {
   const KEY = "ui-theme";
@@ -45,22 +53,52 @@
     const current = valid(root.dataset.theme) ? root.dataset.theme : fallback;
     const next = current === "dark" ? "light" : "dark";
 
+    const apply = () => {
+      root.dataset.theme = next;
+      try {
+        localStorage.setItem(KEY, next);
+      } catch {
+        // Same fallback as above — nothing to persist to.
+      }
+      root.dispatchEvent(new CustomEvent("theme:change", { bubbles: true, detail: { theme: next } }));
+    };
+    if (matchMedia("(prefers-reduced-motion: reduce)").matches) return apply();
+
+    const wipe = trigger.closest("[data-theme-transition]")?.getAttribute("data-theme-transition") === "wipe";
+    if (wipe && typeof document.startViewTransition === "function" && !document.activeViewTransition) {
+      // The new palette grows as a circle from the toggle's middle to the
+      // farthest corner; the old snapshot stays put underneath it.
+      const box = trigger.getBoundingClientRect();
+      const x = box.left + box.width / 2;
+      const y = box.top + box.height / 2;
+      const r = Math.hypot(Math.max(x, innerWidth - x), Math.max(y, innerHeight - y));
+      const style = getComputedStyle(root);
+      const ms = parseFloat(style.getPropertyValue("--theme-wipe-duration")) || 450;
+      const easing = style.getPropertyValue("--ease-out").trim() || "ease-out";
+      root.classList.add("theme-wiping");
+      try {
+        const transition = document.startViewTransition(apply);
+        transition.ready.then(() => {
+          root.animate(
+            { clipPath: [`circle(0px at ${x}px ${y}px)`, `circle(${r}px at ${x}px ${y}px)`] },
+            { duration: ms, easing, pseudoElement: "::view-transition-new(root)" },
+          );
+        }).catch(() => {});
+        transition.finished.finally(() => root.classList.remove("theme-wiping"));
+        return;
+      } catch {
+        root.classList.remove("theme-wiping"); // a transition refused: cross-fade instead
+      }
+    }
+
     // The palette cross-fades instead of snapping: one beat of colour
     // transitions on every element (styles/motion.css `.theme-changing`).
-    // Not a View Transition: that paints a snapshot over the page and
-    // swallows every click until it finishes (and fights a rAPId swap
-    // running at the same moment). Nothing under reduced motion.
-    if (!matchMedia("(prefers-reduced-motion: reduce)").matches) {
-      root.classList.add("theme-changing");
-      clearTimeout(root._themeTimer);
-      root._themeTimer = setTimeout(() => root.classList.remove("theme-changing"), 260);
-    }
-    root.dataset.theme = next;
-    try {
-      localStorage.setItem(KEY, next);
-    } catch {
-      // Same fallback as above — nothing to persist to.
-    }
-    root.dispatchEvent(new CustomEvent("theme:change", { bubbles: true, detail: { theme: next } }));
+    // Not a View Transition by default: that paints a snapshot over the
+    // page and swallows every click until it finishes (and fights a rAPId
+    // swap running at the same moment).
+    root.classList.add("theme-changing");
+    clearTimeout(root._themeTimer);
+    root._themeTimer = setTimeout(() => root.classList.remove("theme-changing"), 260);
+    apply();
   });
 })();

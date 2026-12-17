@@ -164,6 +164,11 @@ with no script and no flash, and the toggle reads the same order, so its first c
 default is never stored. `createCoreTemplate({ htmlAttrs: { "data-theme-default": "dark" } })` renders it in a rAPId
 app. `color-scheme` follows too, so native controls and scrollbars match the palette.
 
+The switch cross-fades the page's surfaces by default. `data-theme-transition="wipe"` on the toggle (or on `<html>`, for
+every toggle) grows the new palette as a circle from the button instead, over `--theme-wipe-duration` (450ms), through a
+View Transition; where View Transitions are missing, under reduced motion, or while a swap's own transition runs, it
+falls back to the cross-fade.
+
 A theme that wants dark mode adds its two dark blocks with the same selectors as `tokens/default.css`, and the same
 `screen` condition:
 

@@ -140,6 +140,7 @@
 @import "../components/rolling-number/rolling-number.css" layer(components);
 @import "../components/notification-bell/notification-bell.css" layer(components);
 @import "../components/status-island/status-island.css" layer(components);
+@import "../components/status-mark/status-mark.css" layer(components);
 @import "../components/streaming-text/streaming-text.css" layer(components);
 @import "../components/like-button/like-button.css" layer(components);
 @import "../components/liquid-gauge/liquid-gauge.css" layer(components);

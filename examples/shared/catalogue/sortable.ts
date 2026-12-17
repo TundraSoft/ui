@@ -94,6 +94,18 @@ export function entry(_routes: DemoRoutes, _state: CatalogueState): CatalogueEnt
         `,
       ),
       caseOf(
+        "lift — drag lift: the picked-up item grows a little, its shadow eases in, and it leans with the pointer's sideways speed (#cat-sortable-lift)",
+        html`
+          <div class="cat-narrow">${SortableList({
+            id: "cat-sortable-lift",
+            ariaLabel: "Release checklist",
+            lift: true,
+            name: "lifted",
+            items: plain("l", ["Freeze the branch", "Run the suites", "Write the notes", "Tag the release"]),
+          })}</div>
+        `,
+      ),
+      caseOf(
         "handle: false — the whole item drags (press and hold with a finger); the item itself takes the keyboard (#cat-sortable-whole)",
         html`
           <div class="cat-narrow">${SortableList({

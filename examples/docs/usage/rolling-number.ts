@@ -14,6 +14,12 @@ export const usage: Record<string, UsageExample[]> = {
       render: () => RollingNumber({ id: "mrr", value: 4210.5, format: { style: "currency", currency: "USD" } }),
     },
     {
+      title: "An odometer for a counter that jumps",
+      note:
+        '`effect: "odometer"` turns every wheel as far as its place travelled: from 1,280 to 1,337 the ones spin several laps, the tens five steps, the hundreds one. Without it each digit takes the short way.',
+      render: () => RollingNumber({ id: "visitors", value: 1280, effect: "odometer" }),
+    },
+    {
       title: "A count in a badge",
       render: () => Badge({ label: RollingNumber({ id: "inbox-count", value: 7 }), variant: "danger" }),
     },
