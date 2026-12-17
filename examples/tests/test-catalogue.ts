@@ -15366,16 +15366,32 @@ async function motionRound3(group: string): Promise<void> {
 
     p = await open("avatar");
     const before = await centre(p, "#cat-avatar-fan");
-    await p.mouse.move(before.x, before.y);
+    const spread = () =>
+      p.evaluate(() => ({
+        w: document.querySelector("#cat-avatar-fan")!.getBoundingClientRect().width,
+        names: [...document.querySelectorAll("#cat-avatar-fan .avatar-group__name")].map((n) =>
+          getComputedStyle(n).opacity
+        ),
+      }));
+    const spreadOk = (r: { w: number; names: string[] }) => r.w > before.w + 30 && r.names.every((o) => o === "1");
+    // Keyboard focus opens it on every device.
+    await p.keyboard.press("Shift");
+    await p.evaluate(() => document.querySelector<HTMLElement>("#cat-avatar-fan")!.focus());
     await sleep(700);
-    const after = await p.evaluate(() => ({
-      w: document.querySelector("#cat-avatar-fan")!.getBoundingClientRect().width,
-      names: [...document.querySelectorAll("#cat-avatar-fan .avatar-group__name")].map((n) =>
-        getComputedStyle(n).opacity
-      ),
-    }));
-    if (!(after.w > before.w + 30) || after.names.some((o) => o !== "1")) {
-      fail(`avatar: the fanout did not spread and name on hover (${JSON.stringify({ before: before.w, after })})`);
+    const focused = await spread();
+    if (!spreadOk(focused)) {
+      fail(`avatar: the fanout did not spread and name on focus (${JSON.stringify({ before: before.w, focused })})`);
+    }
+    await p.evaluate(() => (document.activeElement as HTMLElement).blur());
+    await sleep(700);
+    // Hover opens it only where the pointer can hover (not CI's headless Linux, nor a phone).
+    if (await p.evaluate(() => matchMedia("(hover: hover) and (pointer: fine)").matches)) {
+      await p.mouse.move(before.x, before.y);
+      await sleep(700);
+      const hovered = await spread();
+      if (!spreadOk(hovered)) {
+        fail(`avatar: the fanout did not spread and name on hover (${JSON.stringify({ before: before.w, hovered })})`);
+      }
     }
     await p.close();
 
