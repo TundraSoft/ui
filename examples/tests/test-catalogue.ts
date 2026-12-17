@@ -15480,7 +15480,7 @@ async function asks038(group: string): Promise<void> {
 
   if (group === "data") {
     const p = await open("uptime-bar");
-    const r = await p.evaluate(async () => {
+    const r = await p.evaluate(() => {
       const root = document.getElementById("cat-uptime")!;
       root.scrollIntoView({ behavior: "instant", block: "center" });
       const days = [...root.querySelectorAll<HTMLElement>(".uptime__day")];
