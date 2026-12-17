@@ -15301,6 +15301,86 @@ async function cardMocks(group: string): Promise<void> {
   }
 }
 
+/**
+ * 0.38 (asked by the Brevily theme): a narrow card's header actions wrap
+ * under the title instead of squeezing it, and Form({ saveBar }) shows its
+ * bar while unsaved without moving anything, hides it again on Discard.
+ */
+async function asks038(group: string): Promise<void> {
+  const open = async (name: string, width = 1280) => {
+    const p = await browser.newPage();
+    await p.emulateMediaFeatures([{ name: "prefers-color-scheme", value: "light" }]);
+    await p.setViewport({ width, height: 900 });
+    p.on("pageerror", (e) => fail(`${fileOf(name)} (0.38): pageerror: ${e}`));
+    await p.goto(`file://${root}/${fileOf(name)}`, { waitUntil: "networkidle0", timeout: 30000 });
+    return p;
+  };
+
+  if (group === "cards") {
+    const p = await open("card", 390);
+    const r = await p.evaluate(() => {
+      const card = document.querySelector<HTMLElement>("#cat-card-wrap")!;
+      const heading = card.querySelector<HTMLElement>(".card__heading")!.getBoundingClientRect();
+      const actions = card.querySelector<HTMLElement>(".card__actions")!.getBoundingClientRect();
+      const title = card.querySelector<HTMLElement>(".card__title")!;
+      return {
+        below: actions.top >= heading.bottom - 1,
+        headingWidth: heading.width,
+        titleFits: title.scrollWidth <= title.clientWidth + 1,
+        headerFits: card.querySelector<HTMLElement>(".card__header")!.scrollWidth <= card.clientWidth + 1,
+      };
+    });
+    if (!r.below) fail(`card: a narrow card's header actions did not wrap under the title (${JSON.stringify(r)})`);
+    if (r.headingWidth < 180 || !r.titleFits || !r.headerFits) {
+      fail(`card: a narrow card's title is squeezed or overflows (${JSON.stringify(r)})`);
+    }
+    await p.close();
+  }
+
+  if (group === "forms") {
+    const p = await open("form");
+    const read = () =>
+      p.evaluate(() => {
+        const form = document.querySelector<HTMLFormElement>("#cat-form-savebar")!;
+        const bar = form.querySelector<HTMLElement>(".form-savebar")!;
+        const rect = bar.getBoundingClientRect();
+        return {
+          visibility: getComputedStyle(bar).visibility,
+          dirty: form.hasAttribute("data-dirty"),
+          formHeight: form.getBoundingClientRect().height,
+          inView: rect.top >= 0 && rect.bottom <= innerHeight,
+          value: document.querySelector<HTMLInputElement>("#cat-form-savebar-name")!.value,
+        };
+      });
+    await p.evaluate(() =>
+      document.querySelector("#cat-form-savebar")!.scrollIntoView({ block: "center", behavior: "instant" })
+    );
+    const before = await read();
+    await p.click("#cat-form-savebar-name");
+    await p.keyboard.type(" Corp");
+    await new Promise((done) => setTimeout(done, 400));
+    const dirty = await read();
+    const live = await p.$eval("#cat-form-savebar [data-form-savebar-live]", (el) => el.textContent);
+    await p.click("#cat-form-savebar .form-savebar button[type=reset]");
+    await new Promise((done) => setTimeout(done, 400));
+    const after = await read();
+    if (before.visibility !== "hidden" || before.dirty) {
+      fail(`form: the save bar shows before any edit (${JSON.stringify(before)})`);
+    }
+    if (dirty.visibility !== "visible" || !dirty.dirty || !dirty.inView) {
+      fail(`form: the save bar did not show, in view, after an edit (${JSON.stringify(dirty)})`);
+    }
+    if (Math.abs(dirty.formHeight - before.formHeight) > 0.5) {
+      fail(`form: showing the save bar changed the form's height ${before.formHeight} → ${dirty.formHeight}`);
+    }
+    if (live !== "Unsaved changes") fail(`form: the save bar was not announced (live region "${live}")`);
+    if (after.visibility !== "hidden" || after.dirty || after.value !== "Acme") {
+      fail(`form: Discard did not reset the form and hide the bar (${JSON.stringify(after)})`);
+    }
+    await p.close();
+  }
+}
+
 async function brevilyAsks(group: string): Promise<void> {
   const open = async (name: string, width = 1280) => {
     const p = await browser.newPage();
@@ -18913,6 +18993,7 @@ for (const group of catalogueGroups) {
   await motionEffects(group.id).catch((e) => fail(`${group.id}: the motion checks threw: ${e}`));
   await editorMocksA(group.id).catch((e) => fail(`${group.id}: the editor ideas checks threw: ${e}`));
   await brevilyAsks(group.id).catch((e) => fail(`${group.id}: the Brevily asks checks threw: ${e}`));
+  await asks038(group.id).catch((e) => fail(`${group.id}: the 0.38 checks threw: ${e}`));
   await staticDemoResults(group.id).catch((e) => fail(`${group.id}: the static demo checks threw: ${e}`));
   await pricingMocks(group.id).catch((e) => fail(`${group.id}: the pricing mock checks threw: ${e}`));
   await cardMocks(group.id).catch((e) => fail(`${group.id}: the card checks threw: ${e}`));

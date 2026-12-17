@@ -135,10 +135,18 @@ export function layoutSamples(hrefs: LayoutHrefs = staticHrefs): Record<LayoutNa
         { href: "#", label: "Overview", icon: Icon("dashboard", { size: 20 }), active: true },
         { href: "#", label: "Projects", icon: Icon("folder", { size: 20 }) },
         { href: "#", label: "Team", icon: Icon("users", { size: 20 }) },
+        { href: "#", label: "Reports", icon: Icon("trendUp", { size: 20 }) },
+        { href: "#", label: "Billing", icon: Icon("creditCard", { size: 20 }) },
         { href: "#", label: "Settings", icon: Icon("settings", { size: 20 }) },
       ],
+      tabBar: { labels: true },
       end: html`<a class="layout__rail-link" href="#" aria-label="Account">${Icon("user", { size: 20 })}</a>`,
-      content: html`${PageHeader({ title: "Rail", subtitle: "Icon rail; a bottom tab bar on phones." })}${cards(6)}`,
+      content: html`${
+        PageHeader({
+          title: "Rail",
+          subtitle: "Icon rail; on phones a labelled tab bar whose last tab, More, opens a sheet with the rest.",
+        })
+      }${cards(6)}`,
     }),
 
     split: SplitLayout({

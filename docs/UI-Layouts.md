@@ -63,8 +63,15 @@ Props per layout (see the [reference](./Reference.md#layouts) for types):
 - **SidebarLayout** — `header?`, `subheader?`, `sidebar`, `sidebarId`, `content`, `aside?`, `footer?`, `side?`,
   `width?`, `stickyHeader?`, `drawerToggle?`, `contentId?`, `attrs?`. Renders a `SidebarToggle` (class-only, so the
   sidebar never gets `hidden` and survives a resize) and a backdrop.
-- **RailLayout** — `brand?`, `items: RailItem[]` (`href`, `label`, `icon`, `active`), `end?`, `header?`, `subheader?`,
-  `content`, `width?`, `contentId?`.
+- **RailLayout** — `brand?`, `items: RailItem[]` (`href`, `label`, `ariaLabel?`, `icon`, `active`), `end?`, `header?`,
+  `subheader?`, `content`, `width?`, `contentId?`, `tabBar?`. On a phone the rail is a bottom tab bar, padded above the
+  home indicator (`env(safe-area-inset-bottom)`: add `viewport-fit=cover` to the viewport meta, `createCoreTemplate`'s
+  `viewport`). `tabBar: { labels: true }` puts each item's `label` under its icon there (the desktop rail stays
+  icon-only); with more items than `tabBar.max` (5, More included) the first four stay and the rest open from a More tab
+  in a bottom `Sheet` (`moreId`, default `rail-more`; More is marked current when the current page is in it;
+  `more: false` keeps every item on a bar that scrolls sideways, which is also what a page without JS gets). The bar's
+  height is `--layout-tabbar-height` on `.layout--rail` (0 above 767px; sized by the `--layout-tabbar-size` and
+  `--layout-tabbar-size-labelled` tokens), which anything else pinned to the bottom reads — `Form({ saveBar })` does.
 - **SplitLayout** — `header?`, `subheader?`, `pane`, `paneId?`, `content`, `contentId?`,
   `mobileView?: "pane" | "detail"` (a route decision on phones), `stickyHeader?`.
 - **ArticleLayout** — `header?`, `subheader?`, `content`, `aside?`, `asideSide?`, `footer?`,

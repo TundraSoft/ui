@@ -20,13 +20,13 @@ export const CDN_BASE: string = "https://cdn.jsdelivr.net/npm/@tundralibs/ui@0.3
 export const UI_CSS: UiAsset = {
   file: "ui.css",
   url: "https://cdn.jsdelivr.net/npm/@tundralibs/ui@0.37.0/dist/ui.css", // x-release-please-version
-  integrity: "sha384-VDKjXfpy0c4hB16iFaqXeHH+SSFIZnsDVFxtxS0WtQFzrJ96K1JsIiaUf47CcflO",
+  integrity: "sha384-jsnDwJ6UuQhJ9Q4071l0Rbnit+mXs+FVxS5qVyQj6k8r7JrvfWYUMTLL3WOi+J7k",
 };
 
 export const UI_JS: UiAsset = {
   file: "ui.js",
   url: "https://cdn.jsdelivr.net/npm/@tundralibs/ui@0.37.0/dist/ui.js", // x-release-please-version
-  integrity: "sha384-jDjC1rXas08WsQice/ZTlaFbaVJCN9FRUqUr7gbleRuVR1ts3JGoMBXfA7BUvTOm",
+  integrity: "sha384-pEsJSIJ+fxtpEcLlUoth0AI46SnMUcWUcJrfQ961HaGtXwUF80JJC/+c6hLlhr3Y",
 };
 
 /** The icon set as an SVG sprite (`<use href="…/icons.svg#icon-<name>">`, same-origin only). */

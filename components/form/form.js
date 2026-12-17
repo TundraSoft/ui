@@ -45,6 +45,10 @@
  * once any field changed, until the form submits (validly) or resets; a
  * swapped submit that fails (`rapid:error`) marks it unsaved again.
  *
+ * Save bar: form.form--savebar (Form({ saveBar })) shows its bar while
+ * `data-dirty` (CSS), announces it once, and keeps it up with Save loading
+ * while a swapped submit's request runs (`data-saving`).
+ *
  * Reset: a form reset (a reset button, form.reset(), a Modal with
  * resetOnClose) clears the touched marks, the messages and aria-invalid.
  */
@@ -471,6 +475,52 @@
       }
     }
   });
+
+  /* ----------------------------------------------------- save bar */
+  // Form({ saveBar }): CSS shows the bar off `data-dirty` / `data-saving`.
+  // The script announces it once when it appears (a polite live region,
+  // emptied again so a reading cursor does not meet the words twice), and
+  // keeps it up, Save loading, while a swapped submit's request runs.
+  const announced = new WeakMap();
+  function announce(form) {
+    const live = form.querySelector(":scope > [data-form-savebar] [data-form-savebar-live]");
+    if (!live) return;
+    const dirty = form.hasAttribute("data-dirty");
+    if (dirty === (announced.get(form) ?? false)) return;
+    announced.set(form, dirty);
+    if (!dirty) return;
+    live.textContent = form.querySelector(":scope > [data-form-savebar] .form-savebar__text")?.textContent ?? "";
+    setTimeout(() => (live.textContent = ""), 1500);
+  }
+  new MutationObserver((records) => {
+    for (const record of records) {
+      if (record.target.matches?.("form.form--savebar")) announce(record.target);
+    }
+  }).observe(document.documentElement, { subtree: true, attributes: true, attributeFilter: ["data-dirty"] });
+  globalThis.uiInit("form.form--savebar[data-dirty]", announce);
+
+  // Capture phase, after the validation listener above (a refused submit
+  // never gets here) and before the runtime's bubbling listener starts the
+  // request. uiRequests calls `start` only once that request really left,
+  // so a page without the runtime (a native post) never shows a loading
+  // Save.
+  document.addEventListener("submit", (event) => {
+    const form = event.target;
+    if (!form?.matches?.("form.form--savebar[data-action]") || event.defaultPrevented) return;
+    const save = form.querySelector(":scope > [data-form-savebar] [data-form-savebar-save]");
+    const watch = globalThis.uiRequests?.watch(event.submitter ?? save ?? form, form);
+    if (!watch || !save) return;
+    watch.start = () => {
+      form.dataset.saving = "";
+      save.classList.add("btn--loading");
+      save.setAttribute("aria-busy", "true");
+    };
+    watch.done = () => {
+      delete form.dataset.saving;
+      save.classList.remove("btn--loading");
+      save.removeAttribute("aria-busy");
+    };
+  }, true);
 
   globalThis.uiInit("form[data-validate]", (form) => form.setAttribute("novalidate", ""));
 })();

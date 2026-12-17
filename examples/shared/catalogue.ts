@@ -972,6 +972,21 @@ function entries(routes: DemoRoutes, state: CatalogueState): Omit<CatalogueEntry
           }),
         ),
         c(
+          "header actions on a narrow card: they drop to a line of their own instead of squeezing the title (#cat-card-wrap)",
+          html`<div class="cat-narrow">${
+            Card({
+              id: "cat-card-wrap",
+              avatar: Avatar({ initials: "SL", size: "sm" }),
+              title: "Spring launch campaign links",
+              subtitle: "campaigns.acme-international.example",
+              actions: html`${Button({ label: "Share", size: "sm", variant: "outline" })}${
+                Button({ label: "Edit", size: "sm" })
+              }`,
+              body: lorem,
+            })
+          }</div>`,
+        ),
+        c(
           "parts: CardHeader / CardBody / CardFooter / CardMedia",
           html`
             <div class="card">${CardMedia({ src: img(30), alt: "" })}${CardHeader({
@@ -2879,6 +2894,36 @@ function entries(routes: DemoRoutes, state: CatalogueState): Omit<CatalogueEntry
               content: Button({ label: "Sign out", size: "sm", variant: "outline", type: "submit" }),
             })}</div>
           `,
+        ),
+        c(
+          "saveBar — Unsaved changes · Discard · Save, sticky at the bottom while the form holds edits (#cat-form-savebar; edit a field)",
+          Form({
+            id: "cat-form-savebar",
+            action: "?save",
+            saveBar: true,
+            content: FormGrid({
+              fields: [
+                FormField({
+                  id: "cat-form-savebar-name",
+                  label: "Workspace name",
+                  control: Input({ id: "cat-form-savebar-name", name: "name", value: "Acme" }),
+                }),
+                FormField({
+                  id: "cat-form-savebar-domain",
+                  label: "Default domain",
+                  control: Select({
+                    id: "cat-form-savebar-domain",
+                    name: "domain",
+                    value: "go.acme.com",
+                    options: [{ value: "go.acme.com", label: "go.acme.com" }, {
+                      value: "links.acme.io",
+                      label: "links.acme.io",
+                    }],
+                  }),
+                }),
+              ],
+            }),
+          }),
         ),
         c(
           "method get + error banner",

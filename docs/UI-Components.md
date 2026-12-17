@@ -793,6 +793,27 @@ that field. A required `Select` is reported on its visible field in any form —
 the UI, where a browser alone would block the submit without a word — and a required `Combobox` the same way. Without JS
 the browser validates natively, and the server validates regardless — the client layer is feedback, never the gate.
 
+**A save bar** for a settings page: `Form({ saveBar: true })` pins "Unsaved changes", Discard and Save to the bottom of
+the screen while the form holds edits. Discard is a reset (every kit control goes back to the value it was rendered
+with), Save a submit that shows the button's loading state while rAPId's request runs and keeps the bar up until the
+reply lands; a refused save brings the edits back as unsaved. It turns `guard` on (that is what tracks the edits), an
+`autosubmit` form never shows one, and the words are `labels.unsaved` / `discard` / `save`. The bar is the form's last
+child, sticky above the safe area and a `RailLayout` phone tab bar (`--layout-tabbar-height`); its room at the end of
+the form is kept while it is hidden, so it never moves anything when it appears. It is a labelled region whose text is
+announced politely once; focus stays where it is. Without JS nothing can tell the form is unsaved, so the bar stays up
+with its buttons and without the text.
+
+```ts
+Form({
+  id: "workspace",
+  action: "/settings/workspace",
+  saveBar: true,
+  csrfToken: view.csrfToken,
+  attrs: { "data-action": "/settings/workspace", "data-target": "#workspace", "data-swap": "outer" },
+  content: FormField({ id: "ws-name", label: "Workspace name", control: Input({ id: "ws-name", name: "name" }) }),
+});
+```
+
 A submit that is vetoed shakes the first refused field once, beside moving focus to it: in a `Form({ validate })` and in
 a plain form the browser checks (form.js takes the `invalid` event), on the field's visible frame (a Select's button, an
 `InputGroup`). Nothing shakes under reduced motion; the inline message and the focus move are the signal that does not
@@ -1611,7 +1632,9 @@ Card({ variant: "danger", title: "Delete workspace", body, footer: Button({ labe
 ```
 
 Variants outlined / elevated / flat / danger, vertical or horizontal, as a `div`, `a` or `button`, with media (four
-ratios, lazy by default, an overlay caption), header avatar/actions, split footer. The parts (`CardMedia`, `CardHeader`,
+ratios, lazy by default, an overlay caption), header avatar/actions, split footer. On a narrow card the header's actions
+drop to a line of their own instead of squeezing the title (the heading keeps at least `--card-heading-min-width`,
+10rem, beside them), and a long title or subtitle breaks rather than overflowing. The parts (`CardMedia`, `CardHeader`,
 `CardBody`, `CardFooter`) are exported for custom compositions.
 
 #### Card menus, status, selection and edit in place

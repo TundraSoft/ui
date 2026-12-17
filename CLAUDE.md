@@ -1783,6 +1783,27 @@ What landed, and the rules that fell out:
   briefs and give it to one builder. The reduced-motion fade list in reset.css is one line every builder appends to —
   merge it as a set union, never by picking a side.
 
+**Brevily theme asks for 0.38 (2026-12-17, on #165's branch with the floating-label glide fix).** Three, each checked
+against 0.37 first. **Card**: `Card({ title, subtitle, actions })` already existed; the header now wraps (`flex-wrap`,
+the heading's basis `--card-heading-min-width`, 10rem), so a narrow card drops its actions to a line of their own
+instead of squeezing the title, and title/subtitle use `overflow-wrap: break-word` (not `anywhere`, which would make the
+heading's min-content one letter). **RailLayout `tabBar`**: `{ labels, max (5, More included), more,
+moreId }`.
+`RailItem.label` is visible text again (under the icon on the phone bar, in the sheet) and no longer deprecated;
+`ariaLabel` still names the link, falling back to `label`. Overflow items stay in the rail markup as
+`.layout__rail-link--overflow` (shown on desktop, hidden on a phone) and are listed again in a bottom `Sheet`
+(`layout__rail-sheet`) the More `<button data-sheet-open>` opens — no script of its own. Under
+`@media (scripting: none)` the bar shows every item and scrolls sideways. The phone bar pads by
+`env(safe-area-inset-bottom)` and publishes its height as `--layout-tabbar-height` on `.layout--rail` (tokens
+`--layout-tabbar-size` / `-labelled`; unset, i.e. 0, above 767px). **`Form({ saveBar })`**: turns `guard` on, suppressed
+by `autosubmit`; `.form-savebar` (region, polite live text, Discard = `type="reset"`, Save = `[data-form-savebar-save]`
+submit) is the form's last child, sticky at
+`bottom: calc(var(--layout-tabbar-height, 0px) + env(safe-area-inset-bottom) + space-3)`, in flow even while hidden so
+showing it moves nothing. CSS shows it off `form[data-dirty]` / `form[data-saving]`; form.js announces it once and,
+through `uiRequests.watch` in the capture phase (the runtime's bubbling submit listener starts the request first), keeps
+it up with Save loading while the request runs. Without JS it is always up, buttons only. `asks038()` in
+`test-catalogue.ts`, the rail block in `test-layouts.ts` and the 0.38 block in `test-templates.ts` pin them.
+
 ## Layouts (`layouts/`, 2026-09-15)
 
 A layout is a **frame**: the page chrome and its slots, never content. Eight ship, each

@@ -465,6 +465,49 @@ function doubledAttributes(markup: string, name: string): string[] {
   );
 }
 
+/* ------------------------------- 0.38: rail tab bar, form save bar */
+{
+  const { RailLayout } = await import("../../layouts/rail/rail.ts");
+  const items = (n: number, active = -1) =>
+    Array.from({ length: n }, (_, i) => ({
+      href: `/p${i}`,
+      label: `Page ${i}`,
+      icon: html`<i></i>`,
+      active: i === active,
+    }));
+  const plain = out(RailLayout({ items: items(6), content: html`x` }));
+  check(
+    !plain.includes("layout__rail-more") && !plain.includes("layout__rail-label") && !plain.includes("<dialog"),
+    "RailLayout without tabBar renders a More tab, labels or a sheet",
+  );
+  const bar = out(RailLayout({ items: items(7, 5), tabBar: { labels: true }, content: html`x` }));
+  check(
+    (bar.match(/layout__rail-link--overflow/g) ?? []).length === 3 &&
+      /class="layout__rail-link layout__rail-more is-current" data-sheet-open="#rail-more"/.test(bar) &&
+      /<dialog class="sheet [^"]*layout__rail-sheet|<dialog class="[^"]*layout__rail-sheet/.test(bar) &&
+      (bar.match(/layout__rail-more-link/g) ?? []).length === 3 &&
+      /href="\/p5"\s+aria-current="page">/.test(bar) && bar.includes("layout--rail-labels layout--rail-more") &&
+      (bar.match(/<span class="layout__rail-label">/g) ?? []).length === 8,
+    `RailLayout tabBar: 4 tabs + More (current), 3 in the sheet, labels on every tab (${bar})`,
+  );
+  const fits = out(RailLayout({ items: items(5), tabBar: { labels: true }, content: html`x` }));
+  check(!fits.includes("layout__rail-more"), "RailLayout tabBar adds More when every item fits");
+  const all = out(RailLayout({ items: items(7), tabBar: { more: false, max: 3 }, content: html`x` }));
+  check(!all.includes("layout__rail-more") && !all.includes("--overflow"), "tabBar.more: false still moved items");
+
+  const saved = out(Form({ id: "w", saveBar: true, content: html`<input name="a">` }));
+  const tag = saved.match(/<form\b[^>]*>/)?.[0] ?? "";
+  check(
+    tag.includes("data-guard") && tag.includes("form--savebar") &&
+      /<div class="form-savebar" role="region" aria-label="Unsaved changes" data-form-savebar>/.test(saved) &&
+      /type="reset"[^>]*>[\s\S]*?Discard/.test(saved) && /data-form-savebar-save[^>]*>[\s\S]*?Save/.test(saved) &&
+      saved.trimEnd().endsWith("</div></form>"),
+    `Form({ saveBar }): guard on, the bar is the form's last child with Discard and Save (${saved})`,
+  );
+  const auto = out(Form({ saveBar: true, autosubmit: true, content: html`` }));
+  check(!auto.includes("form-savebar") && !auto.includes("data-guard"), "Form({ saveBar, autosubmit }) rendered a bar");
+}
+
 /* ----------------------------------------------------- one class per tag */
 {
   const sw = out(Switch({ label: "x", attrs: { class: "own" } }));
@@ -2017,7 +2060,7 @@ if (await pathExists("dist/ui.js") && await pathExists("dist/ui.css")) {
   await translated(
     "Form",
     FORM_LABELS,
-    out(PlainForm({ validate: true, content: html``, labels: marked(FORM_LABELS) })),
+    out(PlainForm({ validate: true, saveBar: true, content: html``, labels: marked(FORM_LABELS) })),
     { script: "components/form/form.js" },
   );
   await translated(
@@ -3472,7 +3515,8 @@ if (await pathExists("dist/ui.js") && await pathExists("dist/ui.css")) {
     }));
   labelled("RailLayout", RAIL_LAYOUT_LABELS, (labels) =>
     RailLayout({
-      items: [],
+      items: Array.from({ length: 6 }, (_, i) => ({ href: `#${i}`, label: `«${i}»`, icon: html`<i></i>` })),
+      tabBar: { labels: true },
       content: one,
       labels,
     }));
