@@ -465,6 +465,113 @@ function doubledAttributes(markup: string, name: string): string[] {
   );
 }
 
+/* ------------------------------- 0.38: rail tab bar, form save bar */
+{
+  const { RailLayout } = await import("../../layouts/rail/rail.ts");
+  const items = (n: number, active = -1) =>
+    Array.from({ length: n }, (_, i) => ({
+      href: `/p${i}`,
+      label: `Page ${i}`,
+      icon: html`<i></i>`,
+      active: i === active,
+    }));
+  const plain = out(RailLayout({ items: items(6), content: html`x` }));
+  check(
+    !plain.includes("layout__rail-more") && !plain.includes("layout__rail-label") && !plain.includes("<dialog"),
+    "RailLayout without tabBar renders a More tab, labels or a sheet",
+  );
+  const bar = out(RailLayout({ items: items(7, 5), tabBar: { labels: true }, content: html`x` }));
+  check(
+    (bar.match(/layout__rail-link--overflow/g) ?? []).length === 3 &&
+      /class="layout__rail-link layout__rail-more is-current" data-sheet-open="#rail-more"/.test(bar) &&
+      /<dialog class="sheet [^"]*layout__rail-sheet|<dialog class="[^"]*layout__rail-sheet/.test(bar) &&
+      (bar.match(/layout__rail-more-link/g) ?? []).length === 3 &&
+      /href="\/p5"\s+aria-current="page">/.test(bar) && bar.includes("layout--rail-labels layout--rail-more") &&
+      (bar.match(/<span class="layout__rail-label">/g) ?? []).length === 8,
+    `RailLayout tabBar: 4 tabs + More (current), 3 in the sheet, labels on every tab (${bar})`,
+  );
+  const fits = out(RailLayout({ items: items(5), tabBar: { labels: true }, content: html`x` }));
+  check(!fits.includes("layout__rail-more"), "RailLayout tabBar adds More when every item fits");
+  const all = out(RailLayout({ items: items(7), tabBar: { more: false, max: 3 }, content: html`x` }));
+  check(!all.includes("layout__rail-more") && !all.includes("--overflow"), "tabBar.more: false still moved items");
+
+  const saved = out(Form({ id: "w", saveBar: true, content: html`<input name="a">` }));
+  const tag = saved.match(/<form\b[^>]*>/)?.[0] ?? "";
+  check(
+    tag.includes("data-guard") && tag.includes("form--savebar") &&
+      /<div class="form-savebar" role="region" aria-label="Unsaved changes"\s+data-form-savebar>/.test(saved) &&
+      /type="reset"[^>]*>[\s\S]*?Discard/.test(saved) && /data-form-savebar-save[^>]*>[\s\S]*?Save/.test(saved) &&
+      /<\/div>\s*<\/form>$/.test(saved.trimEnd()),
+    `Form({ saveBar }): guard on, the bar is the form's last child with Discard and Save (${saved})`,
+  );
+  const auto = out(Form({ saveBar: true, autosubmit: true, content: html`` }));
+  check(!auto.includes("form-savebar") && !auto.includes("data-guard"), "Form({ saveBar, autosubmit }) rendered a bar");
+}
+
+/* --------------------- 0.38: pricing spotlight, resend, uptime, toast markup */
+{
+  const { PricingTable } = await import("../../components/pricing/pricing.ts");
+  const { Resend } = await import("../../components/resend/resend.ts");
+  const { Otp } = await import("../../components/otp/otp.ts");
+  const { UptimeBar } = await import("../../components/uptime-bar/uptime-bar.ts");
+  const { ToastTemplate } = await import("../../components/toast/toast.ts");
+  const plan = (name: string, featured = false) => ({ name, price: "$9", features: [], action: html``, featured });
+  const table = out(PricingTable({ plans: [plan("A"), plan("B", true)], toggle: { monthly: "M", yearly: "Y" } }));
+  check(
+    (table.match(/data-spotlight-item/g) ?? []).length === 2 && !/pricing__toggle[^>]*data-spotlight-item/.test(table),
+    `PricingTable: every plan, and only the plans, is a spotlight item (${table})`,
+  );
+
+  const link = out(Resend({ label: "Send a new link", seconds: 20, href: "/again" }));
+  check(
+    /<a [^>]*href="\/again"/.test(link) && link.includes('data-resend-wait="20"') &&
+      link.includes('data-label-wait="Send again in {s}s"') && /class="[^"]*\bresend\b/.test(link) &&
+      link.includes("data-resend-label>Send a new link</span>"),
+    `Resend({ href }): a link that waits 20 s (${link})`,
+  );
+  const post = out(Resend({ label: "Again", action: "/re", target: "#note", attrs: { class: "mine" } }));
+  check(
+    /type="submit"/.test(post) && post.includes('formaction="/re"') && post.includes('data-action="/re"') &&
+      post.includes('data-method="post"') && post.includes('data-target="#note"') && post.includes("formnovalidate") &&
+      /class="[^"]*\bresend\b[^"]*\bmine\b|class="[^"]*\bmine\b[^"]*\bresend\b/.test(post) && !post.includes("<form"),
+    `Resend({ action }): a submit button for the surrounding form, never a form (${post})`,
+  );
+  const ready = out(Resend({ label: "x", waiting: false }));
+  check(ready.includes('data-resend-start="false"'), "Resend({ waiting: false }) does not say so");
+  const otp = out(Otp({ id: "o", name: "code", resend: { label: "New code", action: "/re" } }));
+  check(/class="otp__resend"><[^>]*data-resend-wait="30"/.test(otp), `Otp({ resend }) renders no Resend row (${otp})`);
+
+  const days = Array.from(
+    { length: 9 },
+    (_, i) => ({ label: `day ${i}`, tone: i === 4 ? "danger" as const : undefined }),
+  );
+  const up = out(UptimeBar({ id: "u", days, start: "9d", phoneStart: "4d", end: "now", idle: "Pick a day" }));
+  check(
+    (up.match(/class="uptime__day /g) ?? []).length === 9 && (up.match(/uptime__day--older/g) ?? []).length === 4 &&
+      (up.match(/tabindex="0"/g) ?? []).length === 1 && /tabindex="0"[^>]*><span class="sr-only">day 8</.test(up) &&
+      up.includes("uptime__day--danger uptime__day--incident") &&
+      up.includes('aria-label="Uptime over the last 9 days"') &&
+      up.includes('id="u-detail" aria-hidden="true" data-uptime-detail>Pick a day</p>') &&
+      up.includes("uptime__start--phone"),
+    `UptimeBar: 9 bars, the older 4 phone-hidden, one Tab stop on the newest, an incident, the detail slot (${up})`,
+  );
+  const tipped = out(UptimeBar({ id: "t", days, detail: "tip" }));
+  check(
+    !tipped.includes("data-uptime-detail") && (tipped.match(/data-tip="day/g) ?? []).length === 9,
+    'UptimeBar({ detail: "tip" }) does not put the text in tooltips',
+  );
+
+  const tpl = out(
+    ToastTemplate({ id: "t1", variant: "success", on: "copy:done app:saved", from: "#x", body: "Copied" }),
+  );
+  check(
+    /<template id="t1" data-toast-on="copy:done app:saved" data-toast-from="#x">/.test(tpl) &&
+      tpl.includes("data-toast-text>Copied</span>") && tpl.includes("data-toast-meta></span>") &&
+      tpl.includes('data-toast-autodismiss="5000"'),
+    `ToastTemplate: an event-driven template with text and meta slots (${tpl})`,
+  );
+}
+
 /* ----------------------------------------------------- one class per tag */
 {
   const sw = out(Switch({ label: "x", attrs: { class: "own" } }));
@@ -2017,7 +2124,7 @@ if (await pathExists("dist/ui.js") && await pathExists("dist/ui.css")) {
   await translated(
     "Form",
     FORM_LABELS,
-    out(PlainForm({ validate: true, content: html``, labels: marked(FORM_LABELS) })),
+    out(PlainForm({ validate: true, saveBar: true, content: html``, labels: marked(FORM_LABELS) })),
     { script: "components/form/form.js" },
   );
   await translated(
@@ -3277,6 +3384,8 @@ if (await pathExists("dist/ui.js") && await pathExists("dist/ui.css")) {
   const { Segmented } = await import("../../components/segmented/segmented.ts");
   const { Select, SELECT_LABELS } = await import("../../components/select/select.ts");
   const { Sheet, SHEET_LABELS } = await import("../../components/sheet/sheet.ts");
+  const { Resend, RESEND_LABELS } = await import("../../components/resend/resend.ts");
+  const { UptimeBar, UPTIME_BAR_LABELS } = await import("../../components/uptime-bar/uptime-bar.ts");
   const side = await import("../../components/sidebar/sidebar.ts");
   const { SPLIT_PANE_LABELS, SplitPane } = await import("../../components/split-pane/split-pane.ts");
   const { Stat, STAT_LABELS } = await import("../../components/stat/stat.ts");
@@ -3403,6 +3512,10 @@ if (await pathExists("dist/ui.js") && await pathExists("dist/ui.css")) {
     { readers: ["components/combobox/combobox.js"] },
   );
   labelled("Sheet", SHEET_LABELS, (labels) => Sheet({ id: "sh", title: "1", body: "2", labels }));
+  labelled("Resend", RESEND_LABELS, (labels) => Resend({ label: "1", labels }), {
+    readers: ["components/resend/resend.js"],
+  });
+  labelled("UptimeBar", UPTIME_BAR_LABELS, (labels) => UptimeBar({ id: "up", days: [{ label: "1" }], labels }));
   labelled(
     "Sidebar",
     side.SIDEBAR_LABELS,
@@ -3472,7 +3585,8 @@ if (await pathExists("dist/ui.js") && await pathExists("dist/ui.css")) {
     }));
   labelled("RailLayout", RAIL_LAYOUT_LABELS, (labels) =>
     RailLayout({
-      items: [],
+      items: Array.from({ length: 6 }, (_, i) => ({ href: `#${i}`, label: `«${i}»`, icon: html`<i></i>` })),
+      tabBar: { labels: true },
       content: one,
       labels,
     }));

@@ -89,6 +89,8 @@ import { usage as toggleUsage } from "./usage/toggle.ts";
 import { usage as kbdUsage } from "./usage/kbd.ts";
 import { usage as effectsUsage } from "./usage/effects.ts";
 import { usage as rollingNumberUsage } from "./usage/rolling-number.ts";
+import { usage as resendUsage } from "./usage/resend.ts";
+import { usage as uptimeBarUsage } from "./usage/uptime-bar.ts";
 import { usage as notificationBellUsage } from "./usage/notification-bell.ts";
 import { usage as statusIslandUsage } from "./usage/status-island.ts";
 import { usage as streamingTextUsage } from "./usage/streaming-text.ts";
@@ -163,6 +165,8 @@ const splitUsage: Record<string, UsageExample[]>[] = [
   kbdUsage,
   effectsUsage,
   rollingNumberUsage,
+  resendUsage,
+  uptimeBarUsage,
   notificationBellUsage,
   statusIslandUsage,
   streamingTextUsage,
@@ -1234,6 +1238,24 @@ const ownUsage: Record<string, UsageExample[]> = {
             }),
           })}
         `,
+    },
+    {
+      title: "A settings form with a save bar",
+      note:
+        "`saveBar` pins Unsaved changes · Discard · Save to the bottom of the screen once a field changes. Discard is a reset (every kit control goes back to its rendered value), Save submits and shows its loading state while the swap runs. It turns `guard` on, and its room is kept at the form's end, so showing it moves nothing.",
+      render: () =>
+        Form({
+          id: "workspace",
+          action: "/settings/workspace",
+          saveBar: true,
+          csrfToken: "masked-token",
+          attrs: { "data-action": "/settings/workspace", "data-target": "#workspace", "data-swap": "outer" },
+          content: FormField({
+            id: "workspace-name",
+            label: "Workspace name",
+            control: Input({ id: "workspace-name", name: "name", value: "Acme" }),
+          }),
+        }),
     },
     {
       title: "Client-side validation, inline",
@@ -2499,6 +2521,26 @@ const ownUsage: Record<string, UsageExample[]> = {
             { href: "/settings", label: "Settings", icon: Icon("settings", { size: 20 }) },
           ],
           end: Avatar({ initials: "AL", size: "sm" }),
+          content: html`
+            <h1>Home</h1>
+          `,
+        }),
+    },
+    {
+      title: "Labelled tabs on a phone, the rest behind More",
+      note:
+        "`tabBar.labels` puts each item's `label` under its icon on the phone tab bar (the desktop rail stays icon-only). With more items than `max` (5), the first four stay on the bar and the rest open from a More tab in a bottom `Sheet`. The bar sits above the home indicator once the viewport meta has `viewport-fit=cover`, and `--layout-tabbar-height` tells anything else pinned to the bottom how high it is.",
+      render: () =>
+        RailLayout({
+          items: [
+            { href: "/", label: "Home", icon: Icon("home", { size: 20 }), active: true },
+            { href: "/links", label: "Links", icon: Icon("link", { size: 20 }) },
+            { href: "/stats", label: "Stats", icon: Icon("trendUp", { size: 20 }) },
+            { href: "/domains", label: "Domains", icon: Icon("globe", { size: 20 }) },
+            { href: "/team", label: "Team", icon: Icon("users", { size: 20 }) },
+            { href: "/settings", label: "Settings", icon: Icon("settings", { size: 20 }) },
+          ],
+          tabBar: { labels: true },
           content: html`
             <h1>Home</h1>
           `,

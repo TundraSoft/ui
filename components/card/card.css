@@ -142,6 +142,7 @@
 
 .card__header {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   gap: var(--space-3);
   padding: var(--space-4);
@@ -162,8 +163,13 @@
   }
 }
 
+/*
+ * On a narrow card the actions drop to a line of their own instead of
+ * squeezing the title: the heading wraps once less than
+ * --card-heading-min-width is left beside the avatar and the actions.
+ */
 .card__heading {
-  flex: 1 1 auto;
+  flex: 1 1 var(--card-heading-min-width, 10rem);
   min-width: 0;
 }
 
@@ -171,6 +177,7 @@
   font-size: var(--font-size-lg);
   font-weight: var(--font-weight-semibold);
   line-height: var(--line-height-tight);
+  overflow-wrap: break-word;
 }
 
 .card__title-link {
@@ -199,6 +206,7 @@
 .card__subtitle {
   font-size: var(--font-size-sm);
   color: var(--color-text-muted);
+  overflow-wrap: break-word;
 }
 
 .card__actions {

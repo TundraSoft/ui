@@ -383,7 +383,21 @@ Otp({ id: "code", name: "code", value: "48213", length: 5, error: "That code has
 
 Cells auto-advance, a paste or SMS autofill spreads across them, Backspace walks back, `otp:complete` fires when full
 (`autoSubmit` calls `form.requestSubmit()`). One `autocomplete="one-time-code"` input submits; without JS it is the
-control.
+control. `resend` puts a [Resend](./reference/components-resend.md) under the cells.
+
+### [Resend](./reference/components-resend.md)
+
+```ts
+Resend({ label: "Send a new link", seconds: 30, href: "/login/resend" });
+Otp({ id: "code", name: "code", resend: { label: "Send a new code", seconds: 30, action: "/verify/resend" } });
+```
+
+A send-again control that rests before it works again. Its label counts down ("Send again in 24s", `labels.wait`), and a
+press during the wait is stopped. It counts down from the first render, because the thing was just sent; pass
+`waiting: false` to start ready. Each press starts the wait again. `href` makes it a link. `action` makes it a submit
+button that posts the surrounding form to that route (`formaction`, plus `data-action` for rAPId), never a form inside a
+form. `[data-resend-wait="30"]` gives the same behaviour to any button or link you write yourself. The countdown only
+gives feedback: the server must rate-limit too, and without JS the control is an ordinary link or button.
 
 ### [Switch](./reference/components-switch.md), [Choice](./reference/components-choice.md), [Segmented](./reference/components-segmented.md), [Slider](./reference/components-slider.md)
 
@@ -792,6 +806,27 @@ the first invalid field gets focus. The rules are the native constraint attribut
 that field. A required `Select` is reported on its visible field in any form — its native `<select>` is hidden behind
 the UI, where a browser alone would block the submit without a word — and a required `Combobox` the same way. Without JS
 the browser validates natively, and the server validates regardless — the client layer is feedback, never the gate.
+
+**A save bar** for a settings page: `Form({ saveBar: true })` pins "Unsaved changes", Discard and Save to the bottom of
+the screen while the form holds edits. Discard is a reset (every kit control goes back to the value it was rendered
+with), Save a submit that shows the button's loading state while rAPId's request runs and keeps the bar up until the
+reply lands; a refused save brings the edits back as unsaved. It turns `guard` on (that is what tracks the edits), an
+`autosubmit` form never shows one, and the words are `labels.unsaved` / `discard` / `save`. The bar is the form's last
+child, sticky above the safe area and a `RailLayout` phone tab bar (`--layout-tabbar-height`); its room at the end of
+the form is kept while it is hidden, so it never moves anything when it appears. It is a labelled region whose text is
+announced politely once; focus stays where it is. Without JS nothing can tell the form is unsaved, so the bar stays up
+with its buttons and without the text.
+
+```ts
+Form({
+  id: "workspace",
+  action: "/settings/workspace",
+  saveBar: true,
+  csrfToken: view.csrfToken,
+  attrs: { "data-action": "/settings/workspace", "data-target": "#workspace", "data-swap": "outer" },
+  content: FormField({ id: "ws-name", label: "Workspace name", control: Input({ id: "ws-name", name: "name" }) }),
+});
+```
 
 A submit that is vetoed shakes the first refused field once, beside moving focus to it: in a `Form({ validate })` and in
 a plain form the browser checks (form.js takes the `invalid` event), on the field's visible frame (a Select's button, an
@@ -1389,6 +1424,28 @@ same liquid drawing fills `Rating({ effect: "liquid" })` and `LikeButton`, in a 
 level a server-rendered `transform` attribute, so without the script every vessel is drawn at its level, and under
 reduced motion it stands still at it.
 
+### [UptimeBar](./reference/components-uptime-bar.md)
+
+```ts
+UptimeBar({
+  id: "redirects-uptime",
+  title: "Redirects",
+  summary: "99.98% uptime",
+  days, // oldest first: { label: "29 days ago · Slower answers for 22 minutes", tone: "warning", text: "Slower · 22 min" }
+  start: "90 days ago",
+  phoneStart: "45 days ago",
+  end: "Today",
+  idle: "Hover a day for its incidents",
+});
+```
+
+One bar per day for a status page. `tone` is `ok` / `warning` / `danger` / `none` (no data). Each bar's `label` is what
+a screen reader reads for it. Hovering or focusing a bar dims the others and shows its `text` in the detail line under
+the bars (`detail: "tip"` uses the kit's tooltip instead). The bars are one Tab stop: ←/→ step and Home/End jump. Bars
+that start below the fold rise left to right the first time they come into view, and incident days ring twice. Bars
+already on screen at load stay put, and nothing moves under reduced motion. On a phone only the newest half shows, so
+give `phoneStart` as that caption.
+
 ### [Timeline](./reference/components-timeline.md), [Empty](./reference/components-empty.md), [Skeleton](./reference/components-skeleton.md), [Progress](./reference/components-progress.md)
 
 ```ts
@@ -1611,7 +1668,9 @@ Card({ variant: "danger", title: "Delete workspace", body, footer: Button({ labe
 ```
 
 Variants outlined / elevated / flat / danger, vertical or horizontal, as a `div`, `a` or `button`, with media (four
-ratios, lazy by default, an overlay caption), header avatar/actions, split footer. The parts (`CardMedia`, `CardHeader`,
+ratios, lazy by default, an overlay caption), header avatar/actions, split footer. On a narrow card the header's actions
+drop to a line of their own instead of squeezing the title (the heading keeps at least `--card-heading-min-width`,
+10rem, beside them), and a long title or subtitle breaks rather than overflowing. The parts (`CardMedia`, `CardHeader`,
 `CardBody`, `CardFooter`) are exported for custom compositions.
 
 #### Card menus, status, selection and edit in place
@@ -2208,7 +2267,8 @@ script, and under reduced motion and in forced colours each one stands still.
 - `tilt` tilts the element with the pointer's speed across it, a soft shine following the pointer; a number is the
   largest tilt in degrees (12).
 - `spotlight`, on a container, lights each child's border and ground with a glow that follows the pointer across the
-  whole group.
+  whole group. Children marked `data-spotlight-item` are the only ones lit when any is marked: `PricingTable` marks its
+  plans, so its period toggle stays dark.
 - `burst` throws confetti. `"click"` does it on every click; `true` does it only when the request the element starts
   (its own `data-action`, or the submit of its `form[data-action]`) comes back with a 2xx and is swapped in, at the
   place the element was, since the reply may have replaced it. A failed request throws nothing.
@@ -2267,9 +2327,16 @@ html`${UndoToast({ id: "undo-file" })}<li id="file-42" data-undo-row>brand-guide
 ```
 
 Toasts append into the region (`data-swap="append"` from the server, or `[data-toast-open="#template"]` client-side) and
-auto-dismiss; the region sits at any of six positions (`bottom-end` by default; `createCoreTemplate({ toastPosition })`
-in a rAPId app) and, where the Popover API exists, shows as a manual popover so a toast paints above an open modal.
-Modals are native `<dialog>`s: centred, backdrop click closes, Escape closes, focus returns.
+auto-dismiss. A client-side toast needs no script of the page's own. `data-toast-body` / `data-toast-meta` on the
+trigger fill a `ToastTemplate`'s text, so one template serves many messages.
+`ToastTemplate({ on: "copy:done editor:saved" })` shows whenever one of those events reaches the document: a kit event
+(`copy:done`, `editor:saved`, `otp:complete`, `theme:change`) or the app's own. `from` limits it to events from inside a
+selector. The text comes from the nearest `[data-toast-body]` around where the event fired, else `event.detail.message`,
+else the template's `body`. After the app's own logic, dispatch an event, e.g.
+`document.dispatchEvent(new CustomEvent("app:saved", { detail: { message: "Saved offline" } }))`. The region sits at any
+of six positions (`bottom-end` by default; `createCoreTemplate({ toastPosition })` in a rAPId app) and, where the
+Popover API exists, shows as a manual popover so a toast paints above an open modal. Modals are native `<dialog>`s:
+centred, backdrop click closes, Escape closes, focus returns.
 
 ```ts
 Toast({

@@ -178,7 +178,7 @@ html`<ul class="stack">${
 
 Classes defined by `components/effects/effects.css` — structural, token-driven; override from an unlayered stylesheet (see [Theming](../UI-Theming.md)):
 
-`.btn--ghost`, `.btn--outline`, `.btn--subtle`, `.effect-burst`, `.effect-burst__bit`, `.effect-glide`, `.effect-positioned`, `.effect-ripple`, `.effect-shine`, `.effect-spotlight`, `.has-ripple`, `.is-gliding`, `.is-swipe-armed`, `.is-swipe-settling`, `.is-swiping`, `.swipe-row`, `.swipe-row__card`, `.swipe-row__close`, `.swipe-row__content`, `.swipe-row__form`, `.swipe-row__hint`, `.swipe-row__under`, `.toast`
+`.btn--ghost`, `.btn--outline`, `.btn--subtle`, `.effect-burst`, `.effect-burst__bit`, `.effect-glide`, `.effect-positioned`, `.effect-ripple`, `.effect-shine`, `.effect-spotlight`, `.has-ripple`, `.input`, `.input--invalid`, `.is-gliding`, `.is-swipe-armed`, `.is-swipe-settling`, `.is-swiping`, `.swipe-row`, `.swipe-row__card`, `.swipe-row__close`, `.swipe-row__content`, `.swipe-row__form`, `.swipe-row__hint`, `.swipe-row__under`, `.toast`
 
 ## Behaviour
 

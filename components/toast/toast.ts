@@ -234,6 +234,59 @@ export type ToastRegionProps = {
   stack?: boolean;
 };
 
+export type ToastTemplateProps = {
+  /** For `[data-toast-open="#<id>"]`. */
+  id?: string;
+  /** @default "neutral" */
+  variant?: ToastVariant;
+  /** The text, unless the trigger (`data-toast-body`) or the event (`detail.message`) gives its own. */
+  body?: string;
+  /** A second line, replaced the same way (`data-toast-meta`). */
+  meta?: string;
+  /**
+   * Show it, with no script of the page's own, whenever one of these
+   * events (space-separated) reaches the document: a kit component's —
+   * `copy:done`, `editor:saved`, `otp:complete`, `theme:change` — or one the
+   * app dispatches.
+   */
+  on?: string;
+  /** With `on`: only events from inside elements matching this selector. */
+  from?: string;
+  /** How long it stays, in ms. @default 5000 */
+  ms?: number;
+  /** Built-in text; see `ToastLabels`. */
+  labels?: Partial<ToastLabels>;
+};
+
+/**
+ * A toast kept in a `<template>` until markup shows it, with no script of
+ * the page's own: a click on `[data-toast-open="#<id>"]` (its
+ * `data-toast-body` / `data-toast-meta` set the text), or an event it
+ * listens for (`on`). For a toast after an app's own logic, dispatch an
+ * event — `document.dispatchEvent(new CustomEvent("app:saved", { detail: {
+ * message: "Saved offline" } }))` — and give a template `on: "app:saved"`.
+ * The text goes into `[data-toast-text]`, a second line into
+ * `[data-toast-meta]` (removed when empty); toast.js sets text only.
+ */
+export function ToastTemplate(props: ToastTemplateProps): Html {
+  const variant = props.variant ?? "neutral";
+  return html`<template${
+    renderAttrs({
+      id: props.id,
+      "data-toast-on": props.on,
+      "data-toast-from": props.from,
+    })
+  }>${
+    Toast({
+      variant,
+      body: html`<span data-toast-text>${props.body ?? ""}</span>`,
+      meta: html`<span data-toast-meta>${props.meta ?? ""}</span>`,
+      autoDismissMs: props.ms ?? 5000,
+      labels: props.labels,
+    })
+  }</template>`;
+}
+
 /**
  * The fixed-position container a page renders once; toasts get appended
  * into it. Where the browser has the Popover API, toast.js shows the

@@ -14,6 +14,11 @@
  *    `data-target="#toast-region" data-swap="append"`; this is the
  *    no-server path (plain HTML sites, optimistic UI).
  *
+ *    `data-toast-body` / `data-toast-meta` on the trigger fill a templated
+ *    toast's text. On an event, still markup only: `<template
+ *    data-toast-on="copy:done">` (see hear() below); an app's own logic
+ *    dispatches an event for one to answer.
+ *
  * 3. Stack cap: a region keeps at most `data-toast-max` (default 4)
  *    toasts; the oldest are dropped so a burst never buries the page.
  *
@@ -367,12 +372,80 @@
     for (const entry of [...pending.values()]) commit(entry, true);
   });
 
+  /*
+   * Show a templated toast: clone `template` into the region and set text
+   * only — `body` into [data-toast-text] (else a .toast__body holding no
+   * element), `meta` into [data-toast-meta]; an empty meta line is removed.
+   * Internal: markup reaches it through data-toast-open and data-toast-on.
+   */
+  function show(options = {}) {
+    const region = (typeof options.region === "string" ? globalThis.uiFind(options.region) : options.region) ??
+      document.getElementById("toast-region");
+    const template = options.template;
+    if (!template?.content || !region) return null;
+    const fragment = template.content.cloneNode(true);
+    const toast = fragment.querySelector(".toast");
+    if (toast) {
+      if (options.body !== undefined) {
+        const slot = toast.querySelector("[data-toast-text]");
+        const body = toast.querySelector(".toast__body");
+        if (slot) slot.textContent = String(options.body);
+        else if (body && !body.querySelector("*")) body.textContent = String(options.body);
+      }
+      const meta = toast.querySelector("[data-toast-meta]");
+      if (meta) {
+        if (options.meta !== undefined) meta.textContent = String(options.meta);
+        if (!meta.textContent) (meta.closest(".toast__meta") ?? meta).remove();
+      }
+    }
+    region.append(fragment);
+    return toast;
+  }
+
+  // Markup only, on an event: `<template data-toast-on="copy:done editor:saved">`
+  // shows its toast whenever one of those events reaches the document — a
+  // kit component's (copy:done, editor:saved, otp:complete, theme:change)
+  // or one the app dispatches. `data-toast-from="<selector>"` limits it to
+  // events from inside matching elements. The text comes from the nearest
+  // `[data-toast-body]` around where the event fired, else `detail.message`,
+  // else the template's own.
+  const heard = new Set();
+  function hear(name) {
+    if (heard.has(name)) return;
+    heard.add(name);
+    document.addEventListener(name, (event) => {
+      const origin = event.target instanceof Element ? event.target : null;
+      for (const template of document.querySelectorAll("template[data-toast-on]")) {
+        if (!template.getAttribute("data-toast-on").split(/\s+/).includes(name)) continue;
+        const from = template.getAttribute("data-toast-from");
+        if (from && !origin?.closest(from)) continue;
+        const holder = origin?.closest("[data-toast-body]");
+        const message = event.detail && typeof event.detail.message === "string" ? event.detail.message : undefined;
+        show({
+          template,
+          region: template.getAttribute("data-toast-region") ?? undefined,
+          body: holder?.getAttribute("data-toast-body") ?? message,
+          meta: holder?.getAttribute("data-toast-meta") ?? undefined,
+        });
+      }
+    });
+  }
+  globalThis.uiInit("template[data-toast-on]", (template) => {
+    for (const name of template.getAttribute("data-toast-on").split(/\s+/)) if (name) hear(name);
+  });
+
+  // Markup only: `[data-toast-open="#template-id"]`, with `data-toast-body`
+  // / `data-toast-meta` filling the text of a templated toast.
   document.addEventListener("click", (event) => {
     const trigger = event.target.closest?.("[data-toast-open]");
     if (!trigger) return;
     const template = globalThis.uiFind(trigger.getAttribute("data-toast-open"));
-    const target = globalThis.uiFind(trigger.getAttribute("data-toast-region") ?? "#toast-region");
-    if (!template?.content || !target) return;
-    target.append(template.content.cloneNode(true));
+    if (!template?.content) return;
+    show({
+      template,
+      region: trigger.getAttribute("data-toast-region") ?? undefined,
+      body: trigger.getAttribute("data-toast-body") ?? undefined,
+      meta: trigger.getAttribute("data-toast-meta") ?? undefined,
+    });
   });
 })();

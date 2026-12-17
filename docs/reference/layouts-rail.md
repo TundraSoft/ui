@@ -25,16 +25,30 @@ The text `RailLayout` prints of its own.
 | Prop | Type | Required | Description |
 | --- | --- | --- | --- |
 | `nav` | `string` | yes | The rail nav's accessible name. Default "Main". |
+| `more` | `string` | yes | The phone tab bar's "More" tab (`tabBar.more`). Default "More". |
+| `moreTitle` | `string` | yes | Title of the sheet the "More" tab opens. Default "More". |
+| `moreClose` | `string` | yes | Accessible name of that sheet's × button. Default "Close". |
 
 ### `RailItem`
 
 | Prop | Type | Required | Description |
 | --- | --- | --- | --- |
 | `href` | `string` | yes |  |
-| `ariaLabel` | `string` |  | The link's accessible name and tooltip — the rail shows only the icon, so give one. |
-| `label` | `string` |  | Older name of `ariaLabel`: still honoured, and `ariaLabel` wins when both are set. **Deprecated.** Use `ariaLabel`. |
+| `ariaLabel` | `string` |  | The link's accessible name and tooltip. Defaults to `label`; the rail shows only the icon, so give one of the two. |
+| `label` | `string` |  | The words under the icon on the phone tab bar when `tabBar.labels` is on (the desktop rail stays icon-only), and in the "More" sheet. Also the link's name when there is no `ariaLabel`. |
 | `icon` | `Html` | yes |  |
 | `active` | `boolean` |  |  |
+
+### `RailTabBar`
+
+The phone (< 768px) tab bar.
+
+| Prop | Type | Required | Description |
+| --- | --- | --- | --- |
+| `labels` | `boolean` |  | Show each item's `label` under its icon. @default false |
+| `max` | `number` |  | The most tabs the bar holds, the "More" tab included: with more items than this, the first `max - 1` stay on the bar and the rest move into the "More" sheet. @default 5 |
+| `more` | `boolean` |  | Collect the overflow behind a "More" tab that opens a bottom `Sheet` listing it (icon and label). `false` keeps every item on the bar, which then scrolls sideways. @default true |
+| `moreId` | `string` |  | Id of the "More" sheet. @default "rail-more" |
 
 ### `RailLayoutProps`
 
@@ -48,6 +62,7 @@ The text `RailLayout` prints of its own.
 | `content` | `Html` | yes |  |
 | `width` | `"fluid" | "boxed"` |  |  |
 | `contentId` | `string` |  |  |
+| `tabBar` | `RailTabBar` |  | The phone tab bar: labels under the icons, and a "More" tab for what does not fit. Without it the bar shows every item, icons only. On a phone the bar sits above the home indicator either way (`env(safe-area-inset-bottom)`, which needs `viewport-fit=cover` in the viewport meta) and its height is `--layout-tabbar-height` on `.layout--rail`, for anything else pinned to the bottom (a form's save bar reads it). |
 | `labels` | `Partial` |  | Built-in text; see `RailLayoutLabels`. |
 | `attrs` | `Attrs` |  |  |
 
@@ -101,8 +116,96 @@ RailLayout({
 </div>
 ```
 
+### Labelled tabs on a phone, the rest behind More
+
+`tabBar.labels` puts each item's `label` under its icon on the phone tab bar (the desktop rail stays icon-only). With more items than `max` (5), the first four stay on the bar and the rest open from a More tab in a bottom `Sheet`. The bar sits above the home indicator once the viewport meta has `viewport-fit=cover`, and `--layout-tabbar-height` tells anything else pinned to the bottom how high it is.
+
+```ts
+RailLayout({
+  items: [
+    { href: "/", label: "Home", icon: Icon("home", { size: 20 }), active: true },
+    { href: "/links", label: "Links", icon: Icon("link", { size: 20 }) },
+    { href: "/stats", label: "Stats", icon: Icon("trendUp", { size: 20 }) },
+    { href: "/domains", label: "Domains", icon: Icon("globe", { size: 20 }) },
+    { href: "/team", label: "Team", icon: Icon("users", { size: 20 }) },
+    { href: "/settings", label: "Settings", icon: Icon("settings", { size: 20 }) },
+  ],
+  tabBar: { labels: true },
+  content: html`
+    <h1>Home</h1>
+  `,
+})
+```
+
+```html
+<div class="layout layout--rail layout--rail-labels layout--rail-more">
+  <div class="layout__body">
+    <nav class="layout__rail" aria-label="Main">
+      <a class="layout__rail-link" href="/" aria-label="Home" title="Home" aria-current="page">
+        <svg width="20" height="20" width="2" …>…</svg>
+        <span class="layout__rail-label">Home</span>
+      </a>
+      <a class="layout__rail-link" href="/links" aria-label="Links" title="Links">
+        <svg width="20" height="20" width="2" …>…</svg>
+        <span class="layout__rail-label">Links</span>
+      </a>
+      <a class="layout__rail-link" href="/stats" aria-label="Stats" title="Stats">
+        <svg width="20" height="20" width="2" …>…</svg>
+        <span class="layout__rail-label">Stats</span>
+      </a>
+      <a class="layout__rail-link" href="/domains" aria-label="Domains" title="Domains">
+        <svg width="20" height="20" width="2" …>…</svg>
+        <span class="layout__rail-label">Domains</span>
+      </a>
+      <a class="layout__rail-link layout__rail-link--overflow" href="/team" aria-label="Team" title="Team">
+        <svg width="20" height="20" width="2" …>…</svg>
+        <span class="layout__rail-label">Team</span>
+      </a>
+      <a class="layout__rail-link layout__rail-link--overflow" href="/settings" aria-label="Settings" title="Settings">
+        <svg width="20" height="20" width="2" …>…</svg>
+        <span class="layout__rail-label">Settings</span>
+      </a>
+      <button type="button" class="layout__rail-link layout__rail-more" data-sheet-open="#rail-more" aria-haspopup="dialog" title="More">
+        <svg width="20" height="20" width="2" …>…</svg>
+        <span class="layout__rail-label">More</span>
+      </button>
+    </nav>
+    <dialog class="sheet sheet--bottom sheet--sm layout__rail-sheet" id="rail-more" aria-labelledby="rail-more-title" data-sheet="">
+      <div class="sheet__panel">
+        <span class="sheet__handle" aria-hidden="true"></span>
+        <div class="sheet__header">
+          <h2 class="sheet__title" id="rail-more-title">More</h2>
+          <button type="button" class="sheet__close" data-sheet-close aria-label="Close">
+            <svg width="16" height="16" width="2" …>…</svg>
+          </button>
+        </div>
+        <div class="sheet__body">
+          <ul class="layout__rail-more-list">
+            <li>
+              <a class="layout__rail-more-link" href="/team">
+                <svg width="20" height="20" width="2" …>…</svg>
+                <span>Team</span>
+              </a>
+            </li>
+            <li>
+              <a class="layout__rail-more-link" href="/settings">
+                <svg width="20" height="20" width="2" …>…</svg>
+                <span>Settings</span>
+              </a>
+            </li>
+          </ul>
+        </div>
+      </div>
+    </dialog>
+    <main class="layout__content" id="main-content">
+      <h1>Home</h1>
+    </main>
+  </div>
+</div>
+```
+
 ## CSS hooks
 
 Classes defined by `layouts/rail/rail.css` — structural, token-driven; override from an unlayered stylesheet (see [Theming](../UI-Theming.md)):
 
-`.layout--rail`, `.layout__body`, `.layout__content`, `.layout__header`, `.layout__rail`, `.layout__rail-brand`, `.layout__rail-end`, `.layout__rail-link`
+`.layout--rail`, `.layout--rail-labels`, `.layout--rail-more`, `.layout__body`, `.layout__content`, `.layout__header`, `.layout__rail`, `.layout__rail-brand`, `.layout__rail-end`, `.layout__rail-label`, `.layout__rail-link`, `.layout__rail-link--overflow`, `.layout__rail-more`, `.layout__rail-more-link`, `.layout__rail-more-list`

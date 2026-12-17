@@ -55,7 +55,7 @@ import { cases as tabsCases } from "./catalogue/tabs.ts";
 import { Textarea } from "../../components/textarea/textarea.ts";
 import { Timeline } from "../../components/timeline/timeline.ts";
 import { TimePicker } from "../../components/timepicker/timepicker.ts";
-import { Toast, ToastRegion, undoAttrs, UndoToast } from "../../components/toast/toast.ts";
+import { Toast, ToastRegion, ToastTemplate, undoAttrs, UndoToast } from "../../components/toast/toast.ts";
 import { ListGroup } from "../../components/list-group/list-group.ts";
 import { renderAttrs } from "../../shared/attrs.ts";
 import { Toolbar } from "../../components/toolbar/toolbar.ts";
@@ -85,6 +85,8 @@ import { entry as toggleEntry } from "./catalogue/toggle.ts";
 import { entry as kbdEntry } from "./catalogue/kbd.ts";
 import { entry as effectsEntry } from "./catalogue/effects.ts";
 import { entry as rollingNumberEntry } from "./catalogue/rolling-number.ts";
+import { entry as resendEntry } from "./catalogue/resend.ts";
+import { entry as uptimeBarEntry } from "./catalogue/uptime-bar.ts";
 import { entry as notificationBellEntry } from "./catalogue/notification-bell.ts";
 import { entry as statusIslandEntry } from "./catalogue/status-island.ts";
 import { entry as streamingTextEntry } from "./catalogue/streaming-text.ts";
@@ -339,6 +341,8 @@ const GROUP_OF: Record<string, CatalogueGroup> = {
   "like-button": "actions",
   "action-strip": "actions",
   "liquid-gauge": "data",
+  "resend": "actions",
+  "uptime-bar": "data",
 };
 
 /**
@@ -370,6 +374,8 @@ const splitEntries: ((routes: DemoRoutes, state: CatalogueState) => CatalogueEnt
   kbdEntry,
   effectsEntry,
   rollingNumberEntry,
+  resendEntry,
+  uptimeBarEntry,
   notificationBellEntry,
   statusIslandEntry,
   streamingTextEntry,
@@ -970,6 +976,21 @@ function entries(routes: DemoRoutes, state: CatalogueState): Omit<CatalogueEntry
             `,
             footerSplit: true,
           }),
+        ),
+        c(
+          "header actions on a narrow card: they drop to a line of their own instead of squeezing the title (#cat-card-wrap)",
+          html`<div class="cat-narrow">${
+            Card({
+              id: "cat-card-wrap",
+              avatar: Avatar({ initials: "SL", size: "sm" }),
+              title: "Spring launch campaign links",
+              subtitle: "campaigns.acme-international.example",
+              actions: html`${Button({ label: "Share", size: "sm", variant: "outline" })}${
+                Button({ label: "Edit", size: "sm" })
+              }`,
+              body: lorem,
+            })
+          }</div>`,
         ),
         c(
           "parts: CardHeader / CardBody / CardFooter / CardMedia",
@@ -2881,6 +2902,36 @@ function entries(routes: DemoRoutes, state: CatalogueState): Omit<CatalogueEntry
           `,
         ),
         c(
+          "saveBar — Unsaved changes · Discard · Save, sticky at the bottom while the form holds edits (#cat-form-savebar; edit a field)",
+          Form({
+            id: "cat-form-savebar",
+            action: "?save",
+            saveBar: true,
+            content: FormGrid({
+              fields: [
+                FormField({
+                  id: "cat-form-savebar-name",
+                  label: "Workspace name",
+                  control: Input({ id: "cat-form-savebar-name", name: "name", value: "Acme" }),
+                }),
+                FormField({
+                  id: "cat-form-savebar-domain",
+                  label: "Default domain",
+                  control: Select({
+                    id: "cat-form-savebar-domain",
+                    name: "domain",
+                    value: "go.acme.com",
+                    options: [{ value: "go.acme.com", label: "go.acme.com" }, {
+                      value: "links.acme.io",
+                      label: "links.acme.io",
+                    }],
+                  }),
+                }),
+              ],
+            }),
+          }),
+        ),
+        c(
           "method get + error banner",
           Form({
             id: "cat-form-2",
@@ -4673,6 +4724,47 @@ function entries(routes: DemoRoutes, state: CatalogueState): Omit<CatalogueEntry
               label: "Show toast",
               attrs: { "data-action": routes.toast, "data-target": "#toast-region", "data-swap": "append" },
             }),
+        ),
+        c(
+          'markup only, on an event — ToastTemplate({ on: "copy:done", from }) toasts every copy inside #cat-toast-on; data-toast-body around the button sets the text',
+          html`<div id="cat-toast-on" class="cat-row">${html`<span data-toast-body="Short link copied">${
+            CopyButton({ id: "cat-toast-on-copy", value: "https://go.acme.com/spring", label: "Copy short link" })
+          }</span>`}${
+            ToastTemplate({
+              id: "cat-toast-on-template",
+              variant: "success",
+              body: "Copied",
+              on: "copy:done",
+              from: "#cat-toast-on",
+            })
+          }${
+            Button({
+              label: "Fire app:saved",
+              size: "sm",
+              variant: "outline",
+              attrs: {
+                id: "cat-toast-on-app",
+                "data-demo-event": "app:saved",
+                "data-demo-detail": '{"message": "Saved offline: sent when you are back online"}',
+              },
+            })
+          }${ToastTemplate({ id: "cat-toast-on-app-template", variant: "info", on: "app:saved" })}</div>`,
+        ),
+        c(
+          "data-toast-body / data-toast-meta on a data-toast-open trigger — one template, many messages (#cat-toast-text)",
+          html`<div class="cat-row">${
+            Button({
+              label: "Resend invite",
+              size: "sm",
+              variant: "outline",
+              attrs: {
+                id: "cat-toast-text",
+                "data-toast-open": "#cat-toast-text-template",
+                "data-toast-body": "Invite sent again",
+                "data-toast-meta": "ada@example.com",
+              },
+            })
+          }${ToastTemplate({ id: "cat-toast-text-template", variant: "success" })}</div>`,
         ),
         c(
           "Toast variants",

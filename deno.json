@@ -82,6 +82,7 @@
     "./popover": "./components/popover/popover.ts",
     "./presence": "./components/presence/presence.ts",
     "./pricing": "./components/pricing/pricing.ts",
+    "./resend": "./components/resend/resend.ts",
     "./progress": "./components/progress/progress.ts",
     "./prose": "./components/prose/prose.ts",
     "./rating": "./components/rating/rating.ts",
@@ -126,6 +127,7 @@
     "./tour": "./components/tour/tour.ts",
     "./transfer": "./components/transfer/transfer.ts",
     "./tree": "./components/tree/tree.ts",
+    "./uptime-bar": "./components/uptime-bar/uptime-bar.ts",
     "./version": "./version.ts",
     "./wizard": "./components/wizard/wizard.ts"
   },

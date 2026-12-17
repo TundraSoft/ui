@@ -239,6 +239,18 @@
   outline-color: transparent !important;
 }
 
+/* The glide is the one focus mark: a focused field keeps its resting border
+   (an invalid one its danger border) instead of switching to ink inside the
+   ring, which read as two rings — with a floating label coloured to match
+   the outer one. */
+.is-gliding .input:focus-visible:not(.input--invalid, [aria-invalid="true"]) {
+  border-color: var(--color-border-control);
+}
+
+.is-gliding .input:focus-visible:is(.input--invalid, [aria-invalid="true"]) {
+  border-color: var(--color-danger);
+}
+
 /* ----------------------------------------------------------------- morph */
 /* A morphing pair (view-transition-class: morph, effects.js): the group
    moves and resizes on the motion tokens, and the two snapshots fill the

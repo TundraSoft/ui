@@ -3,3 +3,74 @@
   flex-direction: column;
   gap: var(--space-4);
 }
+
+/*
+ * Form({ saveBar }): the form's last child, sticky at the bottom of the
+ * screen above the safe area and a RailLayout phone tab bar. It stays in
+ * flow while hidden, so its room at the form's end is already there when
+ * it shows and nothing moves. form.js shows it while the form is unsaved
+ * (`data-dirty`) or saving (`data-saving`).
+ */
+.form-savebar {
+  position: sticky;
+  bottom: calc(var(--layout-tabbar-height, 0px) + env(safe-area-inset-bottom, 0px) + var(--space-3));
+  z-index: var(--z-sticky);
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2) var(--space-3);
+  padding: var(--space-2) var(--space-2) var(--space-2) var(--space-4);
+  @mixin float-surface;
+  border-radius: var(--radius-lg);
+  visibility: hidden;
+  opacity: 0;
+  translate: 0 var(--space-3);
+  /* Leaving: quicker than arriving, and visibility goes once it has faded. */
+  transition:
+    opacity var(--duration-exit) var(--ease-exit),
+    translate var(--duration-exit) var(--ease-exit),
+    visibility 0s linear var(--duration-exit);
+}
+
+form[data-dirty] > .form-savebar,
+form[data-saving] > .form-savebar {
+  visibility: visible;
+  opacity: 1;
+  translate: none;
+  transition:
+    opacity var(--duration-enter) var(--ease-out),
+    translate var(--duration-enter) var(--ease-out),
+    visibility 0s;
+}
+
+.form-savebar__text {
+  font-size: var(--font-size-sm);
+  font-weight: var(--font-weight-medium);
+}
+
+.form-savebar__actions {
+  display: flex;
+  gap: var(--space-2);
+  margin-inline-start: auto;
+}
+
+/* Without the script nothing marks the form unsaved: the bar stays up, its
+   buttons the way to save, and says nothing it cannot know. */
+@media (scripting: none) {
+  .form-savebar {
+    visibility: visible;
+    opacity: 1;
+    translate: none;
+  }
+
+  .form-savebar__text {
+    visibility: hidden;
+  }
+}
+
+@media (forced-colors: active) {
+  .form-savebar {
+    border-color: CanvasText;
+  }
+}

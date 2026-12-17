@@ -1,16 +1,28 @@
 import { type Html, html } from "@tundralibs/rapid/ui";
 import { type Attrs, classAttrs, mergeAttrs } from "../../shared/attrs.ts";
 import { FormErrorAlert } from "../alert/alert.ts";
+import { Button } from "../button/button.ts";
 import { labelAttrs, resolveLabels } from "../../shared/labels.ts";
 
 /** The words a validated `Form` prints of its own (form.js; every other message is the browser's or the field's `messages`). */
 export type FormLabels = {
   /** Reported on a confirm field (`match`) that differs, when the field has no `messages.match`. @default "Does not match" */
   mismatch: string;
+  /** The save bar's text and its region's name (`saveBar`). @default "Unsaved changes" */
+  unsaved: string;
+  /** The save bar's reset button. @default "Discard" */
+  discard: string;
+  /** The save bar's submit button. @default "Save" */
+  save: string;
 };
 
 /** English defaults of {@link FormLabels}. */
-export const FORM_LABELS: FormLabels = { mismatch: "Does not match" };
+export const FORM_LABELS: FormLabels = {
+  mismatch: "Does not match",
+  unsaved: "Unsaved changes",
+  discard: "Discard",
+  save: "Save",
+};
 
 export type FormProps = {
   id?: string;
@@ -43,6 +55,19 @@ export type FormProps = {
    * `data-action` / `data-target` / `data-swap` / `data-push` in `attrs`.
    */
   autosubmit?: boolean;
+  /**
+   * A bar pinned to the bottom of the screen while the form holds unsaved
+   * edits: "Unsaved changes", Discard (a reset — every kit control goes back
+   * to the value it was rendered with) and Save (a submit, which shows the
+   * button's loading state while rAPId's request runs). It turns `guard`
+   * on, which is what tracks the edits; a form with `autosubmit` saves as
+   * it goes and never shows one. The bar is the form's last child, sticky
+   * above the safe area and a `RailLayout` phone tab bar
+   * (`--layout-tabbar-height`); its room at the form's end is kept while it
+   * is hidden, so showing it moves nothing. Without JS it stays up, buttons
+   * only, since nothing can tell the form is unsaved. @default false
+   */
+  saveBar?: boolean;
   /**
    * The kit's form layout: the `.form` class, a column of fields with a gap
    * between them. `false` renders no class of the kit's own, so the
@@ -83,25 +108,44 @@ export function CsrfField(props: { token?: string; name?: string }): Html {
     : html`<input type="hidden" name="${props.name ?? "_csrf"}" value="${props.token}">`;
 }
 
+/** The save bar `Form({ saveBar })` renders as the form's last child; form.js shows it while the form is unsaved. */
+function SaveBar(l: FormLabels): Html {
+  return html`
+    <div class="form-savebar" role="region" aria-label="${l.unsaved}"
+      data-form-savebar><span class="form-savebar__text">${l
+        .unsaved}</span><span class="sr-only" aria-live="polite" data-form-savebar-live></span><span class="form-savebar__actions">${Button(
+          { label: l.discard, variant: "ghost", size: "sm", type: "reset" },
+        )}${Button({
+          label: l.save,
+          variant: "primary",
+          size: "sm",
+          type: "submit",
+          attrs: { "data-form-savebar-save": "" },
+        })}</span></div>
+  `;
+}
+
 export function Form(props: FormProps): Html {
   const l = resolveLabels(FORM_LABELS, props.labels);
+  const saveBar = props.saveBar === true && !props.autosubmit;
+  const guard = props.guard || saveBar;
   const attrs: Attrs = mergeAttrs(props.attrs, {
     id: props.id,
     action: props.action,
     method: props.method ?? "post",
     "data-validate": props.validate ? "" : undefined,
-    "data-guard": props.guard ? "" : undefined,
+    "data-guard": guard ? "" : undefined,
     // Re-rendered with a refusal: what it holds is still unsaved.
-    "data-dirty": props.guard && props.error ? "" : undefined,
+    "data-dirty": guard && props.error ? "" : undefined,
     "data-autosubmit": props.autosubmit ? "" : undefined,
     ...(props.validate ? labelAttrs({ mismatch: l.mismatch }) : {}),
   });
 
   return html`
-    <form ${classAttrs(props.layout !== false && "form", attrs)}>${CsrfField({
+    <form ${classAttrs(props.layout !== false && "form", attrs, saveBar && "form--savebar")}>${CsrfField({
       token: props.csrfToken,
       name: props.csrfField,
     })}${props
-      .error && FormErrorAlert(props.error)}${props.content}</form>
+      .error && FormErrorAlert(props.error)}${props.content}${saveBar && SaveBar(l)}</form>
   `;
 }

@@ -172,6 +172,9 @@
   --layout-focus-width: 40rem;
   --layout-sidebar-width: 16rem;
   --layout-rail-width: 4.5rem;
+  /* RailLayout's phone tab bar, home indicator not included: icons only, and with labels. */
+  --layout-tabbar-size: 3.75rem;
+  --layout-tabbar-size-labelled: 4rem;
   --layout-aside-width: 18rem;
   --layout-pane-width: 22rem;
   --layout-gutter: clamp(var(--space-4), 3vw, var(--space-8));

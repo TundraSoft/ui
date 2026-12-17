@@ -323,6 +323,16 @@ export const COMPONENTS: Record<string, ComponentInfo> = {
     icon: "heart",
     blurb: "A toggle that fills — with liquid, a pop or confetti.",
   },
+  resend: {
+    label: "Resend",
+    icon: "send",
+    blurb: "A send-again control that rests, counting down, before it works again.",
+  },
+  "uptime-bar": {
+    label: "Uptime bar",
+    icon: "trendUp",
+    blurb: "One bar per day for a status page, incident days marked.",
+  },
   "rolling-number": {
     label: "Rolling number",
     icon: "refresh",
@@ -458,6 +468,7 @@ export const COMPONENT_TREE: readonly {
           "stat",
           "rolling-number",
           "liquid-gauge",
+          "uptime-bar",
           "description-list",
           "timeline",
           "calendar",
@@ -505,7 +516,7 @@ export const COMPONENT_TREE: readonly {
     icon: "cursor",
     blurb: "Buttons and the panels they open.",
     sections: [
-      { label: "Buttons", items: ["button", "toggle", "like-button", "action-strip", "fab", "kbd"] },
+      { label: "Buttons", items: ["button", "toggle", "like-button", "action-strip", "resend", "fab", "kbd"] },
       { label: "Effects", items: ["effects"] },
       { label: "Menus & overlays", items: ["dropdown", "context-menu", "popover", "tooltip"] },
     ],

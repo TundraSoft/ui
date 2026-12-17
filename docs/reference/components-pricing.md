@@ -189,7 +189,7 @@ PricingTable({
     <span class="pricing__toggle-note">save 20%</span>
   </div>
   <div class="pricing__plans">
-    <div class="pricing__plan">
+    <div class="pricing__plan" data-spotlight-item>
       <div class="pricing__head">
         <h3 class="pricing__name">Starter</h3>
       </div>
@@ -215,7 +215,7 @@ PricingTable({
         <a class="btn btn--outline" href="/signup">Start free</a>
       </div>
     </div>
-    <div class="pricing__plan pricing__plan--featured">
+    <div class="pricing__plan pricing__plan--featured" data-spotlight-item>
       <span class="pricing__badge">Most popular</span>
       <div class="pricing__head">
         <h3 class="pricing__name">Team</h3>
@@ -249,7 +249,7 @@ PricingTable({
         <a class="btn" href="/signup?plan=team">Start trial</a>
       </div>
     </div>
-    <div class="pricing__plan">
+    <div class="pricing__plan" data-spotlight-item>
       <div class="pricing__head">
         <h3 class="pricing__name">Business</h3>
       </div>
@@ -342,7 +342,7 @@ html`<form method="post" action="/checkout">${
       </span>
     </div>
     <div class="pricing__plans">
-      <div class="pricing__plan pricing__plan--featured" data-pricing-plan="" data-amount-monthly="24" data-amount-yearly="19">
+      <div class="pricing__plan pricing__plan--featured" data-pricing-plan="" data-spotlight-item="" data-amount-monthly="24" data-amount-yearly="19">
         <div class="pricing__head">
           <h3 class="pricing__name">Team</h3>
         </div>
@@ -397,7 +397,7 @@ html`<form method="post" action="/checkout">${
           <button type="submit" class="btn" name="plan" value="team">Choose Team</button>
         </div>
       </div>
-      <div class="pricing__plan" data-pricing-plan="" data-amount-monthly="59" data-amount-yearly="49">
+      <div class="pricing__plan" data-pricing-plan="" data-spotlight-item="" data-amount-monthly="59" data-amount-yearly="49">
         <div class="pricing__head">
           <h3 class="pricing__name">Business</h3>
         </div>

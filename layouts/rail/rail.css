@@ -48,8 +48,19 @@
   justify-content: center;
   width: 36px;
   height: 36px;
+  padding: 0;
+  border: 0;
   border-radius: var(--radius-md);
+  background: none;
   color: var(--color-text-subtle);
+  font: inherit;
+  cursor: pointer;
+}
+
+/* The desktop rail is icons only: labels and the "More" tab are the phone bar's. */
+.layout__rail-label,
+.layout__rail-more {
+  display: none;
 }
 
 .layout__rail-link:hover {
@@ -57,7 +68,8 @@
   background: var(--color-surface-sunken);
 }
 
-.layout__rail-link[aria-current="page"] {
+.layout__rail-link[aria-current="page"],
+.layout__rail-more.is-current {
   background: var(--color-surface-sunken);
   color: var(--color-primary);
 }
@@ -70,7 +82,51 @@
   margin-top: auto;
 }
 
+/* The "More" sheet's list: icon + label rows, the current page marked. */
+.layout__rail-more-list {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+}
+
+.layout__rail-more-link {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  min-height: var(--control-height-lg);
+  padding-inline: var(--space-3);
+  border-radius: var(--radius-md);
+  color: var(--color-text);
+  text-decoration: none;
+
+  &:hover {
+    background: var(--color-surface-sunken);
+  }
+
+  &[aria-current="page"] {
+    background: var(--color-surface-sunken);
+    color: var(--color-primary);
+    font-weight: var(--font-weight-semibold);
+  }
+
+  &:focus-visible {
+    @mixin focus-ring calc(-1 * var(--ring-width));
+  }
+}
+
 @media screen and (max-width: 767px) {
+  /*
+   * The bar's height (home indicator not included): anything else pinned to
+   * the bottom of a rail page offsets by it (Form's save bar does).
+   */
+  .layout--rail {
+    --layout-tabbar-height: var(--layout-tabbar-size);
+  }
+
+  .layout--rail-labels {
+    --layout-tabbar-height: var(--layout-tabbar-size-labelled);
+  }
+
   .layout--rail .layout__body {
     flex-direction: column;
   }
@@ -81,9 +137,12 @@
     bottom: 0;
     top: auto;
     height: auto;
+    box-sizing: border-box;
+    min-height: calc(var(--layout-tabbar-height) + env(safe-area-inset-bottom, 0px));
     flex-direction: row;
     justify-content: space-around;
-    padding: var(--space-2) var(--space-3);
+    align-items: center;
+    padding: var(--space-2) var(--space-3) calc(var(--space-2) + env(safe-area-inset-bottom, 0px));
     border-inline-end: none;
     border-top: var(--border-width) solid var(--color-border);
     z-index: var(--z-sticky);
@@ -99,8 +158,76 @@
     height: 44px;
   }
 
+  /* Labelled tabs share the bar evenly: icon over a one-line label. */
+  .layout--rail-labels .layout__rail {
+    gap: 0;
+    padding-inline: var(--space-1);
+  }
+
+  .layout--rail-labels .layout__rail-link {
+    flex: 1 1 0;
+    flex-direction: column;
+    gap: var(--space-1);
+    width: auto;
+    min-width: 0;
+    height: auto;
+    min-height: 44px;
+    padding: var(--space-1);
+  }
+
+  .layout--rail-labels .layout__rail-label {
+    display: block;
+    max-width: 100%;
+    overflow: hidden;
+    font-size: var(--font-size-2xs);
+    line-height: var(--line-height-tight);
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  /* What does not fit waits behind "More". */
+  .layout--rail-more .layout__rail-more {
+    display: inline-flex;
+  }
+
+  .layout--rail-more .layout__rail-link--overflow {
+    display: none;
+  }
+
   /* Room for the tab bar. */
   .layout--rail .layout__content {
-    padding-bottom: calc(var(--layout-gutter) + 60px);
+    padding-bottom: calc(var(--layout-gutter) + var(--layout-tabbar-height) + env(safe-area-inset-bottom, 0px));
+  }
+}
+
+/*
+ * The "More" tab opens a dialog, which needs the script: without it every
+ * item stays on the bar, which scrolls sideways.
+ */
+@media screen and (max-width: 767px) and (scripting: none) {
+  .layout--rail-more .layout__rail {
+    justify-content: flex-start;
+    overflow-x: auto;
+  }
+
+  .layout--rail-more .layout__rail-more {
+    display: none;
+  }
+
+  .layout--rail-more .layout__rail-link--overflow {
+    display: inline-flex;
+  }
+
+  .layout--rail-labels.layout--rail-more .layout__rail-link {
+    flex: 0 0 var(--layout-rail-width);
+  }
+}
+
+@media (forced-colors: active) {
+  .layout__rail-link[aria-current="page"],
+  .layout__rail-more.is-current,
+  .layout__rail-more-link[aria-current="page"] {
+    outline: var(--border-width-thick) solid Highlight;
+    outline-offset: calc(-1 * var(--border-width-thick));
   }
 }

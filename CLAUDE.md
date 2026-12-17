@@ -162,7 +162,8 @@ toast, badge/chip, avatar, breadcrumb, tooltip (CSS-only), progress/spinner, tim
 (ApexCharts only — see "Charts" below), consent (analytics consent banner, 2026-10-19), explorer (2026-12-10). Added
 2026-12-02 (see "Additions round"): live-status, live-feed, presence, loading-bar, load-more, repeater, file-input,
 choice-card, monthpicker, sortable, inline-edit, chat, section, compare-table, logo-cloud. Added 2026-12-16 (see "Motion
-round"): effects, rolling-number, notification-bell, status-island, streaming-text, like-button, liquid-gauge.
+round"): effects, rolling-number, notification-bell, status-island, streaming-text, like-button, liquid-gauge. Added
+2026-12-17 (0.38): resend, uptime-bar.
 
 **v2 additions (2026-09-14, migrated from a design-agent revamp):** data-table (dense, sticky header, selection + bulk
 bar, pinned/numeric/ mono columns), combobox (single/multi, server-swapped listbox, keyboard nav), datepicker
@@ -1782,6 +1783,48 @@ What landed, and the rules that fell out:
   Two builders independently built the same harness feature (`data-demo-progress`): name shared infrastructure in the
   briefs and give it to one builder. The reduced-motion fade list in reset.css is one line every builder appends to —
   merge it as a set union, never by picking a side.
+
+**Brevily theme asks for 0.38 (2026-12-17, on #165's branch with the floating-label glide fix).** Three, each checked
+against 0.37 first. **Card**: `Card({ title, subtitle, actions })` already existed; the header now wraps (`flex-wrap`,
+the heading's basis `--card-heading-min-width`, 10rem), so a narrow card drops its actions to a line of their own
+instead of squeezing the title, and title/subtitle use `overflow-wrap: break-word` (not `anywhere`, which would make the
+heading's min-content one letter). **RailLayout `tabBar`**: `{ labels, max (5, More included), more,
+moreId }`.
+`RailItem.label` is visible text again (under the icon on the phone bar, in the sheet) and no longer deprecated;
+`ariaLabel` still names the link, falling back to `label`. Overflow items stay in the rail markup as
+`.layout__rail-link--overflow` (shown on desktop, hidden on a phone) and are listed again in a bottom `Sheet`
+(`layout__rail-sheet`) the More `<button data-sheet-open>` opens — no script of its own. Under
+`@media (scripting: none)` the bar shows every item and scrolls sideways. The phone bar pads by
+`env(safe-area-inset-bottom)` and publishes its height as `--layout-tabbar-height` on `.layout--rail` (tokens
+`--layout-tabbar-size` / `-labelled`; unset, i.e. 0, above 767px). **`Form({ saveBar })`**: turns `guard` on, suppressed
+by `autosubmit`; `.form-savebar` (region, polite live text, Discard = `type="reset"`, Save = `[data-form-savebar-save]`
+submit) is the form's last child, sticky at
+`bottom: calc(var(--layout-tabbar-height, 0px) + env(safe-area-inset-bottom) + space-3)`, in flow even while hidden so
+showing it moves nothing. CSS shows it off `form[data-dirty]` / `form[data-saving]`; form.js announces it once and,
+through `uiRequests.watch` in the capture phase (the runtime's bubbling submit listener starts the request first), keeps
+it up with Save loading while the request runs. Without JS it is always up, buttons only. `asks038()` in
+`test-catalogue.ts`, the rail block in `test-layouts.ts` and the 0.38 block in `test-templates.ts` pin them.
+
+**Five more Brevily asks for 0.38 (2026-12-17, same branch).** `PricingTable` marks each plan `data-spotlight-item`, so
+the spotlight effect lights only the plans and never the period toggle. A `Collapsible` trigger's radius is the row's
+radius minus one border width (`--collapsible-inner-radius`). In an `Accordion`, only the first row's top corners and
+the closed last row's bottom corners are rounded; there is no `overflow: hidden`, which would clip popovers. **Toasts
+need no script API** (the owner's call: if markup is enough, the kit adds no `uiToast`). `data-toast-body` /
+`data-toast-meta` on a `data-toast-open` trigger fill a `ToastTemplate`'s `[data-toast-text]` / `[data-toast-meta]`.
+`ToastTemplate({ on, from })` → `<template data-toast-on="copy:done …" data-toast-from>` shows on those events: the text
+comes from the nearest `[data-toast-body]` around the event's target, else `detail.message`, else the template's own.
+copy.js now fires `copy:done`. App logic dispatches an event; it does not call a function. **`Resend`**
+(`components/resend/`, a `Button`) has `data-resend-wait` seconds and a clock-based countdown into `[data-resend-label]`
+(`labels.wait`, `{s}`). It waits from render unless `waiting: false`. A capture-phase click stops a press during the
+wait, and each press restarts it. `action` is a submit button carrying
+`formaction`/`formmethod`/`formenctype`/`formnovalidate` plus `data-action`/`data-method="post"`, like the Dropzone's
+Remove (never a form inside the OTP's form). `Otp({ resend })` renders one in `.otp__resend`. **`UptimeBar`**
+(`components/uptime-bar/`) is an `ol` of `li.uptime__day--<tone>`, each with an sr-only label. There is one roving Tab
+stop (←/→/Home/End). The detail line is aria-hidden and follows hover and focus (`data-uptime-text`, back to
+`data-uptime-idle`), or `detail: "tip"` uses `tipAttrs`. The older half is `.uptime__day--older` and hidden below 576px,
+with a `phoneStart` caption. The entrance runs only for a list that starts off-screen (`.uptime--rise` + `--i` via the
+CSSOM, `.is-in` from an IntersectionObserver): a scaleY rise from 0.2, never 0, then incident rings. A list that is
+already visible stays put. `asks038()` and the 0.38 block in `test-templates.ts` pin all five.
 
 ## Layouts (`layouts/`, 2026-09-15)
 

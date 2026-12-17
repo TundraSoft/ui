@@ -1,0 +1,183 @@
+/*
+ * UptimeBar: one bar per day, oldest first. --uptime-height and
+ * --uptime-gap are the knobs; the tones are the status tokens.
+ */
+.uptime {
+  --uptime-height: 2rem;
+  --uptime-gap: var(--border-width-thick);
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  min-width: 0;
+}
+
+.uptime__head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: var(--space-1) var(--space-3);
+}
+
+.uptime__title {
+  font-weight: var(--font-weight-semibold);
+}
+
+.uptime__summary {
+  font-size: var(--font-size-sm);
+  color: var(--color-text-muted);
+  font-variant-numeric: tabular-nums;
+}
+
+.uptime__bars {
+  display: grid;
+  grid-auto-flow: column;
+  grid-auto-columns: minmax(0, 1fr);
+  gap: var(--uptime-gap);
+  height: var(--uptime-height);
+}
+
+.uptime__day {
+  position: relative;
+  border-radius: var(--radius-sm);
+  background: var(--color-success);
+  transform-origin: bottom;
+  transition: opacity var(--duration-fast) var(--ease-out);
+
+  &:focus-visible {
+    @mixin focus-ring var(--ring-offset);
+    z-index: 1;
+  }
+}
+
+.uptime__day--warning {
+  background: var(--color-warning);
+}
+
+.uptime__day--danger {
+  background: var(--color-danger);
+}
+
+.uptime__day--none {
+  background: var(--color-border);
+}
+
+/* The day under the pointer, or focused, stands out: the rest step back. */
+@media (hover: hover) and (pointer: fine) {
+  .uptime__bars:hover .uptime__day:not(:hover) {
+    opacity: 0.35;
+  }
+}
+
+.uptime__bars:has(.uptime__day:focus-visible) .uptime__day:not(:focus-visible) {
+  opacity: 0.35;
+}
+
+.uptime__axis {
+  display: flex;
+  justify-content: space-between;
+  gap: var(--space-3);
+  font-size: var(--font-size-xs);
+  color: var(--color-text-subtle);
+}
+
+.uptime__start-phone {
+  display: none;
+}
+
+.uptime__detail {
+  min-height: calc(var(--font-size-sm) * var(--line-height-base));
+  margin: 0;
+  font-size: var(--font-size-sm);
+  color: var(--color-text-muted);
+}
+
+/*
+ * The entrance (uptime-bar.js puts .uptime--rise on a bar list that starts
+ * below the fold, .is-in when it comes into view; --i is each bar's index):
+ * the bars grow from their foot left to right, then incident days ring
+ * twice. A list already on screen at load just stands.
+ */
+@media (prefers-reduced-motion: no-preference) {
+  .uptime--rise:not(.is-in) .uptime__day {
+    opacity: 0;
+    transform: scaleY(0.2);
+  }
+
+  .uptime--rise.is-in .uptime__day {
+    animation: uptime-rise var(--duration-enter) var(--ease-out) backwards;
+    animation-delay: calc(var(--i, 0) * 6ms);
+  }
+
+  .uptime--rise.is-in .uptime__day--incident::after {
+    content: "";
+    position: absolute;
+    inset: 0;
+    border-radius: inherit;
+    box-shadow: 0 0 0 var(--border-width-thick) currentColor;
+    color: var(--color-warning);
+    opacity: 0;
+    animation: uptime-ring var(--duration-slow) var(--ease-out) 2;
+    animation-delay: calc(var(--uptime-count, 90) * 6ms + var(--duration-enter));
+    pointer-events: none;
+  }
+
+  .uptime--rise.is-in .uptime__day--danger::after {
+    color: var(--color-danger);
+  }
+}
+
+@keyframes uptime-rise {
+  from {
+    opacity: 0;
+    transform: scaleY(0.2);
+  }
+}
+
+@keyframes uptime-ring {
+  0% {
+    opacity: 0.8;
+    transform: scale(1);
+  }
+
+  100% {
+    opacity: 0;
+    transform: scale(1.6, 1.15);
+  }
+}
+
+/* On a phone the newest half: the older bars and their caption step aside. */
+@media screen and (max-width: 575px) {
+  .uptime__day--older {
+    display: none;
+  }
+
+  .uptime__start:has(.uptime__start-phone) .uptime__start-wide {
+    display: none;
+  }
+
+  .uptime__start-phone {
+    display: inline;
+  }
+}
+
+@media (forced-colors: active) {
+  .uptime__day {
+    forced-color-adjust: none;
+    background: CanvasText;
+  }
+
+  .uptime__day--incident {
+    background: Highlight;
+  }
+
+  .uptime__day--none {
+    background: GrayText;
+  }
+}
+
+@media print {
+  .uptime__day {
+    print-color-adjust: exact;
+  }
+}

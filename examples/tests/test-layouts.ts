@@ -207,6 +207,53 @@ await pool(layouts.flatMap((name) => bands.map((band) => ({ name, band }))), asy
     if (!ok) fail(`${tag}: rail is not a full-width bottom bar`);
   }
 
+  // Rail tab bar (the sample has six labelled items): on a phone four tabs
+  // plus More, labelled, the bar as high as --layout-tabbar-height says, and
+  // More opens a sheet with the other two; on a wider screen every item is
+  // on the rail, icons only, and no More.
+  if (name === "rail") {
+    const r = await page.evaluate(() => {
+      const shown = (el: Element) => getComputedStyle(el).display !== "none";
+      const rail = document.querySelector<HTMLElement>(".layout__rail")!;
+      const tabs = [...rail.querySelectorAll<HTMLElement>(":scope > .layout__rail-link")].filter(shown);
+      const probe = document.createElement("div");
+      probe.style.height = "var(--layout-tabbar-height, 0px)";
+      document.querySelector(".layout--rail")!.append(probe);
+      const declared = probe.getBoundingClientRect().height;
+      probe.remove();
+      return {
+        tabs: tabs.map((t) => t.textContent!.trim()),
+        labels: tabs.filter((t) => [...t.querySelectorAll(".layout__rail-label")].some(shown)).length,
+        more: shown(rail.querySelector(".layout__rail-more")!),
+        height: rail.getBoundingClientRect().height,
+        declared,
+      };
+    });
+    if (band.width < 768) {
+      if (r.tabs.length !== 5 || r.tabs[4] !== "More" || r.labels !== 5) {
+        fail(`${tag}: the phone tab bar is not four labelled tabs plus More (${JSON.stringify(r)})`);
+      }
+      if (Math.abs(r.height - r.declared) > 1) {
+        fail(`${tag}: the tab bar is ${r.height}px but --layout-tabbar-height says ${r.declared}px`);
+      }
+      await page.click(".layout__rail-more");
+      await new Promise((done) => setTimeout(done, 400));
+      const sheet = await page.evaluate(() => {
+        const d = document.getElementById("rail-more") as HTMLDialogElement;
+        const links = [...d.querySelectorAll<HTMLElement>(".layout__rail-more-link")];
+        const box = d.querySelector(".sheet__panel")!.getBoundingClientRect();
+        return { open: d.open, links: links.map((a) => a.textContent!.trim()), inView: box.bottom <= innerHeight + 1 };
+      });
+      if (!sheet.open || sheet.links.join() !== "Billing,Settings" || !sheet.inView) {
+        fail(`${tag}: More did not open the sheet with the overflow (${JSON.stringify(sheet)})`);
+      }
+      await page.keyboard.press("Escape");
+      await new Promise((done) => setTimeout(done, 300));
+    } else if (r.tabs.length !== 6 || r.more || r.labels !== 0 || r.declared !== 0) {
+      fail(`${tag}: the rail is not every item, icons only, without More (${JSON.stringify(r)})`);
+    }
+  }
+
   // Split: exactly one pane visible on phones.
   if (name === "split" && band.width < 768) {
     const v = await page.evaluate(() => ({
