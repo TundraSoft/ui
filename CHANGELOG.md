@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.38.0](https://github.com/TundraSoft/ui/compare/v0.37.0...v0.38.0) (2026-12-17)
+
+
+### Features
+
+* rail phone tabs, form save bar, Resend, UptimeBar, markup toasts, and the floating-label glide fix ([#165](https://github.com/TundraSoft/ui/issues/165)) ([c1ef55d](https://github.com/TundraSoft/ui/commit/c1ef55da001d707ca4cf37fc941b6f32663ea62b))
+
 ## [0.37.0](https://github.com/TundraSoft/ui/compare/v0.36.2...v0.37.0) (2026-12-16)
 
 
