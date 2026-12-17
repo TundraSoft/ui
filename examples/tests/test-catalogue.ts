@@ -15306,6 +15306,117 @@ async function cardMocks(group: string): Promise<void> {
  * under the title instead of squeezing it, and Form({ saveBar }) shows its
  * bar while unsaved without moving anything, hides it again on Discard.
  */
+/** Otp result states (checking / ok / bad) and a Select that fits a narrow cell. */
+async function otpStates(group: string): Promise<void> {
+  if (group !== "forms") return;
+  const open = async (name: string, reduced = false) => {
+    const p = await browser.newPage();
+    await p.emulateMediaFeatures([
+      { name: "prefers-color-scheme", value: "light" },
+      { name: "prefers-reduced-motion", value: reduced ? "reduce" : "no-preference" },
+    ]);
+    await p.setViewport({ width: 1280, height: 900 });
+    p.on("pageerror", (e) => fail(`${fileOf(name)} (otp states): pageerror: ${e}`));
+    await p.goto(`file://${root}/${fileOf(name)}`, { waitUntil: "networkidle0", timeout: 30000 });
+    return p;
+  };
+  const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
+
+  const p = await open("otp");
+  const fire = (state: string) =>
+    p.evaluate((s) =>
+      document.getElementById("cat-otp-states-1")!.closest("[data-otp]")!.dispatchEvent(
+        new CustomEvent(`otp:${s}`, { bubbles: true }),
+      ), state);
+  const read = () =>
+    p.evaluate(() => {
+      const root = document.getElementById("cat-otp-states-1")!.closest<HTMLElement>("[data-otp]")!;
+      const cells = [...root.querySelectorAll<HTMLInputElement>(".otp__cell")];
+      return {
+        state: root.getAttribute("data-otp-state"),
+        live: root.querySelector("[data-otp-live]")!.textContent,
+        readOnly: cells.every((c) => c.readOnly),
+        values: cells.map((c) => c.value).join(""),
+        carrier: root.querySelector<HTMLInputElement>(".otp__value")!.value,
+        shift: cells[0].style.getPropertyValue("--otp-shift"),
+        tick: getComputedStyle(root.querySelector(".otp__done")!).opacity,
+        focused: document.activeElement === cells[0],
+      };
+    });
+  await fire("checking");
+  await sleep(150);
+  let r = await read();
+  if (r.state !== "checking" || !r.readOnly || r.live !== "Checking the code") {
+    fail(`otp: otp:checking did not set the state, lock the cells and announce (${JSON.stringify(r)})`);
+  }
+  await fire("ok");
+  await sleep(700);
+  r = await read();
+  if (r.state !== "ok" || !r.shift || parseFloat(r.shift) <= 0 || r.tick !== "1" || r.live !== "Code accepted") {
+    fail(`otp: otp:ok did not close the cells in and show the tick (${JSON.stringify(r)})`);
+  }
+  await fire("bad");
+  await sleep(120);
+  r = await read();
+  if (r.state !== "bad" || r.values !== "482913" || r.live !== "That code did not work. Try again.") {
+    fail(`otp: otp:bad cleared before its shake, or was not announced (${JSON.stringify(r)})`);
+  }
+  await sleep(900);
+  r = await read();
+  if (r.state !== null || r.values !== "" || r.carrier !== "" || r.readOnly || !r.focused) {
+    fail(
+      `otp: after the shake the cells and carrier were not cleared with focus on the first cell (${JSON.stringify(r)})`,
+    );
+  }
+  const rendered = await p.evaluate(() => {
+    const root = document.getElementById("cat-otp-bad-1")!.closest("[data-otp]")!;
+    return {
+      state: root.getAttribute("data-otp-state"),
+      values: [...root.querySelectorAll<HTMLInputElement>(".otp__cell")].map((c) => c.value).join(""),
+    };
+  });
+  if (rendered.state !== null || rendered.values !== "") {
+    fail(`otp: a rendered state: "bad" did not play and clear (${JSON.stringify(rendered)})`);
+  }
+  await p.close();
+
+  const q = await open("otp", true);
+  await q.evaluate(() =>
+    document.getElementById("cat-otp-states-1")!.closest("[data-otp]")!.dispatchEvent(
+      new CustomEvent("otp:bad", { bubbles: true }),
+    )
+  );
+  await sleep(80);
+  const quick = await q.evaluate(() => {
+    const root = document.getElementById("cat-otp-states-1")!.closest("[data-otp]")!;
+    return {
+      state: root.getAttribute("data-otp-state"),
+      values: [...root.querySelectorAll<HTMLInputElement>(".otp__cell")].map((c) => c.value).join(""),
+    };
+  });
+  if (quick.state !== null || quick.values !== "") {
+    fail(`otp: under reduced motion a refusal did not clear at once (${JSON.stringify(quick)})`);
+  }
+  await q.close();
+
+  const s = await open("select");
+  const fit = await s.evaluate(() => {
+    const cell = document.getElementById("cat-sel-narrow")!;
+    const box = cell.getBoundingClientRect();
+    const sels = [...cell.querySelectorAll<HTMLElement>(".select")].map((e) => e.getBoundingClientRect());
+    return {
+      cell: box.width,
+      inside: sels.every((r) => r.left >= box.left - 0.5 && r.right <= box.right + 0.5),
+      apart: sels[0].right <= sels[1].left,
+      overflow: cell.scrollWidth > cell.clientWidth + 1,
+    };
+  });
+  if (!fit.inside || !fit.apart || fit.overflow || fit.cell > 321) {
+    fail(`select: two Selects in a narrow cell overflow or overlap (${JSON.stringify(fit)})`);
+  }
+  await s.close();
+}
+
 async function asks038(group: string): Promise<void> {
   const open = async (name: string, width = 1280) => {
     const p = await browser.newPage();
@@ -19126,6 +19237,7 @@ for (const group of catalogueGroups) {
   await editorMocksA(group.id).catch((e) => fail(`${group.id}: the editor ideas checks threw: ${e}`));
   await brevilyAsks(group.id).catch((e) => fail(`${group.id}: the Brevily asks checks threw: ${e}`));
   await asks038(group.id).catch((e) => fail(`${group.id}: the 0.38 checks threw: ${e}`));
+  await otpStates(group.id).catch((e) => fail(`${group.id}: the Otp state checks threw: ${e}`));
   await staticDemoResults(group.id).catch((e) => fail(`${group.id}: the static demo checks threw: ${e}`));
   await pricingMocks(group.id).catch((e) => fail(`${group.id}: the pricing mock checks threw: ${e}`));
   await cardMocks(group.id).catch((e) => fail(`${group.id}: the card checks threw: ${e}`));

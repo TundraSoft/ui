@@ -16,6 +16,8 @@
  *    renders is never reported or submitted: only typing, a paste or an
  *    autofill is.
  *
+ * Result states (checking / ok / bad) are at the end of the file.
+ *
  * Delegated from document; re-syncs after every rAPId swap.
  */
 (() => {
@@ -157,11 +159,107 @@
     }, 0);
   });
 
+  /* ---------------------------------------------------------- results
+   * `data-otp-state` = checking | ok | bad, however it gets there: the
+   * server renders it, an app sets the attribute or dispatches
+   * `otp:checking|ok|bad` on the root, or the surrounding form[data-action]
+   * request does (checking once it leaves, ok on a 2xx that leaves the Otp
+   * in place, bad on an error). Each state is announced in the root's
+   * polite live region; `bad` holds the danger colour for one shake, then
+   * clears the cells and the carrier and puts focus back on the first cell.
+   */
+  const ENGLISH = { checking: "Checking the code", ok: "Code accepted", bad: "That code did not work. Try again." };
+  const LABEL = { checking: "data-label-checking", ok: "data-label-ok", bad: "data-label-bad" };
+  const timers = new WeakMap();
+
+  function announce(root, state) {
+    const live = root.querySelector("[data-otp-live]");
+    if (!live) return;
+    const text = state ? root.getAttribute(LABEL[state]) ?? ENGLISH[state] ?? "" : "";
+    live.textContent = "";
+    if (text) setTimeout(() => (live.textContent = text), 30); // a repeat is read again
+  }
+
+  /** Each cell's (and separator's) distance to the group's centre, for the close-in. */
+  function measure(root) {
+    const group = root.querySelector(".otp__cells");
+    if (!group) return;
+    const box = group.getBoundingClientRect();
+    const centre = box.left + box.width / 2;
+    for (const el of group.querySelectorAll(".otp__cell, .otp__sep")) {
+      const r = el.getBoundingClientRect();
+      el.style.setProperty("--otp-shift", `${centre - (r.left + r.width / 2)}px`);
+    }
+  }
+
+  function clearBad(root) {
+    const cells = cellsOf(root);
+    cells.forEach((c) => (c.value = ""));
+    const carrier = carrierOf(root);
+    if (carrier) carrier.value = "";
+    root.removeAttribute("data-otp-completed");
+    root.removeAttribute("data-otp-state");
+    sync(root, { quiet: true });
+    cells[0]?.focus({ preventScroll: true });
+  }
+
+  function apply(root) {
+    const state = root.getAttribute("data-otp-state");
+    clearTimeout(timers.get(root));
+    const cells = cellsOf(root);
+    const busy = state === "checking" || state === "ok" || state === "bad";
+    cells.forEach((c) => (c.readOnly = busy));
+    root.querySelector(".otp__cells")?.toggleAttribute("aria-busy", state === "checking");
+    if (state === "ok") measure(root);
+    announce(root, busy ? state : null);
+    if (state === "bad") {
+      // One shake (motion.css's ui-shake on the cells), then a fresh start.
+      const group = root.querySelector(".otp__cells");
+      const ms = globalThis.uiMotion?.reduced() || !group ? 0 : Math.max(
+        ...getComputedStyle(group).animationDuration.split(",").map((d) =>
+          parseFloat(d) * (d.includes("ms") ? 1 : 1000)
+        ),
+        0,
+      );
+      timers.set(root, setTimeout(() => root.getAttribute("data-otp-state") === "bad" && clearBad(root), ms));
+    }
+  }
+
+  const set = (
+    root,
+    state,
+  ) => (state ? root.setAttribute("data-otp-state", state) : root.removeAttribute("data-otp-state"));
+
+  for (const name of ["checking", "ok", "bad"]) {
+    document.addEventListener(`otp:${name}`, (event) => {
+      const root = event.target.closest?.("[data-otp]");
+      if (root) set(root, name);
+    });
+  }
+
+  // The form's own request: form.js's validation veto runs first (capture,
+  // registered earlier), so a refused submit never reaches here.
+  document.addEventListener("submit", (event) => {
+    const form = event.target;
+    if (!(form instanceof HTMLFormElement) || event.defaultPrevented || !form.hasAttribute("data-action")) return;
+    for (const root of form.querySelectorAll("[data-otp]")) {
+      const watch = globalThis.uiRequests?.watch(event.submitter ?? form, form);
+      if (!watch) return;
+      watch.start = () => set(root, "checking");
+      watch.done = (ok) => {
+        if (root.isConnected && root.getAttribute("data-otp-state") === "checking") set(root, ok ? "ok" : "bad");
+      };
+    }
+  }, true);
+
   globalThis.uiInit("[data-otp]", (root) => {
     // Once per element: a later swap elsewhere must not re-read a root the
     // person is typing in.
     if (root.hasAttribute("data-otp-ready")) return;
     root.setAttribute("data-otp-ready", "");
     sync(root, { fromCarrier: true, quiet: true });
+    cellsOf(root).forEach((cell, i) => cell.style.setProperty("--i", String(i)));
+    new MutationObserver(() => apply(root)).observe(root, { attributes: true, attributeFilter: ["data-otp-state"] });
+    if (root.hasAttribute("data-otp-state")) apply(root);
   });
 })();

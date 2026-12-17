@@ -76,6 +76,14 @@ export type SelectProps = {
   /** Control height and type size, matching `Input({ size })`. @default "md" */
   size?: InputSize;
   /**
+   * Drop the 12rem minimum width (`--select-min-width`) so the Select takes
+   * whatever its container gives it: two Selects side by side in a narrow
+   * grid cell share the cell instead of overflowing it. Setting
+   * `--select-min-width` on any ancestor does the same for every Select
+   * inside.
+   */
+  fit?: boolean;
+  /**
    * A search box at the top of the open list that filters the options as
    * you type (and typing on the closed field starts a search). It is
    * unnamed and belongs to no form, so it never submits and never stops
@@ -145,6 +153,7 @@ export function Select(props: SelectProps): Html {
     props.disabled && "select--disabled",
     props.size === "sm" && "select--sm",
     props.size === "lg" && "select--lg",
+    props.fit && "select--fit",
     props.extraClass,
   );
 
