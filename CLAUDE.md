@@ -1826,6 +1826,12 @@ with a `phoneStart` caption. The entrance runs only for a list that starts off-s
 CSSOM, `.is-in` from an IntersectionObserver): a scaleY rise from 0.2, never 0, then incident rings. A list that is
 already visible stays put. `asks038()` and the 0.38 block in `test-templates.ts` pin all five.
 
+**LogoCloud links and a grayscale tone (2026-12-17, asked by Brevily).** `LogoCloudLogo.rel` goes on the logo's `<a>`
+(`"nofollow"`, `"sponsored"`), `referrerPolicy` (`LogoCloudReferrerPolicy`) on its `<img>`; both can be set on the cloud
+for every logo, and a logo's own wins. `tone: "grayscale"` (`--logo-cloud-grayscale-filter` / `-opacity`, 0.7) drops the
+colour but keeps light and dark apart: `muted`'s `contrast(0)` turns a filled badge (a word knocked out of a shape) into
+one grey block. A logo is exempt from text contrast, so the fade only quiets it. `muted` is unchanged.
+
 ## Layouts (`layouts/`, 2026-09-15)
 
 A layout is a **frame**: the page chrome and its slots, never content. Eight ship, each
