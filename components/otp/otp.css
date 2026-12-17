@@ -108,3 +108,8 @@
     font-size: var(--font-size-lg);
   }
 }
+
+/* Otp({ resend }): its own row under the cells, the button at its own width. */
+.otp__resend {
+  display: flex;
+}

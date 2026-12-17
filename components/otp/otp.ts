@@ -1,6 +1,7 @@
 import { type Html, html } from "@tundralibs/rapid/ui";
 import { type Attrs, classAttrs, renderAttrs } from "../../shared/attrs.ts";
 import { resolveLabels } from "../../shared/labels.ts";
+import { Resend, type ResendProps } from "../resend/resend.ts";
 
 /** The text `Otp` prints of its own. */
 export type OtpLabels = {
@@ -43,6 +44,12 @@ export type OtpProps = {
   disabled?: boolean;
   /** Submit the surrounding form as soon as every cell is filled. */
   autoSubmit?: boolean;
+  /**
+   * "Send a new code" under the cells, resting `seconds` (30) with the
+   * count in its label before it works again; see `Resend`. Give it
+   * `action` (a POST the surrounding form's fields go to) or `href`.
+   */
+  resend?: ResendProps;
   /** Built-in text; see `OtpLabels`. */
   labels?: Partial<OtpLabels>;
   attrs?: Attrs;
@@ -108,6 +115,7 @@ export function Otp(props: OtpProps): Html {
           },
         )}><div class="otp__cells" role="group" aria-label="${l.name}">${cells}</div>${props.error
         ? html`<p class="form-field__error" id="${props.id}-error" role="alert">${props.error}</p>`
-        : props.hint && html`<p class="form-field__help" id="${props.id}-hint">${props.hint}</p>`}</div>
+        : props.hint && html`<p class="form-field__help" id="${props.id}-hint">${props.hint}</p>`}${props.resend &&
+        html`<div class="otp__resend">${Resend(props.resend)}</div>`}</div>
   `;
 }

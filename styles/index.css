@@ -88,6 +88,7 @@
 @import "../components/hero/hero.css" layer(components);
 @import "../components/feature-grid/feature-grid.css" layer(components);
 @import "../components/pricing/pricing.css" layer(components);
+@import "../components/resend/resend.css" layer(components);
 @import "../components/testimonial/testimonial.css" layer(components);
 @import "../components/site-footer/site-footer.css" layer(components);
 @import "../components/reveal/reveal.css" layer(components);
@@ -146,3 +147,4 @@
 /* Motion effects (2026-12-16) — after every component, so a ripple host's
    overflow and a hold fill's clip win over a component's own rules. */
 @import "../components/effects/effects.css" layer(components);
+@import "../components/uptime-bar/uptime-bar.css" layer(components);

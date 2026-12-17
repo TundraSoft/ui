@@ -1,0 +1,5 @@
+/* Resend: the count keeps one width per digit, so the label does not
+   shiver as it counts down. */
+.resend {
+  font-variant-numeric: tabular-nums;
+}

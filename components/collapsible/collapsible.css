@@ -1,4 +1,7 @@
 .collapsible {
+  /* The trigger's radius: one border narrower than the row's, or its ground
+     paints over the border's curve at the corners. */
+  --collapsible-inner-radius: calc(var(--radius-md) - var(--border-width));
   border: var(--border-width) solid var(--color-border);
   border-radius: var(--radius-md);
 }
@@ -12,7 +15,7 @@
   padding: var(--space-3) var(--space-4);
   background: var(--color-surface);
   border: none;
-  border-radius: inherit;
+  border-radius: var(--collapsible-inner-radius);
   font: inherit;
   font-weight: var(--font-weight-medium);
   text-align: start;
@@ -103,6 +106,27 @@
 .accordion > .collapsible:last-child {
   border-bottom-left-radius: var(--radius-md);
   border-bottom-right-radius: var(--radius-md);
+}
+
+/* An open row's trigger sits on its panel: square at the bottom. In an
+   accordion only the outer corners of the first and last row are round. */
+.collapsible[open] > .collapsible__trigger {
+  border-end-start-radius: 0;
+  border-end-end-radius: 0;
+}
+
+.accordion > .collapsible > .collapsible__trigger {
+  border-radius: 0;
+}
+
+.accordion > .collapsible:first-child > .collapsible__trigger {
+  border-start-start-radius: var(--collapsible-inner-radius);
+  border-start-end-radius: var(--collapsible-inner-radius);
+}
+
+.accordion > .collapsible:last-child:not([open]) > .collapsible__trigger {
+  border-end-start-radius: var(--collapsible-inner-radius);
+  border-end-end-radius: var(--collapsible-inner-radius);
 }
 
 /* The heading inside the summary is a landmark for heading navigation —

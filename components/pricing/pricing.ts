@@ -263,6 +263,8 @@ function plan(
       <div${renderAttrs({
         class: cx("pricing__plan", p.featured && "pricing__plan--featured"),
         "data-pricing-plan": "",
+        // Under effectAttrs({ spotlight }) only the plans glow, not the toggle beside them.
+        "data-spotlight-item": "",
         "data-amount-monthly": String(p.amount),
         "data-amount-yearly": p.amountYearly === undefined ? undefined : String(p.amountYearly),
       })}>${p.badge && html`<span class="pricing__badge">${p.badge}</span>`}<div class="pricing__head"><h3
@@ -288,7 +290,8 @@ function plan(
     : html`<span class="pricing__price">${p.price}</span>`;
   return html`
     <div
-      class="${cx("pricing__plan", p.featured && "pricing__plan--featured")}">${p.badge &&
+      class="${cx("pricing__plan", p.featured && "pricing__plan--featured")}"
+      data-spotlight-item>${p.badge &&
         html`<span class="pricing__badge">${p.badge}</span>`}<div class="pricing__head"><h3 class="pricing__name">${p
         .name}</h3>${p.description && html`<p class="pricing__description">${p.description}</p>`}</div><div
         class="pricing__amount">${prices}${p.period && html`<span class="pricing__period">${p.period}</span>`}</div><ul

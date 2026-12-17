@@ -49,6 +49,7 @@ The text `Otp` prints of its own.
 | `autofocus` | `boolean` |  |  |
 | `disabled` | `boolean` |  |  |
 | `autoSubmit` | `boolean` |  | Submit the surrounding form as soon as every cell is filled. |
+| `resend` | `ResendProps` |  | "Send a new code" under the cells, resting `seconds` (30) with the count in its label before it works again; see `Resend`. Give it `action` (a POST the surrounding form's fields go to) or `href`. |
 | `labels` | `Partial` |  | Built-in text; see `OtpLabels`. |
 | `attrs` | `Attrs` |  |  |
 
@@ -88,7 +89,7 @@ Otp({ id: "sms-code", name: "code", label: "Enter the code we texted you", group
 
 Classes defined by `components/otp/otp.css` — structural, token-driven; override from an unlayered stylesheet (see [Theming](../UI-Theming.md)):
 
-`.js`, `.otp`, `.otp--invalid`, `.otp__cell`, `.otp__cells`, `.otp__sep`, `.otp__value`
+`.js`, `.otp`, `.otp--invalid`, `.otp__cell`, `.otp__cells`, `.otp__resend`, `.otp__sep`, `.otp__value`
 
 ## Behaviour
 

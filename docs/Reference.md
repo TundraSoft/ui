@@ -80,6 +80,7 @@ Every exported function, type and constant, one page per module. Guides: [Gettin
 - [rating](reference/components-rating.md) — `Rating`
 - [ratio](reference/components-ratio.md) — `Ratio`
 - [repeater](reference/components-repeater.md) — `RepeaterNumber`, `Repeater`
+- [resend](reference/components-resend.md) — `Resend`
 - [reveal](reference/components-reveal.md) — `Reveal`, `RevealGroup`, `Parallax`, `LazySection`, `ScrollProgress`, `CountUp`, `ScrollSteps`
 - [rolling-number](reference/components-rolling-number.md) — `RollingNumber`
 - [scroll-area](reference/components-scroll-area.md) — `ScrollArea`
@@ -104,13 +105,14 @@ Every exported function, type and constant, one page per module. Guides: [Gettin
 - [textarea](reference/components-textarea.md) — `Textarea`
 - [timeline](reference/components-timeline.md) — `Timeline`
 - [timepicker](reference/components-timepicker.md) — `timeToMinutes`, `minutesToTime`, `timeSlots`, `TimePicker`
-- [toast](reference/components-toast.md) — `Toast`, `UndoToast`, `undoAttrs`, `ToastRegion`
+- [toast](reference/components-toast.md) — `Toast`, `UndoToast`, `undoAttrs`, `ToastTemplate`, `ToastRegion`
 - [toggle](reference/components-toggle.md) — `Toggle`, `ToggleGroup`
 - [toolbar](reference/components-toolbar.md) — `Toolbar`
 - [tooltip](reference/components-tooltip.md) — `Tooltip`, `InfoTip`, `tipAttrs`
 - [tour](reference/components-tour.md) — `Tour`
 - [transfer](reference/components-transfer.md) — `Transfer`
 - [tree](reference/components-tree.md) — `Tree`
+- [uptime-bar](reference/components-uptime-bar.md) — `UptimeBar`
 - [wizard](reference/components-wizard.md) — `Wizard`
 
 ## layouts

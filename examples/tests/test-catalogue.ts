@@ -15379,6 +15379,138 @@ async function asks038(group: string): Promise<void> {
     }
     await p.close();
   }
+
+  // The second five asks: collapsible corners, pricing spotlight, markup toasts, Resend, UptimeBar.
+  if (group === "cards") {
+    const p = await open("collapsible");
+    const r = await p.evaluate(() => {
+      const radius = (el: Element) => getComputedStyle(el).borderTopLeftRadius;
+      const row = document.querySelector<HTMLElement>("details.collapsible:not(.accordion *)")!;
+      const acc = [...document.querySelectorAll<HTMLElement>(".accordion")].find((a) => a.children.length > 2)!;
+      const rows = [...acc.querySelectorAll<HTMLElement>(":scope > .collapsible")];
+      return {
+        outer: parseFloat(radius(row)),
+        inner: parseFloat(radius(row.querySelector(".collapsible__trigger")!)),
+        first: parseFloat(radius(rows[0].querySelector(".collapsible__trigger")!)),
+        middle: parseFloat(radius(rows[1].querySelector(".collapsible__trigger")!)),
+      };
+    });
+    if (!(r.inner > 0 && r.inner < r.outer) || r.middle !== 0 || !(r.first > 0)) {
+      fail(`collapsible: the trigger's corners do not sit inside the row's (${JSON.stringify(r)})`);
+    }
+    await p.close();
+  }
+
+  if (group === "marketing") {
+    const p = await open("pricing");
+    const r = await p.evaluate(() =>
+      [...document.querySelectorAll("[data-pricing]")].every((t) =>
+        [...t.querySelectorAll(".pricing__plan")].every((plan) => plan.hasAttribute("data-spotlight-item")) &&
+        !t.querySelector(".pricing__toggle [data-spotlight-item], .pricing__toggle[data-spotlight-item]")
+      )
+    );
+    if (!r) fail("pricing: not every plan, or not only plans, is a spotlight item");
+    await p.close();
+  }
+
+  if (group === "feedback") {
+    const p = await open("toast");
+    const texts = () =>
+      p.evaluate(() =>
+        [...document.querySelectorAll("#toast-region > .toast")].map((t) =>
+          t.querySelector("[data-toast-text]")!.textContent!.trim() + "|" +
+          (t.querySelector(".toast__meta")?.textContent?.trim() ?? "")
+        )
+      );
+    await p.evaluate(() => document.querySelector<HTMLElement>("#cat-toast-text")!.click());
+    await p.evaluate(() =>
+      document.querySelector("#cat-toast-on-copy")!.dispatchEvent(
+        new CustomEvent("copy:done", { bubbles: true, detail: { text: "x" } }),
+      )
+    );
+    await p.evaluate(() =>
+      document.dispatchEvent(new CustomEvent("copy:done", { bubbles: true, detail: { text: "outside" } }))
+    );
+    await p.evaluate(() => document.querySelector<HTMLElement>("#cat-toast-on-app")!.click());
+    const got = await texts();
+    const want = [
+      "Invite sent again|ada@example.com",
+      "Short link copied|",
+      "Saved offline: sent when you are back online|",
+    ];
+    if (JSON.stringify(got) !== JSON.stringify(want)) {
+      fail(`toast: markup-only toasts (data-toast-body, data-toast-on + from) showed ${JSON.stringify(got)}`);
+    }
+    await p.close();
+  }
+
+  if (group === "actions") {
+    const p = await open("resend");
+    await new Promise((r) => setTimeout(r, 1200));
+    const r = await p.evaluate(() => {
+      const wait = document.getElementById("cat-resend-wait")!;
+      const ready = document.getElementById("cat-resend-ready")!;
+      return {
+        wait: wait.textContent!.trim(),
+        disabled: wait.getAttribute("aria-disabled"),
+        ready: ready.textContent!.trim(),
+        readyDisabled: ready.getAttribute("aria-disabled"),
+      };
+    });
+    if (!/^Send again in [34]s$/.test(r.wait) || r.disabled !== "true") {
+      fail(`resend: a rendered Resend is not counting down (${JSON.stringify(r)})`);
+    }
+    if (r.ready !== "Send a new code" || r.readyDisabled === "true") {
+      fail(`resend: waiting: false should be ready at once (${JSON.stringify(r)})`);
+    }
+    const blocked = await p.evaluate(() => {
+      let reached = false;
+      const wait = document.getElementById("cat-resend-wait")!;
+      document.addEventListener("click", () => (reached = true), { once: true });
+      wait.click();
+      return reached;
+    });
+    if (blocked) fail("resend: a press while waiting reached the page");
+    await p.evaluate(() => document.getElementById("cat-resend-ready")!.click());
+    await new Promise((r) => setTimeout(r, 300));
+    const after = await p.evaluate(() => document.getElementById("cat-resend-ready")!.textContent!.trim());
+    if (!/^Send again in \d+s$/.test(after)) fail(`resend: a press did not start the wait ("${after}")`);
+    await p.close();
+  }
+
+  if (group === "data") {
+    const p = await open("uptime-bar");
+    const r = await p.evaluate(async () => {
+      const root = document.getElementById("cat-uptime")!;
+      root.scrollIntoView({ behavior: "instant", block: "center" });
+      const days = [...root.querySelectorAll<HTMLElement>(".uptime__day")];
+      const detail = document.getElementById("cat-uptime-detail")!;
+      const stops = days.filter((d) => d.tabIndex === 0).length;
+      days[days.length - 1].focus();
+      days[days.length - 1].dispatchEvent(new KeyboardEvent("keydown", { key: "Home", bubbles: true }));
+      const home = document.activeElement === days[0];
+      const homeText = detail.textContent;
+      const warn = days.find((d) => d.classList.contains("uptime__day--warning"))!;
+      warn.focus();
+      const dimmed = getComputedStyle(days[days.length - 1]).opacity;
+      const warnText = detail.textContent;
+      (document.activeElement as HTMLElement).blur();
+      return { count: days.length, stops, home, homeText, warnText, dimmed, idle: detail.textContent };
+    });
+    if (r.count !== 90 || r.stops !== 1 || !r.home || r.homeText !== "89 days ago · No data") {
+      fail(`uptime-bar: bars, one Tab stop and Home (${JSON.stringify(r)})`);
+    }
+    if (r.warnText !== "Slower answers · 22 min" || r.idle !== "Hover a day for its incidents") {
+      fail(`uptime-bar: the detail line did not follow focus and come back (${JSON.stringify(r)})`);
+    }
+    await p.setViewport({ width: 375, height: 800 });
+    const phone = await p.evaluate(() =>
+      [...document.querySelectorAll("#cat-uptime .uptime__day")].filter((d) => getComputedStyle(d).display !== "none")
+        .length
+    );
+    if (phone !== 45) fail(`uptime-bar: a phone shows ${phone} bars, not the newest 45`);
+    await p.close();
+  }
 }
 
 async function brevilyAsks(group: string): Promise<void> {
