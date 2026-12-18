@@ -166,6 +166,11 @@
    script (`data-busy`); the rAPId runtime sets `aria-busy` itself. */
 [data-busy] {
   position: relative;
+  /* The shimmer band starts a region's width to the left (translateX(-100%)):
+     unclipped, it swept over whatever sat beside the region (the sidebar).
+     `clip`, not `hidden`: no scroll box, so sticky children and the region's
+     own scroll position are untouched. */
+  overflow: clip;
   pointer-events: none;
 }
 
