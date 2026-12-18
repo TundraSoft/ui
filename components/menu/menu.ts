@@ -4,7 +4,7 @@ import { cx } from "../../shared/classnames.ts";
 import { Icon } from "../../shared/icons.ts";
 import { resolveLabels } from "../../shared/labels.ts";
 import { type ActionConfirm, confirmAttrs } from "../action-strip/action-strip.ts";
-import { Badge, type BadgeVariant } from "../badge/badge.ts";
+import { Badge, type BadgeTone } from "../badge/badge.ts";
 import { shortcutAttrs, ShortcutKeys } from "../shortcuts/shortcuts.ts";
 
 /**
@@ -46,17 +46,17 @@ export type MenuItem = ActionConfirm & {
   /**
    * A count or short status after the label (`Tickets 6`; a parent can
    * carry its children's sum). A string or number is drawn as a `Badge`
-   * in `badgeVariant`; `Html` goes in as it is. It sits outside
+   * in `badgeTone`; `Html` goes in as it is. It sits outside
    * `.menu__link-label`, so the collapsed rail's flyout title and link
    * tooltip read the label alone, and the rail hides it.
    */
   badge?: string | number | Html;
   /** Variant of a string/number `badge`. @default "neutral" */
-  badgeVariant?: BadgeVariant;
+  badgeTone?: BadgeTone;
   /**
    * On the collapsed rail, where the badge is hidden, mark the icon with a
    * dot (`.menu__link--alert`) so the item still asks for attention.
-   * @default true when `badgeVariant` is "danger"
+   * @default true when `badgeTone` is "danger"
    */
   alert?: boolean;
   /**
@@ -147,13 +147,13 @@ type Ctx = { menu: boolean; labels: MenuLabels; csrfToken?: string; csrfField?: 
 function renderBadge(item: MenuItem): Html | "" {
   if (item.badge === undefined || item.badge === "") return "";
   const content = typeof item.badge === "string" || typeof item.badge === "number"
-    ? Badge({ label: String(item.badge), variant: item.badgeVariant ?? "neutral" })
+    ? Badge({ label: String(item.badge), tone: item.badgeTone ?? "neutral" })
     : item.badge;
   return html`<span class="menu__badge">${content}</span>`;
 }
 
 function linkClass(item: MenuItem, extra?: string): string {
-  const alert = item.alert ?? (item.badge !== undefined && item.badgeVariant === "danger");
+  const alert = item.alert ?? (item.badge !== undefined && item.badgeTone === "danger");
   return cx(
     "menu__link",
     item.active && "menu__link--active",

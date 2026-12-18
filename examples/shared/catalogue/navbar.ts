@@ -227,7 +227,7 @@ export function cases(): CatalogueCase[] {
           overflow: "more",
           links: [
             { href: "#cat-nav-iconbadge", label: "Inbox", icon: Icon("mail", { size: 16 }), badge: 3, active: true },
-            { href: "#cat-nav-iconbadge", label: "Alerts", badge: "New", badgeVariant: "danger" },
+            { href: "#cat-nav-iconbadge", label: "Alerts", badge: "New", badgeTone: "danger" },
             {
               label: "Solutions",
               href: "#cat-nav-iconbadge",

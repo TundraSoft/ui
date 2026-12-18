@@ -153,8 +153,8 @@ const Home = template<{ assets: CoreAssets }>((data) =>
       title: "Every layout and component, served by rAPId",
       subtitle: html`Assets: ${
         data.assets === "cdn"
-          ? Badge({ label: "CDN + SRI", variant: "success", dot: true })
-          : Badge({ label: `self-hosted at ${data.assets}`, variant: "info", dot: true })
+          ? Badge({ label: "CDN + SRI", tone: "success", dot: true })
+          : Badge({ label: `self-hosted at ${data.assets}`, tone: "info", dot: true })
       } &middot; swaps via <code class="text-mono">/__rapid/ui.js</code>, history on.`,
     })}<div
       class="stack stack--lg">${Grid({
@@ -549,7 +549,7 @@ const StatsFragment = Static(
             label: label as string,
             value: value as string,
             icon: Icon(icon as "coin", { size: 20 }),
-            tone: "primary",
+            tone: "accent",
             trend: trend as { label: string; up: boolean },
           }),
         }),

@@ -10,7 +10,7 @@
 import { type Html, html } from "@tundralibs/rapid/ui";
 import { Alert, FormErrorAlert } from "../../components/alert/alert.ts";
 import { Avatar, AvatarGroup } from "../../components/avatar/avatar.ts";
-import { Badge, Chip } from "../../components/badge/badge.ts";
+import { Badge, Chip, Count } from "../../components/badge/badge.ts";
 import { Breadcrumb } from "../../components/breadcrumb/breadcrumb.ts";
 import { Button, ButtonGroup, CopyButton } from "../../components/button/button.ts";
 import { Card, CardBody, CardFooter, CardHeader, CardMedia } from "../../components/card/card.ts";
@@ -578,7 +578,8 @@ const img = (seed: number, w = 600, h = 338) => `https://picsum.photos/seed/${se
 
 const alertVariants = ["neutral", "success", "warning", "danger", "info"] as const;
 const avatarSizes = ["sm", "md", "lg"] as const;
-const badgeVariants = ["neutral", "primary", "accent", "success", "warning", "danger", "info", "code"] as const;
+const badgeTones = ["neutral", "accent", "success", "warning", "danger", "info"] as const;
+const badgeSizes = ["sm", "md", "lg"] as const;
 const buttonVariants = ["primary", "secondary", "outline", "subtle", "ghost", "accent", "danger"] as const;
 const buttonSizes = ["sm", "md", "lg"] as const;
 const cardVariants = ["outlined", "elevated", "flat", "danger"] as const;
@@ -587,11 +588,11 @@ const cardTags = ["div", "a", "button"] as const;
 const cardMediaRatios = ["wide", "square", "tall", "banner"] as const;
 const choiceTypes = ["checkbox", "radio"] as const;
 const emptyVariants = ["card", "inline", "page"] as const;
-const emptyTones = ["default", "error"] as const;
+const emptyTones = ["neutral", "danger"] as const;
 const inputSizes = ["sm", "md", "lg"] as const;
 const skeletonVariants = ["text", "title", "block", "avatar", "circle"] as const;
 const skeletonWidths = ["xs", "sm", "md", "lg", "xl", "half", "full"] as const;
-const statTones = ["neutral", "primary", "success", "warning", "danger", "info"] as const;
+const statTones = ["neutral", "accent", "success", "warning", "danger", "info"] as const;
 const toastVariants = ["neutral", "success", "warning", "danger", "info", "ink"] as const;
 const timelineStatuses = ["done", "current", "pending"] as const;
 const timelineTones = ["neutral", "success", "warning", "danger", "info", "accent"] as const;
@@ -687,7 +688,7 @@ const badgeItems = [
     href: "#",
     icon: Icon("shield", { size: 16 }),
     badge: "2 open",
-    badgeVariant: "danger" as const,
+    badgeTone: "danger" as const,
   },
   {
     label: "Link setup",
@@ -754,7 +755,7 @@ function entries(routes: DemoRoutes, state: CatalogueState): Omit<CatalogueEntry
               variant: "warning",
               title: "Choose which domains stay",
               body: "Your plan includes 3 domains; you have 5.",
-              aside: Badge({ label: "3 days left", variant: "warning" }),
+              aside: Badge({ label: "3 days left", tone: "warning" }),
             })}${Alert({
               variant: "info",
               role: "note",
@@ -827,7 +828,7 @@ function entries(routes: DemoRoutes, state: CatalogueState): Omit<CatalogueEntry
               })
             ),
             ...avatarSizes.map((size) =>
-              Avatar({ src: img(7, 96, 96), alt: "Photo", size, status: "online", statusLabel: "Active now" })
+              Avatar({ src: img(7, 96, 96), alt: "Photo", size, status: "online", labels: { online: "Active now" } })
             ),
           ),
         ),
@@ -863,14 +864,26 @@ function entries(routes: DemoRoutes, state: CatalogueState): Omit<CatalogueEntry
     {
       name: "badge",
       cases: [
-        c("Badge variants", row(...badgeVariants.map((variant) => Badge({ label: variant, variant })))),
-        c("Badge dot", row(...badgeVariants.map((variant) => Badge({ label: variant, variant, dot: true })))),
+        c("Badge tones", row(...badgeTones.map((tone) => Badge({ label: tone, tone })))),
+        c("Badge dot", row(...badgeTones.map((tone) => Badge({ label: tone, tone, dot: true })))),
+        c("Badge sizes", row(...badgeSizes.map((size) => Badge({ label: size, size, tone: "info" })))),
+        c("Badge mono", row(Badge({ label: "v0.39.0", mono: true }), Badge({ label: "req_01J8ZK", mono: true }))),
+        c(
+          "Count — the one count pill (#cat-count)",
+          html`<div class="cluster" id="cat-count">${[
+            Count({ value: 12 }),
+            Count({ value: 1204 }),
+            Count({ value: "1.2K", title: "1,204" }),
+            ...badgeTones.slice(1).map((tone) => Count({ value: 3, tone })),
+            Count({ value: 7, alert: true }),
+          ]}</div>`,
+        ),
         c(
           "Chip",
           row(
             Chip({ label: "Plain" }),
             Chip({ label: "Removable", removable: true }),
-            Chip({ label: "Static", static: true }),
+            Chip({ label: html`${Icon("tag", { size: 12 })} Billing`, ariaLabel: "Billing", removable: true }),
           ),
         ),
       ],
@@ -1178,6 +1191,19 @@ function entries(routes: DemoRoutes, state: CatalogueState): Omit<CatalogueEntry
             type: "line",
             height: 300,
             series: [{ name: "Clicks", data: [4, 6, 5, 9, 7, 11] }],
+          }),
+        ),
+        c(
+          "summary + the series as a table — read by a screen reader, shown when the engine never loads (#cat-chart-summary)",
+          Chart({
+            id: "cat-chart-summary",
+            type: "line",
+            height: 200,
+            title: "Revenue and costs",
+            summary: "Revenue rose from 12 to 19 over six months; costs stayed near 8.",
+            series: [{ name: "Revenue", data: [12, 13, 15, 14, 17, 19] }, { name: "Costs", data: [8, 8, 9, 8, 8, 9] }],
+            categories: ["Jan", "Feb", "Mar", "Apr", "May", "Jun"],
+            format: "integer",
           }),
         ),
         c(
@@ -2074,8 +2100,7 @@ function entries(routes: DemoRoutes, state: CatalogueState): Omit<CatalogueEntry
             }, {
               key: "status",
               label: "Status",
-              render: (r) =>
-                Badge({ label: r.status, variant: r.status === "Active" ? "success" : "neutral", dot: true }),
+              render: (r) => Badge({ label: r.status, tone: r.status === "Active" ? "success" : "neutral", dot: true }),
             }, { key: "amount", label: "Amount", numeric: true }],
             rows,
             rowKey: (r) => r.id,
@@ -2088,7 +2113,7 @@ function entries(routes: DemoRoutes, state: CatalogueState): Omit<CatalogueEntry
             rowActions: (r) =>
               RowActions({
                 id: `cat-dt-row-${r.id}`,
-                label: `Actions for ${r.name}`,
+                ariaLabel: `Actions for ${r.name}`,
                 items: [{ label: "Edit", href: "#" }, { label: "Duplicate", href: "#" }, {
                   label: "Remove",
                   href: "#",
@@ -2134,7 +2159,7 @@ function entries(routes: DemoRoutes, state: CatalogueState): Omit<CatalogueEntry
             rowActions: (r) =>
               RowActions({
                 id: `cat-dt-pin-row-${r.id}`,
-                label: `Actions for ${r.name}`,
+                ariaLabel: `Actions for ${r.name}`,
                 items: [{ label: "Edit", href: "#" }, { label: "Remove", href: "#", danger: true }],
               }),
           }),
@@ -2151,7 +2176,7 @@ function entries(routes: DemoRoutes, state: CatalogueState): Omit<CatalogueEntry
             rowActions: (r) =>
               RowActions({
                 id: `cat-dt-strip-row-${r.id}`,
-                label: `Actions for ${r.name}`,
+                ariaLabel: `Actions for ${r.name}`,
                 items: longStripActions,
               }),
           }),
@@ -2171,7 +2196,7 @@ function entries(routes: DemoRoutes, state: CatalogueState): Omit<CatalogueEntry
               RowActions({
                 id: `cat-dt-menu-${r.id}`,
                 display: "menu",
-                label: `Actions for ${r.name}`,
+                ariaLabel: `Actions for ${r.name}`,
                 items: [
                   { label: "Edit", href: "#" },
                   { label: "Duplicate", attrs: { "data-cat-dt-menu-dup": r.id } },
@@ -2192,7 +2217,7 @@ function entries(routes: DemoRoutes, state: CatalogueState): Omit<CatalogueEntry
             rowActions: (r) =>
               RowActions({
                 id: `cat-dt-strip-card-${r.id}`,
-                label: `Actions for ${r.name}`,
+                ariaLabel: `Actions for ${r.name}`,
                 items: longStripActions,
               }),
           }),
@@ -2249,7 +2274,7 @@ function entries(routes: DemoRoutes, state: CatalogueState): Omit<CatalogueEntry
           "pinEnd — no rowActions, so the last column is pinned (#cat-dt-pin-last)",
           DataTable<Row>({
             id: "cat-dt-pin-last",
-            scrollLabel: "Accounts, last column pinned",
+            ariaLabel: "Accounts, last column pinned",
             pinEnd: true,
             columns: [...wideColumns, { key: "status", label: "Status" }],
             rows,
@@ -2300,7 +2325,7 @@ function entries(routes: DemoRoutes, state: CatalogueState): Omit<CatalogueEntry
             rowActions: (r) =>
               RowActions({
                 id: `cat-dt-cards-${r.id}`,
-                label: `Actions for ${r.name}`,
+                ariaLabel: `Actions for ${r.name}`,
                 items: [{ label: "Edit", href: "#" }, { label: "Archive", danger: true, attrs: { type: "button" } }],
               }),
             footer: Pagination({ page: 2, totalPages: 8, buildHref: (p) => `?p=${p}` }),
@@ -2336,7 +2361,7 @@ function entries(routes: DemoRoutes, state: CatalogueState): Omit<CatalogueEntry
             selectable: true,
             rowSelectable: (r) => r.status !== "Paused",
             selectAll: { total: 240, fields: { status: "active" } },
-            countLabels: { one: "1 account selected", other: "{n} accounts selected" },
+            labels: { countOne: "1 account selected", countOther: "{n} accounts selected" },
             bulkAction: "?bulk",
             bulkActions: Button({
               label: "Archive",
@@ -2359,7 +2384,7 @@ function entries(routes: DemoRoutes, state: CatalogueState): Omit<CatalogueEntry
             rowActions: (r) =>
               RowActions({
                 id: `cat-dt-adv-${r.id}`,
-                label: `Actions for ${r.name}`,
+                ariaLabel: `Actions for ${r.name}`,
                 csrfToken: "demo-token",
                 items: [
                   { label: "Open", href: "#" },
@@ -2449,7 +2474,7 @@ function entries(routes: DemoRoutes, state: CatalogueState): Omit<CatalogueEntry
             columns: [{ key: "name", label: "Name" }],
             rows: [],
             rowKey: (r) => r.id,
-            emptyMessage: "Nothing here.",
+            labels: { empty: "Nothing here." },
           }),
         ),
         c(
@@ -3052,10 +3077,10 @@ function entries(routes: DemoRoutes, state: CatalogueState): Omit<CatalogueEntry
               Empty({
                 variant,
                 tone,
-                icon: tone === "error" ? "warning" : "folder",
+                icon: tone === "danger" ? "warning" : "folder",
                 title: `${variant} ${tone}`,
                 text: "Some explanatory text.",
-                code: tone === "error" ? "500 · req_1" : undefined,
+                code: tone === "danger" ? "500 · req_1" : undefined,
                 actions: Button({ label: "Act", size: "sm" }),
               }),
             )
@@ -3074,7 +3099,7 @@ function entries(routes: DemoRoutes, state: CatalogueState): Omit<CatalogueEntry
                 Tags group links by <strong>campaign</strong>.
               `,
               details: html`
-                <span>Included in ${Badge({ label: "Pro", variant: "accent" })}</span>
+                <span>Included in ${Badge({ label: "Pro", tone: "accent" })}</span>
               `,
               actions: Button({ label: "Compare plans", size: "sm", variant: "outline" }),
             })}</div>
@@ -4094,7 +4119,7 @@ function entries(routes: DemoRoutes, state: CatalogueState): Omit<CatalogueEntry
       cases: [
         c("nested, icons, active, expanded", Menu({ id: "cat-menu", items: menuItems })),
         c(
-          "badge — a count after the label (a parent carries its children's sum), badgeVariant, Html; outside the label, so the rail's tooltip and flyout title read the label alone (#cat-menu-badges)",
+          "badge — a count after the label (a parent carries its children's sum), badgeTone, Html; outside the label, so the rail's tooltip and flyout title read the label alone (#cat-menu-badges)",
           Menu({ id: "cat-menu-badges", items: badgeItems, attrs: { id: "cat-menu-badges" } }),
         ),
         c(
@@ -4672,7 +4697,7 @@ function entries(routes: DemoRoutes, state: CatalogueState): Omit<CatalogueEntry
             level: 2,
             title: "Single sign-on",
             subtitle: "Let people sign in with your identity provider.",
-            badge: Badge({ label: "Business", variant: "accent" }),
+            badge: Badge({ label: "Business", tone: "accent" }),
             actions: Button({ label: "Add provider", size: "sm" }),
           }),
         ),
@@ -4713,6 +4738,24 @@ function entries(routes: DemoRoutes, state: CatalogueState): Omit<CatalogueEntry
             linkAttrs: { rel: "nofollow" },
             buildHref: (p) => `?page=${p}`,
           }),
+        ),
+        c(
+          "range text + rows per page (a kit Select in a GET form) (#cat-pg-size)",
+          Pagination({
+            id: "cat-pg-size",
+            page: 2,
+            totalPages: 61,
+            total: 1204,
+            pageSize: { value: 20, options: [10, 20, 50, 100], fields: { sort: "name" } },
+            buildHref: (p) => `?page=${p}&sort=name`,
+          }),
+        ),
+        c(
+          "cursor — prev / next only, no page count (#cat-pg-cursor)",
+          row(
+            Pagination({ id: "cat-pg-cursor", cursor: { next: "?after=c_20" } }),
+            Pagination({ cursor: { prev: "?before=c_21", next: "?after=c_40" } }),
+          ),
         ),
       ],
     },
@@ -5263,6 +5306,7 @@ function entries(routes: DemoRoutes, state: CatalogueState): Omit<CatalogueEntry
           SkeletonTable({ rows: 2, columns: [["md", "sm", "xs"], ["lg", "sm", "xs"]] }),
         ),
         c("SkeletonCard", SkeletonCard()),
+        c("labels — what a screen reader hears", SkeletonCard({ labels: { loading: "Loading invoices…" } })),
       ],
     },
     {
@@ -5284,10 +5328,19 @@ function entries(routes: DemoRoutes, state: CatalogueState): Omit<CatalogueEntry
         c(
           "trend up / down / no icon",
           row(
-            Stat({ label: "Up", value: "12%", trend: { label: "+2.1%", up: true } }),
-            Stat({ label: "Down", value: "8%", trend: { label: "-0.4%", up: false } }),
+            Stat({ label: "Up", value: "12%", trend: { label: "+2.1%", direction: "up" } }),
+            Stat({ label: "Down", value: "8%", trend: { label: "-0.4%", direction: "down" } }),
             Stat({ label: "Plain", value: "42" }),
           ),
+        ),
+        c(
+          "trend direction vs tone — churn up is bad news, flat is neutral (#cat-stat-trends)",
+          html`<div class="cluster" id="cat-stat-trends">${[
+            Stat({ label: "Churn", value: "4.1%", trend: { label: "+0.6%", direction: "up", tone: "negative" } }),
+            Stat({ label: "Costs", value: "$9.2k", trend: { label: "-3%", direction: "down", tone: "positive" } }),
+            Stat({ label: "Seats", value: "120", trend: { label: "0%", direction: "flat" } }),
+            Stat({ label: "Uptime", value: "99.9%", trend: { label: "±0", tone: "neutral" } }),
+          ]}</div>`,
         ),
         c(
           "note + href — the label links to the list behind the figure; in a Card the whole card is the target (#cat-stat-link)",
@@ -5342,9 +5395,9 @@ function entries(routes: DemoRoutes, state: CatalogueState): Omit<CatalogueEntry
                   body: Stat({
                     label: "Signups (30d)",
                     value: "1,284",
-                    tone: "primary",
+                    tone: "accent",
                     icon: Icon("users", { size: 20 }),
-                    trend: { label: "+8.2%", up: true },
+                    trend: { label: "+8.2%", direction: "up" },
                     sparkline: [12, 18, 14, 22, 26, 24, 31, 29, 36, 40, 38, 44],
                     sparklineLabel: "Daily signups over the last 30 days, rising",
                     sparklineLabels: [
@@ -5372,7 +5425,7 @@ function entries(routes: DemoRoutes, state: CatalogueState): Omit<CatalogueEntry
                     label: "Churn",
                     value: "1.2%",
                     tone: "danger",
-                    trend: { label: "+0.2%", up: false },
+                    trend: { label: "+0.2%", direction: "down" },
                     sparkline: [9, 8, 8, 10, 11, 10, 12, 13, 12, 14],
                   }),
                 }),
@@ -5448,7 +5501,7 @@ function entries(routes: DemoRoutes, state: CatalogueState): Omit<CatalogueEntry
                 `,
                 countTitle: "1,204",
               },
-              { label: "Attribution", href: "#", badge: Badge({ label: "Pro", variant: "neutral" }) },
+              { label: "Attribution", href: "#", badge: Badge({ label: "Pro", tone: "neutral" }) },
             ],
           }),
         ),

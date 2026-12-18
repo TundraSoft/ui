@@ -17,11 +17,6 @@ export type AvatarProps = {
   size?: AvatarSize;
   /** A presence dot — green, amber, red or grey — with its name for screen readers. */
   status?: AvatarStatus;
-  /**
-   * What a screen reader hears for the dot. Deprecated: use `labels.<status>`.
-   * @deprecated Use `labels.<status>` (`labels: { busy: "In a meeting" }`).
-   */
-  statusLabel?: string;
   /** Built-in text, any subset replaced (see {@link AvatarLabels}). */
   labels?: Partial<AvatarLabels>;
   attrs?: Attrs;
@@ -54,11 +49,7 @@ const SIZE_CLASS: Record<AvatarSize, string> = {
 };
 
 export function Avatar(props: AvatarProps): Html {
-  const l = resolveLabels(
-    AVATAR_LABELS,
-    props.labels,
-    props.status ? { [props.status]: props.statusLabel } : undefined,
-  );
+  const l = resolveLabels(AVATAR_LABELS, props.labels);
   const className = cx("avatar", SIZE_CLASS[props.size ?? "md"], props.status && "avatar--status");
   const inner = props.src ? html`<img src="${props.src}" alt="${props.alt ?? ""}">` : (props.initials ?? "");
   const status = props.status

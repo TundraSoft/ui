@@ -216,7 +216,7 @@
   align-items: center;
   gap: 0 var(--space-2);
   margin: 0;
-  font-size: var(--font-size-2xs);
+  font-size: var(--font-size-xs);
   color: var(--color-text-subtle);
   font-variant-numeric: tabular-nums;
 }
@@ -254,6 +254,18 @@
   letter-spacing: var(--letter-spacing-caps);
   text-transform: uppercase;
   color: var(--color-text-subtle);
+}
+
+/* Scripts that join their letters (Arabic, Persian, Urdu) break apart when
+   tracked out, and there is no case to raise in them, Hebrew included. */
+.chat__day:lang(ar),
+.chat__day:lang(fa),
+.chat__day:lang(ur),
+.chat__day:lang(he),
+[dir="rtl"] .chat__day {
+  letter-spacing: normal;
+  text-transform: none;
+  font-size: var(--font-size-xs);
 }
 
 .chat__day:first-child {
@@ -449,7 +461,7 @@
 
 .chat__hint {
   margin: 0;
-  font-size: var(--font-size-2xs);
+  font-size: var(--font-size-xs);
   color: var(--color-text-subtle);
 }
 

@@ -56,7 +56,7 @@ export function entry(_routes: DemoRoutes, _state: CatalogueState): CatalogueEnt
         caseRow(
           RollingNumber({ value: 4210.5, format: { style: "currency", currency: "USD" } }),
           RollingNumber({ value: 0.64, format: { style: "percent" } }),
-          Badge({ label: RollingNumber({ id: "cat-rolling-badge", value: 12 }), variant: "danger" }),
+          Badge({ label: RollingNumber({ id: "cat-rolling-badge", value: 12 }), tone: "danger" }),
         ),
       ),
     ],

@@ -20,7 +20,7 @@
   @mixin press 0.94;
 }
 
-.pagination__link:hover {
+.pagination__link:hover:where(:not([aria-current="page"], [aria-disabled="true"])) {
   background: var(--color-surface-alt);
 }
 
@@ -35,7 +35,12 @@
 
 .pagination__link--disabled {
   color: var(--color-disabled-text);
-  pointer-events: none;
+  cursor: default;
+}
+
+/* The chevrons point the way the row reads. */
+[dir="rtl"] .pagination__item--nav svg {
+  transform: scaleX(-1);
 }
 
 .pagination__ellipsis {
@@ -43,10 +48,9 @@
   color: var(--color-text-muted);
 }
 
-/* The folded row for a phone: prev · "Page 2 of 8" · next. Every other
-   page number and the ellipses go; the status (aria-hidden — the links'
-   own aria-current already says which page) takes their place. Pages
-   with one page keep their single number. */
+/* The folded row for a phone: prev · "Page 2 of 8" · next. Every page
+   number and the ellipses go; the status (read by assistive technology
+   too: the page links are out of the tree there) takes their place. */
 .pagination__status {
   display: none;
   padding-inline: var(--space-2);
@@ -64,6 +68,52 @@
 
   .pagination__status {
     display: block;
+  }
+}
+
+/* range / pageSize: "21–40 of 1,204" · Rows per page [20] · the pager. */
+.pagination-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2) var(--space-4);
+}
+
+.pagination-bar > nav {
+  margin-inline-start: auto;
+}
+
+.pagination__range {
+  margin: 0;
+  font-size: var(--font-size-sm);
+  font-variant-numeric: tabular-nums;
+  color: var(--color-text-muted);
+  white-space: nowrap;
+}
+
+.pagination__size {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+  margin: 0;
+  font-size: var(--font-size-sm);
+  color: var(--color-text-muted);
+}
+
+.pagination__size-label {
+  white-space: nowrap;
+}
+
+/* The Select submits the form on a pick (autosubmit.js); without the
+   script a page needs the button. Keyed off the media feature, not
+   html:not(.js), so it does not flash in before the deferred bundle. */
+.pagination__size-apply {
+  display: none;
+}
+
+@media (scripting: none) {
+  .pagination__size-apply {
+    display: inline-flex;
   }
 }
 

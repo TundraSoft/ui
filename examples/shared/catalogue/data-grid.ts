@@ -211,7 +211,7 @@ export function gridCases(routes: DemoRoutes, state: CatalogueState): CatalogueC
         rowActions: (row) =>
           RowActions({
             id: `cat-grid-totals-${row.id}`,
-            label: `Actions for ${row.name}`,
+            ariaLabel: `Actions for ${row.name}`,
             items: [{ label: "Open", href: "#" }],
           }),
         groups: {

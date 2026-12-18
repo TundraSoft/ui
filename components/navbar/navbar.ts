@@ -3,7 +3,7 @@ import { type Attrs, classAttrs, mergeAttrs, renderAttrs } from "../../shared/at
 import { cx } from "../../shared/classnames.ts";
 import { Icon } from "../../shared/icons.ts";
 import { resolveLabels } from "../../shared/labels.ts";
-import { Badge, type BadgeVariant } from "../badge/badge.ts";
+import { Badge, type BadgeTone } from "../badge/badge.ts";
 
 /** One column of a mega panel: an optional heading over a list of links. */
 export type NavbarMegaColumn = {
@@ -38,12 +38,12 @@ export type NavbarLink = {
   icon?: Html;
   /**
    * A top-level link's count or short status after the label ("Inbox 3"):
-   * a string or number is drawn as a `Badge` in `badgeVariant`; `Html`
+   * a string or number is drawn as a `Badge` in `badgeTone`; `Html`
    * goes in as it is.
    */
   badge?: string | number | Html;
   /** Variant of a string/number `badge`. @default "neutral" */
-  badgeVariant?: BadgeVariant;
+  badgeTone?: BadgeTone;
   /** A dropdown of links under this one (each takes `description` and `icon`). */
   items?: NavbarLink[];
   /**
@@ -159,7 +159,7 @@ function face(link: NavbarLink): Html | string {
     ? ""
     : html`<span class="navbar__link-badge">${
       typeof link.badge === "string" || typeof link.badge === "number"
-        ? Badge({ label: String(link.badge), variant: link.badgeVariant ?? "neutral" })
+        ? Badge({ label: String(link.badge), tone: link.badgeTone ?? "neutral" })
         : link.badge
     }</span>`;
   return html`

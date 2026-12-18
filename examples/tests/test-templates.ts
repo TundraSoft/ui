@@ -1299,7 +1299,7 @@ function doubledAttributes(markup: string, name: string): string[] {
     rowActions: (r) =>
       RowActions({
         id: `row-${r.id}`,
-        label: `Actions for ${r.name}`,
+        ariaLabel: `Actions for ${r.name}`,
         csrfToken: "tok",
         items: [{ label: "Lock", post: `/rows/${r.id}/lock`, fields: { op: "lock" } }],
       }),
@@ -1649,8 +1649,8 @@ function doubledAttributes(markup: string, name: string): string[] {
       actions: () => ({ menu: items }),
     }),
   ].map((h) => out(h)).join("\n----\n");
-  // 0.39 (UI review): an icon-only CopyButton names itself with an sr-only label, not aria-label.
-  check(fnv(legacy) === "9ee6bbd6", `collapse: the markup without it changed (hash ${fnv(legacy)})`);
+  // 0.39 (UI review): CopyButton sr-only label and the data review's markup changes.
+  check(fnv(legacy) === "96382bb8", `collapse: the markup without it changed (hash ${fnv(legacy)})`);
 
   // Folded by default: no js-only, a toggle naming the strip and its items, no dialog popup in the markup.
   const folded = out(ActionStrip({ id: "f", items, ariaLabel: "Actions for INV-2048", collapse: true }));
@@ -1861,11 +1861,14 @@ function doubledAttributes(markup: string, name: string): string[] {
     footer: html`<span>3 rows</span>`,
   }));
   check(
-    fnv(legacy) === "62463f98",
+    fnv(legacy) === "57419851",
     `DataTable: the markup of a table without the opt-in props changed (hash ${fnv(legacy)})`,
   );
-  for (const added of ["data-table__expand", "data-table__filters", "data-table__columns", "data-filter-", "hidden="]) {
-    check(!legacy.includes(added), `DataTable: "${added}" appears in a table that asked for none of it`);
+  for (
+    const added of ["data-table__expand", "data-table__filters", "data-table__columns", "data-filter-", " hidden="]
+  ) {
+    // ` hidden=` is the attribute: `aria-hidden=` on a decorative icon is not.
+    check(!legacy.includes(added), `DataTable: "${added.trim()}" appears in a table that asked for none of it`);
   }
   check(count(legacy, "data-col=") === 1, "DataTable: cells are keyed (data-col) without columnToggle or a filter");
 
@@ -1906,7 +1909,7 @@ function doubledAttributes(markup: string, name: string): string[] {
     rowActions: (r) =>
       RowActions({
         id: `row-${r.id.replace(" ", "-")}`,
-        label: `Actions for ${r.name}`,
+        ariaLabel: `Actions for ${r.name}`,
         csrfToken: "tok",
         items: [{ label: "Lock", post: `/rows/lock`, fields: { id: r.id } }],
       }),
@@ -3525,6 +3528,7 @@ if (await pathExists("dist/ui.js") && await pathExists("dist/ui.css")) {
         rowGroup: (row) => row.g,
         groups: { collapsible: true, count: true, subtotal: () => ({}) },
         live: { channel: "c", action: "/row?key={key}" },
+        totals: { n: "12" },
         labels: l,
         editLabels: marked(INLINE_EDIT_LABELS),
       });
@@ -3537,6 +3541,7 @@ if (await pathExists("dist/ui.js") && await pathExists("dist/ui.css")) {
           "components/select/select.js",
           "components/dropdown/dropdown.js",
           "components/input/input.js",
+          "shared/js/filter.js",
         ],
       });
     }
@@ -3711,18 +3716,6 @@ if (await pathExists("dist/ui.js") && await pathExists("dist/ui.css")) {
       const base = { id: "a", columns: [column], rows, rowKey };
       const picked = { ...base, selectable: true, selected: ["1"], bulkActions: bulk };
 
-      const counted = shows(
-        "DataTable countLabels",
-        table.DataTable<Row>({
-          ...picked,
-          countLabels: { one: "old one", other: "old {n}" },
-          labels: { countOne: "new one", countOther: "new {n}" },
-        }),
-        ">old one</span>",
-        'data-one="old one"',
-        'data-other="old {n}"',
-      );
-      check(!counted.includes("new "), "DataTable: countLabels must win over labels.countOne / countOther");
       shows(
         "DataTable labels.countOne / countOther",
         table.DataTable<Row>({
@@ -3739,19 +3732,6 @@ if (await pathExists("dist/ui.js") && await pathExists("dist/ui.css")) {
         "DataTable: the default count wording must not travel (data-table.js holds it)",
       );
 
-      const offered = shows(
-        "DataTable selectAll.label / selectedLabel / clearLabel",
-        table.DataTable<Row>({
-          ...picked,
-          selectAll: { total: 1234, label: "old all", selectedLabel: "old taken", clearLabel: "old clear" },
-          labels: { selectAll: "new {n}", allSelected: "new taken {n}", clearSelection: "new clear" },
-        }),
-        'data-label="old all"',
-        ">old all</button>",
-        'data-selected="old taken"',
-        'data-clear="old clear"',
-      );
-      check(!offered.includes("new "), "DataTable: selectAll's own labels must win over labels.selectAll and the rest");
       shows(
         "DataTable labels.selectAll / allSelected / clearSelection",
         table.DataTable<Row>({
@@ -3765,22 +3745,16 @@ if (await pathExists("dist/ui.js") && await pathExists("dist/ui.css")) {
         'data-clear="undo"',
       );
 
-      const empty = shows(
-        "DataTable emptyMessage",
-        table.DataTable<Row>({ ...base, rows: [], emptyMessage: "old", labels: { empty: "new" } }),
-        ">old</div>",
+      shows(
+        "DataTable labels.empty",
+        table.DataTable<Row>({ ...base, rows: [], labels: { empty: "new" } }),
+        ">new</div>",
       );
-      check(!empty.includes("new"), "DataTable: emptyMessage must win over labels.empty");
 
       const pinned = { ...base, pinEnd: true };
       shows(
-        "DataTable scrollLabel",
-        table.DataTable<Row>({ ...pinned, title: "5", scrollLabel: "old" }),
-        'aria-label="old"',
-      );
-      shows(
         "DataTable ariaLabel",
-        table.DataTable<Row>({ ...pinned, title: "5", scrollLabel: "old", ariaLabel: "new" }),
+        table.DataTable<Row>({ ...pinned, title: "5", ariaLabel: "new" }),
         'aria-label="new"',
       );
       // The title names a titled table: the label is only what an untitled one falls back to.
@@ -3798,24 +3772,16 @@ if (await pathExists("dist/ui.js") && await pathExists("dist/ui.css")) {
       const item = [{ label: "1", href: "#" }];
       for (const display of ["strip", "menu"] as const) {
         shows(
-          `RowActions label (${display})`,
-          table.RowActions({ id: "r", display, label: "old", items: item }),
-          '<span class="sr-only">old</span>',
-          'role="group" aria-label="old"',
-        );
-        const named = shows(
           `RowActions ariaLabel (${display})`,
-          table.RowActions({ id: "r", display, label: "old", ariaLabel: "new", items: item }),
+          table.RowActions({ id: "r", display, ariaLabel: "new", items: item }),
           '<span class="sr-only">new</span>',
           'role="group" aria-label="new"',
         );
-        check(!named.includes("old"), `RowActions (${display}): ariaLabel must win over label`);
       }
 
-      shows("Spinner label", Spinner({ label: "old" }), 'aria-label="old"');
       shows(
         "Spinner ariaLabel",
-        Spinner({ label: "old", ariaLabel: "new", labels: { loading: "least" } }),
+        Spinner({ ariaLabel: "new", labels: { loading: "least" } }),
         'aria-label="new"',
       );
     }
@@ -4215,7 +4181,6 @@ if (await pathExists("dist/ui.js") && await pathExists("dist/ui.css")) {
     has("Lightbox label", Viewer({ id: "l", items: [], label: "old" }), 'aria-label="old"');
     has("Lightbox ariaLabel", Viewer({ id: "l", items: [], label: "old", ariaLabel: "new" }), 'aria-label="new"');
     has("Editor ariaLabel", Editor({ id: "e", name: "e", mode: "html", ariaLabel: "new" }), 'aria-label="new"');
-    has("Avatar statusLabel", Avatar({ initials: "1", status: "busy", statusLabel: "old" }), ">old<");
     has("CodeBlock copyLabel", CodeBlock({ code: "1", copyLabel: "old" }), 'aria-label="old"');
     has(
       "ConsentBanner accept / reject",
@@ -4347,7 +4312,19 @@ if (await pathExists("dist/ui.js") && await pathExists("dist/ui.css")) {
   labelled(
     "Pagination",
     PAGINATION_LABELS,
-    (labels) => Pagination({ page: 2, totalPages: 3, buildHref: (p) => `?p=${p}`, labels }),
+    (labels) =>
+      html`${
+        Pagination({
+          page: 2,
+          totalPages: 3,
+          buildHref: (p) => `?p=${p}`,
+          total: 50,
+          pageSize: { value: 20, options: [20, 50] },
+          labels,
+          selectLabels: marked(SELECT_LABELS),
+        })
+      }${Pagination({ page: 1, totalPages: 1, buildHref: (p) => `?p=${p}`, total: 0, perPage: 20, labels })}`,
+    { readers: ["components/combobox/combobox.js"] },
   );
   labelled("PricingTable", PRICING_LABELS, (labels) =>
     PricingTable({
@@ -4465,7 +4442,14 @@ if (await pathExists("dist/ui.js") && await pathExists("dist/ui.css")) {
       end: one,
       labels,
     }));
-  labelled("Stat", STAT_LABELS, (labels) => Stat({ label: "1", value: "2", sparkline: [1, 2], labels }));
+  labelled(
+    "Stat",
+    STAT_LABELS,
+    (labels) =>
+      html`${Stat({ label: "1", value: "2", sparkline: [1, 2], trend: { label: "3", direction: "up" }, labels })}${
+        Stat({ label: "4", value: "5", trend: { label: "6", direction: "down" }, labels })
+      }${Stat({ label: "7", value: "8", trend: { label: "9" }, labels })}`,
+  );
   labelled(
     "Testimonial",
     TESTIMONIAL_LABELS,
@@ -4634,13 +4618,13 @@ if (await pathExists("dist/ui.js") && await pathExists("dist/ui.css")) {
     const Paging = withLabels(Pagination, { next: "Weiter", previous: "Zurück" });
     const translated = out(Paging(base));
     check(
-      translated.includes('aria-label="Weiter"') && translated.includes('aria-label="Zurück"') &&
+      translated.includes(">Weiter<") && translated.includes(">Zurück<") &&
         !translated.includes("Next page") && translated.includes('aria-label="Pagination"'),
       `withLabels(Pagination) does not replace the defaults it was given, and only those (${translated})`,
     );
     const local = out(Paging({ ...base, labels: { next: "Suivant" } }));
     check(
-      local.includes('aria-label="Suivant"') && !local.includes("Weiter") && local.includes('aria-label="Zurück"'),
+      local.includes(">Suivant<") && !local.includes("Weiter") && local.includes(">Zurück<"),
       "withLabels(Pagination): a label passed at the call site must win, the rest staying translated",
     );
     const Errors = createErrorTemplates({ labels: { notFound: "Nicht gefunden" } });
@@ -4853,7 +4837,7 @@ if (await pathExists("dist/ui.js") && await pathExists("dist/ui.css")) {
   // #122 — a row action can name the confirm dialog's heading.
   const action = out(RowActions({
     id: "r",
-    label: "Actions",
+    ariaLabel: "Actions",
     items: [{ label: "Delete", post: "/x", confirm: "Sure?", confirmTitle: "Delete the invoice?" }],
   }));
   check(
@@ -5843,6 +5827,179 @@ if (await pathExists("dist/ui.js") && await pathExists("dist/ui.css")) {
   const exportsMap = JSON.parse(await readTextFile("deno.json")).exports as Record<string, string>;
   check(!("./kbd" in exportsMap), "deno.json still exports ./kbd");
   check(!(await readTextFile("styles/index.css")).includes("kbd/kbd.css"), "styles/index.css still imports kbd.css");
+}
+
+// UI review: data
+{
+  const { Badge, Chip, Count } = await import("../../components/badge/badge.ts");
+  const { Pagination } = await import("../../components/pagination/pagination.ts");
+  const { Stat } = await import("../../components/stat/stat.ts");
+  const { Timeline } = await import("../../components/timeline/timeline.ts");
+  const { SkeletonCard, SkeletonTable } = await import("../../components/skeleton/skeleton.ts");
+  const { Calendar } = await import("../../components/calendar/calendar.ts");
+  const { Chart } = await import("../../components/chart/chart.ts");
+  const { UptimeBar } = await import("../../components/uptime-bar/uptime-bar.ts");
+  const { Empty } = await import("../../components/empty/empty.ts");
+  const { DataTable } = await import("../../components/data-table/data-table.ts");
+  const { Kanban } = await import("../../components/kanban/kanban.ts");
+
+  // Badge: tone, size, mono; Count is the one count pill (inline, no whitespace around it).
+  const badge = out(Badge({ label: "x", tone: "accent", size: "sm", mono: true }));
+  check(
+    badge.includes('class="badge badge--accent badge--sm badge--mono"'),
+    `UI review data: Badge tone/size/mono (${badge})`,
+  );
+  const count = out(Count({ value: 1204, title: "1,204 items", tone: "danger", alert: true }));
+  check(
+    count === '<span class="count count--danger count--alert" title="1,204 items">1,204</span>',
+    `UI review data: Count (${count})`,
+  );
+  // A chip whose label is markup is named by ariaLabel, and its × is the kit's icon.
+  const chip = out(Chip({ label: html`<b>B</b>`, ariaLabel: "Billing", removable: true }));
+  check(
+    chip.includes('aria-label="Remove Billing"') && chip.includes("<svg") && !chip.includes("&times;"),
+    `UI review data: Chip remove button (${chip})`,
+  );
+  // Kanban draws its column count with Count.
+  const board = out(Kanban(
+    {
+      id: "k",
+      label: "Board",
+      columns: [{ id: "a", title: "A", cards: [] }],
+    } as Parameters<typeof Kanban>[0],
+  ));
+  check(board.includes('class="count kanban__count"'), "UI review data: the Kanban column count is a Count");
+
+  // Pagination: ids from the target, no aria-hidden status, chevrons, cursor mode, range, page size.
+  const pager = out(Pagination({ page: 2, totalPages: 5, buildHref: (p) => `?p=${p}`, target: "#orders" }));
+  check(
+    pager.includes('id="orders-pagination-prev"') && pager.includes('id="orders-pagination-page-3"') &&
+      pager.includes('id="orders-pagination-next"') && !pager.includes('pagination__status" aria-hidden') &&
+      !pager.includes("&#8249;") && pager.includes("<svg"),
+    `UI review data: Pagination ids and arrows (${pager})`,
+  );
+  const first = out(Pagination({ page: 1, totalPages: 5, buildHref: (p) => `?p=${p}` }));
+  check(
+    /<span class="pagination__link pagination__link--disabled" role="link" aria-disabled="true">/.test(first) &&
+      !/pagination__link--disabled"[^>]*aria-label/.test(first),
+    "UI review data: a disabled arrow is a role=link with its words inside, not a named span",
+  );
+  const cursor = out(Pagination({ cursor: { next: "?after=x" } }));
+  check(
+    !cursor.includes("pagination__item--page") && cursor.includes('href="?after=x"') &&
+      cursor.includes("pagination-nav--cursor"),
+    `UI review data: cursor pagination (${cursor})`,
+  );
+  let threw = false;
+  try {
+    Pagination({ page: 1 });
+  } catch {
+    threw = true;
+  }
+  check(threw, "UI review data: Pagination without pages or a cursor must throw");
+  const bar = out(Pagination({
+    id: "p",
+    page: 3,
+    totalPages: 9,
+    buildHref: (p) => `?p=${p}`,
+    total: 45,
+    pageSize: { value: 5, options: [5, 10], fields: { sort: "name" } },
+    target: "#list",
+  }));
+  check(
+    bar.includes('<p class="pagination__range">11–15 of 45</p>') && bar.includes('name="sort" value="name"') &&
+      bar.includes('class="pagination-bar" id="p"') && bar.includes("data-autosubmit") &&
+      bar.includes('data-method="get"') && bar.includes("<select"),
+    `UI review data: Pagination range and page size (${bar})`,
+  );
+
+  // Stat: accent tone; a trend's arrow and its tone are separate.
+  const stat = out(
+    Stat({ label: "Churn", value: "4%", tone: "accent", trend: { label: "+1", direction: "up", tone: "negative" } }),
+  );
+  check(
+    stat.includes("stat--accent") && stat.includes("badge--danger") && stat.includes('<span class="sr-only">Up</span>'),
+    `UI review data: Stat accent and trend (${stat})`,
+  );
+  check(
+    out(Stat({ label: "x", value: "1", trend: { label: "0" } })).includes("badge--neutral"),
+    "UI review data: a trend with no direction is flat and neutral",
+  );
+
+  // Timeline: status words for screen readers, the current step marked; a plain feed has none.
+  const steps = out(Timeline({ items: [{ title: "A", status: "done" }, { title: "B", status: "current" }] }));
+  check(
+    steps.includes('<span class="sr-only">Done: </span>A') && steps.includes('aria-current="step"'),
+    `UI review data: Timeline status (${steps})`,
+  );
+  check(!out(Timeline({ items: [{ title: "A" }] })).includes("sr-only"), "UI review data: a feed item says no status");
+
+  // Skeleton blocks are a status that says it is loading.
+  for (const sk of [out(SkeletonTable()), out(SkeletonCard())]) {
+    check(sk.includes('role="status"') && sk.includes(">Loading…</span>"), `UI review data: Skeleton status (${sk})`);
+  }
+
+  // Calendar: heading level, weekday in the day's name, folded chips as a class.
+  const cal = out(Calendar({
+    id: "c",
+    year: 2026,
+    month: 0,
+    headingLevel: 3,
+    maxEvents: 1,
+    events: [{ id: "a", date: "2026-01-01", title: "A" }, { id: "b", date: "2026-01-01", title: "B" }],
+  }));
+  check(
+    cal.includes('<h3 class="calendar__title"') && cal.includes('aria-label="Thursday 1 January 2026"') &&
+      cal.includes("calendar__event--folded") && !/calendar__event[^"]*"[^>]*hidden/.test(cal),
+    `UI review data: Calendar (${cal.slice(0, 400)})`,
+  );
+
+  // Chart: the series as a table and a summary, both describing the chart.
+  const chart = out(Chart({
+    id: "ch",
+    type: "bar",
+    summary: "Up.",
+    series: [{ name: "A", data: [1, 2] }],
+    categories: ["x", "y"],
+  })).replace(/\s+/g, " ").replace(/> </g, "><");
+  check(
+    chart.includes('aria-describedby="ch-summary ch-data"') &&
+      chart.includes('<table class="chart__data" id="ch-data">') &&
+      chart.includes('<th scope="row">y</th><td>2</td>'),
+    `UI review data: Chart table and summary (${chart})`,
+  );
+  check(
+    !out(Chart({ type: "bar", table: false, series: [{ data: [1] }] })).includes("chart__data"),
+    "UI review data: Chart table: false",
+  );
+
+  // Tones renamed outright.
+  check(
+    out(UptimeBar({ days: [{ label: "a" }, { label: "b", tone: "neutral" }] } as Parameters<typeof UptimeBar>[0]))
+      .includes("uptime__day--neutral"),
+    "UI review data: UptimeBar neutral tone",
+  );
+  check(out(Empty({ title: "x", tone: "danger" })).includes("empty--danger"), "UI review data: Empty danger tone");
+
+  // DataTable: the table is named, sort links have ids, the error notice is a template.
+  type R = { id: string; n: string };
+  const dt = out(DataTable<R>({
+    id: "t",
+    title: "Things",
+    columns: [{ key: "n", label: "Name", sortable: true }],
+    rows: [{ id: "1", n: "a" }],
+    rowKey: (r) => r.id,
+    buildSortHref: (k, d) => `?s=${k}&d=${d}`,
+    rowHref: (r) => `/t/${r.id}`,
+    totals: { n: "1" },
+  }));
+  check(
+    dt.includes('aria-labelledby="t-title"') && dt.includes('id="t-sort-n"') &&
+      dt.includes("data-table__sort-hint") &&
+      dt.includes('<a class="data-table__row-link" href="/t/1" data-row-link>') &&
+      dt.includes("<tfoot>") && dt.includes("<template data-table-error-template>"),
+    `UI review data: DataTable (${dt})`,
+  );
 }
 
 console.log(`\n${issues.length} issue(s) in the template and bundle rules.`);

@@ -35,7 +35,7 @@
   color: var(--color-text-muted);
 }
 
-.stat--primary .stat__icon {
+.stat--accent .stat__icon {
   background: var(--color-surface-sunken);
   color: var(--color-accent);
 }

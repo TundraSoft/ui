@@ -8,7 +8,7 @@ export const uptimeDays = (count = 90): UptimeDay[] =>
   Array.from({ length: count }, (_, i) => {
     const ago = count - 1 - i;
     const when = ago === 0 ? "Today" : ago === 1 ? "Yesterday" : `${ago} days ago`;
-    if (i < 2) return { label: `${when} · No data`, tone: "none" };
+    if (i < 2) return { label: `${when} · No data`, tone: "neutral" };
     if (ago === 29) {
       return { label: `${when} · Slower answers for 22 minutes`, tone: "warning", text: "Slower answers · 22 min" };
     }
@@ -18,7 +18,7 @@ export const uptimeDays = (count = 90): UptimeDay[] =>
     if (ago === 4) {
       return { label: `${when} · Slower answers for 6 minutes`, tone: "warning", text: "Slower answers · 6 min" };
     }
-    return { label: `${when} · No incidents`, tone: "ok" };
+    return { label: `${when} · No incidents`, tone: "success" };
   });
 
 export function entry(_routes: DemoRoutes, _state: CatalogueState): CatalogueEntryInput {

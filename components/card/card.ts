@@ -391,7 +391,7 @@ export function Card(props: CardProps): Html {
   const statusMark = status &&
     (status.badge === false ? html`<span class="sr-only card__status-text">${status.label}</span>` : Badge({
       label: status.label,
-      variant: STATUS_BADGE[status.tone],
+      tone: STATUS_BADGE[status.tone],
       dot: true,
       attrs: { class: "card__status" },
     }));

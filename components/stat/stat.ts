@@ -10,24 +10,59 @@ export type StatLabels = {
   point: string;
   /** The tooltip of a sparkline point; `{label}` and `{value}` are filled. Default "{label}: {value}". */
   tip: string;
+  /** Read before a trend that went up (the arrow is decorative). Default "Up". */
+  up: string;
+  /** Read before a trend that went down. Default "Down". */
+  down: string;
+  /** Read before a trend that did not move. Default "No change". */
+  flat: string;
 };
 
 /** English defaults of `StatLabels`. */
-export const STAT_LABELS: StatLabels = { point: "{n} of {total}", tip: "{label}: {value}" };
+export const STAT_LABELS: StatLabels = {
+  point: "{n} of {total}",
+  tip: "{label}: {value}",
+  up: "Up",
+  down: "Down",
+  flat: "No change",
+};
 
 /** Fill the `{name}` placeholders of a label. */
 const fill = (text: string, values: Record<string, string | number>): string =>
   text.replace(/\{(\w+)\}/g, (match, key: string) => (Object.hasOwn(values, key) ? String(values[key]) : match));
 
-export type StatTone = "neutral" | "primary" | "success" | "warning" | "danger" | "info";
+export type StatTone = "neutral" | "accent" | "success" | "warning" | "danger" | "info";
+
+/** Which way a trend went: the arrow, and the words read before it. */
+export type StatTrendDirection = "up" | "down" | "flat";
+
+/**
+ * Whether a trend is good news, which is not the same as its direction:
+ * churn going up is `negative`, costs going down `positive`.
+ */
+export type StatTrendTone = "positive" | "negative" | "neutral";
+
+/**
+ * A change beside the value: `{ label: "+12.4%", direction: "up" }`. The
+ * colour says whether it is good news (`tone`), the arrow which way it
+ * went (`direction`) — two separate things, so a churn that rose reads as
+ * an up arrow in the danger colour.
+ */
+export type StatTrend = {
+  label: string;
+  /** @default "flat" */
+  direction?: StatTrendDirection;
+  /** @default `positive` for up, `negative` for down, `neutral` for flat */
+  tone?: StatTrendTone;
+};
 
 export type StatProps = {
   label: string | Html;
   value: string | Html;
   icon?: Html;
   tone?: StatTone;
-  /** e.g. `{ label: "+12.4%", up: true }` — rendered as a status badge beside the value. */
-  trend?: { label: string; up: boolean };
+  /** A change beside the value, as a badge with an arrow — see {@link StatTrend}. */
+  trend?: StatTrend;
   /**
    * A small trend line under the value, drawn on the server as an inline
    * SVG (a polyline and a soft fill) from these points — no chart engine,
@@ -124,6 +159,20 @@ function sparkline(data: number[], l: StatLabels, label?: string, labels?: strin
   `;
 }
 
+const TREND_TONE = { positive: "success", negative: "danger", neutral: "neutral" } as const;
+const TREND_ICON = { up: "arrowUp", down: "arrowDown", flat: "minus" } as const;
+
+/** The trend's badge: an arrow and the words for its direction (sr-only), the label, the tone's colour. */
+function trendBadge(trend: StatTrend, l: StatLabels): Html {
+  const direction = trend.direction ?? "flat";
+  const tone = trend.tone ?? (direction === "up" ? "positive" : direction === "down" ? "negative" : "neutral");
+  return Badge({
+    tone: TREND_TONE[tone],
+    label: html`${Icon(TREND_ICON[direction], { size: 12 })}<span class="sr-only">${l[direction]}</span>${trend.label}`,
+    attrs: { class: `stat__trend-badge stat__trend-badge--${direction}`, "data-trend": tone },
+  });
+}
+
 /**
  * A KPI tile: label on top, the value large with its trend inline beside
  * it, an optional icon chip at the top end, an optional note and
@@ -154,10 +203,7 @@ export function Stat(props: StatProps): Html {
       `}<span class="stat__row"><span class="stat__value"
         >${props.value}</span>${props.trend &&
           html`
-            <span class="stat__trend">${Badge({
-              label: props.trend.label,
-              variant: props.trend.up ? "success" : "danger",
-            })}</span>
+            <span class="stat__trend">${trendBadge(props.trend, l)}</span>
           `}</span>${props.note !== undefined
           ? html`<span class="stat__note">${props.note}</span>`
           : ""}${props.sparkline && props.sparkline.length > 1

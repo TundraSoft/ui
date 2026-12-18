@@ -164,13 +164,13 @@ function preview(): Html {
         })}${Button({ label: "Subtle", variant: "subtle" })}${Button({ label: "Danger", variant: "danger" })}
       </div>
       <div class="cat-row">
-        ${Badge({ label: "Paid", variant: "success", dot: true })}${Badge({
+        ${Badge({ label: "Paid", tone: "success", dot: true })}${Badge({
           label: "Open",
-          variant: "info",
+          tone: "info",
           dot: true,
-        })}${Badge({ label: "Overdue", variant: "danger", dot: true })}${Badge({ label: "Draft" })}${Badge({
+        })}${Badge({ label: "Overdue", tone: "danger", dot: true })}${Badge({ label: "Draft" })}${Badge({
           label: "Accent",
-          variant: "accent",
+          tone: "accent",
         })}
       </div>
       <div class="form-grid">
@@ -209,9 +209,9 @@ function preview(): Html {
           body: Stat({
             label: "Monthly revenue",
             value: "$48,290",
-            tone: "primary",
+            tone: "accent",
             icon: Icon("coin", { size: 20 }),
-            trend: { label: "+12.4%", up: true },
+            trend: { label: "+12.4%", direction: "up" },
             sparkline: [12, 14, 13, 16, 18, 17, 21, 24],
           }),
         })}</div>
@@ -221,7 +221,7 @@ function preview(): Html {
             value: "1.2%",
             tone: "danger",
             icon: Icon("trendDown", { size: 20 }),
-            trend: { label: "+0.2%", up: false },
+            trend: { label: "+0.2%", direction: "down" },
           }),
         })}</div>
       </div>
@@ -251,7 +251,7 @@ function preview(): Html {
             render: (r) =>
               Badge({
                 label: r.status,
-                variant: r.status === "Paid" ? "success" : r.status === "Open" ? "info" : "danger",
+                tone: r.status === "Paid" ? "success" : r.status === "Open" ? "info" : "danger",
                 dot: true,
               }),
           },

@@ -37,7 +37,7 @@ const grouped = [...accounts].sort((a, b) => Number(b.status === "Active") - Num
 const statusBadge = (row: Account) =>
   Badge({
     label: row.status,
-    variant: row.status === "Active" ? "success" : row.status === "Trial" ? "info" : "neutral",
+    tone: row.status === "Active" ? "success" : row.status === "Trial" ? "info" : "neutral",
     dot: true,
   });
 
@@ -53,7 +53,7 @@ const detail = (row: Account, id: string): Html =>
 const rowActions = (table: string) => (row: Account) =>
   RowActions({
     id: `${table}-row-${row.id}`,
-    label: `Actions for ${row.name}`,
+    ariaLabel: `Actions for ${row.name}`,
     items: [{ label: "Edit", href: "#" }, { label: "Duplicate", href: "#" }, {
       label: "Remove",
       href: "#",
@@ -355,10 +355,34 @@ export function cases(routes: DemoRoutes, state: CatalogueState): CatalogueCase[
         rowActions: (row) =>
           RowActions({
             id: `cat-dt-server-row-${row.id}`,
-            label: `Actions for ${row.name}`,
+            ariaLabel: `Actions for ${row.name}`,
             csrfToken: "demo-token",
             items: [{ label: "Open", href: "#" }, { label: "Lock", post: "?lock", fields: { id: row.id } }],
           }),
+      }),
+    ),
+    caseOf(
+      "UI review — a titled table (its name), rowHref (the whole row opens it), totals in the foot, shift-click range selection, sortable hints, a failed swap's notice (#cat-dt-review)",
+      DataTable<Account>({
+        id: "cat-dt-review",
+        title: "Accounts",
+        selectable: true,
+        bulkAction: "?bulk",
+        bulkActions: Button({ label: "Archive", size: "sm", attrs: { type: "submit", name: "op", value: "archive" } }),
+        buildSortHref: (key, dir) => `?sort=${key}&dir=${dir}`,
+        sort: { key: "name", dir: "asc" },
+        columns: [
+          { key: "name", label: "Name", sortable: true },
+          { key: "status", label: "Status", render: statusBadge },
+          { key: "plan", label: "Plan", sortable: true },
+          { key: "seats", label: "Seats", numeric: true, sortable: true },
+        ],
+        rows: accounts,
+        rowKey: (r) => r.id,
+        rowLabel: (r) => r.name,
+        rowHref: (r) => `#account-${r.id}`,
+        totals: { seats: String(accounts.reduce((sum, r) => sum + Number(r.seats), 0)) },
+        responsive: "cards",
       }),
     ),
     // Sections, tiny charts, cells edited in place, pushed rows: ./data-grid.ts.

@@ -69,7 +69,7 @@ const groups: CompareGroup[] = [
       { label: "Audit log", values: [false, false, true, true] },
       {
         label: "Uptime commitment",
-        values: [false, false, false, Badge({ label: "99.99%", variant: "success" })],
+        values: [false, false, false, Badge({ label: "99.99%", tone: "success" })],
       },
     ],
   },
