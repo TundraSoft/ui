@@ -1934,7 +1934,7 @@ inside the phone menu, hidden from 768px) and mark their twins in `actions` `hid
 hides below 576px). The sidebar is the drawer / collapsible rail the `SidebarLayout` manages;
 `SidebarToggle({ targetId })` is the button it renders. Beyond `brand` and `items` a sidebar takes `head` (below the
 brand: an action, an organisation switcher — wrap a control's text in `<span class="sidebar__label">` and it folds to
-its icon on the rail, the text becoming its `title`; a dropdown there floats free of the sidebar's scroll box),
+its icon on the rail, the text shown as its tooltip; a dropdown there floats free of the sidebar's scroll box),
 `sections` (labelled groups after `items`, `{ label?, items }`, a rule between them on the rail), `foot` (pinned to the
 bottom above the toggle — a usage card; hidden on the rail) and `navLabel` (the nav's accessible name, default "Main";
 give each nav on a page its own). `collapsible: { position: "edge" }` puts the collapse toggle on the sidebar's end
@@ -1943,6 +1943,67 @@ foot. As the off-canvas drawer (below 992px) a sidebar with an `id` shows a clos
 (`closeButton: false` drops it, `closeLabel` names it), which hands focus back to the toggle; the drawer slides only
 when it opens or closes, never when a window is resized across the breakpoint. Menus nest to any depth; the script marks
 the link matching the full URL (path + hash) current and opens its parents.
+
+```ts
+Navbar({
+  id: "site",
+  brand: "Acme",
+  scroll: "shadow", // or "hide": slides away while the page scrolls down
+  indicator: true, // a bar under the current link, gliding after the pointer
+  overflow: "more", // links that do not fit fold into a trailing More panel
+  links,
+});
+Sidebar({
+  id: "nav",
+  items,
+  collapsed: cookies.sidebar === "1", // the server's choice: no snap after the first paint
+  collapsible: { shortcut: "[" },
+  resizable: true,
+});
+```
+
+The phone menu is a class-only toggle (`.is-open`; the nav never gets `hidden`, so a window widened after the menu was
+closed still shows the links). It slides down from under the bar and back, its toggle draws the `menu` icon that turns
+into `x` while it is open (`SidebarToggle` draws the same), and it closes on Escape (focus back on the toggle), on a
+press outside the bar, on a link or `[data-action]` picked inside it — the page may stay, after a fragment link or a
+rAPId swap — and when the window grows past the phone width. A current top-level link carries `aria-current="page"`; a
+parent whose panel holds the current page says so too: a parent link with `aria-current="true"`, a parent button with
+visually hidden text after its label (`labels.current`, ", current section"), since its role is the disclosure.
+
+`scroll: "shadow"` gives the sticky bar a shadow once the page has scrolled — a scroll-driven animation where the
+browser has one, `data-navbar-scrolled` set by the script elsewhere. `scroll: "hide"` slides it up out of view while the
+page scrolls down (`data-navbar-hidden`, a `translate` on `--ease-out`) and brings it back on the way up; it stays while
+focus is inside it or a panel, a dropdown or the phone menu is open, and focus arriving in it brings it back. Inside a
+layout header the header moves. Under reduced motion it shows and hides without the slide. `indicator: true` draws a bar
+under the current top-level link from 768px; it glides to the link under the pointer and back when the pointer leaves,
+jumps at once for keyboard focus, does not glide under reduced motion and stays drawn in forced colours.
+`overflow: "more"` folds top-level links that do not fit into a trailing More disclosure (`labels.more`) from 768px,
+last first, and brings them back as room returns; the panel holds a copy of every link rendered by the server (a parent
+as a titled group of its links), shown as its original folds. When the current page folds away, More is marked current.
+Without the script nothing folds.
+
+A collapsible sidebar's toggle keeps `aria-expanded` and its name in step with the rail — "Collapse sidebar" / "Expand
+sidebar" (`labels.collapse`, `labels.expand`) — on load and on every toggle. The choice is stored per sidebar id and
+fires `sidebar:collapse` (`detail.collapsed`) on the sidebar. The stored choice can only apply once the deferred script
+runs, so a sidebar restored to the rail would snap from full width after the first paint; to avoid that, keep the choice
+in a cookie from the event and render it with `collapsed` — the server's value wins over the stored one and is stored,
+the same pattern as a server-set `data-theme`:
+
+```ts
+// client: document.addEventListener("sidebar:collapse", (e) => document.cookie = `sidebar=${e.detail.collapsed ? 1 : 0}; path=/`);
+Sidebar({ id: "nav", items, collapsible: true, collapsed: ctx.cookies.get("sidebar") === "1" });
+```
+
+On the rail the labels are hidden from sight only, so every link keeps its name, and each link or folded head control
+shows its label as the kit tooltip on hover and on keyboard focus (parents open their flyout instead). In a
+right-to-left page a flyout opens on the rail's left. `collapsible: { shortcut: "[" }` makes a key collapse and expand
+it (not while typing in a field or with a modifier held; the toggle carries it as `aria-keyshortcuts`).
+`resizable: true` (desktop, not on the rail, needs `id`) adds a `role="separator"` handle on the end edge: a drag, ← →
+(Shift: further), Home and End set `--layout-sidebar-width` on the sidebar between `--sidebar-min-width` and
+`--sidebar-max-width`, a double-click goes back to the theme's width, the width is stored per id and `sidebar:resize`
+(`detail.width`) fires. The drawer opens and closes on `--ease-drawer`, follows a finger or a mouse dragged towards its
+edge and closes past a third of its width or on a flick (else springs back), and closes when a link or `[data-action]`
+inside it is picked.
 
 ### [Tree](./reference/components-tree.md)
 
