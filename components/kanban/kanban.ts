@@ -1,0 +1,371 @@
+import { type Html, html } from "@tundralibs/rapid/ui";
+import { type Attrs, classAttrs, mergeAttrs, renderAttrs } from "../../shared/attrs.ts";
+import { Icon } from "../../shared/icons.ts";
+import { labelAttrs, resolveLabels } from "../../shared/labels.ts";
+import { CsrfField } from "../form/form.ts";
+
+/**
+ * Every piece of text the board prints or speaks, for translation.
+ * `{card}` is a card's title, `{column}` a column's title, `{position}` a
+ * place counted from 1, `{total}` the cards in that column, `{count}` and
+ * `{limit}` a column's count and WIP limit.
+ */
+export type KanbanLabels = {
+  /**
+   * How the keyboard moves a card: the description of every card (kanban.js).
+   * @default "Press Space or Enter to lift the card, the arrow keys to move it (left and right between columns, up and down within one), Space or Enter to drop it, Escape to cancel."
+   */
+  instructions: string;
+  /** Announced when Space or Enter lifts a card. @default "{card} lifted. {column}, position {position} of {total}." */
+  lifted: string;
+  /** Announced after each arrow-key move. @default "Moved {card} to {column}, position {position} of {total}." */
+  moved: string;
+  /** Announced when a card is dropped, by key or pointer. @default "{card} dropped in {column}, position {position} of {total}." */
+  dropped: string;
+  /**
+   * Announced when Escape (or focus leaving, or a `kanban:move` listener
+   * refusing the move) puts the card back.
+   * @default "Move cancelled. {card} is back in {column}, position {position} of {total}."
+   */
+  cancelled: string;
+  /** A column's count for a screen reader (the visible figure is the number alone). @default "{count} cards" */
+  count: string;
+  /** The same with a WIP limit (visible as "3 / 5"). @default "{count} cards, limit {limit}" */
+  countLimit: string;
+  /** Shown beside the count while a column holds more cards than its limit. @default "Over limit" */
+  over: string;
+  /** What an empty column says when it has no `empty` of its own. @default "No cards" */
+  empty: string;
+  /** The no-script move menu's button. @default "Move" */
+  move: string;
+  /** Accessible name of each no-script "move to" button (its visible text is the column's title). @default "Move {card} to {column}" */
+  moveTo: string;
+};
+
+/** English defaults of {@link KanbanLabels}. */
+export const KANBAN_LABELS: KanbanLabels = {
+  instructions:
+    "Press Space or Enter to lift the card, the arrow keys to move it (left and right between columns, up and down within one), Space or Enter to drop it, Escape to cancel.",
+  lifted: "{card} lifted. {column}, position {position} of {total}.",
+  moved: "Moved {card} to {column}, position {position} of {total}.",
+  dropped: "{card} dropped in {column}, position {position} of {total}.",
+  cancelled: "Move cancelled. {card} is back in {column}, position {position} of {total}.",
+  count: "{count} cards",
+  countLimit: "{count} cards, limit {limit}",
+  over: "Over limit",
+  empty: "No cards",
+  move: "Move",
+  moveTo: "Move {card} to {column}",
+};
+
+const fill = (template: string, values: Readonly<Record<string, string | number>>): string =>
+  template.replace(/\{(\w+)\}/g, (whole, key: string) => (key in values ? String(values[key]) : whole));
+
+/** One card. Only `id` and `title` are needed; the rest are slots. */
+export type KanbanCardData = {
+  /** What a move posts as `card`, and what `kanban:move` reports. Unique on the board. */
+  id: string;
+  /** The card's title: shown, and its name in every announcement and in the no-script move menu. */
+  title: string;
+  /** The title links here (the card's own page). */
+  href?: string;
+  /** Under the title: badges, an avatar, a due date. */
+  meta?: Html;
+  /**
+   * The card's whole body, drawn by the app, in place of the title and
+   * `meta` (the `title` still names the card).
+   */
+  content?: Html;
+  /** The card cannot be moved: no drag, no keyboard lift, no move menu. */
+  locked?: boolean;
+  /** Extra attributes on the card's `<li>`. */
+  attrs?: Attrs;
+};
+
+/** One column. */
+export type KanbanColumnData = {
+  /** What a move posts as `column` (and `from`), and what `kanban:move` reports. */
+  id: string;
+  /** The column's heading. */
+  title: string;
+  /** The cards, in order. */
+  cards: KanbanCardData[];
+  /**
+   * The column's total when `cards` is only a page of it. kanban.js moves
+   * it by one on each move in or out. @default cards.length
+   */
+  count?: number;
+  /**
+   * A work-in-progress limit: the header shows "count / limit", and a
+   * column over it is marked (`data-over`) in the danger tone with
+   * `labels.over` beside the count — words, not colour alone. A move into
+   * a full column is not refused; a `kanban:move` listener may refuse it.
+   */
+  limit?: number;
+  /** What the column shows while it holds no card. @default `labels.empty` */
+  empty?: Html;
+  /** In the header after the count: a menu, an add button. */
+  actions?: Html;
+  /** Under the list: an "add a card" form, a "show more" link. */
+  footer?: Html;
+  /** Extra attributes on the column's `<section>`. */
+  attrs?: Attrs;
+};
+
+/** The heading level of the column titles. */
+export type KanbanHeadingLevel = 2 | 3 | 4 | 5 | 6;
+
+export type KanbanProps = {
+  /**
+   * Required. The board is `#<id>`, a column `#<id>-col-<column id>`, a
+   * card `#<id>-card-<card id>` — stable, so a swap keeps focus and a
+   * single column can be swapped alone.
+   */
+  id: string;
+  /** The columns, in order. */
+  columns: KanbanColumnData[];
+  /** A visible heading above the board; it also names the board. */
+  label?: string;
+  /** The board's accessible name when no `label` shows. */
+  ariaLabel?: string;
+  /** Level of the column titles; `label` is one level above. @default 3 */
+  headingLevel?: KanbanHeadingLevel;
+  /**
+   * Where a move posts (`card`, `from`, `column`, `index`; read them with
+   * {@link kanbanMove}). With the rAPId runtime the post is a swap of
+   * `swapTarget`, so the server answers with the board re-rendered;
+   * without it, a plain form post (answer with a redirect back). Without
+   * an action the board is client-only: a move stays in the page and
+   * `kanban:move` is the app's hook.
+   */
+  action?: string;
+  /** What the move posts replace. @default `#<id>` (the server answers with `Kanban(props)`) */
+  swapTarget?: string;
+  /** CSRF token for the move forms. */
+  csrfToken?: string;
+  /** Name of the CSRF field. @default "_csrf" */
+  csrfField?: string;
+  /** More hidden fields every move posts (the board's own id on the server, a filter). */
+  fields?: Readonly<Record<string, string>>;
+  /** Wording of the announcements, counts and the no-script menu, any subset replaced (see {@link KanbanLabels}). */
+  labels?: Partial<KanbanLabels>;
+  /** Extra attributes on the board's `<section>`. */
+  attrs?: Attrs;
+};
+
+const columnId = (board: KanbanProps, column: KanbanColumnData) => `${board.id}-col-${column.id}`;
+
+function moveMenu(board: KanbanProps, column: KanbanColumnData, card: KanbanCardData, l: KanbanLabels): Html {
+  if (!board.action || card.locked) return html``;
+  const others = board.columns.filter((c) => c.id !== column.id);
+  if (!others.length) return html``;
+  return html`
+    <details class="kanban__move">
+      <summary class="kanban__move-toggle">${l
+        .move}${Icon("chevronDown", { size: 14 })}</summary>
+      <form class="kanban__move-form" method="post" action="${board
+        .action}">${CsrfField({ token: board.csrfToken, name: board.csrfField })}${Object.entries(board.fields ?? {})
+        .map(([name, value]) => html`<input type="hidden" name="${name}" value="${value}">`)}<input type="hidden"
+          name="card" value="${card.id}"><input type="hidden" name="from" value="${column.id}">${others.map((c) =>
+            html`
+              <button type="submit" class="kanban__move-to" name="column" value="${c.id}"
+                aria-label="${fill(
+                  l.moveTo,
+                  { card: card.title, column: c.title },
+                )}">${c.title}</button>
+            `
+          )}</form>
+    </details>
+  `;
+}
+
+/**
+ * One card on its own — the fragment a server answers with when one card
+ * changed (`rapid.swap(url, "#<board>-card-<id>", { swap: "outer" })`).
+ * Takes the same props the board took, and the column it sits in.
+ */
+export function KanbanCard(board: KanbanProps, column: KanbanColumnData, card: KanbanCardData): Html {
+  const l = resolveLabels(KANBAN_LABELS, board.labels);
+  const title = card.href
+    ? html`<a class="kanban__card-title" href="${card.href}">${card.title}</a>`
+    : html`<span class="kanban__card-title">${card.title}</span>`;
+  const body = card.content ??
+    html`${title}${card.meta ? html`<div class="kanban__card-meta">${card.meta}</div>` : ""}`;
+  return html`
+    <li ${classAttrs(
+      "kanban__card",
+      mergeAttrs(card.attrs, {
+        id: `${board.id}-card-${card.id}`,
+        "data-kanban-card": card.id,
+        "data-kanban-title": card.title,
+        "data-kanban-locked": card.locked ? "" : undefined,
+      }),
+    )}>${body}${moveMenu(board, column, card, l)}</li>
+  `;
+}
+
+/**
+ * One column on its own — a complete swap fragment (§3): heading, count,
+ * cards, empty note, footer and the no-script move menus. A server
+ * answers a lazy column, a live update or a "show more" with it
+ * (`rapid.swap(url, "#<board>-col-<id>", { swap: "outer" })`); kanban.js
+ * picks it up wherever it lands inside the board. Takes the board's props
+ * (the move menus list the other columns) and the column, or its id.
+ */
+export function KanbanColumn(board: KanbanProps, column: KanbanColumnData | string): Html {
+  const col = typeof column === "string" ? board.columns.find((c) => c.id === column) : column;
+  if (!col) throw new Error(`KanbanColumn: no column "${String(column)}" on board "${board.id}"`);
+  const l = resolveLabels(KANBAN_LABELS, board.labels);
+  const id = columnId(board, col);
+  const level = board.headingLevel ?? 3;
+  const count = col.count ?? col.cards.length;
+  const over = col.limit !== undefined && count > col.limit;
+  const figure = col.limit === undefined ? String(count) : `${count} / ${col.limit}`;
+  const spoken = fill(col.limit === undefined ? l.count : l.countLimit, { count, limit: col.limit ?? "" });
+  const heading = html`<h${level} class="kanban__title" id="${id}-title">${col.title}</h${level}>`;
+  return html`
+    <section ${classAttrs(
+      "kanban__column",
+      mergeAttrs(col.attrs, {
+        id,
+        "data-kanban-column": col.id,
+        "data-kanban-column-title": col.title,
+        "aria-labelledby": `${id}-title`,
+        "data-over": over ? "" : undefined,
+      }),
+    )}>
+      <header class="kanban__head">${heading}<span ${renderAttrs({
+        class: "kanban__count",
+        "data-kanban-count": String(count),
+        "data-kanban-limit": col.limit === undefined ? undefined : String(col.limit),
+      })}><span aria-hidden="true" data-kanban-count-text>${figure}</span><span class="sr-only"
+          data-kanban-count-spoken>${spoken}</span></span>${col.limit === undefined
+            ? ""
+            : html`<span class="kanban__over">${Icon("warning", { size: 14 })}${l.over}</span>`}${col.actions
+            ? html`<span class="kanban__actions">${col.actions}</span>`
+            : ""}</header>
+      <ul class="kanban__list" role="list" aria-labelledby="${id}-title" data-kanban-list>${col.cards.map((card) =>
+        KanbanCard(board, col, card)
+      )}<li ${renderAttrs({
+        class: "kanban__empty",
+        "data-kanban-empty": "",
+        hidden: col.cards.length ? "" : undefined,
+      })}>${col.empty ?? l.empty}</li></ul>${col.footer ? html`<div class="kanban__footer">${col.footer}</div>` : ""}
+    </section>
+  `;
+}
+
+/**
+ * A Kanban board: columns of cards moved between and within columns.
+ *
+ * By pointer: a press becomes a drag after a few pixels (a click still
+ * clicks; a finger rests on the card for a moment first, so a swipe still
+ * scrolls the page or the board); the card follows the pointer with a
+ * slight tilt from its speed, a placeholder shows where it will land, the
+ * column under it is highlighted, a column list and the board scroll when
+ * the pointer nears their edge, and the card settles into place. By
+ * keyboard: focus a card, Space or Enter lifts it, ←/→ move it between
+ * columns, ↑/↓ within one, Space or Enter drops it, Escape puts it back —
+ * every step announced through a polite live region in the wording of
+ * `labels`. Column counts follow every move; a column over its `limit` is
+ * marked.
+ *
+ * A move is a cancelable `kanban:move` event on the card (`detail: { card,
+ * from, to, index, fromIndex }`); refused, the card goes back. With an
+ * `action` the board then posts `card`, `from`, `column` and `index` from
+ * its hidden form (`requestSubmit()` — with rAPId a swap of the board,
+ * without it a plain post), and each card carries a no-script "Move"
+ * menu of one POST button per other column (hidden once the script runs),
+ * so the board works with no script at all. {@link KanbanColumn} and
+ * {@link KanbanCard} render one column or one card alone.
+ */
+export function Kanban(props: KanbanProps): Html {
+  const l = resolveLabels(KANBAN_LABELS, props.labels);
+  const level = props.headingLevel ?? 3;
+  const labelId = `${props.id}-label`;
+  const label = props.label
+    ? html`<h${level - 1} class="kanban__label" id="${labelId}">${props.label}</h${level - 1}>`
+    : "";
+  const form = props.action
+    ? html`
+      <form ${renderAttrs({
+        class: "kanban__form",
+        id: `${props.id}-move`,
+        method: "post",
+        action: props.action,
+        "data-action": props.action,
+        "data-target": props.swapTarget ?? `#${props.id}`,
+        "data-swap": "outer",
+        "data-kanban-form": "",
+        hidden: "",
+      })}>${CsrfField({ token: props.csrfToken, name: props.csrfField })}${Object.entries(props.fields ?? {}).map((
+        [name, value],
+      ) => html`<input type="hidden" name="${name}" value="${value}">`)}<input type="hidden" name="card"
+          data-kanban-field="card"><input type="hidden" name="from" data-kanban-field="from"><input type="hidden"
+          name="column" data-kanban-field="column"><input type="hidden" name="index" data-kanban-field="index"></form>
+    `
+    : "";
+  return html`
+    <section ${classAttrs(
+      "kanban",
+      mergeAttrs(props.attrs, {
+        id: props.id,
+        "data-kanban": "",
+        "aria-labelledby": props.label ? labelId : undefined,
+        "aria-label": props.label ? undefined : props.ariaLabel,
+        ...labelAttrs({
+          lifted: l.lifted,
+          moved: l.moved,
+          dropped: l.dropped,
+          cancelled: l.cancelled,
+          count: l.count,
+          countLimit: l.countLimit,
+        }),
+      }),
+    )}>${label}<span id="${props.id}-help" hidden data-kanban-help>${l.instructions}</span>
+      <div class="kanban__columns" data-kanban-columns>${props.columns.map((col) => KanbanColumn(props, col))}</div>
+      ${form}
+    </section>
+  `;
+}
+
+/** A move as a handler reads it — see {@link kanbanMove}. */
+export type KanbanMove = {
+  /** The card's id. */
+  card: string;
+  /** The column it came from (absent from a hand-written form that left it out). */
+  from?: string;
+  /** The column it goes to. */
+  column: string;
+  /**
+   * Its place in that column, from 0, counted without the card itself.
+   * Absent from a no-script move menu post: put it at the end.
+   */
+  index?: number;
+};
+
+/**
+ * The move a board posted, for a handler: `card`, `from`, `column` and
+ * `index` (a whole number ≥ 0, else absent). `undefined` when the body is
+ * not a move. Takes a `FormData`, a `URLSearchParams` or a parsed body.
+ */
+export function kanbanMove(
+  body: FormData | URLSearchParams | Readonly<Record<string, unknown>>,
+): KanbanMove | undefined {
+  const get = (key: string): string | undefined => {
+    if (body instanceof FormData || body instanceof URLSearchParams) {
+      const value = body.get(key);
+      return typeof value === "string" ? value : undefined;
+    }
+    const value = (body as Readonly<Record<string, unknown>>)[key];
+    if (Array.isArray(value)) return value.length ? String(value[0]) : undefined;
+    return value === undefined || value === null ? undefined : String(value);
+  };
+  const card = get("card");
+  const column = get("column");
+  if (!card || !column) return undefined;
+  const raw = get("index");
+  const index = raw !== undefined && /^\d+$/.test(raw) ? Number(raw) : undefined;
+  const from = get("from") || undefined;
+  return { card, column, ...(from ? { from } : {}), ...(index === undefined ? {} : { index }) };
+}

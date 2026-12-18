@@ -105,6 +105,14 @@ export type DemoRoutes = {
   deleteFile: (id: string) => string;
   /** Dismisses one sample notification (POST); answers with nothing. One URL for every row on a static page. */
   dismissNote: (id: string) => string;
+  /** Where the server Kanban board posts a move (`card`, `from`, `column`, `index`); the app answers with the board. */
+  kanbanMove: string;
+  /**
+   * What that post replaces instead of the board: a static page has no
+   * server to re-render the board, so it swaps a line echoing the posted
+   * fields. Unset in the app (the board itself).
+   */
+  kanbanTarget?: string;
 };
 
 /**
@@ -148,6 +156,8 @@ export const staticRoutes: DemoRoutes = {
   fail: "?fail",
   deleteFile: () => "?delete-file",
   dismissNote: () => "?dismiss-note",
+  kanbanMove: "?kanban-move",
+  kanbanTarget: "#cat-kanban-posted",
 };
 
 /**

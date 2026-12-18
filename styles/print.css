@@ -87,8 +87,15 @@
   .code__pre,
   .diff__scroll,
   .live-feed--scroll .live-feed__list,
+  .kanban__list,
   .chat {
     max-height: none;
+    overflow: visible;
+  }
+
+  /* A board's columns wrap onto the page instead of scrolling sideways. */
+  .kanban__columns {
+    flex-wrap: wrap;
     overflow: visible;
   }
 
