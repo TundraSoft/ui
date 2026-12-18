@@ -1,5 +1,5 @@
 import { type Html, html } from "@tundralibs/rapid/ui";
-import { renderAttrs } from "../../shared/attrs.ts";
+import { type Attrs, renderAttrs } from "../../shared/attrs.ts";
 import { cx } from "../../shared/classnames.ts";
 
 export type PopoverProps = {
@@ -24,22 +24,31 @@ export type PopoverProps = {
    * @deprecated Use `ariaLabel`.
    */
   label?: string;
+  /**
+   * Extra attributes on the panel, after its own (which they cannot
+   * replace: `id`, `role`, `hidden`, the lazy-load pair); a `class` merges.
+   */
+  panelAttrs?: Attrs;
 };
 
 export function Popover(props: PopoverProps): Html {
+  const { class: panelClass, ...panelRest } = props.panelAttrs ?? {};
+  for (const own of ["id", "role", "hidden", "data-action", "data-load"]) delete panelRest[own];
+  const extra = props.panelAttrs ? renderAttrs(panelRest) : "";
   return html`
     <div class="${cx(
       "popover",
       props.align === "start" && "popover--start",
       props.align === "end" && "popover--end",
     )}" data-popover>
-      ${props.trigger ?? ""}<div class="popover__panel" id="${props.id}" role="dialog" ${renderAttrs({
-        "aria-label": props.ariaLabel ?? props.label,
-        hidden: props.open ? undefined : "",
-        // rAPId reads the URL from data-action; data-load is only the marker.
-        "data-action": props.loadFrom,
-        "data-load": props.loadFrom ? "" : undefined,
-      })}>
+      ${props.trigger ?? ""}<div class="${cx("popover__panel", panelClass)}" id="${props
+        .id}" role="dialog" ${renderAttrs({
+          "aria-label": props.ariaLabel ?? props.label,
+          hidden: props.open ? undefined : "",
+          // rAPId reads the URL from data-action; data-load is only the marker.
+          "data-action": props.loadFrom,
+          "data-load": props.loadFrom ? "" : undefined,
+        })}${extra}>
         <span class="popover__arrow"></span>${props.content ?? ""}
       </div>
     </div>

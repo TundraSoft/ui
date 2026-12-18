@@ -121,6 +121,7 @@
 
 /* v3.3 additions (2026-12-02) */
 @import "../components/sortable/sortable.css" layer(components);
+@import "../components/inbox/inbox.css" layer(components);
 @import "../components/inline-edit/inline-edit.css" layer(components);
 
 /* Section, CompareTable, LogoCloud, Chat */

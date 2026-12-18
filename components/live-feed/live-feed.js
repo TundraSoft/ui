@@ -71,6 +71,9 @@
   function away(root) {
     const list = listOf(root);
     if (!list) return false;
+    // A feed that is not drawn (in a closed panel, a hidden tab) has no
+    // reader to scroll away: its pushes land at once.
+    if (!list.getClientRects().length) return false;
     const box = scroller(list);
     // The list scrolls inside itself: its own offset says where the reader is.
     if (box === list) {

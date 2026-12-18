@@ -92,6 +92,7 @@ import { usage as rollingNumberUsage } from "./usage/rolling-number.ts";
 import { usage as resendUsage } from "./usage/resend.ts";
 import { usage as uptimeBarUsage } from "./usage/uptime-bar.ts";
 import { usage as notificationBellUsage } from "./usage/notification-bell.ts";
+import { usage as inboxUsage } from "./usage/inbox.ts";
 import { usage as statusIslandUsage } from "./usage/status-island.ts";
 import { usage as streamingTextUsage } from "./usage/streaming-text.ts";
 import { usage as likeButtonUsage } from "./usage/like-button.ts";
@@ -168,6 +169,7 @@ const splitUsage: Record<string, UsageExample[]>[] = [
   resendUsage,
   uptimeBarUsage,
   notificationBellUsage,
+  inboxUsage,
   statusIslandUsage,
   streamingTextUsage,
   likeButtonUsage,

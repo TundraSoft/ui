@@ -343,6 +343,11 @@ export const COMPONENTS: Record<string, ComponentInfo> = {
     icon: "bell",
     blurb: "An unread count that rings and rolls when it grows.",
   },
+  inbox: {
+    label: "Inbox",
+    icon: "mail",
+    blurb: "Notifications under a bell: unread tabs, mark read, live arrivals.",
+  },
   "status-island": {
     label: "Status island",
     icon: "clock",
@@ -527,7 +532,10 @@ export const COMPONENT_TREE: readonly {
     icon: "bell",
     blurb: "Messages, dialogs and guidance.",
     sections: [
-      { label: "Messages", items: ["alert", "toast", "banner", "consent", "notification-bell", "status-island"] },
+      {
+        label: "Messages",
+        items: ["alert", "toast", "banner", "consent", "notification-bell", "inbox", "status-island"],
+      },
       { label: "Dialogs & guides", items: ["modal", "sheet", "tour"] },
       { label: "Connection & loading", items: ["live-status", "loading-bar", "streaming-text"] },
     ],
