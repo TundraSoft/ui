@@ -36,7 +36,7 @@
 @media screen and (prefers-color-scheme: dark) {
   :root:not([data-theme="light"]):not([data-theme-default="light"]) {
     --color-primary: #818cf8;
-    --color-primary-strong: #6366f1;
+    --color-primary-strong: #a5b4fc;
     --color-primary-contrast: #0f172a;
     --color-accent: #818cf8;
     --color-accent-strong: #a5b4fc;
@@ -66,7 +66,7 @@
   :root[data-theme="dark"],
   :root[data-theme-default="dark"]:not([data-theme="light"]) {
     --color-primary: #818cf8;
-    --color-primary-strong: #6366f1;
+    --color-primary-strong: #a5b4fc;
     --color-primary-contrast: #0f172a;
     --color-accent: #818cf8;
     --color-accent-strong: #a5b4fc;
