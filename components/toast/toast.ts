@@ -2,7 +2,8 @@ import { type Html, html } from "@tundralibs/rapid/ui";
 import { type Attrs, classAttrs, mergeAttrs, renderAttrs } from "../../shared/attrs.ts";
 import { cx } from "../../shared/classnames.ts";
 import { Icon } from "../../shared/icons.ts";
-import { resolveLabels } from "../../shared/labels.ts";
+import { labelAttrs, resolveLabels } from "../../shared/labels.ts";
+import { shortcutAttrs } from "../shortcuts/shortcuts.ts";
 
 /** The text `Toast` prints of its own. */
 export type ToastLabels = {
@@ -41,8 +42,14 @@ export type ToastProps = {
   icon?: Html | false;
   /** Inline action such as "Undo" — give it `data-action`/`data-target` to swap. */
   action?: { label: string; attrs?: Attrs };
+  /** A × that removes it. @default true (an `Alert` and a `Banner` default to false) */
   dismissible?: boolean;
-  /** Auto-remove after this many ms (see toast.js). */
+  /**
+   * Auto-remove after this many ms (see toast.js). A toast with an action
+   * (Undo) stays at least 10 s, and the clock stops while the pointer or
+   * focus is in the region — `Alt+T` (ToastRegion's `hotkey`) takes focus
+   * to the newest toast.
+   */
   autoDismissMs?: number;
   /**
    * With `autoDismissMs`: the time left runs down where you can see it —
@@ -124,7 +131,7 @@ export function Toast(props: ToastProps): Html {
   }${
     props.dismissible !== false &&
     html`<button type="button" class="toast__close" data-dismiss aria-label="${l.dismiss}">${
-      Icon("x", { size: 15 })
+      Icon("x", { size: 16 })
     }</button>`
   }${countdown}</div>`;
 }
@@ -143,7 +150,11 @@ export const UNDO_TOAST_LABELS: UndoToastLabels = { undo: "Undo", dismiss: "Dism
 export type UndoToastProps = {
   /** The `<template>`'s id — what `undoAttrs({ toast: "#<id>" })` names. */
   id: string;
-  /** How long Undo is offered, in ms; the delete is sent when it runs out. @default 5000 */
+  /**
+   * How long Undo is offered, in ms; the delete is sent when it runs out.
+   * Never under 10 000 (a toast with an action stays long enough to reach
+   * from the keyboard). @default 10000
+   */
   ms?: number;
   /** @default "ink" */
   variant?: ToastVariant;
@@ -167,7 +178,7 @@ export function UndoToast(props: UndoToastProps): Html {
       body: html`<span data-undo-text></span>`,
       action: { label: l.undo, attrs: { "data-undo-restore": "" } },
       countdown: props.countdown ?? "ring",
-      autoDismissMs: props.ms ?? 5000,
+      autoDismissMs: props.ms ?? 10000,
       labels: { dismiss: l.dismiss },
     })
   }</template>`;
@@ -217,9 +228,35 @@ export type ToastPosition =
   | "top-start"
   | "top-center";
 
+/** The text a `ToastRegion` prints of its own. */
+export type ToastRegionLabels = {
+  /** The region's name (the hotkey follows it in brackets). @default "Notifications" */
+  name: string;
+  /** What the hotkey does, as the page's keyboard-shortcut list shows it. @default "Go to the newest notification" */
+  shortcut: string;
+  /** Said after a toast that holds an action; `{key}` is the hotkey. @default "Press {key} to reach it." */
+  reach: string;
+};
+
+/** English defaults of `ToastRegionLabels`. */
+export const TOAST_REGION_LABELS: ToastRegionLabels = {
+  name: "Notifications",
+  shortcut: "Go to the newest notification",
+  reach: "Press {key} to reach it.",
+};
+
 export type ToastRegionProps = {
   /** @default "toast-region" */
   id?: string;
+  /**
+   * The key that moves focus to the newest toast's first control (its
+   * Undo), stopping every clock in the region; Escape there goes back to
+   * where focus was. Listed in the page's `ShortcutsDialog`. `false` for
+   * none. @default "Alt+T"
+   */
+  hotkey?: string | false;
+  /** Built-in text; see `ToastRegionLabels`. */
+  labels?: Partial<ToastRegionLabels>;
   /** Toasts rendered with the page. */
   toasts?: Html[];
   /** Most toasts shown at once; the oldest leave first. @default 4 */
@@ -292,9 +329,22 @@ export function ToastTemplate(props: ToastTemplateProps): Html {
  * into it. Where the browser has the Popover API, toast.js shows the
  * region as a manual popover so it sits in the top layer above any open
  * `<dialog>`; elsewhere it is a fixed element under the toast z-index.
+ * At the bottom it clears a phone tab bar (`--layout-tabbar-height`), the
+ * home indicator and a showing consent banner.
+ *
+ * Screen readers: without the script it is a polite live region; with it,
+ * toast.js says each new toast through `uiLive.announce` instead — a
+ * danger toast at once, the rest politely, from inside an open modal
+ * dialog too (the region behind one is inert), and a toast with an action
+ * ends with "Press Alt+T to reach it."
+ *
+ * Which to use: a toast is a one-off result ("Saved", "Deleted — Undo");
+ * a `StatusIsland` follows background work that runs a while.
  */
 export function ToastRegion(props: ToastRegionProps = {}): Html {
   const position = props.position ?? "bottom-end";
+  const l = resolveLabels(TOAST_REGION_LABELS, props.labels);
+  const hotkey = props.hotkey === false ? undefined : props.hotkey ?? "Alt+T";
   return html`
     <div ${renderAttrs({
       class: cx(
@@ -305,9 +355,15 @@ export function ToastRegion(props: ToastRegionProps = {}): Html {
       id: props.id ?? "toast-region",
       role: "status",
       "aria-live": "polite",
+      "aria-atomic": "false",
+      "aria-label": hotkey ? `${l.name} (${hotkey})` : l.name,
       "data-toast-max": props.max ? String(props.max) : undefined,
       "data-toast-position": position,
       "data-toast-stack": props.stack ? "" : undefined,
+      "data-toast-hotkey": hotkey,
+      ...(hotkey ? shortcutAttrs({ keys: hotkey, label: l.shortcut }) : {}),
+      "aria-keyshortcuts": hotkey,
+      ...labelAttrs({ reach: hotkey ? l.reach : undefined }),
     })}>${props.toasts ?? []}</div>
   `;
 }

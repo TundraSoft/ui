@@ -7,12 +7,14 @@
   position: fixed;
   inset-inline: 0;
   bottom: 0;
-  /* The toasts' level: the core template renders the banner after the
-     toast region, so it paints above a toast — nothing may sit on its
-     Reject button. */
+  /* The toasts' level. Nothing may sit on its Reject button: the toast
+     region (in the top layer where it can be) moves up above the card
+     instead, by --consent-block-size (consent.js). */
   z-index: var(--z-toast);
   padding: var(--space-4);
   padding-bottom: max(var(--space-4), env(safe-area-inset-bottom));
+  /* Above a phone tab bar (RailLayout publishes its height). */
+  margin-bottom: var(--layout-tabbar-height, 0px);
   pointer-events: none;
 }
 
