@@ -15415,6 +15415,31 @@ async function otpStates(group: string): Promise<void> {
     fail(`select: two Selects in a narrow cell overflow or overlap (${JSON.stringify(fit)})`);
   }
   await s.close();
+
+  // A checkbox whose label wraps keeps its drawn tick the box's size: the mark is a flex item
+  // beside a long label and shrank to about 10px of an 18px box (found by Brevily at 390px).
+  const c = await open("choice");
+  const mark = await c.evaluate(() => {
+    const first = document.querySelector<HTMLElement>(".choice:has(.choice__mark)")!;
+    const probe = first.cloneNode(true) as HTMLElement;
+    probe.querySelectorAll("[id]").forEach((e) => e.removeAttribute("id"));
+    probe.querySelector<HTMLInputElement>(".choice__input")!.checked = true;
+    const text = [...probe.children].find((e) => !e.matches(".choice__input, .choice__mark"))!;
+    text.textContent = "I agree to the Terms of service and the Data processing terms of this account";
+    const box = document.createElement("div");
+    box.style.setProperty("width", "200px");
+    box.append(probe);
+    document.body.append(box);
+    const input = probe.querySelector(".choice__input")!.getBoundingClientRect();
+    const m = probe.querySelector(".choice__mark")!.getBoundingClientRect();
+    const out = { input: input.width, mark: m.width, left: m.left - input.left, lines: text.getClientRects().length };
+    box.remove();
+    return out;
+  });
+  if (Math.abs(mark.mark - mark.input) > 0.5 || Math.abs(mark.left) > 0.5) {
+    fail(`choice: a wrapping label shrank or moved the drawn tick (${JSON.stringify(mark)})`);
+  }
+  await c.close();
 }
 
 async function asks038(group: string): Promise<void> {
