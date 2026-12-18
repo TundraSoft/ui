@@ -5929,7 +5929,7 @@ if (await pathExists("dist/ui.js") && await pathExists("dist/ui.css")) {
   })).replace(/\s+/g, " ").replace(/> </g, "><");
   check(
     chart.includes('aria-describedby="ch-summary ch-data"') &&
-      chart.includes('<table class="chart__data" id="ch-data">') &&
+      chart.includes('<div class="chart__data" id="ch-data"><table>') &&
       chart.includes('<th scope="row">y</th><td>2</td>'),
     `UI review data: Chart table and summary (${chart})`,
   );
