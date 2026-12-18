@@ -281,11 +281,10 @@ export function Navbar(props: NavbarProps): Html {
         )
       }>${link.label}</a>`;
     }
-    return html`
-      <a class="${cx("navbar__link", link.active && "navbar__link--active")}" href="${link.href}" ${renderAttrs({
-        "aria-current": current,
-      })}>${link.label}</a>
-    `;
+    if (link.active) {
+      return html`<a class="navbar__link navbar__link--active" href="${link.href}" aria-current="page">${link.label}</a>`;
+    }
+    return html`<a class="navbar__link" href="${link.href}">${link.label}</a>`;
   });
 
   return html`

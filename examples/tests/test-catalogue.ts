@@ -1413,9 +1413,10 @@ async function brevilyDesignFixes(group: string): Promise<void> {
     const read = () =>
       p.evaluate(() => {
         const sb = document.getElementById("cat-sb-full")!;
+        // On the rail a label is hidden from sight but still names its control.
         const shown = (sel: string) => {
           const el = sb.querySelector(sel) as HTMLElement | null;
-          return !!el && el.getClientRects().length > 0;
+          return !!el && el.getClientRects().length > 0 && el.getBoundingClientRect().width > 1;
         };
         const t = sb.querySelector(".sidebar__collapse-toggle")!.getBoundingClientRect();
         const r = sb.getBoundingClientRect();
@@ -1431,7 +1432,8 @@ async function brevilyDesignFixes(group: string): Promise<void> {
           foot: shown(".sidebar__foot"),
           label: shown(".sidebar__label"),
           sectionLabel: shown(".sidebar__section-label"),
-          title: document.getElementById("cat-sb-full-create")!.getAttribute("title"),
+          // The rail shows a folded control's label as the kit tooltip, not a title.
+          title: document.getElementById("cat-sb-full-create")!.getAttribute("data-tip"),
           width: Math.round(r.width),
         };
       });
@@ -1530,6 +1532,516 @@ async function brevilyDesignFixes(group: string): Promise<void> {
 }
 
 /**
+ * Round 4 (2026-12-18): the Navbar and the Sidebar. Six bugs — the phone
+ * menu's links gone on desktop after it was closed, no Escape or outside
+ * press, no aria-current on a current top-level link, a restored rail
+ * with an "expanded" toggle, the rail snapping in after the first paint,
+ * a menu or drawer left open over the page after a link pick, the flyout
+ * on the wrong side in RTL — and the polish: scroll shadow / hide, the
+ * current-link indicator, the animated menu and its menu/x toggle, rail
+ * tips, swipe to close the drawer, a collapse shortcut, a resizable
+ * sidebar and links folding into More.
+ */
+async function navSidebarRound4(group: string): Promise<void> {
+  if (group !== "navigation") return;
+  type Options = { width?: number; height?: number; js?: boolean; reduce?: boolean };
+  const open = async (name: string, o: Options = {}) => {
+    const p = await browser.newPage();
+    await p.emulateMediaFeatures([
+      { name: "prefers-color-scheme", value: "light" },
+      { name: "prefers-reduced-motion", value: o.reduce ? "reduce" : "no-preference" },
+    ]);
+    await p.setViewport({ width: o.width ?? 1280, height: o.height ?? 800 });
+    if (o.js === false) await p.setJavaScriptEnabled(false);
+    else p.on("pageerror", (e) => fail(`${fileOf(name)} (round 4): pageerror: ${e}`));
+    await p.goto(`file://${root}/${fileOf(name)}`, { waitUntil: "networkidle0", timeout: 30000 });
+    return p;
+  };
+  const centre = (p: Page, selector: string) =>
+    p.$eval(selector, (el) => {
+      el.scrollIntoView({ block: "center", inline: "nearest", behavior: "instant" });
+      const r = el.getBoundingClientRect();
+      return { x: r.left + r.width / 2, y: r.top + r.height / 2 };
+    });
+  const press = async (p: Page, selector: string) => {
+    const at = await centre(p, selector);
+    await p.mouse.click(at.x, at.y);
+  };
+
+  /* ---------------------------------------------------------- the navbar */
+  {
+    const p = await open("navbar", { width: 375 });
+    const menu = () =>
+      p.evaluate(() => {
+        const nav = document.getElementById("cat-nav-1-nav")!;
+        const toggle = document.querySelector<HTMLElement>("#cat-nav-1 .navbar__toggle")!;
+        const icons = [...toggle.querySelectorAll("svg")].map((svg) => getComputedStyle(svg).opacity);
+        return {
+          open: nav.classList.contains("is-open"),
+          display: getComputedStyle(nav).display,
+          hiddenAttr: nav.hidden,
+          expanded: toggle.getAttribute("aria-expanded"),
+          focus: document.activeElement === toggle,
+          animations: nav.getAnimations().map((a) => (a as CSSAnimation).animationName ?? ""),
+          icons,
+          links: [...nav.querySelectorAll<HTMLElement>(".navbar__link")].map((a) => a.getBoundingClientRect().width),
+        };
+      });
+    // Bug 1: open, close, widen — the links are on the bar.
+    await press(p, "#cat-nav-1 .navbar__toggle");
+    const opened = await menu();
+    await pause(300);
+    const iconOpen = (await menu()).icons;
+    await press(p, "#cat-nav-1 .navbar__toggle");
+    const closing = await menu();
+    await pause(400);
+    await p.setViewport({ width: 1280, height: 800 });
+    await pause(300);
+    const wide = await menu();
+    check(
+      opened.open && opened.display === "flex" && opened.animations.includes("ui-drop-in") &&
+        iconOpen.join() === "0,1" && closing.animations.includes("ui-drop-out") && !wide.hiddenAttr &&
+        wide.display === "flex" && wide.links.every((w) => w > 0) && !wide.open,
+      `navigation: the phone menu (open, animated, menu → x, close, widen to 1280) ${
+        JSON.stringify({ opened, iconOpen, closing, wide })
+      }`,
+    );
+    // Bug 2: Escape closes it and returns focus; an outside press closes it;
+    // an Escape that closed nothing is not claimed.
+    await p.setViewport({ width: 375, height: 800 });
+    await pause(200);
+    await press(p, "#cat-nav-1 .navbar__toggle");
+    await p.focus("#cat-nav-1-nav .navbar__link");
+    await p.keyboard.press("Escape");
+    await pause(300);
+    const escaped = await menu();
+    await press(p, "#cat-nav-1 .navbar__toggle");
+    await pause(250);
+    await p.mouse.click(5, 790);
+    await pause(300);
+    const outside = await menu();
+    const claimed = await p.evaluate(() => {
+      const event = new KeyboardEvent("keydown", { key: "Escape", bubbles: true, cancelable: true });
+      document.body.dispatchEvent(event);
+      return event.defaultPrevented;
+    });
+    // Bug 6: a link picked in the open menu closes it.
+    await press(p, "#cat-nav-1 .navbar__toggle");
+    await pause(250);
+    await press(p, "#cat-nav-1-nav .navbar__link:last-child");
+    await pause(300);
+    const picked = await menu();
+    check(
+      !escaped.open && escaped.expanded === "false" && escaped.focus && !outside.open &&
+        outside.expanded === "false" && !claimed && !picked.open,
+      `navigation: the phone menu does not close on Escape / outside / a link pick ${
+        JSON.stringify({ escaped, outside, claimed, picked })
+      }`,
+    );
+    await p.close();
+  }
+
+  {
+    // Bug 3: a current top-level link says so; a current section too.
+    const p = await open("navbar");
+    const current = await p.evaluate(() => ({
+      home: document.querySelector("#cat-nav-1 .navbar__link--active")?.getAttribute("aria-current"),
+      products: document.querySelector('#cat-nav-dd [aria-controls="cat-nav-dd-nav-panel-0"]')?.textContent?.trim(),
+    }));
+    check(
+      current.home === "page" && current.products === "Products, current section",
+      `navigation: a current link or section is not announced (${JSON.stringify(current)})`,
+    );
+
+    // (a) scroll: a shadow once scrolled; hide on the way down, back on the way up, kept while focused.
+    const scrolled = async (y: number) => {
+      await p.evaluate((y) => scrollTo({ top: y, behavior: "instant" }), y);
+      await pause(250);
+      return p.evaluate(() => ({
+        shadow: getComputedStyle(document.getElementById("cat-nav-scroll")!).boxShadow,
+        hidden: document.getElementById("cat-nav-hide")!.hasAttribute("data-navbar-hidden"),
+        moved: getComputedStyle(document.getElementById("cat-nav-hide")!).translate,
+      }));
+    };
+    const top = await scrolled(0);
+    const down = await scrolled(700);
+    const up = await scrolled(650);
+    await p.focus("#cat-nav-hide .navbar__link");
+    await scrolled(300);
+    const focused = await scrolled(900);
+    await p.evaluate(() => (document.activeElement as HTMLElement).blur());
+    // A shadow is drawn when any of its colours is not transparent.
+    const flat = (shadow: string) => shadow === "none" || !/rgba?\(/.test(shadow.replace(/rgba\(0, 0, 0, 0\)/g, ""));
+    check(
+      flat(top.shadow) && !flat(down.shadow) && !top.hidden && down.hidden && down.moved !== "none" && !up.hidden &&
+        !focused.hidden,
+      `navigation: Navbar scroll shadow / hide ${JSON.stringify({ top, down, up, focused })}`,
+    );
+    await scrolled(0);
+
+    // (b) the indicator: under the current link, gliding after the pointer,
+    // jumping for keyboard focus, back on leaving.
+    const bar = async () =>
+      await p.evaluate(() => {
+        const nav = document.getElementById("cat-nav-indicator-nav")!;
+        const after = getComputedStyle(nav, "::after");
+        const x = new DOMMatrix(after.transform).m41;
+        const n = nav.getBoundingClientRect();
+        const links = [
+          ...nav.querySelectorAll<HTMLElement>(":scope > .navbar__link, :scope > .navbar__item > .navbar__link"),
+        ]
+          .map((a) => Math.round(a.getBoundingClientRect().left - n.left));
+        return {
+          x: Math.round(x),
+          width: parseFloat(after.width),
+          opacity: after.opacity,
+          links,
+          background: after.backgroundColor,
+        };
+      });
+    await centre(p, "#cat-nav-indicator");
+    const rest = await bar();
+    const first = await centre(p, "#cat-nav-indicator-nav > .navbar__link");
+    await p.mouse.move(first.x, first.y);
+    await pause(60);
+    const gliding = await bar();
+    await pause(400);
+    const hovered = await bar();
+    await p.mouse.move(first.x, first.y + 300);
+    await pause(400);
+    const back = await bar();
+    // Focus the last top-level link from the keyboard and read at once.
+    const keyboard = await p.evaluate(async () => {
+      const nav = document.getElementById("cat-nav-indicator-nav")!;
+      const last = [...nav.querySelectorAll<HTMLElement>(":scope > .navbar__link")].pop()!;
+      last.focus({ focusVisible: true } as FocusOptions);
+      await new Promise((r) => requestAnimationFrame(r));
+      const x = new DOMMatrix(getComputedStyle(nav, "::after").transform).m41;
+      return {
+        x: Math.round(x),
+        want: Math.round(last.getBoundingClientRect().left - nav.getBoundingClientRect().left),
+        visible: last.matches(":focus-visible"),
+      };
+    });
+    const ix = rest.links[1];
+    check(
+      rest.x === ix && rest.width > 0 && rest.opacity === "1" && gliding.x > hovered.x && gliding.x < ix &&
+        hovered.x === rest.links[0] && back.x === ix && (!keyboard.visible || keyboard.x === keyboard.want),
+      `navigation: the Navbar indicator ${JSON.stringify({ rest, gliding, hovered, back, keyboard })}`,
+    );
+    await p.close();
+
+    // Forced colours: the bar is still drawn.
+    const f = await open("navbar");
+    const cdp = await f.createCDPSession();
+    await cdp.send("Emulation.setEmulatedMedia", { features: [{ name: "forced-colors", value: "active" }] });
+    await pause(200);
+    const forced = await f.evaluate(() => {
+      const after = getComputedStyle(document.getElementById("cat-nav-indicator-nav")!, "::after");
+      return { background: after.backgroundColor, width: parseFloat(after.width) };
+    });
+    check(
+      forced.width > 0 && forced.background !== "rgba(0, 0, 0, 0)",
+      `navigation: the indicator vanishes in forced colours (${JSON.stringify(forced)})`,
+    );
+    await f.close();
+
+    // Reduced motion: no glide.
+    const r = await open("navbar", { reduce: true });
+    const still = await r.evaluate(() =>
+      getComputedStyle(document.getElementById("cat-nav-indicator-nav")!, "::after").transitionProperty
+    );
+    check(still === "none" || still === "all", `navigation: the indicator glides under reduced motion (${still})`);
+    await r.close();
+  }
+
+  {
+    // (h) overflow: "more" — links fold into More as the bar narrows and come back.
+    const p = await open("navbar");
+    const read = () =>
+      p.evaluate(() => {
+        const bar = document.getElementById("cat-nav-more")!;
+        const folded = [...bar.querySelectorAll("[data-navbar-folded]")];
+        const more = bar.querySelector<HTMLElement>("[data-navbar-more]")!;
+        const copies = [...more.querySelectorAll<HTMLElement>("[data-navbar-more-for]")].filter((li) => !li.hidden);
+        const brand = bar.querySelector<HTMLElement>(".navbar__brand")!;
+        return {
+          folded: folded.length,
+          copies: copies.map((li) => li.getAttribute("data-navbar-more-for")).join(),
+          want: folded.map((el) => el.getAttribute("data-navbar-index")).join(),
+          more: !more.hidden,
+          overflow: bar.scrollWidth - bar.clientWidth,
+          brandCut: brand.scrollWidth - brand.clientWidth,
+          moreCurrent: more.querySelector(".navbar__link")!.classList.contains("navbar__link--active"),
+          changelogFolded: folded.some((el) => el.textContent?.includes("Changelog")),
+        };
+      });
+    const at: Record<number, Awaited<ReturnType<typeof read>>> = {};
+    for (const width of [1280, 900, 768, 1280]) {
+      await p.setViewport({ width, height: 800 });
+      await pause(300);
+      at[width] = await read();
+      const r = at[width];
+      check(
+        r.overflow <= 1 && r.brandCut <= 1 && r.copies === r.want && r.more === r.folded > 0 &&
+          r.moreCurrent === r.changelogFolded,
+        `navigation@${width}: Navbar overflow "more" ${JSON.stringify(r)}`,
+      );
+    }
+    check(at[768].folded > at[1280].folded, `navigation: nothing folded at 768 (${JSON.stringify(at)})`);
+    // The More panel opens with the folded links in it.
+    await p.setViewport({ width: 900, height: 800 });
+    await pause(300);
+    await press(p, "#cat-nav-more [data-navbar-more] .navbar__link");
+    await pause(300);
+    const panel = await p.evaluate(() => {
+      const panel = document.getElementById("cat-nav-more-nav-panel-more")!;
+      return {
+        shown: !panel.hidden && panel.getBoundingClientRect().height > 0,
+        links: [...panel.querySelectorAll<HTMLElement>("a[href]")].filter((a) => a.getClientRects().length).length,
+        right: panel.getBoundingClientRect().right - innerWidth,
+      };
+    });
+    check(panel.shown && panel.links > 0 && panel.right <= 0, `navigation: the More panel (${JSON.stringify(panel)})`);
+    await p.close();
+  }
+
+  /* --------------------------------------------------------- the sidebar */
+  {
+    const p = await open("sidebar");
+    await p.evaluate(() => localStorage.clear());
+    const toggleOf = (id: string) =>
+      p.evaluate((id) => {
+        const sb = document.getElementById(id)!;
+        const t = sb.querySelector("[data-collapse]")!;
+        return {
+          collapsed: sb.classList.contains("sidebar--collapsed"),
+          expanded: t.getAttribute("aria-expanded"),
+          name: t.getAttribute("aria-label"),
+          width: Math.round(sb.getBoundingClientRect().width),
+        };
+      }, id);
+    // Bug 4: collapse, reload — state and name follow.
+    await p.evaluate(() => {
+      (globalThis as unknown as { events: unknown[] }).events = [];
+      document.addEventListener(
+        "sidebar:collapse",
+        (e) => (globalThis as unknown as { events: unknown[] }).events.push((e as CustomEvent).detail.collapsed),
+      );
+    });
+    await press(p, "#cat-sb-2 [data-collapse]");
+    await pause(300);
+    const events = await p.evaluate(() => (globalThis as unknown as { events: unknown[] }).events);
+    await p.reload({ waitUntil: "networkidle0" });
+    const restored = await toggleOf("cat-sb-2");
+    await press(p, "#cat-sb-2 [data-collapse]");
+    await pause(300);
+    const expandedAgain = await toggleOf("cat-sb-2");
+    check(
+      events.join() === "true" && restored.collapsed && restored.expanded === "false" &&
+        restored.name === "Expand sidebar" && !expandedAgain.collapsed && expandedAgain.expanded === "true" &&
+        expandedAgain.name === "Collapse sidebar",
+      `navigation: the collapse toggle out of step with a restored rail ${
+        JSON.stringify({ events, restored, expandedAgain })
+      }`,
+    );
+    // Bug 5: the server's choice is the first paint and wins over storage.
+    const server = await toggleOf("cat-sb-collapsed");
+    const stored = await p.evaluate(() => localStorage.getItem("ui-sidebar-collapsed:cat-sb-collapsed"));
+    await p.evaluate(() => localStorage.setItem("ui-sidebar-collapsed:cat-sb-collapsed", "0"));
+    await p.reload({ waitUntil: "networkidle0" });
+    const wins = await toggleOf("cat-sb-collapsed");
+    check(
+      server.collapsed && server.expanded === "false" && server.name === "Expand sidebar" && stored === "1" &&
+        wins.collapsed && server.width < 90,
+      `navigation: Sidebar({ collapsed }) ${JSON.stringify({ server, stored, wins })}`,
+    );
+
+    // (d) rail tips: the kit tooltip on keyboard focus, the name kept, no title.
+    await press(p, "#cat-sb-2 [data-collapse]");
+    await pause(400);
+    const tip = await p.evaluate(async () => {
+      const link = document.querySelector<HTMLElement>("#cat-sb-2 .menu__list > li > a.menu__link")!;
+      link.focus({ focusVisible: true } as FocusOptions);
+      await new Promise((r) => setTimeout(r, 300));
+      const bubble = document.getElementById("ui-tip");
+      const label = link.querySelector(".menu__link-label")!;
+      return {
+        tip: link.getAttribute("data-tip"),
+        title: link.getAttribute("title"),
+        bubble: bubble?.textContent?.trim(),
+        shown: bubble ? getComputedStyle(bubble).opacity !== "0" && bubble.getClientRects().length > 0 : false,
+        labelWidth: label.getBoundingClientRect().width,
+        name: label.textContent?.trim(),
+      };
+    });
+    check(
+      tip.tip === tip.name && !tip.title && tip.bubble === tip.name && tip.shown && tip.labelWidth <= 1,
+      `navigation: rail labels are not kit tooltips (${JSON.stringify(tip)})`,
+    );
+
+    // Bug 6: in a right-to-left page the flyout opens on the rail's left.
+    await p.evaluate(() => {
+      document.documentElement.dir = "rtl";
+      (document.activeElement as HTMLElement)?.blur();
+    });
+    await pause(200);
+    const parent = await centre(p, "#cat-sb-2 .menu__link[data-toggle]");
+    // Any scroll closes a flyout: let the scroll that centred it be dispatched first.
+    await pause(150);
+    await p.mouse.move(parent.x, parent.y);
+    await pause(400);
+    const flyout = await p.evaluate(() => {
+      const sb = document.getElementById("cat-sb-2")!.getBoundingClientRect();
+      const f = document.querySelector("#cat-sb-2 .menu__sublist--flyout")?.getBoundingClientRect();
+      return { sidebarLeft: sb.left, flyoutRight: f?.right, flyoutLeft: f?.left };
+    });
+    check(
+      flyout.flyoutRight !== undefined && flyout.flyoutRight <= flyout.sidebarLeft && (flyout.flyoutLeft ?? -1) >= 0,
+      `navigation: the rail flyout in RTL (${JSON.stringify(flyout)})`,
+    );
+    await p.mouse.move(5, 5);
+    await p.evaluate(() => document.documentElement.removeAttribute("dir"));
+    await press(p, "#cat-sb-2 [data-collapse]");
+    await pause(300);
+
+    // (f) the shortcut: "[" toggles, not while typing.
+    const collapsedNow = () =>
+      p.evaluate(() => document.getElementById("cat-sb-resize")!.classList.contains("sidebar--collapsed"));
+    await p.evaluate(() => (document.activeElement as HTMLElement)?.blur());
+    await p.keyboard.press("[");
+    const shortcutOn = await collapsedNow();
+    await p.keyboard.press("[");
+    const shortcutOff = await collapsedNow();
+    await p.evaluate(() => {
+      const input = document.createElement("input");
+      input.id = "r4-typing";
+      document.body.append(input);
+      input.focus();
+    });
+    await p.keyboard.press("[");
+    const typing = await collapsedNow();
+    await p.evaluate(() => document.getElementById("r4-typing")!.remove());
+    check(
+      shortcutOn && !shortcutOff && !typing,
+      `navigation: the collapse shortcut (${JSON.stringify({ shortcutOn, shortcutOff, typing })})`,
+    );
+
+    // (g) resizing: drag, keys, limits, storage, event; gone on the rail.
+    const size = () =>
+      p.evaluate(() => {
+        const sb = document.getElementById("cat-sb-resize")!;
+        const h = sb.querySelector<HTMLElement>(".sidebar__resize")!;
+        return {
+          width: Math.round(sb.getBoundingClientRect().width),
+          now: Number(h.getAttribute("aria-valuenow")),
+          min: Number(h.getAttribute("aria-valuemin")),
+          max: Number(h.getAttribute("aria-valuemax")),
+          stored: localStorage.getItem("ui-sidebar-width:cat-sb-resize"),
+          shown: h.getClientRects().length > 0,
+        };
+      });
+    await p.evaluate(() => {
+      (globalThis as unknown as { sizes: number[] }).sizes = [];
+      document.addEventListener(
+        "sidebar:resize",
+        (e) => (globalThis as unknown as { sizes: number[] }).sizes.push((e as CustomEvent).detail.width),
+      );
+    });
+    const before = await size();
+    const handle = await centre(p, "#cat-sb-resize .sidebar__resize");
+    await p.mouse.move(handle.x, handle.y);
+    await p.mouse.down();
+    await p.mouse.move(handle.x + 60, handle.y, { steps: 6 });
+    await p.mouse.up();
+    await pause(300);
+    const dragged = await size();
+    await p.focus("#cat-sb-resize .sidebar__resize");
+    await p.keyboard.press("ArrowRight");
+    const keyed = await size(); // at once: a key press is not animated
+    await p.keyboard.press("Home");
+    await pause(50);
+    const home = await size();
+    await p.keyboard.press("End");
+    await pause(50);
+    const end = await size();
+    const sizes = await p.evaluate(() => (globalThis as unknown as { sizes: number[] }).sizes);
+    await press(p, "#cat-sb-resize [data-collapse]");
+    await pause(300);
+    const rail = await size();
+    await press(p, "#cat-sb-resize [data-collapse]");
+    check(
+      before.shown && Math.abs(dragged.width - before.width - 60) <= 2 && dragged.now === dragged.width &&
+        dragged.stored === String(dragged.width) && keyed.width === dragged.width + 16 && home.width === home.min &&
+        end.width === end.max && home.min < before.width && end.max > dragged.width && sizes.length >= 4 && !rail.shown,
+      `navigation: the resizable sidebar ${JSON.stringify({ before, dragged, keyed, home, end, sizes, rail })}`,
+    );
+    await p.evaluate(() => localStorage.clear());
+    await p.close();
+  }
+
+  {
+    // Without script the server-rendered rail is already the rail.
+    const p = await open("sidebar", { js: false });
+    const width = await p.$eval("#cat-sb-collapsed", (el) => Math.round(el.getBoundingClientRect().width));
+    check(width < 90, `navigation: Sidebar({ collapsed }) is not the rail before any script (${width})`);
+    await p.close();
+  }
+
+  {
+    // (e) the drawer: follows a drag, springs back, closes past a third or on
+    // a flick; bug 6: a link picked in it closes it.
+    const p = await open("sidebar", { width: 375 });
+    const state = () =>
+      p.evaluate(() => {
+        const sb = document.getElementById("cat-sb-1")!;
+        return { open: sb.classList.contains("is-open"), left: Math.round(sb.getBoundingClientRect().left) };
+      });
+    const openDrawer = async () => {
+      await p.$eval(".navbar__toggle--sidebar[aria-controls='cat-sb-1']", (el) => (el as HTMLElement).click());
+      await pause(400);
+    };
+    await openDrawer();
+    const ease = await p.$eval("#cat-sb-1", (el) => getComputedStyle(el).transitionTimingFunction);
+    await p.mouse.move(150, 400);
+    await p.mouse.down();
+    await p.mouse.move(110, 400, { steps: 8 });
+    const following = await state();
+    await pause(200);
+    await p.mouse.up();
+    await pause(400);
+    const sprang = await state();
+    await p.mouse.move(200, 400);
+    await p.mouse.down();
+    await p.mouse.move(60, 400, { steps: 10 });
+    await pause(150);
+    await p.mouse.up();
+    await pause(400);
+    const far = await state();
+    await openDrawer();
+    await p.mouse.move(200, 400);
+    await p.mouse.down();
+    await p.mouse.move(185, 400);
+    await p.mouse.move(160, 400);
+    await p.mouse.up();
+    await pause(400);
+    const flicked = await state();
+    await openDrawer();
+    await p.$eval("#cat-sb-1 a.menu__link", (a) => (a as HTMLElement).click());
+    await pause(400);
+    const picked = await state();
+    check(
+      ease.includes("0.32, 0.72, 0, 1") && following.open && following.left === -40 && sprang.open &&
+        sprang.left === 0 && !far.open && !flicked.open && !picked.open,
+      `navigation: the sidebar drawer swipe / link pick ${
+        JSON.stringify({ ease, following, sprang, far, flicked, picked })
+      }`,
+    );
+    await p.close();
+  }
+}
+
+/**
  * brevily-design's asks moving to 0.27.0 (2026-10-30): a MenuItem badge
  * that stays out of the rail's tooltip and flyout title, a chart box that
  * is its height before the engine draws, Select sizes, Input inputmode.
@@ -1579,7 +2091,8 @@ async function designAsks(group: string): Promise<void> {
       const dot = (l: Element) => getComputedStyle(l.querySelector(".menu__icon")!, "::after").content;
       return {
         collapsed: sb.classList.contains("sidebar--collapsed"),
-        titles: links.map((l) => l.getAttribute("title")),
+        // Rail tips (data-tip); a parent has none, its flyout is titled instead.
+        titles: links.map((l) => l.getAttribute("data-tip") ?? ""),
         badgeShown: [...sb.querySelectorAll(".menu__list > li > .menu__link > .menu__badge")].some((b) =>
           getComputedStyle(b).display !== "none"
         ),
@@ -1601,7 +2114,7 @@ async function designAsks(group: string): Promise<void> {
     await p.click("#cat-sb-badges .sidebar__collapse-toggle");
     await pause(400);
     check(
-      rail.collapsed && rail.titles.join("|") === "Inbox|Incidents|Link setup|Settings" && !rail.badgeShown &&
+      rail.collapsed && rail.titles.join("|") === "Inbox|Incidents||Settings" && !rail.badgeShown &&
         rail.dots.join() === "false,true,false,false" && flyout.title === "Link setup" &&
         flyout.badges.join("|") === "2|1",
       `navigation: badges on the collapsed rail (${JSON.stringify({ rail, flyout })})`,
@@ -2891,8 +3404,12 @@ async function navTabs(group: string): Promise<void> {
         );
       }
       const flow = await plain.evaluate(() => {
-        const panels = [...document.querySelectorAll<HTMLElement>("[data-navbar-panel]")];
-        const links = [...document.querySelectorAll<HTMLElement>("[data-navbar-panel] a[href]")];
+        // A More panel (overflow: "more") stays shut without script: nothing
+        // folds, so its links are all in the bar itself.
+        const panels = [...document.querySelectorAll<HTMLElement>("[data-navbar-panel]:not([data-navbar-more] *)")];
+        const links = [
+          ...document.querySelectorAll<HTMLElement>("[data-navbar-panel]:not([data-navbar-more] *) a[href]"),
+        ];
         const first = links[0];
         first.scrollIntoView({ block: "center" });
         const r = first.getBoundingClientRect();
@@ -19126,6 +19643,7 @@ for (const group of catalogueGroups) {
   await editorMocksA(group.id).catch((e) => fail(`${group.id}: the editor ideas checks threw: ${e}`));
   await brevilyAsks(group.id).catch((e) => fail(`${group.id}: the Brevily asks checks threw: ${e}`));
   await asks038(group.id).catch((e) => fail(`${group.id}: the 0.38 checks threw: ${e}`));
+  await navSidebarRound4(group.id).catch((e) => fail(`${group.id}: the round 4 nav/sidebar checks threw: ${e}`));
   await staticDemoResults(group.id).catch((e) => fail(`${group.id}: the static demo checks threw: ${e}`));
   await pricingMocks(group.id).catch((e) => fail(`${group.id}: the pricing mock checks threw: ${e}`));
   await cardMocks(group.id).catch((e) => fail(`${group.id}: the card checks threw: ${e}`));
