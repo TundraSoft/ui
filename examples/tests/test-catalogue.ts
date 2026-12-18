@@ -15306,6 +15306,50 @@ async function cardMocks(group: string): Promise<void> {
  * under the title instead of squeezing it, and Form({ saveBar }) shows its
  * bar while unsaved without moving anything, hides it again on Discard.
  */
+/** A Select at an input group's end opens its list from that end; one at the start, from the start. */
+async function inputGroupLists(group: string): Promise<void> {
+  if (group !== "forms") return;
+  const p = await browser.newPage();
+  await p.emulateMediaFeatures([{ name: "prefers-color-scheme", value: "light" }]);
+  await p.setViewport({ width: 1280, height: 900 });
+  p.on("pageerror", (e) => fail(`${fileOf("input")} (input-group lists): pageerror: ${e}`));
+  await p.goto(`file://${root}/${fileOf("input")}`, { waitUntil: "networkidle0", timeout: 30000 });
+  const groups = await p.$$eval(".input-group:has(.select)", (gs) =>
+    gs.map((g, i) => {
+      g.setAttribute("data-probe", String(i));
+      const sel = g.querySelector(".select")!;
+      const gr = g.getBoundingClientRect();
+      const sr = sel.getBoundingClientRect();
+      return { i, atEnd: Math.abs(sr.right - gr.right) < 4, atStart: Math.abs(sr.left - gr.left) < 4 };
+    }));
+  let ends = 0, starts = 0;
+  for (const g of groups) {
+    if (!g.atEnd && !g.atStart) continue;
+    const sel = `.input-group[data-probe="${g.i}"]`;
+    await p.$eval(sel, (e) => e.scrollIntoView({ block: "center", behavior: "instant" }));
+    await p.click(`${sel} [role=combobox]`);
+    await new Promise((r) => setTimeout(r, 350));
+    const m = await p.$eval(sel, (e) => {
+      const list = e.querySelector<HTMLElement>(".combobox__list")!;
+      const lr = list.getBoundingClientRect();
+      const gr = e.getBoundingClientRect();
+      return { open: !list.hidden, listLeft: lr.left, listRight: lr.right, groupLeft: gr.left, groupRight: gr.right };
+    });
+    await p.keyboard.press("Escape");
+    await new Promise((r) => setTimeout(r, 250));
+    if (!m.open) continue;
+    if (g.atEnd) {
+      ends++;
+      if (m.listRight > m.groupRight + 1.5) fail(`input: an end select's list hangs past the group (${JSON.stringify(m)})`);
+    } else {
+      starts++;
+      if (m.listLeft < m.groupLeft - 1.5) fail(`input: a start select's list hangs before the group (${JSON.stringify(m)})`);
+    }
+  }
+  if (!ends || !starts) fail(`input: expected input groups with a select at each end (ends ${ends}, starts ${starts})`);
+  await p.close();
+}
+
 async function asks038(group: string): Promise<void> {
   const open = async (name: string, width = 1280) => {
     const p = await browser.newPage();
@@ -19126,6 +19170,7 @@ for (const group of catalogueGroups) {
   await editorMocksA(group.id).catch((e) => fail(`${group.id}: the editor ideas checks threw: ${e}`));
   await brevilyAsks(group.id).catch((e) => fail(`${group.id}: the Brevily asks checks threw: ${e}`));
   await asks038(group.id).catch((e) => fail(`${group.id}: the 0.38 checks threw: ${e}`));
+  await inputGroupLists(group.id).catch((e) => fail(`${group.id}: the input-group list checks threw: ${e}`));
   await staticDemoResults(group.id).catch((e) => fail(`${group.id}: the static demo checks threw: ${e}`));
   await pricingMocks(group.id).catch((e) => fail(`${group.id}: the pricing mock checks threw: ${e}`));
   await cardMocks(group.id).catch((e) => fail(`${group.id}: the card checks threw: ${e}`));
