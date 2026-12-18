@@ -1,27 +1,5 @@
 .feature-grid {
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-8);
-}
-
-.feature-grid__head {
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-2);
-  max-width: 40rem;
-}
-
-.feature-grid__heading {
-  margin: 0;
-  font-size: var(--font-size-3xl);
-  text-wrap: balance;
-}
-
-.feature-grid__lead {
-  margin: 0;
-  font-size: var(--font-size-lg);
-  color: var(--color-text-muted);
-  text-wrap: pretty;
+  min-width: 0;
 }
 
 .feature-grid__items {
@@ -60,6 +38,36 @@
 .feature-grid__link {
   color: inherit;
   text-decoration: none;
+  text-underline-offset: 0.2em;
+}
+
+/* A linked item says so: an arrow after its title that nudges forward,
+   and the title underlined while the item is hovered or holds focus. */
+.feature-grid__arrow {
+  display: inline-flex;
+  margin-inline-start: var(--space-1);
+  vertical-align: -0.125em;
+  color: var(--color-accent);
+  transition: translate var(--transition-fast);
+}
+
+[dir="rtl"] .feature-grid__arrow > svg {
+  transform: scaleX(-1);
+}
+
+.feature-grid__item--link:hover .feature-grid__link,
+.feature-grid__item--link:focus-within .feature-grid__link {
+  text-decoration-line: underline;
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .feature-grid__item--link:hover .feature-grid__arrow {
+    translate: var(--space-1) 0;
+  }
+
+  [dir="rtl"] .feature-grid__item--link:hover .feature-grid__arrow {
+    translate: calc(-1 * var(--space-1)) 0;
+  }
 }
 
 /* The link stretches over its item; the item lifts as one. */
@@ -87,7 +95,7 @@
   border-radius: var(--radius-lg);
   background: var(--color-surface);
   box-shadow: var(--shadow-inset-top);
-  transition: transform var(--transition-fast), box-shadow var(--transition-fast), border-color var(--transition-fast);
+  transition: translate var(--transition-fast), box-shadow var(--transition-fast), border-color var(--transition-fast);
 }
 
 .feature-grid--cards .feature-grid__item--link:hover,
@@ -97,16 +105,11 @@
     var(--shadow-inset-top),
     var(--shadow-md);
 
-  /* A lift on a touch screen sticks after the tap: real pointers only. */
+  /* A lift on a touch screen sticks after the tap: real pointers only.
+     `translate`, so effectAttrs({ tilt }) (a transform) composes. */
   @media (hover: hover) and (pointer: fine) {
-    transform: translateY(-2px);
+    translate: 0 -2px;
   }
-}
-
-.feature-grid--center .feature-grid__head {
-  align-items: center;
-  margin-inline: auto;
-  text-align: center;
 }
 
 .feature-grid--center .feature-grid__item {
