@@ -572,6 +572,95 @@ function doubledAttributes(markup: string, name: string): string[] {
   );
 }
 
+/* ------------------------------ round 4: pull to refresh, card stack */
+{
+  const { PullRefresh, PullRefreshButton } = await import("../../components/pull-refresh/pull-refresh.ts");
+  const { CardStack } = await import("../../components/card-stack/card-stack.ts");
+
+  const pr = out(PullRefresh({
+    id: "p",
+    title: "Inbox",
+    action: "/inbox/list",
+    content: html`
+      <ul>
+        <li>a</li>
+      </ul>
+    `,
+  }));
+  check(
+    /class="pull-refresh pull-refresh--md"/.test(pr) && pr.includes('data-pull-refresh-action="/inbox/list"') &&
+      pr.includes('data-pull-refresh-state="idle"') && pr.includes('id="p-content"') &&
+      /<a [^>]*data-pull-refresh-button[^>]*href="\/inbox\/list"/.test(pr) && !pr.includes("js-only") &&
+      /class="pull-refresh__viewport" tabindex="0" role="region" aria-label="Inbox"/.test(pr) &&
+      /class="pull-refresh__cue" aria-hidden="true"/.test(pr) &&
+      pr.includes('role="status" data-pull-refresh-status') &&
+      !pr.includes("style=") && !pr.includes("data-action"),
+    `PullRefresh({ action }): a scroll region, a Refresh link to the route, a hidden cue, a status line (${pr})`,
+  );
+  const ev = out(PullRefresh({ content: html`x` }));
+  check(
+    /<button [^>]*class="[^"]*js-only[^"]*"[^>]*data-pull-refresh-button/.test(ev) && !ev.includes(' id="') &&
+      ev.includes('aria-label="Refreshable content"'),
+    `PullRefresh without an action: a JS-only Refresh button, no invented ids (${ev})`,
+  );
+  const page = out(
+    PullRefresh({ id: "f", scroll: "page", button: false, target: "#feed", threshold: 10, content: html`x` }),
+  );
+  check(
+    page.includes("pull-refresh--page") && page.includes('data-pull-refresh-scroll="page"') &&
+      !page.includes("tabindex") && !page.includes("pull-refresh__head") && page.includes('data-target="#feed"') &&
+      page.includes('data-pull-refresh-threshold="24"'),
+    `PullRefresh({ scroll: "page", button: false }): no scroll box, no head, the floor on the threshold (${page})`,
+  );
+  const ext = out(PullRefreshButton({ for: "f", attrs: { class: "mine" } }));
+  check(
+    ext.includes('data-pull-refresh-for="#f"') && !ext.includes("data-pull-refresh-button") &&
+      doubledAttributes(ext, "class").length === 0 && /class="[^"]*\bmine\b/.test(ext),
+    `PullRefreshButton: names its region, merges its class (${ext})`,
+  );
+
+  const cards = [{ id: "a", label: "Alpha", content: html`<h4>Alpha</h4>` }, { id: "b", content: html`<h4>Beta</h4>` }];
+  const cs = out(CardStack({ id: "s", label: "Review", cards, action: "/review", csrfToken: "t" }));
+  const forms = cs.match(/<form\b[^>]*>/g) ?? [];
+  check(
+    forms.length === 2 &&
+      forms.every((f) =>
+        f.includes('method="post"') && f.includes('action="/review"') && f.includes('data-action="/review"') &&
+        f.includes('data-target="#s-result"')
+      ) &&
+      (cs.match(/<input type="hidden" name="_csrf" value="t">/g) ?? []).length === 2 &&
+      cs.includes('<input type="hidden" name="card" value="a">') &&
+      (cs.match(/type="submit"[^>]*name="choice" value="keep"/g) ?? []).length === 2 &&
+      (cs.match(/data-card-stack-choice="skip"/g) ?? []).length === 2 && cs.includes('id="s-card-a"') &&
+      cs.includes('data-card-stack-label="Alpha"') && cs.includes('id="s-result" aria-live="polite"') &&
+      cs.includes('id="s-position">Card 1 of 2</p>') && cs.includes('class="card-stack__done" hidden=""') &&
+      !cs.includes("style="),
+    `CardStack({ action }): one POST form per card (card, choice, CSRF), a result line, the place (${cs})`,
+  );
+  // Never a form inside a form: each card's form closes before the next card opens.
+  check(
+    !/<form\b(?:(?!<\/form>)[\s\S])*<form\b/.test(cs),
+    `CardStack: a form opens inside another (${cs})`,
+  );
+  const plain = out(CardStack({ id: "e", label: "Triage", cards }));
+  check(
+    !plain.includes("<form") && /class="card-stack__choices js-only"/.test(plain) &&
+      !plain.includes('type="submit"') && !plain.includes("e-result"),
+    `CardStack without an action: plain JS-only buttons, no form, no result line (${plain})`,
+  );
+  const done = out(CardStack({ id: "d", label: "x", cards: [], reset: html`<a href="/again">Again</a>` }));
+  check(
+    done.includes("card-stack--done") && !/card-stack__done"[^>]*hidden/.test(done) &&
+      done.includes('<a href="/again">Again</a>') && done.includes('id="d-position">All done</p>'),
+    `CardStack with no cards: the end state, shown, with its reset slot (${done})`,
+  );
+  const target = out(CardStack({ id: "t", label: "x", cards, action: "/r", target: "#tally", swap: "outer" }));
+  check(
+    target.includes('data-target="#tally"') && target.includes('data-swap="outer"') && !target.includes("t-result"),
+    `CardStack({ target, swap }): the forms aim at the caller's region (${target})`,
+  );
+}
+
 /* ----------------------------------------------------- one class per tag */
 {
   const sw = out(Switch({ label: "x", attrs: { class: "own" } }));
@@ -3386,6 +3475,8 @@ if (await pathExists("dist/ui.js") && await pathExists("dist/ui.css")) {
   const { Sheet, SHEET_LABELS } = await import("../../components/sheet/sheet.ts");
   const { Resend, RESEND_LABELS } = await import("../../components/resend/resend.ts");
   const { UptimeBar, UPTIME_BAR_LABELS } = await import("../../components/uptime-bar/uptime-bar.ts");
+  const { PULL_REFRESH_LABELS, PullRefresh } = await import("../../components/pull-refresh/pull-refresh.ts");
+  const { CARD_STACK_LABELS, CardStack } = await import("../../components/card-stack/card-stack.ts");
   const side = await import("../../components/sidebar/sidebar.ts");
   const { SPLIT_PANE_LABELS, SplitPane } = await import("../../components/split-pane/split-pane.ts");
   const { Stat, STAT_LABELS } = await import("../../components/stat/stat.ts");
@@ -3515,6 +3606,15 @@ if (await pathExists("dist/ui.js") && await pathExists("dist/ui.css")) {
   labelled("Resend", RESEND_LABELS, (labels) => Resend({ label: "1", labels }), {
     readers: ["components/resend/resend.js"],
   });
+  labelled("PullRefresh", PULL_REFRESH_LABELS, (labels) => PullRefresh({ content: one, labels }), {
+    readers: ["components/pull-refresh/pull-refresh.js"],
+  });
+  labelled(
+    "CardStack",
+    CARD_STACK_LABELS,
+    (labels) => CardStack({ id: "cs", label: "1", cards: [{ id: "a", content: one }], labels }),
+    { readers: ["components/card-stack/card-stack.js"] },
+  );
   labelled("UptimeBar", UPTIME_BAR_LABELS, (labels) => UptimeBar({ id: "up", days: [{ label: "1" }], labels }));
   labelled(
     "Sidebar",
