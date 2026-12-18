@@ -4222,7 +4222,7 @@ if (await pathExists("dist/ui.js") && await pathExists("dist/ui.css")) {
     has("CodeBlock copyLabel", CodeBlock({ code: "1", copyLabel: "old" }), 'aria-label="old"');
     has(
       "ConsentBanner accept / reject",
-      ConsentBanner({ title: "1", body: "2", accept: "yes", reject: "no" }),
+      ConsentBanner({ title: "1", body: "2", labels: { accept: "yes", reject: "no" } }),
       ">yes<",
       ">no<",
     );
@@ -4298,7 +4298,9 @@ if (await pathExists("dist/ui.js") && await pathExists("dist/ui.css")) {
     "../../components/testimonial/testimonial.ts"
   );
   const time = await import("../../components/timepicker/timepicker.ts");
-  const { Toast, TOAST_LABELS, UNDO_TOAST_LABELS, UndoToast } = await import("../../components/toast/toast.ts");
+  const { Toast, TOAST_LABELS, TOAST_REGION_LABELS, ToastRegion, UNDO_TOAST_LABELS, UndoToast } = await import(
+    "../../components/toast/toast.ts"
+  );
   const { SWIPE_LABELS, SwipeRow } = await import("../../components/effects/effects.ts");
   const { NOTIFICATION_BELL_LABELS, NotificationBell } = await import(
     "../../components/notification-bell/notification-bell.ts"
@@ -4360,7 +4362,9 @@ if (await pathExists("dist/ui.js") && await pathExists("dist/ui.css")) {
   const one = html`<p>1</p>`;
 
   labelled("Menubar", MENUBAR_LABELS, (labels) => Menubar({ id: "mb", items: [{ label: "1", items: links }], labels }));
-  labelled("Modal", MODAL_LABELS, (labels) => Modal({ id: "md", title: "1", body: "2", labels }));
+  labelled("Modal", MODAL_LABELS, (labels) => Modal({ id: "md", title: "1", body: "2", guard: true, labels }), {
+    readers: ["shared/js/dialog.js"],
+  });
   labelled("ConfirmModal", CONFIRM_MODAL_LABELS, (labels) => ConfirmModal({ labels }), {
     readers: ["components/modal/modal.js"],
   });
@@ -4418,7 +4422,9 @@ if (await pathExists("dist/ui.js") && await pathExists("dist/ui.css")) {
       }`,
     { readers: ["components/combobox/combobox.js"] },
   );
-  labelled("Sheet", SHEET_LABELS, (labels) => Sheet({ id: "sh", title: "1", body: "2", labels }));
+  labelled("Sheet", SHEET_LABELS, (labels) => Sheet({ id: "sh", title: "1", body: "2", guard: true, labels }), {
+    readers: ["shared/js/dialog.js"],
+  });
   labelled("Resend", RESEND_LABELS, (labels) => Resend({ label: "1", labels }), {
     readers: ["components/resend/resend.js"],
   });
@@ -4451,6 +4457,7 @@ if (await pathExists("dist/ui.js") && await pathExists("dist/ui.css")) {
       items: [{ id: "1", href: "#1", text: "1", time: "1", unread: true }],
       action: "/r/{id}",
       labels,
+      bellLabels: { unread: "‹{n}›" },
     }), { readers: ["components/notification-bell/notification-bell.js"] });
   labelled(
     "InboxItem",
@@ -4507,6 +4514,9 @@ if (await pathExists("dist/ui.js") && await pathExists("dist/ui.css")) {
   );
   labelled("Toast", TOAST_LABELS, (labels) => Toast({ body: "1", labels }));
   labelled("UndoToast", UNDO_TOAST_LABELS, (labels) => UndoToast({ id: "u", labels }));
+  labelled("ToastRegion", TOAST_REGION_LABELS, (labels) => ToastRegion({ hotkey: "F6", labels }), {
+    readers: ["components/toast/toast.js"],
+  });
   labelled(
     "SwipeRow",
     SWIPE_LABELS,
@@ -4675,7 +4685,6 @@ if (await pathExists("dist/ui.js") && await pathExists("dist/ui.css")) {
     type Named = { ariaLabel?: string; old?: string };
     const named: [string, (p: Named) => Html][] = [
       ["Menubar.label", (p) => Menubar({ id: "m", items: [], ariaLabel: p.ariaLabel, label: p.old })],
-      ["Modal.label", (p) => Modal({ id: "m", body: "1", ariaLabel: p.ariaLabel, label: p.old })],
       [
         "Popover.label",
         (p) => Popover({ id: "p", trigger: html`<button></button>`, ariaLabel: p.ariaLabel, label: p.old }),
@@ -4688,10 +4697,8 @@ if (await pathExists("dist/ui.js") && await pathExists("dist/ui.css")) {
         "Segmented.legend",
         (p) => Segmented({ id: "s", name: "s", options: [], ariaLabel: p.ariaLabel, legend: p.old }),
       ],
-      ["Sheet.label", (p) => Sheet({ id: "s", body: "1", ariaLabel: p.ariaLabel, label: p.old })],
       ["TimePicker.label", (p) => time.TimePicker({ id: "t", name: "t", ariaLabel: p.ariaLabel, label: p.old })],
       ["ToggleGroup.label", (p) => ToggleGroup({ id: "t", items: [], ariaLabel: p.ariaLabel, label: p.old })],
-      ["Tour.label", (p) => Tour({ id: "t", steps: [], ariaLabel: p.ariaLabel, label: p.old })],
       ["Wizard.label", (p) => Wizard({ steps: [], ariaLabel: p.ariaLabel, label: p.old })],
       [
         "SiteFooterSocial.label",
@@ -4757,7 +4764,6 @@ if (await pathExists("dist/ui.js") && await pathExists("dist/ui.css")) {
           labels: { separator: "«label»" },
         }),
       ],
-      ["Tour.progress", Tour({ id: "t", steps: [], progress: "«prop»", labels: { progress: "«label»" } })],
       [
         "Transfer.searchPlaceholder",
         Transfer({
@@ -4786,8 +4792,6 @@ if (await pathExists("dist/ui.js") && await pathExists("dist/ui.css")) {
       ],
       ["Wizard.doneLabel", Wizard({ steps: step, doneLabel: "«prop»", labels: { done: "«label»" } })],
       ["ConfirmModal.title", ConfirmModal({ title: "«prop»", labels: { title: "«label»" } })],
-      ["ConfirmModal.confirmLabel", ConfirmModal({ confirmLabel: "«prop»", labels: { confirm: "«label»" } })],
-      ["ConfirmModal.cancelLabel", ConfirmModal({ cancelLabel: "«prop»", labels: { cancel: "«label»" } })],
     ];
     for (const [name, markup] of older) {
       const text = out(markup);
@@ -4800,11 +4804,6 @@ if (await pathExists("dist/ui.js") && await pathExists("dist/ui.css")) {
     check(
       !out(Select({ id: "s", options: [] })).includes("data-combobox-empty"),
       "Select: data-combobox-empty is written without an override",
-    );
-    const confirm = out(ConfirmModal({ confirmLabel: "«prop»" }));
-    check(
-      confirm.includes('data-confirm-default="«prop»"') && confirm.includes('data-label-confirm="«prop»"'),
-      "ConfirmModal: confirmLabel must still reach modal.js",
     );
   }
 
@@ -5119,6 +5118,164 @@ if (await pathExists("dist/ui.js") && await pathExists("dist/ui.css")) {
   check(
     !render(Separator({ orientation: "vertical", beam: true })).includes("beam"),
     "a vertical Separator takes no beam",
+  );
+}
+
+// UI review: feedback
+{
+  const { Modal, ConfirmModal } = await import("../../components/modal/modal.ts");
+  const { Sheet } = await import("../../components/sheet/sheet.ts");
+  const { ToastRegion, UndoToast } = await import("../../components/toast/toast.ts");
+  const { Alert, alertDismissed } = await import("../../components/alert/alert.ts");
+  const { Banner, bannerDismissed } = await import("../../components/banner/banner.ts");
+  const { NotificationBell } = await import("../../components/notification-bell/notification-bell.ts");
+  const { StatusIsland } = await import("../../components/status-island/status-island.ts");
+  const { LiveStatus } = await import("../../components/live-status/live-status.ts");
+  const { Tour } = await import("../../components/tour/tour.ts");
+  const { Inbox } = await import("../../components/inbox/inbox.ts");
+  const { createCoreTemplate } = await import("../../templates/core.ts");
+
+  // ConfirmModal: an alertdialog described by its question; no duplicate OK-label source.
+  const confirm = render(ConfirmModal({ id: "cf", labels: { confirm: "Go", cancel: "Back" } }));
+  check(
+    confirm.includes('role="alertdialog"') && confirm.includes('aria-describedby="cf-text"') &&
+      confirm.includes('id="cf-text"') && !confirm.includes("data-confirm-default") &&
+      confirm.includes('data-label-confirm="Go"') && confirm.includes(">Back<"),
+    `ConfirmModal must be role=alertdialog, described by its text, worded by labels only: ${confirm}`,
+  );
+  // Modal: sizes, phone treatment, dismissible, guard, heading level, description, a clipping body.
+  const plainModal = render(Modal({ id: "m", title: "T", body: "B" }));
+  check(
+    !/modal--(sm|lg|full|phone)/.test(plainModal) && !plainModal.includes("data-dialog-") &&
+      plainModal.includes('<h2 class="modal__title"') && plainModal.includes("data-dropdown-clip"),
+    `Modal defaults changed: ${plainModal}`,
+  );
+  const fancy = render(
+    Modal({
+      id: "m",
+      title: "T",
+      body: "B",
+      size: "lg",
+      phone: "full",
+      dismissible: false,
+      guard: true,
+      headingLevel: 3,
+      describedBy: "m-help",
+    }),
+  );
+  check(
+    fancy.includes("modal--lg") && fancy.includes("modal--phone-full") &&
+      fancy.includes('data-dialog-dismiss="button"') && fancy.includes("data-dialog-guard") &&
+      fancy.includes('data-label-guard-title="Discard changes?"') && fancy.includes('<h3 class="modal__title"') &&
+      fancy.includes('aria-describedby="m-help"'),
+    `Modal size/phone/dismissible/guard/headingLevel/describedBy: ${fancy}`,
+  );
+  // Sheet: closable:false blocks the backdrop and Escape, and it takes the Modal's guard/reset props.
+  const sheet = render(Sheet({ id: "s", ariaLabel: "S", body: "B", closable: false, guard: true, resetOnClose: true }));
+  check(
+    sheet.includes('data-dialog-dismiss="button"') && sheet.includes("data-dialog-guard") &&
+      sheet.includes("data-dialog-reset-on-close") && sheet.includes("data-dropdown-clip"),
+    `Sheet closable:false/guard/resetOnClose: ${sheet}`,
+  );
+  // ToastRegion: not atomic, named by its hotkey, listed as a shortcut; hotkey:false drops all of it.
+  const region = render(ToastRegion());
+  check(
+    region.includes('aria-atomic="false"') && region.includes('aria-label="Notifications (Alt+T)"') &&
+      region.includes('data-toast-hotkey="Alt+T"') && region.includes('aria-keyshortcuts="Alt+T"') &&
+      region.includes("data-shortcut") && region.includes('data-label-reach="Press {key} to reach it."'),
+    `ToastRegion hotkey/atomic: ${region}`,
+  );
+  const quiet = render(ToastRegion({ hotkey: false }));
+  check(
+    !quiet.includes("data-toast-hotkey") && !quiet.includes("data-shortcut") &&
+      quiet.includes('aria-label="Notifications"'),
+    `ToastRegion({ hotkey: false }) still carries a hotkey: ${quiet}`,
+  );
+  check(
+    render(UndoToast({ id: "u" })).includes('data-toast-autodismiss="10000"'),
+    "UndoToast must offer Undo for 10 s",
+  );
+  // Core template: toastRegion takes the region's props.
+  const core = render(
+    createCoreTemplate({ assets: "/ui", toastRegion: { position: "top-end", hotkey: "Alt+N" } }).render(
+      { body: html`<p>x</p>` },
+      { runtimePath: "/__rapid/ui.js", asset: (p: string) => p, path: "/", query: {} } as never,
+    ) as Html,
+  );
+  check(
+    core.includes("toast-region--top-end") && core.includes('data-toast-hotkey="Alt+N"'),
+    "createCoreTemplate({ toastRegion: { position, hotkey } }) does not reach the region",
+  );
+  // Alert: storageKey only with dismissible; a server can read the cookie.
+  const stored = render(Alert({ body: "x", dismissible: true, storageKey: "k" }));
+  check(
+    stored.includes('data-alert-key="k"') && !render(Alert({ body: "x", storageKey: "k" })).includes("data-alert-key"),
+    `Alert storageKey: ${stored}`,
+  );
+  check(
+    alertDismissed("a=1; ui-alert-k=1", "k") && !alertDismissed("ui-alert-k=0", "k") && !alertDismissed(null, "k"),
+    "alertDismissed() reads the ui-alert-<key> cookie",
+  );
+  // Banner: rendered visible (no-JS, no jump), role by variant, a 16px ×.
+  const banner = render(Banner({ body: "x", variant: "danger", dismissible: true, storageKey: "b" }));
+  check(
+    !/\shidden(\s|>|=)/.test(banner) && banner.includes('role="alert"') &&
+      render(Banner({ body: "x" })).includes('role="status"') && banner.includes('width="16"'),
+    `Banner must render visible with a role by variant: ${banner}`,
+  );
+  check(bannerDismissed("ui-banner-b=1", "b") && !bannerDismissed("", "b"), "bannerDismissed() reads the cookie");
+  // Bell: the badge is hidden from the name (said once); announce:false opts out.
+  const bell = render(NotificationBell({ id: "b", count: 3 }));
+  check(
+    /class="bell__badge" aria-hidden="true"/.test(bell) && !bell.includes("data-bell-announce") &&
+      render(NotificationBell({ id: "b", count: 3, announce: false })).includes('data-bell-announce="false"'),
+    `NotificationBell badge/announce: ${bell}`,
+  );
+  // Inbox: the bell's words come through bellLabels.
+  check(
+    render(
+      Inbox({
+        id: "ib",
+        items: [{ id: "1", href: "#", text: "t", time: "now", unread: true }],
+        bellLabels: { unread: "Neu: {n}" },
+      }),
+    )
+      .includes("Neu: 1"),
+    "Inbox({ bellLabels }) does not word the bell",
+  );
+  // Island and LiveStatus speak through uiLive: neither is a live region itself.
+  const island = render(StatusIsland({ id: "i", state: "busy", text: "x" }));
+  const live = render(LiveStatus());
+  check(
+    !island.includes("aria-live") && !island.includes('role="status"') && !live.includes("aria-live") &&
+      !live.includes('role="status"'),
+    `StatusIsland/LiveStatus must not be live regions (uiLive speaks for them): ${island} ${live}`,
+  );
+  // Tour: each step's body has an id the card is described by.
+  check(
+    render(Tour({ id: "t", ariaLabel: "T", steps: [{ title: "a", body: "b" }] })).includes('id="t-step-1-body"'),
+    "Tour step bodies need an id for aria-describedby",
+  );
+  // Scripts: the shared pieces exist.
+  const dialogJs = await readTextFile("shared/js/dialog.js");
+  const liveJs = await readTextFile("shared/js/live.js");
+  const toastJs = await readTextFile("components/toast/toast.js");
+  const busyJs = await readTextFile("shared/js/busy.js");
+  check(
+    dialogJs.includes("data-dialog-dismiss") && dialogJs.includes("data-dialog-guard") &&
+      dialogJs.includes("`${name}:${what}`") && liveJs.includes("data-ui-dialog-announcer") &&
+      liveJs.includes("prepare") && toastJs.includes("ACTION_MIN = 10000") && toastJs.includes('"aria-live", "off"') &&
+      busyJs.includes("busyScroll"),
+    "feedback scripts lost a hook (dialog dismiss/guard/events, dialog announcers, toast floor/speech, busy scroll)",
+  );
+  const skeletonCss = await readTextFile("components/skeleton/skeleton.css");
+  const toastCss = await readTextFile("components/toast/toast.css");
+  const sheetCss = await readTextFile("components/sheet/sheet.css");
+  check(
+    skeletonCss.includes("[data-busy]:not([data-busy-scroll])") && toastCss.includes("--layout-tabbar-height") &&
+      toastCss.includes("--consent-block-size") && toastCss.includes("safe-area-inset-bottom") &&
+      /forced-colors: active[\s\S]*\.sheet__panel/.test(sheetCss) && sheetCss.includes("85svh"),
+    "feedback CSS lost a rule (busy scroll, toast clearance, sheet forced colours / svh)",
   );
 }
 

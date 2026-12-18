@@ -705,6 +705,17 @@ function entries(routes: DemoRoutes, state: CatalogueState): Omit<CatalogueEntry
             Alert({ variant: "info", icon: false, body: "No icon" }),
           ),
         ),
+        c(
+          "dismissible + storageKey — dismissed once, gone on later visits in this browser (#cat-alert-stored)",
+          Alert({
+            id: "cat-alert-stored",
+            variant: "info",
+            title: "Exports now include tags",
+            body: "Dismiss it and reload: it stays dismissed.",
+            dismissible: true,
+            storageKey: "cat-alert-exports",
+          }),
+        ),
         c("FormErrorAlert (RapidFormError)", FormErrorAlert(formError)),
         c(
           "role — status by default for neutral/success/info, alert for warning/danger; override or none (#cat-alert-roles)",
@@ -3814,7 +3825,7 @@ function entries(routes: DemoRoutes, state: CatalogueState): Omit<CatalogueEntry
               of the page in a template:
             </p>
             <template id="cat-confirm-sample">${ConfirmModal(
-              { id: "cat-confirm-sample-dialog", title: "Sure?", confirmLabel: "OK", cancelLabel: "Back" },
+              { id: "cat-confirm-sample-dialog", title: "Sure?", labels: { confirm: "OK", cancel: "Back" } },
             )}</template>
           `,
         ),
@@ -3838,7 +3849,88 @@ function entries(routes: DemoRoutes, state: CatalogueState): Omit<CatalogueEntry
               label: "Open labelled modal",
               variant: "outline",
               attrs: { "data-modal-open": "#cat-modal-2" },
-            })}${Modal({ id: "cat-modal-2", label: "Plain dialog", body: lorem })}
+            })}${Modal({ id: "cat-modal-2", ariaLabel: "Plain dialog", body: lorem })}
+          `,
+        ),
+        c(
+          "size: sm, lg, full — and a long body: the header and footer stay put while it scrolls; below 576px it docks at the bottom (#cat-modal-sm, #cat-modal-lg, #cat-modal-full)",
+          row(
+            ...(["sm", "lg", "full"] as const).map((size) =>
+              html`${
+                Button({
+                  label: `Open ${size}`,
+                  variant: "outline",
+                  attrs: { "data-modal-open": `#cat-modal-${size}` },
+                })
+              }${
+                Modal({
+                  id: `cat-modal-${size}`,
+                  size,
+                  title: `A ${size} dialog`,
+                  body: html`${Array.from({ length: 16 }, () => lorem)}`,
+                  footer: html`${Button({ label: "Cancel", variant: "ghost", attrs: { "data-modal-close": "" } })}${
+                    Button({ label: "Save", attrs: { "data-modal-close": "" } })
+                  }`,
+                })
+              }`
+            ),
+          ),
+        ),
+        c(
+          "phone: center keeps a short dialog floating on a phone; phone: full fills the screen (#cat-modal-center, #cat-modal-phone-full)",
+          row(
+            html`${
+              Button({
+                label: "Open centred",
+                variant: "outline",
+                attrs: { "data-modal-open": "#cat-modal-center" },
+              })
+            }${
+              Modal({
+                id: "cat-modal-center",
+                phone: "center",
+                title: "Rename",
+                headingLevel: 3,
+                body: html`<p>A short dialog stays centred on a phone.</p>`,
+              })
+            }`,
+            html`${
+              Button({
+                label: "Open full on a phone",
+                variant: "outline",
+                attrs: { "data-modal-open": "#cat-modal-phone-full" },
+              })
+            }${Modal({ id: "cat-modal-phone-full", phone: "full", title: "Compose", body: lorem })}`,
+          ),
+        ),
+        c(
+          "dismissible: false and guard — the backdrop and Escape do nothing; type something, then Cancel or × asks before discarding it (#cat-modal-guard)",
+          html`
+            ${Button({
+              label: "Open guarded form",
+              variant: "outline",
+              attrs: { "data-modal-open": "#cat-modal-guard" },
+            })}${Modal({
+              id: "cat-modal-guard",
+              title: "New note",
+              dismissible: false,
+              guard: true,
+              describedBy: "cat-modal-guard-help",
+              body: html`
+                <p id="cat-modal-guard-help">Notes are visible to your team.</p>
+                <form
+                  id="cat-modal-guard-form"
+                  method="dialog"
+                >${FormField({
+                  id: "cat-modal-guard-note",
+                  label: "Note",
+                  control: (f) => Textarea({ id: f.id, name: "note", rows: 3 }),
+                })}</form>
+              `,
+              footer: html`${Button({ label: "Cancel", variant: "ghost", attrs: { "data-modal-close": "" } })}${
+                Button({ label: "Save", type: "submit", attrs: { form: "cat-modal-guard-form" } })
+              }`,
+            })}
           `,
         ),
         c(
@@ -5065,7 +5157,7 @@ function entries(routes: DemoRoutes, state: CatalogueState): Omit<CatalogueEntry
           "undoAttrs + UndoToast — delete a row: it folds away and an Undo toast counts down on a ring; Undo puts it back where it was, and only when the countdown ends is the delete posted (#cat-undo-list)",
           html`
             <div
-              data-demo-runtime>${UndoToast({ id: "cat-undo-toast", ms: 5000 })}${ListGroup({
+              data-demo-runtime>${UndoToast({ id: "cat-undo-toast" })}${ListGroup({
                 id: "cat-undo-list",
                 items: ["brand-guide.pdf", "launch-plan.docx", "hero-final.png", "pricing.xlsx"].map((file, i) => ({
                   label: file,
@@ -5106,12 +5198,35 @@ function entries(routes: DemoRoutes, state: CatalogueState): Omit<CatalogueEntry
               meta: "ava@example.com",
               autoDismissMs: 8000,
               countdown: true,
-            })}</template>${ToastRegion({ id: "cat-toast-stack", position: "bottom-start", stack: true, max: 5 })}
+            })}</template>${ToastRegion({
+              id: "cat-toast-stack",
+              position: "bottom-start",
+              stack: true,
+              max: 5,
+              hotkey: false,
+            })}
+          `,
+        ),
+        c(
+          "Alt+T — show a toast with an action, then press Alt+T: focus goes to its Undo and the clock stops; Escape goes back. An actionable toast stays at least 10 s (#cat-toast-hotkey)",
+          html`
+            ${Button({
+              label: "Show an undoable toast",
+              variant: "outline",
+              size: "sm",
+              attrs: { id: "cat-toast-hotkey", "data-toast-open": "#cat-toast-hotkey-template" },
+            })}<template id="cat-toast-hotkey-template">${Toast({
+              variant: "ink",
+              body: "Link archived",
+              autoDismissMs: 4000,
+              countdown: true,
+              action: { label: "Undo", attrs: { "data-dismiss": "" } },
+            })}</template>
           `,
         ),
         c(
           "ToastRegion with max",
-          ToastRegion({ id: "cat-toast-region", max: 3, toasts: [Toast({ body: "In a region" })] }),
+          ToastRegion({ id: "cat-toast-region", max: 3, hotkey: false, toasts: [Toast({ body: "In a region" })] }),
         ),
         c(
           "position bottom-end / bottom-start / bottom-center / top-end / top-start / top-center — each button appends into its own region (#cat-toast-pos-top-center); the regions sit in the top layer, above an open modal, where the Popover API exists",
@@ -5148,7 +5263,14 @@ function entries(routes: DemoRoutes, state: CatalogueState): Omit<CatalogueEntry
               "top-end",
               "top-start",
               "top-center",
-            ] as const).map((position) => ToastRegion({ id: `cat-toast-pos-${position}`, position, max: 2 }))}
+            ] as const).map((position) =>
+              ToastRegion({
+                id: `cat-toast-pos-${position}`,
+                position,
+                max: 2,
+                hotkey: false,
+              })
+            )}
           `,
         ),
       ],
@@ -5171,8 +5293,7 @@ function entries(routes: DemoRoutes, state: CatalogueState): Omit<CatalogueEntry
                   href="#"
                 >Privacy notice</a>
               `,
-              accept: "Accept",
-              reject: "Reject",
+              labels: { accept: "Accept", reject: "Reject" },
               variant: "outline",
               storageKey: "cat-consent",
               loaders: [{ src: routes.consentLoader, attrs: { "data-id": "sample" } }],
