@@ -34,7 +34,7 @@ export const usage: Record<string, UsageExample[]> = {
           bottom: html`
             © 2026 Acme Inc.
           `,
-          social: [{ label: "Email Acme", href: "mailto:hello@acme.example", icon: Icon("mail", { size: 16 }) }],
+          social: [{ ariaLabel: "Email Acme", href: "mailto:hello@acme.example", icon: Icon("mail", { size: 16 }) }],
         }),
     },
   ],
