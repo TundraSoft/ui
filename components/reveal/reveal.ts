@@ -2,6 +2,7 @@ import { type Html, html, raw, render } from "@tundralibs/rapid/ui";
 import { type Attrs, classAttrs, mergeAttrs, renderAttrs } from "../../shared/attrs.ts";
 import { cx } from "../../shared/classnames.ts";
 import { resolveLabels } from "../../shared/labels.ts";
+import type { ChartFormat } from "../chart/chart.ts";
 
 /**
  * How a revealed block arrives: fade in place, rise from below, grow from
@@ -112,10 +113,23 @@ export type ParallaxSpeed = "slow" | "medium" | "fast";
 
 const PARALLAX_FACTOR: Record<ParallaxSpeed, string> = { slow: "0.1", medium: "0.2", fast: "0.35" };
 
+/**
+ * Which way a parallax block may drift: either way, or only down from
+ * where it rests (it never rises over what sits above it).
+ */
+export type ParallaxDirection = "both" | "down";
+
 export type ParallaxProps = {
   content: Html;
   /** @default "medium" */
   speed?: ParallaxSpeed;
+  /**
+   * The narrowest viewport, in px, the block drifts at; below it it rests
+   * (a picture that sits beside text only from 992px, say).
+   */
+  minWidth?: number;
+  /** @default "both" */
+  direction?: ParallaxDirection;
   attrs?: Attrs;
 };
 
@@ -129,7 +143,11 @@ export type ParallaxProps = {
  * block bleed.
  */
 export function Parallax(props: ParallaxProps): Html {
-  const attrs = mergeAttrs(props.attrs, { "data-parallax": PARALLAX_FACTOR[props.speed ?? "medium"] });
+  const attrs = mergeAttrs(props.attrs, {
+    "data-parallax": PARALLAX_FACTOR[props.speed ?? "medium"],
+    "data-parallax-min": props.minWidth === undefined ? undefined : String(props.minWidth),
+    "data-parallax-dir": props.direction === "down" ? "down" : undefined,
+  });
   return html`<div${classAttrs("parallax", attrs)}>${props.content}</div>`;
 }
 
@@ -203,8 +221,15 @@ export function ScrollProgress(props: ScrollProgressProps = {}): Html {
 
 /** How long a counted number takes to arrive: 600 / 1200 / 2000 ms. */
 export type CountUpDuration = "fast" | "base" | "slow";
-/** How a counted number is written: with a locale's grouping, compacted (1.2K), as a percent, or as money. */
-export type CountUpFormat = "number" | "compact" | "percent" | `currency:${string}`;
+/**
+ * How a counted number is written — the same vocabulary as a `Chart`'s
+ * `format` (`ChartFormat`): with a locale's grouping (`number`), whole
+ * (`integer`), compacted (`compact`, 1.2K), as a percent of a fraction
+ * (`percent`, 0.42 → 42%), as money (`currency:EUR`), with a unit
+ * (`unit:kilometer`), or `{ intl, prefix, suffix }` — `Intl.NumberFormat`
+ * options plus text either side.
+ */
+export type CountUpFormat = ChartFormat;
 /** The element a counted number renders as. */
 export type CountUpTag = "span" | "strong" | "b";
 
@@ -228,11 +253,21 @@ export type CountUpProps = {
 
 const COUNT_MS: Record<CountUpDuration, string> = { fast: "600", base: "1200", slow: "2000" };
 
+/** `Intl.NumberFormat` options for a format (reveal.js builds the same). */
 function intlOptions(format: CountUpFormat, decimals: number): Intl.NumberFormatOptions {
   const base: Intl.NumberFormatOptions = { maximumFractionDigits: decimals, minimumFractionDigits: decimals };
+  if (typeof format === "object") {
+    // An intl object's own maximum wins over the inferred minimum.
+    const merged = { ...base, ...format.intl };
+    const max = merged.maximumFractionDigits ?? decimals;
+    if ((merged.minimumFractionDigits ?? 0) > max) merged.minimumFractionDigits = max;
+    return merged;
+  }
+  if (format === "integer") return { maximumFractionDigits: 0, minimumFractionDigits: 0 };
   if (format === "compact") return { ...base, notation: "compact", maximumFractionDigits: 1, minimumFractionDigits: 0 };
   if (format === "percent") return { ...base, style: "percent" };
   if (format.startsWith("currency:")) return { ...base, style: "currency", currency: format.slice(9) };
+  if (format.startsWith("unit:")) return { ...base, style: "unit", unit: format.slice(5) };
   return base;
 }
 
@@ -243,16 +278,31 @@ function intlOptions(format: CountUpFormat, decimals: number): Intl.NumberFormat
  * reveal.js animates from `from` once on first sight, writing the same
  * `Intl.NumberFormat` output each frame, and ends on the exact text it
  * was given. `format: "percent"` takes a fraction (0.42 → 42%).
+ *
+ * It never shows the answer and then snaps down: a figure the script
+ * finds off screen is set to `from` at once and counts on its first
+ * pixel in view, one already on screen counts straight away. While it
+ * counts it keeps the final figure's width (tabular figures, the width
+ * reserved), so nothing beside it moves, and a screen reader reads the
+ * final figure, never the running one.
+ *
+ * CountUp or `RollingNumber`? CountUp is a landing-page figure that
+ * arrives once, on first sight. RollingNumber is a live value that rolls
+ * from one figure to the next whenever it changes (a price, a count
+ * pushed by the server).
  */
 export function CountUp(props: CountUpProps): Html {
   const format = props.format ?? "number";
-  const decimals = props.decimals ?? (Number.isInteger(props.value) ? 0 : 2);
-  const text = new Intl.NumberFormat(props.locale ?? "en", intlOptions(format, decimals)).format(props.value);
+  const decimals = props.decimals ?? (format === "integer" || Number.isInteger(props.value) ? 0 : 2);
+  const affix = typeof format === "object" ? format : undefined;
+  const text = `${affix?.prefix ?? ""}${
+    new Intl.NumberFormat(props.locale ?? "en", intlOptions(format, decimals)).format(props.value)
+  }${affix?.suffix ?? ""}`;
   const attrs = mergeAttrs(props.attrs, {
     "data-count-up": String(props.value),
     "data-count-from": props.from === undefined ? undefined : String(props.from),
     "data-count-duration": COUNT_MS[props.duration ?? "base"],
-    "data-count-format": format === "number" ? undefined : format,
+    "data-count-format": format === "number" ? undefined : typeof format === "object" ? JSON.stringify(format) : format,
     "data-count-locale": props.locale,
     "data-count-decimals": String(decimals),
   });

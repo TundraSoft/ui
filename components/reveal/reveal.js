@@ -16,6 +16,9 @@
  *    only while on screen, one transform per animation frame, and never
  *    under reduced motion or on a coarse pointer (a phone composites its
  *    own scroll; a transform per frame on top of it judders).
+ *    `data-parallax-min="992"` holds the block still below that viewport
+ *    width; `data-parallax-dir="down"` never lets it rise above where it
+ *    rests (a picture under a hero's buttons drifts away from them).
  *
  * 3. Lazy sections: `[data-lazy-section][data-action]` are fetched with
  *    `window.rapid.swap(url, section)` when they come within their
@@ -30,7 +33,10 @@
  * 5. Count-up: `[data-count-up]` counts from `data-count-from` to its
  *    value over `data-count-duration` ms the first time it is seen,
  *    writing `Intl.NumberFormat` output each frame and ending on the text
- *    the server rendered. Nothing moves under reduced motion.
+ *    the server rendered. It is set to `from` at init (so its final figure
+ *    is never shown first), counts on its first pixel in view, keeps the
+ *    final width while counting, and reads as the final figure to a
+ *    screen reader. Nothing moves under reduced motion.
  *
  * 6. Scroll steps: inside `[data-scroll-steps]`, the `[data-scroll-step]`
  *    whose text is nearest the middle of the viewport is current — `is-active` +
@@ -122,17 +128,31 @@
   const offsets = new WeakMap();
   let frame = 0;
 
+  /** Below the block's `data-parallax-min` width it rests where it is. */
+  const gated = (el) => {
+    const min = parseFloat(el.getAttribute("data-parallax-min"));
+    return Number.isFinite(min) && document.documentElement.clientWidth < min;
+  };
+
   function paint() {
     frame = 0;
     const vh = innerHeight;
     for (const el of active) {
+      if (gated(el)) {
+        if (offsets.has(el)) {
+          offsets.delete(el);
+          el.style.removeProperty("transform");
+        }
+        continue;
+      }
       const factor = parseFloat(el.getAttribute("data-parallax")) || 0;
       // The box as measured carries the offset written last frame: take it
       // back out, or the drift settles at f/(1+f) and a factor of 1 or more
       // swings from frame to frame.
       const r = el.getBoundingClientRect();
       const centre = r.top - (offsets.get(el) ?? 0) + r.height / 2 - vh / 2;
-      const y = Math.round(-centre * factor);
+      let y = Math.round(-centre * factor);
+      if (y < 0 && el.getAttribute("data-parallax-dir") === "down") y = 0;
       offsets.set(el, y);
       el.style.transform = `translate3d(0, ${y}px, 0)`;
     }
@@ -255,45 +275,101 @@
   addEventListener("resize", scheduleProgress, { passive: true });
 
   /* ---------------------------------------------------------- count-up */
+  // The format vocabulary is a Chart's (`ChartFormat`): a name, or JSON
+  // `{ intl, prefix, suffix }`.
   function formatter(el, decimals) {
-    const format = el.getAttribute("data-count-format") || "number";
+    const raw = el.getAttribute("data-count-format") || "number";
     const locale = el.getAttribute("data-count-locale") || document.documentElement.lang || "en";
     const opts = { maximumFractionDigits: decimals, minimumFractionDigits: decimals };
-    if (format === "compact") {
+    let prefix = "";
+    let suffix = "";
+    if (raw.startsWith("{")) {
+      try {
+        const spec = JSON.parse(raw);
+        Object.assign(opts, spec.intl || {});
+        prefix = spec.prefix || "";
+        suffix = spec.suffix || "";
+      } catch { /* the default */ }
+    } else if (raw === "integer") {
+      Object.assign(opts, { maximumFractionDigits: 0, minimumFractionDigits: 0 });
+    } else if (raw === "compact") {
       Object.assign(opts, { notation: "compact", maximumFractionDigits: 1, minimumFractionDigits: 0 });
-    } else if (format === "percent") opts.style = "percent";
-    else if (format.startsWith("currency:")) Object.assign(opts, { style: "currency", currency: format.slice(9) });
-    try {
-      return new Intl.NumberFormat(locale, opts);
-    } catch {
-      return new Intl.NumberFormat("en", { maximumFractionDigits: decimals, minimumFractionDigits: decimals });
+    } else if (raw === "percent") opts.style = "percent";
+    else if (raw.startsWith("currency:")) Object.assign(opts, { style: "currency", currency: raw.slice(9) });
+    else if (raw.startsWith("unit:")) Object.assign(opts, { style: "unit", unit: raw.slice(5) });
+    // An intl object's own maximum wins over the inferred minimum.
+    if (opts.minimumFractionDigits > opts.maximumFractionDigits) {
+      opts.minimumFractionDigits = opts.maximumFractionDigits;
     }
+    let nf;
+    try {
+      nf = new Intl.NumberFormat(locale, opts);
+    } catch {
+      nf = new Intl.NumberFormat("en", { maximumFractionDigits: decimals, minimumFractionDigits: decimals });
+    }
+    return { format: (n) => prefix + nf.format(n) + suffix };
+  }
+
+  // A figure that is counting shows the running number in an aria-hidden
+  // span and keeps the final one, visually hidden, for a screen reader;
+  // its final width is reserved (inline-block + min-inline-size, CSSOM)
+  // so the text beside it never moves. `finish` puts the plain text back.
+  const counts = new WeakMap(); // el → { final, shown, sr, from, to, ms, fmt }
+
+  function prepare(el) {
+    const to = parseFloat(el.getAttribute("data-count-up"));
+    if (!Number.isFinite(to)) return null;
+    const final = el.textContent;
+    const decimals = parseInt(el.getAttribute("data-count-decimals"), 10) || 0;
+    const width = el.getBoundingClientRect().width;
+    el.setAttribute("data-counting", "");
+    if (width) el.style.minInlineSize = `${Math.ceil(width)}px`;
+    const sr = document.createElement("span");
+    sr.className = "sr-only";
+    sr.textContent = final;
+    const shown = document.createElement("span");
+    shown.setAttribute("aria-hidden", "true");
+    const c = {
+      final,
+      shown,
+      from: parseFloat(el.getAttribute("data-count-from")) || 0,
+      to,
+      ms: parseInt(el.getAttribute("data-count-duration"), 10) || 1200,
+      fmt: formatter(el, decimals),
+    };
+    shown.textContent = c.fmt.format(c.from);
+    el.replaceChildren(sr, shown);
+    counts.set(el, c);
+    return c;
+  }
+
+  function finish(el) {
+    const c = counts.get(el);
+    if (!c) return;
+    counts.delete(el);
+    el.textContent = c.final;
+    el.style.removeProperty("min-inline-size");
+    el.removeAttribute("data-counting");
   }
 
   function countUp(el) {
-    const to = parseFloat(el.getAttribute("data-count-up"));
-    const from = parseFloat(el.getAttribute("data-count-from")) || 0;
-    const ms = parseInt(el.getAttribute("data-count-duration"), 10) || 1200;
-    const decimals = parseInt(el.getAttribute("data-count-decimals"), 10) || 0;
-    const final = el.textContent;
-    if (!Number.isFinite(to) || reduced()) return;
-    const fmt = formatter(el, decimals);
+    const c = counts.get(el);
+    if (!c) return;
     const start = performance.now();
-    el.setAttribute("data-counting", "");
     const tick = (now) => {
-      const t = Math.min(1, (now - start) / ms);
+      if (counts.get(el) !== c) return; // finished early (printing)
+      const t = Math.min(1, (now - start) / c.ms);
       const eased = 1 - Math.pow(1 - t, 3);
       if (t < 1) {
-        el.textContent = fmt.format(from + (to - from) * eased);
+        c.shown.textContent = c.fmt.format(c.from + (c.to - c.from) * eased);
         requestAnimationFrame(tick);
-      } else {
-        el.textContent = final;
-        el.removeAttribute("data-counting");
-      }
+      } else finish(el);
     };
     requestAnimationFrame(tick);
   }
 
+  // Counts on its first pixel in view: it already stands at `from`, so a
+  // reader never sees the final figure first.
   const countObserver = hasIO
     ? new IntersectionObserver((entries) => {
       for (const e of entries) {
@@ -301,15 +377,22 @@
         countObserver.unobserve(e.target);
         countUp(e.target);
       }
-    }, { threshold: 0.5 })
+    }, { threshold: 0 })
     : null;
 
   const counted = new WeakSet();
   function initCountUp(el) {
     if (counted.has(el)) return;
     counted.add(el);
-    if (countObserver) countObserver.observe(el);
+    if (!countObserver || reduced()) return;
+    if (!prepare(el)) return;
+    countObserver.observe(el);
   }
+
+  // Paper gets the final figures, whatever was scrolled to.
+  addEventListener("beforeprint", () => {
+    document.querySelectorAll("[data-counting]").forEach(finish);
+  });
 
   /* ------------------------------------------------------ scroll steps */
   // A faded picture cannot hold focus, so focus inside it moves with the
