@@ -19249,6 +19249,26 @@ async function round4Gaps(group: string): Promise<void> {
     await p.close();
   });
 
+  await block("confirm dialog fits", async () => {
+    const p = await open("modal");
+    const r = await p.evaluate(async () => {
+      const out: Record<string, number[]> = {};
+      for (const id of ["cat-confirm-plain", "cat-confirm-title"]) {
+        document.getElementById(id)!.click();
+        await new Promise((r) => setTimeout(r, 500));
+        const d = [...document.querySelectorAll("dialog")].find((x) => x.open)!;
+        out[id] = [d.scrollHeight - d.clientHeight, d.scrollWidth - d.clientWidth];
+        d.close();
+        await new Promise((r) => setTimeout(r, 300));
+      }
+      return out;
+    });
+    for (const [id, [h, w]] of Object.entries(r)) {
+      if (h > 0 || w > 0) fail(`modal: the confirm dialog opened by #${id} overflows (${h}px down, ${w}px across)`);
+    }
+    await p.close();
+  });
+
   // A real touch pan, as on a phone.
   // `min` is how far the page or a scroll box around the target must move: a
   // pull-to-refresh viewport keeps the swipe (overscroll contained on purpose,
