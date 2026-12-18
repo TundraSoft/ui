@@ -15946,15 +15946,22 @@ async function motionRound3(group: string): Promise<void> {
     await p.close();
 
     p = await open("avatar");
-    const before = await centre(p, "#cat-avatar-fan");
+    // The spread is a translate: the group keeps its width (nothing beside it
+    // moves) and the last avatar travels to the end.
     const spread = () =>
-      p.evaluate(() => ({
-        w: document.querySelector("#cat-avatar-fan")!.getBoundingClientRect().width,
-        names: [...document.querySelectorAll("#cat-avatar-fan .avatar-group__name")].map((n) =>
-          getComputedStyle(n).opacity
-        ),
-      }));
-    const spreadOk = (r: { w: number; names: string[] }) => r.w > before.w + 30 && r.names.every((o) => o === "1");
+      p.evaluate(() => {
+        const items = document.querySelectorAll("#cat-avatar-fan .avatar-group__item");
+        return {
+          w: document.querySelector("#cat-avatar-fan")!.getBoundingClientRect().width,
+          end: items[items.length - 1].getBoundingClientRect().right,
+          names: [...document.querySelectorAll("#cat-avatar-fan .avatar-group__name")].map((n) =>
+            getComputedStyle(n).opacity
+          ),
+        };
+      });
+    const before = { ...(await centre(p, "#cat-avatar-fan")), ...(await spread()) };
+    const spreadOk = (r: { w: number; end: number; names: string[] }) =>
+      r.end > before.end + 30 && Math.abs(r.w - before.w) < 1 && r.names.every((o) => o === "1");
     // Keyboard focus opens it on every device.
     await p.keyboard.press("Shift");
     await p.evaluate(() => document.querySelector<HTMLElement>("#cat-avatar-fan")!.focus());

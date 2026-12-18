@@ -5071,7 +5071,7 @@ if (await pathExists("dist/ui.js") && await pathExists("dist/ui.css")) {
   );
   check(
     group.includes('role="group"') && group.includes('aria-label="Range"') &&
-      group.includes('aria-orientation="vertical"') && group.includes("btn-group--sm") &&
+      !group.includes("aria-orientation") && group.includes("btn-group--sm") &&
       group.includes("btn-group--vertical"),
     `ButtonGroup role/ariaLabel/size/orientation (${group})`,
   );

@@ -216,7 +216,6 @@ export function ButtonGroup(props: ButtonGroupProps): Html {
   const attrs = mergeAttrs(props.attrs, {
     role: "group",
     "aria-label": props.ariaLabel,
-    "aria-orientation": props.orientation === "vertical" ? "vertical" : undefined,
   });
   return inline(html`
     <span ${classAttrs(

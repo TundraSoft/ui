@@ -160,6 +160,12 @@
   color: var(--color-text-subtle);
 }
 
+/* The selected row's tint is darker than the page: subtle text drops under
+   4.5:1 there, so the badge takes the muted step. */
+.tree__item--selected > .tree__row .tree__badge {
+  color: var(--color-text-muted);
+}
+
 /* Without the script every branch stays open and the chevrons are inert. */
 html:not(.js) .tree__toggle {
   display: none;

@@ -251,4 +251,10 @@
   .menu__separator {
     border-color: CanvasText;
   }
+
+  /* The radio dot is a fill, which forced colours drop. */
+  .menu__link--check[data-menu-check="radio"] .menu__check::before {
+    forced-color-adjust: none;
+    background: CanvasText;
+  }
 }
