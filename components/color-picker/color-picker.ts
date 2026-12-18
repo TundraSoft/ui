@@ -1,6 +1,7 @@
 import { type Html, html } from "@tundralibs/rapid/ui";
 import { type Attrs, classAttrs, mergeAttrs } from "../../shared/attrs.ts";
 import { labelAttrs, resolveLabels } from "../../shared/labels.ts";
+import type { InputSize } from "../input/input.ts";
 
 /** How the value is shown in the field and posted: `#rrggbb`, `rgb(r g b)`, `hsl(h s% l%)` (with `/ a` when `alpha`). */
 export type ColorFormat = "hex" | "rgb" | "hsl";
@@ -59,6 +60,8 @@ export type ColorPickerProps = {
   /** Built-in text, any subset replaced (see {@link ColorPickerLabels}). */
   labels?: Partial<ColorPickerLabels>;
   disabled?: boolean;
+  /** The trigger's height and type, as `Input({ size })`. @default "md" */
+  size?: InputSize;
   attrs?: Attrs;
 };
 
@@ -93,6 +96,8 @@ export function ColorPicker(props: ColorPickerProps): Html {
       ...labelAttrs({ areaValue: l.areaValue }),
     }),
     props.inline && "color-picker--inline",
+    props.size === "sm" && "color-picker--sm",
+    props.size === "lg" && "color-picker--lg",
   );
   const native = html`<input type="color" ${
     classAttrs("color-picker__native", {
