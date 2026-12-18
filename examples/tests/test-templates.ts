@@ -508,6 +508,81 @@ function doubledAttributes(markup: string, name: string): string[] {
   check(!auto.includes("form-savebar") && !auto.includes("data-guard"), "Form({ saveBar, autosubmit }) rendered a bar");
 }
 
+/* ------------------------------------------------- round 4: Kanban */
+{
+  const { Kanban, KanbanCard, KanbanColumn, kanbanMove } = await import("../../components/kanban/kanban.ts");
+  const columns = [
+    { id: "todo", title: "To do", cards: [{ id: "a", title: "Alpha" }, { id: "b", title: "Beta", locked: true }] },
+    { id: "done", title: "Done", limit: 1, cards: [{ id: "c", title: "Gamma" }, { id: "d", title: "Delta" }] },
+    { id: "later", title: "Later", cards: [] },
+  ];
+  const props = { id: "kb", columns, action: "/move", csrfToken: "t0k", fields: { board: "b1" } };
+  const flat = (markup: Html) => out(markup).replace(/\s+/g, " ").replace(/ >/g, ">").replace(/> </g, "><").trim();
+  const board = flat(Kanban(props));
+  const forms = [...board.matchAll(/<\/?form\b/g)].map((m) => m[0]);
+  const nested = forms.some((tag, i) => tag === "<form" && forms[i + 1] === "<form");
+  check(
+    !nested && forms.filter((tag) => tag === "<form").length === 4,
+    `Kanban: a form opened inside a form, or not one move form per movable card plus the board's (${forms.length})`,
+  );
+  const move =
+    /<form class="kanban__form" id="kb-move" method="post" action="\/move" data-action="\/move" data-target="#kb" data-swap="outer" data-kanban-form="" hidden="">([\s\S]*?)<\/form>/
+      .exec(board);
+  check(
+    move !== null && move[1].includes('name="_csrf" value="t0k"') && move[1].includes('name="board" value="b1"') &&
+      ["card", "from", "column", "index"].every((f) => move[1].includes(`name="${f}" data-kanban-field="${f}">`)),
+    `Kanban: the board's move form lacks its target, CSRF, extra fields or card/from/column/index (${move?.[0]})`,
+  );
+  check(
+    board.includes('id="kb-card-a" data-kanban-card="a" data-kanban-title="Alpha"') &&
+      board.includes("data-kanban-locked") && !/kb-card-b[\s\S]*?kanban__move[\s\S]*?kb-card-c/.test(board) &&
+      /name="column" value="done" aria-label="Move Alpha to Done">Done</.test(board),
+    "Kanban: card ids, the locked card or the no-script move buttons are wrong",
+  );
+  check(
+    /id="kb-col-done" data-kanban-column="done" data-kanban-column-title="Done" aria-labelledby="kb-col-done-title" data-over=""/
+      .test(board) &&
+      board.includes('data-kanban-count="2" data-kanban-limit="1"') && board.includes(">2 / 1<") &&
+      board.includes(">Cards: 2 of 1<") && board.includes('class="kanban__over"'),
+    "Kanban: an over-limit column is not marked with its count, limit and words",
+  );
+  check(
+    /data-kanban-empty="" hidden="">No cards</.test(board) && /data-kanban-empty="">No cards</.test(board),
+    "Kanban: the empty note is not hidden in a filled column and shown in an empty one",
+  );
+  // §3: one column and one card render alone, byte-identical to their place in the board.
+  const lone = flat(KanbanColumn(props, "done"));
+  check(
+    board.includes(lone) && lone === flat(KanbanColumn(props, columns[1])) && lone.startsWith("<section"),
+    "KanbanColumn: the fragment differs from the board's column, or by id vs object",
+  );
+  check(
+    board.includes(flat(KanbanCard(props, columns[0], columns[0].cards[0]))),
+    "KanbanCard: the fragment differs from the board's card",
+  );
+  let threw = false;
+  try {
+    KanbanColumn(props, "nope");
+  } catch {
+    threw = true;
+  }
+  check(threw, "KanbanColumn: an unknown column id did not throw");
+  // Client-only: no forms at all; a label names the board.
+  const client = flat(Kanban({ id: "c", label: "Board", columns }));
+  check(
+    !client.includes("<form") && client.includes('aria-labelledby="c-label"') &&
+      client.includes('<h2 class="kanban__label" id="c-label">Board</h2>'),
+    "Kanban: a client-only board rendered forms, or its label does not name it",
+  );
+  const body = new URLSearchParams("card=a&from=todo&column=done&index=1");
+  check(
+    JSON.stringify(kanbanMove(body)) === '{"card":"a","column":"done","from":"todo","index":1}' &&
+      JSON.stringify(kanbanMove({ card: "a", column: "done", index: "x" })) === '{"card":"a","column":"done"}' &&
+      kanbanMove({ card: "a" }) === undefined,
+    "kanbanMove: a posted move is read wrongly",
+  );
+}
+
 /* --------------------- 0.38: pricing spotlight, resend, uptime, toast markup */
 {
   const { PricingTable } = await import("../../components/pricing/pricing.ts");
@@ -3516,6 +3591,19 @@ if (await pathExists("dist/ui.js") && await pathExists("dist/ui.css")) {
     readers: ["components/resend/resend.js"],
   });
   labelled("UptimeBar", UPTIME_BAR_LABELS, (labels) => UptimeBar({ id: "up", days: [{ label: "1" }], labels }));
+  {
+    const { Kanban, KANBAN_LABELS } = await import("../../components/kanban/kanban.ts");
+    labelled("Kanban", KANBAN_LABELS, (labels) =>
+      Kanban({
+        id: "kb",
+        action: "/m",
+        columns: [
+          { id: "a", title: "1", limit: 0, cards: [{ id: "x", title: "3" }] },
+          { id: "b", title: "2", cards: [] },
+        ],
+        labels,
+      }), { readers: ["components/kanban/kanban.js"] });
+  }
   labelled(
     "Sidebar",
     side.SIDEBAR_LABELS,

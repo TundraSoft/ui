@@ -16501,6 +16501,256 @@ async function editorMocksA(group: string): Promise<void> {
 }
 
 /**
+ * Round 4: the Kanban board. A pointer drag across columns (DOM order,
+ * counts, the event's detail, the placeholder and target mid-drag), the
+ * keyboard (lift, move, drop, cancel, a refused move) with the live text,
+ * the server board's posted fields, a WIP limit clearing, the no-script
+ * move menus (present, hidden with the script, shown without it) and the
+ * phone layout.
+ */
+async function kanbanRound4(group: string): Promise<void> {
+  if (group !== "data") return;
+  const open = async (width = 1280, js = true) => {
+    const p = await browser.newPage();
+    await p.setJavaScriptEnabled(js);
+    await p.emulateMediaFeatures([{ name: "prefers-color-scheme", value: "light" }]);
+    await p.setViewport({ width, height: 900 });
+    p.on("pageerror", (e) => fail(`${fileOf("kanban")} (round 4): pageerror: ${e}`));
+    await p.goto(`file://${root}/${fileOf("kanban")}`, { waitUntil: "networkidle0", timeout: 30000 });
+    return p;
+  };
+  const p = await open();
+  const centre = (selector: string) =>
+    p.evaluate((s) => {
+      const el = document.querySelector<HTMLElement>(s)!;
+      el.scrollIntoView({ block: "center", behavior: "instant" });
+      const r = el.getBoundingClientRect();
+      return { x: r.left + r.width / 2, y: r.top + r.height / 2, bottom: r.bottom };
+    }, selector);
+  const board = (id: string) =>
+    p.evaluate((id) => {
+      const root = document.getElementById(id)!;
+      return [...root.querySelectorAll<HTMLElement>("[data-kanban-column]")].map((col) => ({
+        id: col.dataset.kanbanColumn,
+        cards: [...col.querySelectorAll<HTMLElement>("[data-kanban-card]")].map((c) => c.dataset.kanbanCard),
+        count: col.querySelector("[data-kanban-count-text]")!.textContent,
+        spoken: col.querySelector("[data-kanban-count-spoken]")!.textContent,
+        over: col.hasAttribute("data-over"),
+        empty: !col.querySelector<HTMLElement>("[data-kanban-empty]")!.hidden,
+      }));
+    }, id);
+  const live = () => p.evaluate(() => document.querySelector("[data-kanban-live]")?.textContent ?? "");
+  await p.evaluate(() => {
+    const w = globalThis as unknown as { kanbanMoves: unknown[]; kanbanRefuse: boolean };
+    w.kanbanMoves = [];
+    document.addEventListener("kanban:move", (e) => {
+      w.kanbanMoves.push((e as CustomEvent).detail);
+      if (w.kanbanRefuse) e.preventDefault();
+    });
+  });
+  const moves = () => p.evaluate(() => (globalThis as unknown as { kanbanMoves: unknown[] }).kanbanMoves);
+
+  /** Drags `card` by mouse to just below `below`, checking the drag mid-way. */
+  const dragTo = async (card: string, below: string) => {
+    const from = await centre(card);
+    await p.mouse.move(from.x, from.y);
+    await p.mouse.down();
+    await p.mouse.move(from.x + 3, from.y + 1); // under the threshold: still a press
+    const press = await p.$eval(card, (el) => el.hasAttribute("data-kanban-dragging"));
+    // The goal is measured again at every step: the gap opening moves the cards below it.
+    const goal = () =>
+      p.evaluate((s) => {
+        const r = document.querySelector(s)!.getBoundingClientRect();
+        return { x: r.left + r.width / 2, y: r.bottom + 12 };
+      }, below);
+    for (let i = 1; i <= 12; i++) {
+      const to = await goal();
+      await p.mouse.move(from.x + ((to.x - from.x) * i) / 12, from.y + ((to.y - from.y) * i) / 12);
+    }
+    for (let i = 0; i < 3; i++) {
+      const to = await goal();
+      await p.mouse.move(to.x, to.y);
+      await pause(60);
+    }
+    await pause(80);
+    const mid = await p.evaluate((s) => {
+      const el = document.querySelector<HTMLElement>(s)!;
+      const ph = document.querySelector("[data-kanban-placeholder]");
+      return {
+        dragging: el.hasAttribute("data-kanban-dragging"),
+        fixed: getComputedStyle(el).position,
+        placeholderIn: ph?.closest<HTMLElement>("[data-kanban-column]")?.dataset.kanbanColumn ?? null,
+        target: document.querySelector<HTMLElement>("[data-kanban-target]")?.dataset.kanbanColumn ?? null,
+      };
+    }, card);
+    await p.mouse.up();
+    await pause(320);
+    const after = await p.evaluate((s) => ({
+      dragging: document.querySelector(s)!.hasAttribute("data-kanban-dragging"),
+      placeholders: document.querySelectorAll("[data-kanban-placeholder]").length,
+    }), card);
+    return { press, mid, after };
+  };
+
+  // Pointer: "Write the migration guide" from To do to the end of In progress.
+  const drag = await dragTo("#cat-kanban-client-card-c1", "#cat-kanban-client-card-c5");
+  const afterDrag = await board("cat-kanban-client");
+  const dragMoves = await moves();
+  if (
+    drag.press || !drag.mid.dragging || drag.mid.fixed !== "fixed" || drag.mid.placeholderIn !== "doing" ||
+    drag.mid.target !== "doing" || drag.after.dragging || drag.after.placeholders !== 0
+  ) {
+    fail(`kanban: a pointer drag did not follow, mark and land (${JSON.stringify(drag)})`);
+  }
+  if (
+    JSON.stringify(afterDrag[0].cards) !== '["c2","c3"]' || JSON.stringify(afterDrag[1].cards) !== '["c4","c5","c1"]' ||
+    afterDrag[0].count !== "2" || afterDrag[1].count !== "3" || afterDrag[1].spoken !== "Cards: 3" ||
+    JSON.stringify(dragMoves) !== JSON.stringify([{ card: "c1", from: "todo", to: "doing", index: 2, fromIndex: 0 }])
+  ) {
+    fail(
+      `kanban: a drag across columns left the wrong order, counts or event (${
+        JSON.stringify({ afterDrag, dragMoves })
+      })`,
+    );
+  }
+  if (!(await live()).startsWith("Write the migration guide dropped in In progress, position 3 of 3")) {
+    fail(`kanban: the pointer drop was not announced ("${await live()}")`);
+  }
+
+  // Keyboard: lift "Audit focus rings…", → to In progress, ↓ once, drop.
+  await p.focus("#cat-kanban-client-card-c2");
+  const said: string[] = [];
+  for (const key of [" ", "ArrowRight", "ArrowDown", " "] as KeyInput[]) {
+    await p.keyboard.press(key);
+    said.push(await live());
+  }
+  const afterKeys = await board("cat-kanban-client");
+  const keyMove = (await moves()).at(-1);
+  const focusKept = await p.evaluate(() => document.activeElement?.id);
+  const expected = [
+    "Audit focus rings in forced colours lifted. To do, position 1 of 2.",
+    "Moved Audit focus rings in forced colours to In progress, position 1 of 4.",
+    "Moved Audit focus rings in forced colours to In progress, position 2 of 4.",
+    "Audit focus rings in forced colours dropped in In progress, position 2 of 4.",
+  ];
+  if (JSON.stringify(said) !== JSON.stringify(expected)) {
+    fail(`kanban: the keyboard steps were announced wrongly (${JSON.stringify(said)})`);
+  }
+  if (
+    JSON.stringify(afterKeys[1].cards) !== '["c4","c2","c5","c1"]' || afterKeys[0].count !== "1" ||
+    JSON.stringify(keyMove) !== JSON.stringify({ card: "c2", from: "todo", to: "doing", index: 1, fromIndex: 0 }) ||
+    focusKept !== "cat-kanban-client-card-c2"
+  ) {
+    fail(
+      `kanban: a keyboard move left the wrong order, count, event or focus (${
+        JSON.stringify({ afterKeys, keyMove, focusKept })
+      })`,
+    );
+  }
+
+  // Escape puts it back; a refused move goes back too.
+  await p.focus("#cat-kanban-client-card-c3");
+  await p.keyboard.press(" ");
+  await p.keyboard.press("ArrowRight");
+  const away = (await board("cat-kanban-client"))[0];
+  await p.keyboard.press("Escape");
+  const cancelled = await live();
+  const home = await board("cat-kanban-client");
+  if (
+    away.cards.length !== 0 || !away.empty || JSON.stringify(home[0].cards) !== '["c3"]' || home[0].empty ||
+    cancelled !== "Move cancelled. Pin ApexCharts 7.5 is back in To do, position 1 of 1."
+  ) {
+    fail(`kanban: Escape did not put the lifted card back (${JSON.stringify({ away, home, cancelled })})`);
+  }
+  await p.evaluate(() => ((globalThis as unknown as { kanbanRefuse: boolean }).kanbanRefuse = true));
+  await p.keyboard.press(" ");
+  await p.keyboard.press("ArrowRight");
+  await p.keyboard.press(" ");
+  const refused = await board("cat-kanban-client");
+  const refusedSaid = await live();
+  await p.evaluate(() => ((globalThis as unknown as { kanbanRefuse: boolean }).kanbanRefuse = false));
+  if (
+    JSON.stringify(refused[0].cards) !== '["c3"]' || refused[1].count !== "4" ||
+    !refusedSaid.startsWith("Move cancelled")
+  ) {
+    fail(`kanban: a refused kanban:move did not send the card back (${JSON.stringify({ refused, refusedSaid })})`);
+  }
+  // A locked card neither lifts nor drags.
+  const locked = await p.$eval("#cat-kanban-client-card-c6", (el) => el.hasAttribute("tabindex"));
+  if (locked) fail("kanban: a locked card is focusable for a lift");
+
+  // The server board: a drop posts card / from / column / index (the static stand-in echoes them).
+  await dragTo("#cat-kanban-server-card-c1", "#cat-kanban-server-card-c7");
+  await pause(400);
+  const posted = await p.$eval("#cat-kanban-posted", (el) => el.textContent!.replace(/\s+/g, " ").trim());
+  if (posted !== "Posted card=c1 from=todo column=done index=2") {
+    fail(`kanban: the server board did not post the move's fields ("${posted}")`);
+  }
+
+  // WIP: Review is over 4/3; moving one card to Ready clears it.
+  const wipBefore = await board("cat-kanban-wip");
+  const overShown = await p.$eval("#cat-kanban-wip-col-review .kanban__over", (el) => getComputedStyle(el).display);
+  await p.focus("#cat-kanban-wip-card-w6");
+  for (const key of [" ", "ArrowLeft", " "] as KeyInput[]) await p.keyboard.press(key);
+  const wipAfter = await board("cat-kanban-wip");
+  if (
+    !wipBefore[1].over || overShown === "none" || wipBefore[1].count !== "4 / 3" || wipAfter[1].over ||
+    wipAfter[1].count !== "3 / 3" || wipAfter[0].count !== "3 / 5" || wipAfter[0].spoken !== "Cards: 3 of 5"
+  ) {
+    fail(`kanban: the WIP limit mark did not follow the count (${JSON.stringify({ wipBefore, overShown, wipAfter })})`);
+  }
+
+  // The no-script move menus: one per movable card of a board with an action, hidden with the script.
+  const menus = await p.evaluate(() => {
+    const server = document.getElementById("cat-kanban-server")!;
+    const menus = [...server.querySelectorAll<HTMLElement>(".kanban__move")];
+    const form = menus[0]?.querySelector<HTMLFormElement>("form");
+    return {
+      count: menus.length,
+      cards: server.querySelectorAll("[data-kanban-card]:not([data-kanban-locked])").length,
+      display: menus.map((m) => getComputedStyle(m).display),
+      method: form?.getAttribute("method"),
+      fields: form ? [...new FormData(form).keys()] : [],
+      buttons: form ? [...form.querySelectorAll("button[name=column]")].map((b) => (b as HTMLButtonElement).value) : [],
+      client: document.querySelectorAll("#cat-kanban-client .kanban__move").length,
+    };
+  });
+  if (
+    menus.count === 0 || menus.count !== menus.cards || menus.display.some((d) => d !== "none") ||
+    menus.method !== "post" || !menus.fields.includes("card") || !menus.fields.includes("from") ||
+    menus.buttons.length !== 2 || menus.client !== 0
+  ) {
+    fail(`kanban: the no-script move menus are missing or show with the script (${JSON.stringify(menus)})`);
+  }
+  await p.close();
+
+  const nojs = await open(1280, false);
+  const plain = await nojs.$$eval(
+    "#cat-kanban-server .kanban__move",
+    (els) => els.map((el) => getComputedStyle(el).display),
+  );
+  if (!plain.length || plain.some((d) => d === "none")) {
+    fail(`kanban: without the script the move menus do not show (${JSON.stringify(plain)})`);
+  }
+  await nojs.close();
+
+  // A phone: no page overflow, the board scrolls sideways a column at a time.
+  const phone = await open(375);
+  const narrow = await phone.evaluate(() => {
+    const track = document.querySelector<HTMLElement>("#cat-kanban-client [data-kanban-columns]")!;
+    return {
+      overflow: document.documentElement.scrollWidth - innerWidth,
+      scrolls: track.scrollWidth > track.clientWidth,
+      snap: getComputedStyle(track).scrollSnapType,
+    };
+  });
+  if (narrow.overflow > 0 || !narrow.scrolls || !narrow.snap.includes("mandatory")) {
+    fail(`kanban: at 375 the board overflows the page or does not scroll by column (${JSON.stringify(narrow)})`);
+  }
+  await phone.close();
+}
+
+/**
  * The five effects finished after the motion round (#06, #08, #11, #14, #22): a progress button that ends in
  * Done or Failed, a search that "/" opens, a copy icon that turns into a drawn tick, rows that swipe away, and a
  * delete that folds its row and can be undone from a ring-countdown toast.
@@ -19132,6 +19382,7 @@ for (const group of catalogueGroups) {
   await editorMocksB(group.id).catch((e) => fail(`${group.id}: the editor suggestion checks threw: ${e}`));
   await dataGridMocks(group.id).catch((e) => fail(`${group.id}: the data grid checks threw: ${e}`));
   await effectPartials(group.id).catch((e) => fail(`${group.id}: the effect partials checks threw: ${e}`));
+  await kanbanRound4(group.id).catch((e) => fail(`${group.id}: the kanban checks threw: ${e}`));
 }
 
 await browser.close();

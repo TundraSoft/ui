@@ -81,8 +81,8 @@
     moved: ["data-label-moved", "Moved {card} to {column}, position {position} of {total}."],
     dropped: ["data-label-dropped", "{card} dropped in {column}, position {position} of {total}."],
     cancelled: ["data-label-cancelled", "Move cancelled. {card} is back in {column}, position {position} of {total}."],
-    count: ["data-label-count", "{count} cards"],
-    countLimit: ["data-label-count-limit", "{count} cards, limit {limit}"],
+    count: ["data-label-count", "Cards: {count}"],
+    countLimit: ["data-label-count-limit", "Cards: {count} of {limit}"],
   };
   const wording = (board, key) => board.getAttribute(LABELS[key][0]) || LABELS[key][1];
   const fill = (template, values) => template.replace(/\{(\w+)\}/g, (whole, name) => values[name] ?? whole);

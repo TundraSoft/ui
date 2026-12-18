@@ -1329,6 +1329,56 @@ the list swapped away) restores the order and never leaves the page unselectable
 the container (a `<tbody>`, a `<table>`, a `DataTable`'s `attrs`), `sortableItemAttrs()` on each row and a
 `SortableHandle` in a cell; the items must be siblings under one parent.
 
+### [Kanban](./reference/components-kanban.md)
+
+```ts
+// A board a route renders and posts each move to.
+Kanban({
+  id: "sprint",
+  label: "Sprint 42",
+  action: "/sprint/move", // the board's form posts card, from, column, index here
+  csrfToken: ctx.csrf,
+  columns: [
+    { id: "todo", title: "To do", cards: [{ id: "t1", title: "Write the guide", meta: Badge({ label: "Docs" }) }] },
+    { id: "doing", title: "In progress", limit: 3, cards: [] },
+    { id: "done", title: "Done", count: 128, cards: [] }, // count: the total when cards is one page of it
+  ],
+});
+
+// In the handler: the move, applied; a swap gets the board back, a plain post a redirect.
+const move = kanbanMove(ctx.payload); // { card, from, column, index? }
+
+// One column alone, for a swap of `#sprint-col-doing` (a live update, more cards).
+KanbanColumn(boardProps, "doing");
+```
+
+Columns of cards, moved between and within columns. By pointer events rather than HTML5 drag and drop: a press becomes a
+drag after 5px, so a click (and a title link) still works; by touch a finger rests on the card for a moment first, so a
+swipe still scrolls the page and the board — a press-and-hold rather than a handle, because a handle is a small target
+on a phone card and the whole card is what people reach for. The card follows the pointer with a slight tilt from its
+horizontal speed (eased back as it slows, none under reduced motion), a dashed placeholder shows where it will land, the
+other cards slide out of its way, the column under the pointer is outlined, a column's list, the board and the page
+scroll when the pointer nears their edge, and the card settles into its place on release.
+
+From the keyboard: focus a card, Space or Enter lifts it, ←/→ move it to the next column (mirrored under `dir="rtl"`),
+↑/↓ within its column, Space or Enter drops it, Escape or leaving the card puts it back. Nothing slides for a key. Each
+step is announced in a polite live region ("Moved Write the guide to In progress, position 2 of 3."); the wording is
+`labels` (`{card}`, `{column}`, `{position}`, `{total}`).
+
+A move that changed something updates the column counts (a column over its `limit` gets `data-over`: an edge, the count
+in the danger tone and the words "Over limit"), then fires a cancelable `kanban:move` on the card
+(`detail: { card,
+from, to, index, fromIndex }`); refused, the card goes back. With an `action` the board then fills its
+hidden form and calls `requestSubmit()`: with rAPId's runtime a swap of the board (`swapTarget`, default `#<id>` — the
+server answers with `Kanban(props)`; the runtime swaps one target per reply, so the board, not only the two columns that
+changed), without it a plain post. Without the script each card carries a "Move" menu (`<details>`) of one POST button
+per other column, with the card and CSRF fields, so the board works with no script at all; it is hidden once the script
+runs. Without an action the board is client-only and `kanban:move` is the app's hook. Ids are stable
+(`<id>-col-<column>`, `<id>-card-<card>`), focus returns to a moved card after the swap, and `KanbanColumn` /
+`KanbanCard` render one column or one card as a self-contained fragment. A card's `content` replaces its body for an
+app's own layout (`title` still names it); `locked` cards do not move. On a phone the board scrolls sideways a column at
+a time (scroll snap).
+
 ### [InlineEdit](./reference/components-inline-edit.md)
 
 ```ts

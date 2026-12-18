@@ -28,9 +28,9 @@ export type KanbanLabels = {
    * @default "Move cancelled. {card} is back in {column}, position {position} of {total}."
    */
   cancelled: string;
-  /** A column's count for a screen reader (the visible figure is the number alone). @default "{count} cards" */
+  /** A column's count for a screen reader (the visible figure is the number alone). @default "Cards: {count}" */
   count: string;
-  /** The same with a WIP limit (visible as "3 / 5"). @default "{count} cards, limit {limit}" */
+  /** The same with a WIP limit (visible as "3 / 5"). @default "Cards: {count} of {limit}" */
   countLimit: string;
   /** Shown beside the count while a column holds more cards than its limit. @default "Over limit" */
   over: string;
@@ -50,8 +50,8 @@ export const KANBAN_LABELS: KanbanLabels = {
   moved: "Moved {card} to {column}, position {position} of {total}.",
   dropped: "{card} dropped in {column}, position {position} of {total}.",
   cancelled: "Move cancelled. {card} is back in {column}, position {position} of {total}.",
-  count: "{count} cards",
-  countLimit: "{count} cards, limit {limit}",
+  count: "Cards: {count}",
+  countLimit: "Cards: {count} of {limit}",
   over: "Over limit",
   empty: "No cards",
   move: "Move",
