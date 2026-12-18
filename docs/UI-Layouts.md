@@ -90,7 +90,7 @@ Props per layout (see the [reference](./Reference.md#layouts) for types):
   The TOC is a disclosure below 1200; past its cap the column centres in the room beside the nav. The root carries
   `data-layout-drawer="#<navId>"`.
 - **AuthLayout** — `brand?`, `content`, `narrative?`, `split?`, `contentId?`. The split narrative is on the inverse
-  surface with the whole palette turned over (`@mixin inverse-capture` + `inverse-remap` in styles/mixins.css), so a
+  surface with the whole palette turned over (a `data-ground="inverse"` region, re-mapped in styles/base.css), so a
   heading, muted text, a link or a button in it reads as it would on the page.
 - **FocusLayout** — `header?`, `content`, `footer?`, `width?: "narrow" | "wide"`, `contentId?`.
 

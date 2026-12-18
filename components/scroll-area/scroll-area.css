@@ -56,45 +56,17 @@
 
 /* Vertical shadows at the top and bottom edges. */
 .scroll-area--y:not(.scroll-area--plain) {
-  background-image:
-    linear-gradient(to bottom, var(--color-surface) 40%, transparent),
-    linear-gradient(to top, var(--color-surface) 40%, transparent),
-    radial-gradient(farthest-side at 50% 0, var(--scroll-area-shadow), transparent),
-    radial-gradient(farthest-side at 50% 100%, var(--scroll-area-shadow), transparent);
-  background-position: 0 0, 0 100%, 0 0, 0 100%;
-  background-size: 100% 48px, 100% 48px, 100% 16px, 100% 16px;
-  background-repeat: no-repeat;
-  background-attachment: local, local, scroll, scroll;
+  @mixin scroll-shadow-y var(--color-surface), var(--scroll-area-shadow);
 }
 
 /* Horizontal shadows at the start and end edges. */
 .scroll-area--x:not(.scroll-area--plain) {
-  background-image:
-    linear-gradient(to right, var(--color-surface) 40%, transparent),
-    linear-gradient(to left, var(--color-surface) 40%, transparent),
-    radial-gradient(farthest-side at 0 50%, var(--scroll-area-shadow), transparent),
-    radial-gradient(farthest-side at 100% 50%, var(--scroll-area-shadow), transparent);
-  background-position: 0 0, 100% 0, 0 0, 100% 0;
-  background-size: 48px 100%, 48px 100%, 16px 100%, 16px 100%;
-  background-repeat: no-repeat;
-  background-attachment: local, local, scroll, scroll;
+  @mixin scroll-shadow-x var(--color-surface), var(--scroll-area-shadow);
 }
 
 /* Both: all four edges. */
 .scroll-area--both:not(.scroll-area--plain) {
-  background-image:
-    linear-gradient(to bottom, var(--color-surface) 40%, transparent),
-    linear-gradient(to top, var(--color-surface) 40%, transparent),
-    linear-gradient(to right, var(--color-surface) 40%, transparent),
-    linear-gradient(to left, var(--color-surface) 40%, transparent),
-    radial-gradient(farthest-side at 50% 0, var(--scroll-area-shadow), transparent),
-    radial-gradient(farthest-side at 50% 100%, var(--scroll-area-shadow), transparent),
-    radial-gradient(farthest-side at 0 50%, var(--scroll-area-shadow), transparent),
-    radial-gradient(farthest-side at 100% 50%, var(--scroll-area-shadow), transparent);
-  background-position: 0 0, 0 100%, 0 0, 100% 0, 0 0, 0 100%, 0 0, 100% 0;
-  background-size: 100% 48px, 100% 48px, 48px 100%, 48px 100%, 100% 16px, 100% 16px, 16px 100%, 16px 100%;
-  background-repeat: no-repeat;
-  background-attachment: local, local, local, local, scroll, scroll, scroll, scroll;
+  @mixin scroll-shadow-both var(--color-surface), var(--scroll-area-shadow);
 }
 
 /* WebKit / Blink scrollbar, matching scrollbar-color. */

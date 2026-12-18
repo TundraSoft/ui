@@ -72,22 +72,13 @@ button.list-group__item:focus-visible {
   z-index: 1;
 }
 
-/* Active: the navigation components' current look (menu.css) — a tint
-   and an inset accent bar on the start edge. */
+/* Active: the navigation components' current look (styles/mixins.css). */
 .list-group__item--active {
-  background: var(--nav-current-bg, var(--color-surface-sunken));
-  color: var(--nav-current-color, var(--color-text));
-  box-shadow: inset var(--border-width-thick) 0 0 var(--nav-current-indicator, var(--color-accent));
-  font-weight: var(--font-weight-medium);
-
-  @supports (color: color-mix(in oklab, red, blue)) {
-    background: var(--nav-current-bg, color-mix(in oklab, var(--color-accent) 10%, var(--color-surface)));
-  }
+  @mixin nav-current;
 }
 
-/* A shadow has no logical form: right to left the start edge is the right. */
 [dir="rtl"] .list-group__item--active {
-  box-shadow: inset calc(-1 * var(--border-width-thick)) 0 0 var(--nav-current-indicator, var(--color-accent));
+  @mixin nav-current-rtl;
 }
 
 .list-group__item--disabled {

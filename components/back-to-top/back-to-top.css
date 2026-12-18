@@ -4,12 +4,7 @@
  * (.is-closing, through uiMotion.exit). Hidden with the script absent.
  */
 .back-to-top {
-  position: fixed;
-  /* Above a phone tab bar (RailLayout publishes its height) and the home
-     indicator. */
-  bottom: calc(var(--layout-tabbar-height, 0px) + max(var(--space-4), env(safe-area-inset-bottom, 0px)));
-  inset-inline-end: max(var(--space-4), env(safe-area-inset-right, 0px));
-  z-index: var(--z-sticky);
+  @mixin fixed-corner;
   display: inline-flex;
   align-items: center;
   justify-content: center;
@@ -23,11 +18,6 @@
   cursor: pointer;
   animation: ui-rise-in var(--duration-enter) var(--ease-out);
   transition: background var(--transition-fast), border-color var(--transition-fast), transform var(--transition-fast);
-}
-
-/* Right to left the inline end is the left edge: its own safe area. */
-[dir="rtl"] .back-to-top {
-  inset-inline-end: max(var(--space-4), env(safe-area-inset-left, 0px));
 }
 
 .back-to-top:hover {
@@ -48,13 +38,7 @@
 }
 
 .back-to-top--start {
-  inset-inline-end: auto;
-  inset-inline-start: max(var(--space-4), env(safe-area-inset-left, 0px));
-}
-
-[dir="rtl"] .back-to-top--start {
-  inset-inline-end: auto;
-  inset-inline-start: max(var(--space-4), env(safe-area-inset-right, 0px));
+  @mixin fixed-corner-start;
 }
 
 /* In flow (a catalogue, a footer): no corner, always visible. */

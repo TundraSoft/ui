@@ -152,32 +152,10 @@
   border-color: var(--color-danger);
 }
 
-/* More options than fit (segmented.js marks the sides that hold more): the
-   edge fades, so a phone shows there is something to swipe to. */
-.segmented[data-more-end] {
-  mask-image: linear-gradient(to right, #000 calc(100% - var(--space-6)), transparent);
-}
-
-.segmented[data-more-start] {
-  mask-image: linear-gradient(to left, #000 calc(100% - var(--space-6)), transparent);
-}
-
-.segmented[data-more-start][data-more-end] {
-  mask-image: linear-gradient(
-    to right,
-    transparent,
-    #000 var(--space-6),
-    #000 calc(100% - var(--space-6)),
-    transparent
-  );
-}
-
-[dir="rtl"] .segmented[data-more-end] {
-  mask-image: linear-gradient(to left, #000 calc(100% - var(--space-6)), transparent);
-}
-
-[dir="rtl"] .segmented[data-more-start] {
-  mask-image: linear-gradient(to right, #000 calc(100% - var(--space-6)), transparent);
+/* More options than fit: the edge that holds more fades, so a phone shows
+   there is something to swipe to. */
+.segmented {
+  @mixin edge-fade var(--space-6);
 }
 
 .segmented--block {
@@ -190,27 +168,15 @@
   flex: 1 1 0;
 }
 
-/* An option's count: quiet tabular figures after the label; the alert
-   tone for a queue that is not empty. */
-.segmented__count {
-  min-width: 1.4em;
-  padding: 0 var(--space-1);
-  border-radius: var(--radius-full);
-  background: var(--color-surface-sunken);
-  color: var(--color-text-muted);
-  font-size: var(--font-size-2xs);
-  font-variant-numeric: tabular-nums;
-  line-height: 1.5;
-  text-align: center;
-}
-
-.segmented__input:checked + .segmented__label .segmented__count {
+/* An option's count is the kit's Count pill (badge.css); on the checked
+   option it sits on the thumb, so it takes the next step up. An alert
+   count keeps its danger tone there. */
+.segmented__input:checked + .segmented__label .count {
   background: var(--color-surface-alt);
   color: var(--color-text);
 }
 
-.segmented__count--alert,
-.segmented__input:checked + .segmented__label .segmented__count--alert {
+.segmented__input:checked + .segmented__label .count--danger {
   background: var(--color-danger-soft);
   color: var(--color-danger-soft-text);
 }

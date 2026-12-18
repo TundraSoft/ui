@@ -2,6 +2,7 @@ import { type Html, html } from "@tundralibs/rapid/ui";
 import { type Attrs, classAttrs, renderAttrs } from "../../shared/attrs.ts";
 import { cx } from "../../shared/classnames.ts";
 import type { InputSize } from "../input/input.ts";
+import { Count } from "../badge/badge.ts";
 
 export type SegmentedOption = {
   value: string;
@@ -107,9 +108,13 @@ export function Segmented(props: SegmentedProps): Html {
                   "aria-label": opt.ariaLabel,
                 })}><label class="segmented__label" for="${optId}">${opt.icon ?? ""}${opt.label ??
                 ""}${opt.count === undefined ? "" : html`
-                <span class="${cx("segmented__count", opt.alert && "segmented__count--alert")}" ${renderAttrs({
+                ${Count({
+                  value: typeof opt.count === "number" ? String(opt.count) : opt.count,
                   title: opt.countTitle,
-                })}>${typeof opt.count === "number" ? String(opt.count) : opt.count}</span>
+                  // The alert tone is the soft danger pill, also on the checked option.
+                  tone: opt.alert ? "danger" : undefined,
+                  attrs: { class: cx("segmented__count", opt.alert && "segmented__count--alert") },
+                })}
               `}</label></span>
           `;
         },

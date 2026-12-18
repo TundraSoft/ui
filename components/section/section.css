@@ -214,24 +214,13 @@ h6.section__title {
   --color-canvas: var(--section-ground);
 }
 
-/*
- * Inverse: the band is the inverse surface, and inside it the neutral
- * palette is turned over — text, surfaces, borders, the primary and
- * accent buttons, links and the focus ring (the shared `inverse-band` /
- * `inverse-remap` mixins in styles/mixins.css, which Hero's inverse
- * ground uses too). A Button, a Card, an Input or a link placed here
- * needs no rule of its own. Status colours (success, danger…) are not
- * re-mapped: a status tone keeps its own soft ground and text.
- */
+/* Inverse: the band is the inverse surface; its inner container carries
+   data-ground="inverse", the shared token re-map (styles/mixins.css). */
 .section--inverse {
   --section-ground: var(--color-surface-inverse);
   --inverse-ground: var(--section-ground);
 
   @mixin inverse-band;
-}
-
-.section--inverse > .section__inner {
-  @mixin inverse-remap;
 }
 
 /* Forced colours drop every ground: a hairline keeps the bands apart. */

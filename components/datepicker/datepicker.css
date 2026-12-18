@@ -61,18 +61,11 @@ html:not(.js) .datepicker--client .datepicker__panel {
 /* No room below the trigger and more above: the picker shell
    (shared/js/picker.js) opens the panel upwards. */
 .datepicker--above:not(.datepicker--inline) .datepicker__panel {
-  top: auto;
-  bottom: calc(100% + var(--space-1));
-  transform-origin: bottom left;
-  animation-name: ui-float-up-in;
+  @mixin panel-above var(--space-1);
 }
 
 .datepicker--above.datepicker--end:not(.datepicker--inline) .datepicker__panel {
   transform-origin: bottom right;
-}
-
-.datepicker--above:not(.datepicker--inline) .datepicker__panel.is-closing {
-  animation-name: ui-float-up-out;
 }
 
 .datepicker__trigger:disabled {
@@ -124,22 +117,9 @@ html:not(.js) .datepicker--client .datepicker__panel {
   inset-block-start: calc((var(--control-height-md) - var(--datepicker-clear-size)) / 2);
   inset-inline-start: auto;
   inset-inline-end: var(--space-1);
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
+  @mixin field-clear;
   width: var(--datepicker-clear-size);
   height: var(--datepicker-clear-size);
-  padding: 0;
-  border: none;
-  border-radius: var(--radius-sm);
-  background: transparent;
-  color: var(--color-text-muted);
-  cursor: pointer;
-
-  &:hover:where(:not(:disabled)) {
-    background: var(--color-surface-sunken);
-    color: var(--color-text);
-  }
 
   &:focus-visible {
     @mixin focus-ring 1px;

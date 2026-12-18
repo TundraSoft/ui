@@ -420,13 +420,7 @@
   border: 3px solid var(--color-border);
   border-top-color: var(--color-primary);
   border-radius: var(--radius-full);
-  animation: spinner-spin 700ms linear infinite;
-}
-
-@keyframes spinner-spin {
-  to {
-    transform: rotate(360deg);
-  }
+  animation: ui-spin 700ms linear infinite;
 }
 
 /* Forced colours paint every border side in one colour, so the turning ring

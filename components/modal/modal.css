@@ -50,11 +50,11 @@
 /* A panel that cannot lift itself out of the scroll box (one with no
    float.js escape) spills past the dialog instead of being clipped. Its
    own rules: a selector list with :has() is dropped whole without it. */
-.modal:has(:is(.combobox--open, .datepicker--open, .timepicker--open, .color-picker--open, .combobox--creating)):not(:has(.float-escaped)) {
+.modal:has([data-picker-open], .combobox--creating):not(:has(.float-escaped)) {
   overflow: visible;
 }
 
-.modal:has(:is(.combobox--open, .datepicker--open, .timepicker--open, .color-picker--open, .combobox--creating)):not(:has(.float-escaped)) > .modal__body {
+.modal:has([data-picker-open], .combobox--creating):not(:has(.float-escaped)) > .modal__body {
   overflow: visible;
 }
 

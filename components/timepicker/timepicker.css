@@ -163,22 +163,9 @@
 
 /* `clearable`: the × before the toggle, the same 28px target. */
 .timepicker__clear {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
+  @mixin field-clear;
   min-width: 28px;
   min-height: 28px;
-  padding: 0;
-  border: none;
-  border-radius: var(--radius-sm);
-  background: none;
-  color: var(--color-text-muted);
-  cursor: pointer;
-
-  &:hover:where(:not(:disabled, [aria-disabled="true"])) {
-    background: var(--color-surface-sunken);
-    color: var(--color-text);
-  }
 
   &:focus-visible {
     @mixin focus-ring -1px;
@@ -258,18 +245,11 @@
 
 /* No room below the field (uiPicker): the list opens upwards. */
 .timepicker--above .timepicker__list {
-  top: auto;
-  bottom: calc(100% + var(--space-1));
-  transform-origin: bottom left;
-  animation-name: ui-float-up-in;
+  @mixin panel-above var(--space-1);
 }
 
 .timepicker--above.timepicker--end .timepicker__list {
   transform-origin: bottom right;
-}
-
-.timepicker--above .timepicker__list.is-closing {
-  animation-name: ui-float-up-out;
 }
 
 /* The list must stay in its own box; the root steps above siblings while open. */

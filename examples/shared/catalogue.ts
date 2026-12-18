@@ -4094,7 +4094,15 @@ function entries(routes: DemoRoutes, state: CatalogueState): Omit<CatalogueEntry
             }),
             Input({ id: "cat-in-file", name: "doc", type: "file", attrs: { "aria-label": "Document" } }),
             Input({ id: "cat-in-color", name: "tint", type: "color", value: "#3b82f6" }),
-            Input({ id: "cat-in-range", name: "volume", type: "range", min: 0, max: 10, value: "4", attrs: { "aria-label": "Volume" } }),
+            Input({
+              id: "cat-in-range",
+              name: "volume",
+              type: "range",
+              min: 0,
+              max: 10,
+              value: "4",
+              attrs: { "aria-label": "Volume" },
+            }),
           ),
         ),
         c(

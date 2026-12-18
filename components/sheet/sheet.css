@@ -169,6 +169,11 @@
     }
   }
 
+  /* On a phone every sheet is a bottom sheet: its last row clears the home indicator. */
+  .sheet :is(.sheet__footer, .sheet__body:last-child) {
+    padding-bottom: max(var(--space-4), env(safe-area-inset-bottom, 0px));
+  }
+
   .sheet--bottom .sheet__panel {
     max-height: min(var(--sheet-size), 85vh);
 
@@ -249,16 +254,10 @@
   padding-bottom: max(var(--space-4), env(safe-area-inset-bottom, 0px));
 }
 
-@media screen and (max-width: 767.98px) {
-  .sheet :is(.sheet__footer, .sheet__body:last-child) {
-    padding-bottom: max(var(--space-4), env(safe-area-inset-bottom, 0px));
-  }
-}
-
 /* The body carries data-dropdown-clip: a select's list, a date or time
    picker opened in it is lifted out as a fixed panel (float.js). One that
    cannot lift itself out spills past the body instead of being clipped. */
-.sheet__body:has(:is(.combobox--open, .datepicker--open, .timepicker--open, .color-picker--open, .combobox--creating)):not(:has(.float-escaped)) {
+.sheet__body:has([data-picker-open], .combobox--creating):not(:has(.float-escaped)) {
   overflow: visible;
 }
 

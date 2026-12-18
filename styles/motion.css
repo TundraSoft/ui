@@ -145,6 +145,14 @@
   }
 }
 
+/* A loading ring turning (Spinner, a loading Button, the StatusIsland's
+   busy state, the Lightbox while an image loads). */
+@keyframes ui-spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
 /* Content revealed on scroll (components/reveal). */
 @keyframes ui-reveal {
   from {

@@ -78,8 +78,7 @@
 }
 
 /* Grounds: a Section's vocabulary; the inverse one is the shared token
-   re-map (styles/mixins.css), so a newsletter form or a button inside
-   follows. */
+   re-map (styles/mixins.css, data-ground="inverse" on the container). */
 .site-footer--sunken {
   --site-footer-ground: var(--color-surface-sunken);
   background: var(--site-footer-ground);
@@ -92,10 +91,6 @@
   background: var(--site-footer-ground);
 
   @mixin inverse-band;
-}
-
-.site-footer--inverse > .site-footer__inner {
-  @mixin inverse-remap;
 }
 
 @media (forced-colors: active) {

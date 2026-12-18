@@ -29,13 +29,8 @@
 .sidebar--toggle-edge .sidebar__nav,
 .sidebar--resizable .sidebar__nav {
   --sidebar-shade: var(--color-border-strong);
-  background:
-    linear-gradient(var(--color-surface) 30%, transparent) top / 100% var(--space-8) no-repeat local,
-    linear-gradient(transparent, var(--color-surface) 70%) bottom / 100% var(--space-8) no-repeat local,
-    radial-gradient(farthest-side at 50% 0, var(--sidebar-shade), transparent) top / 100% var(--space-3) no-repeat,
-    radial-gradient(farthest-side at 50% 100%, var(--sidebar-shade), transparent) bottom / 100% var(--space-3)
-    no-repeat,
-    var(--color-surface);
+  background-color: var(--color-surface);
+  @mixin scroll-shadow-y var(--color-surface), var(--sidebar-shade), var(--space-8), var(--space-3), 30%;
 }
 
 @media screen and (min-width: 992px) {
