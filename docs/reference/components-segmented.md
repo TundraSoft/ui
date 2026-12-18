@@ -36,6 +36,17 @@ the form's submit, not clicks on the radios (which it would cancel).
 | `countTitle` | `string` |  | The exact figure as a tooltip when `count` is rounded ("48.2k" → "48,213"). |
 | `alert` | `boolean` |  | Paint `count` in the danger tone (a queue that needs attention). |
 
+### `SegmentedIndicator`
+
+How the checked option is shown changing. `"glide"`: the thumb glides
+to it and its text changes colour on its own. `"clip"`: a copy of the
+labels in the checked style is clipped to the thumb and slides with it,
+so the text changes colour exactly at the thumb's edge (segmented.js;
+without the script both look the same and the radios still submit).
+
+- `"glide"`
+- `"clip"`
+
 ### `SegmentedProps`
 
 | Prop | Type | Required | Description |
@@ -46,6 +57,7 @@ the form's submit, not clicks on the radios (which it would cancel).
 | `value` | `string` |  |  |
 | `size` | `"sm" | "md"` |  |  |
 | `block` | `boolean` |  |  |
+| `indicator` | `SegmentedIndicator` |  | Default: "glide". |
 | `ariaLabel` | `string` |  | The group's accessible name when no visible label names it. |
 | `legend` | `string` |  | Older name of `ariaLabel`: still honoured, and `ariaLabel` wins when both are set. **Deprecated.** Use `ariaLabel`. |
 | `inputAttrs` | `Attrs` |  | Extra attributes on every radio, e.g. `data-table-filter` for filter.js or `data-view-target` for view-switch.js. |
@@ -87,16 +99,51 @@ Segmented({
 </div>
 ```
 
+### A period switch whose text turns at the thumb's edge
+
+`indicator: "clip"` paints a copy of the labels in the checked style, clipped to the thumb: it slides with a click and jumps with the arrow keys.
+
+```ts
+Segmented({
+  id: "period",
+  name: "period",
+  ariaLabel: "Period",
+  value: "week",
+  indicator: "clip",
+  options: [{ value: "day", label: "Day" }, { value: "week", label: "Week" }, {
+    value: "month",
+    label: "Month",
+  }],
+})
+```
+
+```html
+<div class="segmented segmented--clip" role="radiogroup" id="period" data-segmented aria-label="Period">
+  <span class="segmented__item">
+    <input class="segmented__input" type="radio" id="period-0" name="period" value="day">
+    <label class="segmented__label" for="period-0">Day</label>
+  </span>
+  <span class="segmented__item">
+    <input class="segmented__input" type="radio" id="period-1" name="period" value="week" checked="">
+    <label class="segmented__label" for="period-1">Week</label>
+  </span>
+  <span class="segmented__item">
+    <input class="segmented__input" type="radio" id="period-2" name="period" value="month">
+    <label class="segmented__label" for="period-2">Month</label>
+  </span>
+</div>
+```
+
 ## CSS hooks
 
 Classes defined by `components/segmented/segmented.css` — structural, token-driven; override from an unlayered stylesheet (see [Theming](../UI-Theming.md)):
 
-`.js`, `.segmented`, `.segmented--block`, `.segmented--icon`, `.segmented--sm`, `.segmented__count`, `.segmented__count--alert`, `.segmented__input`, `.segmented__item`, `.segmented__label`
+`.js`, `.segmented`, `.segmented--block`, `.segmented--clip`, `.segmented--icon`, `.segmented--sm`, `.segmented__clip`, `.segmented__clip-label`, `.segmented__count`, `.segmented__count--alert`, `.segmented__input`, `.segmented__item`, `.segmented__label`
 
 ## Behaviour
 
 `components/segmented/segmented.js` ships in `ui.js` (delegated on `document`, re-initialised after a rAPId swap).
 
-Attributes it reads or writes: `data-segmented`, `data-segmented-ready`.
+Attributes it reads or writes: `data-segmented`, `data-segmented-clip`, `data-segmented-ready`.
 
 Events: `rapid:swapped`.

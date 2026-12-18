@@ -41,6 +41,19 @@ export const usage: Record<string, UsageExample[]> = {
         }),
     },
     {
+      title: "A photograph that uncovers from the left",
+      note:
+        '`effect: "clip"` opens a `clip-path` from the `from` edge as the block scrolls in, once; an image directly inside settles from a slight zoom. Under reduced motion it is simply there.',
+      render: () =>
+        Reveal({
+          content: html`
+            <img src="/img/harbour.jpg" width="1200" height="675" alt="The harbour at dawn" loading="lazy">
+          `,
+          effect: "clip",
+          from: "left",
+        }),
+    },
+    {
       title: "Three cards, one after another",
       render: () =>
         RevealGroup({

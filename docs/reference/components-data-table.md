@@ -431,6 +431,7 @@ The text `RowActions` prints of its own.
 | --- | --- | --- | --- |
 | `id` | `string` | yes | Base id. Derive it from the row key (§4). The strip is `<id>-strip`; the menu is the Dropdown `<id>-menu`, its panel `<id>-menu-panel`. |
 | `display` | `RowActionsDisplay` |  | Default: "strip" — see {@link RowActionsDisplay}.. |
+| `collapse` | `boolean | ActionStripCollapse` |  | `display: "icons"`: fold the icons behind one ⋮ from 768px that slides them out over the row's cells — see `ActionStripCollapse` (start collapsed or expanded, open on click or also on hover). Below 768 the ⋮ opens the ActionSheet as before. |
 | `ariaLabel` | `string` |  | Accessible name of the kebab and of the group it opens, e.g. "Actions for INV-2048" — say which row. @default `labels.actions` |
 | `label` | `string` |  | Older name of `ariaLabel` (it was never visible text): still honoured, and `ariaLabel` wins when both are set. **Deprecated.** Use `ariaLabel`. |
 | `items` | `RowAction[]` | yes |  |
@@ -1249,6 +1250,12 @@ return DataTable<Invoice>({
                   </div>
                 </div>
               </div>
+              <template data-select-option>
+                <div class="combobox__option" role="option" aria-selected="false" data-value="">
+                  <span class="combobox__option-label"></span>
+                  <span class="combobox__check" aria-hidden="true"></span>
+                </div>
+              </template>
             </div>
           </td>
           <td class="data-table__filter" data-col="total" hidden=""></td>
@@ -1412,6 +1419,12 @@ DataTable<Invoice>({
                   </div>
                 </div>
               </div>
+              <template data-select-option>
+                <div class="combobox__option" role="option" aria-selected="false" data-value="">
+                  <span class="combobox__option-label"></span>
+                  <span class="combobox__check" aria-hidden="true"></span>
+                </div>
+              </template>
             </div>
           </td>
           <td class="data-table__filter" data-col="total" hidden=""></td>

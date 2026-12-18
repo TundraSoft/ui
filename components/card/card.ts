@@ -4,6 +4,7 @@ import { cx } from "../../shared/classnames.ts";
 import { Icon } from "../../shared/icons.ts";
 import { resolveLabels } from "../../shared/labels.ts";
 import { Badge } from "../badge/badge.ts";
+import type { ActionStripCollapse } from "../action-strip/action-strip.ts";
 import { type RowAction, RowActions } from "../data-table/data-table.ts";
 import { CsrfField } from "../form/form.ts";
 
@@ -78,6 +79,12 @@ export type CardMenu = {
   items: RowAction[];
   /** @default "menu" — see {@link CardMenuDisplay}. */
   display?: CardMenuDisplay;
+  /**
+   * `display: "icons"`: fold the icons behind one ⋮ from 768px that slides
+   * them out over the header — see `ActionStripCollapse` (start collapsed
+   * or expanded, open on click or also on hover).
+   */
+  collapse?: boolean | ActionStripCollapse;
   /** Base id of the menu (the Dropdown is `<id>-menu`). @default the card's `id` (required when this is not set) */
   id?: string;
   /** Name of the kebab and the group. @default `labels.actions` with the card's title */
@@ -403,6 +410,7 @@ export function Card(props: CardProps): Html {
       ariaLabel: props.menu.ariaLabel ?? withTitle(l.actions, props.title),
       csrfToken: props.menu.csrfToken,
       csrfField: props.menu.csrfField,
+      collapse: props.menu.collapse,
     });
   const trail = statusMark || editButton || menu ? html`${statusMark}${editButton}${menu}` : undefined;
 

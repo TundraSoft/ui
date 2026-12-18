@@ -230,6 +230,19 @@
   border-radius: var(--radius-md);
 }
 
+/* A select at the group's end (the email domain, a unit) opens its list
+   from that end, so it lines up with the field instead of hanging past it. */
+.input-group > .select:last-child .combobox__list,
+.input-group__addon:last-child > .select .combobox__list {
+  inset-inline: auto 0;
+  transform-origin: top right;
+}
+
+[dir="rtl"] .input-group > .select:last-child .combobox__list,
+[dir="rtl"] .input-group__addon:last-child > .select .combobox__list {
+  transform-origin: top left;
+}
+
 .input-group > .input:focus-visible,
 .input-group .select .select__native:focus-visible,
 .input-group .select .combobox__field:focus-within {

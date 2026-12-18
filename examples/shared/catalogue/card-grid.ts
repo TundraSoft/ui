@@ -68,6 +68,32 @@ export function entry(_routes: DemoRoutes, _state: CatalogueState): CatalogueEnt
         }</form>`,
       ),
       caseOf(
+        'menus as collapsed icon strips (menu: { display: "icons", collapse }) — one ⋮ per card, one strip out at a time; the last card starts expanded (#cat-cg-fold)',
+        CardGrid({
+          id: "cat-cg-fold",
+          ariaLabel: "Links with folded actions",
+          items: links.slice(0, 3).map((item, i) => ({
+            ...item,
+            menu: {
+              display: "icons" as const,
+              collapse: i === 2 ? { start: "expanded" as const } : true,
+              items: [
+                { label: "Open", icon: "externalLink" as const, href: `#${item.key}` },
+                { label: "Edit", icon: "edit" as const, href: `?edit=${item.key}` },
+                {
+                  label: "Delete",
+                  icon: "trash" as const,
+                  danger: true,
+                  post: "?delete",
+                  fields: { key: item.key },
+                  confirm: `Delete ${item.label}?`,
+                },
+              ],
+            },
+          })),
+        }),
+      ),
+      caseOf(
         "everything at once — menus (right-click a card), status edges, a server-rendered selection, a card no bulk operation acts on (selectable: false), and a new order (#cat-cg-all)",
         CardGrid({
           id: "cat-cg-all",

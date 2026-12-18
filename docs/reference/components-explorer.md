@@ -88,8 +88,16 @@ Where a long name may break: between any two letters, or only between words.
 
 ### `ExplorerActionsDisplay`
 
+How a row's ⋮ actions open. `menu`: a dropdown, everywhere. `strip`: the
+in-row strip (`RowActions`' default) in a list from 768px, which grows
+over the row's values. `icons`: the `menu` items as icon buttons
+(`RowActions` `icons`, each item's `icon`) in a list from 768px, beside
+the quick actions — fold them behind a ⋮ with `actionsCollapse`. A tile
+and a phone card keep the menu in both, since a strip spans a table row.
+
 - `"menu"`
 - `"strip"`
+- `"icons"`
 
 ### `ExplorerTone`
 
@@ -223,6 +231,7 @@ and pushes the URL.
 | `empty` | `Html` |  | What an empty folder shows (an `Empty`). |
 | `wrap` | `ExplorerWrap` |  | Where a long name may break. `"anywhere"` breaks between any two letters when it must, so the column can always narrow; `"word"` breaks only at spaces, hyphens and `<wbr>`s, and a longer word widens the column (the table scrolls sideways if it has to). @default "anywhere" |
 | `actionsDisplay` | `ExplorerActionsDisplay` |  | How a row's ⋮ actions open. @default "menu" |
+| `actionsCollapse` | `boolean | ActionStripCollapse` |  | `actionsDisplay: "icons"`: fold each row's icons behind one ⋮ that slides them out over the row — see `ActionStripCollapse`. A right-click or Shift+F10 on the row expands the folded strip, focus on its first icon. |
 | `csrfToken` | `string` |  | `view.csrfToken`: the hidden CSRF field of the bulk form and of every row menu item that `post`s, for a submit without the runtime (which sends the header instead). |
 | `csrfField` | `string` |  | The form field rAPId's `csrf()` middleware reads. @default "_csrf" |
 | `labels` | `Partial` |  |  |
@@ -682,10 +691,10 @@ Explorer<Link>({
 
 Classes defined by `components/explorer/explorer.css` — structural, token-driven; override from an unlayered stylesheet (see [Theming](../UI-Theming.md)):
 
-`.data-table`, `.data-table--cards`, `.data-table__bulk`, `.data-table__row`, `.data-table__row--selected`, `.data-table__scroll`, `.data-table__table`, `.data-table__toolbar`, `.explorer`, `.explorer--flat`, `.explorer--strip`, `.explorer--wrap-word`, `.explorer__above`, `.explorer__actions`, `.explorer__end`, `.explorer__footer`, `.explorer__icon`, `.explorer__icon--accent`, `.explorer__icon--danger`, `.explorer__icon--info`, `.explorer__icon--success`, `.explorer__icon--warning`, `.explorer__label`, `.explorer__marks`, `.explorer__menu`, `.explorer__name`, `.explorer__nav`, `.explorer__nav-footer`, `.explorer__no-match`, `.explorer__open`, `.explorer__path`, `.explorer__pick--l1`, `.explorer__pick--l2`, `.explorer__pick--l3`, `.explorer__pick--l4`, `.explorer__pick--l5`, `.explorer__pick-badge`, `.explorer__pick-icon`, `.explorer__pick-link`, `.explorer__pick-link--group`, `.explorer__pick-text`, `.explorer__picker`, `.explorer__picker-caption`, `.explorer__picker-current`, `.explorer__picker-list`, `.explorer__picker-trigger`, `.explorer__quick`, `.explorer__search`, `.explorer__strip`, `.explorer__sub`, `.explorer__summary`, `.explorer__text`, `.explorer__tile`, `.explorer__title`, `.explorer__view`, `.explorer__views`, `.input-icon`, `.split-pane`, `.split-pane__pane--start`, `.split-pane__separator`
+`.data-table`, `.data-table--cards`, `.data-table__bulk`, `.data-table__row`, `.data-table__row--selected`, `.data-table__scroll`, `.data-table__table`, `.data-table__toolbar`, `.explorer`, `.explorer--flat`, `.explorer--icons`, `.explorer--strip`, `.explorer--wrap-word`, `.explorer__above`, `.explorer__actions`, `.explorer__end`, `.explorer__footer`, `.explorer__icon`, `.explorer__icon--accent`, `.explorer__icon--danger`, `.explorer__icon--info`, `.explorer__icon--success`, `.explorer__icon--warning`, `.explorer__label`, `.explorer__marks`, `.explorer__menu`, `.explorer__name`, `.explorer__nav`, `.explorer__nav-footer`, `.explorer__no-match`, `.explorer__open`, `.explorer__path`, `.explorer__pick--l1`, `.explorer__pick--l2`, `.explorer__pick--l3`, `.explorer__pick--l4`, `.explorer__pick--l5`, `.explorer__pick-badge`, `.explorer__pick-icon`, `.explorer__pick-link`, `.explorer__pick-link--group`, `.explorer__pick-text`, `.explorer__picker`, `.explorer__picker-caption`, `.explorer__picker-current`, `.explorer__picker-list`, `.explorer__picker-trigger`, `.explorer__quick`, `.explorer__search`, `.explorer__strip`, `.explorer__sub`, `.explorer__summary`, `.explorer__text`, `.explorer__tile`, `.explorer__title`, `.explorer__view`, `.explorer__views`, `.input-icon`, `.split-pane`, `.split-pane__pane--start`, `.split-pane__separator`
 
 ## Behaviour
 
 `components/explorer/explorer.js` ships in `ui.js` (delegated on `document`, re-initialised after a rAPId swap).
 
-Attributes it reads or writes: `data-explorer`, `data-explorer-context`, `data-explorer-view`, `data-row-actions`, `data-row-key`, `data-view`.
+Attributes it reads or writes: `data-action-strip-item`, `data-action-strip-more`, `data-explorer`, `data-explorer-context`, `data-explorer-view`, `data-row-actions`, `data-row-key`, `data-view`.

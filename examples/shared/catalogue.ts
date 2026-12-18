@@ -23,6 +23,7 @@ import { Command, CommandList } from "../../components/command/command.ts";
 import { CardFields } from "../../components/card-fields/card-fields.ts";
 import { DataTable, type DataTableColumn, type RowAction, RowActions } from "../../components/data-table/data-table.ts";
 import { cases as dataTableCases } from "./catalogue/data-table.ts";
+import type { KanbanColumnData } from "../../components/kanban/kanban.ts";
 import { DatePicker, DatePickerPanel } from "../../components/datepicker/datepicker.ts";
 import { DateTimePicker, dateTimePresets } from "../../components/datetimepicker/datetimepicker.ts";
 import { Dropdown } from "../../components/dropdown/dropdown.ts";
@@ -87,7 +88,14 @@ import { entry as effectsEntry } from "./catalogue/effects.ts";
 import { entry as rollingNumberEntry } from "./catalogue/rolling-number.ts";
 import { entry as resendEntry } from "./catalogue/resend.ts";
 import { entry as uptimeBarEntry } from "./catalogue/uptime-bar.ts";
+import { entry as kanbanEntry } from "./catalogue/kanban.ts";
+import { entry as pullRefreshEntry } from "./catalogue/pull-refresh.ts";
+import { entry as cardStackEntry } from "./catalogue/card-stack.ts";
+import { entry as activityHeatmapEntry } from "./catalogue/activity-heatmap.ts";
+import { entry as beforeAfterEntry } from "./catalogue/before-after.ts";
+import { entry as shortcutsEntry } from "./catalogue/shortcuts.ts";
 import { entry as notificationBellEntry } from "./catalogue/notification-bell.ts";
+import { entry as inboxEntry } from "./catalogue/inbox.ts";
 import { entry as statusIslandEntry } from "./catalogue/status-island.ts";
 import { entry as statusMarkEntry } from "./catalogue/status-mark.ts";
 import { entry as streamingTextEntry } from "./catalogue/streaming-text.ts";
@@ -162,6 +170,8 @@ export type CatalogueState = {
   orders?: OrdersState;
   /** The links grid: the names its editable cells saved, by row id. */
   gridNames?: Readonly<Record<string, string>>;
+  /** The server Kanban board's columns after the moves the app has applied. */
+  kanban?: KanbanColumnData[];
 };
 
 export type CatalogueCase = { label: string; html: Html };
@@ -337,6 +347,7 @@ const GROUP_OF: Record<string, CatalogueGroup> = {
   "effects": "actions",
   "rolling-number": "data",
   "notification-bell": "feedback",
+  "inbox": "feedback",
   "status-island": "feedback",
   "status-mark": "feedback",
   "streaming-text": "feedback",
@@ -345,6 +356,12 @@ const GROUP_OF: Record<string, CatalogueGroup> = {
   "liquid-gauge": "data",
   "resend": "actions",
   "uptime-bar": "data",
+  kanban: "data",
+  "pull-refresh": "data",
+  "card-stack": "data",
+  "activity-heatmap": "data",
+  "before-after": "marketing",
+  "shortcuts": "navigation",
 };
 
 /**
@@ -378,6 +395,13 @@ const splitEntries: ((routes: DemoRoutes, state: CatalogueState) => CatalogueEnt
   rollingNumberEntry,
   resendEntry,
   uptimeBarEntry,
+  kanbanEntry,
+  inboxEntry,
+  pullRefreshEntry,
+  cardStackEntry,
+  activityHeatmapEntry,
+  beforeAfterEntry,
+  shortcutsEntry,
   notificationBellEntry,
   statusIslandEntry,
   statusMarkEntry,
@@ -614,6 +638,13 @@ const longStripActions: RowAction[] = [
   "Disable",
 ]
   .map((label): RowAction => ({ label, href: "#" })).concat({ label: "Delete", href: "#", danger: true });
+/** Icon row actions for the collapsed-strip cases. */
+const foldItems = (name: string): RowAction[] => [
+  { label: "Open", icon: "externalLink", href: "#" },
+  { label: "Edit", icon: "edit", href: "#" },
+  { label: "Copy link", icon: "copy", attrs: { "data-copy": `https://brv.ly/${name.toLowerCase()}` } },
+  { label: "Delete", icon: "trash", danger: true, post: "?delete", confirm: `Delete ${name}?` },
+];
 const rows: Row[] = [
   { id: "1", name: "Northwind", status: "Active", amount: "$1,200" },
   { id: "2", name: "Contoso", status: "Paused", amount: "$840" },
@@ -1825,6 +1856,64 @@ function entries(routes: DemoRoutes, state: CatalogueState): Omit<CatalogueEntry
               }`,
             })
           }</div>`,
+        ),
+        c(
+          'row icons collapsed (RowActions display "icons", collapse: true) — from 768px each row shows one ⋮; it slides the icons out over the row\'s cells (#cat-dt-fold)',
+          DataTable<Row>({
+            id: "cat-dt-fold",
+            columns: [
+              { key: "name", label: "Name" },
+              { key: "status", label: "Status" },
+              { key: "amount", label: "Amount", numeric: true },
+            ],
+            rows,
+            rowKey: (r) => r.id,
+            rowActions: (r) =>
+              RowActions({
+                id: `cat-dt-fold-${r.id}`,
+                display: "icons",
+                collapse: true,
+                ariaLabel: `Actions for ${r.name}`,
+                items: foldItems(r.name),
+              }),
+          }),
+        ),
+        c(
+          'row icons collapsed in a pinEnd, compact table, opening on hover too (collapse: { open: "hover" }) — the strip stays above the cells under it, inside a 28px row (#cat-dt-fold-pin)',
+          DataTable<Row>({
+            id: "cat-dt-fold-pin",
+            pinEnd: true,
+            density: "compact",
+            selectable: true,
+            columns: wideColumns,
+            rows,
+            rowKey: (r) => r.id,
+            rowActions: (r) =>
+              RowActions({
+                id: `cat-dt-fold-pin-${r.id}`,
+                display: "icons",
+                collapse: { open: "hover" },
+                ariaLabel: `Actions for ${r.name}`,
+                items: foldItems(r.name),
+              }),
+          }),
+        ),
+        c(
+          'row icons starting expanded (collapse: { start: "expanded" }) — the icons show in their own room, the ⋮ folds them in place and nothing moves (#cat-dt-fold-open)',
+          DataTable<Row>({
+            id: "cat-dt-fold-open",
+            columns: [{ key: "name", label: "Name" }, { key: "amount", label: "Amount", numeric: true }],
+            rows,
+            rowKey: (r) => r.id,
+            rowActions: (r) =>
+              RowActions({
+                id: `cat-dt-fold-open-${r.id}`,
+                display: "icons",
+                collapse: { start: "expanded" },
+                ariaLabel: `Actions for ${r.name}`,
+                items: foldItems(r.name),
+              }),
+          }),
         ),
         c(
           "selectable, sortable, pinned/mono/numeric, bulk bar, row actions, footer",
@@ -4238,6 +4327,60 @@ function entries(routes: DemoRoutes, state: CatalogueState): Omit<CatalogueEntry
             }],
           }),
         ),
+        c(
+          'indicator "clip" — the checked text changes colour exactly at the thumb\'s edge: a copy of the labels is clipped to the thumb and slides with it on a click, jumps on the arrow keys; the radios still submit (#cat-seg-clip) · sm with counts (#cat-seg-clip-sm) · right to left (#cat-seg-clip-rtl) · "glide" spelled out',
+          html`<div class="stack">${
+            Segmented({
+              id: "cat-seg-clip",
+              name: "seg-clip",
+              indicator: "clip",
+              value: "week",
+              ariaLabel: "Period",
+              options: [
+                { value: "day", label: "Day" },
+                { value: "week", label: "Week" },
+                { value: "month", label: "Month" },
+                { value: "year", label: "Year" },
+              ],
+            })
+          }${
+            Segmented({
+              id: "cat-seg-clip-sm",
+              name: "seg-clip-sm",
+              indicator: "clip",
+              size: "sm",
+              value: "open",
+              ariaLabel: "Status",
+              options: [
+                { value: "all", label: "All", count: 48 },
+                { value: "open", label: "Open", count: 12 },
+                { value: "flagged", label: "Flagged", count: 3, alert: true },
+              ],
+            })
+          }${
+            Segmented({
+              id: "cat-seg-clip-rtl",
+              name: "seg-clip-rtl",
+              indicator: "clip",
+              value: "b",
+              ariaLabel: "Period, right to left",
+              attrs: { dir: "rtl" },
+              options: [{ value: "a", label: "Daily" }, { value: "b", label: "Weekly" }, {
+                value: "c",
+                label: "Monthly",
+              }],
+            })
+          }${
+            Segmented({
+              id: "cat-seg-glide",
+              name: "seg-glide",
+              indicator: "glide",
+              value: "b",
+              ariaLabel: "Period, gliding",
+              options: [{ value: "a", label: "Daily" }, { value: "b", label: "Weekly" }],
+            })
+          }</div>`,
+        ),
       ],
     },
     {
@@ -4500,7 +4643,28 @@ function entries(routes: DemoRoutes, state: CatalogueState): Omit<CatalogueEntry
             })
           }</div>`,
         ),
+        c(
+          "collapsed: true — rendered as the rail by the server, so nothing snaps after the first paint; the toggle is already Expand sidebar (#cat-sb-collapsed)",
+          html`<div class="cat-sidebar-frame">${
+            Sidebar({ id: "cat-sb-collapsed", items: menuItems, collapsible: true, collapsed: true })
+          }</div>`,
+        ),
+        c(
+          'resizable, and collapsible: { shortcut: "[" } — drag the end edge (or focus it and use the arrow keys); [ collapses and expands (#cat-sb-resize)',
+          html`<div class="cat-sidebar-frame">${
+            Sidebar({
+              id: "cat-sb-resize",
+              brand: html`
+                <span class="sidebar__brand-mark">A</span><span class="sidebar__brand-label">Acme</span>
+              `,
+              items: menuItems,
+              collapsible: { shortcut: "[" },
+              resizable: true,
+            })
+          }</div>`,
+        ),
         c("SidebarToggle", SidebarToggle({ targetId: "cat-sb-1", label: "Menu" })),
+        c("SidebarToggle — the default face: menu, turning into x while open", SidebarToggle({ targetId: "cat-sb-1" })),
       ],
     },
     {
@@ -5211,6 +5375,9 @@ export const catalogueCss =
 .cat-sidebar-frame { display: flex; height: 34rem; padding-inline-end: var(--space-6); }
 .cat-room { padding-bottom: 9rem; }
 .cat-mockup { display: block; width: 10rem; aspect-ratio: 9 / 16; border-radius: var(--radius-xl); border: 10px solid var(--color-border-strong, var(--color-border)); background: var(--color-surface); }
+.cat-room--inbox { padding-bottom: 30rem; } /* an open inbox panel under its bell */
+.cat-inbox-width { max-width: 32rem; }
+.cat-inbox-bar > .cat-row { justify-content: flex-end; } /* the bell where a navbar keeps it */
 .cat-room--lg { padding-bottom: 18rem; } /* an open list of five rows plus its notes */
 .cat-col { flex: 1 1 16rem; min-width: 0; max-width: 420px; }
 .cat-listbox { position: relative; max-width: 24rem; border: var(--border-width) solid var(--color-border); border-radius: var(--radius-md); background: var(--color-surface); overflow: hidden; }
@@ -5232,4 +5399,11 @@ export const catalogueCss =
 .cat-case .navbar:focus-within { z-index: calc(var(--z-sticky) + 1); } /* several bars on one page: the one in use, and its open menu, above the next case's */
 .cat-case .navbar:has([aria-expanded="true"]) { z-index: calc(var(--z-sticky) + 1); }
 .cat-swatch { background: var(--color-surface-alt); border: var(--border-width) dashed var(--color-border-strong); border-radius: var(--radius-md); padding: var(--space-2); text-align: center; font-size: var(--font-size-xs); }
+/* A launcher bar for the dock effect: the bar is the caller's, the effect only magnifies. */
+.cat-dock-stage { display: flex; justify-content: center; padding-top: 5rem; }
+.cat-dock { display: flex; align-items: flex-end; gap: var(--space-2); margin: 0; padding: var(--space-2); list-style: none; border: var(--border-width) solid var(--color-border); border-radius: var(--radius-lg); background: var(--color-surface); box-shadow: var(--shadow-lg); }
+.cat-dock__item { display: grid; place-items: center; width: var(--control-height-lg); height: var(--control-height-lg); border-radius: var(--radius-md); background: var(--color-surface-sunken); color: var(--color-text); }
+.cat-dock__item:focus-visible { outline: var(--ring-width) solid var(--ring-color); outline-offset: var(--ring-offset); }
+.cat-plan > .badge { align-self: flex-start; }
+.cat-plan { display: flex; flex-direction: column; gap: var(--space-1); padding: var(--space-4); border: var(--border-width) solid var(--color-border); border-radius: var(--radius-lg); background: var(--color-surface); }
 `;

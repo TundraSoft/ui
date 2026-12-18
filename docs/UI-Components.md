@@ -131,6 +131,17 @@ Select({
 Looks and behaves like the combobox (field, caret, list, arrow keys) minus free typing. A native `<select>` carries the
 name and is what submits — and what a no-JS page shows. Give it an `id` or `name`.
 
+A page script that changes the native control itself — sets its `value` or `disabled`, or **refills its `<option>`s** (a
+list that depends on another field) — dispatches `select:refresh` on it afterwards. The closed field shows the label for
+the value and follows `disabled`; when the options differ from the list's, the list is rebuilt from them (value, label,
+`disabled`, `<optgroup>` headings), an option that keeps its value keeps its lead, and an open list closes first.
+
+```js
+native.replaceChildren(new Option("Random", "random"), new Option("Words", "words"));
+native.value = "words";
+native.dispatchEvent(new Event("select:refresh", { bubbles: true }));
+```
+
 Every Select is **searchable by default**: the open list has a search box on top that filters the options as you type
 (focus moves into it on open, Enter takes the first match, and typing on the closed field starts a search). The box is
 unnamed and belongs to no form, so it never posts and never stops Enter in a sibling field from submitting.
@@ -457,9 +468,13 @@ Slider({
 never wider than its container: on a phone a long set scrolls sideways inside the control, the thumb with it (`block`
 fills the row instead). To submit on change through rAPId, wrap it in a `<form
 data-action data-target method="get">`.
-`Slider` keeps a live `<output>` and paints its track from a custom property set by the script; its own `label` turns
-the output on, and inside a `FormField` (whose label already names it) `showValue: true` shows the value without a
-second label.
+`indicator: "clip"` makes the checked text change colour exactly at the thumb's edge: segmented.js clones the labels
+into an `aria-hidden`, inert copy painted in the checked style (the thumb's ground and the checked text colour) and
+clips it to the checked label; the clip and the thumb move together on a click and jump on the arrow keys, Space or a
+resize. Without the script, in forced colours (where the real checked label keeps its highlight) and to anything that
+reads the form it is the same radiogroup. Every colour is a token, so a theme's dark blocks restyle it. `Slider` keeps a
+live `<output>` and paints its track from a custom property set by the script; its own `label` turns the output on, and
+inside a `FormField` (whose label already names it) `showValue: true` shows the value without a second label.
 
 `Slider({ range: true })` is two native range inputs over one track, so the keyboard, touch and the form post are the
 browser's own: `name` and `<name>_end` (the `DatePicker` range convention), ids `<id>` and `<id>-end`, values `value`
@@ -1261,15 +1276,17 @@ posts, and under rAPId's runtime each swaps `#<id>` in place and pushes the URL 
 form too, so the server answers every swap with the whole explorer), so a reload shows the same state. With
 `search: true` and no `viewHref` it works on the page instead (the rows it holds; hidden without script for the switch).
 A quick action is an icon button on the row and the first item of its ⋮ menu (a dropdown; with `actionsDisplay: "strip"`
-the in-row strip in a list from 768px, a tile and a phone card keeping the dropdown); right-clicking a row, or Shift+F10
-in it, opens that same menu. An item with `sheet` opens that `Sheet` instead of a page. A row's `label` is plain text
-and names its menu and checkbox; `labelHtml` draws the name instead when it needs markup, such as a short link with a
-`<wbr>` after the host, and `wrap: "word"` keeps a narrow column from breaking a name inside a word. Below 768px the
-folder panel becomes a folder picker: a `<details>` listing every folder as a link, indented by depth, the current one
-marked, badges kept, so it works without script (`tree.phone: "hidden"` leaves the breadcrumb alone), quick actions move
-into the menu and list rows become cards. `ExplorerIcon(icon,
-tone)` draws the tinted icon square elsewhere (a sheet's
-preview); `Tree` nodes take a `badge` for a count or a lock.
+the in-row strip in a list from 768px, a tile and a phone card keeping the dropdown; with `actionsDisplay: "icons"` the
+menu's own items as icon buttons beside the quick actions, which `actionsCollapse` folds behind a ⋮); right-clicking a
+row, or Shift+F10 in it, opens that same menu, or expands the folded strip with focus on its first icon. An item with
+`sheet` opens that `Sheet` instead of a page. A row's `label` is plain text and names its menu and checkbox; `labelHtml`
+draws the name instead when it needs markup, such as a short link with a `<wbr>` after the host, and `wrap: "word"`
+keeps a narrow column from breaking a name inside a word. Below 768px the folder panel becomes a folder picker: a
+`<details>` listing every folder as a link, indented by depth, the current one marked, badges kept, so it works without
+script (`tree.phone: "hidden"` leaves the breadcrumb alone), quick actions move into the menu and list rows become
+cards. `ExplorerIcon(icon,
+tone)` draws the tinted icon square elsewhere (a sheet's preview); `Tree` nodes take a
+`badge` for a count or a lock.
 
 ### [Pagination](./reference/components-pagination.md)
 
@@ -1338,6 +1355,61 @@ replaced is wired again on `rapid:swapped`; a drag that is abandoned (Escape, `p
 the list swapped away) restores the order and never leaves the page unselectable. For rows, `sortableAttrs()` goes on
 the container (a `<tbody>`, a `<table>`, a `DataTable`'s `attrs`), `sortableItemAttrs()` on each row and a
 `SortableHandle` in a cell; the items must be siblings under one parent.
+
+### [Kanban](./reference/components-kanban.md)
+
+```ts
+// A board a route renders and posts each move to.
+Kanban({
+  id: "sprint",
+  label: "Sprint 42",
+  action: "/sprint/move", // the board's form posts card, from, column, index here
+  csrfToken: ctx.csrf,
+  columns: [
+    { id: "todo", title: "To do", cards: [{ id: "t1", title: "Write the guide", meta: Badge({ label: "Docs" }) }] },
+    { id: "doing", title: "In progress", limit: 3, cards: [] },
+    { id: "done", title: "Done", count: 128, cards: [] }, // count: the total when cards is one page of it
+  ],
+});
+
+// In the handler: the move, applied; a swap gets the board back, a plain post a redirect.
+const move = kanbanMove(ctx.payload); // { card, from, column, index? }
+
+// One column alone, for a swap of `#sprint-col-doing` (a live update, more cards).
+KanbanColumn(boardProps, "doing");
+```
+
+Columns of cards, moved between and within columns. By pointer events rather than HTML5 drag and drop: a press becomes a
+drag after 5px, so a click (and a title link) still works; by touch a finger rests on the card for a moment first, so a
+swipe still scrolls the page and the board — a press-and-hold rather than a handle, because a handle is a small target
+on a phone card and the whole card is what people reach for. The card follows the pointer with a slight tilt from its
+horizontal speed (eased back as it slows, none under reduced motion), a dashed placeholder shows where it will land, the
+other cards slide out of its way, the column under the pointer is outlined, a column's list, the board and the page
+scroll when the pointer nears their edge, and the card settles into its place on release.
+
+From the keyboard: focus a card, Space or Enter lifts it, ←/→ move it to the next column (mirrored under `dir="rtl"`),
+↑/↓ within its column, Home/End to its top and bottom, Space or Enter drops it, Escape or leaving the card puts it back.
+Nothing slides for a key. Each step is announced in a polite live region ("Moved Write the guide to In progress,
+position 2 of 3."); the wording is `labels` (`{card}`, `{column}`, `{position}`, `{total}`).
+
+A move that changed something updates the column counts (a column over its `limit` gets `data-over`: an edge, the count
+in the danger tone and the words "Over limit"), then fires a cancelable `kanban:move` on the card
+(`detail: { card,
+from, to, index, fromIndex }`); refused, the card goes back. With an `action` the board then fills its
+hidden form and calls `requestSubmit()`: with rAPId's runtime a swap of the board (`swapTarget`, default `#<id>` — the
+server answers with `Kanban(props)`; the runtime swaps one target per reply, so the board, not only the two columns that
+changed), without it a plain post. Without the script each card carries a "Move" menu (`<details>`) of one POST button
+per other column, with the card and CSRF fields, so the board works with no script at all; it is hidden once the script
+runs. Without an action the board is client-only and `kanban:move` is the app's hook. Ids are stable
+(`<id>-col-<column>`, `<id>-card-<card>`), focus returns to a moved card after the swap, and `KanbanColumn` /
+`KanbanCard` render one column or one card as a self-contained fragment. A card's `content` replaces its body for an
+app's own layout (`title` still names it); `locked` cards do not move. On a phone the board scrolls sideways a column at
+a time (scroll snap), and a quick swipe over a card scrolls the page; only a 300ms press lifts it.
+
+`live: { channel, action }` keeps the board current with other people's moves (§5): a `rapid:push` on `channel`
+re-fetches `action` (a GET route answering `Kanban(props)`) and swaps the board `outer`. A push that lands while a card
+is dragged or lifted waits until it is put down. It needs rAPId's live module (`ui.live: true`); the board never opens a
+socket of its own.
 
 `lift: true` (on `SortableList` or `sortableAttrs`) is the drag lift: the picked-up item grows a little
 (`--sortable-lift-scale`, 1.03) from where it is held, its shadow eases in, and it hangs from the pointer: the held end
@@ -1473,6 +1545,29 @@ the bars (`detail: "tip"` uses the kit's tooltip instead). The bars are one Tab 
 that start below the fold rise left to right the first time they come into view, and incident days ring twice. Bars
 already on screen at load stay put, and nothing moves under reduced motion. On a phone only the newest half shows, so
 give `phoneStart` as that caption.
+
+### [ActivityHeatmap](./reference/components-activity-heatmap.md)
+
+```ts
+ActivityHeatmap({
+  id: "contributions",
+  label: "Contributions in the last year",
+  end: "2026-12-18", // from the request, never the template's clock
+  days, // { date: "2026-12-15", count: 9 }, any order; missing days are zero
+  idle: "Hover or focus a day for its count",
+});
+```
+
+A year of daily counts as a grid of squares, one column per week (`weeks`, default 53; `weekStart: 1` starts them on
+Monday), rendered by the server with no chart engine. Five levels are painted from `--color-accent` (`--heatmap-color`
+retunes them); `levels` gives the lowest count of each coloured level, otherwise they are 1 and a quarter, half and
+three quarters of the highest count. Month captions sit over the columns, every other weekday down the side, the total
+above and a "Less … More" legend below. Each day is a list item named in words ("12 contributions on 4 March 2026",
+through `labels`, month names from the shared list). The grid is one Tab stop: ←/→ move a week, ↑/↓ a day, Home/End jump
+to the first and last day, and the hovered or focused day's words show in the detail line. On a narrow screen the grid
+scrolls sideways and starts at the newest week, with or without script, and the weekday labels stay at the start edge
+while the weeks pass under them (on `--heatmap-ground`, the card colour by default). In forced colours the levels become
+a square of the highlight colour growing from the middle of each box.
 
 ### [Timeline](./reference/components-timeline.md), [Empty](./reference/components-empty.md), [Skeleton](./reference/components-skeleton.md), [Progress](./reference/components-progress.md)
 
@@ -1629,6 +1724,77 @@ text itself (an assistant streaming its answer), `mode: "event"` never submits t
 `chat:send` (`detail: { text, list }`) and clones its `echo` — the sender's message as the server rendered it, kept in a
 `<template>` — into the log with the text. Without script the composer is a form that posts.
 
+### [PullRefresh](./reference/components-pull-refresh.md)
+
+```ts
+// A list that re-renders from its own route: rAPId swaps /inbox/list into #inbox-content.
+PullRefresh({ id: "inbox", title: "Inbox", action: "/inbox/list", content: InboxList(messages) });
+
+// A page-long feed with its Refresh button in the header.
+PullRefreshButton({ for: "feed" });
+PullRefresh({ id: "feed", scroll: "page", button: false, content: Feed(posts) });
+
+// No runtime, no action: the page refreshes the content itself.
+document.addEventListener("pullrefresh:refresh", (event) => {
+  event.preventDefault();
+  reload(event.detail.target).then(() => event.detail.done(), () => event.detail.done(false));
+});
+```
+
+Pull to refresh for a scroll box of its own (`scroll: "self"`, the default, capped at `--pull-refresh-height`: `size`
+`sm`, `md`, `lg`) or for the page (`scroll: "page"`). Only at the very top, a drag that moves down by 5px — more down
+than sideways — becomes a pull; anything else is left to the browser, so scrolling is never held up. The content follows
+on a curve that keeps slowing rather than stopping, the cue's arrow turns, and past `threshold` (64px by default) the
+words change from "Pull to refresh" to "Release to refresh". Fingers use touch events (a touchmove listener that can
+cancel the scroll exists only while the scroller rests at its top, and cancels only once a pull has started); a mouse or
+pen drags the same way, but never from a field, button or link, so selecting text still works. The scroll box has
+`overscroll-behavior-y: contain`; a page-scrolled region turns off the browser's own pull-to-refresh only while the
+script runs.
+
+Letting go past the line, or Refresh, refreshes the target — the root's `data-target` (`target`), else the content
+region `#<id>-content`. With rAPId's runtime that is `rapid.swap(action, target, { swap })` when there is an `action`,
+else `rapid.refresh(target)`, which re-fetches only a region the runtime swapped in itself (a `data-load` region); the
+cue holds a spinner until the request settles, then the content settles back on `--ease-drawer`. Without the runtime a
+cancelable `pullrefresh:refresh` event (`detail: { target, done(ok?) }`) lets the page do it. When nobody answers, a
+region with an `action` goes to it — what its Refresh link does without JS — and one without settles back with a console
+note: it never reloads the page on its own, which would lose scroll position and form state nobody asked to lose.
+
+The gesture is a shortcut. The Refresh button (or a `PullRefreshButton` elsewhere) is the keyboard and screen-reader
+path, "Refreshing…" and "Updated" (or "Couldn't refresh") are announced politely, and every word is in `labels`. Under
+reduced motion the content does not travel: the cue fades in over its top edge and out again.
+
+### [CardStack](./reference/components-card-stack.md)
+
+```ts
+CardStack({
+  id: "review",
+  label: "Review expiring links",
+  action: "/links/review", // each card posts card + choice (keep | skip) + the CSRF field
+  csrfToken,
+  cards: links.map((link) => ({ id: link.id, label: link.title, content: LinkSummary(link) })),
+  reset: html`<a class="btn btn--ghost btn--sm" href="/links/review?again=1">Review again</a>`,
+});
+```
+
+A deck to decide one card at a time. The top card drags sideways: it follows the pointer, turns with the distance (at
+most 15°), and a KEEP (right) or SKIP (left) stamp fades in; let go past a third of its width, or flick it (speed over
+the last 100ms, `uiSwipe.FLICK`), and it flies off while the next card rises from the fan of three. Short of that it
+springs back. A drag that is more vertical than sideways belongs to the page (`touch-action: pan-y`), and a press on a
+button never starts one. Skip and Keep on the card and ←/→ on the focused deck do the same; a keyboard choice is not
+animated. Each answer is announced with the next card's place ("Kept Product launch page. Card 2 of 5: Docs home"), and
+"All done" shows with the `reset` slot when the deck is empty (a `[data-card-stack-reset]` button in it restores the
+deck in the browser).
+
+Plain HTML first: without JS the deck is a list, and each card carries its own small POST form — Skip and Keep are
+submit buttons (`name="choice" value="skip|keep"`) beside a hidden `card` and the CSRF field. With JS a swipe clicks the
+matching button, so the post is identical however the choice was made: with rAPId's runtime the forms' `data-action`
+posts in place and the reply replaces `target` (by default a polite line under the deck, `#<id>-result`). A cancelable
+`cardstack:choose` (`detail: { card, choice, element }`) fires first; cancelling it keeps the card. Without an `action`
+the buttons are plain buttons and the page answers that event. A `CardStack` holds forms, so it must not sit inside
+another form. The gesture follows the writing direction: towards the line's end keeps and towards its start skips (right
+keeps on an LTR page, left on an RTL one), and the arrow keys and the stamps mirror with it. Under reduced motion a card
+does not turn, and a decided card fades where it is.
+
 ### [LiveFeed](./reference/components-live-feed.md), [Presence](./reference/components-presence.md)
 
 ```ts
@@ -1725,7 +1891,8 @@ CardEdit({ id: "org-acme", action: "/orgs/acme", cancelHref: "/orgs/acme/card", 
   kit's Dropdown, or `"icons"`, an `ActionStrip`), so items link, POST (`post`, swapped with `target`) or are bare
   buttons and any may `confirm` first. A right-click on the card, or Shift+F10 / the menu key while focus is inside it,
   opens that same menu with focus on its first item — one menu, as an Explorer row has (card.js). A card whose icons are
-  all on show leaves the browser its own menu. Needs the card's `id`.
+  all on show leaves the browser its own menu. `collapse` (with `display: "icons"`) folds the icons behind a ⋮ that
+  slides them out over the header (see ActionStrip below); a right-click expands it. Needs the card's `id`.
 - **`status`** (`tone`: neutral / success / warning / danger / info) draws a `--card-status-width` edge at the card's
   start — the right in RTL, a thick system-colour border in forced colours — and says the state in words: a dotted badge
   in the header, or screen-reader text with `badge: false` when the card's own text already says it. Colour is never the
@@ -1833,6 +2000,15 @@ scrolls the strip — never the page — to keep the selected tab in view. Choos
 A newly picked panel slides in from the side of the tab that was picked: from the end when the tab is further along the
 strip, from the start when it is before the old one. It plays only when the selection changes, and never under reduced
 motion.
+
+`indicator: "clip"` (on `Tabs` and `TabLinks`; `"glide"` is the default) replaces the gliding bar or thumb with a copy
+of the strip painted in the selected style — the underline's bar and colour, or the filled pill — clipped to the
+selected tab with `clip-path: inset(…)`. The clip slides on a click (`--tabs-clip-duration`, `--ease-out`) and jumps on
+the arrow keys, Home, End and a resize, so the text changes colour exactly at the indicator's edge instead of two
+colours fading. The copy is cloned from the real tabs by tabs.js (shared/js/clip.js, which Segmented shares),
+`aria-hidden`, inert and out of the pointer's way; it sits inside the strip, so a strip that scrolls carries it.
+Vertical lists and right-to-left pages measure the same way. Forced colours hide the copy and keep the real selected
+state; without the script the ordinary indicator shows.
 
 ### [Prose](./reference/components-prose.md)
 
@@ -1962,7 +2138,7 @@ inside the phone menu, hidden from 768px) and mark their twins in `actions` `hid
 hides below 576px). The sidebar is the drawer / collapsible rail the `SidebarLayout` manages;
 `SidebarToggle({ targetId })` is the button it renders. Beyond `brand` and `items` a sidebar takes `head` (below the
 brand: an action, an organisation switcher — wrap a control's text in `<span class="sidebar__label">` and it folds to
-its icon on the rail, the text becoming its `title`; a dropdown there floats free of the sidebar's scroll box),
+its icon on the rail, the text shown as its tooltip; a dropdown there floats free of the sidebar's scroll box),
 `sections` (labelled groups after `items`, `{ label?, items }`, a rule between them on the rail), `foot` (pinned to the
 bottom above the toggle — a usage card; hidden on the rail) and `navLabel` (the nav's accessible name, default "Main";
 give each nav on a page its own). `collapsible: { position: "edge" }` puts the collapse toggle on the sidebar's end
@@ -1971,6 +2147,67 @@ foot. As the off-canvas drawer (below 992px) a sidebar with an `id` shows a clos
 (`closeButton: false` drops it, `closeLabel` names it), which hands focus back to the toggle; the drawer slides only
 when it opens or closes, never when a window is resized across the breakpoint. Menus nest to any depth; the script marks
 the link matching the full URL (path + hash) current and opens its parents.
+
+```ts
+Navbar({
+  id: "site",
+  brand: "Acme",
+  scroll: "shadow", // or "hide": slides away while the page scrolls down
+  indicator: true, // a bar under the current link, gliding after the pointer
+  overflow: "more", // links that do not fit fold into a trailing More panel
+  links,
+});
+Sidebar({
+  id: "nav",
+  items,
+  collapsed: cookies.sidebar === "1", // the server's choice: no snap after the first paint
+  collapsible: { shortcut: "[" },
+  resizable: true,
+});
+```
+
+The phone menu is a class-only toggle (`.is-open`; the nav never gets `hidden`, so a window widened after the menu was
+closed still shows the links). It slides down from under the bar and back, its toggle draws the `menu` icon that turns
+into `x` while it is open (`SidebarToggle` draws the same), and it closes on Escape (focus back on the toggle), on a
+press outside the bar, on a link or `[data-action]` picked inside it — the page may stay, after a fragment link or a
+rAPId swap — and when the window grows past the phone width. A current top-level link carries `aria-current="page"`; a
+parent whose panel holds the current page says so too: a parent link with `aria-current="true"`, a parent button with
+visually hidden text after its label (`labels.current`, ", current section"), since its role is the disclosure.
+
+`scroll: "shadow"` gives the sticky bar a shadow once the page has scrolled — a scroll-driven animation where the
+browser has one, `data-navbar-scrolled` set by the script elsewhere. `scroll: "hide"` slides it up out of view while the
+page scrolls down (`data-navbar-hidden`, a `translate` on `--ease-out`) and brings it back on the way up; it stays while
+focus is inside it or a panel, a dropdown or the phone menu is open, and focus arriving in it brings it back. Inside a
+layout header the header moves. Under reduced motion it shows and hides without the slide. `indicator: true` draws a bar
+under the current top-level link from 768px; it glides to the link under the pointer and back when the pointer leaves,
+jumps at once for keyboard focus, does not glide under reduced motion and stays drawn in forced colours.
+`overflow: "more"` folds top-level links that do not fit into a trailing More disclosure (`labels.more`) from 768px,
+last first, and brings them back as room returns; the panel holds a copy of every link rendered by the server (a parent
+as a titled group of its links), shown as its original folds. When the current page folds away, More is marked current.
+Without the script nothing folds.
+
+A collapsible sidebar's toggle keeps `aria-expanded` and its name in step with the rail — "Collapse sidebar" / "Expand
+sidebar" (`labels.collapse`, `labels.expand`) — on load and on every toggle. The choice is stored per sidebar id and
+fires `sidebar:collapse` (`detail.collapsed`) on the sidebar. The stored choice can only apply once the deferred script
+runs, so a sidebar restored to the rail would snap from full width after the first paint; to avoid that, keep the choice
+in a cookie from the event and render it with `collapsed` — the server's value wins over the stored one and is stored,
+the same pattern as a server-set `data-theme`:
+
+```ts
+// client: document.addEventListener("sidebar:collapse", (e) => document.cookie = `sidebar=${e.detail.collapsed ? 1 : 0}; path=/`);
+Sidebar({ id: "nav", items, collapsible: true, collapsed: ctx.cookies.get("sidebar") === "1" });
+```
+
+On the rail the labels are hidden from sight only, so every link keeps its name, and each link or folded head control
+shows its label as the kit tooltip on hover and on keyboard focus (parents open their flyout instead). In a
+right-to-left page a flyout opens on the rail's left. `collapsible: { shortcut: "[" }` makes a key collapse and expand
+it (not while typing in a field or with a modifier held; the toggle carries it as `aria-keyshortcuts`).
+`resizable: true` (desktop, not on the rail, needs `id`) adds a `role="separator"` handle on the end edge: a drag, ← →
+(Shift: further), Home and End set `--layout-sidebar-width` on the sidebar between `--sidebar-min-width` and
+`--sidebar-max-width`, a double-click goes back to the theme's width, the width is stored per id and `sidebar:resize`
+(`detail.width`) fires. The drawer opens and closes on `--ease-drawer`, follows a finger or a mouse dragged towards its
+edge and closes past a third of its width or on a flick (else springs back), and closes when a link or `[data-action]`
+inside it is picked.
 
 ### [Tree](./reference/components-tree.md)
 
@@ -2011,6 +2248,32 @@ Button({ label: "Search…", attrs: { "data-command-open": "#palette" } });
 
 A floating palette (⌘K or any `[data-command-open]` opens it; overlay click or Escape closes; focus returns) or
 `inline: true` for an in-page one. With `action` the server answers `?q=` with `CommandList({ id, items, query })`.
+
+---
+
+### [ShortcutsDialog, ShortcutKeys](./reference/components-shortcuts.md)
+
+```ts
+createCoreTemplate({ shortcutsDialog: true }); // or ShortcutsDialog() once on the page
+html`<a ${
+  renderAttrs({
+    href: "/board",
+    ...shortcutAttrs({ keys: "g b", group: "Navigation", label: "Go to the board", activate: true }),
+  })
+}>Board</a>`;
+ShortcutKeys({ keys: "⌘+K" });
+```
+
+`?` (not while typing in a field, no Ctrl, Meta or Alt) or any `[data-shortcuts-open]` button opens the page's list of
+keyboard shortcuts: every element carrying `data-shortcut` (`shortcutAttrs()`), grouped by `data-shortcut-group` in the
+order the page declares them, with a filter box (`filter: false` drops it). A key spec is alternatives (`j / k`) of
+sequences (`g b`, "g then b") of chords (`⌘+K`); a lone `/` is the slash key. The keys are drawn with the `Kbd` markup,
+and `ShortcutKeys` draws a spec the same way anywhere else. With `activate: true` typing the keys presses the element (a
+link follows, a button runs) after a cancelable `shortcut:activate` event (`detail.keys`); never while typing, never
+with a modifier the spec does not name, and a sequence's next key must come within a second. A single-step activating
+shortcut also gets `aria-keyshortcuts`. The dialog is a kit `Modal` that opens and closes without animation, like the
+command palette; Escape closes it and focus goes back. Keys another script already handled (the palette's ⌘K) are left
+alone.
 
 ---
 
@@ -2225,6 +2488,28 @@ its POST form, its `data-confirm`), so every behaviour is written once. `always:
 Without the script the strip shows its icons and wraps. `RowActions({ display: "icons" })` puts one in a `DataTable`
 row; it works the same on a card.
 
+```ts
+RowActions({ id: `links-${row.id}`, display: "icons", collapse: true, ariaLabel: `Actions for ${row.slug}`, items });
+ActionStrip({ id: "org-acme", items, collapse: { start: "expanded", open: "hover" } });
+```
+
+`collapse` folds the icons behind the same kebab from 768px too. With `start: "collapsed"` (the default, and what
+`collapse: true` means) only the ⋮ shows; pressing it slides the icons out from behind it towards the row's or card's
+start, the nearest first, a few milliseconds apart (200ms on `--ease-out`, under 250ms in all), over the content beside
+it on a ground of its own, so no cell moves. Escape, a press outside, running one of its actions, focus leaving it or
+another strip opening folds it back on `--ease-exit`, faster, and focus returns to the ⋮ when it was inside. From the
+keyboard the first icon takes focus; ←/→ (mirrored in RTL), Home and End walk the icons, and Tab does too. With
+`start: "expanded"` the icons show from the first paint (`is-open` and `aria-expanded="true"` are in the markup) in a
+room of their own, and the ⋮ folds and unfolds them in place, keeping that room: since they cover nothing, nothing but
+the ⋮ folds them. `open: "hover"` also expands a folded strip when a fine pointer rests on its row or card (the nearest
+`tr`, `.card` or `[data-action-strip-scope]`) and folds what the hover opened shortly after the pointer leaves; it is
+never the only way in. Below 768px the ⋮ opens the `ActionSheet` exactly as before. Without the script the icons show
+and the ⋮ is hidden; reduced motion fades the strip without sliding it, it slides the other way in RTL, and on paper the
+⋮ and a folded strip are left out. `RowActions({ collapse })`, `Card({ menu: { display: "icons", collapse } })` (and so
+`CardGrid` items) and `Explorer({ actionsDisplay: "icons", actionsCollapse })` pass it through. When the icons need more
+room than there is before the edge of what clips the row (a table's scroll box, a card, the viewport), the overlay is
+capped to that room and scrolls sideways, and the edge that holds more fades out.
+
 ---
 
 ### [Toggle, ToggleGroup](./reference/components-toggle.md), [Fab](./reference/components-fab.md), [ContextMenu](./reference/components-context-menu.md)
@@ -2282,6 +2567,9 @@ Card({ title: "Pro", body: "$24 / month", attrs: effectAttrs({ tilt: 8 }) });
 html`<div class="grid grid--3" ${renderAttrs(effectAttrs({ spotlight: true }))}>${planCards}</div>`;
 Form({ attrs: effectAttrs({ focusGlide: true }), content: signupFields });
 Card({ title: "Pro", href: "/plans/pro", interactive: true, attrs: effectAttrs({ morph: "plan-pro" }) });
+html`<div aria-busy="true"><span ${renderAttrs(effectAttrs({ shimmer: "busy" }))}>Reading 14 documents…</span></div>`;
+Card({ title: "Team", body: "$24 per seat", attrs: effectAttrs({ beam: { speed: "slow" } }) });
+html`<ul class="launcher" ${renderAttrs(effectAttrs({ dock: true }))}>${launcherItems}</ul>`;
 html`<h2 ${renderAttrs(effectAttrs({ decode: true }))}>Ship faster</h2>`;
 html`<form method="post" ${
   renderAttrs({ "data-action": "/keys/4/delete", "data-target": "#key-4", ...effectAttrs({ fold: true }) })
@@ -2330,6 +2618,27 @@ script, and under reduced motion and in forced colours each one stands still.
   `form[data-action]`), the row folds away at once; if the reply is an error it unfolds and shakes. The row is the
   selector given, else the element's `data-target`, else the nearest `[data-fold-row]`, `<tr>` or `<li>`. A delete that
   can be undone is `undoAttrs` with an `UndoToast` instead.
+
+- `shimmer` sends a narrow soft band of light across muted text, then pauses: "working", without a spinner and without
+  hiding the words. It is CSS only (`background-clip: text`); the resting text is `--color-text-muted`, which clears
+  4.5:1 on surface and canvas in both palettes, and the band is `--color-text` (`--shimmer-rest`, `--shimmer-light`,
+  `--shimmer-duration` retune it). `"busy"` shimmers only while the element, or a region around it, is
+  `aria-busy="true"`, so it follows the work with no script of its own. Reduced motion leaves the muted text still;
+  forced colours show plain text. An effect attribute rather than a class so it merges into any component's `attrs`
+  beside the others.
+- `beam` sends a short light round the element's border, following its radius: a conic gradient on a registered
+  `--beam-angle`, masked to the border ring. `speed` is `"fast"` (3 s a lap), `"calm"` (6 s, the default) or `"slow"`
+  (10 s); `--beam-color`, `--beam-glint`, `--beam-width` and `--beam-duration` retune it. It only paints. An
+  unregistered custom property animates in one jump, so effects.js adds the light only where `CSS.registerProperty` and
+  `mask-composite` exist (the same support as `@property`); elsewhere, and without the script, the border is simply
+  accent-coloured. The light holds still under reduced motion; forced colours keep the plain border. One per screen.
+- `dock`, on a flex row of items, grows each item by how close a mouse pointer is (a Gaussian of its distance, up to
+  1.75× or the number given) from the row's bottom edge while its neighbours move aside — `scale` and `translate` only,
+  measured at rest so the growth never feeds back — and widens the row's ground by `--dock-spread` each side (its
+  `::before`, inheriting the row's background, border, radius and shadow). Items are the row's children, or the
+  `[data-dock-item]`s inside it. Only with a hovering fine pointer and a mouse, never under reduced motion; it settles
+  back in 200ms when the pointer leaves. Keyboard focus magnifies nothing: give each item a name and `tipAttrs(label)`
+  and focus shows the tip. Decoration for a launcher, not a working toolbar.
 
 Scripts reach three of them directly: `uiEffects.ripple(el, x?, y?)`, `uiEffects.burst(el)` and `uiEffects.decode(el)`.
 
@@ -2582,6 +2891,57 @@ button opens it into a card. A page renders one; the server sets it by swapping 
 (`{ state, text, detail?, progress? }`, detail as plain lines and progress a fraction drawn along the bottom), or a
 script calls `uiIsland.show(el, { state, text })`. Pushed text is always set as text, never markup. It is a polite
 `role="status"`, so each new line is announced once.
+
+### [Inbox](./reference/components-inbox.md)
+
+```ts
+Inbox({
+  id: "notifications",
+  items, // InboxEntry[]: { id, href, text, time, unread?, avatar?, icon? }, newest first
+  channel: "notifications",
+  itemAction: "/notifications/{id}", // renders one InboxItem for a push
+  action: "/notifications/{id}/read", // POST, answers with the row, read
+  markAllAction: "/notifications/read-all", // POST, answers with every row, read
+  csrfToken,
+  href: "/notifications",
+});
+Inbox({ id: "inbox-page", panel: "inline", view: "all", items, action, markAllAction });
+InboxItem({
+  inbox: "notifications",
+  id: "42",
+  href: "/reviews/42",
+  text: html`<b>Linus</b> wants a review`,
+  time: "now",
+  unread: true,
+  action,
+});
+```
+
+An `Inbox` puts the notification pieces together: a `NotificationBell` that opens a floating `Popover` panel
+(`panel: "inline"` puts the panel in the page instead), Unread / All tabs, the rows and an optional `footer`. Each row
+(`InboxItem`) is one link the width of the row. An unread row is bold, has a dot at the start edge and the visually
+hidden word "Unread", and a mark-as-read button that sits beside the link, not inside it. On desktop the button shows
+when the row is hovered or focused, on touch screens it is always there. "Mark all read" sits in the head. The counts
+stay in step: the bell's badge and its accessible name ("Notifications, 3 unread"), the Unread tab's count, and
+`data-unread` on the root.
+
+It works without the script. The tabs are links to `?inbox=unread` / `?inbox=all` (`viewHrefs`; build them with
+`withQuery` to keep the page's other query keys). The server renders the chosen tab as `view`, and CSS hides the read
+rows in the Unread view. The mark-as-read and mark-all buttons are POST forms with the CSRF field, and the server
+redirects back. The bell is a link to `href`; without `href` a page with no script shows the panel in the flow. With the
+script the tabs filter in place. A mark-as-read form fires `inbox:read` (cancelable, `detail: { ids, all }`). With
+rAPId's runtime the row turns read as soon as the request leaves: in the Unread view it folds away and focus moves to
+the next row (or to the empty state), and if the request fails it comes back. The route answers with the row, read
+(`data-target` is the row, `data-swap="outer"`). The mark-all route answers with every row, read; the reply replaces the
+list. Without `action` / `markAllAction` the buttons need the script, and `inbox:read` is the whole contract.
+
+With `channel`, the rows sit in a `LiveFeed`. A push names a notification, rAPId fetches `itemAction` (one `InboxItem`
+the server renders, so nothing in the push reaches the page as markup), the row opens its place at the top and glows,
+the bell rings and every count rolls up. A push whose data carries `unread: n` sets the count to the server's number;
+with `unread` and no `id` it only sets the count and adds no row (read on another device, or a notification the server
+only counted). `inbox:count` (`detail: { unread }`) follows each change. Escape or a click outside closes the floating
+panel and focus goes back to the bell. Under reduced motion rows fade instead of folding. Never put an Inbox inside a
+form: its rows carry forms of their own.
 
 ### [StatusMark](./reference/components-status-mark.md)
 
@@ -2847,12 +3207,33 @@ the middle slide keeps full contrast; under reduced motion the slides sit flat a
 lightbox is a `<dialog>` opened by any `LightboxLink` (a plain link to the full image without the script): keys, swipe,
 counter, caption, backdrop click, and focus back on the thumbnail.
 
+### [BeforeAfter](./reference/components-before-after.md)
+
+```ts
+BeforeAfter({
+  before: html`<img src="/img/before.jpg" width="1200" height="800" alt="The kitchen before" loading="lazy">`,
+  after: html`<img src="/img/after.jpg" width="1200" height="800" alt="The kitchen after" loading="lazy">`,
+  value: 50, // the divider's place from the start edge, 0–100
+});
+```
+
+Two pictures of the same thing with a divider to drag between them. The control is a native range stretched invisibly
+over both pictures: Tab reaches it, the arrow keys, Page Up/Down and Home/End move it, and a screen reader hears its
+name ("Comparison") and "50% after" (`labels.value`). The after picture is uncovered with `clip-path` from
+`--before-after-pos`. Pressing anywhere on the pictures moves the divider there and a drag follows; a finger starts only
+once it moves along the divider, so a scroll across the picture still scrolls the page. `orientation: "vertical"` puts
+the before picture on top; `ratio` fixes the shape (otherwise the before picture's own size sets it); `beforeLabel` /
+`afterLabel` word the tags. Without script the two pictures show side by side (stacked when vertical or on a phone),
+each with its tag, and paper gets the same layout. In a right-to-left page the before picture is on the right, where the
+range starts.
+
 ### [Reveal, RevealGroup, Parallax, LazySection](./reference/components-reveal.md)
 
 ```ts
 Reveal({ content: html`<h2>Why teams switch</h2>`, effect: "rise", tag: "section" });
 RevealGroup({ items: cards, stagger: true }); // one after another
 Parallax({ content: html`<img src="/img/texture.png" alt="">`, speed: "slow" });
+Reveal({ content: html`<img src="/img/harbour.jpg" alt="The harbour at dawn">`, effect: "clip", from: "left" });
 LazySection({ id: "customers", action: "/fragments/customers", placeholder: SkeletonCard() });
 ```
 
@@ -2862,6 +3243,14 @@ IntersectionObserver. `rise` and `scale` never make it transparent, so a heading
 on load; `once: false` replays); the stagger is a `--reveal-index` set through the CSSOM; parallax is a rAF-throttled
 transform, off under reduced motion and on coarse pointers. A lazy section calls `window.rapid.swap()` as it nears the
 viewport when the runtime is present — on a plain page it simply shows what it carries.
+
+`effect: "clip"` uncovers the block from an edge as it enters the viewport, once: a `clip-path: inset(…)` animation from
+`from` — `"bottom"` (the default), `"top"`, `"left"`, `"right"` or `"center"`, physical sides — to the whole box, with
+an image directly inside (or anything marked `data-reveal-media`) settling from a slight zoom over the same time
+(`--reveal-clip-duration`, `--reveal-clip-zoom`, `--reveal-clip-radius`). The fill is `backwards` only, so nothing stays
+clipped once it has played. While it waits the block is transparent rather than clipped (an element's own clip-path
+hides it from the observer that reveals it), and a block the page jumps past is revealed like any other. Under reduced
+motion and on paper it is simply there.
 
 ### [ScrollProgress, CountUp, ScrollSteps](./reference/components-reveal.md)
 

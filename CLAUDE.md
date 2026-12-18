@@ -1879,6 +1879,94 @@ cell. A `min(12rem, 100%)` cap was tried first and dropped: in a table header or
 against a box sized by the Select itself, and the data-table column filters and an admin toolbar Select shrank by
 10–20%. The app suite's editor split-preview check fails locally on `main` too (pre-existing, intermittent on CI).
 
+**Round 4 (2026-12-18, seven builder agents, branch `feat/round4`).** The twelve ideas from the round-4 mock
+(`demo/round4/`, local only), a navbar/sidebar review, the collapsible action strip and two Brevily asks. Every new
+option defaults off with byte-identical markup (pinned by hashes in `test-templates.ts`), except where noted. What
+landed, and the rules that fell out:
+
+- **Navbar / Sidebar.** Bugs fixed:
+  - The phone menu is class-only (`data-toggle-class`). A plain `data-toggle` set `hidden`, so after closing it on a
+    narrow window the desktop links stayed gone.
+  - The phone menu closes on Escape, an outside press and a link pick (`uiToggle.close`). So does the sidebar drawer.
+  - Current links carry `aria-current="page"`. A current-section parent link gets `aria-current="true"`; a parent button
+    gets sr-only text instead.
+  - The collapse toggle keeps `aria-expanded` and its name in step, including on restore.
+  - The rail flyout opens from the correct side in RTL.
+
+  New options:
+  - Navbar `scroll: "shadow" | "hide"`, `indicator` (a gliding current-link bar), `overflow: "more"`.
+  - Sidebar `collapsed` (server-rendered) plus a `sidebar:collapse` event, so an app can store the choice in a cookie,
+    like `data-theme`, and avoid the load-time snap. Also `collapsible: { shortcut: "[" }`, `resizable`
+    (`sidebar:resize`), drawer swipe-to-close, and rail labels as kit tooltips (`data-tip`) instead of `title`.
+
+  **Deliberate markup changes:** both phone toggles draw the `menu` icon, which turns into `x`, instead of the ☰ glyph.
+  The collapse key is per sidebar id (`ui-sidebar-collapsed:<id>`); the old page-wide key is read once.
+- **New components:**
+  - `Kanban`. Moves: pointer, a 300ms long press on touch, or keyboard (lift, move, drop, Escape). A move POSTs `card` /
+    `from` / `column` / `index` from a sibling form; the reply swaps the whole board, because rAPId swaps one target per
+    reply. Without the script there is a per-card Move menu of POST buttons. WIP limits are marked by words as well as
+    colour.
+  - `PullRefresh`. Calls `rapid.swap(action)` else `rapid.refresh` (which only re-fetches a region it swapped itself,
+    hence the fallback event); never reloads the page.
+  - `CardStack`. One POST form per card; a swipe clicks the matching button.
+  - `Inbox` / `InboxItem`. Composes NotificationBell, LiveFeed, ListGroup and Popover; mark read is a POST beside the
+    row link, never inside it. LiveFeed fix: a feed that is not drawn takes pushes at once instead of holding them
+    behind "Show N new".
+  - `BeforeAfter`. A native range over two layers; side by side without the script.
+  - `ActivityHeatmap`. Server-rendered levels, roving keys, a detail line, starts at the newest week via a reversed flex
+    row (no script).
+  - `ShortcutsDialog` + `ShortcutKeys` + `shortcutAttrs()`, behind `createCoreTemplate({ shortcutsDialog })`. `?` opens
+    it with no animation, since it is a keyboard action.
+- **Effects:**
+  - Tabs, TabLinks and Segmented `indicator: "clip"`. A script-cloned, inert copy of the strip is clipped to the
+    selection (`shared/js/clip.js`, `uiClip`). It slides on a click and jumps on keys and resize.
+  - `effectAttrs({ shimmer, beam, dock })`. The beam turns only where `CSS.registerProperty` and `mask-composite` exist;
+    an unregistered angle animates in one jump, so elsewhere the border is plain accent.
+  - `Reveal({ effect: "clip", from })`. The waiting state is transparent, not clipped: Chrome counts an element's own
+    `clip-path` against its intersection, so a fully clipped block never revealed.
+- **ActionStrip `collapse`** (`true` or `{ start: "collapsed" | "expanded", open: "click" | "hover" }`). From 768px the
+  icons fold behind a vertical ⋮ and swipe out over the row on an overlay with its own background, so nothing moves.
+  Below 768px the same kebab opens the ActionSheet. Threaded through `RowActions`, `Card({ menu })` (and so CardGrid)
+  and `Explorer({ actionsDisplay: "icons", actionsCollapse })`.
+- **Select:**
+  - `select:refresh` rebuilds the list from refilled native options (value, label, disabled, optgroup headings), by
+    cloning a `<template data-select-option>` that every Select now renders. That is a deliberate markup change, so the
+    Editor's two hashes moved.
+  - An end-of-group Select in an `InputGroup` opens its list from the group's end. It used to hang about 45px past the
+    field.
+- **The builders' open ends, closed** (`round4Gaps()` in `test-catalogue.ts`):
+  - Kanban Home/End move a lifted card to its column's top and bottom.
+  - `Kanban({ live: { channel, action } })`: a push re-fetches the board, held while a card is in hand.
+  - An Inbox push carrying `unread: n` sets the count; without an `id` it adds no row.
+  - Heatmap weekday labels are sticky at the start edge (`--heatmap-ground`).
+  - BeforeAfter prints both pictures, with its no-script layout.
+  - The card stack keeps towards the line's end, so in RTL the keys and stamps mirror.
+  - A folded action-strip overlay is capped to the room before the clipping box and scrolls, fading the fuller edge
+    (`data-more-left|right`, physical sides).
+- **Real touch is tested now**: a sequence of CDP `Input.dispatchTouchEvent` calls is a genuine touch pan (touch-action,
+  passive listeners and pointercancel all play), unlike DOM-dispatched events. `Input.synthesizeScrollGesture` does the
+  same on a Mac and **nothing** in Linux headless Chrome, so CI cannot use it. The first run found that a Kanban
+  column's `overscroll-behavior-y: contain` stopped a swipe over a short column from scrolling the page on a phone; it
+  is gone. A pull-to-refresh viewport keeps its `contain` on purpose (the pull is its own).
+- **CI's Chrome has a mouse now.** Linux headless Chrome reports `(hover: none)` and `(pointer: none)`, so every
+  hover-gated behaviour (the dock, hover-opened strips, `@media (hover: hover)` rules) passed on a Mac and was never
+  exercised on CI. `examples/tests/browser.ts` launches with
+  `--blink-settings=primaryHoverType=2,
+  availableHoverTypes=2,primaryPointerType=4,availablePointerTypes=4`; a page
+  that emulates touch still reports `(pointer: coarse)`. `Emulation.setEmulatedMedia` cannot emulate `hover`/`pointer`.
+- **A demo that fetches from another host is a visual flake.** The carousel samples used picsum photos. `HERMETIC`
+  blocks the host, and whether Chrome paints a broken image's alt text in a full-page capture varies run to run: the
+  release PR's baseline flipped on the coverflow cases with no code change. The samples are drawn SVGs now. Use local or
+  drawn pictures in any demo case the baseline covers.
+- **Test flake fixed:** `test-app.ts`'s editor Split check clicked during the @-mention search's View Transition. A
+  click during a swap's transition is swallowed, which was the intermittent "Split preview was not rendered by the
+  server" on CI.
+- **Merging lessons:**
+  - The builders' worktrees branched from 0.38.0, so three PRs merged to main meanwhile, and `effects.js`, the effects
+    docs and `nav.ts` needed hand merges. Both sides were additions each time.
+  - `test-templates.ts` finds the reduced-motion fade list by its first entry (`.back-to-top`). When unioning that line,
+    keep `.back-to-top` first.
+
 ## Layouts (`layouts/`, 2026-09-15)
 
 A layout is a **frame**: the page chrome and its slots, never content. Eight ship, each

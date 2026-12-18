@@ -1,0 +1,411 @@
+/*
+ * BeforeAfter: two pictures stacked, the after one uncovered from the
+ * divider to the end edge with clip-path. --before-after-pos is the
+ * divider's distance from the start edge: the step classes set it from the
+ * server's value (to the nearest 5%) so the first paint is right, then
+ * before-after.js writes the exact value through the CSSOM. Knobs:
+ * --before-after-grip-size, --before-after-line-width.
+ */
+.before-after {
+  --before-after-pos: 50%;
+  --before-after-grip-size: var(--control-height-lg);
+  --before-after-line-width: var(--border-width-thick);
+  position: relative;
+  display: block;
+  overflow: hidden;
+  border-radius: var(--radius-md);
+  background: var(--color-surface-sunken);
+  isolation: isolate;
+  touch-action: pan-y pinch-zoom;
+  user-select: none;
+  -webkit-user-select: none;
+}
+
+.before-after--vertical {
+  touch-action: pan-x pinch-zoom;
+}
+
+.before-after--16x9 {
+  aspect-ratio: 16 / 9;
+}
+
+.before-after--4x3 {
+  aspect-ratio: 4 / 3;
+}
+
+.before-after--1x1 {
+  aspect-ratio: 1;
+}
+
+.before-after--21x9 {
+  aspect-ratio: 21 / 9;
+}
+
+.before-after--3x4 {
+  aspect-ratio: 3 / 4;
+}
+
+.before-after--9x16 {
+  aspect-ratio: 9 / 16;
+}
+
+.before-after__layer {
+  position: relative;
+}
+
+/* The after picture lies over the before one. With a ratio both fill it. */
+.before-after__layer--after,
+.before-after:is(.before-after--16x9, .before-after--4x3, .before-after--1x1, .before-after--21x9, .before-after--3x4, .before-after--9x16) .before-after__layer {
+  position: absolute;
+  inset: 0;
+}
+
+.before-after__media {
+  height: 100%;
+
+  & > :is(img, picture, svg, video, canvas) {
+    display: block;
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+  }
+
+  & > picture > img {
+    display: block;
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+  }
+}
+
+/* A picture is never dragged out as an image file. */
+.before-after img {
+  -webkit-user-drag: none;
+  pointer-events: none;
+}
+
+.before-after--horizontal .before-after__layer--after {
+  clip-path: inset(0 0 0 var(--before-after-pos));
+}
+
+[dir="rtl"] .before-after--horizontal .before-after__layer--after,
+.before-after--horizontal[dir="rtl"] .before-after__layer--after {
+  clip-path: inset(0 var(--before-after-pos) 0 0);
+}
+
+.before-after--vertical .before-after__layer--after {
+  clip-path: inset(var(--before-after-pos) 0 0 0);
+}
+
+.before-after__tag {
+  position: absolute;
+  inset-block-start: var(--space-2);
+  padding: var(--space-1) var(--space-2);
+  border-radius: var(--radius-sm);
+  background: var(--color-media-scrim);
+  color: var(--color-on-media);
+  font-size: var(--font-size-xs);
+  font-weight: var(--font-weight-semibold);
+  line-height: 1;
+  pointer-events: none;
+}
+
+.before-after__tag--before {
+  inset-inline-start: var(--space-2);
+}
+
+.before-after__tag--after {
+  inset-inline-end: var(--space-2);
+}
+
+.before-after--vertical .before-after__tag--after {
+  inset-block: auto var(--space-2);
+}
+
+/* The divider: a line across the picture and a round grip at its middle. */
+.before-after__handle {
+  position: absolute;
+  inset-block: 0;
+  inset-inline-start: var(--before-after-pos);
+  width: var(--before-after-line-width);
+  translate: calc(var(--before-after-line-width) / -2) 0;
+  background: var(--color-on-media);
+  box-shadow: 0 0 0 var(--border-width) var(--color-media-scrim);
+  pointer-events: none;
+}
+
+[dir="rtl"] .before-after__handle,
+.before-after[dir="rtl"] .before-after__handle {
+  translate: calc(var(--before-after-line-width) / 2) 0;
+}
+
+.before-after--vertical .before-after__handle {
+  inset-block: var(--before-after-pos) auto;
+  inset-inline: 0;
+  width: auto;
+  height: var(--before-after-line-width);
+  translate: 0 calc(var(--before-after-line-width) / -2);
+}
+
+.before-after__grip {
+  position: absolute;
+  inset-block-start: 50%;
+  inset-inline-start: 50%;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: var(--before-after-grip-size);
+  height: var(--before-after-grip-size);
+  translate: -50% -50%;
+  border-radius: var(--radius-full);
+  background: var(--color-on-media);
+  color: var(--color-media-scrim);
+  box-shadow: var(--shadow-md);
+  transition: scale var(--duration-fast) var(--ease-out);
+}
+
+[dir="rtl"] .before-after__grip,
+.before-after[dir="rtl"] .before-after__grip {
+  translate: 50% -50%;
+}
+
+.before-after--vertical .before-after__grip {
+  flex-direction: column;
+}
+
+/* Pressed (pointer down on the picture, or the range itself): the grip gives a little. */
+.before-after.is-pressed .before-after__grip,
+.before-after:has(.before-after__range:active) .before-after__grip {
+  scale: 0.92;
+}
+
+.before-after:has(.before-after__range:focus-visible) .before-after__grip {
+  @mixin focus-ring var(--ring-offset);
+}
+
+/* The control: a native range over everything, invisible. Without script
+   it is the drag surface (the browser moves its thumb); with script the
+   pictures take the pointer and the range keeps the keyboard. */
+.before-after__range {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  margin: 0;
+  opacity: 0;
+  cursor: ew-resize;
+  appearance: none;
+  -webkit-appearance: none;
+  background: none;
+
+  &::-webkit-slider-thumb {
+    -webkit-appearance: none;
+    width: var(--before-after-grip-size);
+    height: 100%;
+  }
+
+  &::-moz-range-thumb {
+    width: var(--before-after-grip-size);
+    height: 100%;
+    border: none;
+  }
+}
+
+.before-after--vertical .before-after__range {
+  cursor: ns-resize;
+}
+
+.js .before-after {
+  cursor: ew-resize;
+}
+
+.js .before-after--vertical {
+  cursor: ns-resize;
+}
+
+.js .before-after__range {
+  pointer-events: none;
+}
+
+/*
+ * Without script nothing can read the range's value, so both pictures show
+ * whole: side by side (stacked when vertical, or on a narrow screen), each
+ * with its tag, and the range and divider are not drawn. Paper gets the same:
+ * a divider frozen half way is half of each picture.
+ */
+@media (scripting: none), print {
+  .before-after {
+    break-inside: avoid;
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: var(--space-2);
+    aspect-ratio: auto;
+    background: none;
+    border-radius: 0;
+    overflow: visible;
+  }
+
+  .before-after--vertical {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .before-after .before-after__layer {
+    position: relative;
+    inset: auto;
+    overflow: hidden;
+    border-radius: var(--radius-md);
+    clip-path: none;
+  }
+
+  .before-after:is(.before-after--16x9, .before-after--4x3, .before-after--1x1, .before-after--21x9, .before-after--3x4, .before-after--9x16) .before-after__layer {
+    position: relative;
+    inset: auto;
+  }
+
+  .before-after--16x9 .before-after__layer {
+    aspect-ratio: 16 / 9;
+  }
+
+  .before-after--4x3 .before-after__layer {
+    aspect-ratio: 4 / 3;
+  }
+
+  .before-after--1x1 .before-after__layer {
+    aspect-ratio: 1;
+  }
+
+  .before-after--21x9 .before-after__layer {
+    aspect-ratio: 21 / 9;
+  }
+
+  .before-after--3x4 .before-after__layer {
+    aspect-ratio: 3 / 4;
+  }
+
+  .before-after--9x16 .before-after__layer {
+    aspect-ratio: 9 / 16;
+  }
+
+  .before-after .before-after__tag--after {
+    inset-block: var(--space-2) auto;
+    inset-inline: var(--space-2) auto;
+  }
+
+  .before-after__handle,
+  .before-after__range {
+    display: none;
+  }
+}
+
+@media (scripting: none) and (max-width: 575px) {
+  .before-after {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+/* The server's starting position, to the nearest 5%, until the script writes the exact one. */
+.before-after--at-0 {
+  --before-after-pos: 0%;
+}
+
+.before-after--at-5 {
+  --before-after-pos: 5%;
+}
+
+.before-after--at-10 {
+  --before-after-pos: 10%;
+}
+
+.before-after--at-15 {
+  --before-after-pos: 15%;
+}
+
+.before-after--at-20 {
+  --before-after-pos: 20%;
+}
+
+.before-after--at-25 {
+  --before-after-pos: 25%;
+}
+
+.before-after--at-30 {
+  --before-after-pos: 30%;
+}
+
+.before-after--at-35 {
+  --before-after-pos: 35%;
+}
+
+.before-after--at-40 {
+  --before-after-pos: 40%;
+}
+
+.before-after--at-45 {
+  --before-after-pos: 45%;
+}
+
+.before-after--at-50 {
+  --before-after-pos: 50%;
+}
+
+.before-after--at-55 {
+  --before-after-pos: 55%;
+}
+
+.before-after--at-60 {
+  --before-after-pos: 60%;
+}
+
+.before-after--at-65 {
+  --before-after-pos: 65%;
+}
+
+.before-after--at-70 {
+  --before-after-pos: 70%;
+}
+
+.before-after--at-75 {
+  --before-after-pos: 75%;
+}
+
+.before-after--at-80 {
+  --before-after-pos: 80%;
+}
+
+.before-after--at-85 {
+  --before-after-pos: 85%;
+}
+
+.before-after--at-90 {
+  --before-after-pos: 90%;
+}
+
+.before-after--at-95 {
+  --before-after-pos: 95%;
+}
+
+.before-after--at-100 {
+  --before-after-pos: 100%;
+}
+
+@media (forced-colors: active) {
+  .before-after__handle {
+    forced-color-adjust: none;
+    background: CanvasText;
+    box-shadow: none;
+  }
+
+  .before-after__grip {
+    forced-color-adjust: none;
+    background: Canvas;
+    color: CanvasText;
+    border: var(--border-width) solid CanvasText;
+  }
+
+  .before-after__tag {
+    forced-color-adjust: none;
+    background: Canvas;
+    color: CanvasText;
+    border: var(--border-width) solid CanvasText;
+  }
+}

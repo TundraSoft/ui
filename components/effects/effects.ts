@@ -55,6 +55,35 @@ export type EffectOptions = {
    */
   morph?: string;
   /**
+   * A soft band of light crosses the text, then pauses: "working", without
+   * a spinner and without hiding the words. `"busy"` shimmers only while
+   * the element, or a region around it, has `aria-busy="true"` — the
+   * attribute the work already sets — and rests the moment it goes. The
+   * resting text is `--color-text-muted`; under reduced motion it stays
+   * there, and forced colours show plain text. CSS only.
+   */
+  shimmer?: boolean | "busy";
+  /**
+   * A short light travels around the element's border, to point at one
+   * thing (the recommended plan, a new feature). It follows the border's
+   * radius, only paints, and holds still under reduced motion. Where the
+   * browser cannot animate a registered angle (`CSS.registerProperty`,
+   * checked by effects.js) the border is simply accent-coloured, as it is
+   * without the script; forced colours keep the plain border. One per screen.
+   */
+  beam?: boolean | { speed?: BeamSpeed };
+  /**
+   * On a flex row of items (a launcher): each item grows by how close a
+   * mouse pointer is (up to 1.75×, or the number given), from the row's
+   * bottom edge, and its neighbours move aside to make room — `scale` and
+   * `translate` only. effects.js writes `--dock-spread` (px each side) on
+   * the row and widens its ground by that much. Never on touch, without a
+   * hovering fine pointer, or under reduced motion; keyboard focus only
+   * shows an item's tip (`tipAttrs`). Decoration for a playful launcher,
+   * not a working toolbar.
+   */
+  dock?: boolean | number;
+  /**
    * The text scrambles through random characters and settles left to
    * right, when it first scrolls into view (so also when a swap brings it
    * in). `"hover"`: again each time a pointer comes onto it. For short
@@ -76,6 +105,9 @@ export type EffectOptions = {
   fold?: boolean | string;
 };
 
+/** How long the border beam takes to go once round: 3 s, 6 s or 10 s. */
+export type BeamSpeed = "fast" | "calm" | "slow";
+
 const num = (value: boolean | number | undefined): string | undefined =>
   value === undefined || value === false ? undefined : value === true ? "" : String(value);
 
@@ -93,6 +125,13 @@ export function effectAttrs(options: EffectOptions): Attrs {
     "data-burst": options.burst ? (options.burst === "click" ? "click" : "swap") : undefined,
     "data-focus-glide": options.focusGlide ? "" : undefined,
     "data-morph": options.morph || undefined,
+    "data-shimmer": options.shimmer ? (options.shimmer === "busy" ? "busy" : "") : undefined,
+    "data-beam": options.beam
+      ? (typeof options.beam === "object" && options.beam.speed && options.beam.speed !== "calm"
+        ? options.beam.speed
+        : "")
+      : undefined,
+    "data-dock": num(options.dock),
     "data-decode": options.decode ? (options.decode === "hover" ? "hover" : "") : undefined,
     "data-fold": options.fold ? (options.fold === true ? "" : options.fold) : undefined,
   };

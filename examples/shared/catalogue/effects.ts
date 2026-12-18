@@ -6,7 +6,9 @@ import { renderAttrs } from "../../../shared/attrs.ts";
 import { effectAttrs, SwipeRow } from "../../../components/effects/effects.ts";
 import { FloatingInput, Input } from "../../../components/input/input.ts";
 import { Toast } from "../../../components/toast/toast.ts";
-import { Icon } from "../../../shared/icons.ts";
+import { Badge } from "../../../components/badge/badge.ts";
+import { tipAttrs } from "../../../components/tooltip/tooltip.ts";
+import { Icon, type IconName } from "../../../shared/icons.ts";
 import { caseOf, caseRow, type CatalogueEntryInput, type CatalogueState } from "../catalogue.ts";
 import type { DemoRoutes } from "../data.ts";
 
@@ -108,6 +110,75 @@ export function entry(routes: DemoRoutes, _state: CatalogueState): CatalogueEntr
             content: html`<p class="cat-swatch">A lone row: a div, not a list item.</p>`,
           })
         }</div>`,
+      ),
+      caseOf(
+        'shimmer — a soft light crosses muted text while something works (#cat-fx-shimmer) · "busy": only while a region around it is aria-busy (#cat-fx-shimmer-busy, busy; #cat-fx-shimmer-idle, done)',
+        html`
+          <div class="stack stack--sm">
+            <p class="m-0"><span id="cat-fx-shimmer" ${renderAttrs(effectAttrs({ shimmer: true }))}>Thinking…</span></p>
+            <div aria-busy="true" aria-live="polite">
+              <p class="m-0"><span id="cat-fx-shimmer-busy" ${renderAttrs(
+                effectAttrs({ shimmer: "busy" }),
+              )}>Uploading 3 files</span></p>
+            </div>
+            <div aria-live="polite">
+              <p class="m-0"><span id="cat-fx-shimmer-idle" ${renderAttrs(
+                effectAttrs({ shimmer: "busy" }),
+              )}>Uploaded 3 files</span></p>
+            </div>
+            <p class="m-0 text-semibold"><span ${renderAttrs(
+              effectAttrs({ shimmer: true }),
+            )}>Building your report</span></p>
+          </div>
+        `,
+      ),
+      caseOf(
+        'beam — a short light travels round the border, following its radius; speed "calm" (default, #cat-fx-beam) / "fast" / "slow"',
+        caseRow(
+          html`
+            <div class="cat-plan cat-narrow" id="cat-fx-beam"
+              ${renderAttrs(effectAttrs({ beam: true }))}>${Badge({
+                label: "Recommended",
+                variant: "accent",
+              })}<strong>Team</strong><span>$24 per seat, billed yearly</span></div>
+          `,
+          Card({
+            title: "Fast",
+            body: "3 s a lap.",
+            attrs: { id: "cat-fx-beam-fast", class: "cat-narrow", ...effectAttrs({ beam: { speed: "fast" } }) },
+          }),
+          Card({
+            title: "Slow",
+            body: "10 s a lap.",
+            attrs: { class: "cat-narrow", ...effectAttrs({ beam: { speed: "slow" } }) },
+          }),
+          Card({ title: "Calm", body: "6 s a lap.", attrs: effectAttrs({ beam: { speed: "calm" } }) }),
+        ),
+      ),
+      caseOf(
+        "dock — items grow by how close a mouse pointer is and their neighbours make room; focus shows the tip and nothing grows (#cat-fx-dock)",
+        html`
+          <div class="cat-dock-stage">
+            <ul class="cat-dock" id="cat-fx-dock" ${renderAttrs(
+              effectAttrs({ dock: true }),
+            )}>${([
+              ["home", "Home"],
+              ["link", "Links"],
+              ["trendUp", "Analytics"],
+              ["mail", "Inbox"],
+              [
+                "calendar",
+                "Calendar",
+              ],
+              ["folder", "Files"],
+              ["settings", "Settings"],
+            ] as [IconName, string][]).map(([icon, label]) =>
+              html`<li><a class="cat-dock__item" href="#cat-fx-dock" aria-label="${label}" ${
+                renderAttrs(tipAttrs(label))
+              }>${Icon(icon, { size: 20 })}</a></li>`
+            )}</ul>
+          </div>
+        `,
       ),
       caseOf(
         "SwipeRow actions — drag a row sideways (finger or mouse) to uncover its buttons: Pin on the start side, Archive and Delete on the end; a long swipe past half the row runs the outer one (fullSwipe); ←/→ on a focused row, Tab into a button, Escape or a click elsewhere closes it (#cat-fx-actions)",

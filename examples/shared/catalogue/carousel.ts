@@ -13,16 +13,20 @@ const cards = Array.from({ length: 6 }, (_, i) =>
       <p>How a team of ${String(3 + i)} cut its month end from a week to an afternoon.</p>
     `,
   }));
+// Drawn, not fetched: a photo from another host renders differently run to
+// run when the suites block outside hosts (alt text painted or not), which
+// made the 375 visual baseline flip. Fills are demo colours, not tokens.
+const SHOT_FILLS = ["#3b5b7a", "#6b4f7a", "#4f7a5b", "#7a6a4f", "#7a4f55"];
 const pictures = Array.from({ length: 5 }, (_, i) =>
   html`
-    <img
-      src="https://picsum.photos/seed/${String(60 + i)}/960/540"
-      width="960"
-      height="540"
-      alt="Screenshot ${String(i + 1)}"
-      loading="lazy"
-      decoding="async"
-    >
+    <svg viewBox="0 0 960 540" width="100%" role="img" aria-label="Screenshot ${String(i + 1)}">
+      <rect width="960" height="540" fill="${SHOT_FILLS[i]}"></rect>
+      <rect x="64" y="64" width="832" height="56" rx="12" fill="#ffffff" fill-opacity="0.18"></rect>
+      <rect x="64" y="152" width="400" height="300" rx="16" fill="#ffffff" fill-opacity="0.12"></rect>
+      <rect x="496" y="152" width="400" height="140" rx="16" fill="#ffffff" fill-opacity="0.12"></rect>
+      <rect x="496" y="312" width="400" height="140" rx="16" fill="#ffffff" fill-opacity="0.12"></rect>
+      <text x="96" y="102" fill="#ffffff" font-size="28" font-family="sans-serif">Screenshot ${String(i + 1)}</text>
+    </svg>
   `);
 
 export function entry(_routes: DemoRoutes, _state: CatalogueState): CatalogueEntryInput {

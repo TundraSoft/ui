@@ -328,6 +328,36 @@ export const COMPONENTS: Record<string, ComponentInfo> = {
     icon: "send",
     blurb: "A send-again control that rests, counting down, before it works again.",
   },
+  kanban: {
+    label: "Kanban",
+    icon: "columns",
+    blurb: "Columns of cards moved by drag or keyboard, each move a POST.",
+  },
+  "pull-refresh": {
+    label: "Pull to refresh",
+    icon: "refresh",
+    blurb: "Drag a list down at its top to fetch it fresh, with a Refresh button for everyone else.",
+  },
+  "card-stack": {
+    label: "Card stack",
+    icon: "copy",
+    blurb: "A deck to decide one card at a time: swipe, press Keep or Skip, or use the arrow keys.",
+  },
+  "activity-heatmap": {
+    label: "Activity heatmap",
+    icon: "calendar",
+    blurb: "A year of daily counts as a grid of squares, walked with the arrow keys.",
+  },
+  "before-after": {
+    label: "Before / after",
+    icon: "columns",
+    blurb: "Two pictures and a divider to drag between them, on a native range.",
+  },
+  shortcuts: {
+    label: "Keyboard shortcuts",
+    icon: "list",
+    blurb: "Press ? for every shortcut the page declares; declared keys can press their element.",
+  },
   "uptime-bar": {
     label: "Uptime bar",
     icon: "trendUp",
@@ -342,6 +372,11 @@ export const COMPONENTS: Record<string, ComponentInfo> = {
     label: "Notification bell",
     icon: "bell",
     blurb: "An unread count that rings and rolls when it grows.",
+  },
+  inbox: {
+    label: "Inbox",
+    icon: "mail",
+    blurb: "Notifications under a bell: unread tabs, mark read, live arrivals.",
   },
   "status-mark": {
     label: "Status mark",
@@ -464,7 +499,7 @@ export const COMPONENT_TREE: readonly {
     blurb: "Tables, figures and the states between them.",
     sections: [
       { label: "Tables", items: ["data-table", "explorer", "pagination"] },
-      { label: "Editing", items: ["sortable", "inline-edit"] },
+      { label: "Editing", items: ["sortable", "kanban", "inline-edit", "card-stack"] },
       {
         label: "Display",
         items: [
@@ -474,6 +509,7 @@ export const COMPONENT_TREE: readonly {
           "rolling-number",
           "liquid-gauge",
           "uptime-bar",
+          "activity-heatmap",
           "description-list",
           "timeline",
           "calendar",
@@ -481,7 +517,7 @@ export const COMPONENT_TREE: readonly {
         ],
       },
       { label: "Loading & empty", items: ["empty", "skeleton", "progress"] },
-      { label: "Realtime", items: ["live-feed", "presence"] },
+      { label: "Realtime", items: ["live-feed", "presence", "pull-refresh"] },
     ],
   },
   {
@@ -512,7 +548,7 @@ export const COMPONENT_TREE: readonly {
     blurb: "Bars, menus and ways to find your place.",
     sections: [
       { label: "Bars & menus", items: ["navbar", "sidebar", "menubar", "menu", "breadcrumb", "list-group", "tree"] },
-      { label: "Wayfinding", items: ["command", "scrollspy", "back-to-top", "load-more"] },
+      { label: "Wayfinding", items: ["command", "shortcuts", "scrollspy", "back-to-top", "load-more"] },
     ],
   },
   {
@@ -534,7 +570,7 @@ export const COMPONENT_TREE: readonly {
     sections: [
       {
         label: "Messages",
-        items: ["alert", "toast", "banner", "consent", "notification-bell", "status-island", "status-mark"],
+        items: ["alert", "toast", "banner", "consent", "notification-bell", "inbox", "status-island", "status-mark"],
       },
       { label: "Dialogs & guides", items: ["modal", "sheet", "tour"] },
       { label: "Connection & loading", items: ["live-status", "loading-bar", "streaming-text"] },
@@ -559,7 +595,7 @@ export const COMPONENT_TREE: readonly {
           "site-footer",
         ],
       },
-      { label: "Media & motion", items: ["carousel", "lightbox", "reveal"] },
+      { label: "Media & motion", items: ["carousel", "lightbox", "before-after", "reveal"] },
     ],
   },
 ];

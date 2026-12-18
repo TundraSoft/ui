@@ -87,6 +87,8 @@ for await (const dir of readDir("components", { includeFiles: false })) {
   const { RollingNumber } = await import("../../components/rolling-number/rolling-number.ts");
   const { NotificationBell } = await import("../../components/notification-bell/notification-bell.ts");
   const { LikeButton } = await import("../../components/like-button/like-button.ts");
+  const { PullRefreshButton } = await import("../../components/pull-refresh/pull-refresh.ts");
+  const { ShortcutKeys } = await import("../../components/shortcuts/shortcuts.ts");
   const { StatusMark } = await import("../../components/status-mark/status-mark.ts");
   const { Icon } = await import("../../shared/icons.ts");
   const inlines = {
@@ -116,7 +118,9 @@ for await (const dir of readDir("components", { includeFiles: false })) {
     InfoTip: InfoTip({ id: "i", content: "x" }),
     LiveStatus: LiveStatus({ variant: "inline" }),
     LiveStatusBar: LiveStatus(),
+    PullRefreshButton: PullRefreshButton({ for: "p" }),
     Icon: Icon("x"),
+    ShortcutKeys: ShortcutKeys({ keys: "g b / ⌘+K" }),
   };
   for (const [name, markup] of Object.entries(inlines)) {
     const text = render(markup);
@@ -1416,9 +1420,10 @@ async function brevilyDesignFixes(group: string): Promise<void> {
     const read = () =>
       p.evaluate(() => {
         const sb = document.getElementById("cat-sb-full")!;
+        // On the rail a label is hidden from sight but still names its control.
         const shown = (sel: string) => {
           const el = sb.querySelector(sel) as HTMLElement | null;
-          return !!el && el.getClientRects().length > 0;
+          return !!el && el.getClientRects().length > 0 && el.getBoundingClientRect().width > 1;
         };
         const t = sb.querySelector(".sidebar__collapse-toggle")!.getBoundingClientRect();
         const r = sb.getBoundingClientRect();
@@ -1434,7 +1439,8 @@ async function brevilyDesignFixes(group: string): Promise<void> {
           foot: shown(".sidebar__foot"),
           label: shown(".sidebar__label"),
           sectionLabel: shown(".sidebar__section-label"),
-          title: document.getElementById("cat-sb-full-create")!.getAttribute("title"),
+          // The rail shows a folded control's label as the kit tooltip, not a title.
+          title: document.getElementById("cat-sb-full-create")!.getAttribute("data-tip"),
           width: Math.round(r.width),
         };
       });
@@ -1533,6 +1539,516 @@ async function brevilyDesignFixes(group: string): Promise<void> {
 }
 
 /**
+ * Round 4 (2026-12-18): the Navbar and the Sidebar. Six bugs — the phone
+ * menu's links gone on desktop after it was closed, no Escape or outside
+ * press, no aria-current on a current top-level link, a restored rail
+ * with an "expanded" toggle, the rail snapping in after the first paint,
+ * a menu or drawer left open over the page after a link pick, the flyout
+ * on the wrong side in RTL — and the polish: scroll shadow / hide, the
+ * current-link indicator, the animated menu and its menu/x toggle, rail
+ * tips, swipe to close the drawer, a collapse shortcut, a resizable
+ * sidebar and links folding into More.
+ */
+async function navSidebarRound4(group: string): Promise<void> {
+  if (group !== "navigation") return;
+  type Options = { width?: number; height?: number; js?: boolean; reduce?: boolean };
+  const open = async (name: string, o: Options = {}) => {
+    const p = await browser.newPage();
+    await p.emulateMediaFeatures([
+      { name: "prefers-color-scheme", value: "light" },
+      { name: "prefers-reduced-motion", value: o.reduce ? "reduce" : "no-preference" },
+    ]);
+    await p.setViewport({ width: o.width ?? 1280, height: o.height ?? 800 });
+    if (o.js === false) await p.setJavaScriptEnabled(false);
+    else p.on("pageerror", (e) => fail(`${fileOf(name)} (round 4): pageerror: ${e}`));
+    await p.goto(`file://${root}/${fileOf(name)}`, { waitUntil: "networkidle0", timeout: 30000 });
+    return p;
+  };
+  const centre = (p: Page, selector: string) =>
+    p.$eval(selector, (el) => {
+      el.scrollIntoView({ block: "center", inline: "nearest", behavior: "instant" });
+      const r = el.getBoundingClientRect();
+      return { x: r.left + r.width / 2, y: r.top + r.height / 2 };
+    });
+  const press = async (p: Page, selector: string) => {
+    const at = await centre(p, selector);
+    await p.mouse.click(at.x, at.y);
+  };
+
+  /* ---------------------------------------------------------- the navbar */
+  {
+    const p = await open("navbar", { width: 375 });
+    const menu = () =>
+      p.evaluate(() => {
+        const nav = document.getElementById("cat-nav-1-nav")!;
+        const toggle = document.querySelector<HTMLElement>("#cat-nav-1 .navbar__toggle")!;
+        const icons = [...toggle.querySelectorAll("svg")].map((svg) => getComputedStyle(svg).opacity);
+        return {
+          open: nav.classList.contains("is-open"),
+          display: getComputedStyle(nav).display,
+          hiddenAttr: nav.hidden,
+          expanded: toggle.getAttribute("aria-expanded"),
+          focus: document.activeElement === toggle,
+          animations: nav.getAnimations().map((a) => (a as CSSAnimation).animationName ?? ""),
+          icons,
+          links: [...nav.querySelectorAll<HTMLElement>(".navbar__link")].map((a) => a.getBoundingClientRect().width),
+        };
+      });
+    // Bug 1: open, close, widen — the links are on the bar.
+    await press(p, "#cat-nav-1 .navbar__toggle");
+    const opened = await menu();
+    await pause(300);
+    const iconOpen = (await menu()).icons;
+    await press(p, "#cat-nav-1 .navbar__toggle");
+    const closing = await menu();
+    await pause(400);
+    await p.setViewport({ width: 1280, height: 800 });
+    await pause(300);
+    const wide = await menu();
+    check(
+      opened.open && opened.display === "flex" && opened.animations.includes("ui-drop-in") &&
+        iconOpen.join() === "0,1" && closing.animations.includes("ui-drop-out") && !wide.hiddenAttr &&
+        wide.display === "flex" && wide.links.every((w) => w > 0) && !wide.open,
+      `navigation: the phone menu (open, animated, menu → x, close, widen to 1280) ${
+        JSON.stringify({ opened, iconOpen, closing, wide })
+      }`,
+    );
+    // Bug 2: Escape closes it and returns focus; an outside press closes it;
+    // an Escape that closed nothing is not claimed.
+    await p.setViewport({ width: 375, height: 800 });
+    await pause(200);
+    await press(p, "#cat-nav-1 .navbar__toggle");
+    await p.focus("#cat-nav-1-nav .navbar__link");
+    await p.keyboard.press("Escape");
+    await pause(300);
+    const escaped = await menu();
+    await press(p, "#cat-nav-1 .navbar__toggle");
+    await pause(250);
+    await p.mouse.click(5, 790);
+    await pause(300);
+    const outside = await menu();
+    const claimed = await p.evaluate(() => {
+      const event = new KeyboardEvent("keydown", { key: "Escape", bubbles: true, cancelable: true });
+      document.body.dispatchEvent(event);
+      return event.defaultPrevented;
+    });
+    // Bug 6: a link picked in the open menu closes it.
+    await press(p, "#cat-nav-1 .navbar__toggle");
+    await pause(250);
+    await press(p, "#cat-nav-1-nav .navbar__link:last-child");
+    await pause(300);
+    const picked = await menu();
+    check(
+      !escaped.open && escaped.expanded === "false" && escaped.focus && !outside.open &&
+        outside.expanded === "false" && !claimed && !picked.open,
+      `navigation: the phone menu does not close on Escape / outside / a link pick ${
+        JSON.stringify({ escaped, outside, claimed, picked })
+      }`,
+    );
+    await p.close();
+  }
+
+  {
+    // Bug 3: a current top-level link says so; a current section too.
+    const p = await open("navbar");
+    const current = await p.evaluate(() => ({
+      home: document.querySelector("#cat-nav-1 .navbar__link--active")?.getAttribute("aria-current"),
+      products: document.querySelector('#cat-nav-dd [aria-controls="cat-nav-dd-nav-panel-0"]')?.textContent?.trim(),
+    }));
+    check(
+      current.home === "page" && current.products === "Products, current section",
+      `navigation: a current link or section is not announced (${JSON.stringify(current)})`,
+    );
+
+    // (a) scroll: a shadow once scrolled; hide on the way down, back on the way up, kept while focused.
+    const scrolled = async (y: number) => {
+      await p.evaluate((y) => scrollTo({ top: y, behavior: "instant" }), y);
+      await pause(250);
+      return p.evaluate(() => ({
+        shadow: getComputedStyle(document.getElementById("cat-nav-scroll")!).boxShadow,
+        hidden: document.getElementById("cat-nav-hide")!.hasAttribute("data-navbar-hidden"),
+        moved: getComputedStyle(document.getElementById("cat-nav-hide")!).translate,
+      }));
+    };
+    const top = await scrolled(0);
+    const down = await scrolled(700);
+    const up = await scrolled(650);
+    await p.focus("#cat-nav-hide .navbar__link");
+    await scrolled(300);
+    const focused = await scrolled(900);
+    await p.evaluate(() => (document.activeElement as HTMLElement).blur());
+    // A shadow is drawn when any of its colours is not transparent.
+    const flat = (shadow: string) => shadow === "none" || !/rgba?\(/.test(shadow.replace(/rgba\(0, 0, 0, 0\)/g, ""));
+    check(
+      flat(top.shadow) && !flat(down.shadow) && !top.hidden && down.hidden && down.moved !== "none" && !up.hidden &&
+        !focused.hidden,
+      `navigation: Navbar scroll shadow / hide ${JSON.stringify({ top, down, up, focused })}`,
+    );
+    await scrolled(0);
+
+    // (b) the indicator: under the current link, gliding after the pointer,
+    // jumping for keyboard focus, back on leaving.
+    const bar = async () =>
+      await p.evaluate(() => {
+        const nav = document.getElementById("cat-nav-indicator-nav")!;
+        const after = getComputedStyle(nav, "::after");
+        const x = new DOMMatrix(after.transform).m41;
+        const n = nav.getBoundingClientRect();
+        const links = [
+          ...nav.querySelectorAll<HTMLElement>(":scope > .navbar__link, :scope > .navbar__item > .navbar__link"),
+        ]
+          .map((a) => Math.round(a.getBoundingClientRect().left - n.left));
+        return {
+          x: Math.round(x),
+          width: parseFloat(after.width),
+          opacity: after.opacity,
+          links,
+          background: after.backgroundColor,
+        };
+      });
+    await centre(p, "#cat-nav-indicator");
+    const rest = await bar();
+    const first = await centre(p, "#cat-nav-indicator-nav > .navbar__link");
+    await p.mouse.move(first.x, first.y);
+    await pause(60);
+    const gliding = await bar();
+    await pause(400);
+    const hovered = await bar();
+    await p.mouse.move(first.x, first.y + 300);
+    await pause(400);
+    const back = await bar();
+    // Focus the last top-level link from the keyboard and read at once.
+    const keyboard = await p.evaluate(async () => {
+      const nav = document.getElementById("cat-nav-indicator-nav")!;
+      const last = [...nav.querySelectorAll<HTMLElement>(":scope > .navbar__link")].pop()!;
+      last.focus({ focusVisible: true } as FocusOptions);
+      await new Promise((r) => requestAnimationFrame(r));
+      const x = new DOMMatrix(getComputedStyle(nav, "::after").transform).m41;
+      return {
+        x: Math.round(x),
+        want: Math.round(last.getBoundingClientRect().left - nav.getBoundingClientRect().left),
+        visible: last.matches(":focus-visible"),
+      };
+    });
+    const ix = rest.links[1];
+    check(
+      rest.x === ix && rest.width > 0 && rest.opacity === "1" && gliding.x > hovered.x && gliding.x < ix &&
+        hovered.x === rest.links[0] && back.x === ix && (!keyboard.visible || keyboard.x === keyboard.want),
+      `navigation: the Navbar indicator ${JSON.stringify({ rest, gliding, hovered, back, keyboard })}`,
+    );
+    await p.close();
+
+    // Forced colours: the bar is still drawn.
+    const f = await open("navbar");
+    const cdp = await f.createCDPSession();
+    await cdp.send("Emulation.setEmulatedMedia", { features: [{ name: "forced-colors", value: "active" }] });
+    await pause(200);
+    const forced = await f.evaluate(() => {
+      const after = getComputedStyle(document.getElementById("cat-nav-indicator-nav")!, "::after");
+      return { background: after.backgroundColor, width: parseFloat(after.width) };
+    });
+    check(
+      forced.width > 0 && forced.background !== "rgba(0, 0, 0, 0)",
+      `navigation: the indicator vanishes in forced colours (${JSON.stringify(forced)})`,
+    );
+    await f.close();
+
+    // Reduced motion: no glide.
+    const r = await open("navbar", { reduce: true });
+    const still = await r.evaluate(() =>
+      getComputedStyle(document.getElementById("cat-nav-indicator-nav")!, "::after").transitionProperty
+    );
+    check(still === "none" || still === "all", `navigation: the indicator glides under reduced motion (${still})`);
+    await r.close();
+  }
+
+  {
+    // (h) overflow: "more" — links fold into More as the bar narrows and come back.
+    const p = await open("navbar");
+    const read = () =>
+      p.evaluate(() => {
+        const bar = document.getElementById("cat-nav-more")!;
+        const folded = [...bar.querySelectorAll("[data-navbar-folded]")];
+        const more = bar.querySelector<HTMLElement>("[data-navbar-more]")!;
+        const copies = [...more.querySelectorAll<HTMLElement>("[data-navbar-more-for]")].filter((li) => !li.hidden);
+        const brand = bar.querySelector<HTMLElement>(".navbar__brand")!;
+        return {
+          folded: folded.length,
+          copies: copies.map((li) => li.getAttribute("data-navbar-more-for")).join(),
+          want: folded.map((el) => el.getAttribute("data-navbar-index")).join(),
+          more: !more.hidden,
+          overflow: bar.scrollWidth - bar.clientWidth,
+          brandCut: brand.scrollWidth - brand.clientWidth,
+          moreCurrent: more.querySelector(".navbar__link")!.classList.contains("navbar__link--active"),
+          changelogFolded: folded.some((el) => el.textContent?.includes("Changelog")),
+        };
+      });
+    const at: Record<number, Awaited<ReturnType<typeof read>>> = {};
+    for (const width of [1280, 900, 768, 1280]) {
+      await p.setViewport({ width, height: 800 });
+      await pause(300);
+      at[width] = await read();
+      const r = at[width];
+      check(
+        r.overflow <= 1 && r.brandCut <= 1 && r.copies === r.want && r.more === r.folded > 0 &&
+          r.moreCurrent === r.changelogFolded,
+        `navigation@${width}: Navbar overflow "more" ${JSON.stringify(r)}`,
+      );
+    }
+    check(at[768].folded > at[1280].folded, `navigation: nothing folded at 768 (${JSON.stringify(at)})`);
+    // The More panel opens with the folded links in it.
+    await p.setViewport({ width: 900, height: 800 });
+    await pause(300);
+    await press(p, "#cat-nav-more [data-navbar-more] .navbar__link");
+    await pause(300);
+    const panel = await p.evaluate(() => {
+      const panel = document.getElementById("cat-nav-more-nav-panel-more")!;
+      return {
+        shown: !panel.hidden && panel.getBoundingClientRect().height > 0,
+        links: [...panel.querySelectorAll<HTMLElement>("a[href]")].filter((a) => a.getClientRects().length).length,
+        right: panel.getBoundingClientRect().right - innerWidth,
+      };
+    });
+    check(panel.shown && panel.links > 0 && panel.right <= 0, `navigation: the More panel (${JSON.stringify(panel)})`);
+    await p.close();
+  }
+
+  /* --------------------------------------------------------- the sidebar */
+  {
+    const p = await open("sidebar");
+    await p.evaluate(() => localStorage.clear());
+    const toggleOf = (id: string) =>
+      p.evaluate((id) => {
+        const sb = document.getElementById(id)!;
+        const t = sb.querySelector("[data-collapse]")!;
+        return {
+          collapsed: sb.classList.contains("sidebar--collapsed"),
+          expanded: t.getAttribute("aria-expanded"),
+          name: t.getAttribute("aria-label"),
+          width: Math.round(sb.getBoundingClientRect().width),
+        };
+      }, id);
+    // Bug 4: collapse, reload — state and name follow.
+    await p.evaluate(() => {
+      (globalThis as unknown as { events: unknown[] }).events = [];
+      document.addEventListener(
+        "sidebar:collapse",
+        (e) => (globalThis as unknown as { events: unknown[] }).events.push((e as CustomEvent).detail.collapsed),
+      );
+    });
+    await press(p, "#cat-sb-2 [data-collapse]");
+    await pause(300);
+    const events = await p.evaluate(() => (globalThis as unknown as { events: unknown[] }).events);
+    await p.reload({ waitUntil: "networkidle0" });
+    const restored = await toggleOf("cat-sb-2");
+    await press(p, "#cat-sb-2 [data-collapse]");
+    await pause(300);
+    const expandedAgain = await toggleOf("cat-sb-2");
+    check(
+      events.join() === "true" && restored.collapsed && restored.expanded === "false" &&
+        restored.name === "Expand sidebar" && !expandedAgain.collapsed && expandedAgain.expanded === "true" &&
+        expandedAgain.name === "Collapse sidebar",
+      `navigation: the collapse toggle out of step with a restored rail ${
+        JSON.stringify({ events, restored, expandedAgain })
+      }`,
+    );
+    // Bug 5: the server's choice is the first paint and wins over storage.
+    const server = await toggleOf("cat-sb-collapsed");
+    const stored = await p.evaluate(() => localStorage.getItem("ui-sidebar-collapsed:cat-sb-collapsed"));
+    await p.evaluate(() => localStorage.setItem("ui-sidebar-collapsed:cat-sb-collapsed", "0"));
+    await p.reload({ waitUntil: "networkidle0" });
+    const wins = await toggleOf("cat-sb-collapsed");
+    check(
+      server.collapsed && server.expanded === "false" && server.name === "Expand sidebar" && stored === "1" &&
+        wins.collapsed && server.width < 90,
+      `navigation: Sidebar({ collapsed }) ${JSON.stringify({ server, stored, wins })}`,
+    );
+
+    // (d) rail tips: the kit tooltip on keyboard focus, the name kept, no title.
+    await press(p, "#cat-sb-2 [data-collapse]");
+    await pause(400);
+    const tip = await p.evaluate(async () => {
+      const link = document.querySelector<HTMLElement>("#cat-sb-2 .menu__list > li > a.menu__link")!;
+      link.focus({ focusVisible: true } as FocusOptions);
+      await new Promise((r) => setTimeout(r, 300));
+      const bubble = document.getElementById("ui-tip");
+      const label = link.querySelector(".menu__link-label")!;
+      return {
+        tip: link.getAttribute("data-tip"),
+        title: link.getAttribute("title"),
+        bubble: bubble?.textContent?.trim(),
+        shown: bubble ? getComputedStyle(bubble).opacity !== "0" && bubble.getClientRects().length > 0 : false,
+        labelWidth: label.getBoundingClientRect().width,
+        name: label.textContent?.trim(),
+      };
+    });
+    check(
+      tip.tip === tip.name && !tip.title && tip.bubble === tip.name && tip.shown && tip.labelWidth <= 1,
+      `navigation: rail labels are not kit tooltips (${JSON.stringify(tip)})`,
+    );
+
+    // Bug 6: in a right-to-left page the flyout opens on the rail's left.
+    await p.evaluate(() => {
+      document.documentElement.dir = "rtl";
+      (document.activeElement as HTMLElement)?.blur();
+    });
+    await pause(200);
+    const parent = await centre(p, "#cat-sb-2 .menu__link[data-toggle]");
+    // Any scroll closes a flyout: let the scroll that centred it be dispatched first.
+    await pause(150);
+    await p.mouse.move(parent.x, parent.y);
+    await pause(400);
+    const flyout = await p.evaluate(() => {
+      const sb = document.getElementById("cat-sb-2")!.getBoundingClientRect();
+      const f = document.querySelector("#cat-sb-2 .menu__sublist--flyout")?.getBoundingClientRect();
+      return { sidebarLeft: sb.left, flyoutRight: f?.right, flyoutLeft: f?.left };
+    });
+    check(
+      flyout.flyoutRight !== undefined && flyout.flyoutRight <= flyout.sidebarLeft && (flyout.flyoutLeft ?? -1) >= 0,
+      `navigation: the rail flyout in RTL (${JSON.stringify(flyout)})`,
+    );
+    await p.mouse.move(5, 5);
+    await p.evaluate(() => document.documentElement.removeAttribute("dir"));
+    await press(p, "#cat-sb-2 [data-collapse]");
+    await pause(300);
+
+    // (f) the shortcut: "[" toggles, not while typing.
+    const collapsedNow = () =>
+      p.evaluate(() => document.getElementById("cat-sb-resize")!.classList.contains("sidebar--collapsed"));
+    await p.evaluate(() => (document.activeElement as HTMLElement)?.blur());
+    await p.keyboard.press("[");
+    const shortcutOn = await collapsedNow();
+    await p.keyboard.press("[");
+    const shortcutOff = await collapsedNow();
+    await p.evaluate(() => {
+      const input = document.createElement("input");
+      input.id = "r4-typing";
+      document.body.append(input);
+      input.focus();
+    });
+    await p.keyboard.press("[");
+    const typing = await collapsedNow();
+    await p.evaluate(() => document.getElementById("r4-typing")!.remove());
+    check(
+      shortcutOn && !shortcutOff && !typing,
+      `navigation: the collapse shortcut (${JSON.stringify({ shortcutOn, shortcutOff, typing })})`,
+    );
+
+    // (g) resizing: drag, keys, limits, storage, event; gone on the rail.
+    const size = () =>
+      p.evaluate(() => {
+        const sb = document.getElementById("cat-sb-resize")!;
+        const h = sb.querySelector<HTMLElement>(".sidebar__resize")!;
+        return {
+          width: Math.round(sb.getBoundingClientRect().width),
+          now: Number(h.getAttribute("aria-valuenow")),
+          min: Number(h.getAttribute("aria-valuemin")),
+          max: Number(h.getAttribute("aria-valuemax")),
+          stored: localStorage.getItem("ui-sidebar-width:cat-sb-resize"),
+          shown: h.getClientRects().length > 0,
+        };
+      });
+    await p.evaluate(() => {
+      (globalThis as unknown as { sizes: number[] }).sizes = [];
+      document.addEventListener(
+        "sidebar:resize",
+        (e) => (globalThis as unknown as { sizes: number[] }).sizes.push((e as CustomEvent).detail.width),
+      );
+    });
+    const before = await size();
+    const handle = await centre(p, "#cat-sb-resize .sidebar__resize");
+    await p.mouse.move(handle.x, handle.y);
+    await p.mouse.down();
+    await p.mouse.move(handle.x + 60, handle.y, { steps: 6 });
+    await p.mouse.up();
+    await pause(300);
+    const dragged = await size();
+    await p.focus("#cat-sb-resize .sidebar__resize");
+    await p.keyboard.press("ArrowRight");
+    const keyed = await size(); // at once: a key press is not animated
+    await p.keyboard.press("Home");
+    await pause(50);
+    const home = await size();
+    await p.keyboard.press("End");
+    await pause(50);
+    const end = await size();
+    const sizes = await p.evaluate(() => (globalThis as unknown as { sizes: number[] }).sizes);
+    await press(p, "#cat-sb-resize [data-collapse]");
+    await pause(300);
+    const rail = await size();
+    await press(p, "#cat-sb-resize [data-collapse]");
+    check(
+      before.shown && Math.abs(dragged.width - before.width - 60) <= 2 && dragged.now === dragged.width &&
+        dragged.stored === String(dragged.width) && keyed.width === dragged.width + 16 && home.width === home.min &&
+        end.width === end.max && home.min < before.width && end.max > dragged.width && sizes.length >= 4 && !rail.shown,
+      `navigation: the resizable sidebar ${JSON.stringify({ before, dragged, keyed, home, end, sizes, rail })}`,
+    );
+    await p.evaluate(() => localStorage.clear());
+    await p.close();
+  }
+
+  {
+    // Without script the server-rendered rail is already the rail.
+    const p = await open("sidebar", { js: false });
+    const width = await p.$eval("#cat-sb-collapsed", (el) => Math.round(el.getBoundingClientRect().width));
+    check(width < 90, `navigation: Sidebar({ collapsed }) is not the rail before any script (${width})`);
+    await p.close();
+  }
+
+  {
+    // (e) the drawer: follows a drag, springs back, closes past a third or on
+    // a flick; bug 6: a link picked in it closes it.
+    const p = await open("sidebar", { width: 375 });
+    const state = () =>
+      p.evaluate(() => {
+        const sb = document.getElementById("cat-sb-1")!;
+        return { open: sb.classList.contains("is-open"), left: Math.round(sb.getBoundingClientRect().left) };
+      });
+    const openDrawer = async () => {
+      await p.$eval(".navbar__toggle--sidebar[aria-controls='cat-sb-1']", (el) => (el as HTMLElement).click());
+      await pause(400);
+    };
+    await openDrawer();
+    const ease = await p.$eval("#cat-sb-1", (el) => getComputedStyle(el).transitionTimingFunction);
+    await p.mouse.move(150, 400);
+    await p.mouse.down();
+    await p.mouse.move(110, 400, { steps: 8 });
+    const following = await state();
+    await pause(200);
+    await p.mouse.up();
+    await pause(400);
+    const sprang = await state();
+    await p.mouse.move(200, 400);
+    await p.mouse.down();
+    await p.mouse.move(60, 400, { steps: 10 });
+    await pause(150);
+    await p.mouse.up();
+    await pause(400);
+    const far = await state();
+    await openDrawer();
+    await p.mouse.move(200, 400);
+    await p.mouse.down();
+    await p.mouse.move(185, 400);
+    await p.mouse.move(160, 400);
+    await p.mouse.up();
+    await pause(400);
+    const flicked = await state();
+    await openDrawer();
+    await p.$eval("#cat-sb-1 a.menu__link", (a) => (a as HTMLElement).click());
+    await pause(400);
+    const picked = await state();
+    check(
+      ease.includes("0.32, 0.72, 0, 1") && following.open && following.left === -40 && sprang.open &&
+        sprang.left === 0 && !far.open && !flicked.open && !picked.open,
+      `navigation: the sidebar drawer swipe / link pick ${
+        JSON.stringify({ ease, following, sprang, far, flicked, picked })
+      }`,
+    );
+    await p.close();
+  }
+}
+
+/**
  * brevily-design's asks moving to 0.27.0 (2026-10-30): a MenuItem badge
  * that stays out of the rail's tooltip and flyout title, a chart box that
  * is its height before the engine draws, Select sizes, Input inputmode.
@@ -1582,7 +2098,8 @@ async function designAsks(group: string): Promise<void> {
       const dot = (l: Element) => getComputedStyle(l.querySelector(".menu__icon")!, "::after").content;
       return {
         collapsed: sb.classList.contains("sidebar--collapsed"),
-        titles: links.map((l) => l.getAttribute("title")),
+        // Rail tips (data-tip); a parent has none, its flyout is titled instead.
+        titles: links.map((l) => l.getAttribute("data-tip") ?? ""),
         badgeShown: [...sb.querySelectorAll(".menu__list > li > .menu__link > .menu__badge")].some((b) =>
           getComputedStyle(b).display !== "none"
         ),
@@ -1604,7 +2121,7 @@ async function designAsks(group: string): Promise<void> {
     await p.click("#cat-sb-badges .sidebar__collapse-toggle");
     await pause(400);
     check(
-      rail.collapsed && rail.titles.join("|") === "Inbox|Incidents|Link setup|Settings" && !rail.badgeShown &&
+      rail.collapsed && rail.titles.join("|") === "Inbox|Incidents||Settings" && !rail.badgeShown &&
         rail.dots.join() === "false,true,false,false" && flyout.title === "Link setup" &&
         flyout.badges.join("|") === "2|1",
       `navigation: badges on the collapsed rail (${JSON.stringify({ rail, flyout })})`,
@@ -2894,8 +3411,12 @@ async function navTabs(group: string): Promise<void> {
         );
       }
       const flow = await plain.evaluate(() => {
-        const panels = [...document.querySelectorAll<HTMLElement>("[data-navbar-panel]")];
-        const links = [...document.querySelectorAll<HTMLElement>("[data-navbar-panel] a[href]")];
+        // A More panel (overflow: "more") stays shut without script: nothing
+        // folds, so its links are all in the bar itself.
+        const panels = [...document.querySelectorAll<HTMLElement>("[data-navbar-panel]:not([data-navbar-more] *)")];
+        const links = [
+          ...document.querySelectorAll<HTMLElement>("[data-navbar-panel]:not([data-navbar-more] *) a[href]"),
+        ];
         const first = links[0];
         first.scrollIntoView({ block: "center" });
         const r = first.getBoundingClientRect();
@@ -15696,6 +16217,989 @@ async function motionRound3(group: string): Promise<void> {
  * under the title instead of squeezing it, and Form({ saveBar }) shows its
  * bar while unsaved without moving anything, hides it again on Discard.
  */
+/** `select:refresh` after a script refills the native options rebuilds the list; `disabled` follows. */
+async function selectRefill(group: string): Promise<void> {
+  if (group !== "forms") return;
+  const p = await browser.newPage();
+  await p.setViewport({ width: 1280, height: 900 });
+  p.on("pageerror", (e) => fail(`${fileOf("select")} (refill): pageerror: ${e}`));
+  await p.goto(`file://${root}/${fileOf("select")}`, { waitUntil: "networkidle0", timeout: 30000 });
+  const sel = await p.$eval("[data-select]:has(.select__native:not([disabled]))", (el) => {
+    el.setAttribute("data-probe-refill", "");
+    return "[data-probe-refill]";
+  });
+  await p.$eval(`${sel} .select__native`, (n) => {
+    const native = n as HTMLSelectElement;
+    native.replaceChildren(
+      new Option("Random", "random"),
+      new Option("Words", "words"),
+      Object.assign(new Option("Custom (Pro)", "custom"), { disabled: true }),
+    );
+    native.value = "words";
+    native.dispatchEvent(new Event("select:refresh", { bubbles: true }));
+  });
+  const after = await p.$eval(sel, (el) => ({
+    labels: [...el.querySelectorAll(".combobox__option:not(.combobox__option--create)")].map((o) =>
+      (o.querySelector(".combobox__option-label")?.textContent ?? "").trim()
+    ),
+    disabled: [...el.querySelectorAll(".combobox__option[aria-disabled='true']")].map((o) =>
+      o.getAttribute("data-value")
+    ),
+    text: el.querySelector("[data-select-text]")?.textContent?.trim(),
+    selected: el.querySelector(".combobox__option[aria-selected='true']")?.getAttribute("data-value"),
+  }));
+  if (after.labels.join("|") !== "Random|Words|Custom (Pro)") {
+    fail(`select: refill did not rebuild the list (${after.labels})`);
+  }
+  if (after.disabled.join() !== "custom") fail(`select: refill lost a disabled option (${after.disabled})`);
+  if (after.text !== "Words" || after.selected !== "words") {
+    fail(`select: refill did not show the value (${JSON.stringify(after)})`);
+  }
+  // A pick from the rebuilt list reaches the native control.
+  await p.$eval(sel, (el) => el.scrollIntoView({ block: "center", behavior: "instant" }));
+  await p.click(`${sel} [role=combobox]`);
+  await new Promise((r) => setTimeout(r, 300));
+  await p.click(`${sel} .combobox__option[data-value="random"]`);
+  await new Promise((r) => setTimeout(r, 300));
+  const picked = await p.$eval(`${sel} .select__native`, (n) => (n as HTMLSelectElement).value);
+  if (picked !== "random") fail(`select: a pick from the rebuilt list set the native value to "${picked}"`);
+  // disabled follows the native control.
+  const dis = await p.$eval(sel, (el) => {
+    const native = el.querySelector<HTMLSelectElement>(".select__native")!;
+    native.disabled = true;
+    native.dispatchEvent(new Event("select:refresh", { bubbles: true }));
+    const off = (el.querySelector("[role=combobox]") as HTMLButtonElement).disabled;
+    native.disabled = false;
+    native.dispatchEvent(new Event("select:refresh", { bubbles: true }));
+    return { off, on: !(el.querySelector("[role=combobox]") as HTMLButtonElement).disabled };
+  });
+  if (!dis.off || !dis.on) fail(`select: the button did not follow the native disabled (${JSON.stringify(dis)})`);
+  await p.close();
+}
+
+/** A Select at an input group's end opens its list from that end; one at the start, from the start. */
+async function inputGroupLists(group: string): Promise<void> {
+  if (group !== "forms") return;
+  const p = await browser.newPage();
+  await p.emulateMediaFeatures([{ name: "prefers-color-scheme", value: "light" }]);
+  await p.setViewport({ width: 1280, height: 900 });
+  p.on("pageerror", (e) => fail(`${fileOf("input")} (input-group lists): pageerror: ${e}`));
+  await p.goto(`file://${root}/${fileOf("input")}`, { waitUntil: "networkidle0", timeout: 30000 });
+  const groups = await p.$$eval(".input-group:has(.select)", (gs) =>
+    gs.map((g, i) => {
+      g.setAttribute("data-probe", String(i));
+      const sel = g.querySelector(".select")!;
+      const gr = g.getBoundingClientRect();
+      const sr = sel.getBoundingClientRect();
+      return { i, atEnd: Math.abs(sr.right - gr.right) < 4, atStart: Math.abs(sr.left - gr.left) < 4 };
+    }));
+  let ends = 0, starts = 0;
+  for (const g of groups) {
+    if (!g.atEnd && !g.atStart) continue;
+    const sel = `.input-group[data-probe="${g.i}"]`;
+    await p.$eval(sel, (e) => e.scrollIntoView({ block: "center", behavior: "instant" }));
+    await p.click(`${sel} [role=combobox]`);
+    await new Promise((r) => setTimeout(r, 350));
+    const m = await p.$eval(sel, (e) => {
+      const list = e.querySelector<HTMLElement>(".combobox__list")!;
+      const lr = list.getBoundingClientRect();
+      const gr = e.getBoundingClientRect();
+      return { open: !list.hidden, listLeft: lr.left, listRight: lr.right, groupLeft: gr.left, groupRight: gr.right };
+    });
+    await p.keyboard.press("Escape");
+    await new Promise((r) => setTimeout(r, 250));
+    if (!m.open) continue;
+    if (g.atEnd) {
+      ends++;
+      if (m.listRight > m.groupRight + 1.5) {
+        fail(`input: an end select's list hangs past the group (${JSON.stringify(m)})`);
+      }
+    } else {
+      starts++;
+      if (m.listLeft < m.groupLeft - 1.5) {
+        fail(`input: a start select's list hangs before the group (${JSON.stringify(m)})`);
+      }
+    }
+  }
+  if (!ends || !starts) fail(`input: expected input groups with a select at each end (ends ${ends}, starts ${starts})`);
+  await p.close();
+}
+
+/**
+ * Round 4: the notification Inbox (components/inbox). Open and close the
+ * floating panel (Escape, outside), filter by tab, mark one row read (the
+ * count everywhere, the fold, focus), mark all, a push arriving (row,
+ * count, bell name, ring), the markup without the script, and 375.
+ */
+async function inboxRound4(group: string): Promise<void> {
+  if (group !== "feedback") return;
+  const sleep = (ms: number) => new Promise((done) => setTimeout(done, ms));
+  const open = async (width = 1280, js = true) => {
+    const p = await browser.newPage();
+    await p.emulateMediaFeatures([{ name: "prefers-color-scheme", value: "light" }]);
+    await p.setViewport({ width, height: 900 });
+    await p.setJavaScriptEnabled(js);
+    p.on("pageerror", (e) => fail(`${fileOf("inbox")} (round 4): pageerror: ${e}`));
+    await p.goto(`file://${root}/${fileOf("inbox")}`, { waitUntil: "networkidle0", timeout: 30000 });
+    return p;
+  };
+  const toView = (p: Page, sel: string) =>
+    p.evaluate((s) => document.querySelector(s)!.scrollIntoView({ block: "start", behavior: "instant" }), sel);
+  /** Counts and names of one inbox, as the page shows them. */
+  const state = (p: Page, id: string) =>
+    p.evaluate((id) => {
+      const root = document.getElementById(id)!;
+      const rows = [...root.querySelectorAll<HTMLElement>("[data-inbox-item]")];
+      const drawn = rows.filter((r) => r.getClientRects().length > 0);
+      const panel = root.querySelector<HTMLElement>(".inbox__panel");
+      return {
+        view: root.dataset.view,
+        unread: root.dataset.unread,
+        bellName: root.querySelector("[data-bell-name]")?.textContent?.trim() ?? null,
+        bellCount: root.querySelector<HTMLElement>(".bell__badge")?.hidden === false
+          ? root.querySelector(".bell__badge [data-rolling-number]")?.getAttribute("data-value")
+          : "hidden",
+        tabCount: root.querySelector("[data-inbox-count] [data-rolling-number]")?.getAttribute("data-value") ?? null,
+        tabCountShown: (root.querySelector<HTMLElement>(".tabs__count")?.getClientRects().length ?? 0) > 0,
+        drawn: drawn.map((r) => r.dataset.inboxItem),
+        unreadDrawn: drawn.filter((r) => r.classList.contains("is-unread")).map((r) => r.dataset.inboxItem),
+        panelOpen: panel ? !panel.hidden : null,
+        expanded: root.querySelector(".inbox__trigger")?.getAttribute("aria-expanded") ?? null,
+        focus: document.activeElement?.id || document.activeElement?.className || null,
+        emptyShown: [...root.querySelectorAll<HTMLElement>("[data-inbox-none]")]
+          .filter((e) => !e.hidden).map((e) => e.dataset.inboxNone),
+      };
+    }, id);
+
+  // ---- the floating panel: open, Escape, outside click
+  {
+    const p = await open();
+    const id = "cat-inbox-float";
+    await toView(p, `#${id}`);
+    await p.click(`#${id} .inbox__trigger`);
+    await sleep(300);
+    const opened = await state(p, id);
+    if (!opened.panelOpen || opened.expanded !== "true") {
+      fail(`inbox: the bell did not open the panel (${JSON.stringify(opened)})`);
+    }
+    if (opened.view !== "unread" || opened.drawn.join() !== "n1,n2,n3") {
+      fail(`inbox: the Unread tab does not show exactly the unread rows (${JSON.stringify(opened)})`);
+    }
+    if (opened.bellName !== "Notifications, 3 unread" || opened.bellCount !== "3" || opened.tabCount !== "3") {
+      fail(`inbox: the counts are not in step on load (${JSON.stringify(opened)})`);
+    }
+    await p.focus(`#${id}-item-n1-link`);
+    await p.keyboard.press("Escape");
+    await sleep(400);
+    const escaped = await state(p, id);
+    if (escaped.panelOpen || escaped.expanded !== "false" || !String(escaped.focus).includes("inbox__trigger")) {
+      fail(`inbox: Escape did not close the panel with focus back on the bell (${JSON.stringify(escaped)})`);
+    }
+    await p.click(`#${id} .inbox__trigger`);
+    await sleep(300);
+    await p.mouse.click(400, 880);
+    await sleep(400);
+    const outside = await state(p, id);
+    if (outside.panelOpen) fail(`inbox: a click outside did not close the panel (${JSON.stringify(outside)})`);
+
+    // ---- tabs filter in place
+    await p.click(`#${id} .inbox__trigger`);
+    await sleep(300);
+    const href = await p.evaluate(() => location.href);
+    await p.click(`#${id} [data-inbox-tab="all"]`);
+    await sleep(150);
+    const all = await state(p, id);
+    const current = await p.$eval(`#${id} [data-inbox-tab="all"]`, (a) => a.getAttribute("aria-current"));
+    if (
+      all.view !== "all" || all.drawn.length !== 5 || current !== "page" ||
+      (await p.evaluate(() => location.href)) !== href
+    ) {
+      fail(`inbox: the All tab did not filter in place (${JSON.stringify({ ...all, current })})`);
+    }
+    await p.click(`#${id} [data-inbox-tab="unread"]`);
+    await sleep(150);
+    const back = await state(p, id);
+    if (back.view !== "unread" || back.drawn.join() !== "n1,n2,n3") {
+      fail(`inbox: the Unread tab did not filter back (${JSON.stringify(back)})`);
+    }
+
+    // ---- mark one read: the row folds, focus moves on, every count follows
+    const events: unknown[] = [];
+    await p.exposeFunction("inboxReadSeen", (d: unknown) => events.push(d));
+    await p.evaluate(() =>
+      document.addEventListener("inbox:read", (e) =>
+        (globalThis as unknown as { inboxReadSeen: (d: unknown) => void })
+          .inboxReadSeen((e as CustomEvent).detail))
+    );
+    await p.focus(`#${id}-item-n1 .inbox__read-button`);
+    await p.keyboard.press("Enter");
+    await sleep(40);
+    const folding = await p.$eval(`#${id}-item-n1`, (r) => r.classList.contains("is-folding"));
+    const marked = await state(p, id);
+    if (!folding) fail("inbox: a row marked read in the Unread tab did not fold away");
+    if (
+      marked.unread !== "2" || marked.bellName !== "Notifications, 2 unread" || marked.tabCount !== "2" ||
+      marked.focus !== `${id}-item-n2-link`
+    ) fail(`inbox: marking a row read did not move the counts and focus (${JSON.stringify(marked)})`);
+    await sleep(700);
+    const settled = await state(p, id);
+    const replaced = await p.$eval(
+      `#${id}-item-n1`,
+      (r) => !r.classList.contains("is-unread") && !r.querySelector("form"),
+    );
+    if (settled.drawn.join() !== "n2,n3" || !replaced) {
+      fail(
+        `inbox: the read row did not leave the Unread tab, or the server's read row did not replace it (${
+          JSON.stringify({ ...settled, replaced })
+        })`,
+      );
+    }
+    if (JSON.stringify(events[0]) !== JSON.stringify({ ids: ["n1"], all: false })) {
+      fail(`inbox: inbox:read did not carry the row (${JSON.stringify(events)})`);
+    }
+    await p.close();
+  }
+
+  // ---- mark all (inline, the All tab): rows read, counts gone, the button stays focused
+  {
+    const p = await open();
+    const id = "cat-inbox-inline";
+    await toView(p, `#${id}`);
+    await p.focus(`#${id} .inbox__all-button`);
+    await p.keyboard.press("Enter");
+    await sleep(60);
+    const at = await state(p, id);
+    await sleep(700);
+    const after = await state(p, id);
+    const button = await p.$eval(`#${id} .inbox__all-button`, (b) => ({
+      disabled: b.getAttribute("aria-disabled"),
+      focused: document.activeElement === b,
+    }));
+    if (at.unread !== "0" || at.unreadDrawn.length !== 0) {
+      fail(`inbox: Mark all read did not turn every row read (${JSON.stringify(at)})`);
+    }
+    if (after.drawn.length !== 5 || after.unreadDrawn.length || after.tabCountShown) {
+      fail(`inbox: after Mark all read the rows or the tab count are wrong (${JSON.stringify(after)})`);
+    }
+    if (button.disabled !== "true" || !button.focused) {
+      fail(`inbox: Mark all read lost focus or stayed on (${JSON.stringify(button)})`);
+    }
+    await p.click(`#${id} [data-inbox-tab="unread"]`);
+    await sleep(150);
+    const empty = await state(p, id);
+    if (empty.emptyShown.join() !== "unread") {
+      fail(`inbox: the Unread tab with nothing in it shows no empty state (${JSON.stringify(empty)})`);
+    }
+    await p.close();
+  }
+
+  // ---- a push: lands with the panel closed, rings the bell, rolls every count; event mode marks read
+  {
+    const p = await open();
+    const id = "cat-inbox-live";
+    await toView(p, `#${id}`);
+    const before = await state(p, id);
+    await p.click(`#${id}-push`);
+    // The stand-in runtime answers the item route after 250 ms; the ring follows the row.
+    await sleep(450);
+    const ringing = await p.$eval(`#${id} [data-bell]`, (b) => b.classList.contains("is-ringing"));
+    await sleep(200);
+    const after = await state(p, id);
+    if (before.unread !== "2") fail(`inbox: the live case does not start at 2 unread (${JSON.stringify(before)})`);
+    if (
+      after.unread !== "3" || after.bellName !== "Notifications, 3 unread" || after.bellCount !== "3" ||
+      after.tabCount !== "3"
+    ) fail(`inbox: a push did not raise every count (${JSON.stringify(after)})`);
+    if (!ringing) fail("inbox: a push did not ring the bell");
+    await p.click(`#${id} .inbox__trigger`);
+    await sleep(300);
+    const opened = await state(p, id);
+    if (opened.drawn[0] !== "p1") fail(`inbox: the pushed row is not at the top (${JSON.stringify(opened)})`);
+    // A second push while the panel is open: the row opens its place and glows.
+    await p.evaluate(
+      (id) => document.dispatchEvent(new CustomEvent("rapid:push", { detail: { channel: id, data: { id: "p2" } } })),
+      id,
+    );
+    await sleep(320);
+    const arriving = await p.$eval(`#${id}-item-p2`, (r) => ({
+      newClass: r.classList.contains("is-new"),
+      top: r.parentElement!.firstElementChild === r,
+    }));
+    if (!arriving.newClass || !arriving.top) {
+      fail(`inbox: a row pushed into the open panel did not arrive at the top (${JSON.stringify(arriving)})`);
+    }
+    // No routes: the button fires inbox:read and the row turns read.
+    let fired = false;
+    await p.exposeFunction("inboxLiveRead", () => (fired = true));
+    await p.evaluate(() =>
+      document.addEventListener(
+        "inbox:read",
+        () => (globalThis as unknown as { inboxLiveRead: () => void }).inboxLiveRead(),
+      )
+    );
+    await p.click(`#${id}-item-p2 .inbox__read-button`);
+    await sleep(400);
+    const read = await state(p, id);
+    if (!fired || read.unread !== "3" || read.drawn.includes("p2")) {
+      fail(
+        `inbox: an inbox without routes did not mark the row read through inbox:read (${
+          JSON.stringify({ fired, ...read })
+        })`,
+      );
+    }
+    await p.close();
+  }
+
+  // ---- without the script: links, forms, the panel in the flow, CSS filtering
+  {
+    const p = await open(1280, false);
+    const r = await p.evaluate(() => {
+      const shown = (el: Element | null) => !!el && el.getClientRects().length > 0;
+      const float = document.getElementById("cat-inbox-float")!;
+      const inline = document.getElementById("cat-inbox-inline")!;
+      const live = document.getElementById("cat-inbox-live")!;
+      const caught = document.getElementById("cat-inbox-caught-up")!;
+      const form = inline.querySelector<HTMLFormElement>("#cat-inbox-inline-item-n1 form.inbox__read");
+      return {
+        fallback: shown(float.querySelector("a.inbox__fallback[href]")),
+        trigger: shown(float.querySelector(".inbox__trigger")),
+        formPost: form?.method === "post" && form.getAttribute("action")!.includes("read=n1") &&
+          form.querySelector<HTMLInputElement>("input[name=id]")?.value === "n1",
+        formShown: shown(form?.querySelector("button") ?? null),
+        nested: document.querySelectorAll("form form").length,
+        allForm: shown(inline.querySelector("form.inbox__all button[type=submit]")),
+        tabs: [...inline.querySelectorAll<HTMLAnchorElement>("a[data-inbox-tab]")].map((a) => a.getAttribute("href")),
+        livePanel: shown(live.querySelector(".inbox__panel")),
+        liveScriptButtons: shown(live.querySelector("[data-inbox-script]")),
+        caughtRows: [...caught.querySelectorAll("[data-inbox-item]")].filter(shown).length,
+        caughtEmpty: shown(caught.querySelector('[data-inbox-none="unread"]')),
+        overflow: document.documentElement.scrollWidth - innerWidth,
+      };
+    });
+    if (!r.fallback || r.trigger) fail(`inbox: without the script the bell is not a link (${JSON.stringify(r)})`);
+    if (!r.formPost || !r.formShown || !r.allForm || r.nested) {
+      fail(`inbox: without the script the forms are missing or nested (${JSON.stringify(r)})`);
+    }
+    if (r.tabs.join() !== "?inbox=unread,?inbox=all") fail(`inbox: the tabs are not links (${JSON.stringify(r)})`);
+    if (!r.livePanel || r.liveScriptButtons) {
+      fail(`inbox: without href or the script the panel is not in the flow (${JSON.stringify(r)})`);
+    }
+    if (r.caughtRows !== 0 || !r.caughtEmpty) {
+      fail(`inbox: CSS does not filter the Unread tab without the script (${JSON.stringify(r)})`);
+    }
+    await toView(p, "#cat-inbox-inline");
+    await p.click('#cat-inbox-inline [data-inbox-tab="all"]');
+    await sleep(500);
+    const search = await p.evaluate(() => location.search);
+    if (search !== "?inbox=all") fail(`inbox: without the script the All tab is not a working link (${search})`);
+    await p.close();
+  }
+
+  // ---- 375: no sideways overflow, the open panel inside the viewport
+  {
+    const p = await open(375);
+    await toView(p, "#cat-inbox-float");
+    await p.click("#cat-inbox-float .inbox__trigger");
+    await sleep(350);
+    const r = await p.evaluate(() => {
+      const panel = document.querySelector("#cat-inbox-float .inbox__panel")!.getBoundingClientRect();
+      return { overflow: document.documentElement.scrollWidth - innerWidth, left: panel.left, right: panel.right };
+    });
+    if (r.overflow > 0 || r.left < 0 || r.right > 375) {
+      fail(`inbox: at 375 the page or the panel overflows (${JSON.stringify(r)})`);
+    }
+    await p.close();
+  }
+}
+
+/**
+ * Round 4 effects: the clip-path indicator on Tabs and Segmented, shimmer,
+ * border beam and dock magnification (effectAttrs), and Reveal's clip.
+ */
+async function effectsRound4(group: string): Promise<void> {
+  const open = async (name: string, opts: { width?: number; scheme?: string; reduced?: boolean } = {}) => {
+    const p = await browser.newPage();
+    await p.emulateMediaFeatures([
+      { name: "prefers-color-scheme", value: opts.scheme ?? "light" },
+      { name: "prefers-reduced-motion", value: opts.reduced ? "reduce" : "no-preference" },
+    ]);
+    await p.setViewport({ width: opts.width ?? 1280, height: 900 });
+    p.on("pageerror", (e) => fail(`${fileOf(name)} (round 4): pageerror: ${e}`));
+    await p.goto(`file://${root}/${fileOf(name)}`, { waitUntil: "networkidle0", timeout: 30000 });
+    return p;
+  };
+  // The clip's box in page coordinates against the item it should frame:
+  // the real selected tab / checked label, and the copy's own item.
+  type ClipRead = {
+    ready: boolean;
+    visible: boolean;
+    running: number;
+    clipBox: number[];
+    real: number[];
+    copyItem: number[];
+    aligned: boolean;
+    realColor: string;
+    restColor: string;
+    copyColor: string;
+  };
+  const readClip = (p: Page, rootSel: string, realSel: string, copySel: string, restSel: string) =>
+    p.evaluate(
+      (rootSel, realSel, copySel, restSel): ClipRead => {
+        const host = document.querySelector<HTMLElement>(rootSel)!;
+        const copy = host.querySelector<HTMLElement>(copySel)!;
+        const realItems = [...host.querySelectorAll<HTMLElement>(realSel)];
+        const selected = host.querySelector<HTMLElement>(
+          `${realSel}[aria-selected="true"], ${realSel}[aria-current="page"], .segmented__input:checked + .segmented__label`,
+        )!;
+        const box = (r: DOMRect) => [r.left, r.top, r.right, r.bottom].map((n) => Math.round(n * 10) / 10);
+        const c = copy.getBoundingClientRect();
+        const cs = getComputedStyle(copy);
+        const v = (n: string) => parseFloat(cs.getPropertyValue(n)) || 0;
+        const index = realItems.indexOf(selected);
+        const copyItems = [...copy.children] as HTMLElement[];
+        const aligned = realItems.every((el, i) => {
+          const a = el.getBoundingClientRect();
+          const b = copyItems[i]?.getBoundingClientRect();
+          return b && Math.abs(a.left - b.left) < 0.6 && Math.abs(a.top - b.top) < 0.6 &&
+            Math.abs(a.width - b.width) < 0.6 && Math.abs(a.height - b.height) < 0.6;
+        });
+        return {
+          ready: copy.hasAttribute("data-clip-ready"),
+          visible: cs.visibility === "visible" && cs.display !== "none",
+          running: copy.getAnimations().filter((a) => a.playState === "running").length,
+          clipBox: box(
+            new DOMRect(
+              c.left + v("--clip-left"),
+              c.top + v("--clip-top"),
+              c.width - v("--clip-left") - v("--clip-right"),
+              c.height - v("--clip-top") - v("--clip-bottom"),
+            ),
+          ),
+          real: box(selected.getBoundingClientRect()),
+          copyItem: box(copyItems[index].getBoundingClientRect()),
+          aligned,
+          realColor: getComputedStyle(selected).color,
+          restColor: getComputedStyle(host.querySelector<HTMLElement>(restSel)!).color,
+          copyColor: getComputedStyle(copyItems[index]).color,
+        };
+      },
+      rootSel,
+      realSel,
+      copySel,
+      restSel,
+    );
+  const near = (a: number[], b: number[]) => a.every((n, i) => Math.abs(n - b[i]) < 1);
+
+  if (group === "cards") {
+    const p = await open("tabs");
+    const pills = (): Promise<ClipRead> =>
+      readClip(p, "#cat-tabs-clip-pills", ":scope > .tabs__list > .tabs__tab", ".tabs__clip", "#tab-cp-billing");
+    await p.$eval("#cat-tabs-clip-pills", (el) => el.scrollIntoView({ block: "center", behavior: "instant" }));
+    const first = await pills();
+    check(
+      first.ready && first.visible && first.aligned && near(first.clipBox, first.real) &&
+        first.realColor === first.restColor && first.copyColor !== first.restColor,
+      `tabs: the clip copy is placed over the selected pill, aligned item for item, the real tab resting under it (${
+        JSON.stringify(first)
+      })`,
+    );
+    check(
+      await p.$eval(
+        "#cat-tabs-clip-pills .tabs__clip",
+        (el) =>
+          el.getAttribute("aria-hidden") === "true" && (el as HTMLElement).inert &&
+          !el.querySelector("[id], button, a, [tabindex]") && getComputedStyle(el).pointerEvents === "none",
+      ),
+      "tabs: the clip copy is not hidden, inert and id-free",
+    );
+    // A click slides the clip...
+    await p.click("#tab-cp-team");
+    const sliding = await pills();
+    await pause(400);
+    const slid = await pills();
+    check(
+      sliding.running > 0 && slid.running === 0 && near(slid.clipBox, slid.real) && near(slid.copyItem, slid.real),
+      `tabs: a click slides the clip to the picked tab (${JSON.stringify({ sliding, slid })})`,
+    );
+    // ...a key jumps it: no transition runs at all.
+    await p.keyboard.press("ArrowRight");
+    const keyed = await pills();
+    await p.keyboard.press("Home");
+    const home = await pills();
+    check(
+      keyed.running === 0 && near(keyed.clipBox, keyed.real) && home.running === 0 && near(home.clipBox, home.real) &&
+        (await p.$eval("#tab-cp-general", (el) => el.getAttribute("aria-selected"))) === "true",
+      `tabs: the arrow keys and Home move the clip at once, never sliding (${JSON.stringify({ keyed, home })})`,
+    );
+    // Underline, vertical, right to left and TabLinks frame their tab too.
+    await p.click("#tab-cu-audit");
+    await p.click("#tab-cv-team");
+    await p.click("#tab-cr-general");
+    await pause(400);
+    const under = await readClip(
+      p,
+      "#cat-tabs-clip",
+      ":scope > .tabs__list > .tabs__tab",
+      ".tabs__clip",
+      "#tab-cu-general",
+    );
+    const vert = await readClip(
+      p,
+      "#cat-tabs-clip-v",
+      ":scope > .tabs__list > .tabs__tab",
+      ".tabs__clip",
+      "#tab-cv-general",
+    );
+    const rtl = await readClip(
+      p,
+      "#cat-tabs-clip-rtl",
+      ":scope > .tabs__list > .tabs__tab",
+      ".tabs__clip",
+      "#tab-cr-billing",
+    );
+    const links = await readClip(
+      p,
+      "#cat-tablinks-clip",
+      ":scope > .tabs__list > .tabs__tab",
+      ".tabs__clip",
+      "#cat-tablinks-clip .tabs__tab",
+    );
+    for (const [name, r] of Object.entries({ under, vert, rtl, links })) {
+      check(
+        r.ready && r.aligned && near(r.clipBox, r.real),
+        `tabs: the ${name} clip does not frame its selected tab (${JSON.stringify(r)})`,
+      );
+    }
+    check(
+      rtl.real[0] > (await p.$eval("#tab-cr-billing", (el) => el.getBoundingClientRect().left)),
+      "tabs: right to left, the first tab is not on the right",
+    );
+    // A resize re-measures, and does not slide: below 768 the vertical list
+    // turns into a strip, so its selected tab moves.
+    await p.setViewport({ width: 700, height: 900 });
+    await p.$eval("#cat-tabs-clip-v", (el) => el.scrollIntoView({ block: "center", behavior: "instant" }));
+    await pause(60);
+    const resized = await readClip(
+      p,
+      "#cat-tabs-clip-v",
+      ":scope > .tabs__list > .tabs__tab",
+      ".tabs__clip",
+      "#tab-cv-general",
+    );
+    check(
+      resized.running === 0 && resized.aligned && near(resized.clipBox, resized.real) &&
+        Math.abs(resized.real[1] - vert.real[1]) > 4,
+      `tabs: after a resize the clip is not on the selected tab, or slid there (${JSON.stringify({ resized, vert })})`,
+    );
+    // Forced colours: the copy goes, the real selected pill shows its state.
+    await p.emulateMediaFeatures([{ name: "forced-colors", value: "active" }]);
+    await pause(400); // the tab's own colour transition runs into the forced colours
+    const forced = await p.evaluate(() => ({
+      copy: getComputedStyle(document.querySelector("#cat-tabs-clip-pills .tabs__clip")!).display,
+      bg: getComputedStyle(document.querySelector("#tab-cp-general")!).backgroundColor,
+      rest: getComputedStyle(document.querySelector("#tab-cp-billing")!).backgroundColor,
+    }));
+    check(
+      forced.copy === "none" && forced.bg !== forced.rest,
+      `tabs: forced colours hide the copy and keep the selected pill's own state (${JSON.stringify(forced)})`,
+    );
+    await p.close();
+
+    const still = await open("tabs", { reduced: true });
+    await still.$eval("#cat-tabs-clip-pills", (el) => el.scrollIntoView({ block: "center", behavior: "instant" }));
+    await still.click("#tab-cp-audit");
+    const calm = await readClip(
+      still,
+      "#cat-tabs-clip-pills",
+      ":scope > .tabs__list > .tabs__tab",
+      ".tabs__clip",
+      "#tab-cp-general",
+    );
+    check(
+      calm.running === 0 && near(calm.clipBox, calm.real),
+      `tabs: under reduced motion the clip moves without sliding (${JSON.stringify(calm)})`,
+    );
+    await still.close();
+  }
+
+  if (group === "forms") {
+    const read = (p: Page, id: string, rest: string) =>
+      readClip(p, id, ":scope > .segmented__item > .segmented__label", ".segmented__clip", rest);
+    for (const scheme of ["light", "dark"]) {
+      const p = await open("segmented", { scheme });
+      await p.$eval("#cat-seg-clip", (el) => el.scrollIntoView({ block: "center", behavior: "instant" }));
+      const first = await read(p, "#cat-seg-clip", 'label[for="cat-seg-clip-0"]');
+      const tokens = await p.evaluate(() => {
+        const probe = document.createElement("span");
+        document.body.append(probe);
+        const tone = (v: string, prop: "color" | "backgroundColor") => {
+          probe.style.setProperty(prop === "color" ? "color" : "background-color", `var(${v})`);
+          return getComputedStyle(probe)[prop];
+        };
+        const out = { text: tone("--color-text", "color"), surface: tone("--color-surface", "backgroundColor") };
+        probe.remove();
+        return out;
+      });
+      const copyBg = await p.$eval("#cat-seg-clip .segmented__clip", (el) => getComputedStyle(el).backgroundColor);
+      check(
+        first.ready && first.visible && first.aligned && near(first.clipBox, first.real) &&
+          first.realColor === first.restColor && first.copyColor === tokens.text && copyBg === tokens.surface,
+        `segmented (${scheme}): the clip copy frames the checked label in the token colours (${
+          JSON.stringify({ first, tokens, copyBg })
+        })`,
+      );
+      if (scheme === "dark") {
+        await p.close();
+        continue;
+      }
+      check(
+        await p.$eval(
+          "#cat-seg-clip .segmented__clip",
+          (el) =>
+            el.getAttribute("aria-hidden") === "true" && (el as HTMLElement).inert &&
+            !el.querySelector("input, [id], [for]"),
+        ),
+        "segmented: the clip copy holds a control, an id or a label reference",
+      );
+      await p.click('label[for="cat-seg-clip-2"]');
+      const sliding = await read(p, "#cat-seg-clip", 'label[for="cat-seg-clip-0"]');
+      const thumbMoving = await p.$eval(
+        "#cat-seg-clip",
+        (el) => el.getAnimations({ subtree: true }).filter((a) => a.playState === "running").length,
+      );
+      await pause(400);
+      const slid = await read(p, "#cat-seg-clip", 'label[for="cat-seg-clip-0"]');
+      const thumb = await p.$eval("#cat-seg-clip", (el) => ({
+        x: (el as HTMLElement).style.getPropertyValue("--segmented-x"),
+        w: parseFloat((el as HTMLElement).style.getPropertyValue("--segmented-w")),
+      }));
+      check(
+        sliding.running > 0 && thumbMoving >= 2 && slid.running === 0 && near(slid.clipBox, slid.real) &&
+          Math.abs(thumb.w - (slid.real[2] - slid.real[0])) < 1,
+        `segmented: a click slides the clip and the thumb together onto the picked label (${
+          JSON.stringify({ sliding, thumbMoving, slid, thumb })
+        })`,
+      );
+      await p.focus("#cat-seg-clip-2");
+      await p.keyboard.press("ArrowRight");
+      const keyed = await read(p, "#cat-seg-clip", 'label[for="cat-seg-clip-0"]');
+      const keyedAll = await p.$eval(
+        "#cat-seg-clip",
+        (el) => el.getAnimations({ subtree: true }).filter((a) => a.playState === "running").length,
+      );
+      const value = await p.$eval(
+        "#cat-seg-clip .segmented__input:checked",
+        (el) => `${(el as HTMLInputElement).name}=${(el as HTMLInputElement).value}`,
+      );
+      check(
+        keyed.running === 0 && keyedAll === 0 && near(keyed.clipBox, keyed.real) && value === "seg-clip=year",
+        `segmented: an arrow key moves the check and the clip at once, the radio carrying the value (${
+          JSON.stringify({ keyed, keyedAll, value })
+        })`,
+      );
+      await p.click('#cat-seg-clip-rtl label[for="cat-seg-clip-rtl-2"]');
+      await pause(400);
+      const rtl = await read(p, "#cat-seg-clip-rtl", 'label[for="cat-seg-clip-rtl-0"]');
+      const sm = await read(p, "#cat-seg-clip-sm", 'label[for="cat-seg-clip-sm-0"]');
+      check(
+        rtl.aligned && near(rtl.clipBox, rtl.real) && sm.aligned && near(sm.clipBox, sm.real),
+        `segmented: right to left and small, the clip frames the checked label (${JSON.stringify({ rtl, sm })})`,
+      );
+      await p.emulateMediaFeatures([{ name: "forced-colors", value: "active" }]);
+      await pause(400); // the label's own colour transition runs into the forced colours
+      const forced = await p.evaluate(() => ({
+        copy: getComputedStyle(document.querySelector("#cat-seg-clip .segmented__clip")!).display,
+        bg: getComputedStyle(document.querySelector('label[for="cat-seg-clip-3"]')!).backgroundColor,
+        rest: getComputedStyle(document.querySelector('label[for="cat-seg-clip-0"]')!).backgroundColor,
+      }));
+      check(
+        forced.copy === "none" && forced.bg !== forced.rest,
+        `segmented: forced colours hide the copy and keep the checked label's highlight (${JSON.stringify(forced)})`,
+      );
+      await p.close();
+    }
+  }
+
+  if (group === "actions") {
+    const p = await open("effects");
+    // Shimmer: running where asked, plain text where a "busy" one is idle.
+    const shimmer = await p.evaluate(() => {
+      const anim = (id: string) =>
+        document.getElementById(id)!.getAnimations().filter((a) =>
+          (a as CSSAnimation).animationName === "effect-shimmer" && a.playState === "running"
+        ).length;
+      const probe = document.createElement("span");
+      document.body.append(probe);
+      const resolve = (v: string) => {
+        probe.style.color = `var(${v})`;
+        return getComputedStyle(probe).color;
+      };
+      const t = { text: resolve("--color-text"), muted: resolve("--color-text-muted") };
+      probe.remove();
+      return {
+        on: anim("cat-fx-shimmer"),
+        busy: anim("cat-fx-shimmer-busy"),
+        idle: anim("cat-fx-shimmer-idle"),
+        idleColor: getComputedStyle(document.getElementById("cat-fx-shimmer-idle")!).color,
+        clip: getComputedStyle(document.getElementById("cat-fx-shimmer")!).backgroundClip,
+        ...t,
+      };
+    });
+    check(
+      shimmer.on === 1 && shimmer.busy === 1 && shimmer.idle === 0 && shimmer.clip === "text" &&
+        shimmer.idleColor === shimmer.text,
+      `effects: shimmer runs on its text, and a "busy" one only inside aria-busy (${JSON.stringify(shimmer)})`,
+    );
+    // The resting colour clears 4.5:1 on surface and canvas, light and dark.
+    for (const scheme of ["light", "dark"]) {
+      await p.emulateMediaFeatures([{ name: "prefers-color-scheme", value: scheme }]);
+      const ratios = await p.evaluate(() => {
+        const probe = document.createElement("span");
+        document.body.append(probe);
+        const rgb = (v: string) => {
+          probe.style.color = `var(${v})`;
+          return getComputedStyle(probe).color.match(/[\d.]+/g)!.slice(0, 3).map(Number);
+        };
+        const lum = (c: number[]) => {
+          const [r, g, b] = c.map((x) => {
+            const s = x / 255;
+            return s <= 0.03928 ? s / 12.92 : ((s + 0.055) / 1.055) ** 2.4;
+          });
+          return 0.2126 * r + 0.7152 * g + 0.0722 * b;
+        };
+        const ratio = (a: number[], b: number[]) => {
+          const [x, y] = [lum(a), lum(b)].sort((m, n) => n - m);
+          return Math.round(((x + 0.05) / (y + 0.05)) * 100) / 100;
+        };
+        const host = document.getElementById("cat-fx-shimmer")!;
+        const rest = getComputedStyle(host).getPropertyValue("--shimmer-rest").trim();
+        const out = {
+          rest,
+          surface: ratio(rgb("--color-text-muted"), rgb("--color-surface")),
+          canvas: ratio(rgb("--color-text-muted"), rgb("--color-canvas")),
+        };
+        probe.remove();
+        return out;
+      });
+      check(
+        ratios.rest !== "" && ratios.surface >= 4.5 && ratios.canvas >= 4.5,
+        `effects: shimmer's resting text is under 4.5:1 in ${scheme} (${JSON.stringify(ratios)})`,
+      );
+    }
+    await p.emulateMediaFeatures([{ name: "prefers-color-scheme", value: "light" }]);
+
+    // Beam: a turning light that only paints.
+    const beam = await p.evaluate(async () => {
+      const host = document.getElementById("cat-fx-beam")!;
+      const layer = host.querySelector<HTMLElement>(":scope > .effect-beam");
+      const before = host.getBoundingClientRect();
+      const angle = () => parseFloat(getComputedStyle(layer!).getPropertyValue("--beam-angle"));
+      const a = layer ? angle() : NaN;
+      await new Promise((r) => setTimeout(r, 300));
+      const b = layer ? angle() : NaN;
+      if (layer) layer.style.display = "none";
+      const without = host.getBoundingClientRect();
+      if (layer) layer.style.display = "";
+      return {
+        has: host.classList.contains("has-beam"),
+        running: layer?.getAnimations().filter((x) => x.playState === "running").length ?? 0,
+        position: layer ? getComputedStyle(layer).position : "",
+        turned: Math.abs(b - a),
+        same: before.width === without.width && before.height === without.height,
+        sibling: host.nextElementSibling?.getBoundingClientRect().left,
+      };
+    });
+    check(
+      beam.has && beam.running === 1 && beam.position === "absolute" && beam.turned > 5 && beam.same,
+      `effects: the beam turns round the border without changing the layout (${JSON.stringify(beam)})`,
+    );
+
+    // Dock: the item under the pointer grows most, its neighbours make room.
+    const items = async () =>
+      await p.$$eval("#cat-fx-dock > li", (list) =>
+        list.map((el) => {
+          const cs = getComputedStyle(el);
+          return { scale: parseFloat(cs.scale) || 1, shift: parseFloat(cs.translate) || 0 };
+        }));
+    await p.$eval("#cat-fx-dock", (el) => el.scrollIntoView({ block: "center", behavior: "instant" }));
+    const centres = await p.$$eval("#cat-fx-dock > li", (list) =>
+      list.map((el) => {
+        const r = el.getBoundingClientRect();
+        return [r.left + r.width / 2, r.top + r.height / 2];
+      }));
+    await p.mouse.move(centres[3][0], centres[3][1] + 160);
+    await p.mouse.move(centres[3][0] - 8, centres[3][1], { steps: 6 });
+    await p.mouse.move(centres[3][0], centres[3][1], { steps: 3 });
+    await pause(300);
+    const grown = await items();
+    const spread = await p.$eval(
+      "#cat-fx-dock",
+      (el) => parseFloat((el as HTMLElement).style.getPropertyValue("--dock-spread")),
+    );
+    check(
+      grown[3].scale > 1.6 && grown[3].scale <= 1.75 && grown[2].scale < grown[3].scale &&
+        grown[0].scale < 1.1 && grown[0].shift < -5 && grown[6].shift > 5 && Math.abs(grown[3].shift) < 4 &&
+        spread > 10,
+      `effects: the dock does not magnify by the pointer's distance or make room (${
+        JSON.stringify({ grown, spread })
+      })`,
+    );
+    await p.mouse.move(centres[3][0], centres[3][1] + 200, { steps: 3 });
+    await pause(400);
+    const settled = await items();
+    check(
+      settled.every((i) => i.scale === 1 && i.shift === 0),
+      `effects: the dock does not settle back when the pointer leaves (${JSON.stringify(settled)})`,
+    );
+    // Keyboard focus shows the tip and grows nothing.
+    await p.focus("#cat-fx-dock > li:nth-child(2) a");
+    await p.keyboard.press("Tab");
+    await pause(200);
+    const focused = await p.evaluate(() => ({
+      tip: document.getElementById("ui-tip")?.classList.contains("is-open") &&
+        document.getElementById("ui-tip")?.textContent,
+      scales: [...document.querySelectorAll("#cat-fx-dock > li")].map((el) => getComputedStyle(el).scale),
+    }));
+    check(
+      focused.tip === "Analytics" && focused.scales.every((s) => s === "none" || s === "1"),
+      `effects: keyboard focus on a dock item shows its tip without magnifying (${JSON.stringify(focused)})`,
+    );
+    // A touch pointer moves nothing (the same events with pointerType "mouse"
+    // do: the control proves the dispatch reaches the dock).
+    const poke = (type: string) =>
+      p.evaluate(async (type) => {
+        const dock = document.getElementById("cat-fx-dock")!;
+        dock.dispatchEvent(new PointerEvent("pointerleave", { pointerType: "mouse" }));
+        await new Promise((r) => setTimeout(r, 300));
+        const li = dock.children[3] as HTMLElement;
+        const r = li.getBoundingClientRect();
+        const at = { clientX: r.left + r.width / 2, clientY: r.top + r.height / 2, pointerType: type };
+        dock.dispatchEvent(new PointerEvent("pointerenter", at));
+        li.dispatchEvent(new PointerEvent("pointermove", { ...at, bubbles: true }));
+        await new Promise((r) => setTimeout(r, 300));
+        return [...dock.children].map((el) => (el as HTMLElement).style.scale || "1");
+      }, type);
+    const touched = await poke("touch");
+    const moused = await poke("mouse");
+    check(
+      touched.every((s) => s === "1") && Number(moused[3]) > 1.5,
+      `effects: a touch grows the dock, or the control did not (${JSON.stringify({ touched, moused })})`,
+    );
+    await p.close();
+
+    // Reduced motion: still shimmer text, a still beam, a still dock.
+    const r = await open("effects", { reduced: true });
+    await r.$eval("#cat-fx-dock", (el) => el.scrollIntoView({ block: "center", behavior: "instant" }));
+    const box = await r.$eval("#cat-fx-dock > li:nth-child(4)", (el) => {
+      const b = el.getBoundingClientRect();
+      return [b.left + b.width / 2, b.top + b.height / 2];
+    });
+    await r.mouse.move(box[0], box[1] + 160);
+    await r.mouse.move(box[0], box[1], { steps: 5 });
+    await pause(200);
+    const calm = await r.evaluate(() => {
+      const shimmer = document.getElementById("cat-fx-shimmer")!;
+      const layer = document.querySelector("#cat-fx-beam > .effect-beam");
+      return {
+        shimmer: shimmer.getAnimations().length,
+        shimmerColor: getComputedStyle(shimmer).color,
+        beam: layer?.getAnimations().length ?? -1,
+        dock: [...document.querySelectorAll("#cat-fx-dock > li")].map((el) => getComputedStyle(el).scale),
+      };
+    });
+    check(
+      calm.shimmer === 0 && calm.shimmerColor !== "rgba(0, 0, 0, 0)" && calm.beam === 0 &&
+        calm.dock.every((s) => s === "none" || s === "1"),
+      `effects: under reduced motion shimmer, beam and dock stand still (${JSON.stringify(calm)})`,
+    );
+    await r.close();
+
+    // No registered angle (a browser without @property): an accent border, no layer.
+    const old = await browser.newPage();
+    await old.emulateMediaFeatures([{ name: "prefers-color-scheme", value: "light" }]);
+    await old.evaluateOnNewDocument(() => {
+      // deno-lint-ignore no-explicit-any
+      (CSS as any).registerProperty = undefined;
+    });
+    await old.goto(`file://${root}/${fileOf("effects")}`, { waitUntil: "networkidle0", timeout: 30000 });
+    const fallback = await old.evaluate(() => {
+      // A kit Card: the harness's own unlayered .cat-plan border would rightly win.
+      const host = document.getElementById("cat-fx-beam-fast")!;
+      const probe = document.createElement("span");
+      document.body.append(probe);
+      probe.style.color = "var(--color-accent)";
+      const accent = getComputedStyle(probe).color;
+      probe.remove();
+      return {
+        layer: !!host.querySelector(".effect-beam"),
+        has: host.classList.contains("has-beam"),
+        border: getComputedStyle(host).borderTopColor,
+        accent,
+      };
+    });
+    check(
+      !fallback.layer && !fallback.has && fallback.border === fallback.accent,
+      `effects: without a registrable angle the beam is not an accent border (${JSON.stringify(fallback)})`,
+    );
+    await old.close();
+  }
+
+  if (group === "marketing") {
+    const p = await open("reveal");
+    const state = (id: string) =>
+      p.$eval(id, (el) => ({
+        revealed: el.classList.contains("is-revealed"),
+        opacity: getComputedStyle(el).opacity,
+        clip: getComputedStyle(el).clipPath,
+        anims: el.getAnimations({ subtree: true }).filter((a) => a.playState === "running").map((a) =>
+          (a as CSSAnimation).animationName
+        ),
+      }));
+    const waiting = await state("#cat-reveal-clip-left");
+    await p.$eval("#cat-reveal-clip-left", (el) => el.scrollIntoView({ block: "center", behavior: "instant" }));
+    await pause(160);
+    const playing = await state("#cat-reveal-clip-left");
+    await pause(1100);
+    const done = await state("#cat-reveal-clip-left");
+    check(
+      !waiting.revealed && waiting.opacity === "0" && playing.revealed && playing.clip.startsWith("inset(") &&
+        playing.anims.includes("reveal-clip") && playing.anims.includes("reveal-clip-media") &&
+        done.clip === "none" && done.opacity === "1" && done.anims.length === 0,
+      `reveal: a clip block uncovers as it scrolls in and keeps no clip after (${
+        JSON.stringify({ waiting, playing, done })
+      })`,
+    );
+    await p.close();
+
+    // A jump past a block that never crossed the viewport reveals it.
+    const j = await open("reveal");
+    await j.evaluate(() => scrollTo({ top: document.documentElement.scrollHeight, behavior: "instant" }));
+    await pause(400);
+    const jumped = await j.$$eval(
+      "#cat-reveal-clip-right, #cat-reveal-clip-center",
+      (list) => list.map((el) => [el.getBoundingClientRect().top < 0, el.classList.contains("is-revealed")]),
+    );
+    check(
+      jumped.every(([above, revealed]) => above && revealed),
+      `reveal: clip blocks jumped past are not revealed (${JSON.stringify(jumped)})`,
+    );
+    await j.close();
+
+    const r = await open("reveal", { reduced: true });
+    const calm = await r.$$eval('[data-reveal="clip"]', (list) =>
+      list.map((el) => ({
+        clip: getComputedStyle(el).clipPath,
+        opacity: getComputedStyle(el).opacity,
+        anims: el.getAnimations({ subtree: true }).length,
+      })));
+    check(
+      calm.length >= 8 && calm.every((c) => c.clip === "none" && c.opacity === "1" && c.anims === 0),
+      `reveal: under reduced motion clip blocks are simply shown (${JSON.stringify(calm)})`,
+    );
+    await r.close();
+  }
+}
+
 /** Otp result states (checking / ok / bad) and a Select that fits a narrow cell. */
 async function otpStates(group: string): Promise<void> {
   if (group !== "forms") return;
@@ -16035,6 +17539,502 @@ async function asks038(group: string): Promise<void> {
         .length
     );
     if (phone !== 45) fail(`uptime-bar: a phone shows ${phone} bars, not the newest 45`);
+    await p.close();
+  }
+}
+
+/**
+ * Round 4: ActionStrip({ collapse }) — the icons folded behind the ⋮ from
+ * 768px, a swipe out over the row or card, and the same option threaded
+ * through RowActions, Card, CardGrid and Explorer.
+ */
+async function actionCollapseRound4(group: string): Promise<void> {
+  if (!["actions", "data", "cards"].includes(group)) return;
+  const open = async (
+    name: string,
+    { width = 1280, reduce = false, js = true, touch = false }: {
+      width?: number;
+      reduce?: boolean;
+      js?: boolean;
+      touch?: boolean;
+    } = {},
+  ) => {
+    const p = await browser.newPage();
+    await p.emulateMediaFeatures([
+      { name: "prefers-color-scheme", value: "light" },
+      { name: "prefers-reduced-motion", value: reduce ? "reduce" : "no-preference" },
+    ]);
+    await p.setJavaScriptEnabled(js);
+    await p.setViewport({ width, height: 900, hasTouch: touch });
+    p.on("pageerror", (e) => fail(`${fileOf(name)} (round 4 collapse): pageerror: ${e}`));
+    await p.goto(`file://${root}/${fileOf(name)}`, { waitUntil: "networkidle0", timeout: 30000 });
+    return p;
+  };
+  const center = (p: Page, sel: string) =>
+    p.evaluate((s) => {
+      const el = document.querySelector(s)!;
+      el.scrollIntoView({ block: "center", behavior: "instant" });
+      const r = el.getBoundingClientRect();
+      return { x: r.left + r.width / 2, y: r.top + r.height / 2 };
+    }, sel);
+  const press = async (p: Page, sel: string) => {
+    const at = await center(p, sel);
+    await p.mouse.click(at.x, at.y);
+  };
+  /** A strip's state: open, its kebab, its items' boxes and whether they are at rest. */
+  const state = (p: Page, id: string) =>
+    p.evaluate((id) => {
+      const strip = document.getElementById(id)!;
+      const more = strip.querySelector<HTMLElement>("[data-action-strip-more]")!;
+      const items = strip.querySelector<HTMLElement>(".action-strip__items")!;
+      const buttons = [...strip.querySelectorAll<HTMLElement>(".action-strip__item")];
+      const box = (el: Element) => {
+        const r = el.getBoundingClientRect();
+        return { x: Math.round(r.left), y: Math.round(r.top), w: Math.round(r.width), h: Math.round(r.height) };
+      };
+      return {
+        expanded: more.getAttribute("aria-expanded"),
+        controls: more.getAttribute("aria-controls") === items.id,
+        name: more.textContent?.trim(),
+        haspopup: more.getAttribute("aria-haspopup"),
+        open: strip.classList.contains("is-open"),
+        visible: getComputedStyle(items).visibility,
+        moreDisplay: getComputedStyle(more).display,
+        items: box(items),
+        more: box(more),
+        rest: buttons.every((b) => {
+          const cs = getComputedStyle(b);
+          return Number(cs.opacity) === 1 && (cs.translate === "none" || /^0px/.test(cs.translate));
+        }),
+        running: buttons.some((b) => b.getAnimations().some((a) => a.playState === "running")),
+        focus: document.activeElement === more ? "more" : buttons.indexOf(document.activeElement as HTMLElement),
+      };
+    }, id);
+
+  if (group === "actions") {
+    // Markup: the server's starting state is in the HTML, not set by the script.
+    const markup = await readTextFile(`demo/${fileOf("action-strip")}`);
+    const folded = markup.match(/<div\s+class="action-strip action-strip--collapse" id="cat-as-fold"[^>]*>/)?.[0] ??
+      "";
+    const opened = markup.match(
+      /class="action-strip action-strip--collapse action-strip--start-expanded is-open" id="cat-as-fold-open"/,
+    );
+    const openKebab = /aria-expanded="true" aria-controls="cat-as-fold-open-items"/.test(markup);
+    if (!folded.includes('data-action-strip-collapse="click"') || !opened || !openKebab) {
+      fail(
+        `action-strip: the collapse markup does not carry its starting state (${
+          JSON.stringify({ folded, opened: !!opened, openKebab })
+        })`,
+      );
+    }
+
+    let p = await open("action-strip");
+    const label = await p.evaluate(() => {
+      const r = document.querySelector("#cat-as-fold")!.previousElementSibling!.getBoundingClientRect();
+      return { x: r.left, w: r.width };
+    });
+    const closed = await state(p, "cat-as-fold");
+    if (
+      closed.expanded !== "false" || !closed.controls || closed.name !== "Actions for spring-sale" ||
+      closed.visible !== "hidden" || closed.moreDisplay === "none" || closed.haspopup !== null
+    ) fail(`action-strip collapse: closed by default with a named kebab (${JSON.stringify(closed)})`);
+
+    // A pointer press expands it: the swipe runs (transform, staggered, ≤ 250ms) and settles.
+    await press(p, "#cat-as-fold [data-action-strip-more]");
+    const motion = await p.evaluate(() => {
+      const strip = document.querySelector("#cat-as-fold")!;
+      const anims = strip.querySelector(".action-strip__items")!.getAnimations({ subtree: true }) as CSSAnimation[];
+      const items = anims.filter((a) => a.animationName === "action-strip-item-in");
+      const end = Math.max(...anims.map((a) => Number(a.effect!.getComputedTiming().endTime)));
+      const delays = items.map((a) => Number(a.effect!.getTiming().delay));
+      return {
+        names: [...new Set(anims.map((a) => a.animationName))],
+        moves: items.length > 0 && items.every((a) => {
+          a.pause();
+          a.currentTime = 0;
+          const t = getComputedStyle((a.effect as KeyframeEffect).target!).translate;
+          a.play();
+          return /^\d/.test(t) && parseFloat(t) > 0;
+        }),
+        end,
+        staggered: new Set(delays).size > 1,
+      };
+    });
+    if (!motion.names.includes("action-strip-reveal") || !motion.moves || motion.end > 250 || !motion.staggered) {
+      fail(
+        `action-strip collapse: the icons swipe out from the ⋮, staggered, within 250ms (${JSON.stringify(motion)})`,
+      );
+    }
+    await pause(400);
+    const shown = await state(p, "cat-as-fold");
+    const labelAfter = await p.evaluate(() => {
+      const r = document.querySelector("#cat-as-fold")!.previousElementSibling!.getBoundingClientRect();
+      return { x: r.left, w: r.width };
+    });
+    if (
+      shown.expanded !== "true" || shown.visible !== "visible" || !shown.rest || shown.running ||
+      shown.items.x + shown.items.w > shown.more.x + 1 || shown.more.x !== closed.more.x ||
+      Math.abs(label.x - labelAfter.x) > 0.5 || Math.abs(label.w - labelAfter.w) > 0.5 || shown.focus !== "more"
+    ) {
+      fail(
+        `action-strip collapse: a press expands it before the ⋮ and nothing beside it moves (${
+          JSON.stringify({ shown, label, labelAfter })
+        })`,
+      );
+    }
+    // An outside press folds it.
+    await p.mouse.click(5, 5);
+    await pause(300);
+    const outside = await state(p, "cat-as-fold");
+    if (outside.open || outside.expanded !== "false" || outside.visible !== "hidden") {
+      fail(`action-strip collapse: an outside press folds it (${JSON.stringify(outside)})`);
+    }
+
+    // Keyboard: Enter focuses the first icon, → walks, Escape folds and returns focus.
+    await p.focus("#cat-as-fold [data-action-strip-more]");
+    await p.keyboard.press("Enter");
+    await pause(60);
+    const kOpen = await state(p, "cat-as-fold");
+    await p.keyboard.press("ArrowRight");
+    const kWalk = await state(p, "cat-as-fold");
+    await p.keyboard.press("End");
+    const kEnd = await state(p, "cat-as-fold");
+    await p.keyboard.press("Escape");
+    await pause(300);
+    const kShut = await state(p, "cat-as-fold");
+    if (kOpen.focus !== 0 || kWalk.focus !== 1 || kEnd.focus !== 3 || kShut.open || kShut.focus !== "more") {
+      fail(
+        `action-strip collapse: keyboard open, arrows, Escape back to the ⋮ (${
+          JSON.stringify({ kOpen, kWalk, kEnd, kShut })
+        })`,
+      );
+    }
+
+    // Focus leaving folds it.
+    await p.keyboard.press("Enter");
+    await pause(60);
+    await p.keyboard.down("Shift");
+    await p.keyboard.press("Tab");
+    await p.keyboard.up("Shift");
+    await pause(300);
+    const left = await state(p, "cat-as-fold");
+    if (left.open) fail(`action-strip collapse: focus leaving the strip folds it (${JSON.stringify(left)})`);
+
+    // Running an action folds it (Copy link: no confirmation).
+    await press(p, "#cat-as-fold [data-action-strip-more]");
+    await pause(300);
+    await press(p, "#cat-as-fold [data-copy]");
+    await pause(300);
+    const ran = await state(p, "cat-as-fold");
+    if (ran.open) fail(`action-strip collapse: running an action folds it (${JSON.stringify(ran)})`);
+
+    // One open at a time.
+    await press(p, "#cat-as-fold [data-action-strip-more]");
+    await pause(300);
+    await press(p, "#cat-as-fold-hover [data-action-strip-more]");
+    await pause(300);
+    const one = [await state(p, "cat-as-fold"), await state(p, "cat-as-fold-hover")];
+    if (one[0].open || !one[1].open) {
+      fail(`action-strip collapse: only one strip open at a time (${JSON.stringify(one)})`);
+    }
+    await p.mouse.click(5, 5);
+    await pause(300);
+
+    // Start expanded: the ⋮ folds it in place, nothing moves, and unfolds it again.
+    const s0 = await state(p, "cat-as-fold-open");
+    await press(p, "#cat-as-fold-open [data-action-strip-more]");
+    await pause(300);
+    const s1 = await state(p, "cat-as-fold-open");
+    await p.mouse.click(5, 5);
+    const s1b = await state(p, "cat-as-fold-open");
+    await press(p, "#cat-as-fold-open [data-action-strip-more]");
+    await pause(400);
+    const s2 = await state(p, "cat-as-fold-open");
+    if (
+      !s0.open || s0.expanded !== "true" || s0.visible !== "visible" || s1.open || s1.visible !== "hidden" ||
+      s1.more.x !== s0.more.x || s1.items.x !== s0.items.x || s1b.open || !s2.open || !s2.rest
+    ) {
+      fail(
+        `action-strip collapse: a strip that starts expanded folds and unfolds in place (${
+          JSON.stringify({ s0, s1, s2 })
+        })`,
+      );
+    }
+    await p.close();
+
+    // Hover: a fine pointer resting on the card opens it; leaving folds it.
+    p = await open("action-strip");
+    const body = await center(p, "#cat-as-fold-hover");
+    const card = await p.evaluate(() => {
+      const r = document.querySelector("#cat-as-fold-hover")!.closest(".card")!.querySelector(".card__body")!
+        .getBoundingClientRect();
+      return { x: r.left + 20, y: r.top + r.height / 2 };
+    });
+    void body;
+    await p.mouse.move(card.x, card.y, { steps: 3 });
+    await pause(400);
+    const hOpen = await state(p, "cat-as-fold-hover");
+    await p.mouse.move(5, 5, { steps: 3 });
+    await pause(700);
+    const hShut = await state(p, "cat-as-fold-hover");
+    if (!hOpen.open || hShut.open) {
+      fail(`action-strip collapse: hover opens on rest and folds after leaving (${JSON.stringify({ hOpen, hShut })})`);
+    }
+    await p.close();
+    // …and a touch does not.
+    p = await open("action-strip", { touch: true });
+    const tap = await p.evaluate(() => {
+      const el = document.querySelector("#cat-as-fold-hover")!.closest(".card")!.querySelector(".card__body")!;
+      el.scrollIntoView({ block: "center", behavior: "instant" });
+      const r = el.getBoundingClientRect();
+      return { x: r.left + 20, y: r.top + r.height / 2 };
+    });
+    await p.touchscreen.tap(tap.x, tap.y);
+    await pause(500);
+    const touched = await state(p, "cat-as-fold-hover");
+    if (touched.open) {
+      fail(`action-strip collapse: a touch on the card does not expand it (${JSON.stringify(touched)})`);
+    }
+    await p.close();
+
+    // 375: the same ⋮ opens the ActionSheet.
+    p = await open("action-strip", { width: 375 });
+    const narrow = await state(p, "cat-as-fold");
+    await press(p, "#cat-as-fold [data-action-strip-more]");
+    await pause(450);
+    const sheet = await p.evaluate(() => {
+      const d = document.querySelector<HTMLDialogElement>("#action-sheet")!;
+      return { open: d.open, title: d.querySelector(".sheet__title")?.textContent };
+    });
+    if (!sheet.open || sheet.title !== "Actions for spring-sale" || narrow.haspopup !== "dialog") {
+      fail(`action-strip collapse: at 375 the ⋮ opens the ActionSheet (${JSON.stringify({ narrow, sheet })})`);
+    }
+    await p.close();
+
+    // Reduced motion: a fade, no movement.
+    p = await open("action-strip", { reduce: true });
+    await press(p, "#cat-as-fold [data-action-strip-more]");
+    const calm = await p.evaluate(() => {
+      const anims = document.querySelector("#cat-as-fold .action-strip__items")!.getAnimations({
+        subtree: true,
+      }) as CSSAnimation[];
+      return anims.map((a) => ({
+        name: a.animationName,
+        moves: (a.effect as KeyframeEffect).getKeyframes().some((k) => k.transform || k.translate || k.clipPath),
+      }));
+    });
+    if (!calm.some((a) => a.name === "ui-fade-in") || calm.some((a) => a.moves)) {
+      fail(`action-strip collapse: reduced motion fades and does not slide (${JSON.stringify(calm)})`);
+    }
+    await p.close();
+
+    // RTL: the icons lie to the ⋮'s left in LTR, to its right in RTL, and slide the other way.
+    p = await open("action-strip");
+    await p.evaluate(() => document.documentElement.setAttribute("dir", "rtl"));
+    await press(p, "#cat-as-fold [data-action-strip-more]");
+    const rtl = await p.evaluate(() => {
+      const strip = document.querySelector("#cat-as-fold")!;
+      const a = strip.querySelector(".action-strip__item")!.getAnimations()[0];
+      let from = "";
+      if (a) {
+        a.pause();
+        a.currentTime = 0;
+        from = getComputedStyle(strip.querySelector(".action-strip__item")!).translate;
+        a.play();
+      }
+      return { from };
+    });
+    await pause(400);
+    const rtlState = await state(p, "cat-as-fold");
+    if (!rtl.from.startsWith("-") || rtlState.items.x < rtlState.more.x + rtlState.more.w - 1) {
+      fail(
+        `action-strip collapse: in RTL the strip opens to the ⋮'s right and slides the other way (${
+          JSON.stringify({ rtl, rtlState })
+        })`,
+      );
+    }
+    await p.close();
+
+    // No script: the icons show, the ⋮ is hidden.
+    p = await open("action-strip", { js: false });
+    const plain = await p.evaluate(() => {
+      const strip = document.querySelector("#cat-as-fold")!;
+      return {
+        items: getComputedStyle(strip.querySelector(".action-strip__items")!).visibility,
+        position: getComputedStyle(strip.querySelector(".action-strip__items")!).position,
+        more: getComputedStyle(strip.querySelector("[data-action-strip-more]")!).display,
+      };
+    });
+    if (plain.items !== "visible" || plain.more !== "none" || plain.position !== "static") {
+      fail(`action-strip collapse: without the script the icons show and the ⋮ is hidden (${JSON.stringify(plain)})`);
+    }
+    await p.close();
+
+    // axe with a strip open.
+    p = await open("action-strip");
+    await press(p, "#cat-as-fold [data-action-strip-more]");
+    await pause(400);
+    await axePass(p, `${fileOf("action-strip")} (collapse open)`);
+    await p.close();
+  }
+
+  if (group === "data") {
+    let p = await open("data-table");
+    const cell = (sel: string) =>
+      p.evaluate((s) => {
+        const r = document.querySelector(s)!.getBoundingClientRect();
+        return [Math.round(r.left + scrollX), Math.round(r.top + scrollY), Math.round(r.width), Math.round(r.height)]
+          .join(",");
+      }, sel);
+    const amount = '#cat-dt-fold tr[data-row-key="2"] td:nth-child(3)';
+    const at1 = await center(p, "#cat-dt-fold-2-icons [data-action-strip-more]");
+    const before = await cell(amount);
+    const rowBefore = await cell('#cat-dt-fold tr[data-row-key="2"]');
+    await p.mouse.click(at1.x, at1.y);
+    await pause(400);
+    const dt = await state(p, "cat-dt-fold-2-icons");
+    const over = await p.evaluate(() => {
+      const items = document.querySelector("#cat-dt-fold-2-icons .action-strip__items")!.getBoundingClientRect();
+      const hit = document.elementFromPoint(items.left + 12, items.top + items.height / 2);
+      return !!hit?.closest("#cat-dt-fold-2-icons");
+    });
+    if (
+      !dt.open || !dt.rest || (await cell(amount)) !== before ||
+      (await cell('#cat-dt-fold tr[data-row-key="2"]')) !== rowBefore || !over
+    ) {
+      fail(
+        `data-table collapse: the row's icons swipe out over its cells and no cell moves (${
+          JSON.stringify({ dt, before, over })
+        })`,
+      );
+    }
+    // Another row's ⋮ folds the first.
+    await press(p, "#cat-dt-fold-3-icons [data-action-strip-more]");
+    await pause(300);
+    if ((await state(p, "cat-dt-fold-2-icons")).open) fail("data-table collapse: one row's strip open at a time");
+    await p.mouse.click(5, 5);
+    await pause(300);
+
+    // pinEnd + compact: the strip stays inside its 28px row, above the cells under it.
+    const pinRow = '#cat-dt-fold-pin tr[data-row-key="2"]';
+    // Measured after the one scroll into view: scrolling a sticky cell into view again moves the box sideways.
+    const at2 = await center(p, "#cat-dt-fold-pin-2-icons [data-action-strip-more]");
+    const pinBefore = await cell(pinRow);
+    await p.mouse.click(at2.x, at2.y);
+    await pause(400);
+    const pin = await p.evaluate((rowSel) => {
+      const row = document.querySelector(rowSel)!.getBoundingClientRect();
+      const strip = document.querySelector("#cat-dt-fold-pin-2-icons")!;
+      const items = strip.querySelector(".action-strip__items")!.getBoundingClientRect();
+      const first = strip.querySelector(".action-strip__item")!.getBoundingClientRect();
+      const hit = document.elementFromPoint(first.left + first.width / 2, first.top + first.height / 2);
+      return {
+        inside: items.top >= row.top - 1 && items.bottom <= row.bottom + 1,
+        height: Math.round(row.height),
+        above: !!hit?.closest(".action-strip__item"),
+      };
+    }, pinRow);
+    const pinAfter = await cell(pinRow);
+    if (!pin.inside || !pin.above || pinAfter !== pinBefore || pin.height > 32) {
+      fail(
+        `data-table collapse: in a pinEnd compact table the strip stays in its row, above the cells (${
+          JSON.stringify({ ...pin, pinBefore, pinAfter })
+        })`,
+      );
+    }
+    await p.mouse.click(5, 5);
+    await pause(300);
+    // Hover mode opens on rest over the row.
+    const rest = await center(p, '#cat-dt-fold-pin tr[data-row-key="1"] td:nth-child(4)');
+    await p.mouse.move(rest.x, rest.y, { steps: 3 });
+    await pause(400);
+    const hovered = await state(p, "cat-dt-fold-pin-1-icons");
+    if (!hovered.open) fail(`data-table collapse: hover opens a row's strip on rest (${JSON.stringify(hovered)})`);
+    await p.mouse.move(5, 5);
+    await pause(600);
+
+    // Start expanded: folding keeps every cell where it was.
+    const amt = '#cat-dt-fold-open tr[data-row-key="1"] td:nth-child(2)';
+    const at3 = await center(p, "#cat-dt-fold-open-1-icons [data-action-strip-more]");
+    const open0 = await cell(amt);
+    const e0 = await state(p, "cat-dt-fold-open-1-icons");
+    await p.mouse.click(at3.x, at3.y);
+    await pause(300);
+    const e1 = await state(p, "cat-dt-fold-open-1-icons");
+    if (!e0.open || e0.expanded !== "true" || e1.open || (await cell(amt)) !== open0) {
+      fail(`data-table collapse: a row that starts expanded folds in place (${JSON.stringify({ e0, e1 })})`);
+    }
+    await p.close();
+
+    // Explorer: a right-click on a row expands its folded strip, focus on the first icon; Shift+F10 too.
+    p = await open("explorer");
+    const row = await center(p, '#cat-explorer-icons tr[data-row-key="budget"] td:nth-child(2)');
+    await p.mouse.click(row.x, row.y, { button: "right" });
+    await pause(300);
+    const ctx = await state(p, "cat-explorer-icons-act-budget-icons");
+    await p.focus(
+      '#cat-explorer-icons tr[data-row-key="brand"] a, #cat-explorer-icons tr[data-row-key="brand"] button',
+    );
+    await p.keyboard.down("Shift");
+    await p.keyboard.press("F10");
+    await p.keyboard.up("Shift");
+    await pause(300);
+    const f10 = await state(p, "cat-explorer-icons-act-brand-icons");
+    const firstGone = await state(p, "cat-explorer-icons-act-budget-icons");
+    if (!ctx.open || ctx.focus !== 0 || !f10.open || f10.focus !== 0 || firstGone.open) {
+      fail(
+        `explorer collapse: right-click / Shift+F10 expands the row's strip, focus on its first icon (${
+          JSON.stringify({ ctx, f10, firstGone })
+        })`,
+      );
+    }
+    await p.close();
+  }
+
+  if (group === "cards") {
+    let p = await open("card");
+    const title = () =>
+      p.evaluate(() => {
+        const r = document.querySelector("#cat-card-fold .card__title")!.getBoundingClientRect();
+        return `${Math.round(r.left)},${Math.round(r.width)}`;
+      });
+    const t0 = await title();
+    await press(p, "#cat-card-fold-icons [data-action-strip-more]");
+    await pause(400);
+    const c1 = await state(p, "cat-card-fold-icons");
+    if (!c1.open || !c1.rest || (await title()) !== t0) {
+      fail(`card collapse: the ⋮ swipes the icons out over the header, the title stays put (${JSON.stringify(c1)})`);
+    }
+    await p.mouse.click(5, 5);
+    await pause(300);
+    const body = await center(p, "#cat-card-fold .card__body");
+    await p.mouse.click(body.x, body.y, { button: "right" });
+    await pause(300);
+    const c2 = await state(p, "cat-card-fold-icons");
+    if (!c2.open || c2.focus !== 0) {
+      fail(
+        `card collapse: a right-click on the card expands its strip, focus on the first icon (${JSON.stringify(c2)})`,
+      );
+    }
+    await p.close();
+
+    p = await open("card-grid");
+    await press(p, "#cat-cg-fold-launch-icons [data-action-strip-more]");
+    await pause(300);
+    await press(p, "#cat-cg-fold-price-icons [data-action-strip-more]");
+    await pause(300);
+    const grid = [
+      await state(p, "cat-cg-fold-launch-icons"),
+      await state(p, "cat-cg-fold-price-icons"),
+      await state(p, "cat-cg-fold-web26-icons"),
+    ];
+    if (grid[0].open || !grid[1].open || !grid[2].open || grid[2].expanded !== "true") {
+      fail(
+        `card-grid collapse: one card's strip out at a time, a card that starts expanded stays so (${
+          JSON.stringify(grid)
+        })`,
+      );
+    }
     await p.close();
   }
 }
@@ -17024,6 +19024,1056 @@ async function editorMocksA(group: string): Promise<void> {
   const gone = await p.$$eval('#cat-ed-live-editor [data-editor-peer="maya"]', (els) => els.length);
   check(gone === 0, "editor: a cursor pushed as gone stayed");
   await p.close();
+}
+
+/**
+ * Round 4: the Kanban board. A pointer drag across columns (DOM order,
+ * counts, the event's detail, the placeholder and target mid-drag), the
+ * keyboard (lift, move, drop, cancel, a refused move) with the live text,
+ * the server board's posted fields, a WIP limit clearing, the no-script
+ * move menus (present, hidden with the script, shown without it) and the
+ * phone layout.
+ */
+/**
+ * Round 4 gaps: the builders' open ends, closed. Heatmap weekday labels stay
+ * put while the weeks scroll, before/after prints both pictures, the card
+ * stack follows the writing direction, Kanban Home/End and live refresh, an
+ * Inbox count-only push, the folded action strip's capped overlay and edge
+ * fades, and real touch scrolling (CDP Input.dispatchTouchEvent, which goes
+ * through the browser's touch pipeline, unlike DOM-dispatched events) over the kanban board, the card stack and
+ * pull to refresh.
+ */
+async function round4Gaps(group: string): Promise<void> {
+  if (group !== "data") return;
+  const open = async (name: string, width = 1280, touch = false) => {
+    const p = await browser.newPage();
+    await p.emulateMediaFeatures([{ name: "prefers-color-scheme", value: "light" }]);
+    await p.setViewport({ width, height: 800, hasTouch: touch, isMobile: touch });
+    p.on("pageerror", (e) => fail(`${fileOf(name)} (round 4 gaps): pageerror: ${e}`));
+    await p.goto(`file://${root}/${fileOf(name)}`, { waitUntil: "networkidle0", timeout: 30000 });
+    return p;
+  };
+  const block = async (what: string, run: () => Promise<void>) => {
+    try {
+      await run();
+    } catch (e) {
+      fail(`round 4 gaps — ${what}: threw ${e}`);
+    }
+  };
+
+  await block("heatmap weekdays", async () => {
+    const p = await open("activity-heatmap", 375);
+    const r = await p.evaluate(() => {
+      const scroll = document.querySelector<HTMLElement>("#cat-heatmap-year .heatmap__scroll")!;
+      scroll.scrollIntoView({ block: "center", behavior: "instant" });
+      const days = scroll.querySelector<HTMLElement>(".heatmap__weekdays")!;
+      const max = scroll.scrollWidth - scroll.clientWidth;
+      const at = (x: number) => {
+        scroll.scrollLeft = x;
+        return Math.round(days.getBoundingClientRect().left - scroll.getBoundingClientRect().left);
+      };
+      // A reversed row: 0 is the newest end, the oldest is at -max.
+      return { max, newest: at(0), middle: at(-max / 2), oldest: at(-max) };
+    });
+    if (r.max < 50) fail(`heatmap: the year should scroll sideways at 375 (overflow ${r.max}px)`);
+    for (const [k, v] of Object.entries({ newest: r.newest, middle: r.middle, oldest: r.oldest })) {
+      if (Math.abs(v) > 1) {
+        fail(`heatmap: weekday labels should stay at the scroll box's start edge (${k}: ${v}px off)`);
+      }
+    }
+    await p.close();
+  });
+
+  await block("before/after print", async () => {
+    const p = await open("before-after");
+    await p.emulateMediaType("print");
+    const r = await p.evaluate(() => {
+      const root = document.querySelector<HTMLElement>("#cat-ba-photo")!;
+      const layers = [...root.querySelectorAll<HTMLElement>(".before-after__layer")].map((el) => {
+        const b = el.getBoundingClientRect();
+        return { left: Math.round(b.left), width: Math.round(b.width), clip: getComputedStyle(el).clipPath };
+      });
+      return { display: getComputedStyle(root).display, layers };
+    });
+    if (r.display !== "grid") {
+      fail(`before/after: in print the two pictures should sit in a grid (display ${r.display})`);
+    }
+    if (r.layers.length !== 2 || r.layers[0].left === r.layers[1].left || r.layers.some((l) => l.clip !== "none")) {
+      fail(`before/after: in print both pictures should show whole, side by side (${JSON.stringify(r.layers)})`);
+    }
+    await p.close();
+  });
+
+  await block("card stack RTL", async () => {
+    const p = await open("card-stack");
+    const r = await p.evaluate(() => {
+      document.documentElement.dir = "rtl";
+      const root = document.getElementById("cat-stack-event")!;
+      const deck = root.querySelector<HTMLElement>("[data-card-stack-deck], [tabindex='0']")!;
+      const picks: string[] = [];
+      root.addEventListener("cardstack:choose", (e) => {
+        picks.push((e as CustomEvent).detail.choice);
+        e.preventDefault();
+      });
+      deck.focus();
+      for (const key of ["ArrowLeft", "ArrowRight"]) {
+        deck.dispatchEvent(new KeyboardEvent("keydown", { key, bubbles: true }));
+      }
+      const keep = root.querySelector<HTMLElement>(".card-stack__stamp--keep")!.getBoundingClientRect();
+      const skip = root.querySelector<HTMLElement>(".card-stack__stamp--skip")!.getBoundingClientRect();
+      return { picks, keepRight: keep.left > skip.left };
+    });
+    if (r.picks.join() !== "keep,skip") fail(`card stack: on an RTL page ← should keep and → skip (got ${r.picks})`);
+    if (!r.keepRight) fail("card stack: on an RTL page the KEEP stamp should sit at the right (start) edge");
+    await p.close();
+  });
+
+  await block("kanban Home/End and live", async () => {
+    const p = await open("kanban");
+    const order = () =>
+      p.evaluate(() =>
+        [
+          ...document.querySelectorAll("#cat-kanban-client [data-kanban-column]")[0].querySelectorAll<HTMLElement>(
+            "[data-kanban-card]",
+          ),
+        ].map((c) => c.id)
+      );
+    const before = await order();
+    const first = before[0];
+    await p.evaluate((id) => document.getElementById(id)!.focus(), first);
+    await p.keyboard.press("Space");
+    await p.keyboard.press("End");
+    const atEnd = await order();
+    await p.keyboard.press("Home");
+    const atHome = await order();
+    await p.keyboard.press("End");
+    await p.keyboard.press("Escape");
+    const back = await order();
+    if (atEnd[atEnd.length - 1] !== first) {
+      fail(`kanban: End should move the lifted card to the column's bottom (${atEnd})`);
+    }
+    if (atHome[0] !== first) fail(`kanban: Home should move the lifted card to the column's top (${atHome})`);
+    if (back.join() !== before.join()) fail(`kanban: Escape after Home/End should put the card back (${back})`);
+
+    const live = await p.evaluate(async (id) => {
+      const board = document.getElementById("cat-kanban-client")!;
+      board.setAttribute("data-kanban-live", "cat-kanban-test");
+      board.setAttribute("data-kanban-live-action", "/kanban/board");
+      const calls: string[] = [];
+      const w = window as unknown as { rapid?: Record<string, unknown> };
+      w.rapid = {
+        ...(w.rapid ?? {}),
+        swap: (url: string, target: string, opts: { swap?: string }) => {
+          calls.push(`${url} ${target} ${opts?.swap}`);
+          return Promise.resolve(true);
+        },
+      };
+      const push = (channel: string) =>
+        document.dispatchEvent(new CustomEvent("rapid:push", { detail: { channel, data: {} } }));
+      push("other");
+      push("cat-kanban-test");
+      const free = calls.length;
+      // Lifted: the refresh waits.
+      const card = document.getElementById(id)!;
+      card.focus();
+      card.dispatchEvent(new KeyboardEvent("keydown", { key: " ", bubbles: true }));
+      push("cat-kanban-test");
+      const held = calls.length;
+      card.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true }));
+      document.dispatchEvent(new KeyboardEvent("keyup", { key: "Escape", bubbles: true }));
+      await new Promise((r) => setTimeout(r, 20));
+      return { free, held, after: calls.length, call: calls[0] };
+    }, first);
+    if (live.free !== 1 || live.call !== "/kanban/board #cat-kanban-client outer") {
+      fail(
+        `kanban: a push on the board's channel should swap the board outer from its live action (${
+          JSON.stringify(live)
+        })`,
+      );
+    }
+    if (live.held !== 1) fail("kanban: a push while a card is lifted should wait");
+    if (live.after !== 2) fail("kanban: the held refresh should go once the card is put down");
+    await p.close();
+  });
+
+  await block("inbox count-only push", async () => {
+    const p = await open("inbox");
+    const r = await p.evaluate(async () => {
+      const root = document.getElementById("cat-inbox-live")!;
+      const rows = () => root.querySelectorAll("[data-inbox-item]").length;
+      const before = rows();
+      document.dispatchEvent(
+        new CustomEvent("rapid:push", { detail: { channel: "cat-inbox-live", data: { unread: 7 } } }),
+      );
+      await new Promise((r) => setTimeout(r, 400));
+      return { before, after: rows(), unread: root.dataset.unread };
+    });
+    if (r.unread !== "7") fail(`inbox: a push carrying unread: 7 should set the count (data-unread ${r.unread})`);
+    if (r.after !== r.before) fail(`inbox: a count-only push should add no row (${r.before} → ${r.after})`);
+    await p.close();
+  });
+
+  await block("folded strip edges", async () => {
+    const p = await open("action-strip");
+    const r = await p.evaluate(async () => {
+      const strip = document.querySelector<HTMLElement>("#cat-as-fold")!;
+      const host = document.createElement("div");
+      host.setAttribute("data-dropdown-clip", "");
+      host.style.cssText =
+        "display:flex;justify-content:flex-start;padding-inline-start:120px;width:400px;margin:200px 0";
+      strip.before(host);
+      host.append(strip);
+      strip.scrollIntoView({ block: "center", behavior: "instant" });
+      strip.querySelector<HTMLElement>("[data-action-strip-more]")!.click();
+      await new Promise((r) => setTimeout(r, 400));
+      const panel = strip.querySelector<HTMLElement>(".action-strip__items")!;
+      const first = {
+        max: panel.style.getPropertyValue("--action-strip-max"),
+        scrolls: panel.scrollWidth > panel.clientWidth + 1,
+        left: panel.hasAttribute("data-more-left"),
+        right: panel.hasAttribute("data-more-right"),
+        inside: panel.getBoundingClientRect().left >= host.getBoundingClientRect().left - 1,
+      };
+      panel.scrollLeft = panel.scrollWidth;
+      await new Promise((r) => setTimeout(r, 50));
+      return { first, endLeft: panel.hasAttribute("data-more-left"), endRight: panel.hasAttribute("data-more-right") };
+    });
+    if (!r.first.max || !r.first.scrolls) {
+      fail(`action strip: an overlay with too little room should be capped and scroll (${JSON.stringify(r.first)})`);
+    }
+    if (!r.first.inside) fail("action strip: the capped overlay should stay inside the clipping box");
+    if (r.first.left || !r.first.right) {
+      fail(`action strip: at the start only the right edge should fade (${JSON.stringify(r.first)})`);
+    }
+    if (!r.endLeft || r.endRight) fail("action strip: scrolled to the end only the left edge should fade");
+    await p.close();
+  });
+
+  // A real touch pan, as on a phone.
+  // `min` is how far the page or a scroll box around the target must move: a
+  // pull-to-refresh viewport keeps the swipe (overscroll contained on purpose,
+  // the pull is its own), so there it only has to scroll its own content.
+  const pans = async (name: string, selector: string, min = 50) => {
+    const p = await open(name, 390, true);
+    const at = await p.evaluate((s) => {
+      const el = document.querySelector<HTMLElement>(s)!;
+      el.scrollIntoView({ block: "center", behavior: "instant" });
+      const b = el.getBoundingClientRect();
+      return { x: Math.round(b.left + b.width / 2), y: Math.round(b.top + Math.min(b.height / 2, 120)) };
+    }, selector);
+    const where = () =>
+      p.evaluate((s) => {
+        let sum = globalThis.scrollY;
+        for (let el: Element | null = document.querySelector(s); el; el = el.parentElement) sum += el.scrollTop;
+        return sum;
+      }, selector);
+    const before = await where();
+    // Touch points through CDP's input pipeline: touch-action, passive
+    // listeners and pointercancel all play. (synthesizeScrollGesture would be
+    // nicer, but it does nothing in Linux headless Chrome.)
+    const cdp = await p.createCDPSession();
+    await cdp.send("Input.dispatchTouchEvent", { type: "touchStart", touchPoints: [{ x: at.x, y: at.y }] });
+    for (let i = 1; i <= 10; i++) {
+      await cdp.send("Input.dispatchTouchEvent", { type: "touchMove", touchPoints: [{ x: at.x, y: at.y - i * 20 }] });
+      await new Promise((r) => setTimeout(r, 16));
+    }
+    await cdp.send("Input.dispatchTouchEvent", { type: "touchEnd", touchPoints: [] });
+    await new Promise((r) => setTimeout(r, 300));
+    const after = await where();
+    if (after - before < min) {
+      fail(`${name}: a vertical touch pan over ${selector} should scroll (moved ${after - before}px)`);
+    }
+    await p.close();
+  };
+  await block("touch pan kanban", () => pans("kanban", "#cat-kanban-client [data-kanban-card]"));
+  await block("touch pan card stack", () => pans("card-stack", "#cat-stack-review .card-stack__card"));
+  await block("touch pan pull refresh", () => pans("pull-refresh", "#cat-pull-event .pull-refresh__viewport li", 20));
+}
+
+async function kanbanRound4(group: string): Promise<void> {
+  if (group !== "data") return;
+  const open = async (width = 1280, js = true) => {
+    const p = await browser.newPage();
+    await p.setJavaScriptEnabled(js);
+    await p.emulateMediaFeatures([{ name: "prefers-color-scheme", value: "light" }]);
+    await p.setViewport({ width, height: 900 });
+    p.on("pageerror", (e) => fail(`${fileOf("kanban")} (round 4): pageerror: ${e}`));
+    await p.goto(`file://${root}/${fileOf("kanban")}`, { waitUntil: "networkidle0", timeout: 30000 });
+    return p;
+  };
+  const p = await open();
+  const centre = (selector: string) =>
+    p.evaluate((s) => {
+      const el = document.querySelector<HTMLElement>(s)!;
+      el.scrollIntoView({ block: "center", behavior: "instant" });
+      const r = el.getBoundingClientRect();
+      return { x: r.left + r.width / 2, y: r.top + r.height / 2, bottom: r.bottom };
+    }, selector);
+  const board = (id: string) =>
+    p.evaluate((id) => {
+      const root = document.getElementById(id)!;
+      return [...root.querySelectorAll<HTMLElement>("[data-kanban-column]")].map((col) => ({
+        id: col.dataset.kanbanColumn,
+        cards: [...col.querySelectorAll<HTMLElement>("[data-kanban-card]")].map((c) => c.dataset.kanbanCard),
+        count: col.querySelector("[data-kanban-count-text]")!.textContent,
+        spoken: col.querySelector("[data-kanban-count-spoken]")!.textContent,
+        over: col.hasAttribute("data-over"),
+        empty: !col.querySelector<HTMLElement>("[data-kanban-empty]")!.hidden,
+      }));
+    }, id);
+  const live = () => p.evaluate(() => document.querySelector("[data-kanban-live]")?.textContent ?? "");
+  await p.evaluate(() => {
+    const w = globalThis as unknown as { kanbanMoves: unknown[]; kanbanRefuse: boolean };
+    w.kanbanMoves = [];
+    document.addEventListener("kanban:move", (e) => {
+      w.kanbanMoves.push((e as CustomEvent).detail);
+      if (w.kanbanRefuse) e.preventDefault();
+    });
+  });
+  const moves = () => p.evaluate(() => (globalThis as unknown as { kanbanMoves: unknown[] }).kanbanMoves);
+
+  /** Drags `card` by mouse to just below `below`, checking the drag mid-way. */
+  const dragTo = async (card: string, below: string) => {
+    const from = await centre(card);
+    await p.mouse.move(from.x, from.y);
+    await p.mouse.down();
+    await p.mouse.move(from.x + 3, from.y + 1); // under the threshold: still a press
+    const press = await p.$eval(card, (el) => el.hasAttribute("data-kanban-dragging"));
+    // The goal is measured again at every step: the gap opening moves the cards below it.
+    const goal = () =>
+      p.evaluate((s) => {
+        const r = document.querySelector(s)!.getBoundingClientRect();
+        return { x: r.left + r.width / 2, y: r.bottom + 12 };
+      }, below);
+    for (let i = 1; i <= 12; i++) {
+      const to = await goal();
+      await p.mouse.move(from.x + ((to.x - from.x) * i) / 12, from.y + ((to.y - from.y) * i) / 12);
+    }
+    for (let i = 0; i < 3; i++) {
+      const to = await goal();
+      await p.mouse.move(to.x, to.y);
+      await pause(60);
+    }
+    await pause(80);
+    const mid = await p.evaluate((s) => {
+      const el = document.querySelector<HTMLElement>(s)!;
+      const ph = document.querySelector("[data-kanban-placeholder]");
+      return {
+        dragging: el.hasAttribute("data-kanban-dragging"),
+        fixed: getComputedStyle(el).position,
+        placeholderIn: ph?.closest<HTMLElement>("[data-kanban-column]")?.dataset.kanbanColumn ?? null,
+        target: document.querySelector<HTMLElement>("[data-kanban-target]")?.dataset.kanbanColumn ?? null,
+      };
+    }, card);
+    await p.mouse.up();
+    await pause(320);
+    const after = await p.evaluate((s) => ({
+      dragging: document.querySelector(s)!.hasAttribute("data-kanban-dragging"),
+      placeholders: document.querySelectorAll("[data-kanban-placeholder]").length,
+    }), card);
+    return { press, mid, after };
+  };
+
+  // Pointer: "Write the migration guide" from To do to the end of In progress.
+  const drag = await dragTo("#cat-kanban-client-card-c1", "#cat-kanban-client-card-c5");
+  const afterDrag = await board("cat-kanban-client");
+  const dragMoves = await moves();
+  if (
+    drag.press || !drag.mid.dragging || drag.mid.fixed !== "fixed" || drag.mid.placeholderIn !== "doing" ||
+    drag.mid.target !== "doing" || drag.after.dragging || drag.after.placeholders !== 0
+  ) {
+    fail(`kanban: a pointer drag did not follow, mark and land (${JSON.stringify(drag)})`);
+  }
+  if (
+    JSON.stringify(afterDrag[0].cards) !== '["c2","c3"]' || JSON.stringify(afterDrag[1].cards) !== '["c4","c5","c1"]' ||
+    afterDrag[0].count !== "2" || afterDrag[1].count !== "3" || afterDrag[1].spoken !== "Cards: 3" ||
+    JSON.stringify(dragMoves) !== JSON.stringify([{ card: "c1", from: "todo", to: "doing", index: 2, fromIndex: 0 }])
+  ) {
+    fail(
+      `kanban: a drag across columns left the wrong order, counts or event (${
+        JSON.stringify({ afterDrag, dragMoves })
+      })`,
+    );
+  }
+  if (!(await live()).startsWith("Write the migration guide dropped in In progress, position 3 of 3")) {
+    fail(`kanban: the pointer drop was not announced ("${await live()}")`);
+  }
+
+  // Keyboard: lift "Audit focus rings…", → to In progress, ↓ once, drop.
+  await p.focus("#cat-kanban-client-card-c2");
+  const said: string[] = [];
+  for (const key of [" ", "ArrowRight", "ArrowDown", " "] as KeyInput[]) {
+    await p.keyboard.press(key);
+    said.push(await live());
+  }
+  const afterKeys = await board("cat-kanban-client");
+  const keyMove = (await moves()).at(-1);
+  const focusKept = await p.evaluate(() => document.activeElement?.id);
+  const expected = [
+    "Audit focus rings in forced colours lifted. To do, position 1 of 2.",
+    "Moved Audit focus rings in forced colours to In progress, position 1 of 4.",
+    "Moved Audit focus rings in forced colours to In progress, position 2 of 4.",
+    "Audit focus rings in forced colours dropped in In progress, position 2 of 4.",
+  ];
+  if (JSON.stringify(said) !== JSON.stringify(expected)) {
+    fail(`kanban: the keyboard steps were announced wrongly (${JSON.stringify(said)})`);
+  }
+  if (
+    JSON.stringify(afterKeys[1].cards) !== '["c4","c2","c5","c1"]' || afterKeys[0].count !== "1" ||
+    JSON.stringify(keyMove) !== JSON.stringify({ card: "c2", from: "todo", to: "doing", index: 1, fromIndex: 0 }) ||
+    focusKept !== "cat-kanban-client-card-c2"
+  ) {
+    fail(
+      `kanban: a keyboard move left the wrong order, count, event or focus (${
+        JSON.stringify({ afterKeys, keyMove, focusKept })
+      })`,
+    );
+  }
+
+  // Escape puts it back; a refused move goes back too.
+  await p.focus("#cat-kanban-client-card-c3");
+  await p.keyboard.press(" ");
+  await p.keyboard.press("ArrowRight");
+  const away = (await board("cat-kanban-client"))[0];
+  await p.keyboard.press("Escape");
+  const cancelled = await live();
+  const home = await board("cat-kanban-client");
+  if (
+    away.cards.length !== 0 || !away.empty || JSON.stringify(home[0].cards) !== '["c3"]' || home[0].empty ||
+    cancelled !== "Move cancelled. Pin ApexCharts 7.5 is back in To do, position 1 of 1."
+  ) {
+    fail(`kanban: Escape did not put the lifted card back (${JSON.stringify({ away, home, cancelled })})`);
+  }
+  await p.evaluate(() => ((globalThis as unknown as { kanbanRefuse: boolean }).kanbanRefuse = true));
+  await p.keyboard.press(" ");
+  await p.keyboard.press("ArrowRight");
+  await p.keyboard.press(" ");
+  const refused = await board("cat-kanban-client");
+  const refusedSaid = await live();
+  await p.evaluate(() => ((globalThis as unknown as { kanbanRefuse: boolean }).kanbanRefuse = false));
+  if (
+    JSON.stringify(refused[0].cards) !== '["c3"]' || refused[1].count !== "4" ||
+    !refusedSaid.startsWith("Move cancelled")
+  ) {
+    fail(`kanban: a refused kanban:move did not send the card back (${JSON.stringify({ refused, refusedSaid })})`);
+  }
+  // A locked card neither lifts nor drags.
+  const locked = await p.$eval("#cat-kanban-client-card-c6", (el) => el.hasAttribute("tabindex"));
+  if (locked) fail("kanban: a locked card is focusable for a lift");
+
+  // The server board: a drop posts card / from / column / index (the static stand-in echoes them).
+  await dragTo("#cat-kanban-server-card-c1", "#cat-kanban-server-card-c7");
+  await pause(400);
+  const posted = await p.$eval("#cat-kanban-posted", (el) => el.textContent!.replace(/\s+/g, " ").trim());
+  if (posted !== "Posted card=c1 from=todo column=done index=2") {
+    fail(`kanban: the server board did not post the move's fields ("${posted}")`);
+  }
+
+  // WIP: Review is over 4/3; moving one card to Ready clears it.
+  const wipBefore = await board("cat-kanban-wip");
+  const overShown = await p.$eval("#cat-kanban-wip-col-review .kanban__over", (el) => getComputedStyle(el).display);
+  await p.focus("#cat-kanban-wip-card-w6");
+  for (const key of [" ", "ArrowLeft", " "] as KeyInput[]) await p.keyboard.press(key);
+  const wipAfter = await board("cat-kanban-wip");
+  if (
+    !wipBefore[1].over || overShown === "none" || wipBefore[1].count !== "4 / 3" || wipAfter[1].over ||
+    wipAfter[1].count !== "3 / 3" || wipAfter[0].count !== "3 / 5" || wipAfter[0].spoken !== "Cards: 3 of 5"
+  ) {
+    fail(`kanban: the WIP limit mark did not follow the count (${JSON.stringify({ wipBefore, overShown, wipAfter })})`);
+  }
+
+  // The no-script move menus: one per movable card of a board with an action, hidden with the script.
+  const menus = await p.evaluate(() => {
+    const server = document.getElementById("cat-kanban-server")!;
+    const menus = [...server.querySelectorAll<HTMLElement>(".kanban__move")];
+    const form = menus[0]?.querySelector<HTMLFormElement>("form");
+    return {
+      count: menus.length,
+      cards: server.querySelectorAll("[data-kanban-card]:not([data-kanban-locked])").length,
+      display: menus.map((m) => getComputedStyle(m).display),
+      method: form?.getAttribute("method"),
+      fields: form ? [...new FormData(form).keys()] : [],
+      buttons: form ? [...form.querySelectorAll("button[name=column]")].map((b) => (b as HTMLButtonElement).value) : [],
+      client: document.querySelectorAll("#cat-kanban-client .kanban__move").length,
+    };
+  });
+  if (
+    menus.count === 0 || menus.count !== menus.cards || menus.display.some((d) => d !== "none") ||
+    menus.method !== "post" || !menus.fields.includes("card") || !menus.fields.includes("from") ||
+    menus.buttons.length !== 2 || menus.client !== 0
+  ) {
+    fail(`kanban: the no-script move menus are missing or show with the script (${JSON.stringify(menus)})`);
+  }
+  await p.close();
+
+  const nojs = await open(1280, false);
+  const plain = await nojs.$$eval(
+    "#cat-kanban-server .kanban__move",
+    (els) => els.map((el) => getComputedStyle(el).display),
+  );
+  if (!plain.length || plain.some((d) => d === "none")) {
+    fail(`kanban: without the script the move menus do not show (${JSON.stringify(plain)})`);
+  }
+  await nojs.close();
+
+  // A phone: no page overflow, the board scrolls sideways a column at a time.
+  const phone = await open(375);
+  const narrow = await phone.evaluate(() => {
+    const track = document.querySelector<HTMLElement>("#cat-kanban-client [data-kanban-columns]")!;
+    return {
+      overflow: document.documentElement.scrollWidth - innerWidth,
+      scrolls: track.scrollWidth > track.clientWidth,
+      snap: getComputedStyle(track).scrollSnapType,
+    };
+  });
+  if (narrow.overflow > 0 || !narrow.scrolls || !narrow.snap.includes("mandatory")) {
+    fail(`kanban: at 375 the board overflows the page or does not scroll by column (${JSON.stringify(narrow)})`);
+  }
+  await phone.close();
+}
+
+/**
+ * Round 4 gestures (2026-12-18): PullRefresh and CardStack, driven for
+ * real — mouse drags, CDP touches on a touch-enabled page, the keyboard
+ * and the buttons — with the posted fields, the event details, reduced
+ * motion and a 375px page checked.
+ */
+async function gesturesRound4(group: string): Promise<void> {
+  if (group !== "data") return;
+  type Opts = { width?: number; touch?: boolean; reduced?: boolean };
+  const open = async (name: string, opts: Opts = {}) => {
+    const p = await browser.newPage();
+    await p.emulateMediaFeatures([
+      { name: "prefers-color-scheme", value: "light" },
+      { name: "prefers-reduced-motion", value: opts.reduced ? "reduce" : "no-preference" },
+    ]);
+    await p.setViewport({
+      width: opts.width ?? 1280,
+      height: 900,
+      hasTouch: !!opts.touch,
+      isMobile: !!opts.touch,
+    });
+    p.on("pageerror", (e) => fail(`${fileOf(name)} (gestures): pageerror: ${e}`));
+    p.on("console", (m) => {
+      if ((m.type() === "error" || m.type() === "warn") && !isNetworkNoise(m)) {
+        fail(`${fileOf(name)} (gestures): console.${m.type()}: ${m.text()}`);
+      }
+    });
+    await p.goto(`file://${root}/${fileOf(name)}`, { waitUntil: "networkidle0", timeout: 30000 });
+    return p;
+  };
+  const block = async (name: string, run: () => Promise<void>) => {
+    try {
+      await run();
+    } catch (error) {
+      fail(`data: ${name} could not be driven: ${error instanceof Error ? error.message.split("\n")[0] : error}`);
+    }
+  };
+  const center = async (p: Page, selector: string) => {
+    await p.$eval(selector, (el) => el.scrollIntoView({ block: "center", behavior: "instant" }));
+    const box = (await (await p.$(selector))!.boundingBox())!;
+    return { x: box.x + box.width / 2, y: box.y + box.height / 2, top: box.y, width: box.width, height: box.height };
+  };
+  /** A mouse drag in `steps` moves, `gap` ms apart; `hold` ms of stillness before letting go. */
+  const mouseDrag = async (
+    p: Page,
+    from: { x: number; y: number },
+    dx: number,
+    dy: number,
+    o: { steps?: number; gap?: number; hold?: number; midway?: () => Promise<unknown> } = {},
+  ) => {
+    const steps = o.steps ?? 12;
+    await p.mouse.move(from.x, from.y);
+    await p.mouse.down();
+    for (let i = 1; i <= steps; i++) {
+      await p.mouse.move(from.x + (dx * i) / steps, from.y + (dy * i) / steps);
+      if (o.gap) await pause(o.gap);
+    }
+    await o.midway?.();
+    if (o.hold) await pause(o.hold);
+    await p.mouse.up();
+  };
+  const touchDrag = async (
+    p: Page,
+    from: { x: number; y: number },
+    dx: number,
+    dy: number,
+    o: { steps?: number; midway?: () => Promise<unknown> } = {},
+  ) => {
+    const steps = o.steps ?? 12;
+    await p.touchscreen.touchStart(from.x, from.y);
+    for (let i = 1; i <= steps; i++) {
+      await p.touchscreen.touchMove(from.x + (dx * i) / steps, from.y + (dy * i) / steps);
+    }
+    await o.midway?.();
+    await p.touchscreen.touchEnd();
+  };
+
+  /* ------------------------------------------------- PullRefresh */
+  const pr = (p: Page, id: string) =>
+    p.$eval(`#${id}`, (el) => {
+      const content = el.querySelector<HTMLElement>(".pull-refresh__content")!;
+      const cue = el.querySelector<HTMLElement>(".pull-refresh__cue")!;
+      const spinner = el.querySelector<HTMLElement>(".pull-refresh__spinner")!;
+      return {
+        state: el.getAttribute("data-pull-refresh-state"),
+        y: parseFloat((el as HTMLElement).style.getPropertyValue("--pull-refresh-y")) || 0,
+        translate: getComputedStyle(content).translate,
+        cueOpacity: Number(getComputedStyle(cue).opacity),
+        spinner: getComputedStyle(spinner).display !== "none",
+        text: el.querySelector("[data-pull-refresh-text]")!.textContent,
+        status: el.querySelector("[data-pull-refresh-status]")!.textContent,
+        first: (content.querySelector("li")?.textContent ?? "").replace(/\s+/g, " ").trim(),
+        scrollTop: el.querySelector<HTMLElement>(".pull-refresh__viewport")!.scrollTop,
+      };
+    });
+  type PRState = Awaited<ReturnType<typeof pr>>;
+  const vp = "#cat-pull-inbox .pull-refresh__viewport";
+
+  await block("PullRefresh with a mouse", async () => {
+    const p = await open("pull-refresh");
+    await p.evaluate(() => {
+      const w = window as unknown as { requests: number };
+      w.requests = 0;
+      document.querySelector("#cat-pull-inbox")!.addEventListener("rapid:request", () => w.requests++);
+    });
+    const c = await center(p, vp);
+    const start = { x: c.x, y: c.top + 24 };
+    // The resisting curve: the second 80px of finger travel moves the content less than the first.
+    const at: number[] = [];
+    const before = await pr(p, "cat-pull-inbox");
+    await p.mouse.move(start.x, start.y);
+    await p.mouse.down();
+    for (let i = 1; i <= 8; i++) await p.mouse.move(start.x, start.y + i * 10);
+    at.push((await pr(p, "cat-pull-inbox")).y);
+    for (let i = 9; i <= 16; i++) await p.mouse.move(start.x, start.y + i * 10);
+    const armed = await pr(p, "cat-pull-inbox");
+    at.push(armed.y);
+    for (let i = 17; i <= 40; i++) await p.mouse.move(start.x, start.y + i * 10);
+    at.push((await pr(p, "cat-pull-inbox")).y);
+    await p.mouse.up();
+    await pause(120);
+    const holding = await pr(p, "cat-pull-inbox");
+    await pause(1300);
+    const after = await pr(p, "cat-pull-inbox");
+    const requests = await p.evaluate(() => (window as unknown as { requests: number }).requests);
+    check(
+      before.first.startsWith("Brevily") && after.first.startsWith("New") && armed.state === "armed" &&
+        armed.text === "Release to refresh" &&
+        at[1] - at[0] < at[0] && at[2] < 2 * 64 && at[2] > at[1] && holding.state === "refreshing" &&
+        holding.spinner && holding.text === "Refreshing…" && holding.y > 0 && after.state === "idle" &&
+        after.y === 0 && after.status === "Updated" && requests === 1,
+      `pull-refresh: a mouse pull past the line refreshes through rapid.swap, on a resisting curve, holding a spinner (${
+        JSON.stringify({ before, at, armed, holding, after, requests })
+      })`,
+    );
+
+    // Short of the line: back to rest, no request.
+    await mouseDrag(p, start, 0, 60, { steps: 6 });
+    await pause(400);
+    const short = await pr(p, "cat-pull-inbox");
+    const shortRequests = await p.evaluate(() => (window as unknown as { requests: number }).requests);
+    check(
+      short.state === "idle" && short.y === 0 && shortRequests === 1,
+      `pull-refresh: a short pull settles back without a request (${JSON.stringify({ short, shortRequests })})`,
+    );
+
+    // Not at the top: a downward drag is the page's, never a pull.
+    await p.$eval(vp, (el) => (el.scrollTop = 60));
+    let notTop = {} as PRState;
+    await mouseDrag(p, start, 0, 200, { midway: async () => (notTop = await pr(p, "cat-pull-inbox")) });
+    await pause(300);
+    const notTopRequests = await p.evaluate(() => (window as unknown as { requests: number }).requests);
+    check(
+      notTop.state === "idle" && notTop.y === 0 && notTopRequests === 1,
+      `pull-refresh: a drag while scrolled down pulled (${JSON.stringify({ notTop, notTopRequests })})`,
+    );
+    await p.$eval(vp, (el) => (el.scrollTop = 0));
+
+    // A sideways drag is not a pull either.
+    let side = {} as PRState;
+    await mouseDrag(p, start, 120, 30, { midway: async () => (side = await pr(p, "cat-pull-inbox")) });
+    check(side.state === "idle", `pull-refresh: a sideways drag started a pull (${JSON.stringify(side)})`);
+
+    // The keyboard path: Tab to Refresh, Enter.
+    await p.focus("#cat-pull-inbox [data-pull-refresh-button]");
+    await p.keyboard.press("Enter");
+    await pause(80);
+    const key = await pr(p, "cat-pull-inbox");
+    await pause(1300);
+    const keyAfter = await pr(p, "cat-pull-inbox");
+    check(
+      key.state === "refreshing" && keyAfter.status === "Updated" && keyAfter.state === "idle",
+      `pull-refresh: Enter on Refresh refreshes and announces (${JSON.stringify({ key, keyAfter })})`,
+    );
+
+    // The external button, with the case's own words.
+    await p.click('[data-pull-refresh-for="#cat-pull-external"]');
+    await pause(80);
+    const ext = await pr(p, "cat-pull-external");
+    await pause(1300);
+    const extAfter = await pr(p, "cat-pull-external");
+    check(
+      ext.state === "refreshing" && ext.text === "Fetching…" && extAfter.status === "All caught up",
+      `pull-refresh: a PullRefreshButton elsewhere refreshes its region (${JSON.stringify({ ext, extAfter })})`,
+    );
+    await p.close();
+  });
+
+  await block("PullRefresh without the runtime", async () => {
+    const p = await open("pull-refresh");
+    // The event: a page that refreshes itself and calls done().
+    await p.evaluate(() => {
+      const w = window as unknown as { seen: string[]; marker: number };
+      w.seen = [];
+      w.marker = 42;
+      const answer = (event: Event) => {
+        const detail = (event as CustomEvent).detail;
+        w.seen.push(`${(event.target as HTMLElement).id}>${detail.target.id}`);
+        event.preventDefault();
+        setTimeout(() => detail.done(), 300);
+      };
+      document.addEventListener("pullrefresh:refresh", answer, { once: true });
+    });
+    const c = await center(p, "#cat-pull-event .pull-refresh__viewport");
+    await mouseDrag(p, { x: c.x, y: c.top + 24 }, 0, 220, { steps: 16 });
+    await pause(80);
+    const during = await pr(p, "cat-pull-event");
+    await pause(700);
+    const done = await pr(p, "cat-pull-event");
+    const seen = await p.evaluate(() => (window as unknown as { seen: string[] }).seen);
+    check(
+      during.state === "refreshing" && seen.join() === "cat-pull-event>cat-pull-event-content" &&
+        done.status === "Updated" && done.state === "idle",
+      `pull-refresh: without the runtime the pullrefresh:refresh event refreshes, done() settles it (${
+        JSON.stringify({ during, done, seen })
+      })`,
+    );
+    // Nobody answers: it settles back, and the page is not reloaded.
+    const url = p.url();
+    await p.click("#cat-pull-event [data-pull-refresh-button]");
+    await pause(700);
+    const unhandled = await pr(p, "cat-pull-event");
+    const marker = await p.evaluate(() => (window as unknown as { marker?: number }).marker);
+    check(
+      unhandled.state === "idle" && marker === 42 && p.url() === url && unhandled.status !== "Updated",
+      `pull-refresh: an unanswered refresh reloaded the page or claimed success (${
+        JSON.stringify({ unhandled, marker })
+      })`,
+    );
+
+    // rapid.refresh(target): the region a runtime swapped in re-fetches itself.
+    await p.evaluate(() => {
+      const w = window as unknown as { rapid: unknown; refreshed: string[] };
+      w.refreshed = [];
+      w.rapid = {
+        refresh(target: HTMLElement) {
+          w.refreshed.push(target.id);
+          target.dispatchEvent(new CustomEvent("rapid:request", { bubbles: true }));
+          return new Promise((resolve) =>
+            setTimeout(() => {
+              target.dispatchEvent(new CustomEvent("rapid:error", { bubbles: true, detail: { status: 500 } }));
+              resolve(false);
+            }, 300)
+          );
+        },
+      };
+    });
+    await p.click("#cat-pull-event [data-pull-refresh-button]");
+    await pause(700);
+    const failed = await pr(p, "cat-pull-event");
+    const refreshed = await p.evaluate(() => (window as unknown as { refreshed: string[] }).refreshed);
+    check(
+      refreshed.join() === "cat-pull-event-content" && failed.status === "Couldn't refresh" && failed.state === "idle",
+      `pull-refresh: rapid.refresh(target) runs on the content region and a rapid:error says so (${
+        JSON.stringify({ refreshed, failed })
+      })`,
+    );
+    // A region the runtime never swapped: refresh resolves false at once, the event takes over.
+    await p.evaluate(() => {
+      const w = window as unknown as { rapid: unknown; fell: number };
+      w.fell = 0;
+      w.rapid = { refresh: () => Promise.resolve(false) };
+      document.addEventListener("pullrefresh:refresh", (e) => {
+        w.fell++;
+        e.preventDefault();
+        (e as CustomEvent).detail.done();
+      }, { once: true });
+    });
+    await p.click("#cat-pull-event [data-pull-refresh-button]");
+    await pause(500);
+    const fell = await p.evaluate(() => (window as unknown as { fell: number }).fell);
+    check(fell === 1, `pull-refresh: rapid.refresh with nothing to re-fetch did not fall back to the event (${fell})`);
+    await p.close();
+  });
+
+  await block("PullRefresh by touch", async () => {
+    const p = await open("pull-refresh", { width: 390, touch: true });
+    await p.evaluate(() => {
+      const w = window as unknown as { blocked: boolean[] };
+      w.blocked = [];
+      // After ours (bubbling, on document): did the pull cancel the scroll?
+      document.addEventListener("touchmove", (e) => w.blocked.push(e.defaultPrevented), { passive: true });
+    });
+    const c = await center(p, vp);
+    const start = { x: c.x, y: c.top + 24 };
+    let armed = {} as PRState;
+    await touchDrag(p, start, 0, 220, { steps: 16, midway: async () => (armed = await pr(p, "cat-pull-inbox")) });
+    await pause(100);
+    const holding = await pr(p, "cat-pull-inbox");
+    const pulled = await p.evaluate(() => (window as unknown as { blocked: boolean[] }).blocked.slice());
+    await pause(1300);
+    const after = await pr(p, "cat-pull-inbox");
+    check(
+      armed.state === "armed" && holding.state === "refreshing" && after.status === "Updated" &&
+        pulled.some(Boolean),
+      `pull-refresh: a finger pull past the line refreshes, cancelling the scroll while it pulls (${
+        JSON.stringify({ armed, holding, after, pulled })
+      })`,
+    );
+    // Scrolled down: the touch belongs to the scroll, nothing is cancelled.
+    await p.$eval(vp, (el) => (el.scrollTop = 80));
+    await p.evaluate(() => ((window as unknown as { blocked: boolean[] }).blocked = []));
+    let down = {} as PRState;
+    await touchDrag(p, start, 0, 160, { midway: async () => (down = await pr(p, "cat-pull-inbox")) });
+    const scrolled = await p.evaluate(() => (window as unknown as { blocked: boolean[] }).blocked);
+    check(
+      down.state === "idle" && !scrolled.some(Boolean),
+      `pull-refresh: a touch while scrolled down pulled or blocked the scroll (${JSON.stringify({ down, scrolled })})`,
+    );
+    await p.$eval(vp, (el) => (el.scrollTop = 0));
+    // Upwards at the top: the content scrolls, never a pull.
+    await p.evaluate(() => ((window as unknown as { blocked: boolean[] }).blocked = []));
+    let up = {} as PRState;
+    await touchDrag(p, { x: start.x, y: start.y + 150 }, 0, -120, {
+      midway: async () => (up = await pr(p, "cat-pull-inbox")),
+    });
+    const upBlocked = await p.evaluate(() => (window as unknown as { blocked: boolean[] }).blocked);
+    check(
+      up.state === "idle" && !upBlocked.some(Boolean),
+      `pull-refresh: an upward touch at the top was taken for a pull (${JSON.stringify({ up, upBlocked })})`,
+    );
+    const overflow = await p.evaluate(() => document.documentElement.scrollWidth - innerWidth);
+    check(overflow <= 0, `pull-refresh: the page overflows sideways at 390 (${overflow}px)`);
+    await p.close();
+  });
+
+  await block("PullRefresh, page scroll and reduced motion", async () => {
+    // scroll: "page": moved to the top of the page, the document is the scroller.
+    const p = await open("pull-refresh", { width: 375, reduced: true });
+    await p.evaluate(() => {
+      const region = document.querySelector("#cat-pull-page")!;
+      document.querySelector("main, .layout__content, body")!.prepend(region);
+      scrollTo({ top: 0, behavior: "instant" });
+    });
+    const box = (await (await p.$("#cat-pull-page .pull-refresh__content"))!.boundingBox())!;
+    const start = { x: box.x + box.width / 2, y: box.y + 10 };
+    let pulled = {} as PRState;
+    await mouseDrag(p, start, 0, 220, { steps: 16, midway: async () => (pulled = await pr(p, "cat-pull-page")) });
+    await pause(500);
+    const settled = await pr(p, "cat-pull-page");
+    check(
+      pulled.state === "armed" && pulled.y === 0 && pulled.translate === "none" && pulled.cueOpacity > 0.9 &&
+        settled.state === "idle",
+      `pull-refresh: page scroll at the top pulls; reduced motion keeps the content still and shows the cue (${
+        JSON.stringify({ pulled, settled })
+      })`,
+    );
+    await p.evaluate(() => scrollTo({ top: 120, behavior: "instant" }));
+    const box2 = (await (await p.$("#cat-pull-page .pull-refresh__content"))!.boundingBox())!;
+    let below = {} as PRState;
+    await mouseDrag(p, { x: box2.x + box2.width / 2, y: Math.max(box2.y + 10, 80) }, 0, 200, {
+      midway: async () => (below = await pr(p, "cat-pull-page")),
+    });
+    check(below.state === "idle", `pull-refresh: a page-scroll region pulled while the page was scrolled down`);
+    const overflow = await p.evaluate(() => document.documentElement.scrollWidth - innerWidth);
+    check(overflow <= 0, `pull-refresh: the page overflows sideways at 375 (${overflow}px)`);
+    await p.close();
+  });
+
+  /* --------------------------------------------------- CardStack */
+  const cs = (p: Page, id: string) =>
+    p.$eval(`#${id}`, (el) => {
+      const cards = [...el.querySelectorAll<HTMLElement>(".card-stack__card")];
+      const top = cards.find((c) => !c.hidden && !c.classList.contains("is-gone"));
+      const style = top ? getComputedStyle(top) : null;
+      return {
+        top: top?.getAttribute("data-card-stack-card") ?? null,
+        position: el.querySelector(".card-stack__position")!.textContent,
+        status: el.querySelector("[data-card-stack-status]")!.textContent,
+        result: (el.querySelector(".card-stack__result")?.textContent ?? "").replace(/\s+/g, " ").trim(),
+        x: top ? parseFloat(top.style.getPropertyValue("--card-stack-x")) || 0 : 0,
+        rotate: top ? parseFloat(top.style.getPropertyValue("--card-stack-rotate")) || 0 : 0,
+        keep: top ? Number(top.style.getPropertyValue("--card-stack-keep") || 0) : 0,
+        skip: top ? Number(top.style.getPropertyValue("--card-stack-skip") || 0) : 0,
+        dragging: !!top?.classList.contains("is-dragging"),
+        leaving: cards.filter((c) => c.classList.contains("is-leaving")).length,
+        fading: cards.filter((c) => c.classList.contains("is-fading")).length,
+        hiddenNow: cards.filter((c) => c.hidden).length,
+        inert: cards.filter((c) => c.inert).length,
+        done: !el.querySelector<HTMLElement>("[data-card-stack-done]")!.hidden,
+        computedRotate: style?.rotate ?? "",
+      };
+    });
+  const topCard = "#cat-stack-review .card-stack__card:not([hidden]):not(.is-gone) .card-stack__body";
+
+  await block("CardStack with a mouse, the keys and the buttons", async () => {
+    const p = await open("card-stack");
+    const c = await center(p, topCard);
+    // A drag right past a third: follows, turns (at most 15°), KEEP fades in, flies off, posts.
+    let mid = await cs(p, "cat-stack-review");
+    await mouseDrag(p, c, 220, 10, { steps: 14, midway: async () => (mid = await cs(p, "cat-stack-review")) });
+    await pause(80);
+    const flying = await cs(p, "cat-stack-review");
+    await pause(500);
+    const kept = await cs(p, "cat-stack-review");
+    check(
+      mid.dragging && mid.x > 200 && mid.rotate > 0 && mid.rotate <= 15 && mid.keep === 1 && mid.skip === 0 &&
+        flying.leaving === 1 && kept.result === "Saved: keep launch" && kept.top === "docs" &&
+        kept.position === "Card 2 of 5" && kept.status === "Kept Product launch page. Card 2 of 5: Docs home" &&
+        kept.inert === 4,
+      `card-stack: a drag past a third keeps the card, posting card + choice (${
+        JSON.stringify({ mid, flying, kept })
+      })`,
+    );
+
+    // A short drag held still before letting go springs back.
+    const c2 = await center(p, topCard);
+    await mouseDrag(p, c2, -60, 0, { steps: 6, gap: 20, hold: 200 });
+    await pause(300);
+    const back = await cs(p, "cat-stack-review");
+    check(
+      back.top === "docs" && back.x === 0 && !back.dragging && back.result === "Saved: keep launch",
+      `card-stack: a short, slow drag springs back (${JSON.stringify(back)})`,
+    );
+    // The same distance, flicked: it leaves (speed over the last 100ms, not distance).
+    await mouseDrag(p, c2, -60, 0, { steps: 6 });
+    await pause(500);
+    const flicked = await cs(p, "cat-stack-review");
+    check(
+      flicked.top === "promo-q4" && flicked.result === "Saved: skip docs",
+      `card-stack: a flick skips the card however short it was (${JSON.stringify(flicked)})`,
+    );
+
+    // A vertical drag is the page's.
+    let vertical = await cs(p, "cat-stack-review");
+    const c3 = await center(p, topCard);
+    await mouseDrag(p, c3, 6, 120, { midway: async () => (vertical = await cs(p, "cat-stack-review")) });
+    await pause(200);
+    const still = await cs(p, "cat-stack-review");
+    check(
+      !vertical.dragging && vertical.x === 0 && still.top === "promo-q4",
+      `card-stack: a vertical drag moved the card (${JSON.stringify({ vertical, still })})`,
+    );
+
+    // The keyboard: ← on the focused deck skips, without an animation.
+    await p.focus("#cat-stack-review [data-card-stack-deck]");
+    await p.keyboard.press("ArrowLeft");
+    const keyed = await cs(p, "cat-stack-review");
+    await pause(400);
+    const keyedAfter = await cs(p, "cat-stack-review");
+    const focus = await p.evaluate(() => document.activeElement?.hasAttribute("data-card-stack-deck"));
+    check(
+      keyed.leaving === 0 && keyed.fading === 0 && keyed.hiddenNow === 3 && keyed.top === "hiring" &&
+        keyedAfter.result === "Saved: skip promo-q4" && focus,
+      `card-stack: ArrowLeft skips at once, posting, focus on the deck (${JSON.stringify({ keyed, keyedAfter })})`,
+    );
+    // A Keep button pressed with the mouse.
+    await p.click('#cat-stack-review .card-stack__card:not([hidden]):not(.is-gone) [data-card-stack-choice="keep"]');
+    await pause(500);
+    const pressed = await cs(p, "cat-stack-review");
+    check(
+      pressed.top === "spring" && pressed.result === "Saved: keep hiring",
+      `card-stack: the Keep button keeps and posts (${JSON.stringify(pressed)})`,
+    );
+    // The last one by ArrowRight: the end state, then Start over brings the deck back.
+    await p.focus("#cat-stack-review [data-card-stack-deck]");
+    await p.keyboard.press("ArrowRight");
+    await pause(400);
+    const end = await cs(p, "cat-stack-review");
+    await p.click("#cat-stack-review [data-card-stack-reset]");
+    await pause(100);
+    const again = await cs(p, "cat-stack-review");
+    check(
+      end.done && end.top === null && end.result === "Saved: keep spring" && /All done/.test(end.status) &&
+        !again.done && again.top === "launch" && again.position === "Card 1 of 5" && again.hiddenNow === 0,
+      `card-stack: after the last card "All done" shows; Start over restores the deck (${
+        JSON.stringify({ end, again })
+      })`,
+    );
+    await p.close();
+  });
+
+  await block("CardStack events, touch, reduced motion and 375", async () => {
+    const p = await open("card-stack", { width: 375, touch: true });
+    await p.evaluate(() => {
+      const w = window as unknown as { chosen: unknown[] };
+      w.chosen = [];
+      document.addEventListener("cardstack:choose", (e) => {
+        const d = (e as CustomEvent).detail;
+        w.chosen.push({ card: d.card, choice: d.choice, element: d.element.id, cancelable: e.cancelable });
+      });
+    });
+    const sel = "#cat-stack-event .card-stack__card:not([hidden]):not(.is-gone) .card-stack__body";
+    // A finger drag sideways: the event names the card and the choice, and the deck never widens the page.
+    let width = 0;
+    const c = await center(p, sel);
+    await touchDrag(p, c, 200, 8, {
+      steps: 14,
+      midway: async () => (width = await p.evaluate(() => document.documentElement.scrollWidth - innerWidth)),
+    });
+    await pause(500);
+    const after = await cs(p, "cat-stack-event");
+    const chosen = await p.evaluate(() => (window as unknown as { chosen: unknown[] }).chosen);
+    check(
+      JSON.stringify(chosen) ===
+          JSON.stringify([{
+            card: "launch",
+            choice: "keep",
+            element: "cat-stack-event-card-launch",
+            cancelable: true,
+          }]) &&
+        after.top === "docs" && after.status === "Saved Product launch page. Card 2 of 3: Docs home" && width <= 0,
+      `card-stack: a finger swipe fires cardstack:choose and keeps the page width (${
+        JSON.stringify({ chosen, after, width })
+      })`,
+    );
+    // A vertical finger drag leaves the card alone.
+    const c2 = await center(p, sel);
+    await touchDrag(p, c2, 4, 140);
+    await pause(300);
+    const vertical = await cs(p, "cat-stack-event");
+    check(vertical.top === "docs", `card-stack: a vertical finger drag decided a card (${JSON.stringify(vertical)})`);
+    // Cancelled: the card stays.
+    await p.evaluate(() => document.addEventListener("cardstack:choose", (e) => e.preventDefault(), { once: true }));
+    await p.focus("#cat-stack-event [data-card-stack-deck]");
+    await p.keyboard.press("ArrowLeft");
+    await pause(200);
+    const kept = await cs(p, "cat-stack-event");
+    check(
+      kept.top === "docs",
+      `card-stack: a cancelled cardstack:choose still took the card (${JSON.stringify(kept)})`,
+    );
+    const overflow = await p.evaluate(() => document.documentElement.scrollWidth - innerWidth);
+    check(overflow <= 0, `card-stack: the page overflows sideways at 375 (${overflow}px)`);
+    await p.close();
+
+    // Reduced motion: no turn, and a decided card fades where it is.
+    const r = await open("card-stack", { reduced: true });
+    const rc = await center(r, topCard);
+    let mid = await cs(r, "cat-stack-review");
+    await mouseDrag(r, rc, 200, 0, { midway: async () => (mid = await cs(r, "cat-stack-review")) });
+    await pause(30);
+    const leaving = await cs(r, "cat-stack-review");
+    await pause(500);
+    const gone = await cs(r, "cat-stack-review");
+    check(
+      mid.dragging && mid.x > 150 && mid.rotate === 0 && leaving.fading === 1 && leaving.leaving === 0 &&
+        gone.top === "docs",
+      `card-stack: under reduced motion the card neither turns nor flies (${JSON.stringify({ mid, leaving, gone })})`,
+    );
+    await r.close();
+  });
 }
 
 /**
@@ -18319,6 +21369,338 @@ await forcedColours(entries.filter((entry) => wanted(entry.group)));
 const page = await openPage();
 // Each block moves the one tab to the page that holds what it drives
 // (`go`); consecutive steps on the same page keep its state.
+/**
+ * Round 4 display components (2026-12-18): BeforeAfter (marketing),
+ * ActivityHeatmap (data) and the keyboard-shortcut dialog (navigation),
+ * each driven for real: keys, a pointer drag, the words a screen reader
+ * hears, the no-script layout, forced colours, a phone width.
+ */
+async function displayRound4(group: string): Promise<void> {
+  const open = async (name: string, width = 1280, js = true) => {
+    const p = await browser.newPage();
+    await p.emulateMediaFeatures([{ name: "prefers-color-scheme", value: "light" }]);
+    await p.setViewport({ width, height: 900 });
+    await p.setJavaScriptEnabled(js);
+    p.on("pageerror", (e) => fail(`${fileOf(name)} (round 4): pageerror: ${e}`));
+    await p.goto(`file://${root}/${fileOf(name)}`, { waitUntil: "networkidle0", timeout: 30000 });
+    return p;
+  };
+  const toView = (p: Page, sel: string) =>
+    p.evaluate((sel) => document.querySelector(sel)!.scrollIntoView({ block: "center", behavior: "instant" }), sel);
+
+  if (group === "marketing") {
+    const p = await open("before-after");
+    const read = (id: string) =>
+      p.evaluate((id) => {
+        const root = document.getElementById(id)!;
+        const range = root.querySelector<HTMLInputElement>(".before-after__range")!;
+        const box = root.getBoundingClientRect();
+        const handle = root.querySelector(".before-after__handle")!.getBoundingClientRect();
+        return {
+          value: Number(range.value),
+          text: range.getAttribute("aria-valuetext"),
+          name: range.getAttribute("aria-label"),
+          clip: getComputedStyle(root.querySelector(".before-after__layer--after")!).clipPath,
+          handleAt: Math.round(((handle.left + handle.width / 2 - box.left) / box.width) * 100),
+          handleTop: Math.round(((handle.top + handle.height / 2 - box.top) / box.height) * 100),
+          pressed: root.classList.contains("is-pressed"),
+          grip: getComputedStyle(root.querySelector(".before-after__grip")!).scale,
+          touch: getComputedStyle(root).touchAction,
+        };
+      }, id);
+    await toView(p, "#cat-ba-scene");
+    const first = await read("cat-ba-scene");
+    await p.focus("#cat-ba-scene-range");
+    for (let i = 0; i < 5; i++) await p.keyboard.press("ArrowRight");
+    const keyed = await read("cat-ba-scene");
+    await p.keyboard.press("End");
+    const end = await read("cat-ba-scene");
+    await p.keyboard.press("Home");
+    const home = await read("cat-ba-scene");
+    if (first.value !== 50 || first.text !== "50% after" || first.name !== "Comparison" || first.handleAt !== 50) {
+      fail(`before-after: the first paint is not at 50% with "50% after" (${JSON.stringify(first)})`);
+    }
+    if (
+      keyed.value !== 55 || keyed.text !== "45% after" || keyed.clip !== "inset(0px 0px 0px 55%)" ||
+      keyed.handleAt !== 55 || end.value !== 100 || end.text !== "0% after" || home.value !== 0 ||
+      home.text !== "100% after"
+    ) {
+      fail(`before-after: the keys did not move the divider, clip and words (${JSON.stringify({ keyed, end, home })})`);
+    }
+    // A drag from a quarter of the way across to three quarters.
+    const box = (await (await p.$("#cat-ba-scene"))!.boundingBox())!;
+    const y = box.y + box.height / 2;
+    await p.mouse.move(box.x + box.width * 0.25, y);
+    await p.mouse.down();
+    await p.mouse.move(box.x + box.width * 0.5, y, { steps: 4 });
+    await pause(180);
+    const mid = await read("cat-ba-scene");
+    await p.mouse.move(box.x + box.width * 0.75, y, { steps: 4 });
+    await p.mouse.up();
+    const dropped = await read("cat-ba-scene");
+    if (!mid.pressed || mid.grip !== "0.92" || Math.abs(mid.value - 50) > 1 || Math.abs(dropped.value - 75) > 1) {
+      fail(
+        `before-after: a pointer drag did not follow, or the grip did not press (${JSON.stringify({ mid, dropped })})`,
+      );
+    }
+    if (dropped.pressed || dropped.text !== `${100 - dropped.value}% after` || first.touch !== "pan-y pinch-zoom") {
+      fail(`before-after: after the drag (${JSON.stringify({ dropped, touch: first.touch })})`);
+    }
+    // Vertical: ↓ moves the divider down.
+    await toView(p, "#cat-ba-vertical");
+    await p.focus("#cat-ba-vertical-range");
+    await p.keyboard.press("ArrowDown");
+    await p.keyboard.press("PageDown");
+    const vertical = await read("cat-ba-vertical");
+    if (vertical.value !== 76 || vertical.clip !== "inset(76% 0px 0px)" || vertical.handleTop !== 76) {
+      fail(`before-after: vertical ↓ / Page Down did not move the divider down (${JSON.stringify(vertical)})`);
+    }
+    // Right to left: the before picture is at the right, the clip from the right.
+    await p.evaluate(() => document.documentElement.setAttribute("dir", "rtl"));
+    await toView(p, "#cat-ba-photo");
+    const rtl = await read("cat-ba-photo");
+    if (rtl.clip !== "inset(0px 30% 0px 0px)" || rtl.handleAt !== 70) {
+      fail(`before-after: in RTL the divider does not start from the right (${JSON.stringify(rtl)})`);
+    }
+    await p.close();
+
+    const plain = await open("before-after", 1280, false);
+    const nojs = await plain.evaluate(() => {
+      const root = document.getElementById("cat-ba-scene")!;
+      const [before, after] = [...root.querySelectorAll(".before-after__layer")].map((l) => l.getBoundingClientRect());
+      return {
+        side: before.right <= after.left + 1 && Math.abs(before.top - after.top) < 1 && after.width > 100,
+        range: getComputedStyle(root.querySelector(".before-after__range")!).display,
+        tags: [...root.querySelectorAll(".before-after__tag")].map((t) => t.getBoundingClientRect().width > 0),
+        clip: getComputedStyle(root.querySelector(".before-after__layer--after")!).clipPath,
+      };
+    });
+    if (!nojs.side || nojs.range !== "none" || nojs.tags.includes(false) || nojs.clip !== "none") {
+      fail(
+        `before-after: without script the two pictures are not side by side, whole, tagged (${JSON.stringify(nojs)})`,
+      );
+    }
+    await plain.close();
+  }
+
+  if (group === "data") {
+    const p = await open("activity-heatmap");
+    await toView(p, "#cat-heatmap-year");
+    const shape = await p.evaluate(() => {
+      const days = [...document.querySelectorAll<HTMLElement>("#cat-heatmap-year .heatmap__day")];
+      return {
+        count: days.length,
+        stops: days.filter((d) => d.tabIndex === 0).map((d) => days.indexOf(d)),
+        last: days.at(-1)!.textContent!.trim(),
+        first: days[0].textContent!.trim(),
+        levels: [0, 1, 2, 3, 4].map((k) => days.some((d) => d.classList.contains(`heatmap__day--l${k}`))),
+        name: document.querySelector("#cat-heatmap-year .heatmap__grid")!.getAttribute("aria-labelledby"),
+        rows: getComputedStyle(document.querySelector("#cat-heatmap-year .heatmap__grid")!).gridTemplateRows
+          .split(" ").length,
+      };
+    });
+    if (
+      shape.count !== 370 || shape.stops.join() !== "369" ||
+      !/^\d+ contributions? on 18 December 2026$|^No contributions on 18 December 2026$/
+        .test(shape.last) ||
+      !shape.first.endsWith("on 14 December 2025") || shape.levels.includes(false) ||
+      shape.name !== "cat-heatmap-year-label" || shape.rows !== 7
+    ) {
+      fail(`activity-heatmap: grid shape, names or levels (${JSON.stringify(shape)})`);
+    }
+    const state = () =>
+      p.evaluate(() => {
+        const days = [...document.querySelectorAll<HTMLElement>("#cat-heatmap-year .heatmap__day")];
+        const at = days.indexOf(document.activeElement as HTMLElement);
+        return {
+          at,
+          stops: days.filter((d) => d.tabIndex === 0).length,
+          detail: document.getElementById("cat-heatmap-year-detail")!.textContent,
+          text: days[at]?.textContent?.trim(),
+        };
+      });
+    await p.focus("#cat-heatmap-year .heatmap__day[tabindex='0']");
+    await p.keyboard.press("ArrowLeft");
+    const week = await state();
+    await p.keyboard.press("ArrowUp");
+    const day = await state();
+    await p.keyboard.press("Home");
+    const home = await state();
+    await p.keyboard.press("End");
+    const end = await state();
+    if (
+      week.at !== 362 || day.at !== 361 || home.at !== 0 || end.at !== 369 ||
+      [week, day, home, end].some((s) => s.stops !== 1 || s.detail !== s.text)
+    ) {
+      fail(`activity-heatmap: the roving keys or the detail line (${JSON.stringify({ week, day, home, end })})`);
+    }
+    const cell = (await p.$$("#cat-heatmap-year .heatmap__day"))[100];
+    await cell.hover();
+    const hovered = await p.evaluate((el) => [
+      el.textContent!.trim(),
+      document.getElementById("cat-heatmap-year-detail")!.textContent,
+    ], cell);
+    await p.mouse.move(5, 5);
+    const back = await state();
+    if (hovered[0] !== hovered[1] || back.detail !== back.text) {
+      fail(
+        `activity-heatmap: the detail line did not follow hover and return to focus (${
+          JSON.stringify({ hovered, back })
+        })`,
+      );
+    }
+    // Levels follow the given thresholds [1, 3, 6, 10].
+    const wrong = await p.evaluate(() =>
+      [...document.querySelectorAll("#cat-heatmap-deploys .heatmap__day")].map((d) => {
+        const n = Number(/^(\d+)/.exec(d.textContent!.trim())?.[1] ?? 0);
+        const want = n >= 10 ? 4 : n >= 6 ? 3 : n >= 3 ? 2 : n >= 1 ? 1 : 0;
+        return d.classList.contains(`heatmap__day--l${want}`) ? "" : `${n}:${d.className}`;
+      }).filter(Boolean)
+    );
+    if (wrong.length) fail(`activity-heatmap: counts on the wrong level (${wrong.slice(0, 5).join(", ")})`);
+    // Forced colours: the five levels must still look different.
+    await p.emulateMediaFeatures([{ name: "forced-colors", value: "active" }]);
+    const forced = await p.evaluate(() =>
+      [0, 1, 2, 3, 4].map((k) => {
+        const s = getComputedStyle(document.querySelector(`#cat-heatmap-year .heatmap__day--l${k}`)!);
+        return `${s.backgroundColor}|${s.backgroundImage}|${s.backgroundSize}|${s.borderTopColor}`;
+      })
+    );
+    if (new Set(forced).size !== 5) {
+      fail(`activity-heatmap: levels look alike in forced colours (${JSON.stringify(forced)})`);
+    }
+    await p.close();
+
+    const phone = await open("activity-heatmap", 375);
+    await toView(phone, "#cat-heatmap-year");
+    const narrow = await phone.evaluate(() => {
+      const scroll = document.querySelector<HTMLElement>("#cat-heatmap-year .heatmap__scroll")!;
+      const box = scroll.getBoundingClientRect();
+      const newest = [...scroll.querySelectorAll(".heatmap__day")].at(-1)!.getBoundingClientRect();
+      return {
+        page: document.documentElement.scrollWidth - innerWidth,
+        scrolls: scroll.scrollWidth > scroll.clientWidth,
+        newestShown: newest.left >= box.left - 1 && newest.right <= box.right + 1,
+      };
+    });
+    if (narrow.page > 0 || !narrow.scrolls || !narrow.newestShown) {
+      fail(
+        `activity-heatmap: at 375 the page overflows or the grid does not start at the newest week (${
+          JSON.stringify(narrow)
+        })`,
+      );
+    }
+    await phone.close();
+  }
+
+  if (group === "navigation") {
+    const p = await open("shortcuts");
+    const dialog = () =>
+      p.evaluate(() => {
+        const d = document.querySelector<HTMLDialogElement>("#cat-shortcuts-dialog")!;
+        return {
+          open: d.open,
+          focus: document.activeElement?.id || document.activeElement?.className,
+          groups: [...d.querySelectorAll<HTMLElement>(".shortcuts__group:not([hidden]) .shortcuts__heading")]
+            .map((h) => h.textContent),
+          rows: [...d.querySelectorAll<HTMLElement>(".shortcuts__row:not([hidden])")].map((r) =>
+            `${r.querySelector(".shortcuts__label")!.textContent}=${
+              [...r.querySelectorAll(".shortcut-keys > *")].map((k) => k.textContent).join(" ")
+            }`
+          ),
+          empty: !d.querySelector<HTMLElement>("[data-shortcuts-empty]")!.hidden,
+        };
+      });
+    await toView(p, "#cat-shortcuts-demo");
+    await p.focus("#cat-shortcuts-open");
+    await p.keyboard.type("?");
+    const listed = await dialog();
+    const wantGroups = ["Navigation", "Actions", "Lists", "Other", "Help"];
+    if (
+      !listed.open || !String(listed.focus).includes("shortcuts__filter") ||
+      listed.groups.join() !== wantGroups.join() || !listed.rows.includes("Go to the board=g then b") ||
+      !listed.rows.includes("Open the palette=⌘ + K") || !listed.rows.includes("Next / previous card=j or k") ||
+      listed.rows.filter((r) => r.startsWith("Show keyboard shortcuts")).length !== 1
+    ) {
+      fail(`shortcuts: ? did not open the grouped list with keys drawn (${JSON.stringify(listed)})`);
+    }
+    await p.keyboard.type("go to");
+    const filtered = await dialog();
+    await p.keyboard.type("zzz");
+    const none = await dialog();
+    for (let i = 0; i < 9; i++) await p.keyboard.press("Backspace");
+    await p.keyboard.press("Escape");
+    await pause();
+    const closed = await dialog();
+    if (filtered.rows.length !== 1 || filtered.groups.join() !== "Navigation" || !none.empty || none.rows.length) {
+      fail(`shortcuts: the filter did not narrow the list (${JSON.stringify({ filtered, none })})`);
+    }
+    if (closed.open || closed.focus !== "cat-shortcuts-open") {
+      fail(`shortcuts: Escape did not close the list and return focus (${JSON.stringify(closed)})`);
+    }
+
+    const toasts = () => p.evaluate(() => document.querySelector("#toast-region")!.textContent ?? "");
+    const checked = () => p.$eval("#cat-shortcuts-done", (el) => (el as HTMLInputElement).checked);
+    // Typing in a field: nothing fires.
+    await p.click("#cat-shortcuts-field");
+    await p.keyboard.type("xc?gb");
+    const typed = {
+      value: await p.$eval("#cat-shortcuts-field", (el) => (el as HTMLInputElement).value),
+      checked: await checked(),
+      open: (await dialog()).open,
+      toasts: await toasts(),
+      hash: await p.evaluate(() => location.hash),
+    };
+    if (typed.value !== "xc?gb" || typed.checked || typed.open || typed.toasts.includes("New card") || typed.hash) {
+      fail(`shortcuts: keys fired while typing in a field (${JSON.stringify(typed)})`);
+    }
+    await p.evaluate(() => (document.activeElement as HTMLElement).blur());
+    await p.keyboard.down("Control");
+    await p.keyboard.press("c");
+    await p.keyboard.up("Control");
+    const withCtrl = await toasts();
+    await p.keyboard.press("c");
+    await pause(400);
+    const pressed = await toasts();
+    await p.keyboard.press("x");
+    const ticked = await checked();
+    await p.keyboard.press("g");
+    await pause(1200);
+    await p.keyboard.press("b");
+    const late = await p.evaluate(() => location.hash);
+    await p.keyboard.press("g");
+    await p.keyboard.press("b");
+    await pause(100);
+    const went = await p.evaluate(() => location.hash);
+    const aria = await p.$eval("#cat-shortcuts-new", (el) => el.getAttribute("aria-keyshortcuts"));
+    if (withCtrl.includes("New card")) fail("shortcuts: Ctrl+C pressed the c shortcut");
+    if (!pressed.includes("New card") || !ticked) {
+      fail(`shortcuts: c / x did not press their elements (${JSON.stringify({ pressed, ticked })})`);
+    }
+    if (late || went !== "#cat-shortcuts-board") {
+      fail(`shortcuts: g then b (late: "${late}", in time: "${went}") — a late b must not count`);
+    }
+    if (aria !== "c") fail(`shortcuts: no aria-keyshortcuts on an activating shortcut (${aria})`);
+
+    await p.click('[data-shortcuts-open="#cat-shortcuts-plain"]');
+    const plain = await p.evaluate(() => {
+      const d = document.querySelector<HTMLDialogElement>("#cat-shortcuts-plain")!;
+      return {
+        open: d.open,
+        filter: !!d.querySelector("[data-shortcuts-filter]"),
+        help: [...d.querySelectorAll(".shortcuts__label")].filter((l) => l.textContent === "Show keyboard shortcuts")
+          .length,
+      };
+    });
+    await p.keyboard.press("Escape");
+    await pause();
+    if (!plain.open || plain.filter || plain.help !== 1) {
+      fail(`shortcuts: the filterless dialog (${JSON.stringify(plain)})`);
+    }
+    await p.close();
+  }
+}
+
 for (const group of catalogueGroups) {
   if (!wanted(group.id)) continue;
   await page.goto("about:blank");
@@ -19652,6 +23034,9 @@ for (const group of catalogueGroups) {
   await editorMocksA(group.id).catch((e) => fail(`${group.id}: the editor ideas checks threw: ${e}`));
   await brevilyAsks(group.id).catch((e) => fail(`${group.id}: the Brevily asks checks threw: ${e}`));
   await asks038(group.id).catch((e) => fail(`${group.id}: the 0.38 checks threw: ${e}`));
+  await inputGroupLists(group.id).catch((e) => fail(`${group.id}: the input-group list checks threw: ${e}`));
+  await selectRefill(group.id).catch((e) => fail(`${group.id}: the select refill checks threw: ${e}`));
+  await navSidebarRound4(group.id).catch((e) => fail(`${group.id}: the round 4 nav/sidebar checks threw: ${e}`));
   await motionRound3(group.id).catch((e) => fail(`${group.id}: the motion round 3 checks threw: ${e}`));
   await otpStates(group.id).catch((e) => fail(`${group.id}: the Otp state checks threw: ${e}`));
   await staticDemoResults(group.id).catch((e) => fail(`${group.id}: the static demo checks threw: ${e}`));
@@ -19660,6 +23045,13 @@ for (const group of catalogueGroups) {
   await editorMocksB(group.id).catch((e) => fail(`${group.id}: the editor suggestion checks threw: ${e}`));
   await dataGridMocks(group.id).catch((e) => fail(`${group.id}: the data grid checks threw: ${e}`));
   await effectPartials(group.id).catch((e) => fail(`${group.id}: the effect partials checks threw: ${e}`));
+  await kanbanRound4(group.id).catch((e) => fail(`${group.id}: the kanban checks threw: ${e}`));
+  await inboxRound4(group.id).catch((e) => fail(`${group.id}: the inbox checks threw: ${e}`));
+  await gesturesRound4(group.id).catch((e) => fail(`${group.id}: the round 4 gesture checks threw: ${e}`));
+  await effectsRound4(group.id).catch((e) => fail(`${group.id}: the round 4 effects checks threw: ${e}`));
+  await displayRound4(group.id).catch((e) => fail(`${group.id}: the round 4 display checks threw: ${e}`));
+  await actionCollapseRound4(group.id).catch((e) => fail(`${group.id}: the collapsed action strip checks threw: ${e}`));
+  await round4Gaps(group.id).catch((e) => fail(`${group.id}: the round 4 gap checks threw: ${e}`));
 }
 
 await browser.close();

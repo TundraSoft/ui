@@ -6,6 +6,9 @@
  * the CSSOM (no style attribute in markup, so a strict CSP holds).
  *
  * [data-morph] names an element for the runtime's View Transitions.
+ * [data-beam] gets its turning light (or keeps the accent border where an
+ * angle cannot be registered), [data-dock] magnifies its items by the
+ * pointer's distance. [data-shimmer] is CSS alone.
  * [data-decode] scrambles an element's text and settles it left to right.
  * [data-fold] folds the row a delete removes as soon as its request
  * leaves, and brings it back when the request fails.
@@ -79,6 +82,27 @@
   let frame = 0;
   let pointer = null;
 
+  // Moved by WAAPI with the value kept as an inline `translate` (CSSOM), not
+  // by a CSS transition: an app sheet that sets its own `transition` on the
+  // element (a .btn restyle) would otherwise replace the easing and the
+  // button would jump to the pointer.
+  const ms = (el, name, k = 1) => {
+    const v = getComputedStyle(el).getPropertyValue(name).trim();
+    const n = parseFloat(v) || 0;
+    return (v.endsWith("ms") ? n : n * 1000) * k;
+  };
+  function moveTo(el, x, y, near) {
+    const to = `${x}px ${y}px`;
+    const from = getComputedStyle(el).translate;
+    el.style.translate = x || y ? to : "";
+    if (from === (x || y ? to : "none")) return;
+    const cs = getComputedStyle(el);
+    el.animate([{ translate: from === "none" ? "0px 0px" : from }, { translate: x || y ? to : "0px 0px" }], {
+      duration: near ? ms(el, "--duration-fast") : ms(el, "--duration-slow", 1.4),
+      easing: (near ? cs.getPropertyValue("--ease-out") : cs.getPropertyValue("--ease-spring")).trim() || "ease-out",
+    });
+  }
+
   function pull() {
     frame = 0;
     for (const el of magnets) {
@@ -88,8 +112,7 @@
       }
       // Measure without the current pull, so the element does not chase itself.
       const box = el.getBoundingClientRect();
-      const mx = parseFloat(el.style.getPropertyValue("--magnetic-x")) || 0;
-      const my = parseFloat(el.style.getPropertyValue("--magnetic-y")) || 0;
+      const [mx = 0, my = 0] = (el.style.translate || "0px 0px").split(" ").map((v) => parseFloat(v) || 0);
       const left = box.left - mx;
       const top = box.top - my;
       const near = pointer && !el.matches(":disabled") &&
@@ -98,12 +121,15 @@
       if (near) {
         const strength = Number(el.getAttribute("data-magnetic")) || 0.3;
         el.classList.add("is-attracted");
-        el.style.setProperty("--magnetic-x", `${(pointer.x - (left + box.width / 2)) * strength}px`);
-        el.style.setProperty("--magnetic-y", `${(pointer.y - (top + box.height / 2)) * strength}px`);
+        moveTo(
+          el,
+          (pointer.x - (left + box.width / 2)) * strength,
+          (pointer.y - (top + box.height / 2)) * strength,
+          true,
+        );
       } else if (el.classList.contains("is-attracted")) {
         el.classList.remove("is-attracted");
-        el.style.removeProperty("--magnetic-x");
-        el.style.removeProperty("--magnetic-y");
+        moveTo(el, 0, 0, false);
       }
     }
   }
@@ -314,6 +340,36 @@
     const follow = () => current && place();
     addEventListener("resize", follow, { passive: true });
     document.addEventListener("scroll", follow, { capture: true, passive: true });
+    // A field that moves after it took focus (a row opening, a banner above
+    // it): re-place on any transition or animation in the region, on a size
+    // change of the region or the field's frame, and frame by frame for the
+    // first half second after focus, while the layout settles.
+    region.addEventListener("transitionend", follow, true);
+    region.addEventListener("animationend", follow, true);
+    const sizes = typeof ResizeObserver === "function" ? new ResizeObserver(follow) : null;
+    sizes?.observe(region);
+    let watched = null;
+    let until = 0;
+    const settle = () => {
+      if (!current || performance.now() > until) return;
+      place();
+      requestAnimationFrame(settle);
+    };
+    region.addEventListener("focusin", () => {
+      const frame = current && (current.closest(FRAMES) ?? current);
+      if (frame !== watched) {
+        if (watched) sizes?.unobserve(watched);
+        watched = frame;
+        if (frame) sizes?.observe(frame);
+      }
+      until = performance.now() + 500;
+      requestAnimationFrame(settle);
+    });
+    region.addEventListener("focusout", (event) => {
+      if (region.contains(event.relatedTarget) || !watched) return;
+      sizes?.unobserve(watched);
+      watched = null;
+    });
   }
   globalThis.uiInit("[data-focus-glide]", glide);
 
@@ -333,6 +389,123 @@
     el.style.setProperty("view-transition-name", name);
     el.style.setProperty("view-transition-class", "morph");
   });
+
+  /* ----------------------------------------------------------------- beam */
+  // The light turns on a registered <angle>: an unregistered custom
+  // property animates in one jump, so where CSS.registerProperty (the same
+  // support as @property) or mask-composite is missing nothing is added
+  // and the border stays accent-coloured ([data-beam]:not(.has-beam)).
+  const beamable = (() => {
+    if (typeof CSS === "undefined" || typeof CSS.registerProperty !== "function") return false;
+    if (!CSS.supports("mask-composite", "exclude") && !CSS.supports("-webkit-mask-composite", "xor")) return false;
+    try {
+      CSS.registerProperty({ name: "--beam-angle", syntax: "<angle>", inherits: false, initialValue: "0deg" });
+    } catch {
+      // Registered already (a second copy of the bundle): that is fine.
+    }
+    return true;
+  })();
+  globalThis.uiInit("[data-beam]", (host) => {
+    if (!beamable || host.querySelector(":scope > .effect-beam")) return;
+    if (getComputedStyle(host).position === "static") host.classList.add("effect-positioned");
+    host.append(span("effect-beam"));
+    host.classList.add("has-beam");
+  });
+
+  /* ----------------------------------------------------------------- dock */
+  // Items grow by a Gaussian of their resting centre's distance from the
+  // pointer, and are laid out again side by side from the row's middle —
+  // as transforms: `scale` from the bottom edge, `translate` along the row.
+  // Measured at rest (offsetLeft ignores transforms), so the growth never
+  // feeds back into itself.
+  const fine = typeof matchMedia === "function" ? matchMedia("(hover: hover) and (pointer: fine)") : null;
+  const DOCK_MAX = 1.75;
+  function dock(host) {
+    const max = Math.max(1, parseFloat(host.getAttribute("data-dock")) || DOCK_MAX);
+    if (getComputedStyle(host).position === "static") host.classList.add("effect-positioned");
+    host.classList.add("effect-dock");
+    const items = () => {
+      const marked = [...host.querySelectorAll("[data-dock-item]")];
+      return marked.length ? marked : [...host.children];
+    };
+    let rest = null;
+    let x = 0;
+    let frame = 0;
+    let timer = 0;
+    const can = (event) => event.pointerType === "mouse" && (fine?.matches ?? false) && !still();
+    const phase = (name, ms) => {
+      host.classList.remove("is-dock-entering", "is-dock-settling");
+      clearTimeout(timer);
+      if (!name) return;
+      host.classList.add(name);
+      timer = setTimeout(() => {
+        host.classList.remove(name);
+        if (name === "is-dock-settling") host.classList.remove("is-docking");
+      }, ms);
+    };
+    const retip = () => {
+      const tip = document.getElementById("ui-tip");
+      const item = rest?.find((r) => r.el.matches(":hover"))?.el;
+      const anchor = item?.matches("[data-tip]") ? item : item?.querySelector("[data-tip]");
+      if (!tip?.classList.contains("is-open") || !anchor) return;
+      globalThis.uiFloat?.place(anchor, tip, { side: "top", align: "center", offset: 6 });
+    };
+    const apply = () => {
+      frame = 0;
+      if (!rest?.length) return;
+      const sigma = rest[0].width * 1.25;
+      const scales = rest.map((r) => {
+        const d = x - (r.left + r.width / 2);
+        return 1 + (max - 1) * Math.exp(-(d * d) / (2 * sigma * sigma));
+      });
+      const extra = rest.reduce((sum, r, i) => sum + r.width * (scales[i] - 1), 0);
+      let start = rest[0].left - extra / 2;
+      rest.forEach((r, i) => {
+        const width = r.width * scales[i];
+        const shift = start + width / 2 - (r.left + r.width / 2);
+        r.el.style.scale = scales[i].toFixed(3);
+        r.el.style.translate = `${shift.toFixed(2)}px 0`;
+        const next = rest[i + 1];
+        start += width + (next ? next.left - r.left - r.width : 0);
+      });
+      host.style.setProperty("--dock-spread", `${(extra / 2).toFixed(2)}px`);
+      retip();
+    };
+    const settle = () => {
+      cancelAnimationFrame(frame);
+      frame = 0;
+      if (!rest) return;
+      phase("is-dock-settling", 240);
+      rest.forEach((r) => {
+        r.el.style.scale = "1";
+        r.el.style.translate = "0px 0";
+      });
+      host.style.setProperty("--dock-spread", "0px");
+      rest = null;
+    };
+    host.addEventListener("pointerenter", (event) => {
+      if (!can(event)) return;
+      rest = items().map((el) => {
+        el.classList.add("effect-dock-item");
+        return { el, left: el.offsetLeft, width: el.offsetWidth };
+      }).sort((a, b) => a.left - b.left);
+      host.style.setProperty("--dock-edge-x", `${host.clientLeft}px`);
+      host.style.setProperty("--dock-edge-y", `${host.clientTop}px`);
+      host.classList.add("is-docking");
+      phase("is-dock-entering", 160);
+    });
+    host.addEventListener("pointermove", (event) => {
+      if (!rest || !can(event)) return;
+      x = event.clientX - host.getBoundingClientRect().left - host.clientLeft;
+      if (!frame) frame = requestAnimationFrame(apply);
+    });
+    host.addEventListener("pointerleave", settle);
+    // A press or a key is work, not browsing: the row settles back.
+    host.addEventListener("pointerdown", (event) => {
+      if (event.pointerType !== "mouse") settle();
+    });
+  }
+  globalThis.uiInit("[data-dock]", dock);
 
   /* --------------------------------------------------------------- decode */
   // The text runs through random characters and settles left to right, a

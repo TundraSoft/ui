@@ -28,7 +28,14 @@ export const HERMETIC: boolean = env.HERMETIC === "1" || env.HERMETIC === "true"
 export const NAME_SHIM = "globalThis.__name = globalThis.__name || ((fn) => fn);";
 
 export async function launch(): Promise<Browser> {
-  const args = ["--disable-gpu"];
+  // Linux headless Chrome reports no mouse ((hover: none), (pointer: none)),
+  // so every hover-gated behaviour went untested on CI; these settings give it
+  // the desktop a person has. A page that emulates touch (setViewport
+  // hasTouch) still reports (pointer: coarse).
+  const args = [
+    "--disable-gpu",
+    "--blink-settings=primaryHoverType=2,availableHoverTypes=2,primaryPointerType=4,availablePointerTypes=4",
+  ];
   if (env.CI) args.push("--no-sandbox", "--disable-dev-shm-usage");
   if (HERMETIC) {
     args.push("--host-resolver-rules=MAP * ~NOTFOUND, EXCLUDE 127.0.0.1, EXCLUDE localhost, EXCLUDE cdn.jsdelivr.net");

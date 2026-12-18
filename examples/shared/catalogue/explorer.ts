@@ -77,6 +77,17 @@ const docActions = (row: Doc): ExplorerActions => ({
   ],
 });
 
+/** docActions with an icon on every menu item, for actionsDisplay "icons". */
+const iconActions = (row: Doc): ExplorerActions => ({
+  quick: row.kind === "folder" ? [] : [{ label: "Download", icon: "download", href: "#" }],
+  menu: [
+    { label: row.kind === "folder" ? "Open" : "Details", icon: row.kind === "folder" ? "folder" : "file", href: "#" },
+    { label: "Rename", icon: "edit", href: "#" },
+    { label: "Move to…", icon: "send", href: "#" },
+    { label: "Delete", icon: "trash", href: "#", danger: true },
+  ],
+});
+
 const folderTree: TreeNode[] = [
   {
     label: "Workspace",
@@ -350,6 +361,18 @@ export function entry(_routes: DemoRoutes, _state: CatalogueState): CatalogueEnt
           columns: docColumns,
           actionsDisplay: "strip",
           actions: docActions,
+        }),
+      ),
+      caseOf(
+        'row actions as collapsed icons (actionsDisplay: "icons", actionsCollapse: true): from 768px in a list the quick actions stay out and the rest fold behind a ⋮ that slides them out over the row; right-click or Shift+F10 expands it; a tile or a phone card keeps the menu (#cat-explorer-icons)',
+        Explorer<Doc>({
+          id: "cat-explorer-icons",
+          ariaLabel: "Files with folded icon actions",
+          items: docs.slice(0, 4),
+          columns: docColumns,
+          actionsDisplay: "icons",
+          actionsCollapse: true,
+          actions: iconActions,
         }),
       ),
       caseOf(

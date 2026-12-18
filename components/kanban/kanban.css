@@ -1,0 +1,358 @@
+/*
+ * Kanban: columns of cards. The board is a row of columns that scrolls
+ * sideways when they do not fit (snapping a column at a time on a phone);
+ * each column's list scrolls on its own past --kanban-column-max-height.
+ * kanban.js writes --kanban-x / --kanban-y / --kanban-w / --kanban-tilt on
+ * the card being dragged and --kanban-placeholder-height on the gap it
+ * leaves (CSSOM), and the marks a theme can style: data-kanban-dragging
+ * and data-kanban-lifted on a card, data-kanban-target on the column under
+ * the pointer, data-kanban-active on the board while a drag runs, and
+ * data-over on a column past its limit (the template renders it too).
+ */
+.kanban {
+  --kanban-column-width: 18rem;
+  --kanban-column-max-height: min(36rem, 70vh);
+  --kanban-gap: var(--space-3);
+  --kanban-column-ground: var(--color-surface-sunken);
+  --kanban-card-ground: var(--color-surface);
+  --kanban-drag-shadow: var(--shadow-xl);
+  --kanban-drag-scale: 1.03;
+  --kanban-settle-duration: var(--duration-base);
+  --kanban-settle-ease: var(--ease-out);
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+  min-width: 0;
+}
+
+.kanban__label {
+  margin: 0;
+  font-size: var(--font-size-lg);
+}
+
+.kanban__columns {
+  /* The containing block of what sits inside: an absolutely placed
+     .sr-only (a column's spoken count) would otherwise escape the scroll
+     box and widen the page. */
+  position: relative;
+  display: flex;
+  align-items: flex-start;
+  gap: var(--kanban-gap);
+  min-width: 0;
+  /* Room under the columns for a scrollbar, and for a focus ring. */
+  padding-block-end: var(--space-2);
+  overflow-x: auto;
+  overscroll-behavior-x: contain;
+}
+
+.kanban__column {
+  position: relative;
+  flex: 1 0 var(--kanban-column-width);
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  min-width: 0;
+  max-width: 100%;
+  padding: var(--space-2);
+  border: var(--border-width) solid transparent;
+  border-radius: var(--radius-lg);
+  background: var(--kanban-column-ground);
+  transition: border-color var(--duration-fast) var(--ease-out);
+}
+
+/* A phone: one column at a time, snapping, the next one peeking in. */
+@media (max-width: 767px) {
+  .kanban__columns {
+    scroll-snap-type: x mandatory;
+    scroll-padding-inline: var(--space-1);
+  }
+
+  .kanban__column {
+    flex: 0 0 min(var(--kanban-column-width), 85%);
+    scroll-snap-align: start;
+  }
+}
+
+/* A drag scrolls the row bit by bit; a snap point would pull it back. */
+.kanban[data-kanban-active] .kanban__columns {
+  scroll-snap-type: none;
+}
+
+.kanban__head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2);
+  min-height: var(--control-height-sm);
+  padding-inline: var(--space-2) var(--space-1);
+}
+
+.kanban__title {
+  flex: 1 1 auto;
+  min-width: 0;
+  margin: 0;
+  font-size: var(--font-size-sm);
+  font-weight: var(--font-weight-semibold);
+  overflow-wrap: break-word;
+}
+
+.kanban__count {
+  flex: none;
+  min-width: 1.75em;
+  padding: 0 var(--space-2);
+  border-radius: var(--radius-full);
+  background: var(--color-surface);
+  color: var(--color-text-muted);
+  font-size: var(--font-size-xs);
+  font-variant-numeric: tabular-nums;
+  line-height: 1.6;
+  text-align: center;
+}
+
+.kanban__over {
+  display: none;
+  align-items: center;
+  gap: var(--space-1);
+  color: var(--color-danger-soft-text);
+  font-size: var(--font-size-xs);
+  font-weight: var(--font-weight-medium);
+}
+
+.kanban__actions {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1);
+}
+
+/* Over the WIP limit: an edge, the count in the danger tone and the words. */
+.kanban__column[data-over] {
+  border-color: var(--color-danger);
+
+  .kanban__count {
+    background: var(--color-danger-soft);
+    color: var(--color-danger-soft-text);
+  }
+
+  .kanban__over {
+    display: inline-flex;
+  }
+}
+
+.kanban__list {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  min-height: 4rem;
+  max-height: var(--kanban-column-max-height);
+  position: relative;
+  margin: 0;
+  /* Room inside the scroll box for a card's focus ring. */
+  padding: var(--space-1);
+  overflow-y: auto;
+  /* No overscroll-behavior: contain here. On a phone a swipe over a short
+     column (one that cannot scroll) must reach the page, and a long one
+     hands the swipe on once it hits its end. A lifted card's finger never
+     pans anything (kanban.js cancels touchmove while dragging). */
+  border-radius: var(--radius-md);
+  list-style: none;
+  transition: background-color var(--duration-fast) var(--ease-out);
+}
+
+.kanban__column[data-kanban-target] .kanban__list {
+  background: var(--color-surface);
+  outline: var(--border-width) dashed var(--color-border-strong);
+  outline-offset: calc(-1 * var(--border-width));
+}
+
+.kanban__card {
+  position: relative;
+  display: flex;
+  flex: none;
+  flex-direction: column;
+  gap: var(--space-2);
+  min-width: 0;
+  padding: var(--space-3);
+  border: var(--border-width) solid var(--color-border);
+  border-radius: var(--radius-md);
+  background: var(--kanban-card-ground);
+  box-shadow: var(--shadow-inset-top), var(--shadow-sm);
+  transition:
+    border-color var(--duration-fast) var(--ease-out),
+    box-shadow var(--duration-base) var(--ease-out),
+    scale var(--duration-fast) var(--ease-out);
+}
+
+/* With the script a card is what the pointer grabs: no text selection
+   starting under a press, no long-press callout on a phone. */
+.js .kanban__card:not([data-kanban-locked]) {
+  cursor: grab;
+  -webkit-user-select: none;
+  user-select: none;
+  -webkit-touch-callout: none;
+}
+
+.kanban__card:focus-visible {
+  @mixin focus-ring var(--ring-offset);
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .js .kanban__card:not([data-kanban-locked], [data-kanban-dragging]):hover {
+    border-color: var(--color-border-strong);
+  }
+}
+
+.kanban__card-title {
+  color: var(--color-text);
+  font-size: var(--font-size-sm);
+  font-weight: var(--font-weight-medium);
+  overflow-wrap: break-word;
+}
+
+a.kanban__card-title {
+  text-decoration: none;
+
+  &:hover {
+    text-decoration: underline;
+  }
+
+  &:focus-visible {
+    @mixin focus-ring var(--ring-offset);
+    border-radius: var(--radius-sm);
+  }
+}
+
+.kanban__card-meta {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2);
+  color: var(--color-text-muted);
+  font-size: var(--font-size-xs);
+}
+
+/* Lifted from the keyboard: a ring as well as the shadow, so the state
+   does not rest on the shadow alone. No movement — a key press moves
+   nothing on screen but the card itself. */
+.kanban__card[data-kanban-lifted] {
+  border-color: var(--color-accent);
+  box-shadow: var(--shadow-inset-top), var(--kanban-drag-shadow);
+  @mixin focus-ring var(--ring-offset);
+}
+
+/* Following the pointer: out of the list's flow (and out of its scroll
+   box's clip: a fixed box escapes overflow), where kanban.js puts it. */
+.kanban__card[data-kanban-dragging] {
+  position: fixed;
+  z-index: var(--z-popover);
+  left: var(--kanban-x, 0);
+  top: var(--kanban-y, 0);
+  inline-size: var(--kanban-w, auto);
+  margin: 0;
+  rotate: var(--kanban-tilt, 0deg);
+  scale: var(--kanban-drag-scale);
+  box-shadow: var(--shadow-inset-top), var(--kanban-drag-shadow);
+  cursor: grabbing;
+}
+
+.kanban__placeholder {
+  flex: none;
+  block-size: var(--kanban-placeholder-height, 3rem);
+  border: var(--border-width-thick) dashed var(--color-border-strong);
+  border-radius: var(--radius-md);
+}
+
+.kanban__empty {
+  padding: var(--space-3);
+  border: var(--border-width) dashed var(--color-border);
+  border-radius: var(--radius-md);
+  color: var(--color-text-muted);
+  font-size: var(--font-size-sm);
+  text-align: center;
+}
+
+.kanban__card[data-kanban-settling] {
+  z-index: 1;
+}
+
+.kanban__footer {
+  padding-inline: var(--space-1);
+}
+
+/* While a drag runs nothing on the page selects. */
+html.is-kanban-dragging {
+  -webkit-user-select: none;
+  user-select: none;
+}
+
+/* ---------------------------------------- the no-script move menu */
+.kanban__move {
+  font-size: var(--font-size-xs);
+}
+
+.kanban__move-toggle {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1);
+  min-height: 24px;
+  padding-inline: var(--space-1);
+  border-radius: var(--radius-sm);
+  color: var(--color-text-muted);
+  cursor: pointer;
+  list-style: none;
+
+  &::-webkit-details-marker {
+    display: none;
+  }
+
+  &:focus-visible {
+    @mixin focus-ring var(--ring-offset);
+  }
+}
+
+.kanban__move[open] .kanban__move-toggle svg {
+  rotate: 180deg;
+}
+
+.kanban__move-form {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-1);
+  margin-block-start: var(--space-2);
+}
+
+.kanban__move-to {
+  min-height: 24px;
+  padding: var(--space-1) var(--space-2);
+  border: var(--border-width) solid var(--color-border-control);
+  border-radius: var(--radius-sm);
+  background: var(--color-surface);
+  color: var(--color-text);
+  font: inherit;
+  cursor: pointer;
+
+  &:focus-visible {
+    @mixin focus-ring var(--ring-offset);
+  }
+}
+
+/* The script moves cards by drag and keyboard: the menu steps aside. */
+.js .kanban__move {
+  display: none;
+}
+
+@media (forced-colors: active) {
+  .kanban__column[data-kanban-target] .kanban__list {
+    outline-color: Highlight;
+  }
+
+  .kanban__card[data-kanban-dragging],
+  .kanban__card[data-kanban-lifted] {
+    outline: var(--border-width-thick) solid Highlight;
+  }
+
+  .kanban__column[data-over] {
+    border-style: double;
+    border-width: var(--border-width-thick);
+  }
+}

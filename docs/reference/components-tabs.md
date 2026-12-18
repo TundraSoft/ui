@@ -48,6 +48,17 @@ list's edge, `"pills"` a filled thumb gliding behind the tab.
 - `"underline"`
 - `"pills"`
 
+### `TabsIndicator`
+
+How the selected tab is shown changing. `"glide"`: the bar or the thumb
+glides to it, its text changing colour on its own. `"clip"`: a copy of
+the strip painted in the selected style is clipped to the selected tab
+and the clip slides, so the text changes colour exactly at the
+indicator's edge (tabs.js; without the script both look the same).
+
+- `"glide"`
+- `"clip"`
+
 ### `TabItem`
 
 | Prop | Type | Required | Description |
@@ -66,6 +77,7 @@ list's edge, `"pills"` a filled thumb gliding behind the tab.
 | `active` | `string` |  | The selected tab's id. @default the first tab that is not disabled |
 | `orientation` | `TabsOrientation` |  | Default: "horizontal". |
 | `variant` | `TabsVariant` |  | Default: "underline". |
+| `indicator` | `TabsIndicator` |  | Default: "glide". |
 | `ariaLabel` | `string` |  | The tab list's accessible name, when no heading beside it names it. |
 | `attrs` | `Attrs` |  | Extra attributes on the root; a `class` merges. |
 
@@ -96,12 +108,57 @@ when the panels are all on this page.
 | `id` | `string` |  | The nav's id. |
 | `orientation` | `TabsOrientation` |  | `"vertical"` stacks the links from 768px (a section nav beside the page); below that they are the horizontal strip. @default "horizontal" |
 | `variant` | `TabsVariant` |  | Default: "underline". |
+| `indicator` | `TabsIndicator` |  | Default: "glide". |
 | `listAttrs` | `Attrs` |  | Attributes on the strip (`.tabs__list`) itself — a class merges (a scroll fade, a sticky strip). |
 | `attrs` | `Attrs` |  | Extra attributes on the `<nav>`; a `class` merges. |
 
 ## Usage
 
 Each example as the rAPId call and the HTML it renders — the markup a plain page writes by hand. Icons are inline SVG in the real output; they are shortened to `<svg …>…</svg>` here.
+
+### Pills whose text changes colour at the pill's edge
+
+`indicator: "clip"`: a copy of the strip in the selected style is clipped to the selected tab and the clip slides on a click (the arrow keys jump). `TabLinks` takes it too.
+
+```ts
+Tabs({
+  id: "range",
+  variant: "pills",
+  indicator: "clip",
+  ariaLabel: "Range",
+  items: [
+    {
+      id: "range-7d",
+      label: "7 days",
+      content: html`
+        <p>Last week.</p>
+      `,
+    },
+    {
+      id: "range-30d",
+      label: "30 days",
+      content: html`
+        <p>Last month.</p>
+      `,
+    },
+  ],
+})
+```
+
+```html
+<div class="tabs tabs--pills tabs--clip" id="range">
+  <div class="tabs__list" role="tablist" aria-label="Range">
+    <button type="button" class="tabs__tab" role="tab" id="tab-range-7d" aria-selected="true" tabindex="0" aria-controls="panel-range-7d">7 days</button>
+    <button type="button" class="tabs__tab" role="tab" id="tab-range-30d" aria-selected="false" tabindex="-1" aria-controls="panel-range-30d">30 days</button>
+  </div>
+  <div class="tabs__panel" role="tabpanel" id="panel-range-7d" aria-labelledby="tab-range-7d" tabindex="0">
+    <p>Last week.</p>
+  </div>
+  <div class="tabs__panel" role="tabpanel" id="panel-range-30d" aria-labelledby="tab-range-30d" tabindex="0" hidden>
+    <p>Last month.</p>
+  </div>
+</div>
+```
 
 ### Tabs that are pages
 
@@ -254,12 +311,12 @@ TabLinks({
 
 Classes defined by `components/tabs/tabs.css` — structural, token-driven; override from an unlayered stylesheet (see [Theming](../UI-Theming.md)):
 
-`.js`, `.tabs`, `.tabs--pills`, `.tabs--vertical`, `.tabs__count`, `.tabs__icon`, `.tabs__list`, `.tabs__panel`, `.tabs__tab`
+`.js`, `.tabs`, `.tabs--clip`, `.tabs--links`, `.tabs--pills`, `.tabs--vertical`, `.tabs__clip`, `.tabs__clip-tab`, `.tabs__count`, `.tabs__icon`, `.tabs__list`, `.tabs__panel`, `.tabs__tab`
 
 ## Behaviour
 
 `components/tabs/tabs.js` ships in `ui.js` (delegated on `document`, re-initialised after a rAPId swap).
 
-Attributes it reads or writes: `data-tabs-ready`.
+Attributes it reads or writes: `data-tabs-clip`, `data-tabs-ready`.
 
-Events: `rapid:swapped`, `tabs:change`.
+Events: `rapid:swapped`, `tabs:change`, `tabs:refresh`.

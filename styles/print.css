@@ -42,7 +42,9 @@
   .tooltip__content,
   .popover__panel,
   .dropdown__panel,
-  .context-menu {
+  .context-menu,
+  .action-strip__more,
+  .action-strip--collapse:not(.action-strip--start-expanded) > .action-strip__items {
     display: none;
   }
 
@@ -87,8 +89,15 @@
   .code__pre,
   .diff__scroll,
   .live-feed--scroll .live-feed__list,
+  .kanban__list,
   .chat {
     max-height: none;
+    overflow: visible;
+  }
+
+  /* A board's columns wrap onto the page instead of scrolling sideways. */
+  .kanban__columns {
+    flex-wrap: wrap;
     overflow: visible;
   }
 
@@ -98,6 +107,13 @@
     opacity: 1;
     transform: none;
     filter: none;
+    clip-path: none;
     transition: none;
+    animation: none;
+  }
+
+  .reveal :is(img, video, picture, [data-reveal-media]) {
+    scale: none;
+    animation: none;
   }
 }

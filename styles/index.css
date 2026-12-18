@@ -121,6 +121,7 @@
 
 /* v3.3 additions (2026-12-02) */
 @import "../components/sortable/sortable.css" layer(components);
+@import "../components/inbox/inbox.css" layer(components);
 @import "../components/inline-edit/inline-edit.css" layer(components);
 
 /* Section, CompareTable, LogoCloud, Chat */
@@ -144,6 +145,18 @@
 @import "../components/streaming-text/streaming-text.css" layer(components);
 @import "../components/like-button/like-button.css" layer(components);
 @import "../components/liquid-gauge/liquid-gauge.css" layer(components);
+
+/* Round 4 (2026-12-18) */
+@import "../components/kanban/kanban.css" layer(components);
+
+/* Round 4: gestures (2026-12-18) */
+@import "../components/pull-refresh/pull-refresh.css" layer(components);
+@import "../components/card-stack/card-stack.css" layer(components);
+
+/* Round 4 display (2026-12-18) */
+@import "../components/activity-heatmap/activity-heatmap.css" layer(components);
+@import "../components/before-after/before-after.css" layer(components);
+@import "../components/shortcuts/shortcuts.css" layer(components);
 
 /* Motion effects (2026-12-16) — after every component, so a ripple host's
    overflow and a hold fill's clip win over a component's own rules. */

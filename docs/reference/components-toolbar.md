@@ -95,6 +95,12 @@ Toolbar({
         </div>
       </div>
     </div>
+    <template data-select-option>
+      <div class="combobox__option" role="option" aria-selected="false" data-value="">
+        <span class="combobox__option-label"></span>
+        <span class="combobox__check" aria-hidden="true"></span>
+      </div>
+    </template>
   </div>
   <div class="toolbar__end">
     <button type="button" class="btn btn--sm">New invoice</button>

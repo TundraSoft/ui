@@ -13,7 +13,12 @@
  * A script that sets the native control's `value` or `disabled` itself
  * (no `change`, because nothing was picked) dispatches `select:refresh`
  * on it, and the UI follows both — the editor's block-style picker does
- * this as the caret moves between paragraphs and headings. */
+ * this as the caret moves between paragraphs and headings. A script that
+ * refills the native control's <option>s (a list that depends on another
+ * field) dispatches the same event: when the options differ from the
+ * list's, the list is rebuilt from them (value, label, disabled, optgroup
+ * headings) by cloning the Select's own <template data-select-option>, and
+ * an option that keeps its value keeps its lead. */
 (() => {
   function ui(select) {
     const root = select.querySelector("[data-select-ui]");
@@ -70,8 +75,109 @@
   document.addEventListener("change", (event) => {
     if (event.target.matches?.(".select__native")) mirror(event.target);
   });
+  /** The native control's options as the list should show them (the placeholder left out). */
+  function nativeRows(native, placeholder) {
+    const rows = [];
+    for (const el of native.children) {
+      const group = el.tagName === "OPTGROUP" ? el.label : undefined;
+      const opts = group === undefined ? [el] : [...el.children];
+      for (const o of opts) {
+        if (o.tagName !== "OPTION") continue;
+        if (placeholder && o.value === "" && o.disabled && !rows.length && group === undefined) continue;
+        rows.push({ value: o.value, label: o.label || o.textContent.trim(), disabled: o.disabled, group });
+      }
+    }
+    return rows;
+  }
+
+  function listRows(listbox) {
+    let group;
+    const rows = [];
+    for (const el of listbox.children) {
+      if (el.classList.contains("combobox__group")) group = el.textContent.trim();
+      else if (el.matches(".combobox__option:not(.combobox__option--create)")) {
+        rows.push({
+          value: el.getAttribute("data-value") ?? "",
+          label: (el.querySelector(".combobox__option-label")?.textContent ?? "").trim(),
+          disabled: el.getAttribute("aria-disabled") === "true",
+          group,
+        });
+      }
+    }
+    return rows;
+  }
+
+  const same = (a, b) =>
+    a.length === b.length &&
+    a.every((r, i) =>
+      r.value === b[i].value && r.label === b[i].label && r.disabled === b[i].disabled && r.group === b[i].group
+    );
+
+  /** Rebuild the list from the native options when they changed; true when it did. */
+  function rebuild(native) {
+    const select = native.closest("[data-select]");
+    const u = ui(select);
+    const template = select?.querySelector("template[data-select-option]");
+    const listbox = u?.root.querySelector(".combobox__options[role='listbox']");
+    if (!u || !template || !listbox) return false;
+    const rows = nativeRows(native, u.input?.hasAttribute("data-placeholder"));
+    if (same(rows, listRows(listbox))) return false;
+    const leads = new Map(
+      u.options.map((o) => [o.getAttribute("data-value"), o.querySelector(".combobox__option-lead")]),
+    );
+    const base = u.input?.id ?? native.id.replace(/-native$/, "");
+    const emptyText = listbox.querySelector(".combobox__empty:not([data-combobox-note])")?.textContent ??
+      listbox.getAttribute("data-combobox-empty") ?? "No matches.";
+    listbox.querySelectorAll(
+      ".combobox__option:not(.combobox__option--create), .combobox__group, .combobox__empty",
+    ).forEach((el) => el.remove());
+    const before = listbox.querySelector(".combobox__option--create, .combobox__more, .combobox__hints");
+    let group;
+    rows.forEach((row, i) => {
+      if (row.group !== undefined && row.group !== group) {
+        const heading = document.createElement("div");
+        heading.className = "combobox__group";
+        heading.setAttribute("role", "presentation");
+        heading.textContent = row.group;
+        listbox.insertBefore(heading, before);
+      }
+      group = row.group;
+      const option = template.content.firstElementChild.cloneNode(true);
+      option.id = `${base}-opt-${i}`;
+      option.setAttribute("data-value", row.value);
+      if (row.disabled) option.setAttribute("aria-disabled", "true");
+      option.querySelector(".combobox__option-label").textContent = row.label;
+      const lead = leads.get(row.value);
+      if (lead) option.prepend(lead.cloneNode(true));
+      listbox.insertBefore(option, before);
+    });
+    if (!rows.length) {
+      const empty = document.createElement("div");
+      empty.className = "combobox__empty";
+      empty.setAttribute("role", "option");
+      empty.setAttribute("aria-disabled", "true");
+      empty.textContent = emptyText;
+      listbox.insertBefore(empty, before);
+    }
+    const count = listbox.querySelector(".combobox__count");
+    if (count && !count.hasAttribute("data-combobox-total")) {
+      const n = rows.length;
+      count.textContent = (n === 1
+        ? count.getAttribute("data-label-match-one") ?? "{n} match"
+        : count.getAttribute("data-label-match-other") ?? "{n} matches").replace("{n}", String(n));
+    }
+    return true;
+  }
+
   document.addEventListener("select:refresh", (event) => {
-    if (event.target.matches?.(".select__native")) mirror(event.target);
+    const native = event.target;
+    if (!native.matches?.(".select__native")) return;
+    // An open list being rebuilt under the pointer is closed first.
+    if (rebuild(native)) {
+      const u = ui(native.closest("[data-select]"));
+      if (u?.input?.getAttribute("aria-expanded") === "true") u.input.click();
+    }
+    mirror(native);
   });
   // A form reset puts the native control back without a `change`.
   document.addEventListener("reset", (event) => {

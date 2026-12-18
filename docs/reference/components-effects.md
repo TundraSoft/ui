@@ -69,8 +69,19 @@ every one of them stands still) and in forced colours.
 | `burst` | `boolean | "click"` |  | Confetti from the element. `true` (`"swap"`): when the request it started — a `[data-action]` click, or the submit of a `form[data-action]` it belongs to — comes back with a 2xx and is swapped in. `"click"`: on every click (a like, a done tick). Scripts call `uiEffects.burst(el)`. |
 | `focusGlide` | `boolean` |  | On a container (or `<body>`): one focus ring travels from control to control instead of each control drawing its own, reshaping to each. It takes the danger colour on an `aria-invalid` control. Forced colours keep the controls' own rings. |
 | `morph` | `string` |  | A shared-element name: when a rAPId swap (which rides a View Transition) replaces an element carrying it with another carrying the same name — a card in a list and the hero of its detail — the one grows into the other instead of cross-fading. Names are made safe for CSS; give each element on a page its own (`card-42`, `card-42-title`). Browsers without View Transitions just swap. |
+| `shimmer` | `boolean | "busy"` |  | A soft band of light crosses the text, then pauses: "working", without a spinner and without hiding the words. `"busy"` shimmers only while the element, or a region around it, has `aria-busy="true"` — the attribute the work already sets — and rests the moment it goes. The resting text is `--color-text-muted`; under reduced motion it stays there, and forced colours show plain text. CSS only. |
+| `beam` | `boolean | { speed?: BeamSpeed }` |  | A short light travels around the element's border, to point at one thing (the recommended plan, a new feature). It follows the border's radius, only paints, and holds still under reduced motion. Where the browser cannot animate a registered angle (`CSS.registerProperty`, checked by effects.js) the border is simply accent-coloured, as it is without the script; forced colours keep the plain border. One per screen. |
+| `dock` | `boolean | number` |  | On a flex row of items (a launcher): each item grows by how close a mouse pointer is (up to 1.75×, or the number given), from the row's bottom edge, and its neighbours move aside to make room — `scale` and `translate` only. effects.js writes `--dock-spread` (px each side) on the row and widens its ground by that much. Never on touch, without a hovering fine pointer, or under reduced motion; keyboard focus only shows an item's tip (`tipAttrs`). Decoration for a playful launcher, not a working toolbar. |
 | `decode` | `boolean | "hover"` |  | The text scrambles through random characters and settles left to right, when it first scrolls into view (so also when a swap brings it in). `"hover"`: again each time a pointer comes onto it. For short text — a heading, a figure's caption, a status word: links and emphasis inside are set aside while it plays. Screen readers read the plain text throughout. Scripts call `uiEffects.decode(el)`. |
 | `fold` | `boolean | string` |  | Delete collapse: on a delete trigger — a `[data-action]` button, a `form[data-action]` or its submit button — the row the delete removes folds away as soon as the request leaves (its height closes while it fades), so the reply has nothing left to jump; a failed request opens it again and shakes it. `true`: the row is the request's swap target (`data-target`), else the closest `[data-fold-row]`, `<tr>` or `<li>`; a string names it as a selector. Without the runtime the delete is a plain post. For a delete that can be undone, use `undoAttrs` instead. |
+
+### `BeamSpeed`
+
+How long the border beam takes to go once round: 3 s, 6 s or 10 s.
+
+- `"fast"`
+- `"calm"`
+- `"slow"`
 
 ### `SwipeLabels`
 
@@ -172,6 +183,85 @@ Card({ title: "Pro", body: "$24 / month", attrs: effectAttrs({ tilt: 8 }) })
     <div class="card__body">$24 / month</div>
   </div>
 </div>
+```
+
+### A label that shimmers while the work runs
+
+`shimmer: "busy"` lights the text only while the region around it is `aria-busy="true"`; when the reply replaces the region, or the attribute goes, it is plain text again.
+
+```ts
+html`
+  <div id="summary" aria-busy="true" aria-live="polite">
+    <p><span ${renderAttrs(effectAttrs({ shimmer: "busy" }))}>Reading 14 documents…</span></p>
+  </div>
+`
+```
+
+```html
+<div id="summary" aria-busy="true" aria-live="polite">
+  <p>
+    <span data-shimmer="busy">Reading 14 documents…</span>
+  </p>
+</div>
+```
+
+### The recommended plan, pointed at
+
+One beam per screen. `speed` is `fast`, `calm` (the default) or `slow`.
+
+```ts
+Card({ title: "Team", body: "$24 per seat, billed yearly", attrs: effectAttrs({ beam: { speed: "slow" } }) })
+```
+
+```html
+<div class="card" data-beam="slow">
+  <div class="card__content">
+    <div class="card__header">
+      <div class="card__heading">
+        <div class="card__title">Team</div>
+      </div>
+    </div>
+    <div class="card__body">$24 per seat, billed yearly</div>
+  </div>
+</div>
+```
+
+### A launcher that magnifies under the pointer
+
+On the flex row that holds the items. The bar is yours; the effect grows the items and widens the bar's ground to make room. Each item names itself and shows its tip on focus.
+
+```ts
+html`<ul class="launcher" ${renderAttrs(effectAttrs({ dock: true }))}>${
+  ([["/", "Home", "home"], ["/links", "Links", "link"], ["/inbox", "Inbox", "mail"]] as [
+    string,
+    string,
+    IconName,
+  ][]).map(([href, label, icon]) =>
+    html`<li><a href="${href}" aria-label="${label}" ${renderAttrs(tipAttrs(label))}>${
+      Icon(icon, { size: 20 })
+    }</a></li>`
+  )
+}</ul>`
+```
+
+```html
+<ul class="launcher" data-dock="">
+  <li>
+    <a href="/" aria-label="Home" data-tip="Home">
+      <svg width="20" height="20" width="2" …>…</svg>
+    </a>
+  </li>
+  <li>
+    <a href="/links" aria-label="Links" data-tip="Links">
+      <svg width="20" height="20" width="2" …>…</svg>
+    </a>
+  </li>
+  <li>
+    <a href="/inbox" aria-label="Inbox" data-tip="Inbox">
+      <svg width="20" height="20" width="2" width="18" height="14" …>…</svg>
+    </a>
+  </li>
+</ul>
 ```
 
 ### A heading that decodes into place
@@ -329,10 +419,10 @@ html`<ul class="stack">${
 
 Classes defined by `components/effects/effects.css` — structural, token-driven; override from an unlayered stylesheet (see [Theming](../UI-Theming.md)):
 
-`.btn--ghost`, `.btn--outline`, `.btn--subtle`, `.effect-burst`, `.effect-burst__bit`, `.effect-decode__glyphs`, `.effect-decode__rest`, `.effect-decode__text`, `.effect-glide`, `.effect-positioned`, `.effect-ripple`, `.effect-shine`, `.effect-spotlight`, `.has-ripple`, `.input`, `.input--invalid`, `.is-decoding`, `.is-gliding`, `.is-swipe-armed`, `.is-swipe-settling`, `.is-swiping`, `.swipe-row`, `.swipe-row--actions`, `.swipe-row__action`, `.swipe-row__action--accent`, `.swipe-row__action--danger`, `.swipe-row__action--success`, `.swipe-row__action--warning`, `.swipe-row__actions`, `.swipe-row__actions--end`, `.swipe-row__actions--start`, `.swipe-row__card`, `.swipe-row__close`, `.swipe-row__content`, `.swipe-row__form`, `.swipe-row__hint`, `.swipe-row__under`, `.toast`
+`.btn--ghost`, `.btn--outline`, `.btn--subtle`, `.effect-beam`, `.effect-burst`, `.effect-burst__bit`, `.effect-decode__glyphs`, `.effect-decode__rest`, `.effect-decode__text`, `.effect-dock`, `.effect-dock-item`, `.effect-glide`, `.effect-positioned`, `.effect-ripple`, `.effect-shine`, `.effect-spotlight`, `.has-beam`, `.has-ripple`, `.input`, `.input--invalid`, `.is-decoding`, `.is-dock-entering`, `.is-dock-settling`, `.is-gliding`, `.is-swipe-armed`, `.is-swipe-settling`, `.is-swiping`, `.swipe-row`, `.swipe-row--actions`, `.swipe-row__action`, `.swipe-row__action--accent`, `.swipe-row__action--danger`, `.swipe-row__action--success`, `.swipe-row__action--warning`, `.swipe-row__actions`, `.swipe-row__actions--end`, `.swipe-row__actions--start`, `.swipe-row__card`, `.swipe-row__close`, `.swipe-row__content`, `.swipe-row__form`, `.swipe-row__hint`, `.swipe-row__under`, `.toast`
 
 ## Behaviour
 
 `components/effects/effects.js` ships in `ui.js` (delegated on `document`, re-initialised after a rAPId swap).
 
-Attributes it reads or writes: `data-action`, `data-burst`, `data-decode`, `data-focus-glide`, `data-fold`, `data-fold-row`, `data-magnetic`, `data-morph`, `data-ripple`, `data-spotlight`, `data-spotlight-item`, `data-target`, `data-tilt`.
+Attributes it reads or writes: `data-action`, `data-beam`, `data-burst`, `data-decode`, `data-dock`, `data-dock-item`, `data-focus-glide`, `data-fold`, `data-fold-row`, `data-magnetic`, `data-morph`, `data-ripple`, `data-shimmer`, `data-spotlight`, `data-spotlight-item`, `data-target`, `data-tilt`, `data-tip`.

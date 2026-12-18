@@ -91,7 +91,14 @@ import { usage as effectsUsage } from "./usage/effects.ts";
 import { usage as rollingNumberUsage } from "./usage/rolling-number.ts";
 import { usage as resendUsage } from "./usage/resend.ts";
 import { usage as uptimeBarUsage } from "./usage/uptime-bar.ts";
+import { usage as kanbanUsage } from "./usage/kanban.ts";
+import { usage as pullRefreshUsage } from "./usage/pull-refresh.ts";
+import { usage as cardStackUsage } from "./usage/card-stack.ts";
+import { usage as activityHeatmapUsage } from "./usage/activity-heatmap.ts";
+import { usage as beforeAfterUsage } from "./usage/before-after.ts";
+import { usage as shortcutsUsage } from "./usage/shortcuts.ts";
 import { usage as notificationBellUsage } from "./usage/notification-bell.ts";
+import { usage as inboxUsage } from "./usage/inbox.ts";
 import { usage as statusIslandUsage } from "./usage/status-island.ts";
 import { usage as statusMarkUsage } from "./usage/status-mark.ts";
 import { usage as streamingTextUsage } from "./usage/streaming-text.ts";
@@ -168,7 +175,14 @@ const splitUsage: Record<string, UsageExample[]>[] = [
   rollingNumberUsage,
   resendUsage,
   uptimeBarUsage,
+  kanbanUsage,
+  pullRefreshUsage,
+  cardStackUsage,
+  activityHeatmapUsage,
+  beforeAfterUsage,
+  shortcutsUsage,
   notificationBellUsage,
+  inboxUsage,
   statusIslandUsage,
   statusMarkUsage,
   streamingTextUsage,
@@ -1803,6 +1817,27 @@ const ownUsage: Record<string, UsageExample[]> = {
           }],
         }),
     },
+    {
+      title: "A bar that lifts on scroll, marks the current link and folds what does not fit",
+      note:
+        '`scroll: "shadow"` adds a shadow once the page has moved (`"hide"` slides the bar away on the way down). `indicator` draws a bar under the current link that glides after the pointer. `overflow: "more"` folds the links that do not fit into a trailing More panel from 768px.',
+      render: () =>
+        Navbar({
+          id: "docs-bar",
+          brand: "Acme",
+          scroll: "shadow",
+          indicator: true,
+          overflow: "more",
+          links: [
+            { href: "/", label: "Overview" },
+            { href: "/features", label: "Features" },
+            { href: "/integrations", label: "Integrations" },
+            { href: "/customers", label: "Customers" },
+            { href: "/pricing", label: "Pricing", active: true },
+            { href: "/changelog", label: "Changelog" },
+          ],
+        }),
+    },
   ],
   "components/otp": [
     {
@@ -1937,6 +1972,23 @@ const ownUsage: Record<string, UsageExample[]> = {
           inputAttrs: { "data-table-filter": "" },
         }),
     },
+    {
+      title: "A period switch whose text turns at the thumb's edge",
+      note:
+        '`indicator: "clip"` paints a copy of the labels in the checked style, clipped to the thumb: it slides with a click and jumps with the arrow keys.',
+      render: () =>
+        Segmented({
+          id: "period",
+          name: "period",
+          ariaLabel: "Period",
+          value: "week",
+          indicator: "clip",
+          options: [{ value: "day", label: "Day" }, { value: "week", label: "Week" }, {
+            value: "month",
+            label: "Month",
+          }],
+        }),
+    },
   ],
   "components/select": [
     {
@@ -2058,6 +2110,23 @@ const ownUsage: Record<string, UsageExample[]> = {
       title: "The drawer toggle for a header",
       note: "`SidebarLayout` renders one for you; use this when the header carries its own.",
       render: () => SidebarToggle({ targetId: "nav", label: "Menu" }),
+    },
+    {
+      title: "Collapsed state from a cookie, a shortcut and a resizable edge",
+      note:
+        "`collapsed` renders the rail (or the full sidebar) on the server, so nothing snaps in after the first paint; it wins over the choice the script stored. Keep it in a cookie from `sidebar:collapse` (`detail.collapsed`) and pass it back on the next render. `shortcut` makes a key toggle it; `resizable` adds a drag handle on the end edge (`sidebar:resize`, `detail.width`).",
+      render: () =>
+        Sidebar({
+          id: "app-nav",
+          brand: "Acme",
+          collapsed: true,
+          collapsible: { shortcut: "[" },
+          resizable: true,
+          items: [
+            { label: "Dashboard", href: "/", icon: Icon("dashboard", { size: 18 }), active: true },
+            { label: "Invoices", href: "/invoices", icon: Icon("invoice", { size: 18 }) },
+          ],
+        }),
     },
   ],
   "components/skeleton": [
@@ -2183,6 +2252,34 @@ const ownUsage: Record<string, UsageExample[]> = {
     },
   ],
   "components/tabs": [
+    {
+      title: "Pills whose text changes colour at the pill's edge",
+      note:
+        '`indicator: "clip"`: a copy of the strip in the selected style is clipped to the selected tab and the clip slides on a click (the arrow keys jump). `TabLinks` takes it too.',
+      render: () =>
+        Tabs({
+          id: "range",
+          variant: "pills",
+          indicator: "clip",
+          ariaLabel: "Range",
+          items: [
+            {
+              id: "range-7d",
+              label: "7 days",
+              content: html`
+                <p>Last week.</p>
+              `,
+            },
+            {
+              id: "range-30d",
+              label: "30 days",
+              content: html`
+                <p>Last month.</p>
+              `,
+            },
+          ],
+        }),
+    },
     {
       title: "Tabs that are pages",
       note:

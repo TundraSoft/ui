@@ -57,17 +57,10 @@
 }
 
 /* -------------------------------------------------------------- magnetic */
-/* `translate`, so the element's own transform (a button's press scale)
-   still applies. Near: it follows quickly; let go: it springs back. */
-[data-magnetic] {
-  translate: var(--magnetic-x, 0px) var(--magnetic-y, 0px);
-  transition: translate calc(var(--duration-slow) * 1.4) var(--ease-spring);
-}
-
-[data-magnetic].is-attracted {
-  transition-duration: var(--duration-fast);
-  transition-timing-function: var(--ease-out);
-}
+/* effects.js moves it on `translate` (inline, eased with WAAPI: near, it
+   follows quickly on --ease-out; let go, it springs back on --ease-spring),
+   so the element's own transform (a button's press scale) still applies and
+   an app's own `transition` on the element cannot undo the movement. */
 
 /* ------------------------------------------------------------------ tilt */
 [data-tilt] {
@@ -272,8 +265,188 @@
   object-fit: cover;
 }
 
+/* --------------------------------------------------------------- shimmer */
+/* A narrow soft band (a third of the text's width) crosses the muted text
+   from the reading start, then pauses — a still frame reads as one light
+   on muted text, not two colours split mid-word. background-clip: text,
+   so the glyphs are the gradient: the resting stops are --shimmer-rest
+   (--color-text-muted, 4.5:1 or better on surface and canvas, light and
+   dark) and the band is --shimmer-light (--color-text). CSS only.
+   `data-shimmer="busy"` shimmers only while it, or a region around it,
+   has aria-busy="true", and is plain text otherwise. */
+[data-shimmer] {
+  --shimmer-rest: var(--color-text-muted);
+  --shimmer-light: var(--color-text);
+  --shimmer-duration: 2.2s;
+}
+
+[data-shimmer=""],
+[aria-busy="true"] [data-shimmer="busy"],
+[data-shimmer="busy"][aria-busy="true"] {
+  color: var(--shimmer-rest);
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  [data-shimmer=""],
+  [aria-busy="true"] [data-shimmer="busy"],
+  [data-shimmer="busy"][aria-busy="true"] {
+    background: linear-gradient(
+      90deg,
+      var(--shimmer-rest) 0 40%,
+      var(--shimmer-light) 50%,
+      var(--shimmer-rest) 60% 100%
+    )
+      100% 0 / 300% 100% no-repeat;
+    -webkit-background-clip: text;
+    background-clip: text;
+    color: transparent;
+    animation: effect-shimmer var(--shimmer-duration) var(--ease-in-out) infinite;
+  }
+
+  [dir="rtl"] [data-shimmer],
+  [data-shimmer][dir="rtl"] {
+    animation-name: effect-shimmer-rtl;
+  }
+}
+
+/* 300% wide: at 100% the band sits off the start, at 0% off the end; it
+   crosses in the first 65% and rests for the rest. */
+@keyframes effect-shimmer {
+  0% {
+    background-position: 100% 0;
+  }
+
+  65%,
+  100% {
+    background-position: 0% 0;
+  }
+}
+
+@keyframes effect-shimmer-rtl {
+  0% {
+    background-position: 0% 0;
+  }
+
+  65%,
+  100% {
+    background-position: 100% 0;
+  }
+}
+
+/* ------------------------------------------------------------------ beam */
+/* A short light round the border: effects.js adds an .effect-beam layer —
+   a conic gradient turning on the registered --beam-angle, masked to the
+   border ring (the content box cut out of the border box), with the
+   host's radius. Until then (no script, a browser that cannot register
+   the angle — an unregistered custom property animates in one jump — or
+   no mask-composite) the border is simply accent-coloured. */
+[data-beam] {
+  --beam-color: var(--color-accent);
+  --beam-glint: var(--color-accent-strong);
+  --beam-width: var(--border-width-thick);
+  --beam-duration: 6s;
+}
+
+[data-beam="fast"] {
+  --beam-duration: 3s;
+}
+
+[data-beam="slow"] {
+  --beam-duration: 10s;
+}
+
+[data-beam]:not(.has-beam) {
+  border-color: var(--beam-color);
+}
+
+/* The mask images are alpha, not colour: black is "keep". */
+.effect-beam {
+  position: absolute;
+  inset: calc(var(--border-width) * -1);
+  padding: var(--beam-width);
+  border-radius: inherit;
+  pointer-events: none;
+  background: conic-gradient(
+    from var(--beam-angle, 0deg),
+    transparent 0 70%,
+    var(--beam-color) 86%,
+    var(--beam-glint) 92%,
+    var(--beam-color) 96%,
+    transparent 100%
+  );
+  -webkit-mask-image: linear-gradient(black 0 0), linear-gradient(black 0 0);
+  -webkit-mask-clip: content-box, border-box;
+  -webkit-mask-composite: xor;
+  mask-image: linear-gradient(black 0 0), linear-gradient(black 0 0);
+  mask-clip: content-box, border-box;
+  mask-composite: exclude;
+  animation: effect-beam var(--beam-duration) linear infinite;
+}
+
+@keyframes effect-beam {
+  to {
+    --beam-angle: 360deg;
+  }
+}
+
+/* The light holds still where it is drawn first. */
+@media (prefers-reduced-motion: reduce) {
+  .effect-beam {
+    animation: none;
+  }
+}
+
+/* ------------------------------------------------------------------ dock */
+/* effects.js scales each item (`scale`, from the row's bottom edge) and
+   moves its neighbours aside (`translate`) — compositor work only — and
+   writes --dock-spread, how far the row's ground widens each side. The
+   wider ground is the row's ::before (a pseudo-element, so a <ul> row
+   keeps only <li> children), inheriting its own background, border,
+   radius and shadow, shown only while it moves. */
+.effect-dock {
+  isolation: isolate;
+}
+
+.effect-dock-item {
+  transform-origin: 50% 100%;
+}
+
+.effect-dock::before {
+  content: "";
+  position: absolute;
+  inset-block: calc(var(--dock-edge-y, 0px) * -1);
+  inset-inline: calc((var(--dock-edge-x, 0px) + var(--dock-spread, 0px)) * -1);
+  z-index: -1;
+  border: inherit;
+  border-radius: inherit;
+  background: inherit;
+  box-shadow: inherit;
+  pointer-events: none;
+  visibility: hidden;
+}
+
+.effect-dock.is-docking::before {
+  visibility: visible;
+}
+
+.effect-dock:is(.is-dock-entering, .is-dock-settling) .effect-dock-item {
+  transition: scale var(--duration-base) var(--ease-out), translate var(--duration-base) var(--ease-out);
+}
+
+.effect-dock:is(.is-dock-entering, .is-dock-settling)::before {
+  transition: inset-inline var(--duration-base) var(--ease-out);
+}
+
 /* ---------------------------------------------------- forced colours */
 @media (forced-colors: active) {
+  [data-shimmer] {
+    background: none;
+    color: CanvasText;
+    animation: none;
+  }
+
+  .effect-beam,
+  .effect-dock::before,
   .effect-ripple,
   .effect-shine,
   .effect-spotlight,
@@ -285,10 +458,23 @@
   [data-tilt] {
     transform: none;
   }
+
+  .effect-dock-item {
+    scale: none;
+    translate: none;
+  }
 }
 
 /* Paper: nothing of this prints. */
 @media print {
+  [data-shimmer] {
+    background: none;
+    color: inherit;
+    animation: none;
+  }
+
+  .effect-beam,
+  .effect-dock::before,
   .effect-ripple,
   .effect-shine,
   .effect-spotlight,
@@ -298,9 +484,11 @@
   }
 
   [data-tilt],
-  [data-magnetic] {
+  [data-magnetic],
+  .effect-dock-item {
     transform: none;
     translate: none;
+    scale: none;
   }
 }
 

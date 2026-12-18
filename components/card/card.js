@@ -6,7 +6,9 @@
  *   card's own ⋮ menu — the shown `[data-row-actions]` kebab (or, for an
  *   icon strip on a phone, its `[data-action-strip-more]`), clicked, so the
  *   Dropdown opens with focus on its first item exactly as from the
- *   keyboard. One menu, as an Explorer row has. Text fields keep the
+ *   keyboard. One menu, as an Explorer row has. A collapsible icon strip
+ *   (`menu.collapse`) folded behind its ⋮ expands, focus on its first
+ *   icon; one already expanded takes focus. Text fields keep the
  *   browser's own menu, and so does a card whose actions are all on show
  *   (icons from 768px): there is nothing hidden to open.
  * - `[data-card-select]` (`Card({ select })`): ticking the box marks its
@@ -34,7 +36,9 @@
       .find((el) => el.closest("[data-card-menu]") === card && el.getClientRects().length > 0);
     if (!trigger) return false;
     if (trigger.getAttribute("aria-expanded") === "true") {
-      const panel = globalThis.uiFind(trigger.getAttribute("data-row-actions") ?? "");
+      // A Dropdown's panel, or a collapsible icon strip's items (aria-controls).
+      const controls = trigger.getAttribute("aria-controls");
+      const panel = globalThis.uiFind(trigger.getAttribute("data-row-actions") ?? (controls ? `#${controls}` : ""));
       (panel?.querySelector("a[href], button:not(:disabled)") ?? trigger).focus();
     } else {
       trigger.click();

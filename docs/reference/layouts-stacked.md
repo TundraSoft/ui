@@ -58,9 +58,14 @@ StackedLayout({
   <header class="layout__header">
     <nav class="navbar">
       <div class="navbar__brand">Acme</div>
-      <button type="button" class="navbar__toggle js-only" data-toggle="#navbar-nav" aria-expanded="false" aria-controls="navbar-nav" aria-label="Toggle navigation">&#9776;</button>
+      <button type="button" class="navbar__toggle js-only" data-toggle="#navbar-nav" data-toggle-class aria-expanded="false" aria-controls="navbar-nav" aria-label="Toggle navigation">
+        <span class="navbar__toggle-icon" aria-hidden="true">
+          <svg width="20" height="20" width="2" …>…</svg>
+          <svg width="20" height="20" width="2" …>…</svg>
+        </span>
+      </button>
       <div class="navbar__nav" id="navbar-nav">
-        <a class="navbar__link navbar__link--active" href="/">Home</a>
+        <a class="navbar__link navbar__link--active" href="/" aria-current="page">Home</a>
         <a class="navbar__link" href="/pricing">Pricing</a>
       </div>
       <div class="navbar__spacer"></div>
@@ -101,7 +106,12 @@ StackedLayout({
   <header class="layout__header layout__header--sub">
     <nav class="navbar">
       <div class="navbar__brand">Acme</div>
-      <button type="button" class="navbar__toggle js-only" data-toggle="#navbar-nav" aria-expanded="false" aria-controls="navbar-nav" aria-label="Toggle navigation">&#9776;</button>
+      <button type="button" class="navbar__toggle js-only" data-toggle="#navbar-nav" data-toggle-class aria-expanded="false" aria-controls="navbar-nav" aria-label="Toggle navigation">
+        <span class="navbar__toggle-icon" aria-hidden="true">
+          <svg width="20" height="20" width="2" …>…</svg>
+          <svg width="20" height="20" width="2" …>…</svg>
+        </span>
+      </button>
       <div class="navbar__nav" id="navbar-nav">
         <a class="navbar__link" href="/how">How it works</a>
       </div>

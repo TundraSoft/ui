@@ -62,6 +62,25 @@ The built-in text of a `Navbar`.
 | --- | --- | --- | --- |
 | `toggle` | `string` | yes | Accessible name of the phone-menu toggle. |
 | `submenu` | `string` | yes | Accessible name of the disclosure button beside a parent that is also a link; `{label}` is the link's label. |
+| `current` | `string` | yes | Read after the label of a parent button whose panel holds the current page (visually hidden; a parent that is a link says it with `aria-current="true"` instead). |
+| `more` | `string` | yes | The trailing disclosure that links fold into when the bar runs out of room (`overflow: "more"`). |
+
+### `NavbarScroll`
+
+What a sticky bar does as the page scrolls: `shadow` lifts it with a
+shadow once the page has moved, `hide` slides it out of view on the way
+down and back on the way up.
+
+- `"shadow"`
+- `"hide"`
+
+### `NavbarOverflow`
+
+What happens to top-level links that do not fit the bar from 768px: `more` folds them into a trailing "More" panel.
+
+```ts
+type NavbarOverflow = "more"
+```
 
 ### `NavbarProps`
 
@@ -73,6 +92,9 @@ The built-in text of a `Navbar`.
 | `actions` | `string | Html` |  | Extra content pinned to the end, e.g. a user menu or theme switch. |
 | `menuActions` | `Html` |  | Controls that move into the collapsed phone menu (below 768px), after the links — where `actions` has run out of room. Hidden on wider screens. The usual pairing: the same control in `actions` carries `hide-md`, so each width shows it exactly once. Renders the menu toggle even when there are no `links`. |
 | `hover` | `boolean` |  | Panels (`items` / `mega`) also open when a mouse rests on their link and close shortly after it leaves. Never the only way: a click, a tap and the keyboard work the same with or without it. |
+| `scroll` | `NavbarScroll` |  | The sticky bar reacts to the page scrolling. `shadow`: a shadow once the page has scrolled (a CSS scroll-driven animation where the browser has one, navbar.js otherwise). `hide`: it slides up out of view while the page scrolls down and comes back as soon as it scrolls up — never while focus is inside it, a panel or the phone menu is open; focus arriving in it brings it back. Inside a layout header the header moves. |
+| `indicator` | `boolean` |  | From 768px a bar under the current top-level link that glides to the link the pointer is over and back (keyboard focus moves it at once). |
+| `overflow` | `NavbarOverflow` |  | `more`: from 768px, top-level links that do not fit fold into a trailing "More" panel (`labels.more`), last first, and come back as room returns (navbar.js measures). Without the script nothing folds. |
 | `labels` | `Partial` |  | Replaces any of the built-in text. |
 | `attrs` | `Attrs` |  | Extra attributes on the `<nav>`; a `class` merges. |
 
@@ -100,9 +122,14 @@ Navbar({
 ```html
 <nav class="navbar">
   <div class="navbar__brand">Acme</div>
-  <button type="button" class="navbar__toggle js-only" data-toggle="#navbar-nav" aria-expanded="false" aria-controls="navbar-nav" aria-label="Toggle navigation">&#9776;</button>
+  <button type="button" class="navbar__toggle js-only" data-toggle="#navbar-nav" data-toggle-class aria-expanded="false" aria-controls="navbar-nav" aria-label="Toggle navigation">
+    <span class="navbar__toggle-icon" aria-hidden="true">
+      <svg width="20" height="20" width="2" …>…</svg>
+      <svg width="20" height="20" width="2" …>…</svg>
+    </span>
+  </button>
   <div class="navbar__nav" id="navbar-nav">
-    <a class="navbar__link navbar__link--active" href="/">Home</a>
+    <a class="navbar__link navbar__link--active" href="/" aria-current="page">Home</a>
     <a class="navbar__link" href="/docs">Docs</a>
     <a class="navbar__link" href="/pricing">Pricing</a>
   </div>
@@ -158,7 +185,12 @@ Navbar({
 ```html
 <nav class="navbar" id="site" data-navbar="">
   <div class="navbar__brand">Acme</div>
-  <button type="button" class="navbar__toggle js-only" data-toggle="#site-nav" aria-expanded="false" aria-controls="site-nav" aria-label="Toggle navigation">&#9776;</button>
+  <button type="button" class="navbar__toggle js-only" data-toggle="#site-nav" data-toggle-class aria-expanded="false" aria-controls="site-nav" aria-label="Toggle navigation">
+    <span class="navbar__toggle-icon" aria-hidden="true">
+      <svg width="20" height="20" width="2" …>…</svg>
+      <svg width="20" height="20" width="2" …>…</svg>
+    </span>
+  </button>
   <div class="navbar__nav" id="site-nav">
     <div class="navbar__item navbar__item--mega" data-navbar-item>
       <button type="button" class="navbar__link navbar__link--parent" aria-expanded="false" aria-controls="site-nav-panel-0" data-navbar-trigger="">
@@ -214,7 +246,7 @@ Navbar({
       </div>
     </div>
     <div class="navbar__item" data-navbar-item>
-      <a class="navbar__link navbar__link--active" href="/docs">Docs</a>
+      <a class="navbar__link navbar__link--active" href="/docs" aria-current="true">Docs</a>
       <button type="button" class="navbar__disclosure js-only" aria-expanded="false" aria-controls="site-nav-panel-1" data-navbar-trigger="" aria-label="Docs submenu">
         <span class="navbar__chevron">
           <svg width="14" height="14" width="2" …>…</svg>
@@ -264,7 +296,12 @@ Navbar({
 ```html
 <nav class="navbar" id="top" data-navbar="" data-navbar-hover="">
   <div class="navbar__brand">Acme</div>
-  <button type="button" class="navbar__toggle js-only" data-toggle="#top-nav" aria-expanded="false" aria-controls="top-nav" aria-label="Toggle navigation">&#9776;</button>
+  <button type="button" class="navbar__toggle js-only" data-toggle="#top-nav" data-toggle-class aria-expanded="false" aria-controls="top-nav" aria-label="Toggle navigation">
+    <span class="navbar__toggle-icon" aria-hidden="true">
+      <svg width="20" height="20" width="2" …>…</svg>
+      <svg width="20" height="20" width="2" …>…</svg>
+    </span>
+  </button>
   <div class="navbar__nav" id="top-nav">
     <div class="navbar__item" data-navbar-item>
       <button type="button" class="navbar__link navbar__link--parent" aria-expanded="false" aria-controls="top-nav-panel-0" data-navbar-trigger="">
@@ -297,16 +334,113 @@ Navbar({
 </nav>
 ```
 
+### A bar that lifts on scroll, marks the current link and folds what does not fit
+
+`scroll: "shadow"` adds a shadow once the page has moved (`"hide"` slides the bar away on the way down). `indicator` draws a bar under the current link that glides after the pointer. `overflow: "more"` folds the links that do not fit into a trailing More panel from 768px.
+
+```ts
+Navbar({
+  id: "docs-bar",
+  brand: "Acme",
+  scroll: "shadow",
+  indicator: true,
+  overflow: "more",
+  links: [
+    { href: "/", label: "Overview" },
+    { href: "/features", label: "Features" },
+    { href: "/integrations", label: "Integrations" },
+    { href: "/customers", label: "Customers" },
+    { href: "/pricing", label: "Pricing", active: true },
+    { href: "/changelog", label: "Changelog" },
+  ],
+})
+```
+
+```html
+<nav class="navbar navbar--scroll-shadow navbar--indicator" id="docs-bar" data-navbar="" data-navbar-scroll="shadow" data-navbar-indicator="" data-navbar-overflow="more">
+  <div class="navbar__brand">Acme</div>
+  <button type="button" class="navbar__toggle js-only" data-toggle="#docs-bar-nav" data-toggle-class aria-expanded="false" aria-controls="docs-bar-nav" aria-label="Toggle navigation">
+    <span class="navbar__toggle-icon" aria-hidden="true">
+      <svg width="20" height="20" width="2" …>…</svg>
+      <svg width="20" height="20" width="2" …>…</svg>
+    </span>
+  </button>
+  <div class="navbar__nav" id="docs-bar-nav">
+    <a class="navbar__link" href="/" data-navbar-index="0">Overview</a>
+    <a class="navbar__link" href="/features" data-navbar-index="1">Features</a>
+    <a class="navbar__link" href="/integrations" data-navbar-index="2">Integrations</a>
+    <a class="navbar__link" href="/customers" data-navbar-index="3">Customers</a>
+    <a class="navbar__link navbar__link--active" href="/pricing" aria-current="page" data-navbar-index="4">Pricing</a>
+    <a class="navbar__link" href="/changelog" data-navbar-index="5">Changelog</a>
+    <div class="navbar__item navbar__more" data-navbar-item data-navbar-more hidden>
+      <button type="button" class="navbar__link navbar__link--parent" aria-expanded="false" aria-controls="docs-bar-nav-panel-more" data-navbar-trigger>
+        <span class="navbar__link-label">More</span>
+        <span class="navbar__chevron">
+          <svg width="14" height="14" width="2" …>…</svg>
+        </span>
+      </button>
+      <div class="navbar__panel" id="docs-bar-nav-panel-more" data-navbar-panel hidden>
+        <ul class="navbar__sublist">
+          <li class="navbar__subitem" data-navbar-more-for="0" hidden="">
+            <a class="navbar__sublink" href="/">
+              <span class="navbar__sublink-text">
+                <span class="navbar__sublink-label">Overview</span>
+              </span>
+            </a>
+          </li>
+          <li class="navbar__subitem" data-navbar-more-for="1" hidden="">
+            <a class="navbar__sublink" href="/features">
+              <span class="navbar__sublink-text">
+                <span class="navbar__sublink-label">Features</span>
+              </span>
+            </a>
+          </li>
+          <li class="navbar__subitem" data-navbar-more-for="2" hidden="">
+            <a class="navbar__sublink" href="/integrations">
+              <span class="navbar__sublink-text">
+                <span class="navbar__sublink-label">Integrations</span>
+              </span>
+            </a>
+          </li>
+          <li class="navbar__subitem" data-navbar-more-for="3" hidden="">
+            <a class="navbar__sublink" href="/customers">
+              <span class="navbar__sublink-text">
+                <span class="navbar__sublink-label">Customers</span>
+              </span>
+            </a>
+          </li>
+          <li class="navbar__subitem" data-navbar-more-for="4" hidden="">
+            <a class="navbar__sublink navbar__sublink--active" href="/pricing" aria-current="page">
+              <span class="navbar__sublink-text">
+                <span class="navbar__sublink-label">Pricing</span>
+              </span>
+            </a>
+          </li>
+          <li class="navbar__subitem" data-navbar-more-for="5" hidden="">
+            <a class="navbar__sublink" href="/changelog">
+              <span class="navbar__sublink-text">
+                <span class="navbar__sublink-label">Changelog</span>
+              </span>
+            </a>
+          </li>
+        </ul>
+      </div>
+    </div>
+  </div>
+  <div class="navbar__spacer"></div>
+</nav>
+```
+
 ## CSS hooks
 
 Classes defined by `components/navbar/navbar.css` — structural, token-driven; override from an unlayered stylesheet (see [Theming](../UI-Theming.md)):
 
-`.is-closing`, `.js`, `.js-only`, `.navbar`, `.navbar__actions`, `.navbar__brand`, `.navbar__chevron`, `.navbar__disclosure`, `.navbar__item`, `.navbar__item--mega`, `.navbar__link`, `.navbar__link--active`, `.navbar__link--parent`, `.navbar__mega`, `.navbar__mega-body`, `.navbar__mega-column`, `.navbar__mega-columns`, `.navbar__mega-featured`, `.navbar__mega-title`, `.navbar__menu-actions`, `.navbar__nav`, `.navbar__panel`, `.navbar__panel--mega`, `.navbar__spacer`, `.navbar__sublink`, `.navbar__sublink--active`, `.navbar__sublink-description`, `.navbar__sublink-icon`, `.navbar__sublink-label`, `.navbar__sublink-text`, `.navbar__sublist`, `.navbar__toggle`, `.navbar__toggle--sidebar`
+`.is-closing`, `.js`, `.js-only`, `.layout__header`, `.navbar`, `.navbar--indicator`, `.navbar--scroll-shadow`, `.navbar__actions`, `.navbar__brand`, `.navbar__chevron`, `.navbar__disclosure`, `.navbar__item`, `.navbar__item--mega`, `.navbar__link`, `.navbar__link--active`, `.navbar__link--parent`, `.navbar__mega`, `.navbar__mega-body`, `.navbar__mega-column`, `.navbar__mega-columns`, `.navbar__mega-featured`, `.navbar__mega-title`, `.navbar__menu-actions`, `.navbar__more`, `.navbar__more-group`, `.navbar__nav`, `.navbar__panel`, `.navbar__panel--mega`, `.navbar__spacer`, `.navbar__sublink`, `.navbar__sublink--active`, `.navbar__sublink-description`, `.navbar__sublink-icon`, `.navbar__sublink-label`, `.navbar__sublink-text`, `.navbar__sublist`, `.navbar__toggle`, `.navbar__toggle--sidebar`, `.navbar__toggle-icon`
 
 ## Behaviour
 
 `components/navbar/navbar.js` ships in `ui.js` (delegated on `document`, re-initialised after a rAPId swap).
 
-Attributes it reads or writes: `data-navbar-hover`, `data-navbar-item`, `data-navbar-panel`, `data-navbar-trigger`.
+Attributes it reads or writes: `data-action`, `data-navbar-folded`, `data-navbar-hidden`, `data-navbar-hover`, `data-navbar-index`, `data-navbar-indicator`, `data-navbar-indicator-idle`, `data-navbar-indicator-instant`, `data-navbar-indicator-ready`, `data-navbar-item`, `data-navbar-more`, `data-navbar-more-for`, `data-navbar-overflow`, `data-navbar-panel`, `data-navbar-scroll`, `data-navbar-scroll-host`, `data-navbar-scrolled`, `data-navbar-trigger`, `data-toggle`.
 
 Events: `navbar:close`, `navbar:open`.

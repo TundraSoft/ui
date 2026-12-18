@@ -19,7 +19,7 @@ import { FormField } from "../../components/form-field/form-field.ts";
 import { Form } from "../../components/form/form.ts";
 import { Input } from "../../components/input/input.ts";
 import { Lightbox } from "../../components/lightbox/lightbox.ts";
-import { Navbar } from "../../components/navbar/navbar.ts";
+import { Navbar, NAVBAR_LABELS } from "../../components/navbar/navbar.ts";
 import { Sidebar } from "../../components/sidebar/sidebar.ts";
 import { SiteFooter } from "../../components/site-footer/site-footer.ts";
 import { Switch } from "../../components/switch/switch.ts";
@@ -508,6 +508,292 @@ function doubledAttributes(markup: string, name: string): string[] {
   check(!auto.includes("form-savebar") && !auto.includes("data-guard"), "Form({ saveBar, autosubmit }) rendered a bar");
 }
 
+/* ------------------------------------------------- round 4: Kanban */
+{
+  const { Kanban, KanbanCard, KanbanColumn, kanbanMove } = await import("../../components/kanban/kanban.ts");
+  const columns = [
+    { id: "todo", title: "To do", cards: [{ id: "a", title: "Alpha" }, { id: "b", title: "Beta", locked: true }] },
+    { id: "done", title: "Done", limit: 1, cards: [{ id: "c", title: "Gamma" }, { id: "d", title: "Delta" }] },
+    { id: "later", title: "Later", cards: [] },
+  ];
+  const props = { id: "kb", columns, action: "/move", csrfToken: "t0k", fields: { board: "b1" } };
+  const flat = (markup: Html) => out(markup).replace(/\s+/g, " ").replace(/ >/g, ">").replace(/> </g, "><").trim();
+  const board = flat(Kanban(props));
+  const forms = [...board.matchAll(/<\/?form\b/g)].map((m) => m[0]);
+  const nested = forms.some((tag, i) => tag === "<form" && forms[i + 1] === "<form");
+  check(
+    !nested && forms.filter((tag) => tag === "<form").length === 4,
+    `Kanban: a form opened inside a form, or not one move form per movable card plus the board's (${forms.length})`,
+  );
+  const move =
+    /<form class="kanban__form" id="kb-move" method="post" action="\/move" data-action="\/move" data-target="#kb" data-swap="outer" data-kanban-form="" hidden="">([\s\S]*?)<\/form>/
+      .exec(board);
+  check(
+    move !== null && move[1].includes('name="_csrf" value="t0k"') && move[1].includes('name="board" value="b1"') &&
+      ["card", "from", "column", "index"].every((f) => move[1].includes(`name="${f}" data-kanban-field="${f}">`)),
+    `Kanban: the board's move form lacks its target, CSRF, extra fields or card/from/column/index (${move?.[0]})`,
+  );
+  check(
+    board.includes('id="kb-card-a" data-kanban-card="a" data-kanban-title="Alpha"') &&
+      board.includes("data-kanban-locked") && !/kb-card-b[\s\S]*?kanban__move[\s\S]*?kb-card-c/.test(board) &&
+      /name="column" value="done" aria-label="Move Alpha to Done">Done</.test(board),
+    "Kanban: card ids, the locked card or the no-script move buttons are wrong",
+  );
+  check(
+    /id="kb-col-done" data-kanban-column="done" data-kanban-column-title="Done" aria-labelledby="kb-col-done-title" data-over=""/
+      .test(board) &&
+      board.includes('data-kanban-count="2" data-kanban-limit="1"') && board.includes(">2 / 1<") &&
+      board.includes(">Cards: 2 of 1<") && board.includes('class="kanban__over"'),
+    "Kanban: an over-limit column is not marked with its count, limit and words",
+  );
+  check(
+    /data-kanban-empty="" hidden="">No cards</.test(board) && /data-kanban-empty="">No cards</.test(board),
+    "Kanban: the empty note is not hidden in a filled column and shown in an empty one",
+  );
+  // §3: one column and one card render alone, byte-identical to their place in the board.
+  const lone = flat(KanbanColumn(props, "done"));
+  check(
+    board.includes(lone) && lone === flat(KanbanColumn(props, columns[1])) && lone.startsWith("<section"),
+    "KanbanColumn: the fragment differs from the board's column, or by id vs object",
+  );
+  check(
+    board.includes(flat(KanbanCard(props, columns[0], columns[0].cards[0]))),
+    "KanbanCard: the fragment differs from the board's card",
+  );
+  let threw = false;
+  try {
+    KanbanColumn(props, "nope");
+  } catch {
+    threw = true;
+  }
+  check(threw, "KanbanColumn: an unknown column id did not throw");
+  // Client-only: no forms at all; a label names the board.
+  const client = flat(Kanban({ id: "c", label: "Board", columns }));
+  check(
+    !client.includes("<form") && client.includes('aria-labelledby="c-label"') &&
+      client.includes('<h2 class="kanban__label" id="c-label">Board</h2>'),
+    "Kanban: a client-only board rendered forms, or its label does not name it",
+  );
+  const body = new URLSearchParams("card=a&from=todo&column=done&index=1");
+  check(
+    JSON.stringify(kanbanMove(body)) === '{"card":"a","column":"done","from":"todo","index":1}' &&
+      JSON.stringify(kanbanMove({ card: "a", column: "done", index: "x" })) === '{"card":"a","column":"done"}' &&
+      kanbanMove({ card: "a" }) === undefined,
+    "kanbanMove: a posted move is read wrongly",
+  );
+}
+
+/* ------------------------------------------- round 4: the notification Inbox */
+{
+  const { Inbox, InboxItem } = await import("../../components/inbox/inbox.ts");
+  const { Popover } = await import("../../components/popover/popover.ts");
+  // Popover gained panelAttrs: without it the markup is byte-identical to 0.38.
+  check(
+    out(
+      Popover({
+        id: "p",
+        trigger: html`<b>t</b>`,
+        content: html`c`,
+        ariaLabel: "L",
+        open: true,
+        loadFrom: "/x",
+        align: "end",
+      }),
+    ) ===
+      '\n    <div class="popover popover--end" data-popover>\n      <b>t</b><div class="popover__panel" id="p" role="dialog"  aria-label="L" data-action="/x" data-load="">\n        <span class="popover__arrow"></span>c\n      </div>\n    </div>\n  ',
+    "Popover: the default markup changed",
+  );
+  const panel = out(Popover({ id: "q", content: html``, panelAttrs: { class: "mine", id: "no", "data-x": "1" } }));
+  check(
+    panel.includes('class="popover__panel mine" id="q"') && panel.includes(' data-x="1"') && !panel.includes('id="no"'),
+    `Popover({ panelAttrs }): class merges, its own id stays (${panel})`,
+  );
+
+  const items = [
+    { id: "a/1", href: "/n/1", text: html`<b>Mina</b> mentioned you`, time: "2 min", unread: true },
+    { id: "b", href: "/n/2", text: "<i>read</i>", time: "Mon" },
+  ];
+  const box = out(
+    Inbox({
+      id: "ib",
+      items,
+      action: "/n/{id}/read",
+      markAllAction: "/n/read-all",
+      csrfToken: "tok",
+      href: "/notifications",
+    }),
+  );
+  const forms = box.match(/<form\b[^>]*>/g) ?? [];
+  check(
+    forms.length === 2 && !/<form\b(?:(?!<\/form>)[\s\S])*<form\b/.test(box),
+    `Inbox: one form per unread row plus mark all, none inside another (${box})`,
+  );
+  check(
+    /<form class="inbox__read" method="post" action="\/n\/a%2F1\/read" data-action="\/n\/a%2F1\/read" data-target="#ib-item-a\\\/1" data-swap="outer" data-inbox-read=""><input type="hidden" name="_csrf" value="tok"><input type="hidden" name="id" value="a\/1">/
+      .test(box),
+    `Inbox: the row's form posts its id to the action with {id} filled, swapping the row (${box})`,
+  );
+  check(
+    /<a class="inbox__link" id="ib-item-a\/1-link" href="\/n\/1"><span class="inbox__dot" aria-hidden="true"><\/span><span class="sr-only" data-inbox-unread>Unread<\/span>/
+      .test(box) && /<\/a><form class="inbox__read"/.test(box),
+    `Inbox: an unread row is a link that says Unread first, with its form beside the link (${box})`,
+  );
+  check(box.includes("&lt;i&gt;read&lt;/i&gt;"), "Inbox: a string text was not escaped");
+  check(
+    box.includes('data-action="/n/read-all" data-target="#ib-feed-list"') && box.includes('id="ib-feed-list"'),
+    `Inbox: mark all does not target the list (${box})`,
+  );
+  check(
+    box.includes('href="?inbox=unread"') && box.includes('href="?inbox=all"') &&
+      /data-inbox-tab="unread"[^>]*aria-current="page"|aria-current="page"[^>]*data-inbox-tab="unread"/.test(box),
+    `Inbox: the tabs are links, Unread current (${box})`,
+  );
+  check(
+    box.includes('class="bell btn btn--ghost btn--icon inbox__fallback" data-bell="" data-count="1"') ||
+      (box.includes("inbox__fallback") && box.includes('href="/notifications"')),
+    `Inbox({ href }): no link bell for a page without the script (${box})`,
+  );
+  check(!box.includes("data-noscript-open"), "Inbox({ href }): the panel still shows in the flow without the script");
+  check(
+    box.includes('data-unread="1"') && box.includes(">Notifications, 1 unread<") &&
+      box.includes('aria-controls="ib-panel"'),
+    `Inbox: the counts and the bell's name on the server (${box})`,
+  );
+  const bare = out(Inbox({ id: "x", items: [] }));
+  check(
+    bare.includes("data-noscript-open"),
+    "Inbox without href: the panel does not show in the flow without the script",
+  );
+  check(
+    (bare.match(/data-inbox-script/g) ?? []).length === 1 && bare.includes("data-inbox-all") &&
+      /<button type="button" class="btn btn--ghost btn--sm inbox__all-button" disabled="" data-inbox-all="">/.test(
+        bare,
+      ),
+    `Inbox without routes: mark all is a script-only button, off with nothing unread (${bare})`,
+  );
+  check(
+    /data-inbox-none="unread" tabindex="-1">/.test(bare) && /data-inbox-none="all" tabindex="-1" hidden="">/.test(bare),
+    `Inbox: with nothing unread the Unread tab's empty state shows (${bare})`,
+  );
+  const inline = out(Inbox({ id: "y", panel: "inline", tabs: false, view: "unread", items }));
+  check(
+    /^<section class="inbox inbox--inline" id="y" data-inbox="" data-view="all"/.test(inline.trim()) &&
+      inline.includes('aria-label="Notifications"') && inline.includes('<p class="inbox__title">Notifications</p>') &&
+      !inline.includes("data-inbox-tab") && !inline.includes('data-inbox-none="unread"'),
+    `Inbox({ panel: "inline", tabs: false }): a named section, a title, every row (${inline})`,
+  );
+  const live = out(Inbox({ id: "z", items, channel: "inbox", itemAction: "/n/{id}" }));
+  check(
+    live.includes('id="z-feed"') && live.includes('data-live-feed-channel="inbox"') &&
+      live.includes('data-live-feed-action="/n/{id}"') && live.includes('id="z-feed-list" role="log"'),
+    `Inbox({ channel }): the rows sit in a LiveFeed (${live})`,
+  );
+  const item = out(InboxItem({ id: "7", href: "/7", text: "x", time: "now", icon: html`<svg></svg>`, inbox: "q" }));
+  check(
+    item.startsWith('<div class="inbox__item" id="q-item-7" data-inbox-item="7">') && !item.includes("<form") &&
+      !item.includes("inbox__dot") && item.includes('class="inbox__lead inbox__lead--icon" aria-hidden="true"'),
+    `InboxItem: a read row has no marks or form (${item})`,
+  );
+}
+
+/* --------------------- round 4: before/after, activity heatmap, shortcuts */
+{
+  const { BeforeAfter } = await import("../../components/before-after/before-after.ts");
+  const { ActivityHeatmap } = await import("../../components/activity-heatmap/activity-heatmap.ts");
+  const { parseShortcut, shortcutAttrs, ShortcutKeys, ShortcutsDialog } = await import(
+    "../../components/shortcuts/shortcuts.ts"
+  );
+  const ba = out(
+    BeforeAfter({ id: "b", before: html`<i>1</i>`, after: html`<i>2</i>`, value: 33, attrs: { class: "own" } }),
+  );
+  check(
+    /<div class="before-after before-after--horizontal before-after--at-35 own" id="b" data-before-after="">/.test(
+      ba,
+    ) &&
+      /<input class="before-after__range" type="range" id="b-range" min="0" max="100" step="1" value="33" aria-label="Comparison" aria-valuetext="67% after" data-label-value="\{after\}% after">/
+        .test(ba) &&
+      !ba.includes("style=") && ba.includes('class="before-after__handle" aria-hidden="true"'),
+    `BeforeAfter: root, step class, range with its words (${ba})`,
+  );
+  const v = out(BeforeAfter({ before: html``, after: html``, orientation: "vertical", ratio: "4x3", value: 140 }));
+  check(
+    v.includes("before-after--vertical before-after--4x3 before-after--at-100") && v.includes('value="100"') &&
+      v.includes('aria-orientation="vertical"') && !v.includes(' id="'),
+    `BeforeAfter vertical: clamped, ratio, orientation, no invented id (${v})`,
+  );
+
+  const days = [{ date: "2026-03-04", count: 12 }, { date: "2026-03-05", count: 1 }, { date: "2026-03-05", count: 2 }];
+  const hm = out(
+    ActivityHeatmap({ id: "h", label: "Activity", days, end: "2026-03-07", weeks: 2, levels: [1, 3, 10] }),
+  );
+  const cells = hm.match(/<li class="heatmap__day [^"]*"[^>]*>/g) ?? [];
+  check(
+    cells.length === 14 && (hm.match(/tabindex="0"/g) ?? []).length === 1 &&
+      /tabindex="0" data-date="2026-03-07"><span class="sr-only">No contributions on 7 March 2026</.test(hm) &&
+      /heatmap__day--l4" tabindex="-1" data-date="2026-03-04"><span class="sr-only">12 contributions on 4 March 2026</
+        .test(hm) &&
+      /heatmap__day--l3" tabindex="-1" data-date="2026-03-05"><span class="sr-only">3 contributions on 5 March 2026</
+        .test(hm) &&
+      hm.includes('<span class="heatmap__total">15 contributions</span>') &&
+      hm.includes('aria-labelledby="h-label"') && hm.includes('id="h-detail" aria-hidden="true" data-heatmap-detail') &&
+      (hm.match(/heatmap__swatch/g) ?? []).length === 4 && !hm.includes("style="),
+    `ActivityHeatmap: 14 days from a Sunday, one Tab stop on the end, names, levels, total, legend (${hm})`,
+  );
+  const mon = out(ActivityHeatmap({ id: "m", label: "x", days: [], end: "2026-03-07", weeks: 1, weekStart: 1 }));
+  check(
+    (mon.match(/<li /g) ?? []).length === 6 && mon.includes("heatmap heatmap--monday") &&
+      mon.includes("<span>Mon</span><span>Tue</span>") && mon.includes("0 contributions"),
+    `ActivityHeatmap weekStart 1: the week starts on Monday (${mon})`,
+  );
+  check(
+    out(ActivityHeatmap({ id: "a", label: "x", days, end: "2026-03-07", weeks: 2 })) ===
+      out(ActivityHeatmap({ id: "a", label: "x", days: [...days].reverse(), end: "2026-03-07", weeks: 2 })),
+    "ActivityHeatmap: the order of days changes the markup",
+  );
+
+  check(
+    JSON.stringify(parseShortcut("g b")) === '[[["g"],["b"]]]' &&
+      JSON.stringify(parseShortcut("j / k")) === '[[["j"]],[["k"]]]' &&
+      JSON.stringify(parseShortcut("/")) === '[[["/"]]]' &&
+      JSON.stringify(parseShortcut("⌘+K")) === '[[["⌘","K"]]]' &&
+      JSON.stringify(parseShortcut("Ctrl++")) === '[[["Ctrl","+"]]]',
+    "parseShortcut: sequences, alternatives, chords, a lone / and a + key",
+  );
+  const sa = shortcutAttrs({ keys: "⌘+K / c", label: "Open", group: "Nav", activate: true });
+  check(
+    sa["data-shortcut"] === "⌘+K / c" && sa["data-shortcut-activate"] === "" &&
+      sa["aria-keyshortcuts"] === "Meta+K c" &&
+      shortcutAttrs({ keys: "g b", label: "x", activate: true })["aria-keyshortcuts"] === undefined &&
+      shortcutAttrs({ keys: "c", label: "x" })["data-shortcut-activate"] === undefined,
+    `shortcutAttrs: data attributes, aria-keyshortcuts only for single-step activating keys (${JSON.stringify(sa)})`,
+  );
+  const sk = out(ShortcutKeys({ keys: "g b / ⌘+K" }));
+  check(
+    sk ===
+      '<span class="kbd shortcut-keys"><kbd class="kbd__key">g</kbd><span class="kbd__plus shortcut-keys__word">then</span><kbd class="kbd__key">b</kbd><span class="kbd__plus shortcut-keys__word">or</span><kbd class="kbd__key">⌘</kbd><span class="kbd__plus" aria-hidden="true">+</span><kbd class="kbd__key">K</kbd></span>',
+    `ShortcutKeys: the Kbd markup with the joining words (${sk})`,
+  );
+  const sd = out(ShortcutsDialog());
+  check(
+    /<dialog class="modal shortcuts" data-shortcuts-dialog="" data-label-other="Other" id="shortcuts"/.test(sd) &&
+      sd.includes("data-shortcuts-filter") && sd.includes('data-shortcut="?"') &&
+      ["group", "row", "key", "plus", "then", "or"].every((t) =>
+        new RegExp(`<template\\s+data-shortcuts-${t}>`).test(sd)
+      ),
+    `ShortcutsDialog: a kit Modal with the filter, its own ? entry and the row templates (${sd})`,
+  );
+  check(
+    !out(ShortcutsDialog({ filter: false })).includes("data-shortcuts-filter"),
+    "ShortcutsDialog({ filter: false }) kept the box",
+  );
+  const js = await readTextFile("components/shortcuts/shortcuts.js");
+  check(
+    js.includes("template[data-shortcuts-${name}]") &&
+      js.includes("cloneNode(true)"),
+    "shortcuts.js does not clone the dialog's templates",
+  );
+}
+
 /* ------------------------------------- Otp result states, Select width */
 {
   const { Otp } = await import("../../components/otp/otp.ts");
@@ -601,6 +887,217 @@ function doubledAttributes(markup: string, name: string): string[] {
       tpl.includes("data-toast-text>Copied</span>") && tpl.includes("data-toast-meta></span>") &&
       tpl.includes('data-toast-autodismiss="5000"'),
     `ToastTemplate: an event-driven template with text and meta slots (${tpl})`,
+  );
+}
+
+/* ------------------------------ round 4: pull to refresh, card stack */
+{
+  const { PullRefresh, PullRefreshButton } = await import("../../components/pull-refresh/pull-refresh.ts");
+  const { CardStack } = await import("../../components/card-stack/card-stack.ts");
+
+  const pr = out(PullRefresh({
+    id: "p",
+    title: "Inbox",
+    action: "/inbox/list",
+    content: html`
+      <ul>
+        <li>a</li>
+      </ul>
+    `,
+  }));
+  check(
+    /class="pull-refresh pull-refresh--md"/.test(pr) && pr.includes('data-pull-refresh-action="/inbox/list"') &&
+      pr.includes('data-pull-refresh-state="idle"') && pr.includes('id="p-content"') &&
+      /<a [^>]*data-pull-refresh-button[^>]*href="\/inbox\/list"/.test(pr) && !pr.includes("js-only") &&
+      /class="pull-refresh__viewport" tabindex="0" role="region" aria-label="Inbox"/.test(pr) &&
+      /class="pull-refresh__cue" aria-hidden="true"/.test(pr) &&
+      pr.includes('role="status" data-pull-refresh-status') &&
+      !pr.includes("style=") && !pr.includes("data-action"),
+    `PullRefresh({ action }): a scroll region, a Refresh link to the route, a hidden cue, a status line (${pr})`,
+  );
+  const ev = out(PullRefresh({ content: html`x` }));
+  check(
+    /<button [^>]*class="[^"]*js-only[^"]*"[^>]*data-pull-refresh-button/.test(ev) && !ev.includes(' id="') &&
+      ev.includes('aria-label="Refreshable content"'),
+    `PullRefresh without an action: a JS-only Refresh button, no invented ids (${ev})`,
+  );
+  const page = out(
+    PullRefresh({ id: "f", scroll: "page", button: false, target: "#feed", threshold: 10, content: html`x` }),
+  );
+  check(
+    page.includes("pull-refresh--page") && page.includes('data-pull-refresh-scroll="page"') &&
+      !page.includes("tabindex") && !page.includes("pull-refresh__head") && page.includes('data-target="#feed"') &&
+      page.includes('data-pull-refresh-threshold="24"'),
+    `PullRefresh({ scroll: "page", button: false }): no scroll box, no head, the floor on the threshold (${page})`,
+  );
+  const ext = out(PullRefreshButton({ for: "f", attrs: { class: "mine" } }));
+  check(
+    ext.includes('data-pull-refresh-for="#f"') && !ext.includes("data-pull-refresh-button") &&
+      doubledAttributes(ext, "class").length === 0 && /class="[^"]*\bmine\b/.test(ext),
+    `PullRefreshButton: names its region, merges its class (${ext})`,
+  );
+
+  const cards = [{ id: "a", label: "Alpha", content: html`<h4>Alpha</h4>` }, { id: "b", content: html`<h4>Beta</h4>` }];
+  const cs = out(CardStack({ id: "s", label: "Review", cards, action: "/review", csrfToken: "t" }));
+  const forms = cs.match(/<form\b[^>]*>/g) ?? [];
+  check(
+    forms.length === 2 &&
+      forms.every((f) =>
+        f.includes('method="post"') && f.includes('action="/review"') && f.includes('data-action="/review"') &&
+        f.includes('data-target="#s-result"')
+      ) &&
+      (cs.match(/<input type="hidden" name="_csrf" value="t">/g) ?? []).length === 2 &&
+      cs.includes('<input type="hidden" name="card" value="a">') &&
+      (cs.match(/type="submit"[^>]*name="choice" value="keep"/g) ?? []).length === 2 &&
+      (cs.match(/data-card-stack-choice="skip"/g) ?? []).length === 2 && cs.includes('id="s-card-a"') &&
+      cs.includes('data-card-stack-label="Alpha"') && cs.includes('id="s-result" aria-live="polite"') &&
+      cs.includes('id="s-position">Card 1 of 2</p>') && cs.includes('class="card-stack__done" hidden=""') &&
+      !cs.includes("style="),
+    `CardStack({ action }): one POST form per card (card, choice, CSRF), a result line, the place (${cs})`,
+  );
+  // Never a form inside a form: each card's form closes before the next card opens.
+  check(
+    !/<form\b(?:(?!<\/form>)[\s\S])*<form\b/.test(cs),
+    `CardStack: a form opens inside another (${cs})`,
+  );
+  const plain = out(CardStack({ id: "e", label: "Triage", cards }));
+  check(
+    !plain.includes("<form") && /class="card-stack__choices js-only"/.test(plain) &&
+      !plain.includes('type="submit"') && !plain.includes("e-result"),
+    `CardStack without an action: plain JS-only buttons, no form, no result line (${plain})`,
+  );
+  const done = out(CardStack({ id: "d", label: "x", cards: [], reset: html`<a href="/again">Again</a>` }));
+  check(
+    done.includes("card-stack--done") && !/card-stack__done"[^>]*hidden/.test(done) &&
+      done.includes('<a href="/again">Again</a>') && done.includes('id="d-position">All done</p>'),
+    `CardStack with no cards: the end state, shown, with its reset slot (${done})`,
+  );
+  const target = out(CardStack({ id: "t", label: "x", cards, action: "/r", target: "#tally", swap: "outer" }));
+  check(
+    target.includes('data-target="#tally"') && target.includes('data-swap="outer"') && !target.includes("t-result"),
+    `CardStack({ target, swap }): the forms aim at the caller's region (${target})`,
+  );
+}
+
+/* ------------- round 4 effects: clip tabs / segmented, shimmer, beam, dock, clip reveal */
+{
+  const { Segmented } = await import("../../components/segmented/segmented.ts");
+  const { Reveal, RevealGroup } = await import("../../components/reveal/reveal.ts");
+  const { effectAttrs } = await import("../../components/effects/effects.ts");
+  const fnv = (text: string) => {
+    let h = 0x811c9dc5;
+    for (let i = 0; i < text.length; i++) h = Math.imul(h ^ text.charCodeAt(i), 0x01000193) >>> 0;
+    return h.toString(16);
+  };
+  const items = [
+    { id: "a", label: "A", content: html`<p>a</p>` },
+    { id: "b", label: "B", content: html`<p>b</p>`, disabled: true },
+  ];
+  const tabs = (extra: Record<string, unknown> = {}) =>
+    out(
+      html`${Tabs({ id: "t", items, ariaLabel: "x", ...extra })}${
+        Tabs({ items, variant: "pills", orientation: "vertical", active: "a", ...extra })
+      }${
+        TabLinks({
+          items: [{ label: "A", href: "/a", current: true, count: 3 }],
+          variant: "pills",
+          orientation: "vertical",
+          ...extra,
+        })
+      }`,
+    );
+  const seg = (extra: Record<string, unknown> = {}) =>
+    out(Segmented({
+      id: "s",
+      name: "s",
+      value: "a",
+      size: "sm",
+      block: true,
+      ariaLabel: "S",
+      options: [{ value: "a", label: "A", count: 2, alert: true }, { value: "b", label: "B", disabled: true }],
+      ...extra,
+    }));
+  const reveals = out(
+    html`${
+      (["fade", "rise", "scale", "blur"] as const).map((effect) =>
+        Reveal({ content: html`x`, effect, delay: "2", hide: true, once: false, from: "left" })
+      )
+    }${RevealGroup({ items: [html`a`], effect: "fade", tag: "ul" })}`,
+  );
+  const fx = JSON.stringify(
+    effectAttrs({
+      ripple: true,
+      magnetic: 0.2,
+      tilt: true,
+      spotlight: true,
+      burst: "click",
+      focusGlide: true,
+      morph: "m",
+    }),
+  );
+  // Without the new options every one renders what it always did, to the
+  // byte (FNV-1a of the render, taken against 0.38.0's templates; change
+  // the constants only with a deliberate change to that markup).
+  const fresh = { tabs: fnv(tabs()), seg: fnv(seg()), reveals: fnv(reveals), fx: fnv(fx) };
+  check(
+    fresh.tabs === "e8b133e6" && fresh.seg === "5e69550a" && fresh.reveals === "d2a34cb5" && fresh.fx === "fa249c06",
+    `Tabs / Segmented / Reveal / effectAttrs without the round-4 options changed their markup (${
+      JSON.stringify(fresh)
+    })`,
+  );
+  check(tabs({ indicator: "glide" }) === tabs(), 'Tabs({ indicator: "glide" }) is not the default');
+  check(seg({ indicator: "glide" }) === seg(), 'Segmented({ indicator: "glide" }) is not the default');
+  const clipTabs = tabs({ indicator: "clip" });
+  check(
+    (clipTabs.match(/class="tabs[^"]*\btabs--clip\b/g) ?? []).length === 3 && !clipTabs.includes("tabs__clip"),
+    `Tabs / TabLinks({ indicator: "clip" }): a class on the root and no copy in the markup (the script clones it) (${clipTabs})`,
+  );
+  const clipSeg = seg({ indicator: "clip" });
+  check(
+    /class="segmented [^"]*segmented--clip"/.test(clipSeg) && !clipSeg.includes("segmented__clip") &&
+      clipSeg.replace(" segmented--clip", "") === seg(),
+    `Segmented({ indicator: "clip" }) adds more than its class (${clipSeg})`,
+  );
+
+  const clip = (from?: "bottom" | "top" | "left" | "right" | "center") =>
+    out(Reveal({ content: html`<img src="a.jpg" alt="">`, effect: "clip", from }));
+  check(
+    clip().includes('data-reveal="clip"') && !clip().includes("data-reveal-from") &&
+      !clip("bottom").includes("data-reveal-from") && clip("center").includes('data-reveal-from="center"'),
+    `Reveal({ effect: "clip" }): bottom is the unmarked default, other edges are named (${clip("center")})`,
+  );
+  const group = out(RevealGroup({ items: [html`a`, html`b`], effect: "clip", from: "right" }));
+  check(
+    (group.match(/data-reveal="clip" data-reveal-from="right"/g) ?? []).length === 2,
+    `RevealGroup({ effect: "clip", from }) does not pass the edge to each item (${group})`,
+  );
+
+  const attrs = effectAttrs({ shimmer: true, beam: true, dock: true });
+  check(
+    attrs["data-shimmer"] === "" && attrs["data-beam"] === "" && attrs["data-dock"] === "",
+    `effectAttrs({ shimmer, beam, dock }) (${JSON.stringify(attrs)})`,
+  );
+  const tuned = effectAttrs({ shimmer: "busy", beam: { speed: "fast" }, dock: 1.5 });
+  const calm = effectAttrs({ beam: { speed: "calm" } });
+  check(
+    tuned["data-shimmer"] === "busy" && tuned["data-beam"] === "fast" && tuned["data-dock"] === "1.5" &&
+      calm["data-beam"] === "",
+    `effectAttrs: shimmer "busy", beam speed, dock scale (${JSON.stringify({ tuned, calm })})`,
+  );
+  const off = effectAttrs({ shimmer: false, beam: false, dock: false });
+  check(
+    off["data-shimmer"] === undefined && off["data-beam"] === undefined && off["data-dock"] === undefined,
+    "effectAttrs: a false shimmer / beam / dock still adds an attribute",
+  );
+
+  // The clip copy is cloned from the real items by one shared helper.
+  const clipJs = await readTextFile("shared/js/clip.js");
+  const tabsJs = await readTextFile("components/tabs/tabs.js");
+  const segJs = await readTextFile("components/segmented/segmented.js");
+  check(
+    /globalThis\.uiClip = \{ sync, place, instant \}/.test(clipJs) && tabsJs.includes("uiClip.sync") &&
+      segJs.includes("uiClip.sync") && !/createElement\("span"\)/.test(tabsJs + segJs),
+    "Tabs and Segmented must build the clip copy through shared/js/clip.js",
   );
 }
 
@@ -1113,6 +1610,100 @@ function doubledAttributes(markup: string, name: string): string[] {
   same(picksFrom({}, "city"), { picked: [], created: [] }, "picksFrom, nothing posted");
 }
 
+/* ------------------- round 4: ActionStrip({ collapse }), threaded through */
+{
+  const { ActionStrip } = await import("../../components/action-strip/action-strip.ts");
+  const { Card } = await import("../../components/card/card.ts");
+  const { Explorer } = await import("../../components/explorer/explorer.ts");
+  const fnv = (text: string) => {
+    let h = 0x811c9dc5;
+    for (let i = 0; i < text.length; i++) h = Math.imul(h ^ text.charCodeAt(i), 0x01000193) >>> 0;
+    return h.toString(16);
+  };
+  const items = [
+    { label: "Open", icon: "externalLink" as const, href: "#" },
+    { label: "Del", icon: "trash" as const, danger: true, post: "/d", confirm: "x" },
+  ];
+  // Without `collapse` every caller renders what it did before, to the byte
+  // (FNV-1a of the renders; change it only with a deliberate change).
+  const legacy = [
+    ActionStrip({ id: "a", items, ariaLabel: "A" }),
+    ActionStrip({ id: "b", items, always: true }),
+    RowActions({ id: "r", display: "icons", items }),
+    RowActions({ id: "r", items }),
+    RowActions({ id: "r", display: "menu", items }),
+    Card({ id: "c", title: "T", menu: { items, display: "icons" } }),
+    Card({ id: "c", title: "T", menu: { items } }),
+    Explorer({
+      id: "e",
+      ariaLabel: "Files",
+      items: [{ kind: "item", id: "1", label: "x" }],
+      actionsDisplay: "strip",
+      actions: () => ({ quick: [{ label: "Q", icon: "copy", copy: "z" }], menu: items }),
+    }),
+    Explorer({
+      id: "e",
+      ariaLabel: "Files",
+      items: [{ kind: "item", id: "1", label: "x" }],
+      actions: () => ({ menu: items }),
+    }),
+  ].map((h) => out(h)).join("\n----\n");
+  check(fnv(legacy) === "15afaa23", `collapse: the markup without it changed (hash ${fnv(legacy)})`);
+
+  // Folded by default: no js-only, a toggle naming the strip and its items, no dialog popup in the markup.
+  const folded = out(ActionStrip({ id: "f", items, ariaLabel: "Actions for INV-2048", collapse: true }));
+  check(
+    /^\s*<div\s+class="action-strip action-strip--collapse" id="f" role="group" aria-label="Actions for INV-2048" data-action-strip="#action-sheet" data-action-strip-collapse="click"><div class="action-strip__items" id="f-items">/
+      .test(folded) &&
+      /<button type="button"\s+class="btn btn--ghost btn--sm btn--icon action-strip__more" aria-expanded="false" aria-controls="f-items" data-action-strip-more>/
+        .test(folded) &&
+      /<span class="sr-only">Actions for INV-2048<\/span><\/button><\/div>/.test(folded) &&
+      !/js-only|aria-haspopup|is-open/.test(folded),
+    `ActionStrip({ collapse: true }): folded markup (${folded})`,
+  );
+  // Start expanded: the state is in the markup, not left to the script.
+  const shown = out(ActionStrip({ id: "g", items, collapse: { start: "expanded", open: "hover" } }));
+  check(
+    /class="action-strip action-strip--collapse action-strip--start-expanded is-open"/.test(shown) &&
+      /data-action-strip-collapse="hover"/.test(shown) && /aria-expanded="true" aria-controls="g-items"/.test(shown),
+    `ActionStrip({ collapse: { start: "expanded" } }): open in the markup (${shown})`,
+  );
+  check(
+    !/action-strip--always/.test(out(ActionStrip({ id: "h", items, always: true, collapse: true }))),
+    "ActionStrip: always has no effect with collapse",
+  );
+  // Threaded through every caller.
+  check(
+    /id="r-icons"[^>]*data-action-strip-collapse="click"/.test(
+      out(RowActions({ id: "r", display: "icons", items, collapse: true })),
+    ),
+    "RowActions({ display: icons, collapse }) does not collapse",
+  );
+  check(
+    /id="c-icons"[^>]*data-action-strip-collapse="hover"/.test(
+      out(Card({ id: "c", title: "T", menu: { items, display: "icons", collapse: { open: "hover" } } })),
+    ),
+    "Card({ menu: { collapse } }) does not collapse",
+  );
+  const ex = out(Explorer({
+    id: "e",
+    ariaLabel: "Files",
+    items: [{ kind: "item", id: "1", label: "x" }],
+    actionsDisplay: "icons",
+    actionsCollapse: { start: "expanded" },
+    actions: () => ({ quick: [{ label: "Q", icon: "copy", copy: "z" }], menu: items }),
+  }));
+  check(
+    /class="explorer explorer--flat explorer--icons"/.test(ex) &&
+      /<span class="explorer__strip">\s*<div\s+class="action-strip action-strip--collapse action-strip--start-expanded is-open" id="e-act-1-icons"/
+        .test(ex) &&
+      /class="explorer__menu"><div class="dropdown/.test(ex) &&
+      // The quick action stays beside the strip, not inside it.
+      (ex.match(/data-action-strip-item/g) ?? []).length === 2,
+    `Explorer({ actionsDisplay: "icons", actionsCollapse }): strip of the menu items beside the menu (${ex})`,
+  );
+}
+
 /* ------------------------- Card: menu, select, status, edit; CardGrid */
 {
   const { Card, CardEdit, CardHeader } = await import("../../components/card/card.ts");
@@ -1473,7 +2064,7 @@ function doubledAttributes(markup: string, name: string): string[] {
   const diffs = out(html`${DiffView({ lines, title: "t" })}${DiffView({ lines, view: "split", maxHeight: "sm" })}`);
   const fresh = { editors: fnv(editors), diffs: fnv(diffs) };
   check(
-    fresh.editors === "70e70ad9" && fresh.diffs === "2d7010e7",
+    fresh.editors === "5df546eb" && fresh.diffs === "2d7010e7",
     `Editor / DiffView without the new props no longer render their original markup (${JSON.stringify(fresh)})`,
   );
   for (const added of ["data-suggest", "editor__suggest", "mention"]) {
@@ -1624,11 +2215,19 @@ function doubledAttributes(markup: string, name: string): string[] {
     links: [{ href: "/", label: "Home", active: true }, { href: "/docs", label: "Docs" }],
     actions: "Sign in",
   }));
+  // Round 4 changed it on purpose, once: the phone-menu toggle is class-only
+  // (`data-toggle-class`, so the links never get `hidden`) and draws the
+  // `menu` icon that turns into `x`; the current link says aria-current.
+  const { Icon } = await import("../../shared/icons.ts");
+  const glyph = `<span class="navbar__toggle-icon" aria-hidden="true">${out(Icon("menu", { size: 20 }))}${
+    out(Icon("x", { size: 20 }))
+  }</span>`;
   const expected = '\n    <nav  class="navbar" id="n"><div class="navbar__brand">Acme</div>\n' +
-    '        <button type="button" class="navbar__toggle js-only" data-toggle="#n-nav" aria-expanded="false"\n' +
-    '          aria-controls="n-nav" aria-label="Toggle navigation">&#9776;</button><div class="navbar__nav"\n' +
-    '          id="n-nav"><a class="navbar__link navbar__link--active" href="/">Home</a>' +
-    '<a class="navbar__link" href="/docs">Docs</a></div>\n' +
+    '        <button type="button" class="navbar__toggle js-only" data-toggle="#n-nav" data-toggle-class\n' +
+    '          aria-expanded="false" aria-controls="n-nav" aria-label="Toggle navigation">' + glyph +
+    "</button><div\n" +
+    '          class="navbar__nav" id="n-nav"><a class="navbar__link navbar__link--active" href="/" aria-current="page">' +
+    'Home</a><a class="navbar__link" href="/docs">Docs</a></div>\n' +
     '      <div class="navbar__spacer"></div><div class="navbar__actions">Sign in</div></nav>\n  ';
   check(plain === expected, `Navbar without panels no longer renders its original markup (${JSON.stringify(plain)})`);
   check(
@@ -1748,6 +2347,98 @@ function doubledAttributes(markup: string, name: string): string[] {
   check(
     defaults.includes('aria-label="Docs submenu"') && defaults.includes('id="navbar-nav-panel-0"'),
     `Navbar: default labels / ids (${defaults.slice(0, 500)})`,
+  );
+}
+
+/* ------------------------------------- Navbar and Sidebar: round 4 options */
+{
+  const links = [{ href: "/", label: "Home", active: true }, { href: "/docs", label: "Docs" }];
+  const plain = out(Navbar({ id: "n", links }));
+  check(
+    !/data-navbar-(scroll|indicator|overflow|index|more)|navbar--(scroll|indicator)|navbar__more/.test(plain),
+    `Navbar: a bar without scroll / indicator / overflow carries their hooks (${plain})`,
+  );
+  check(
+    plain.includes("data-toggle-class") && !plain.includes("&#9776;"),
+    "Navbar: the phone menu toggle is not class-only, or still draws the text glyph",
+  );
+  for (const mode of ["shadow", "hide"] as const) {
+    const bar = out(Navbar({ id: "n", links, scroll: mode }));
+    check(
+      bar.includes(`data-navbar-scroll="${mode}"`) && bar.includes(`navbar--scroll-${mode}`),
+      `Navbar({ scroll: "${mode}" }) lacks its class or hook`,
+    );
+  }
+  const ind = out(Navbar({ id: "n", links, indicator: true }));
+  check(
+    ind.includes('data-navbar-indicator=""') && /class="navbar navbar--indicator"/.test(ind),
+    "Navbar({ indicator }) lacks its class or hook",
+  );
+  // A current section: a parent button says it in its name, a parent link with aria-current="true".
+  const sections = out(Navbar({
+    id: "s",
+    links: [
+      { label: "Products", items: [{ href: "/a", label: "A", active: true }] },
+      { href: "/docs", label: "Docs", items: [{ href: "/b", label: "B", active: true }] },
+      { href: "/own", label: "Own", active: true, items: [{ href: "/c", label: "C" }] },
+    ],
+  }));
+  check(
+    /<span class="navbar__link-label">Products<span class="sr-only">, current section<\/span><\/span>/.test(sections) &&
+      /<a class="navbar__link navbar__link--active" href="\/docs" aria-current="true">/.test(sections) &&
+      /<a class="navbar__link navbar__link--active" href="\/own" aria-current="page">/.test(sections),
+    `Navbar: a current section is not announced (${sections.slice(0, 900)})`,
+  );
+  const folding = out(Navbar({
+    id: "m",
+    overflow: "more",
+    links: [
+      { href: "/a", label: "A" },
+      { label: "P", items: [{ href: "/x", label: "X" }] },
+      { href: "/q", label: "Q", mega: [{ title: "T", items: [{ href: "/y", label: "Y" }] }] },
+    ],
+  }));
+  const copies = [...folding.matchAll(/data-navbar-more-for="(\d)"/g)].map((m) => m[1]).join();
+  check(
+    folding.includes('data-navbar-overflow="more"') &&
+      folding.includes('<a class="navbar__link" href="/a" data-navbar-index="0">') &&
+      folding.includes('data-navbar-item data-navbar-index="1"') &&
+      /<div class="navbar__item navbar__more" data-navbar-item data-navbar-more hidden>/.test(folding) &&
+      folding.includes('aria-controls="m-nav-panel-more"') && folding.includes(">More</span>") && copies === "0,1,2" &&
+      /id="m-nav-panel-more-group-2">Q<\/p>\s*<ul class="navbar__sublist"\s+aria-labelledby="m-nav-panel-more-group-2">.*href="\/q".*href="\/y"/s
+        .test(folding),
+    `Navbar({ overflow: "more" }) does not render numbered links and their hidden copies (${folding.slice(0, 1400)})`,
+  );
+
+  // Sidebar: a toggle that knows both names, and the opt-ins only when asked for.
+  const sb = out(Sidebar({ id: "sb", items: [{ label: "A", href: "#a" }], collapsible: true }));
+  check(
+    sb.includes('aria-expanded="true"') && sb.includes('aria-label="Collapse sidebar"') &&
+      sb.includes('data-label-collapse="Collapse sidebar"') && sb.includes('data-label-expand="Expand sidebar"') &&
+      !/data-sidebar-collapsed|sidebar__resize|sidebar--resizable|aria-keyshortcuts|sidebar--collapsed/.test(sb),
+    `Sidebar: the collapse toggle's labels, or an opt-in rendered unasked (${sb})`,
+  );
+  const shut = out(Sidebar({ id: "sb", items: [], collapsible: { shortcut: "[" }, collapsed: true }));
+  check(
+    /class="sidebar sidebar--collapsed/.test(shut) && shut.includes('data-sidebar-collapsed="true"') &&
+      shut.includes('aria-expanded="false"') && shut.includes('aria-label="Expand sidebar"') &&
+      shut.includes('data-collapse-key="["') && shut.includes('aria-keyshortcuts="["'),
+    `Sidebar({ collapsed, collapsible: { shortcut } }) (${shut})`,
+  );
+  check(
+    out(Sidebar({ id: "sb", items: [], collapsible: true, collapsed: false })).includes(
+      'data-sidebar-collapsed="false"',
+    ) &&
+      !out(Sidebar({ id: "sb", items: [], collapsed: true })).includes("sidebar--collapsed"),
+    "Sidebar: collapsed: false is not stored as the server's choice, or collapsed applies without collapsible",
+  );
+  const wide = out(Sidebar({ id: "sb", items: [], resizable: true }));
+  check(
+    wide.includes("sidebar--resizable") &&
+      /<div class="sidebar__resize js-only"\s+role="separator" tabindex="0" aria-orientation="vertical" aria-label="Resize sidebar" aria-controls="sb"/
+        .test(wide) &&
+      !out(Sidebar({ items: [], resizable: true })).includes("sidebar__resize"),
+    `Sidebar({ resizable }) (${wide})`,
   );
 }
 
@@ -2867,6 +3558,52 @@ if (await pathExists("dist/ui.js") && await pathExists("dist/ui.css")) {
     }
     await translated("Spinner", SPINNER_LABELS, out(Spinner({ labels: marked(SPINNER_LABELS) })));
 
+    // Round 4 display: BeforeAfter, ActivityHeatmap, the shortcut dialog and its keys.
+    {
+      const { BEFORE_AFTER_LABELS, BeforeAfter } = await import("../../components/before-after/before-after.ts");
+      const { ACTIVITY_HEATMAP_LABELS, ActivityHeatmap } = await import(
+        "../../components/activity-heatmap/activity-heatmap.ts"
+      );
+      const keys = await import("../../components/shortcuts/shortcuts.ts");
+      await translated(
+        "BeforeAfter",
+        BEFORE_AFTER_LABELS,
+        out(BeforeAfter({ before: html`1`, after: html`2`, labels: marked(BEFORE_AFTER_LABELS) })),
+        { script: "components/before-after/before-after.js" },
+      );
+      // A year and a bit, so every month and weekday name shows; counts 0, 1 and more for every day wording.
+      const year = Array.from({ length: 400 }, (_, i) => ({
+        date: new Date(Date.UTC(2025, 10, 1) + i * 86_400_000).toISOString().slice(0, 10),
+        count: i % 3,
+      }));
+      const hl = marked(ACTIVITY_HEATMAP_LABELS);
+      await translated(
+        "ActivityHeatmap",
+        ACTIVITY_HEATMAP_LABELS,
+        out(
+          html`${ActivityHeatmap({ id: "h", label: "1", days: year, weeks: 60, labels: hl })}${
+            ActivityHeatmap({ id: "h1", label: "1", days: [{ date: "2026-01-01", count: 1 }], weeks: 1, labels: hl })
+          }`,
+        ),
+      );
+      const sl = marked(keys.SHORTCUTS_LABELS);
+      await translated(
+        "ShortcutsDialog",
+        keys.SHORTCUTS_LABELS,
+        out(html`${keys.ShortcutsDialog({ labels: sl })}${keys.ShortcutKeys({ keys: "g b / k", labels: sl })}`),
+        { script: "components/shortcuts/shortcuts.js" },
+      );
+      const shellView = { requestId: "1", runtimePath: "/x.js", path: "/", asset: (p: string) => p, query: {} };
+      const page = (options: Parameters<typeof createCoreTemplate>[0]) =>
+        out(createCoreTemplate(options).render({ body: html`1`, title: "2" }, shellView) as Html);
+      check(
+        page({}).includes("data-shortcuts-dialog") === false &&
+          page({ shortcutsDialog: { id: "keys" } }).includes('id="keys"') &&
+          page({ shortcutsDialog: true }).includes("data-shortcuts-dialog"),
+        "createCoreTemplate({ shortcutsDialog }): off by default, on with true or props",
+      );
+    }
+
     const view = { requestId: "1", runtimePath: "/__rapid/ui.js", path: "/", asset: (p: string) => p, query: {} };
     const page = (options: Parameters<typeof createCoreTemplate>[0]) =>
       out(createCoreTemplate(options).render({ body: html`1`, title: "2" }, view) as Html);
@@ -3549,6 +4286,9 @@ if (await pathExists("dist/ui.js") && await pathExists("dist/ui.css")) {
   const { Sheet, SHEET_LABELS } = await import("../../components/sheet/sheet.ts");
   const { Resend, RESEND_LABELS } = await import("../../components/resend/resend.ts");
   const { UptimeBar, UPTIME_BAR_LABELS } = await import("../../components/uptime-bar/uptime-bar.ts");
+  const { Inbox, InboxItem, INBOX_LABELS, INBOX_ITEM_LABELS } = await import("../../components/inbox/inbox.ts");
+  const { PULL_REFRESH_LABELS, PullRefresh } = await import("../../components/pull-refresh/pull-refresh.ts");
+  const { CARD_STACK_LABELS, CardStack } = await import("../../components/card-stack/card-stack.ts");
   const side = await import("../../components/sidebar/sidebar.ts");
   const { SPLIT_PANE_LABELS, SplitPane } = await import("../../components/split-pane/split-pane.ts");
   const { Stat, STAT_LABELS } = await import("../../components/stat/stat.ts");
@@ -3681,11 +4421,61 @@ if (await pathExists("dist/ui.js") && await pathExists("dist/ui.css")) {
   labelled("Resend", RESEND_LABELS, (labels) => Resend({ label: "1", labels }), {
     readers: ["components/resend/resend.js"],
   });
+  labelled("PullRefresh", PULL_REFRESH_LABELS, (labels) => PullRefresh({ content: one, labels }), {
+    readers: ["components/pull-refresh/pull-refresh.js"],
+  });
+  labelled(
+    "CardStack",
+    CARD_STACK_LABELS,
+    (labels) => CardStack({ id: "cs", label: "1", cards: [{ id: "a", content: one }], labels }),
+    { readers: ["components/card-stack/card-stack.js"] },
+  );
   labelled("UptimeBar", UPTIME_BAR_LABELS, (labels) => UptimeBar({ id: "up", days: [{ label: "1" }], labels }));
+  {
+    const { Kanban, KANBAN_LABELS } = await import("../../components/kanban/kanban.ts");
+    labelled("Kanban", KANBAN_LABELS, (labels) =>
+      Kanban({
+        id: "kb",
+        action: "/m",
+        columns: [
+          { id: "a", title: "1", limit: 0, cards: [{ id: "x", title: "3" }] },
+          { id: "b", title: "2", cards: [] },
+        ],
+        labels,
+      }), { readers: ["components/kanban/kanban.js"] });
+  }
+  labelled("Inbox", INBOX_LABELS, (labels) =>
+    Inbox({
+      id: "ib",
+      items: [{ id: "1", href: "#1", text: "1", time: "1", unread: true }],
+      action: "/r/{id}",
+      labels,
+    }), { readers: ["components/notification-bell/notification-bell.js"] });
+  labelled(
+    "InboxItem",
+    INBOX_ITEM_LABELS,
+    (labels) => InboxItem({ id: "1", href: "#1", text: "1", time: "1", unread: true, labels }),
+  );
   labelled(
     "Sidebar",
     side.SIDEBAR_LABELS,
-    (labels) => side.Sidebar({ id: "sb", items: links, collapsible: true, labels }),
+    (labels) => side.Sidebar({ id: "sb", items: links, collapsible: true, resizable: true, labels }),
+    { readers: ["shared/js/collapse-sidebar.js"] },
+  );
+  labelled(
+    "Navbar",
+    NAVBAR_LABELS,
+    (labels) =>
+      Navbar({
+        id: "nb",
+        overflow: "more",
+        labels,
+        links: [{ label: "1", items: [{ href: "#2", label: "2", active: true }] }, {
+          href: "#3",
+          label: "3",
+          items: [{ href: "#4", label: "4" }],
+        }],
+      }),
   );
   labelled(
     "SidebarToggle",
@@ -3775,15 +4565,17 @@ if (await pathExists("dist/ui.js") && await pathExists("dist/ui.css")) {
     const page = createErrorTemplate({ labels });
     return html`${[404, 500, 400].map((status) => page.render({ status, requestId: "7" }, view) as Html)}`;
   });
+  // The frame's sidebar is not resizable, so it never prints `resize`.
+  const { resize: _resize, ...frameSidebarLabels } = side.SIDEBAR_LABELS;
   labelled(
     "createLayoutTemplate",
-    { ...side.SIDEBAR_LABELS, ...SIDEBAR_LAYOUT_LABELS },
+    { ...frameSidebarLabels, ...SIDEBAR_LAYOUT_LABELS },
     (labels) =>
       createLayoutTemplate({ sidebarItems: links, labels }).render({
         body: one,
       }, view) as Html,
     // Its Navbar is outside this set and prints wording of its own.
-    { loose: true },
+    { loose: true, readers: ["shared/js/collapse-sidebar.js"] },
   );
 
   for (const c of cases) {
@@ -4158,7 +4950,7 @@ if (await pathExists("dist/ui.js") && await pathExists("dist/ui.css")) {
       statusBar: false,
     }));
     check(
-      fnv1a(md) === "aeba40d5" && fnv1a(rich) === "4c0710cc",
+      fnv1a(md) === "6f4bc77" && fnv1a(rich) === "6737134d",
       `Editor: the markup of an editor without the new props changed (hashes ${fnv1a(md)} ${fnv1a(rich)})`,
     );
     const split = out(Editor({ id: "s", name: "s", preview: "split", previewAction: "/p" }));

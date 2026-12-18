@@ -103,12 +103,26 @@ focus inside a picture moves to the new picture as the step changes.
 
 ### `RevealEffect`
 
-How a revealed block arrives: fade in place, rise from below, grow from 96%, or sharpen from a blur.
+How a revealed block arrives: fade in place, rise from below, grow from
+96%, sharpen from a blur, or uncover from an edge (`clip`: a
+`clip-path` opening from `from`, an image directly inside settling
+from a slight zoom).
 
 - `"fade"`
 - `"rise"`
 - `"scale"`
 - `"blur"`
+- `"clip"`
+
+### `RevealFrom`
+
+The edge a `clip` reveal uncovers from (physical sides), or `center` to open outwards.
+
+- `"bottom"`
+- `"top"`
+- `"left"`
+- `"right"`
+- `"center"`
 
 ### `RevealDelay`
 
@@ -134,6 +148,7 @@ The element the reveal renders as.
 | --- | --- | --- | --- |
 | `content` | `Html` | yes |  |
 | `effect` | `RevealEffect` |  | Default: "rise". |
+| `from` | `RevealFrom` |  | Where a `clip` reveal uncovers from; ignored by the other effects. @default "bottom" |
 | `delay` | `RevealDelay` |  | Default: "0". |
 | `once` | `boolean` |  | Reveal once and stay (default). `false` hides it again when it scrolls out, so it replays on the way back. |
 | `tag` | `RevealTag` |  | Default: "div". |
@@ -146,6 +161,7 @@ The element the reveal renders as.
 | --- | --- | --- | --- |
 | `items` | `Html[]` | yes | Each item becomes its own `Reveal`. |
 | `effect` | `RevealEffect` |  | Default: "rise". |
+| `from` | `RevealFrom` |  | Where each item of a `clip` group uncovers from. @default "bottom" |
 | `stagger` | `boolean` |  | Stagger the items: reveal.js numbers each child (`--reveal-index`, through the CSSOM) and the stylesheet delays it by that many steps. Default: true. |
 | `once` | `boolean` |  |  |
 | `hide` | `boolean` |  | Each item starts transparent (see `RevealProps.hide`). @default false |
@@ -324,6 +340,26 @@ Reveal({
 ```html
 <div class="reveal" data-reveal="rise" data-reveal-hide="">
   <img src="/img/map.png" width="960" height="540" alt="Clicks by country" loading="lazy">
+</div>
+```
+
+### A photograph that uncovers from the left
+
+`effect: "clip"` opens a `clip-path` from the `from` edge as the block scrolls in, once; an image directly inside settles from a slight zoom. Under reduced motion it is simply there.
+
+```ts
+Reveal({
+  content: html`
+    <img src="/img/harbour.jpg" width="1200" height="675" alt="The harbour at dawn" loading="lazy">
+  `,
+  effect: "clip",
+  from: "left",
+})
+```
+
+```html
+<div class="reveal" data-reveal="clip" data-reveal-from="left">
+  <img src="/img/harbour.jpg" width="1200" height="675" alt="The harbour at dawn" loading="lazy">
 </div>
 ```
 
