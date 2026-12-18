@@ -20,6 +20,11 @@
   align-items: center;
   gap: var(--space-3);
   min-width: 0;
+  /* A dragged or departing card stops at the stack's edges instead of
+     widening the page (a sideways scrollbar, a phone that zooms out); the
+     padding keeps the resting cards' shadows inside the clip. */
+  padding-inline: var(--space-3);
+  overflow-x: clip;
 }
 
 .card-stack__head {

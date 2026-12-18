@@ -57,7 +57,7 @@
   const states = new WeakMap();
 
   const reduced = () => globalThis.uiMotion?.reduced?.() ?? false;
-  const word = (root, key, fallback) => root.getAttribute(`data-label-${key}`) ?? fallback;
+  const word = (root, attr, fallback) => root.getAttribute(attr) ?? fallback;
   const isPage = (root) => root.getAttribute("data-pull-refresh-scroll") === "page";
   const threshold = (root) => Number(root.getAttribute("data-pull-refresh-threshold")) || 64;
   const viewportOf = (root) => root.querySelector(".pull-refresh__viewport");
@@ -81,17 +81,17 @@
     return s;
   }
 
-  function setText(root, key, fallback) {
+  function setText(root, attr, fallback) {
     const text = root.querySelector("[data-pull-refresh-text]");
-    if (text) text.textContent = word(root, key, fallback);
+    if (text) text.textContent = word(root, attr, fallback);
   }
 
-  function announce(root, key, fallback) {
+  function announce(root, attr, fallback) {
     const status = root.querySelector("[data-pull-refresh-status]");
     if (!status) return;
     status.textContent = "";
     // A fresh text node on the next frame is announced even when the words repeat.
-    requestAnimationFrame(() => (status.textContent = word(root, key, fallback)));
+    requestAnimationFrame(() => (status.textContent = word(root, attr, fallback)));
   }
 
   function setState(root, state) {
@@ -122,7 +122,7 @@
       if (s.state !== "settling") return;
       setState(root, "idle");
       place(root, 0, 0);
-      setText(root, "pull", "Pull to refresh");
+      setText(root, "data-label-pull", "Pull to refresh");
     };
     // The travel (--duration-base) and the cue's fade (--duration-exit)
     // are both over by then; a timer, because a transition that never
@@ -136,8 +136,8 @@
     clearTimeout(s.settleTimer);
     setState(root, "refreshing");
     place(root, holdHeight(root), 1);
-    setText(root, "refreshing", "Refreshing…");
-    announce(root, "refreshing", "Refreshing…");
+    setText(root, "data-label-refreshing", "Refreshing…");
+    announce(root, "data-label-refreshing", "Refreshing…");
 
     const target = targetOf(root);
     const action = root.getAttribute("data-pull-refresh-action");
@@ -156,8 +156,8 @@
         settle(root);
         return;
       }
-      setText(root, ok ? "updated" : "failed", ok ? "Updated" : "Couldn't refresh");
-      announce(root, ok ? "updated" : "failed", ok ? "Updated" : "Couldn't refresh");
+      setText(root, ok ? "data-label-updated" : "data-label-failed", ok ? "Updated" : "Couldn't refresh");
+      announce(root, ok ? "data-label-updated" : "data-label-failed", ok ? "Updated" : "Couldn't refresh");
       settle(root);
     };
     s.finish = finish;
@@ -276,7 +276,11 @@
       const armed = px >= t;
       if (armed !== (s.state === "armed")) {
         setState(root, armed ? "armed" : "pulling");
-        setText(root, armed ? "release" : "pull", armed ? "Release to refresh" : "Pull to refresh");
+        setText(
+          root,
+          armed ? "data-label-release" : "data-label-pull",
+          armed ? "Release to refresh" : "Pull to refresh",
+        );
       }
       return true;
     };

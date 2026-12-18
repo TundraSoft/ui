@@ -43,7 +43,7 @@
   const SKIP = "button, input, select, textarea, label, [contenteditable], [role=button]";
 
   const reduced = () => globalThis.uiMotion?.reduced?.() ?? false;
-  const word = (root, key, fallback) => root.getAttribute(`data-label-${key}`) ?? fallback;
+  const word = (root, attr, fallback) => root.getAttribute(attr) ?? fallback;
   const fill = (text, values) => text.replace(/\{(\w+)\}/g, (all, key) => (key in values ? values[key] : all));
 
   const cardsOf = (root) => [...root.querySelectorAll(".card-stack__card")];
@@ -58,7 +58,7 @@
     if (heading?.textContent.trim()) return heading.textContent.trim();
     const root = card.closest("[data-card-stack]");
     const all = cardsOf(root);
-    return fill(word(root, "position", "Card {n} of {total}"), {
+    return fill(word(root, "data-label-position", "Card {n} of {total}"), {
       n: String(all.indexOf(card) + 1),
       total: String(all.length),
     });
@@ -67,8 +67,8 @@
   function positionText(root) {
     const all = cardsOf(root);
     const rest = live(root);
-    if (!rest.length) return word(root, "done", "All done");
-    return fill(word(root, "position", "Card {n} of {total}"), {
+    if (!rest.length) return word(root, "data-label-done", "All done");
+    return fill(word(root, "data-label-position", "Card {n} of {total}"), {
       n: String(all.length - rest.length + 1),
       total: String(all.length),
     });
@@ -173,7 +173,11 @@
       leave(root, card, choice === "keep" ? 1 : -1, how);
       const next = topOf(root);
       const said = fill(
-        word(root, choice === "keep" ? "kept" : "skipped", choice === "keep" ? "Kept {label}" : "Skipped {label}"),
+        word(
+          root,
+          choice === "keep" ? "data-label-kept" : "data-label-skipped",
+          choice === "keep" ? "Kept {label}" : "Skipped {label}",
+        ),
         { label: name },
       );
       announce(root, next ? `${said}. ${positionText(root)}: ${labelOf(next)}` : `${said}. ${positionText(root)}`);
