@@ -31,6 +31,27 @@ const images: LogoCloudLogo[] = brands.map((b) => ({
 }));
 
 /** The same marks inline, in the text colour (constant markup, never user data). */
+/*
+ * Badge logos: a word knocked out of a filled shape, the artwork the
+ * muted tone flattens into a grey block and grayscale keeps readable.
+ */
+const badge = (name: string, color: string, width: number): string =>
+  `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${width} 40" width="${width}" height="40"><rect width="${width}" height="40" rx="8" fill="${color}"/><text x="${
+    width / 2
+  }" y="27" text-anchor="middle" font-family="system-ui, sans-serif" font-size="20" font-weight="700" fill="#fff">${name}</text></svg>`;
+const badges: LogoCloudLogo[] = [
+  { name: "Woodgrove", color: "#2f6fde", width: 150 },
+  { name: "Proseware", color: "#d9482b", width: 144 },
+  { name: "Lucerne", color: "#1f9d6b", width: 128 },
+  { name: "Wingtip", color: "#8a4fd6", width: 120 },
+].map((b) => ({
+  alt: b.name,
+  src: `data:image/svg+xml,${encodeURIComponent(badge(b.name, b.color, b.width))}`,
+  width: b.width,
+  height: 40,
+  href: "#cat-logos-badges",
+}));
+
 const inline: LogoCloudLogo[] = brands.map((b): LogoCloudLogo => ({
   alt: b.name,
   svg: raw(artwork(b, "currentColor")) as Html,
@@ -59,6 +80,28 @@ export function entry(_routes: DemoRoutes, _state: CatalogueState): CatalogueEnt
           title: "4,000 teams send their invoices with us",
           logos: images,
           columns: "6",
+          tone: "muted",
+        }),
+      ),
+      caseOf(
+        "tone grayscale · columns 4 · badge logos — colour off, the knocked-out words still readable, faded until hovered or focused; rel and referrerPolicy set for the whole cloud, one logo overriding rel (#cat-logos-badges)",
+        LogoCloud({
+          id: "cat-logos-badges",
+          title: "Featured in",
+          logos: badges.map((b, i) => (i === 0 ? { ...b, rel: "sponsored nofollow" } : b)),
+          columns: "4",
+          tone: "grayscale",
+          rel: "nofollow",
+          referrerPolicy: "no-referrer",
+        }),
+      ),
+      caseOf(
+        "the same badges, tone muted — contrast(0) flattens a filled badge into one grey block (#cat-logos-badges-muted)",
+        LogoCloud({
+          id: "cat-logos-badges-muted",
+          ariaLabel: "Featured in",
+          logos: badges.map(({ href: _href, ...b }) => b),
+          columns: "4",
           tone: "muted",
         }),
       ),

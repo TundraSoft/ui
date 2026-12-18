@@ -604,6 +604,38 @@ function doubledAttributes(markup: string, name: string): string[] {
   );
 }
 
+/* ----------------------- LogoCloud: rel, referrerPolicy, grayscale tone */
+{
+  const { LogoCloud } = await import("../../components/logo-cloud/logo-cloud.ts");
+  const logo = (alt: string, extra: Record<string, string> = {}) => ({
+    alt,
+    src: `/${alt}.svg`,
+    width: 100,
+    height: 40,
+    href: `/${alt}`,
+    ...extra,
+  });
+  const cloud = out(LogoCloud({
+    ariaLabel: "Press",
+    rel: "nofollow",
+    referrerPolicy: "no-referrer",
+    tone: "grayscale",
+    logos: [logo("a"), logo("b", { rel: "sponsored", referrerPolicy: "origin" })],
+  }));
+  check(
+    /<a class="logo-cloud__link" href="\/a"\s+rel="nofollow">/.test(cloud) &&
+      /<a class="logo-cloud__link" href="\/b"\s+rel="sponsored">/.test(cloud) &&
+      /src="\/a\.svg"[^>]*referrerpolicy="no-referrer"/.test(cloud) &&
+      /src="\/b\.svg"[^>]*referrerpolicy="origin"/.test(cloud) && cloud.includes("logo-cloud--grayscale"),
+    `LogoCloud: rel / referrerPolicy (cloud default, logo wins) or the grayscale tone did not render (${cloud})`,
+  );
+  const plainCloud = out(LogoCloud({ ariaLabel: "Press", logos: [logo("a")] }));
+  check(
+    !/\srel=|referrerpolicy=|logo-cloud--grayscale/.test(plainCloud),
+    `LogoCloud: rel, referrerpolicy or the grayscale class rendered when not asked for (${plainCloud})`,
+  );
+}
+
 /* ----------------------------------------------------- one class per tag */
 {
   const sw = out(Switch({ label: "x", attrs: { class: "own" } }));

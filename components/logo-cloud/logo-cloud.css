@@ -6,7 +6,9 @@
  *   --logo-cloud-gap           between logos
  *   --logo-cloud-duration      one full pass of the marquee
  *   --logo-cloud-fade          how far the marquee's edges fade
- *   --logo-cloud-muted-filter  what the muted tone does to a logo
+ *   --logo-cloud-muted-filter      what the muted tone does to a logo
+ *   --logo-cloud-grayscale-filter  what the grayscale tone does to a logo
+ *   --logo-cloud-grayscale-opacity how faded a grayscale logo rests
  */
 .logo-cloud {
   --logo-cloud-height: var(--space-6);
@@ -17,6 +19,11 @@
      light canvas and on the dark one, so one rule serves both palettes
      with no dark-mode selector to keep in step with a theme. */
   --logo-cloud-muted-filter: contrast(0) brightness(0.9);
+  /* Colour off, light and dark kept apart: a word knocked out of a filled
+     badge stays readable, which contrast(0) turns into one grey block.
+     A logo is exempt from text contrast, so the fade only quiets it. */
+  --logo-cloud-grayscale-filter: grayscale(1);
+  --logo-cloud-grayscale-opacity: 0.7;
   display: flex;
   flex-direction: column;
   gap: var(--space-5);
@@ -92,6 +99,19 @@
 .logo-cloud--muted .logo-cloud__item:hover .logo-cloud__image,
 .logo-cloud--muted .logo-cloud__link:focus-visible .logo-cloud__image {
   filter: none;
+}
+
+/* Grayscale: the logo's own shading without colour, a little faded. */
+.logo-cloud--grayscale .logo-cloud__image {
+  filter: var(--logo-cloud-grayscale-filter);
+  opacity: var(--logo-cloud-grayscale-opacity);
+  transition: filter var(--transition-base), opacity var(--transition-base);
+}
+
+.logo-cloud--grayscale .logo-cloud__item:hover .logo-cloud__image,
+.logo-cloud--grayscale .logo-cloud__link:focus-visible .logo-cloud__image {
+  filter: none;
+  opacity: 1;
 }
 
 @media screen and (min-width: 576px) {

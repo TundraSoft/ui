@@ -2716,7 +2716,12 @@ is a grid (`columns`: two on a phone, three from 576px, `columns` from 992px) or
 scrolling row in CSS alone: the list between two `aria-hidden` copies whose links leave the tab order, edges faded, held
 still under the pointer and while focus is inside (the browser scrolls a focused logo into view), and a static wrapped
 row under reduced motion. `tone: "muted"` paints every logo one mid grey that reads on the light and the dark ground
-(`--logo-cloud-muted-filter`) until it is hovered or focused; use artwork with a transparent ground.
+(`--logo-cloud-muted-filter`) until it is hovered or focused; use artwork with a transparent ground. That grey flattens
+everything, so a logo drawn as a filled badge (a word knocked out of a shape) becomes a grey block: `tone: "grayscale"`
+drops the colour but keeps light and dark apart, faded a little (`--logo-cloud-grayscale-filter`,
+`--logo-cloud-grayscale-opacity`). `rel` (a linked logo's `<a>`, e.g. `"nofollow"`) and `referrerPolicy` (an image
+logo's `referrerpolicy`, e.g. `"no-referrer"` for a third-party host) can be set on the cloud for every logo, or on a
+logo, which wins.
 
 ### [Testimonial](./reference/components-testimonial.md), [SiteFooter](./reference/components-site-footer.md)
 

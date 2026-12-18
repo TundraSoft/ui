@@ -37,5 +37,36 @@ export const usage: Record<string, UsageExample[]> = {
           ],
         }),
     },
+    {
+      title: "Press badges, linked without endorsing them",
+      note:
+        "`grayscale` drops the colour but keeps light and dark apart, so a word knocked out of a filled badge stays readable (`muted` would flatten it into one grey block). `rel` and `referrerPolicy` on the cloud apply to every logo; one set on a logo wins.",
+      render: () =>
+        LogoCloud({
+          id: "press",
+          title: "Featured in",
+          columns: "4",
+          tone: "grayscale",
+          rel: "nofollow",
+          referrerPolicy: "no-referrer",
+          logos: [
+            {
+              alt: "Woodgrove",
+              src: "https://cdn.example.com/woodgrove.svg",
+              width: 150,
+              height: 40,
+              href: "https://woodgrove.example",
+            },
+            {
+              alt: "Proseware",
+              src: "https://cdn.example.com/proseware.svg",
+              width: 144,
+              height: 40,
+              href: "https://proseware.example",
+              rel: "sponsored nofollow",
+            },
+          ],
+        }),
+    },
   ],
 };

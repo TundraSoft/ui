@@ -6770,6 +6770,48 @@ async function sectionCompareLogoChat(group: string): Promise<void> {
       await pause(350);
       const lit = await p.$eval("#cat-logos-muted img", (img) => getComputedStyle(img).filter);
       check(lit === "none", `logo-cloud (${mode}): a hovered muted logo keeps its filter (${lit})`);
+      // Grayscale keeps a badge's knocked-out word readable; muted flattens it to one grey.
+      const shades = (sel: string) =>
+        p.$eval(sel, async (img) => {
+          const image = img as HTMLImageElement;
+          await image.decode();
+          const style = getComputedStyle(image);
+          const canvas = document.createElement("canvas");
+          canvas.width = image.naturalWidth;
+          canvas.height = image.naturalHeight;
+          const ctx = canvas.getContext("2d")!;
+          ctx.filter = style.filter;
+          ctx.drawImage(image, 0, 0);
+          const data = ctx.getImageData(0, 0, canvas.width, canvas.height).data;
+          let lo = 255, hi = 0, tint = 0;
+          for (let i = 0; i < data.length; i += 4) {
+            if (data[i + 3] < 255) continue;
+            const l = (data[i] + data[i + 1] + data[i + 2]) / 3;
+            lo = Math.min(lo, l);
+            hi = Math.max(hi, l);
+            tint = Math.max(tint, Math.abs(data[i] - data[i + 1]), Math.abs(data[i + 1] - data[i + 2]));
+          }
+          return { filter: style.filter, opacity: style.opacity, spread: Math.round(hi - lo), tint };
+        });
+      const gray = await shades("#cat-logos-badges img");
+      const flat = await shades("#cat-logos-badges-muted img");
+      check(
+        gray.filter.includes("grayscale") && Number(gray.opacity) < 1 && gray.tint <= 2 && gray.spread >= 80 &&
+          flat.spread <= 8,
+        `logo-cloud (${mode}): grayscale does not keep a badge's word apart from its ground, or muted no longer flattens it (${
+          JSON.stringify({ gray, flat })
+        })`,
+      );
+      await p.hover("#cat-logos-badges .logo-cloud__item");
+      await pause(350);
+      const shown = await p.$eval("#cat-logos-badges img", (img) => {
+        const style = getComputedStyle(img);
+        return { filter: style.filter, opacity: style.opacity };
+      });
+      check(
+        shown.filter === "none" && shown.opacity === "1",
+        `logo-cloud (${mode}): a hovered grayscale logo stays grey or faded (${JSON.stringify(shown)})`,
+      );
       await p.close();
     }
     for (const width of [1280, 375]) {
