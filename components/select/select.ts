@@ -3,7 +3,7 @@ import { type Attrs, classAttrs, mergeAttrs, renderAttrs } from "../../shared/at
 import { cx } from "../../shared/classnames.ts";
 import { Icon } from "../../shared/icons.ts";
 import { resolveLabels } from "../../shared/labels.ts";
-import { COMBOBOX_LABELS, ComboboxList } from "../combobox/combobox.ts";
+import { COMBOBOX_LABELS, ComboboxList, type ComboboxTone, toneDot } from "../combobox/combobox.ts";
 import type { InputSize } from "../input/input.ts";
 
 /**
@@ -26,6 +26,8 @@ export type SelectLabels = {
   matchOne: string;
   /** The hint bar's count otherwise. Default "{n} matches". */
   matchOther: string;
+  /** Accessible name of the × that empties the field (`clearable`). Default "Clear selection". */
+  clear: string;
 };
 
 /** English defaults of `SelectLabels` (the list's words are the Combobox's). */
@@ -37,6 +39,7 @@ export const SELECT_LABELS: SelectLabels = {
   select: COMBOBOX_LABELS.select,
   matchOne: COMBOBOX_LABELS.matchOne,
   matchOther: COMBOBOX_LABELS.matchOther,
+  clear: "Clear selection",
 };
 
 export type SelectOption = {
@@ -49,6 +52,8 @@ export type SelectOption = {
    * library ships no flag artwork; pass your own (see `CountryCode.flag`).
    */
   lead?: Html;
+  /** A dot in this tone before the label, in the list and beside the closed value (see `ComboboxOption.tone`). */
+  tone?: ComboboxTone;
 };
 
 export type SelectProps = {
@@ -94,20 +99,12 @@ export type SelectProps = {
    */
   searchable?: boolean | number;
   /**
-   * Older form of `labels.searchPlaceholder`: still honoured, and wins over it when both are set.
-   * @deprecated Use `labels.searchPlaceholder`.
+   * A × in the field while it holds a value: it empties the field (back to
+   * the `placeholder`, which a clearable Select should have) and fires
+   * `change` on the native control. Not shown while `required` is unmet
+   * or the field is disabled. @default false
    */
-  searchPlaceholder?: string;
-  /**
-   * Older form of `labels.search`: still honoured, and wins over it when both are set.
-   * @deprecated Use `labels.search`.
-   */
-  searchLabel?: string;
-  /**
-   * Older form of `labels.empty`: still honoured, and wins over it when both are set.
-   * @deprecated Use `labels.empty`.
-   */
-  emptyText?: string;
+  clearable?: boolean;
   /** Built-in text; see `SelectLabels`. */
   labels?: Partial<SelectLabels>;
   extraClass?: string;
@@ -125,16 +122,18 @@ export type SelectProps = {
  * `id` or `name` so the list and options get stable ids. The open list
  * caps at `--dropdown-max-height` and scrolls, with a search box on top
  * unless `searchable: false`.
+ *
+ * Select or Combobox? A Select is one value out of options the page
+ * already holds, posted by a native `<select>` (it works without the
+ * script). Reach for a `Combobox` when the server searches the options,
+ * when typed text may become a value (`creatable`), or for several values
+ * (`multi`, tag fields).
  */
 export function Select(props: SelectProps): Html {
-  const l = resolveLabels(SELECT_LABELS, props.labels, {
-    searchPlaceholder: props.searchPlaceholder,
-    search: props.searchLabel,
-    empty: props.emptyText,
-  });
+  const l = resolveLabels(SELECT_LABELS, props.labels);
   // combobox.js reads the "no matches" wording from the listbox, and only
   // an override needs to travel: its own fallback is the default.
-  const emptyOverride = props.emptyText ?? props.labels?.empty;
+  const emptyOverride = props.labels?.empty;
   const base = props.id ?? (props.name ? `select-${props.name}` : "select");
   // `<base>-list` is the popup (what opens and closes), `<base>-listbox`
   // the scrolling listbox inside it, under the search box.
@@ -153,6 +152,7 @@ export function Select(props: SelectProps): Html {
     props.disabled && "select--disabled",
     props.size === "sm" && "select--sm",
     props.size === "lg" && "select--lg",
+    props.clearable && "select--clearable",
     props.fit && "select--fit",
     props.extraClass,
   );
@@ -193,6 +193,7 @@ export function Select(props: SelectProps): Html {
   );
 
   const hasLeads = props.options.some((o) => o.lead);
+  const hasTones = props.options.some((o) => o.tone);
 
   // `form` names no form, so the box has no form owner: it is not a field
   // that blocks implicit submission (a search box beside this Select still
@@ -219,6 +220,13 @@ export function Select(props: SelectProps): Html {
         nativeAttrs,
       )}>${placeholderOption}${options}</select><div class="combobox select__ui" data-combobox data-select-ui><div class="combobox__anchor"><div class="combobox__field">${hasLeads
         ? html`<span class="select__lead" data-select-lead aria-hidden="true">${current?.lead ?? ""}</span>`
+        : ""}${hasTones
+        ? html`
+          <span class="select__tone" data-select-tone aria-hidden="true" ${renderAttrs({
+            "data-tone": current?.tone,
+            hidden: current?.tone ? undefined : "",
+          })}>${toneDot("neutral")}</span>
+        `
         : ""}<input type="hidden" value="${current
         ?.value ??
         ""}" data-combobox-value><button type="button" class="combobox__input select__button" id="${base}" role="combobox" aria-haspopup="listbox" aria-expanded="false" aria-controls="${listboxId}"${renderAttrs(
@@ -232,7 +240,14 @@ export function Select(props: SelectProps): Html {
             "data-placeholder": props.placeholder,
           },
         )}><span class="${cx("select__text", !current && "select__text--placeholder")}" data-select-text>${current
-        ?.label ?? props.placeholder ?? ""}</span></button><span class="combobox__caret">${Icon("chevronDown", {
+        ?.label ?? props.placeholder ?? ""}</span></button>${props.clearable
+        ? html`<button type="button" class="select__clear" aria-label="${l.clear}" data-select-clear${
+          renderAttrs({
+            hidden: props.value && current && !props.disabled ? undefined : "",
+            disabled: props.disabled ? "" : undefined,
+          })
+        }>${Icon("x", { size: 14 })}</button>`
+        : ""}<span class="combobox__caret">${Icon("chevronDown", {
           size: 15,
         })}</span></div><div class="combobox__list combobox__list--popup" id="${listId}" hidden>${search}<div class="combobox__options" id="${listboxId}" role="listbox"${renderAttrs(
           { "data-combobox-empty": emptyOverride },

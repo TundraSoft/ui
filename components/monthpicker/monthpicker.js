@@ -6,10 +6,13 @@
  * line — a month is year × 12 + month, a year is itself — and a page is
  * twelve of them, so both units share every rule below.
  *
- * - The trigger toggles the panel (ArrowDown opens it too); opening
- *   shows the pick's page and moves focus into the grid. Escape, an
- *   outside click, or focus moving to another control closes a floating
- *   panel; an inline one is page content.
+ * - The trigger toggles the panel (ArrowDown, ArrowUp and Alt+ArrowDown
+ *   open it too); opening shows the pick's page and moves focus into the
+ *   grid without scrolling the page. A floating panel goes through the
+ *   picker shell (uiPicker): it flips above the trigger when there is no
+ *   room below, fits the viewport, escapes a box that would clip it, and
+ *   Escape, an outside click (uiLayer) or focus moving to another
+ *   control closes it; an inline one is page content.
  * - Grid keys (the APG grid pattern, rows of three): the arrows move a
  *   cell and carry on into the page before or after, Home / End go to
  *   the row's ends (with Ctrl, the page's), PageUp / PageDown turn a
@@ -184,6 +187,8 @@
     }
     text = text || root.getAttribute("data-label-placeholder") || (s.unit === "year" ? "Pick a year" : "Pick a month");
     s.p.label.textContent = text;
+    const clearButton = root.querySelector("[data-monthpicker-clear]");
+    if (clearButton) clearButton.hidden = s.start === null || s.off;
   }
 
   /**
@@ -233,40 +238,40 @@
     return s;
   }
 
+  /** The grid's tab stop (or the trigger), focused without scrolling the page. */
   function focusStop(root) {
     const p = parts(root);
-    (p.cells.find((cell) => cell.tabIndex === 0 && !cell.disabled) ?? p.trigger)?.focus();
+    (p.cells.find((cell) => cell.tabIndex === 0 && !cell.disabled) ?? p.trigger)?.focus({ preventScroll: true });
   }
 
+  /**
+   * Open or close the panel. A floating one goes through the picker shell
+   * (shared/js/picker.js: flip above, fit the viewport, escape a box that
+   * would clip it, the open layers — an outside click and Escape close
+   * it); an inline one is page content.
+   */
   function setOpen(root, on, restoreFocus) {
     const { panel, trigger } = parts(root);
     if (!panel) return;
-    const was = isOpen(root);
-    const float = globalThis.uiFloat;
-    if (on) {
-      globalThis.uiMotion?.cancelExit(panel);
-      panel.hidden = false;
-      if (floating(root)) {
-        // In a scroll box that would clip it the panel leaves the box
-        // while open; anywhere else it is nudged back inside the viewport.
-        const escaped = float?.escape(trigger ?? root, panel, { onLeave: () => setOpen(root, false) });
-        if (!escaped) float?.fit(panel);
-      }
-    } else if (was && globalThis.uiMotion && floating(root)) {
-      globalThis.uiMotion.exit(panel, () => {
-        panel.hidden = true;
-        float?.restore(panel);
-      });
-    } else {
-      panel.hidden = true;
-      float?.restore(panel);
+    const picker = globalThis.uiPicker;
+    if (floating(root) && picker) {
+      const o = {
+        panel,
+        trigger,
+        openClass: "datepicker--open",
+        aboveClass: "datepicker--above",
+        align: root.classList.contains("datepicker--end") ? "end" : "start",
+        close: (why) => setOpen(root, false, why === "escape"),
+      };
+      if (on) picker.open(root, o);
+      else if (picker.isOpen(root) || !panel.hidden) picker.close(root, { ...o, refocus: restoreFocus });
+      return;
     }
-    // The shell's own open state (datepicker.css: stacking, and the
-    // modal's and sheet's "let an open panel spill out" rules).
+    panel.hidden = !on;
     root.classList.toggle("datepicker--open", !!on);
     if (trigger) {
       trigger.setAttribute("aria-expanded", on ? "true" : "false");
-      if (!on && restoreFocus) trigger.focus();
+      if (!on && restoreFocus) trigger.focus({ preventScroll: true });
     }
   }
 
@@ -310,7 +315,23 @@
       }),
     );
     if ((!s.range || end !== null) && floating(root)) setOpen(root, false, true);
-    else s.p.cells.find((cell) => cell.tabIndex === 0)?.focus();
+    else s.p.cells.find((cell) => cell.tabIndex === 0)?.focus({ preventScroll: true });
+  }
+
+  /** `clearable`: empty the field (and a range's end), say so, and go back to the trigger. */
+  function clear(root) {
+    const s = state(root);
+    if (s.off || !s.p.start) return;
+    s.p.start.value = "";
+    if (s.p.end) s.p.end.value = "";
+    completeness(root);
+    relabel(root, paint(root, viewOf(root, s)));
+    s.p.start.dispatchEvent(new Event("change", { bubbles: true }));
+    root.dispatchEvent(
+      new CustomEvent("monthpicker:change", { bubbles: true, detail: { value: "", end: s.p.end ? "" : undefined } }),
+    );
+    setOpen(root, false);
+    s.p.trigger?.focus({ preventScroll: true });
   }
 
   function turn(root, nav) {
@@ -328,17 +349,13 @@
     if (root) {
       const cell = event.target.closest("[role=gridcell]");
       const nav = event.target.closest("[data-monthpicker-nav]");
-      if (event.target.closest("[data-monthpicker-trigger]")) {
+      if (event.target.closest("[data-monthpicker-clear]")) clear(root);
+      else if (event.target.closest("[data-monthpicker-trigger]")) {
         if (isOpen(root)) setOpen(root, false, true);
         else open(root);
       } else if (cell && !cell.disabled) pick(root, toN(unitOf(root), cell.getAttribute("data-value")));
       else if (nav) turn(root, nav);
     }
-    // A click anywhere else closes floating panels; an inline picker is
-    // page content.
-    document.querySelectorAll(`${ROOT}:not([data-monthpicker-inline])`).forEach((other) => {
-      if (other !== root && isOpen(other)) setOpen(other, false);
-    });
   });
 
   // Where a pressed button takes no focus (Safari), the press would blur
@@ -355,20 +372,15 @@
     if (event.defaultPrevented) return;
     const root = event.target.closest?.(ROOT);
     if (!root) return;
-    if (event.key === "Escape") {
-      if (!floating(root) || !isOpen(root)) return;
-      event.preventDefault();
-      setOpen(root, false, true);
-      return;
-    }
-    if (event.altKey || event.metaKey) return;
+    // Escape and an outside click are the open layers' (uiLayer).
     if (event.target.closest("[data-monthpicker-trigger]")) {
-      if (event.key === "ArrowDown" && !isOpen(root)) {
+      if (!isOpen(root) && (event.key === "ArrowDown" || event.key === "ArrowUp")) {
         event.preventDefault();
         open(root);
       }
       return;
     }
+    if (event.altKey || event.metaKey) return;
     const cell = event.target.closest("[role=gridcell]");
     if (!cell) return;
     const s = state(root);
@@ -409,7 +421,7 @@
     to = Math.min(s.hi, Math.max(s.lo, to));
     if (to === n) return;
     paint(root, pageOf(to), to);
-    s.p.cells.find((other) => other.tabIndex === 0)?.focus();
+    s.p.cells.find((other) => other.tabIndex === 0)?.focus({ preventScroll: true });
   });
 
   // Tabbing (or clicking into another field) out of a floating picker

@@ -2,19 +2,14 @@ import { type Html, html } from "@tundralibs/rapid/ui";
 import { type Attrs, classAttrs, mergeAttrs, renderAttrs } from "../../shared/attrs.ts";
 import { cx } from "../../shared/classnames.ts";
 import { labelAttrs, resolveLabels } from "../../shared/labels.ts";
-import { DatePicker, type DatePickerLabels } from "../datepicker/datepicker.ts";
+import { DatePicker, type DatePickerLabels, type DatePickerWeekStart } from "../datepicker/datepicker.ts";
+import type { InputSize } from "../input/input.ts";
 import { TimePicker, type TimePickerLabels, type TimePickerMessages } from "../timepicker/timepicker.ts";
 
 /** A one-click value: `value` is an ISO instant (`2026-10-01T09:00:00Z`). See `dateTimePresets()`. */
 export type DateTimePreset = { label: string; value: string };
 
-export type DateTimePickerMessages = TimePickerMessages & {
-  /**
-   * A time without a date (or `required` and no date). Deprecated: use `labels.dateRequired`.
-   * @deprecated Use `labels.dateRequired`.
-   */
-  date?: string;
-};
+export type DateTimePickerMessages = TimePickerMessages;
 
 /** The words a `DateTimePicker` prints of its own (its date and time halves have theirs). */
 export type DateTimePickerLabels = {
@@ -75,17 +70,18 @@ export type DateTimePickerProps = {
   invalid?: boolean;
   /** Which edge the floating panels align to. */
   align?: "start" | "end";
+  /** Both halves' height and type, as `Input({ size })`. @default "md" */
+  size?: InputSize;
+  /** A 12-hour clock in the time half (see `TimePicker({ hour12 })`); the value stays ISO. @default false */
+  hour12?: boolean;
+  /** The first day of the calendar's week (see `DatePicker({ weekStart })`). @default "monday" */
+  weekStart?: DatePickerWeekStart;
   /**
    * A Clear button beside the fields that empties both halves (an
    * optional moment: an expiry, a schedule). Shown only with JS, and only
    * while there is something to clear.
    */
   clearable?: boolean;
-  /**
-   * The Clear button's text. Deprecated: use `labels.clear`.
-   * @deprecated Use `labels.clear`.
-   */
-  clearLabel?: string;
   /** Built-in text, any subset replaced (see {@link DateTimePickerLabels}). */
   labels?: Partial<DateTimePickerLabels>;
   /** The date part's own text (its trigger, the calendar's buttons, month and weekday names): see `DatePickerLabels`. */
@@ -187,7 +183,7 @@ export function DateTimePicker(props: DateTimePickerProps): Html {
   const hi = utcParts(props.max);
   const date = parts?.date;
   const msg = props.messages ?? {};
-  const l = resolveLabels(DATE_TIME_PICKER_LABELS, props.labels, { clear: props.clearLabel, dateRequired: msg.date });
+  const l = resolveLabels(DATE_TIME_PICKER_LABELS, props.labels);
   const presets = (props.presets ?? []).flatMap((p) => {
     const value = normal(p.value);
     return value ? [{ label: p.label, value }] : [];
@@ -202,14 +198,18 @@ export function DateTimePicker(props: DateTimePickerProps): Html {
     "data-datetimepicker-min": normal(props.min),
     "data-datetimepicker-max": normal(props.max),
     "data-datetimepicker-required": props.required ? "" : undefined,
-    "data-msg-date": msg.date,
     ...labelAttrs({ dateRequired: l.dateRequired, timeRequired: l.timeRequired }),
   });
 
   return html`
     <div
       ${classAttrs(
-        cx("datetimepicker", props.invalid && "datetimepicker--invalid"),
+        cx(
+          "datetimepicker",
+          props.invalid && "datetimepicker--invalid",
+          props.size === "sm" && "datetimepicker--sm",
+          props.size === "lg" && "datetimepicker--lg",
+        ),
         rootAttrs,
       )}><div class="datetimepicker__fields">${DatePicker({
         id: `${props.id}-date`,
@@ -220,6 +220,8 @@ export function DateTimePicker(props: DateTimePickerProps): Html {
         today: props.today,
         align: props.align,
         disabled: props.disabled,
+        size: props.size,
+        weekStart: props.weekStart,
         labels: props.dateLabels,
       })}${TimePicker({
         id: `${props.id}-time`,
@@ -233,6 +235,8 @@ export function DateTimePicker(props: DateTimePickerProps): Html {
         invalid: props.invalid,
         zone: props.zone ?? l.utc,
         align: props.align,
+        size: props.size,
+        hour12: props.hour12,
         messages: msg,
         // One wording for "no time": this picker's, unless the time part is given its own.
         labels: { required: l.timeRequired, ...props.timeLabels },

@@ -21,7 +21,7 @@ import { CardFields } from "../../components/card-fields/card-fields.ts";
 import { Chart, ChartScript } from "../../components/chart/chart.ts";
 import { Checkbox, ChoiceGroup, Radio } from "../../components/choice/choice.ts";
 import { Accordion, Collapsible } from "../../components/collapsible/collapsible.ts";
-import { Combobox, ComboboxCreated, ComboboxList, TagInput } from "../../components/combobox/combobox.ts";
+import { Combobox, ComboboxCreated, ComboboxList } from "../../components/combobox/combobox.ts";
 import { ConsentBanner } from "../../components/consent/consent.ts";
 import { Command, CommandList } from "../../components/command/command.ts";
 import { DataTable, DataTableCellEditor, DataTableRows, RowActions } from "../../components/data-table/data-table.ts";
@@ -663,7 +663,7 @@ const ownUsage: Record<string, UsageExample[]> = {
           name: "client",
           label: "Client",
           creatable: true,
-          createLabel: 'Add "{value}" as a new client',
+          labels: { create: 'Add "{value}" as a new client' },
           required: true,
           options: [{ value: "c_101", label: "Northwind Traders" }, { value: "c_102", label: "Contoso Ltd" }],
         }),
@@ -678,36 +678,40 @@ const ownUsage: Record<string, UsageExample[]> = {
           query: "Fabrikam",
           options: [],
           create: "Fabrikam",
-          createLabel: 'Add "{value}" as a new client',
+          labels: { create: 'Add "{value}" as a new client' },
         }),
     },
     {
       title: "Free-text tags",
       note:
-        "Enter, a comma or a pasted list makes tokens. The markup is one text box holding `design, ops` (what a page without the script posts); with the script every token is a hidden `tags` input. `tagsFrom(body)` reads either.",
+        "`multi` + `creatable` + `tags`: Enter, a comma or a pasted list makes tokens. The markup is one text box holding `design, ops` (what a page without the script posts); with the script every token is a hidden `tags` input. `tagsFrom(body)` reads either.",
       render: () =>
-        TagInput({
+        Combobox({
           id: "tags",
           name: "tags",
           label: "Tags",
-          value: ["design", "ops"],
-          max: 5,
-          maxLength: 24,
-          pattern: "[a-z0-9-]+",
+          multi: true,
+          creatable: true,
+          tags: { max: 5, maxLength: 24, pattern: "[a-z0-9-]+" },
+          options: [],
+          selected: ["design", "ops"],
           hint: "Lowercase letters, digits and dashes; five at most.",
         }),
     },
     {
       title: "Tags with suggestions",
       note:
-        "With `suggestions` the field is a creatable multi Combobox: the list opens as you type, leaves out what is already added and ends with a row that adds the text as typed.",
+        "With `options` the tag field has a list: it opens as you type, leaves out what is already added and ends with a row that adds the text as typed.",
       render: () =>
-        TagInput({
+        Combobox({
           id: "skills",
           name: "skills",
           label: "Skills",
-          value: ["TypeScript"],
-          suggestions: ["TypeScript", "Deno", "PostCSS"],
+          multi: true,
+          creatable: true,
+          tags: true,
+          options: ["TypeScript", "Deno", "PostCSS"].map((tag) => ({ value: tag, label: tag })),
+          selected: ["TypeScript"],
           required: true,
         }),
     },
@@ -1991,7 +1995,7 @@ const ownUsage: Record<string, UsageExample[]> = {
         Segmented({
           id: "status",
           name: "status",
-          legend: "Status",
+          ariaLabel: "Status",
           value: "",
           options: [{ value: "", label: "All" }, { value: "open", label: "Open" }, { value: "paid", label: "Paid" }],
           inputAttrs: { "data-table-filter": "" },
@@ -2038,7 +2042,7 @@ const ownUsage: Record<string, UsageExample[]> = {
           id: "timezone",
           name: "timezone",
           value: "Europe/Berlin",
-          searchPlaceholder: "Search time zones…",
+          labels: { searchPlaceholder: "Search time zones…" },
           options: ["America/New_York", "Asia/Kolkata", "Asia/Tokyo", "Europe/Berlin", "Europe/London", "UTC"].map((
             zone,
           ) => ({ value: zone, label: zone.replace("_", " ") })),
@@ -2435,7 +2439,7 @@ const ownUsage: Record<string, UsageExample[]> = {
     },
     {
       title: "A scheduled send, in UTC",
-      render: () => TimePicker({ id: "send-at", name: "send_at", value: "14:00", zone: "UTC", label: "Send at" }),
+      render: () => TimePicker({ id: "send-at", name: "send_at", value: "14:00", zone: "UTC", ariaLabel: "Send at" }),
     },
   ],
   "components/timeline": [

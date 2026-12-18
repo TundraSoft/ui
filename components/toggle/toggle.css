@@ -1,7 +1,9 @@
 /*
- * Toggle: a button with a pressed state. Subtle by default (sunken ground
- * when pressed), outline for toolbars on a white surface. A group joins
- * the edges like .btn-group.
+ * Toggle: a button with a pressed state. Alone it is transparent and
+ * fills with ink when pressed; `outline` has a button's frame for a
+ * toolbar on a white surface. Sizes match `.btn` of the same name. A
+ * group joins the edges like .btn-group (outline) or sits on one sunken
+ * tray (subtle), where the pressed toggle is a raised tile.
  */
 .toggle {
   display: inline-flex;
@@ -9,7 +11,7 @@
   justify-content: center;
   gap: var(--space-2);
   height: var(--control-height-md);
-  padding-inline: var(--space-3);
+  padding-inline: var(--space-4);
   border: var(--border-width) solid transparent;
   border-radius: var(--radius-md);
   background: transparent;
@@ -75,9 +77,15 @@
 
 .toggle--sm {
   height: var(--control-height-sm);
-  padding-inline: var(--space-2);
+  padding-inline: var(--space-3);
   border-radius: var(--radius-sm);
-  font-size: var(--font-size-xs);
+  font-size: var(--font-size-sm);
+}
+
+.toggle--lg {
+  height: var(--control-height-lg);
+  padding-inline: var(--space-5);
+  font-size: var(--font-size-base);
 }
 
 .toggle--icon {
@@ -87,6 +95,10 @@
 
 .toggle--sm.toggle--icon {
   width: var(--control-height-sm);
+}
+
+.toggle--lg.toggle--icon {
+  width: var(--control-height-lg);
 }
 
 .toggle__icon {
@@ -124,15 +136,31 @@
   z-index: 1;
 }
 
-/* A subtle group sits on one sunken tray, the way a segmented control does. */
+/* A subtle group sits on one sunken tray, the way a segmented control
+   does, and is exactly as tall as a control of its size: the toggles give
+   up one --space-1 at each edge to the tray. */
 .toggle-group--subtle {
-  padding: 3px;
-  gap: 2px;
+  --toggle-group-height: var(--control-height-md);
+  padding: var(--space-1);
+  gap: calc(var(--space-1) / 2);
   background: var(--color-surface-sunken);
 }
 
+.toggle-group--sm {
+  --toggle-group-height: var(--control-height-sm);
+}
+
+.toggle-group--lg {
+  --toggle-group-height: var(--control-height-lg);
+}
+
 .toggle-group--subtle > .toggle {
+  height: calc(var(--toggle-group-height) - 2 * var(--space-1));
   border-radius: var(--radius-sm);
+}
+
+.toggle-group--subtle > .toggle--icon {
+  width: calc(var(--toggle-group-height) - 2 * var(--space-1));
 }
 
 .toggle-group--subtle > .toggle + .toggle {
@@ -143,9 +171,11 @@
   background: var(--color-border);
 }
 
+/* The pressed tile: a control-strength edge, since the surface alone is
+   barely lighter than the tray (non-text contrast wants 3:1). */
 .toggle-group--subtle > .toggle[aria-pressed="true"] {
   background: var(--color-surface);
-  border-color: transparent;
+  border-color: var(--color-border-control);
   color: var(--color-text);
   box-shadow: var(--shadow-sm);
 }

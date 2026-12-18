@@ -28,7 +28,7 @@
 }
 
 .datetimepicker__preset {
-  height: 28px;
+  min-height: var(--control-height-sm);
   padding-inline: var(--space-2);
   border: var(--border-width) solid var(--color-border);
   border-radius: var(--radius-sm);
@@ -38,7 +38,7 @@
   color: var(--color-text-muted);
   cursor: pointer;
 
-  &:hover {
+  &:hover:where(:not(:disabled, [aria-disabled="true"])) {
     border-color: var(--color-primary);
     color: var(--color-text);
   }

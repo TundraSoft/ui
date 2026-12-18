@@ -147,7 +147,7 @@
   color: var(--color-text-muted);
   cursor: pointer;
 
-  &:hover {
+  &:hover:where(:not(:disabled, [aria-disabled="true"])) {
     background: var(--color-surface-sunken);
     color: var(--color-text);
   }
@@ -161,15 +161,78 @@
   }
 }
 
+/* `clearable`: the × before the toggle, the same 28px target. */
+.timepicker__clear {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 28px;
+  min-height: 28px;
+  padding: 0;
+  border: none;
+  border-radius: var(--radius-sm);
+  background: none;
+  color: var(--color-text-muted);
+  cursor: pointer;
+
+  &:hover:where(:not(:disabled, [aria-disabled="true"])) {
+    background: var(--color-surface-sunken);
+    color: var(--color-text);
+  }
+
+  &:focus-visible {
+    @mixin focus-ring -1px;
+  }
+}
+
+/* The clear button pushes the toggle to the end; without one the toggle does it itself. */
+.timepicker__clear:not([hidden]) {
+  margin-inline-start: auto;
+
+  & + .timepicker__toggle {
+    margin-inline-start: 0;
+  }
+}
+
+/* `hour12`: AM/PM is a word, not two digits. */
+.timepicker__meridiem {
+  width: 3.2ch;
+  margin-inline-start: var(--space-1);
+  text-transform: uppercase;
+}
+
+/* `size`: the heights and type of `Input({ size })`. */
+.js .timepicker--sm .timepicker__field {
+  height: var(--control-height-sm);
+  padding-inline: var(--space-2) 0;
+  border-radius: var(--radius-sm);
+  font-size: var(--font-size-sm);
+}
+
+.timepicker--sm .timepicker__segment {
+  height: calc(var(--control-height-sm) - var(--space-2));
+}
+
+.js .timepicker--lg .timepicker__field {
+  height: var(--control-height-lg);
+  padding-inline: var(--space-4) var(--space-2);
+  font-size: var(--font-size-lg);
+}
+
+.timepicker--lg .timepicker__segment {
+  height: calc(var(--control-height-lg) - var(--space-4));
+}
+
 .timepicker__list {
   position: absolute;
   top: calc(100% + var(--space-1));
   inset-inline-start: 0;
   z-index: var(--z-popover);
   transform-origin: top left;
+  translate: var(--float-shift-x, 0px) 0;
   animation: ui-drop-in var(--duration-enter) var(--ease-out);
   min-width: 100%;
-  max-height: 16rem;
+  max-height: var(--dropdown-max-height);
   overflow-y: auto;
   padding: var(--space-1);
   @mixin float-surface;
@@ -191,6 +254,22 @@
 
 .timepicker__list.is-closing {
   animation: ui-drop-out var(--duration-exit) var(--ease-exit) forwards;
+}
+
+/* No room below the field (uiPicker): the list opens upwards. */
+.timepicker--above .timepicker__list {
+  top: auto;
+  bottom: calc(100% + var(--space-1));
+  transform-origin: bottom left;
+  animation-name: ui-float-up-in;
+}
+
+.timepicker--above.timepicker--end .timepicker__list {
+  transform-origin: bottom right;
+}
+
+.timepicker--above .timepicker__list.is-closing {
+  animation-name: ui-float-up-out;
 }
 
 /* The list must stay in its own box; the root steps above siblings while open. */
@@ -243,4 +322,17 @@
 
 .timepicker__slot[aria-selected="true"] .timepicker__check {
   visibility: visible;
+}
+
+/* Forced colours drop the slot's ground: the keyboard's slot is outlined
+   instead, the picked one keeps its tick and weight. */
+@media (forced-colors: active) {
+  .timepicker__slot[data-active] {
+    outline: var(--ring-width) solid Highlight;
+    outline-offset: calc(-1 * var(--ring-width));
+  }
+
+  .timepicker__segment:focus {
+    outline: var(--ring-width) solid Highlight;
+  }
 }

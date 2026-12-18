@@ -6,23 +6,17 @@ import type { UsageExample } from "../usage.ts";
 export const usage: Record<string, UsageExample[]> = {
   "components/toggle": [
     {
-      title: "Grid or list view",
-      note: "`exclusive` makes the group radio-like; the pressed toggle's hidden input submits `view=grid`.",
+      title: "Formatting buttons",
+      note: "Each toggle is pressed or not on its own; one choice out of several (grid or list view) is a `Segmented`.",
       render: () =>
         ToggleGroup({
-          id: "view",
-          label: "View",
-          exclusive: true,
+          id: "format",
+          ariaLabel: "Formatting",
+          variant: "outline",
           items: [
-            {
-              label: "Grid",
-              icon: Icon("dashboard", { size: 16 }),
-              iconOnly: true,
-              pressed: true,
-              name: "view",
-              value: "grid",
-            },
-            { label: "List", icon: Icon("list", { size: 16 }), iconOnly: true, name: "view", value: "list" },
+            { label: "Bold", icon: Icon("bold", { size: 16 }), iconOnly: true, pressed: true },
+            { label: "Italic", icon: Icon("italic", { size: 16 }), iconOnly: true },
+            { label: "Underline", icon: Icon("underline", { size: 16 }), iconOnly: true },
           ],
         }),
     },

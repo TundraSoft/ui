@@ -421,7 +421,7 @@ const revenueChart = Card({
     id: "revenue-range",
     name: "range",
     size: "sm",
-    legend: "Range",
+    ariaLabel: "Range",
     value: "6m",
     options: [{ value: "30d", label: "30d" }, { value: "6m", label: "6m" }, { value: "1y", label: "1y" }],
   }),
@@ -1072,7 +1072,7 @@ const teamTable = DataTable<Member>({
       id: "team-status",
       name: "status",
       size: "sm",
-      legend: "Status",
+      ariaLabel: "Status",
       value: "",
       inputAttrs: { "data-table-filter": "" },
       options: [
@@ -1509,7 +1509,7 @@ const projectsContent = html`
       id: "project-status",
       name: "status",
       size: "sm",
-      legend: "Status",
+      ariaLabel: "Status",
       value: "",
       inputAttrs: { "data-table-filter": "" },
       options: [{ value: "", label: "All" }, { value: "in progress", label: "In progress" }, {
@@ -1523,7 +1523,7 @@ const projectsContent = html`
       id: "project-view",
       name: "view",
       size: "sm",
-      legend: "View",
+      ariaLabel: "View",
       value: "grid",
       inputAttrs: { "data-view-target": "#projects-grid" },
       options: [
@@ -1893,7 +1893,7 @@ const teamContent = html`
     id: "team-page-status",
     name: "status",
     size: "sm",
-    legend: "Status",
+    ariaLabel: "Status",
     value: "",
     inputAttrs: { "data-table-filter": "" },
     options: [{ value: "", label: "All" }, { value: "active", label: "Active" }, { value: "away", label: "Away" }],
@@ -2273,7 +2273,7 @@ await write(
       id: "dash-period",
       name: "period",
       size: "sm",
-      legend: "Period",
+      ariaLabel: "Period",
       value: "month",
       options: [{ value: "week", label: "Week" }, { value: "month", label: "Month" }, {
         value: "quarter",

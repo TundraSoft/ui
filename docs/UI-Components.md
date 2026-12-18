@@ -77,7 +77,7 @@ Select({ name: "market", options: [{ value: "de", label: "Germany", lead: flag("
 
 The composite fields (email domains, tel countries, url scheme) submit two parts each; a handler joins them with
 `emailFrom` / `telFrom` / `urlFrom` from `@tundralibs/ui/shared/compose`, which also pass a whole value through
-untouched (the same module reads a `TagInput` with `tagsFrom` and a creatable `Combobox` with `picksFrom`).
+untouched (the same module reads a tag field with `tagsFrom` and a creatable `Combobox` with `picksFrom`).
 `validateAction` posts `<name>=<value>` once the native rules pass and shows a non-empty text reply as the field's
 error, pinned until the value changes.
 
@@ -166,10 +166,28 @@ Every Select is **searchable by default**: the open list has a search box on top
 unnamed and belongs to no form, so it never posts and never stops Enter in a sibling field from submitting.
 `searchable: false` drops it and brings back the native-style type-ahead; a number is a threshold (`searchable: 12`
 renders the box only for a list of twelve options or more, so one wrapper suits short and long lists);
-`searchPlaceholder`, `searchLabel` and `emptyText` word it. The list caps at `--dropdown-max-height`
+`labels.searchPlaceholder`, `labels.search` and `labels.empty` word it. The list caps at `--dropdown-max-height`
 (`min(20rem, 60vh)`) and scrolls, opening on the picked option. A Select fills its container's width and holds at least
 `--select-min-width` (12rem). For a narrow grid cell holding two Selects, `fit: true` drops that floor so they share the
 cell instead of overflowing it; setting `--select-min-width` on any ancestor changes the floor for every Select inside.
+
+```ts
+Select({
+  id: "status",
+  name: "status",
+  clearable: true,
+  size: "sm",
+  options: [{ value: "live", label: "Live", tone: "success" }, { value: "failed", label: "Failed", tone: "danger" }],
+});
+```
+
+An option's `tone` (`neutral | accent | success | warning | danger | info`, the `ComboboxTone` union) puts a dot before
+its label in the list and beside the closed value, and the option carries `data-tone`. `clearable` adds a × that empties
+the value (shown only while there is one; `labels.clear` names it). `size` is `sm | md | lg`, the field's height from
+`--control-height-<size>`, matching an `Input` of that size. The list opens below the field, or above it when there is
+no room, and shifts sideways to stay on screen; inside a scrolling table or a `[data-dropdown-clip]` box it floats free
+of the clip. **Select or Combobox?** A Select is one value out of options the page already holds and works without the
+script; a `Combobox` is for options the server searches, typed values (`creatable`) and several picks (`multi`).
 
 ### [Combobox](./reference/components-combobox.md)
 
@@ -202,11 +220,11 @@ matches highlights nothing, so Enter creates. `required` asks for a pick — one
 
 A multi combobox leaves its picks out of the list each time it opens or is searched (`hideSelected: false` keeps them,
 ticked); a pick made while the list is open keeps its row until then, so nothing moves under the pointer, and a search
-that finds only picks says "Already selected." (`selectedText`). For a large, server-searched set: `openOn: "type"` with
-`minChars` keeps the list shut — and unfetched — until enough is typed (it also drops the chevron; `caret` overrides);
-the route returns one page as `ComboboxList({ …, total })`, which ends with "Showing 50 of 9,812. Keep typing to
-narrow." (`moreText`); and `selectedOptions` gives the labels of picks that page does not hold, so a token never shows a
-raw id.
+that finds only picks says "Already selected." (`labels.alreadySelected`). For a large, server-searched set:
+`openOn: "type"` with `minChars` keeps the list shut — and unfetched — until enough is typed (it also drops the chevron;
+`caret` overrides); the route returns one page as `ComboboxList({ …, total })`, which ends with "Showing 50 of 9,812.
+Keep typing to narrow." (`labels.more`); and `selectedOptions` gives the labels of picks that page does not hold, so a
+token never shows a raw id.
 
 A combobox with no visible `label` — a filter in a toolbar — takes `ariaLabel` ("Organisation"), or `labelledBy` with
 the id of a caption already on the page; either names the input and its list. With a `label`, the label names both.
@@ -232,10 +250,10 @@ Combobox({
 ```
 
 Text that is no option's label and not already picked (compared trimmed, ignoring case) ends the list with a **Create
-"…"** row (`createLabel`, with `{value}`). It is an option like the others — the arrows reach it, Enter or a click takes
-it, and it is highlighted by itself when nothing else matches. Single: the text becomes the value. `multi`: it becomes a
-token. `combobox:create` fires on the root (`detail.value` is the text) so the page can persist it. It keeps to
-`required` (typed text is still not a value until the row is taken), `disabled`, `hideSelected` and `openOn: "type"`.
+"…"** row (`labels.create`, with `{value}`). It is an option like the others — the arrows reach it, Enter or a click
+takes it, and it is highlighted by itself when nothing else matches. Single: the text becomes the value. `multi`: it
+becomes a token. `combobox:create` fires on the root (`detail.value` is the text) so the page can persist it. It keeps
+to `required` (typed text is still not a value until the row is taken), `disabled`, `hideSelected` and `openOn: "type"`.
 
 What the server receives: **`<name>` carries every pick, and `<name>-new` repeats the ones that were typed in** — so a
 handler whose options are plain words can read `<name>` alone, and one whose options are ids reads `<name>-new` first.
@@ -248,35 +266,40 @@ With `action` the route knows whether the text exists, the page does not: return
 `ComboboxList({ id, options, query, create: exists ? undefined : query })` and the row comes with the fragment (tokens
 on the page survive the swap, and a row for text that is a token already is not shown).
 
-#### TagInput
+#### Tag fields — `Combobox({ multi, creatable, tags })`
 
 ```ts
-import { TagInput } from "@tundralibs/ui/combobox";
-
-TagInput({ id: "tags", name: "tags", label: "Tags", value: ["design", "ops"] });
-TagInput({
+Combobox({ id: "tags", name: "tags", label: "Tags", multi: true, creatable: true, tags: true, options: [] });
+Combobox({
   id: "labels",
   name: "labels",
   label: "Labels",
+  multi: true,
+  creatable: true,
+  tags: { max: 5, maxLength: 24, pattern: "[a-z0-9-]+" },
+  options: ["bug", "feature", "docs"].map((tag) => ({ value: tag, label: tag })),
+  selected: ["bug"],
   required: true,
-  max: 5,
-  maxLength: 24,
-  pattern: "[a-z0-9-]+",
-  suggestions: ["bug", "feature", "docs"],
 });
 ```
 
-A free-text token field. A token is made by Enter, by a separator as it is typed (`separators`, default `[","]`), by a
-pasted list (split on the separators, line breaks and tabs, trimmed, de-duplicated), when focus leaves the field
-(`addOnBlur: false` turns that off) and when the form is submitted — never while an IME is composing. Backspace in the
-empty box selects the last token (focus moves to its button) and a second one removes it; the arrow keys walk the
-tokens; every token has a remove button. A duplicate, however it is cased, is dropped and its token outlined.
+A free-text token field is the creatable multi Combobox with `tags` (the separate `TagInput` export is gone). A token is
+made by Enter, by a separator as it is typed (`tags.separators`, default `[","]`), by a pasted list (split on the
+separators, line breaks and tabs, trimmed, de-duplicated), when focus leaves the field (`tags.addOnBlur: false` turns
+that off) and when the form is submitted — never while an IME is composing. Backspace in the empty box selects the last
+token (focus moves to its button) and a second one removes it; the arrow keys walk the tokens; every token has a remove
+button. A duplicate, however it is cased, is dropped and its token outlined. `options` are suggestions: the list opens
+as you type (`openOn` defaults to `"type"`) and ends with an "Add …" row.
 
-`max` tokens, `maxLength` per token and `pattern` per token (written like the `pattern` attribute) are enforced as you
-go: a token that breaks one is **refused, not dropped** — it stays in the box and its message becomes the field's
-validity, shown inline by `Form({ validate: true })` and by the browser in a plain form, and the form will not submit
-until it is fixed. `required` asks for at least one token. `labels` replaces any built-in text, the messages included
-(`{value}`, `{max}`). The server must apply the same rules.
+Unlike a plain creatable multi field, every token posts under `<name>` alone (no `<name>-new`), and the markup is one
+text box holding the separated list — what a page without the script posts. `tagsFrom(body, name)` reads either.
+
+`tags.max` tokens, `tags.maxLength` per token and `tags.pattern` per token (written like the `pattern` attribute) are
+enforced as you go: a token that breaks one is **refused, not dropped** — it stays in the box and its message becomes
+the field's validity, shown inline by `Form({ validate: true })` and by the browser in a plain form, and the form will
+not submit until it is fixed. `required` asks for at least one token. `labels` replaces any built-in text, the messages
+included (`labels.pattern`, `labels.maxLength`, `labels.max`, with `{value}` and `{max}`). The server must apply the
+same rules.
 
 Progressive: the markup is **one text box named `name` holding the separated list** (`value` joined), which is exactly
 what a page without the script posts; the script turns the list into tokens, each a hidden input of the same name.
@@ -341,6 +364,29 @@ which is not always the calendar year: 28 December 2026 to 3 January 2027 is `20
 it, `min` / `max` are weeks. Without JS the control is a native `<input type="week">`; Firefox and desktop Safari have
 none and show a text box, so the field carries a `pattern` and a `YYYY-Www` placeholder.
 
+```ts
+DatePicker({
+  id: "visit",
+  name: "visit",
+  weekStart: "sunday", // "monday" by default
+  disabledWeekdays: [0, 6], // 0 = Sunday
+  disabledDates: ["2026-12-25"],
+  clearable: true,
+  size: "sm",
+  ariaLabel: "Visit date", // no visible label: names the trigger
+});
+```
+
+`weekStart` turns the week header and the grid; `disabledDates` (ISO days) and `disabledWeekdays` disable days the way
+`min`/`max` do, and the client script skips them on a pick (the server must refuse them too). `clearable` adds a × that
+empties the value; `size` matches an `Input` of that size; `ariaLabel` / `labelledBy` name a picker with no visible
+label; `attrs` land on the root. The trigger text is the page's base size (15px). The calendar is an APG date grid from
+the keyboard: Enter, Space or ↓ on the trigger opens it with focus on the picked day (else today), the arrows move by
+day and week, Home / End go to the week's ends, PageUp / PageDown by month (with Shift, by year), Enter or Space picks,
+and Escape closes and returns focus to the trigger. A floating panel opens below the trigger or above it when there is
+no room, shifts sideways to stay on screen, and escapes a scrolling table's clip. Hovering the picked day keeps its
+fill.
+
 ### [MonthPicker · YearPicker](./reference/components-monthpicker.md)
 
 ```ts
@@ -353,10 +399,11 @@ Input({ type: "month", name: "billing" }); // renders the MonthPicker
 The DatePicker's trigger and panel around a grid of twelve: a year of months with previous- and next-year buttons
 (`MonthPicker`, posts ISO `YYYY-MM`), or a page of twelve years (`YearPicker`, posts `YYYY`). Same vocabulary as the
 DatePicker — `align`, `inline`, `open`, `disabled`, `min` / `max`, `required` + `requiredMessage`, `invalid`,
-`describedBy` — plus `ariaLabel` for a picker with no visible label, and `labels` for every piece of text. The grid is
-one tab stop: the arrow keys move through it and carry on into the page before or after, Home / End go to the ends of
-the row (with Ctrl, of the page), PageUp / PageDown turn the page, Enter or Space picks, Escape closes and returns focus
-to the trigger. A floating panel closes on a pick; an `inline` one is page content and stays open.
+`describedBy`, `size`, `clearable` — plus `ariaLabel` for a picker with no visible label, and `labels` for every piece
+of text (`labels.clear` names the ×). The grid is one tab stop: the arrow keys move through it and carry on into the
+page before or after, Home / End go to the ends of the row (with Ctrl, of the page), PageUp / PageDown turn the page,
+Enter or Space picks, Escape closes and returns focus to the trigger. A floating panel closes on a pick; an `inline` one
+is page content and stays open.
 
 Month names follow the page's language (`<html lang>`, through `Intl` in the script); the English names in the markup
 are what a page without a declared language shows, and `labels.months` / `labels.monthsShort` fix them yourself. Without
@@ -371,7 +418,8 @@ too.
 
 ```ts
 TimePicker({ id: "pickup", name: "pickup", value: "09:30", min: "08:00", max: "18:00", step: 30, required: true });
-TimePicker({ id: "send-at", name: "send_at", zone: "UTC", label: "Send at" });
+TimePicker({ id: "send-at", name: "send_at", zone: "UTC", ariaLabel: "Send at" });
+TimePicker({ id: "doors", name: "doors", value: "19:30", hour12: true, clearable: true, size: "sm" }); // 07:30 PM
 Input({ type: "time", name: "t" }); // renders the TimePicker
 ```
 
@@ -382,6 +430,11 @@ Posts ISO `HH:MM` under `name`. `zone` is a label chip, nothing more. Without JS
 `<input type="time">` is the control; with it, `required`/`min`/`max` are reported on the hours segment, so
 `Form({ validate: true })` shows them in the field's error slot (`messages` for the wording). The server checks them
 too.
+
+`hour12` shows hours 1–12 and a third AM/PM segment (A or P sets it, ↑/↓ flip it; `labels.am` / `labels.pm` word it),
+and the list reads "7:30 PM"; the posted value is still 24-hour `HH:MM`. `clearable` adds a × (`labels.clear`), `size`
+matches an `Input` of that size. The slot list opens below or above the field, caps at `--dropdown-max-height`, and
+PageUp / PageDown, Home / End move through it. `formatTime12(value, am, pm)` is the same formatting for a server.
 
 ### [DateTimePicker](./reference/components-datetimepicker.md)
 
@@ -404,7 +457,8 @@ the time's bounds follow `min`/`max`; a missing half is reported through the tim
 default the parts are UTC wall time and the chip says so; `local: true` converts the value and bounds into the viewer's
 zone, names it in the chip, and still posts UTC. The parts also post as `<name>-date` / `<name>-time` — all a no-JS page
 can send — and `dateTimeFrom()` (`@tundralibs/ui/shared/compose`) reads whichever arrived. Presets are instants the
-server computes (pass the request's clock) and show only with JS.
+server computes (pass the request's clock) and show only with JS. `size`, `hour12` and `weekStart` pass through to both
+halves.
 
 ### [Otp](./reference/components-otp.md)
 
@@ -452,7 +506,7 @@ ChoiceGroup({ inline: true, items: [Checkbox({ label: "A" }), Checkbox({ label: 
 Segmented({
   id: "view",
   name: "view",
-  legend: "View",
+  ariaLabel: "View",
   value: "board",
   options: [{ value: "board", label: "Board" }, { value: "grid", icon: Icon("dashboard"), ariaLabel: "Grid" }],
   size: "sm",
@@ -496,6 +550,17 @@ resize. Without the script, in forced colours (where the real checked label keep
 reads the form it is the same radiogroup. Every colour is a token, so a theme's dark blocks restyle it. `Slider` keeps a
 live `<output>` and paints its track from a custom property set by the script; its own `label` turns the output on, and
 inside a `FormField` (whose label already names it) `showValue: true` shows the value without a second label.
+
+`Segmented` sizes are `sm | md | lg` (30 / 36 / 44, from `--control-height-*`, so it lines up with a button or field of
+the same size). `required` puts `required` on every radio (form.js or the browser reports "pick one", wording from
+`requiredMessage`), `invalid` paints a server error, and `describedBy` points the group at a `FormField`'s help. When
+the options overflow on a phone, the edge that has more fades out (`data-more-start` / `data-more-end`). **When to
+use:** two to five short single choices; more or longer options are a `Select` or a radio `ChoiceGroup`, options that
+need a description are a `ChoiceCardGroup`.
+
+`Switch` and `Choice` take `size` (`sm | md | lg`): the track and the box follow the control height of that size, the
+label its type. Both take `required` + `requiredMessage` (a switch that must be on, such as a consent), and `Switch`
+takes `invalid` and `describedBy`. A disabled choice's label takes the disabled colour; its hint stays readable.
 
 `Slider({ range: true })` is two native range inputs over one track, so the keyboard, touch and the form post are the
 browser's own: `name` and `<name>_end` (the `DatePicker` range convention), ids `<id>` and `<id>-end`, values `value`
@@ -1034,10 +1099,17 @@ Transfer({
   sourceTitle: "Available",
   targetTitle: "In the team",
 });
-ColorPicker({ id: "brand", name: "brand", label: "Brand colour", value: "#2563eb", presets: ["#2563eb", "#16a34a"] });
-ColorPicker({ id: "overlay", name: "overlay", label: "Overlay", alpha: true, format: "rgb" });
-Rating({ id: "stars", name: "stars", label: "Your rating", value: 4, clearable: true });
-Rating({ id: "avg", label: "Average rating", value: 4.5, readOnly: true, size: "sm" });
+ColorPicker({
+  id: "brand",
+  name: "brand",
+  ariaLabel: "Brand colour",
+  value: "#2563eb",
+  presets: ["#2563eb", "#16a34a"],
+});
+ColorPicker({ id: "overlay", name: "overlay", ariaLabel: "Overlay", alpha: true, format: "rgb", size: "sm" });
+Rating({ id: "stars", name: "stars", ariaLabel: "Your rating", value: 4, clearable: true });
+Rating({ id: "stay", name: "stay", ariaLabel: "Rate your stay", required: true, requiredMessage: "Pick a rating." });
+Rating({ id: "avg", ariaLabel: "Average rating", value: 4.5, readOnly: true, size: "sm" });
 ```
 
 A transfer list is a native `<select multiple name>` (what a page without the script shows and posts) enhanced into two
@@ -1047,7 +1119,10 @@ saturation square (drag or arrow keys), hue and alpha ranges, a text field in th
 readout against the surface; `alpha` or a non-hex `format` submits the formatted value through a hidden input. A rating
 is a radio group of stars that works without a script (the DOM order is reversed so CSS can fill "every star up to the
 checked one"); `readOnly` renders a half-star display with one accessible label, `clearable` lets a second click on the
-chosen star clear it.
+chosen star clear it. A rating's `required` makes one star a must (every radio carries `required`), `invalid` and
+`describedBy` take a server error; an `sm` rating keeps small stars but each is a 24px target. The colour picker takes
+`size` like an `Input`, and its panel opens through the same picker shell as the date and time pickers (flips above when
+there is no room, Escape closes and returns focus).
 
 ```ts
 Rating({ id: "score", name: "score", ariaLabel: "Your rating", effect: "pop" }); // pop | sweep | spark | liquid
@@ -2837,15 +2912,14 @@ capped to that room and scrolls sideways, and the edge that holds more fades out
 
 ```ts
 ToggleGroup({
-  id: "view",
-  label: "View",
-  exclusive: true,
+  id: "format",
+  ariaLabel: "Formatting",
   items: [
-    { label: "Grid", icon: Icon("dashboard"), iconOnly: true, name: "view", value: "grid", pressed: true },
-    { label: "List", icon: Icon("list"), iconOnly: true, name: "view", value: "list" },
+    { label: "Bold", icon: Icon("bold"), iconOnly: true, pressed: true },
+    { label: "Italic", icon: Icon("italic"), iconOnly: true },
   ],
 });
-Toggle({ label: "Bold", icon: Icon("bold"), iconOnly: true, variant: "outline" });
+Toggle({ label: "Bold", icon: Icon("bold"), iconOnly: true, variant: "outline", size: "lg" });
 Fab({ icon: Icon("plus"), label: "New message", href: "/compose", hideOnScroll: true });
 Fab({ icon: Icon("plus"), label: "Compose", extended: true, variant: "accent", size: "sm" }); // sm | md | lg
 Fab({
@@ -2861,17 +2935,20 @@ ContextMenu({ id: "row-menu", ariaLabel: "Row actions", items: [{ label: "Rename
 html`<tr data-context-menu="#row-menu">…</tr>`;
 ```
 
-A toggle is a `<button aria-pressed>`; with `name` and `value` a hidden mirror input submits it only while pressed. An
-`exclusive` group behaves like radios (arrow keys move within the group) and fires `toggle:change`. The FAB is a fixed
-round action in a corner (`position`, `extended` for a pill with its label, `hideOnScroll` tucks it away while scrolling
-down and brings it back the moment it takes focus). It sits above a RailLayout's phone tab bar
-(`--layout-tabbar-height`) and the device's safe area, and `position: "center"` is centred in either direction. With two
-to five `actions` it is a speed dial: the button opens a menu of labelled actions above it (`aria-haspopup="menu"`,
-focus on the first; ↑/↓ walk them, Home/End, Escape or a click outside closes and focus returns to the button). Without
-the script the actions are listed open. A context menu opens on right-click, Shift+F10 or a long press on any element
-pointing at it, placed at the pointer and flipped to stay on screen, with arrow keys, Home / End and type-ahead over its
-items, Tab closing it, and focus returned on close. `items` takes the shared `MenuItem` model (buttons, POSTs with
-`csrfToken`, choices, separators, shortcut hints); `content` is still there for anything else.
+A toggle is a `<button aria-pressed>`; with `name` and `value` a hidden mirror input submits it only while pressed, and
+every press fires `toggle:change`. In a group each toggle is pressed on its own (the arrow keys move between them). One
+choice out of several, such as grid or list view, is a `Segmented`: the group's `exclusive` mode was removed in favour
+of it. `size` (`sm | md | lg`) matches a `Button` of that size; a subtle group's tray is exactly one control of its size
+tall, and its pressed toggle is a raised tile with a control-strength edge. The FAB is a fixed round action in a corner
+(`position`, `extended` for a pill with its label, `hideOnScroll` tucks it away while scrolling down and brings it back
+the moment it takes focus). It sits above a RailLayout's phone tab bar (`--layout-tabbar-height`) and the device's safe
+area, and `position: "center"` is centred in either direction. With two to five `actions` it is a speed dial: the button
+opens a menu of labelled actions above it (`aria-haspopup="menu"`, focus on the first; ↑/↓ walk them, Home/End, Escape
+or a click outside closes and focus returns to the button). Without the script the actions are listed open. A context
+menu opens on right-click, Shift+F10 or a long press on any element pointing at it, placed at the pointer and flipped to
+stay on screen, with arrow keys, Home / End and type-ahead over its items, Tab closing it, and focus returned on close.
+`items` takes the shared `MenuItem` model (buttons, POSTs with `csrfToken`, choices, separators, shortcut hints);
+`content` is still there for anything else.
 
 ### [LikeButton](./reference/components-like-button.md)
 

@@ -17,7 +17,10 @@
  * checked style (shared/js/clip.js) is clipped to the checked label and
  * slides with the thumb, so the text changes colour at the thumb's edge.
  * A keyboard change, and a resize, jump instead of sliding — thumb and
- * clip together. */
+ * clip together.
+ *
+ * A control wider than its box marks the sides that hold more options
+ * (data-more-start / data-more-end) and segmented.css fades that edge. */
 (() => {
   function place(root) {
     const checked = root.querySelector(".segmented__input:checked");
@@ -25,20 +28,37 @@
     if (!label) {
       root.style.setProperty("--segmented-w", "0px");
       clip(root, null);
+      edges(root);
       return;
     }
     const r = root.getBoundingClientRect();
     const l = label.getBoundingClientRect();
-    const rtl = getComputedStyle(root).direction === "rtl";
+    const style = getComputedStyle(root);
+    const rtl = style.direction === "rtl";
+    // The thumb sits at the track's inset (--segmented-pad, the padding).
+    const pad = parseFloat(rtl ? style.paddingRight : style.paddingLeft) || 0;
     // scrollLeft is 0 → negative in RTL, 0 → positive in LTR; adding it
     // turns the label's on-screen edge into its edge in the content.
     const x = rtl
-      ? r.right - root.clientLeft - 3 - l.right - root.scrollLeft
-      : l.left - r.left - root.clientLeft - 3 + root.scrollLeft;
+      ? r.right - root.clientLeft - pad - l.right - root.scrollLeft
+      : l.left - r.left - root.clientLeft - pad + root.scrollLeft;
     root.style.setProperty("--segmented-x", `${rtl ? -x : x}px`);
     root.style.setProperty("--segmented-w", `${l.width}px`);
     root.setAttribute("data-segmented-ready", "");
     clip(root, label);
+    edges(root);
+  }
+
+  /**
+   * Mark the sides that hold more options than show (data-more-start /
+   * data-more-end, logical: RTL's scrollLeft runs negative), so the CSS
+   * fades that edge and a phone shows there is something to swipe to.
+   */
+  function edges(root) {
+    const left = Math.abs(root.scrollLeft);
+    const over = root.scrollWidth - root.clientWidth;
+    root.toggleAttribute("data-more-start", over > 1 && left > 1);
+    root.toggleAttribute("data-more-end", over > 1 && left < over - 1);
   }
 
   const labelsOf = (root) => [...root.querySelectorAll(":scope > .segmented__item > .segmented__label")];
@@ -98,6 +118,10 @@
     if (!KEYS.includes(event.key)) return;
     const root = event.target.closest?.(".segmented--clip");
     if (root && event.target.matches(".segmented__input")) globalThis.uiClip?.instant(root);
+  }, true);
+  // Scrolling the control (a swipe, a scrolled-in checked option) moves the fades.
+  document.addEventListener("scroll", (event) => {
+    if (event.target?.matches?.("[data-segmented]")) edges(event.target);
   }, true);
   addEventListener("load", placeAll);
   addEventListener("resize", placeAll);

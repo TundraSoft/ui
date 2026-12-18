@@ -224,13 +224,14 @@ may not keep either, so check the output for both.
 markup selectors up with `uiFind` — then the helpers the components call: `motion` (`uiMotion`, every script that hides
 something), `float` (`uiFloat`, positioned panels), `pointer` (`uiPointer`, "did a finger do this"), `keys` (`uiKeys`:
 Combobox, Menubar), `layer` (`uiLayer`, outside click and Escape for Dropdown, Popover, the date, time and colour
-pickers and the context menu), `listbox` (`uiListbox`: Combobox, Select, TagInput, the command palette, the time
-picker), `dialog` (`uiDialog`: Modal, Sheet, Lightbox), `label-control` (a field label naming a DatePicker or
-MonthPicker) and `live` (`uiLive`: `live-feed`, `presence`, `load-more`). The simplest correct build takes all of
-`shared/js/` with `init.js` first (about 8 KB gzipped once minified). Then add each chosen component's `.js`, after
-every helper: some components take a helper when they load (Lightbox and Sheet `uiDialog`, Combobox `uiListbox`), so a
-component placed before its helper fails to start. Among the components order does not matter, and setup runs in the
-order the scripts registered — the rules `scripts/build-js.ts` follows. Serve it `defer`.
+pickers and the context menu), `listbox` (`uiListbox`: Combobox, Select, the command palette, the time picker), `picker`
+(`uiPicker`: the one open/close/placement shell of Select, Combobox and the date, month, time and colour pickers),
+`dialog` (`uiDialog`: Modal, Sheet, Lightbox), `label-control` (a field label naming a DatePicker or MonthPicker) and
+`live` (`uiLive`: `live-feed`, `presence`, `load-more`). The simplest correct build takes all of `shared/js/` with
+`init.js` first (about 8 KB gzipped once minified). Then add each chosen component's `.js`, after every helper: some
+components take a helper when they load (Lightbox and Sheet `uiDialog`, Combobox `uiListbox`), so a component placed
+before its helper fails to start. Among the components order does not matter, and setup runs in the order the scripts
+registered — the rules `scripts/build-js.ts` follows. Serve it `defer`.
 
 **rAPId apps** need no custom build to drop unused _templates_: those are tree-shaken by the import graph. A custom
 build only trims the shipped CSS and JS, so do it when the ~52 KB gzipped of styles and ~90 KB of scripts the full

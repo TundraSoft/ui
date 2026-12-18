@@ -17,6 +17,13 @@ export function entry(_routes: DemoRoutes, _state: CatalogueState): CatalogueEnt
         ColorPicker({ id: "cat-cp-1", name: "brand", value: "#3b82f6", presets }),
       ),
       caseOf(
+        "sizes sm / lg — the trigger matches an Input of that size (#cat-cp-sm, #cat-cp-lg)",
+        caseRow(
+          ColorPicker({ id: "cat-cp-sm", name: "csm", value: "#f59e0b", size: "sm" }),
+          ColorPicker({ id: "cat-cp-lg", name: "clg", value: "#f59e0b", size: "lg" }),
+        ),
+      ),
+      caseOf(
         "format hex / rgb / hsl — the field and the posted value",
         caseRow(
           ...formats.map((format) =>

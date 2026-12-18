@@ -2,7 +2,8 @@ import { type Html, html } from "@tundralibs/rapid/ui";
 import { type Attrs, classAttrs, mergeAttrs, renderAttrs } from "../../shared/attrs.ts";
 import { inline } from "../../shared/inline.ts";
 
-export type ToggleSize = "sm" | "md";
+/** A toggle's height, padding and type: those of `Button({ size })` of the same name. */
+export type ToggleSize = "sm" | "md" | "lg";
 /** `subtle` sits on the sunken ground; `outline` has a border like `btn--outline`. */
 export type ToggleVariant = "subtle" | "outline";
 
@@ -53,6 +54,7 @@ export function Toggle(props: ToggleProps): Html {
         "data-toggle-name": props.name,
       }),
       props.size === "sm" && "toggle--sm",
+      props.size === "lg" && "toggle--lg",
       props.variant === "outline" && "toggle--outline",
       props.iconOnly && "toggle--icon",
     )}>${props.icon && html`<span class="toggle__icon" aria-hidden="true">${props.icon}</span>`}<span${renderAttrs({
@@ -65,23 +67,19 @@ export type ToggleGroupProps = {
   id: string;
   /** Accessible name of the group. */
   ariaLabel?: string;
-  /**
-   * Older name of `ariaLabel`: still honoured, and `ariaLabel` wins when both are set.
-   * @deprecated Use `ariaLabel`.
-   */
-  label?: string;
   items: ToggleProps[];
-  /** Radio-like: pressing one unpresses the others. */
-  exclusive?: boolean;
   size?: ToggleSize;
   variant?: ToggleVariant;
   attrs?: Attrs;
 };
 
 /**
- * Toggles joined edge to edge; Left/Right move focus between them. A
- * subtle group (the default) sits on one sunken tray; an outline group
- * is a row of bordered buttons sharing their edges.
+ * Toggles joined edge to edge, each pressed or not on its own (bold,
+ * italic, underline); Left/Right move focus between them. A subtle group
+ * (the default) sits on one sunken tray; an outline group is a row of
+ * bordered buttons sharing their edges. One choice out of several (grid
+ * or list view) is a `Segmented`: a real radiogroup that submits without
+ * the script.
  */
 export function ToggleGroup(props: ToggleGroupProps): Html {
   const outline = props.variant === "outline" || props.items.some((item) => item.variant === "outline");
@@ -91,11 +89,12 @@ export function ToggleGroup(props: ToggleGroupProps): Html {
       mergeAttrs(props.attrs, {
         id: props.id,
         role: "group",
-        "aria-label": props.ariaLabel ?? props.label,
+        "aria-label": props.ariaLabel,
         "data-toggle-group": "",
-        "data-toggle-exclusive": props.exclusive ? "" : undefined,
       }),
       outline ? "toggle-group--outline" : "toggle-group--subtle",
+      props.size === "sm" && "toggle-group--sm",
+      props.size === "lg" && "toggle-group--lg",
     )
   }>${props.items.map((item) => Toggle({ size: props.size, variant: props.variant, ...item }))}</div>`;
 }
