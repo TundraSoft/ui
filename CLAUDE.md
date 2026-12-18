@@ -1967,6 +1967,67 @@ landed, and the rules that fell out:
   - `test-templates.ts` finds the reduced-motion fade list by its first entry (`.back-to-top`). When unioning that line,
     keep `.back-to-top` first.
 
+**The UI review round (2026-12-18, branch `feat/ui-review`, eight builders plus a cleanup pass).** The user ran
+`/impeccable` over every component: review first (eight read-only reviewers, about 144 findings), then fix all of it,
+with consistency, missing items and duplicates included. What changed, and the rules that fell out:
+
+- **Delete, don't deprecate.** The user's call this round: every old prop, value and class a rename replaced is gone,
+  with no alias. Every in-repo call site is migrated, and the old → new table goes to Brevily after the merge. The
+  earlier "deprecated aliases that win over `labels`" in the translatable-text contract are gone too: `label` is visible
+  text, `ariaLabel` the accessible name, built-in words are `labels`. `test-templates.ts` dropped its alias checks.
+- **One vocabulary per concept.**
+  - Tones are `neutral | accent | success | warning | danger | info`. Badge, Stat, Empty, UptimeBar and Menu/Navbar
+    `badgeTone` use them; there is no `variant` on Badge and no `primary` tone.
+  - `headingLevel` (2–6) on every component with a heading: Card, Section, PageHeader, Collapsible, Hero, FeatureGrid,
+    PricingTable, CompareTable, SiteFooter, Modal, Sheet.
+  - `size` is `sm | md | lg` from `--control-height-*`, on every control and picker.
+  - The `maxHeight` scale is `sm | md | lg` = 15 / 24 / 36rem.
+  - `Count` (badge.ts, `.count`) is the one count pill; component-specific classes stay on it as hooks.
+  - `ShortcutKeys` replaced `Kbd`.
+  - One `MenuItem` model serves Menu, Dropdown, ContextMenu and Menubar: buttons, POST, disabled, danger, separators,
+    checkbox and radio items, shortcut hints.
+  - Combobox `{ multi, creatable, tags }` replaced `TagInput`, and its tokens are Chip markup.
+  - `Segmented` replaced ToggleGroup `exclusive` and the pricing toggle's own strip.
+  - Testimonial's stars are the kit's `Rating`.
+- **One picker shell** (`shared/js/picker.js`, `uiPicker`): Select, Combobox and the date, month, time, colour and
+  date-time pickers open through it. Every panel flips when there is no room below, shifts back into view, escapes a
+  clipping box, sits at `--z-popover` and closes through `uiLayer`. A modal or sheet spills an open panel through
+  `[data-picker-open]`.
+- **One breakpoint scale**: 576 / 768 / 992 / 1200 / 1400. Grid `xl` and `d-xl-*` are 1200 now, and `xxl` is 1400. Every
+  maximum is written `.98px`, and `test-templates.ts` fails an integer `@media max-width` in the bundle.
+- **Field contract**: `invalid`, `describedBy`, `required` + `requiredMessage` and `messages` mean the same on every
+  field, picker and choice. `FormFieldset`, horizontal and optional `FormField`, and an error summary whose rows are
+  links (`Form({ fieldLabels, fieldIds })`).
+- **Shared pieces the cleanup pass extracted**, so reach for them instead of re-solving:
+  - JS: `shared/js/scroll.js` ("more to scroll" sides and edge fades), `shared/js/dismiss.js` (alert and banner
+    dismissal and memory), `shared/js/format.js` (Chart's and CountUp's `Intl` format names).
+  - Mixins: `visually-hidden`, `nav-current` (one current-page look for Menu, Tree, ListGroup, Sidebar, Navbar), the
+    scroll shadows, `edge-fade`, `panel-above`, `fixed-corner` (bottom-fixed things clear `--layout-tabbar-height` and
+    the safe area) and `field-clear`.
+  - One `ui-spin` keyframe.
+  - One inverse-ground rule, `[data-ground="inverse"]`, rendered by Hero, Section, SiteFooter and the auth narrative:
+    hand-written inverse markup must carry the attribute. Two builders had written the same mixin under two names; the
+    merge caught it.
+- **Announcements inside a modal**: each open dialog gets its own polite and assertive `uiLive` regions, so toasts, the
+  status island and LiveStatus are heard while a modal is open. LiveStatus and StatusIsland no longer carry
+  `role="status"`.
+- **Brevily's asks**:
+  - The combobox drops uncommitted text on blur and on create-form cancel.
+  - An option takes `tone`, a dot plus `data-tone`.
+  - NumberInput steps from the current value, clamped to min/max; `snap: true` brings back the grid counted from `min`.
+  - RollingNumber renders `data-locale`, so a price keeps its locale in the browser, and PricingTable takes
+    `currencyDisplay`.
+- **Process lessons**:
+  - Builders skipped the Chrome suites, and the lead ran them once after merging. That was faster overall: failures came
+    back to the builder who owned them, as a short list.
+  - About a third of the failures were tests that still encoded behaviour a review fix had replaced: a group's width, a
+    hard-coded count of palette commands, a check that read `aria-label` where the name became sr-only text, a check
+    that read before `uiInit` ran. Check whether the test or the code is wrong before fixing either.
+  - The alias-check blocks in `test-templates.ts` conflicted on every merge, with each side deleting different rows.
+    Resolve to base minus both sides' deletions, then look for a dangling `has(` left behind.
+  - A read-only review of the merged CSS and JS diff found about 2.5 KB gzipped of duplication and dead code that no
+    single builder could see. Budget that pass for any fan-out round.
+
 ## Layouts (`layouts/`, 2026-09-15)
 
 A layout is a **frame**: the page chrome and its slots, never content. Eight ship, each
