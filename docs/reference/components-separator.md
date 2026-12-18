@@ -39,6 +39,7 @@ Space around the rule.
 | `orientation` | `SeparatorOrientation` |  |  |
 | `spacing` | `SeparatorSpacing` |  |  |
 | `decorative` | `boolean` |  | Purely visual: `aria-hidden` instead of `role="separator"`. |
+| `beam` | `boolean` |  | A soft light travels along the rule from the reading start, then rests; a label lights up as it passes (a masked, `aria-hidden` lit copy drawn over the rule). Horizontal only; off under reduced motion, in forced colours and on paper. Tune with `--separator-beam-color` (the lit rule), `--separator-beam-text` (the lit label) and `--separator-beam-duration`. |
 | `attrs` | `Attrs` |  |  |
 
 ## Usage
@@ -61,6 +62,23 @@ html`
   <span class="separator__label">or</span>
 </div>
 <button type="button" class="btn btn--block">Email me a link</button>
+```
+
+### A rule with a passing light
+
+`beam` sweeps a soft light along the rule and lights the label as it passes; reduced motion turns it off.
+
+```ts
+html`${Separator({ label: "New since your last visit", beam: true })}`
+```
+
+```html
+<div class="separator separator--labelled separator--beam" role="separator">
+  <span class="separator__label">New since your last visit</span>
+  <span class="separator__beam" aria-hidden="true">
+    <span class="separator__label separator__beam-label">New since your last visit</span>
+  </span>
+</div>
 ```
 
 ### A vertical rule in a toolbar
@@ -87,4 +105,4 @@ html`
 
 Classes defined by `components/separator/separator.css` — structural, token-driven; override from an unlayered stylesheet (see [Theming](../UI-Theming.md)):
 
-`.separator`, `.separator--labelled`, `.separator--lg`, `.separator--sm`, `.separator--vertical`, `.separator__label`
+`.separator`, `.separator--beam`, `.separator--labelled`, `.separator--lg`, `.separator--sm`, `.separator--vertical`, `.separator__beam`, `.separator__beam-label`, `.separator__label`

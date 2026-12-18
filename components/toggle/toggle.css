@@ -23,7 +23,9 @@
   transition: background var(--transition-fast), color var(--transition-fast), border-color var(--transition-fast),
     transform var(--transition-fast);
 
-  &:hover {
+  /* Hover never repaints a pressed or disabled toggle's ground: the pressed
+     one keeps its contrast text, so a light hover ground hid the words. */
+  &:hover:where(:not(:disabled, [aria-pressed="true"])) {
     background: var(--color-surface-sunken);
     color: var(--color-text);
   }
@@ -40,6 +42,11 @@
     background: var(--color-primary);
     border-color: var(--color-primary);
     color: var(--color-primary-contrast);
+  }
+
+  &[aria-pressed="true"]:hover:where(:not(:disabled)) {
+    background: var(--color-primary-strong);
+    border-color: var(--color-primary-strong);
   }
 
   &:disabled {
@@ -60,7 +67,7 @@
   color: var(--color-text);
   box-shadow: var(--shadow-sm);
 
-  &:hover {
+  &:hover:where(:not(:disabled, [aria-pressed="true"])) {
     background: var(--color-surface-alt);
     border-color: var(--color-border-strong);
   }
@@ -132,7 +139,7 @@
   margin-inline-start: 0;
 }
 
-.toggle-group--subtle > .toggle:hover {
+.toggle-group--subtle > .toggle:hover:where(:not(:disabled, [aria-pressed="true"])) {
   background: var(--color-border);
 }
 

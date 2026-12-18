@@ -16,6 +16,11 @@ export const usage: Record<string, UsageExample[]> = {
         `,
     },
     {
+      title: "A rule with a passing light",
+      note: "`beam` sweeps a soft light along the rule and lights the label as it passes; reduced motion turns it off.",
+      render: () => html`${Separator({ label: "New since your last visit", beam: true })}`,
+    },
+    {
       title: "A vertical rule in a toolbar",
       note: "`decorative` hides it from assistive tech; the buttons already read as groups.",
       render: () =>

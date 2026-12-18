@@ -171,6 +171,35 @@ export const demoHarnessJs = `/* Demo harness: rAPId stand-ins (examples/pages/s
     const lead = document.querySelector('template[data-demo-lead="' + CSS.escape(kind) + '"]')?.content;
     setTimeout(() => done({ value: kind ? kind + ":" + slug : slug, label: text, lead }), 300);
   });
+  // [data-demo-states='{"event":"text",…}']: shows what an event did, as text
+  // in the element's [data-demo-state-text] (or the element itself). Events
+  // fired on the element count; with data-demo-states-any, events from
+  // anywhere (the loading bar's own loading-bar:start / done).
+  const watched = new Set();
+  const watchStates = (el) => {
+    let map = {};
+    try {
+      map = JSON.parse(el.getAttribute("data-demo-states") || "{}");
+    } catch { /* not JSON: nothing to show */ }
+    for (const name of Object.keys(map)) {
+      if (!watched.has(name)) {
+        watched.add(name);
+        document.addEventListener(name, (event) => {
+          document.querySelectorAll("[data-demo-states]").forEach((node) => {
+            let states = {};
+            try {
+              states = JSON.parse(node.getAttribute("data-demo-states") || "{}");
+            } catch { /* skip */ }
+            if (!(event.type in states)) return;
+            if (!node.hasAttribute("data-demo-states-any") && event.target !== node) return;
+            (node.querySelector("[data-demo-state-text]") || node).textContent = states[event.type];
+            node.setAttribute("data-demo-state", event.type);
+          });
+        }, true);
+      }
+    }
+  };
+  document.querySelectorAll("[data-demo-states]").forEach(watchStates);
   const clicks = new WeakMap();
   document.addEventListener("click", (event) => {
     const button = event.target.closest?.("[data-demo-event]");

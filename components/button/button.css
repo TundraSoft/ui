@@ -349,6 +349,13 @@
   transition: clip-path var(--duration-base) var(--ease-out);
 }
 
+/* Only a hold button contains the layer. The page's ConfirmModal renders
+   it on its OK button for every ask and turns hold on per trigger; drawn on
+   a plain button it was positioned against the dialog and scrolled it. */
+.btn:not(.btn--hold) > .btn__hold {
+  display: none;
+}
+
 [dir="rtl"] .btn__hold {
   clip-path: inset(0 0 0 100%);
 }
