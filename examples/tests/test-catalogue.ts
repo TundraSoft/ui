@@ -87,6 +87,7 @@ for await (const dir of readDir("components", { includeFiles: false })) {
   const { RollingNumber } = await import("../../components/rolling-number/rolling-number.ts");
   const { NotificationBell } = await import("../../components/notification-bell/notification-bell.ts");
   const { LikeButton } = await import("../../components/like-button/like-button.ts");
+  const { PullRefreshButton } = await import("../../components/pull-refresh/pull-refresh.ts");
   const { Icon } = await import("../../shared/icons.ts");
   const inlines = {
     Avatar: Avatar({ initials: "AB" }),
@@ -113,6 +114,7 @@ for await (const dir of readDir("components", { includeFiles: false })) {
     InfoTip: InfoTip({ id: "i", content: "x" }),
     LiveStatus: LiveStatus({ variant: "inline" }),
     LiveStatusBar: LiveStatus(),
+    PullRefreshButton: PullRefreshButton({ for: "p" }),
     Icon: Icon("x"),
   };
   for (const [name, markup] of Object.entries(inlines)) {
@@ -17663,6 +17665,550 @@ async function kanbanRound4(group: string): Promise<void> {
 }
 
 /**
+ * Round 4 gestures (2026-12-18): PullRefresh and CardStack, driven for
+ * real — mouse drags, CDP touches on a touch-enabled page, the keyboard
+ * and the buttons — with the posted fields, the event details, reduced
+ * motion and a 375px page checked.
+ */
+async function gesturesRound4(group: string): Promise<void> {
+  if (group !== "data") return;
+  type Opts = { width?: number; touch?: boolean; reduced?: boolean };
+  const open = async (name: string, opts: Opts = {}) => {
+    const p = await browser.newPage();
+    await p.emulateMediaFeatures([
+      { name: "prefers-color-scheme", value: "light" },
+      { name: "prefers-reduced-motion", value: opts.reduced ? "reduce" : "no-preference" },
+    ]);
+    await p.setViewport({
+      width: opts.width ?? 1280,
+      height: 900,
+      hasTouch: !!opts.touch,
+      isMobile: !!opts.touch,
+    });
+    p.on("pageerror", (e) => fail(`${fileOf(name)} (gestures): pageerror: ${e}`));
+    p.on("console", (m) => {
+      if ((m.type() === "error" || m.type() === "warn") && !isNetworkNoise(m)) {
+        fail(`${fileOf(name)} (gestures): console.${m.type()}: ${m.text()}`);
+      }
+    });
+    await p.goto(`file://${root}/${fileOf(name)}`, { waitUntil: "networkidle0", timeout: 30000 });
+    return p;
+  };
+  const block = async (name: string, run: () => Promise<void>) => {
+    try {
+      await run();
+    } catch (error) {
+      fail(`data: ${name} could not be driven: ${error instanceof Error ? error.message.split("\n")[0] : error}`);
+    }
+  };
+  const center = async (p: Page, selector: string) => {
+    await p.$eval(selector, (el) => el.scrollIntoView({ block: "center", behavior: "instant" }));
+    const box = (await (await p.$(selector))!.boundingBox())!;
+    return { x: box.x + box.width / 2, y: box.y + box.height / 2, top: box.y, width: box.width, height: box.height };
+  };
+  /** A mouse drag in `steps` moves, `gap` ms apart; `hold` ms of stillness before letting go. */
+  const mouseDrag = async (
+    p: Page,
+    from: { x: number; y: number },
+    dx: number,
+    dy: number,
+    o: { steps?: number; gap?: number; hold?: number; midway?: () => Promise<unknown> } = {},
+  ) => {
+    const steps = o.steps ?? 12;
+    await p.mouse.move(from.x, from.y);
+    await p.mouse.down();
+    for (let i = 1; i <= steps; i++) {
+      await p.mouse.move(from.x + (dx * i) / steps, from.y + (dy * i) / steps);
+      if (o.gap) await pause(o.gap);
+    }
+    await o.midway?.();
+    if (o.hold) await pause(o.hold);
+    await p.mouse.up();
+  };
+  const touchDrag = async (
+    p: Page,
+    from: { x: number; y: number },
+    dx: number,
+    dy: number,
+    o: { steps?: number; midway?: () => Promise<unknown> } = {},
+  ) => {
+    const steps = o.steps ?? 12;
+    await p.touchscreen.touchStart(from.x, from.y);
+    for (let i = 1; i <= steps; i++) {
+      await p.touchscreen.touchMove(from.x + (dx * i) / steps, from.y + (dy * i) / steps);
+    }
+    await o.midway?.();
+    await p.touchscreen.touchEnd();
+  };
+
+  /* ------------------------------------------------- PullRefresh */
+  const pr = (p: Page, id: string) =>
+    p.$eval(`#${id}`, (el) => {
+      const content = el.querySelector<HTMLElement>(".pull-refresh__content")!;
+      const cue = el.querySelector<HTMLElement>(".pull-refresh__cue")!;
+      const spinner = el.querySelector<HTMLElement>(".pull-refresh__spinner")!;
+      return {
+        state: el.getAttribute("data-pull-refresh-state"),
+        y: parseFloat((el as HTMLElement).style.getPropertyValue("--pull-refresh-y")) || 0,
+        translate: getComputedStyle(content).translate,
+        cueOpacity: Number(getComputedStyle(cue).opacity),
+        spinner: getComputedStyle(spinner).display !== "none",
+        text: el.querySelector("[data-pull-refresh-text]")!.textContent,
+        status: el.querySelector("[data-pull-refresh-status]")!.textContent,
+        first: (content.querySelector("li")?.textContent ?? "").replace(/\s+/g, " ").trim(),
+        scrollTop: el.querySelector<HTMLElement>(".pull-refresh__viewport")!.scrollTop,
+      };
+    });
+  type PRState = Awaited<ReturnType<typeof pr>>;
+  const vp = "#cat-pull-inbox .pull-refresh__viewport";
+
+  await block("PullRefresh with a mouse", async () => {
+    const p = await open("pull-refresh");
+    await p.evaluate(() => {
+      const w = window as unknown as { requests: number };
+      w.requests = 0;
+      document.querySelector("#cat-pull-inbox")!.addEventListener("rapid:request", () => w.requests++);
+    });
+    const c = await center(p, vp);
+    const start = { x: c.x, y: c.top + 24 };
+    // The resisting curve: the second 80px of finger travel moves the content less than the first.
+    const at: number[] = [];
+    const before = await pr(p, "cat-pull-inbox");
+    await p.mouse.move(start.x, start.y);
+    await p.mouse.down();
+    for (let i = 1; i <= 8; i++) await p.mouse.move(start.x, start.y + i * 10);
+    at.push((await pr(p, "cat-pull-inbox")).y);
+    for (let i = 9; i <= 16; i++) await p.mouse.move(start.x, start.y + i * 10);
+    const armed = await pr(p, "cat-pull-inbox");
+    at.push(armed.y);
+    for (let i = 17; i <= 40; i++) await p.mouse.move(start.x, start.y + i * 10);
+    at.push((await pr(p, "cat-pull-inbox")).y);
+    await p.mouse.up();
+    await pause(120);
+    const holding = await pr(p, "cat-pull-inbox");
+    await pause(1300);
+    const after = await pr(p, "cat-pull-inbox");
+    const requests = await p.evaluate(() => (window as unknown as { requests: number }).requests);
+    check(
+      before.first.startsWith("Brevily") && after.first.startsWith("New") && armed.state === "armed" &&
+        armed.text === "Release to refresh" &&
+        at[1] - at[0] < at[0] && at[2] < 2 * 64 && at[2] > at[1] && holding.state === "refreshing" &&
+        holding.spinner && holding.text === "Refreshing…" && holding.y > 0 && after.state === "idle" &&
+        after.y === 0 && after.status === "Updated" && requests === 1,
+      `pull-refresh: a mouse pull past the line refreshes through rapid.swap, on a resisting curve, holding a spinner (${
+        JSON.stringify({ before, at, armed, holding, after, requests })
+      })`,
+    );
+
+    // Short of the line: back to rest, no request.
+    await mouseDrag(p, start, 0, 60, { steps: 6 });
+    await pause(400);
+    const short = await pr(p, "cat-pull-inbox");
+    const shortRequests = await p.evaluate(() => (window as unknown as { requests: number }).requests);
+    check(
+      short.state === "idle" && short.y === 0 && shortRequests === 1,
+      `pull-refresh: a short pull settles back without a request (${JSON.stringify({ short, shortRequests })})`,
+    );
+
+    // Not at the top: a downward drag is the page's, never a pull.
+    await p.$eval(vp, (el) => (el.scrollTop = 60));
+    let notTop = {} as PRState;
+    await mouseDrag(p, start, 0, 200, { midway: async () => (notTop = await pr(p, "cat-pull-inbox")) });
+    await pause(300);
+    const notTopRequests = await p.evaluate(() => (window as unknown as { requests: number }).requests);
+    check(
+      notTop.state === "idle" && notTop.y === 0 && notTopRequests === 1,
+      `pull-refresh: a drag while scrolled down pulled (${JSON.stringify({ notTop, notTopRequests })})`,
+    );
+    await p.$eval(vp, (el) => (el.scrollTop = 0));
+
+    // A sideways drag is not a pull either.
+    let side = {} as PRState;
+    await mouseDrag(p, start, 120, 30, { midway: async () => (side = await pr(p, "cat-pull-inbox")) });
+    check(side.state === "idle", `pull-refresh: a sideways drag started a pull (${JSON.stringify(side)})`);
+
+    // The keyboard path: Tab to Refresh, Enter.
+    await p.focus("#cat-pull-inbox [data-pull-refresh-button]");
+    await p.keyboard.press("Enter");
+    await pause(80);
+    const key = await pr(p, "cat-pull-inbox");
+    await pause(1300);
+    const keyAfter = await pr(p, "cat-pull-inbox");
+    check(
+      key.state === "refreshing" && keyAfter.status === "Updated" && keyAfter.state === "idle",
+      `pull-refresh: Enter on Refresh refreshes and announces (${JSON.stringify({ key, keyAfter })})`,
+    );
+
+    // The external button, with the case's own words.
+    await p.click('[data-pull-refresh-for="#cat-pull-external"]');
+    await pause(80);
+    const ext = await pr(p, "cat-pull-external");
+    await pause(1300);
+    const extAfter = await pr(p, "cat-pull-external");
+    check(
+      ext.state === "refreshing" && ext.text === "Fetching…" && extAfter.status === "All caught up",
+      `pull-refresh: a PullRefreshButton elsewhere refreshes its region (${JSON.stringify({ ext, extAfter })})`,
+    );
+    await p.close();
+  });
+
+  await block("PullRefresh without the runtime", async () => {
+    const p = await open("pull-refresh");
+    // The event: a page that refreshes itself and calls done().
+    await p.evaluate(() => {
+      const w = window as unknown as { seen: string[]; marker: number };
+      w.seen = [];
+      w.marker = 42;
+      const answer = (event: Event) => {
+        const detail = (event as CustomEvent).detail;
+        w.seen.push(`${(event.target as HTMLElement).id}>${detail.target.id}`);
+        event.preventDefault();
+        setTimeout(() => detail.done(), 300);
+      };
+      document.addEventListener("pullrefresh:refresh", answer, { once: true });
+    });
+    const c = await center(p, "#cat-pull-event .pull-refresh__viewport");
+    await mouseDrag(p, { x: c.x, y: c.top + 24 }, 0, 220, { steps: 16 });
+    await pause(80);
+    const during = await pr(p, "cat-pull-event");
+    await pause(700);
+    const done = await pr(p, "cat-pull-event");
+    const seen = await p.evaluate(() => (window as unknown as { seen: string[] }).seen);
+    check(
+      during.state === "refreshing" && seen.join() === "cat-pull-event>cat-pull-event-content" &&
+        done.status === "Updated" && done.state === "idle",
+      `pull-refresh: without the runtime the pullrefresh:refresh event refreshes, done() settles it (${
+        JSON.stringify({ during, done, seen })
+      })`,
+    );
+    // Nobody answers: it settles back, and the page is not reloaded.
+    const url = p.url();
+    await p.click("#cat-pull-event [data-pull-refresh-button]");
+    await pause(700);
+    const unhandled = await pr(p, "cat-pull-event");
+    const marker = await p.evaluate(() => (window as unknown as { marker?: number }).marker);
+    check(
+      unhandled.state === "idle" && marker === 42 && p.url() === url && unhandled.status !== "Updated",
+      `pull-refresh: an unanswered refresh reloaded the page or claimed success (${
+        JSON.stringify({ unhandled, marker })
+      })`,
+    );
+
+    // rapid.refresh(target): the region a runtime swapped in re-fetches itself.
+    await p.evaluate(() => {
+      const w = window as unknown as { rapid: unknown; refreshed: string[] };
+      w.refreshed = [];
+      w.rapid = {
+        refresh(target: HTMLElement) {
+          w.refreshed.push(target.id);
+          target.dispatchEvent(new CustomEvent("rapid:request", { bubbles: true }));
+          return new Promise((resolve) =>
+            setTimeout(() => {
+              target.dispatchEvent(new CustomEvent("rapid:error", { bubbles: true, detail: { status: 500 } }));
+              resolve(false);
+            }, 300)
+          );
+        },
+      };
+    });
+    await p.click("#cat-pull-event [data-pull-refresh-button]");
+    await pause(700);
+    const failed = await pr(p, "cat-pull-event");
+    const refreshed = await p.evaluate(() => (window as unknown as { refreshed: string[] }).refreshed);
+    check(
+      refreshed.join() === "cat-pull-event-content" && failed.status === "Couldn't refresh" && failed.state === "idle",
+      `pull-refresh: rapid.refresh(target) runs on the content region and a rapid:error says so (${
+        JSON.stringify({ refreshed, failed })
+      })`,
+    );
+    // A region the runtime never swapped: refresh resolves false at once, the event takes over.
+    await p.evaluate(() => {
+      const w = window as unknown as { rapid: unknown; fell: number };
+      w.fell = 0;
+      w.rapid = { refresh: () => Promise.resolve(false) };
+      document.addEventListener("pullrefresh:refresh", (e) => {
+        w.fell++;
+        e.preventDefault();
+        (e as CustomEvent).detail.done();
+      }, { once: true });
+    });
+    await p.click("#cat-pull-event [data-pull-refresh-button]");
+    await pause(500);
+    const fell = await p.evaluate(() => (window as unknown as { fell: number }).fell);
+    check(fell === 1, `pull-refresh: rapid.refresh with nothing to re-fetch did not fall back to the event (${fell})`);
+    await p.close();
+  });
+
+  await block("PullRefresh by touch", async () => {
+    const p = await open("pull-refresh", { width: 390, touch: true });
+    await p.evaluate(() => {
+      const w = window as unknown as { blocked: boolean[] };
+      w.blocked = [];
+      // After ours (bubbling, on document): did the pull cancel the scroll?
+      document.addEventListener("touchmove", (e) => w.blocked.push(e.defaultPrevented), { passive: true });
+    });
+    const c = await center(p, vp);
+    const start = { x: c.x, y: c.top + 24 };
+    let armed = {} as PRState;
+    await touchDrag(p, start, 0, 220, { steps: 16, midway: async () => (armed = await pr(p, "cat-pull-inbox")) });
+    await pause(100);
+    const holding = await pr(p, "cat-pull-inbox");
+    const pulled = await p.evaluate(() => (window as unknown as { blocked: boolean[] }).blocked.slice());
+    await pause(1300);
+    const after = await pr(p, "cat-pull-inbox");
+    check(
+      armed.state === "armed" && holding.state === "refreshing" && after.status === "Updated" &&
+        pulled.some(Boolean),
+      `pull-refresh: a finger pull past the line refreshes, cancelling the scroll while it pulls (${
+        JSON.stringify({ armed, holding, after, pulled })
+      })`,
+    );
+    // Scrolled down: the touch belongs to the scroll, nothing is cancelled.
+    await p.$eval(vp, (el) => (el.scrollTop = 80));
+    await p.evaluate(() => ((window as unknown as { blocked: boolean[] }).blocked = []));
+    let down = {} as PRState;
+    await touchDrag(p, start, 0, 160, { midway: async () => (down = await pr(p, "cat-pull-inbox")) });
+    const scrolled = await p.evaluate(() => (window as unknown as { blocked: boolean[] }).blocked);
+    check(
+      down.state === "idle" && !scrolled.some(Boolean),
+      `pull-refresh: a touch while scrolled down pulled or blocked the scroll (${JSON.stringify({ down, scrolled })})`,
+    );
+    await p.$eval(vp, (el) => (el.scrollTop = 0));
+    // Upwards at the top: the content scrolls, never a pull.
+    await p.evaluate(() => ((window as unknown as { blocked: boolean[] }).blocked = []));
+    let up = {} as PRState;
+    await touchDrag(p, { x: start.x, y: start.y + 150 }, 0, -120, {
+      midway: async () => (up = await pr(p, "cat-pull-inbox")),
+    });
+    const upBlocked = await p.evaluate(() => (window as unknown as { blocked: boolean[] }).blocked);
+    check(
+      up.state === "idle" && !upBlocked.some(Boolean),
+      `pull-refresh: an upward touch at the top was taken for a pull (${JSON.stringify({ up, upBlocked })})`,
+    );
+    const overflow = await p.evaluate(() => document.documentElement.scrollWidth - innerWidth);
+    check(overflow <= 0, `pull-refresh: the page overflows sideways at 390 (${overflow}px)`);
+    await p.close();
+  });
+
+  await block("PullRefresh, page scroll and reduced motion", async () => {
+    // scroll: "page": moved to the top of the page, the document is the scroller.
+    const p = await open("pull-refresh", { width: 375, reduced: true });
+    await p.evaluate(() => {
+      const region = document.querySelector("#cat-pull-page")!;
+      document.querySelector("main, .layout__content, body")!.prepend(region);
+      scrollTo({ top: 0, behavior: "instant" });
+    });
+    const box = (await (await p.$("#cat-pull-page .pull-refresh__content"))!.boundingBox())!;
+    const start = { x: box.x + box.width / 2, y: box.y + 10 };
+    let pulled = {} as PRState;
+    await mouseDrag(p, start, 0, 220, { steps: 16, midway: async () => (pulled = await pr(p, "cat-pull-page")) });
+    await pause(500);
+    const settled = await pr(p, "cat-pull-page");
+    check(
+      pulled.state === "armed" && pulled.y === 0 && pulled.translate === "none" && pulled.cueOpacity > 0.9 &&
+        settled.state === "idle",
+      `pull-refresh: page scroll at the top pulls; reduced motion keeps the content still and shows the cue (${
+        JSON.stringify({ pulled, settled })
+      })`,
+    );
+    await p.evaluate(() => scrollTo({ top: 120, behavior: "instant" }));
+    const box2 = (await (await p.$("#cat-pull-page .pull-refresh__content"))!.boundingBox())!;
+    let below = {} as PRState;
+    await mouseDrag(p, { x: box2.x + box2.width / 2, y: Math.max(box2.y + 10, 80) }, 0, 200, {
+      midway: async () => (below = await pr(p, "cat-pull-page")),
+    });
+    check(below.state === "idle", `pull-refresh: a page-scroll region pulled while the page was scrolled down`);
+    const overflow = await p.evaluate(() => document.documentElement.scrollWidth - innerWidth);
+    check(overflow <= 0, `pull-refresh: the page overflows sideways at 375 (${overflow}px)`);
+    await p.close();
+  });
+
+  /* --------------------------------------------------- CardStack */
+  const cs = (p: Page, id: string) =>
+    p.$eval(`#${id}`, (el) => {
+      const cards = [...el.querySelectorAll<HTMLElement>(".card-stack__card")];
+      const top = cards.find((c) => !c.hidden && !c.classList.contains("is-gone"));
+      const style = top ? getComputedStyle(top) : null;
+      return {
+        top: top?.getAttribute("data-card-stack-card") ?? null,
+        position: el.querySelector(".card-stack__position")!.textContent,
+        status: el.querySelector("[data-card-stack-status]")!.textContent,
+        result: (el.querySelector(".card-stack__result")?.textContent ?? "").replace(/\s+/g, " ").trim(),
+        x: top ? parseFloat(top.style.getPropertyValue("--card-stack-x")) || 0 : 0,
+        rotate: top ? parseFloat(top.style.getPropertyValue("--card-stack-rotate")) || 0 : 0,
+        keep: top ? Number(top.style.getPropertyValue("--card-stack-keep") || 0) : 0,
+        skip: top ? Number(top.style.getPropertyValue("--card-stack-skip") || 0) : 0,
+        dragging: !!top?.classList.contains("is-dragging"),
+        leaving: cards.filter((c) => c.classList.contains("is-leaving")).length,
+        fading: cards.filter((c) => c.classList.contains("is-fading")).length,
+        hiddenNow: cards.filter((c) => c.hidden).length,
+        inert: cards.filter((c) => c.inert).length,
+        done: !el.querySelector<HTMLElement>("[data-card-stack-done]")!.hidden,
+        computedRotate: style?.rotate ?? "",
+      };
+    });
+  const topCard = "#cat-stack-review .card-stack__card:not([hidden]):not(.is-gone) .card-stack__body";
+
+  await block("CardStack with a mouse, the keys and the buttons", async () => {
+    const p = await open("card-stack");
+    const c = await center(p, topCard);
+    // A drag right past a third: follows, turns (at most 15°), KEEP fades in, flies off, posts.
+    let mid = await cs(p, "cat-stack-review");
+    await mouseDrag(p, c, 220, 10, { steps: 14, midway: async () => (mid = await cs(p, "cat-stack-review")) });
+    await pause(80);
+    const flying = await cs(p, "cat-stack-review");
+    await pause(500);
+    const kept = await cs(p, "cat-stack-review");
+    check(
+      mid.dragging && mid.x > 200 && mid.rotate > 0 && mid.rotate <= 15 && mid.keep === 1 && mid.skip === 0 &&
+        flying.leaving === 1 && kept.result === "Saved: keep launch" && kept.top === "docs" &&
+        kept.position === "Card 2 of 5" && kept.status === "Kept Product launch page. Card 2 of 5: Docs home" &&
+        kept.inert === 4,
+      `card-stack: a drag past a third keeps the card, posting card + choice (${
+        JSON.stringify({ mid, flying, kept })
+      })`,
+    );
+
+    // A short drag held still before letting go springs back.
+    const c2 = await center(p, topCard);
+    await mouseDrag(p, c2, -60, 0, { steps: 6, gap: 20, hold: 200 });
+    await pause(300);
+    const back = await cs(p, "cat-stack-review");
+    check(
+      back.top === "docs" && back.x === 0 && !back.dragging && back.result === "Saved: keep launch",
+      `card-stack: a short, slow drag springs back (${JSON.stringify(back)})`,
+    );
+    // The same distance, flicked: it leaves (speed over the last 100ms, not distance).
+    await mouseDrag(p, c2, -60, 0, { steps: 6 });
+    await pause(500);
+    const flicked = await cs(p, "cat-stack-review");
+    check(
+      flicked.top === "promo-q4" && flicked.result === "Saved: skip docs",
+      `card-stack: a flick skips the card however short it was (${JSON.stringify(flicked)})`,
+    );
+
+    // A vertical drag is the page's.
+    let vertical = await cs(p, "cat-stack-review");
+    const c3 = await center(p, topCard);
+    await mouseDrag(p, c3, 6, 120, { midway: async () => (vertical = await cs(p, "cat-stack-review")) });
+    await pause(200);
+    const still = await cs(p, "cat-stack-review");
+    check(
+      !vertical.dragging && vertical.x === 0 && still.top === "promo-q4",
+      `card-stack: a vertical drag moved the card (${JSON.stringify({ vertical, still })})`,
+    );
+
+    // The keyboard: ← on the focused deck skips, without an animation.
+    await p.focus("#cat-stack-review [data-card-stack-deck]");
+    await p.keyboard.press("ArrowLeft");
+    const keyed = await cs(p, "cat-stack-review");
+    await pause(400);
+    const keyedAfter = await cs(p, "cat-stack-review");
+    const focus = await p.evaluate(() => document.activeElement?.hasAttribute("data-card-stack-deck"));
+    check(
+      keyed.leaving === 0 && keyed.fading === 0 && keyed.hiddenNow === 3 && keyed.top === "hiring" &&
+        keyedAfter.result === "Saved: skip promo-q4" && focus,
+      `card-stack: ArrowLeft skips at once, posting, focus on the deck (${JSON.stringify({ keyed, keyedAfter })})`,
+    );
+    // A Keep button pressed with the mouse.
+    await p.click('#cat-stack-review .card-stack__card:not([hidden]):not(.is-gone) [data-card-stack-choice="keep"]');
+    await pause(500);
+    const pressed = await cs(p, "cat-stack-review");
+    check(
+      pressed.top === "spring" && pressed.result === "Saved: keep hiring",
+      `card-stack: the Keep button keeps and posts (${JSON.stringify(pressed)})`,
+    );
+    // The last one by ArrowRight: the end state, then Start over brings the deck back.
+    await p.focus("#cat-stack-review [data-card-stack-deck]");
+    await p.keyboard.press("ArrowRight");
+    await pause(400);
+    const end = await cs(p, "cat-stack-review");
+    await p.click("#cat-stack-review [data-card-stack-reset]");
+    await pause(100);
+    const again = await cs(p, "cat-stack-review");
+    check(
+      end.done && end.top === null && end.result === "Saved: keep spring" && /All done/.test(end.status) &&
+        !again.done && again.top === "launch" && again.position === "Card 1 of 5" && again.hiddenNow === 0,
+      `card-stack: after the last card "All done" shows; Start over restores the deck (${
+        JSON.stringify({ end, again })
+      })`,
+    );
+    await p.close();
+  });
+
+  await block("CardStack events, touch, reduced motion and 375", async () => {
+    const p = await open("card-stack", { width: 375, touch: true });
+    await p.evaluate(() => {
+      const w = window as unknown as { chosen: unknown[] };
+      w.chosen = [];
+      document.addEventListener("cardstack:choose", (e) => {
+        const d = (e as CustomEvent).detail;
+        w.chosen.push({ card: d.card, choice: d.choice, element: d.element.id, cancelable: e.cancelable });
+      });
+    });
+    const sel = "#cat-stack-event .card-stack__card:not([hidden]):not(.is-gone) .card-stack__body";
+    // A finger drag sideways: the event names the card and the choice, and the deck never widens the page.
+    let width = 0;
+    const c = await center(p, sel);
+    await touchDrag(p, c, 200, 8, {
+      steps: 14,
+      midway: async () => (width = await p.evaluate(() => document.documentElement.scrollWidth - innerWidth)),
+    });
+    await pause(500);
+    const after = await cs(p, "cat-stack-event");
+    const chosen = await p.evaluate(() => (window as unknown as { chosen: unknown[] }).chosen);
+    check(
+      JSON.stringify(chosen) ===
+          JSON.stringify([{
+            card: "launch",
+            choice: "keep",
+            element: "cat-stack-event-card-launch",
+            cancelable: true,
+          }]) &&
+        after.top === "docs" && after.status === "Saved Product launch page. Card 2 of 3: Docs home" && width <= 0,
+      `card-stack: a finger swipe fires cardstack:choose and keeps the page width (${
+        JSON.stringify({ chosen, after, width })
+      })`,
+    );
+    // A vertical finger drag leaves the card alone.
+    const c2 = await center(p, sel);
+    await touchDrag(p, c2, 4, 140);
+    await pause(300);
+    const vertical = await cs(p, "cat-stack-event");
+    check(vertical.top === "docs", `card-stack: a vertical finger drag decided a card (${JSON.stringify(vertical)})`);
+    // Cancelled: the card stays.
+    await p.evaluate(() => document.addEventListener("cardstack:choose", (e) => e.preventDefault(), { once: true }));
+    await p.focus("#cat-stack-event [data-card-stack-deck]");
+    await p.keyboard.press("ArrowLeft");
+    await pause(200);
+    const kept = await cs(p, "cat-stack-event");
+    check(
+      kept.top === "docs",
+      `card-stack: a cancelled cardstack:choose still took the card (${JSON.stringify(kept)})`,
+    );
+    const overflow = await p.evaluate(() => document.documentElement.scrollWidth - innerWidth);
+    check(overflow <= 0, `card-stack: the page overflows sideways at 375 (${overflow}px)`);
+    await p.close();
+
+    // Reduced motion: no turn, and a decided card fades where it is.
+    const r = await open("card-stack", { reduced: true });
+    const rc = await center(r, topCard);
+    let mid = await cs(r, "cat-stack-review");
+    await mouseDrag(r, rc, 200, 0, { midway: async () => (mid = await cs(r, "cat-stack-review")) });
+    await pause(30);
+    const leaving = await cs(r, "cat-stack-review");
+    await pause(500);
+    const gone = await cs(r, "cat-stack-review");
+    check(
+      mid.dragging && mid.x > 150 && mid.rotate === 0 && leaving.fading === 1 && leaving.leaving === 0 &&
+        gone.top === "docs",
+      `card-stack: under reduced motion the card neither turns nor flies (${JSON.stringify({ mid, leaving, gone })})`,
+    );
+    await r.close();
+  });
+}
+
+/**
  * The five effects finished after the motion round (#06, #08, #11, #14, #22): a progress button that ends in
  * Done or Failed, a search that "/" opens, a copy icon that turns into a drawn tick, rows that swipe away, and a
  * delete that folds its row and can be undone from a ring-countdown toast.
@@ -20299,6 +20845,7 @@ for (const group of catalogueGroups) {
   await effectPartials(group.id).catch((e) => fail(`${group.id}: the effect partials checks threw: ${e}`));
   await kanbanRound4(group.id).catch((e) => fail(`${group.id}: the kanban checks threw: ${e}`));
   await inboxRound4(group.id).catch((e) => fail(`${group.id}: the inbox checks threw: ${e}`));
+  await gesturesRound4(group.id).catch((e) => fail(`${group.id}: the round 4 gesture checks threw: ${e}`));
 }
 
 await browser.close();

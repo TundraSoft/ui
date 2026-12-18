@@ -1,0 +1,298 @@
+/*
+ * CardStack: a deck of cards decided one at a time. With scripting the
+ * cards share one grid cell, the first on top and the next two fanned
+ * below it (--card-stack-depth 0–2; deeper cards are hidden); without it
+ * they are a plain list, every card with its own buttons.
+ * card-stack.js writes, through the CSSOM: --card-stack-depth per card,
+ * and on the dragged card --card-stack-x / --card-stack-y (px),
+ * --card-stack-rotate (deg) and --card-stack-keep / --card-stack-skip
+ * (0–1, the stamps' opacity).
+ * Knobs: --card-stack-step (the fan's offset per card), --card-stack-shrink
+ * (the scale each card below loses), --card-stack-width.
+ */
+.card-stack {
+  --card-stack-step: var(--space-3);
+  --card-stack-shrink: 0.05;
+  --card-stack-width: 22rem;
+  --card-stack-min-height: 8rem;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: var(--space-3);
+  min-width: 0;
+  /* A dragged or departing card stops at the stack's edges instead of
+     widening the page (a sideways scrollbar, a phone that zooms out); the
+     padding keeps the resting cards' shadows inside the clip. */
+  padding-inline: var(--space-3);
+  overflow-x: clip;
+}
+
+.card-stack__head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: var(--space-1) var(--space-3);
+  inline-size: min(100%, var(--card-stack-width));
+}
+
+.card-stack__label,
+.card-stack__position {
+  margin: 0;
+}
+
+.card-stack__label {
+  font-weight: var(--font-weight-semibold);
+}
+
+.card-stack__position {
+  font-size: var(--font-size-sm);
+  color: var(--color-text-muted);
+  font-variant-numeric: tabular-nums;
+}
+
+.card-stack--done .card-stack__position {
+  visibility: hidden;
+}
+
+.card-stack__deck {
+  position: relative;
+  display: grid;
+  inline-size: min(100%, var(--card-stack-width));
+  /* Room under the top card for the two fanned below it. */
+  padding-block-end: calc(2 * var(--card-stack-step));
+  /* Vertical swipes still scroll the page; sideways ones are the deck's. */
+  touch-action: pan-y;
+  border-radius: var(--radius-lg);
+
+  &:focus-visible {
+    @mixin focus-ring var(--ring-offset);
+  }
+}
+
+.card-stack__cards {
+  display: grid;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.card-stack__card {
+  --card-stack-depth: 3;
+  grid-area: 1 / 1;
+  position: relative;
+  z-index: calc(10 - var(--card-stack-depth));
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+  padding: var(--space-4);
+  border: var(--border-width) solid var(--color-border);
+  border-radius: var(--radius-lg);
+  background: var(--color-surface);
+  box-shadow: var(--shadow-inset-top), var(--shadow-md);
+  transform-origin: 50% 100%;
+  translate: var(--card-stack-x, 0px)
+    calc(min(var(--card-stack-depth), 2) * var(--card-stack-step) + var(--card-stack-y, 0px));
+  scale: calc(1 - min(var(--card-stack-depth), 2) * var(--card-stack-shrink));
+  rotate: var(--card-stack-rotate, 0deg);
+  transition:
+    translate var(--duration-base) var(--ease-out),
+    scale var(--duration-base) var(--ease-out),
+    rotate var(--duration-base) var(--ease-out),
+    opacity var(--duration-base) var(--ease-out);
+  user-select: none;
+}
+
+/* Before the script runs, the first three are the fan. */
+.card-stack__card:nth-child(1) {
+  --card-stack-depth: 0;
+}
+
+.card-stack__card:nth-child(2) {
+  --card-stack-depth: 1;
+}
+
+.card-stack__card:nth-child(3) {
+  --card-stack-depth: 2;
+}
+
+.card-stack__card:nth-child(n + 4),
+.card-stack__card.is-buried {
+  opacity: 0;
+  visibility: hidden;
+}
+
+.card-stack__card.is-buried {
+  transition:
+    translate var(--duration-base) var(--ease-out),
+    scale var(--duration-base) var(--ease-out),
+    opacity var(--duration-base) var(--ease-out),
+    visibility 0s var(--duration-base);
+}
+
+/* The script's own depth wins over the nth-child defaults. */
+.card-stack__card.is-placed:not(.is-buried) {
+  opacity: 1;
+  visibility: visible;
+}
+
+.card-stack__card.is-dragging {
+  transition: none;
+  cursor: grabbing;
+}
+
+/* Flying off: on past the deck's edge, on the exit curve. */
+.card-stack__card.is-leaving {
+  z-index: 11;
+  opacity: 0;
+  pointer-events: none;
+  transition:
+    translate var(--duration-base) var(--ease-exit),
+    rotate var(--duration-base) var(--ease-exit),
+    opacity var(--duration-base) var(--ease-exit);
+}
+
+/* Reduced motion: a decided card fades where it is. */
+.card-stack__card.is-fading {
+  z-index: 11;
+  pointer-events: none;
+  animation: ui-fade-out var(--duration-exit) var(--ease-exit) forwards;
+}
+
+/* A keyboard choice is not animated: the next card is simply there. */
+.card-stack__deck.is-instant .card-stack__card {
+  transition: none;
+}
+
+.card-stack__card[hidden] {
+  display: none;
+}
+
+.card-stack__body {
+  min-width: 0;
+  overflow-wrap: break-word;
+}
+
+.card-stack__choices {
+  display: flex;
+  justify-content: flex-end;
+  gap: var(--space-2);
+  margin: 0;
+}
+
+.card-stack__choices.js-only {
+  display: none;
+}
+
+.js .card-stack__choices.js-only {
+  display: flex;
+}
+
+/* The stamps are physical, like the gesture: right keeps, left skips —
+   so KEEP sits at the left edge the card leaves from, SKIP at the right,
+   in either writing direction. */
+.card-stack__stamp {
+  position: absolute;
+  inset-block-start: var(--space-4);
+  z-index: 1;
+  padding: var(--space-1) var(--space-2);
+  border: var(--border-width-thick) solid currentColor;
+  border-radius: var(--radius-sm);
+  background: var(--color-surface);
+  font-size: var(--font-size-sm);
+  font-weight: var(--font-weight-bold);
+  letter-spacing: var(--letter-spacing-caps);
+  text-transform: uppercase;
+  pointer-events: none;
+}
+
+.card-stack__stamp--keep {
+  left: var(--space-4);
+  color: var(--color-success);
+  rotate: -8deg;
+  opacity: var(--card-stack-keep, 0);
+}
+
+.card-stack__stamp--skip {
+  right: var(--space-4);
+  color: var(--color-danger);
+  rotate: 8deg;
+  opacity: var(--card-stack-skip, 0);
+}
+
+.card-stack__done {
+  grid-area: 1 / 1;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: var(--space-3);
+  min-block-size: var(--card-stack-min-height);
+  padding: var(--space-4);
+  border: var(--border-width-thick) dashed var(--color-border);
+  border-radius: var(--radius-lg);
+  color: var(--color-text-muted);
+  text-align: center;
+
+  &[hidden] {
+    display: none;
+  }
+}
+
+.card-stack__done-text {
+  margin: 0;
+}
+
+.card-stack__result {
+  inline-size: min(100%, var(--card-stack-width));
+  font-size: var(--font-size-sm);
+  color: var(--color-text-muted);
+  text-align: center;
+
+  &:empty {
+    display: none;
+  }
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .card-stack__card:not(.is-buried, .is-leaving, .is-fading) {
+    cursor: grab;
+  }
+}
+
+/* No script: a plain list, every card readable, every card decidable. */
+@media (scripting: none) {
+  .card-stack__deck {
+    padding: 0;
+  }
+
+  .card-stack__cards {
+    gap: var(--space-3);
+  }
+
+  .card-stack__card,
+  .card-stack__card:nth-child(n) {
+    grid-area: auto;
+    translate: none;
+    scale: none;
+    opacity: 1;
+    visibility: visible;
+  }
+
+  .card-stack__stamp,
+  .card-stack__position {
+    display: none;
+  }
+}
+
+@media (forced-colors: active) {
+  .card-stack__card {
+    border-color: CanvasText;
+  }
+
+  .card-stack__stamp {
+    forced-color-adjust: none;
+    background: Canvas;
+    color: CanvasText;
+  }
+}

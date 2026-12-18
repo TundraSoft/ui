@@ -1,0 +1,167 @@
+/*
+ * PullRefresh: a scroll region (or the page) whose content pulls down
+ * from its top. pull-refresh.js writes --pull-refresh-y (the content's
+ * travel, px) and --pull-refresh-progress (0–1, the pull against the
+ * line) through the CSSOM, and the state on the root:
+ * idle | pulling | armed | refreshing | settling.
+ * --pull-refresh-height caps the scroll box; --pull-refresh-hold is the
+ * cue's height, which is where the content waits while it refreshes.
+ */
+.pull-refresh {
+  --pull-refresh-height: 24rem;
+  --pull-refresh-hold: 3.25rem;
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  min-width: 0;
+}
+
+.pull-refresh--sm {
+  --pull-refresh-height: 16rem;
+}
+
+.pull-refresh--lg {
+  --pull-refresh-height: 36rem;
+}
+
+.pull-refresh__head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2);
+  min-width: 0;
+}
+
+.pull-refresh__title {
+  margin: 0;
+  min-width: 0;
+  font-weight: var(--font-weight-semibold);
+}
+
+.pull-refresh__button {
+  margin-inline-start: auto;
+}
+
+.pull-refresh__viewport {
+  position: relative;
+  min-height: 0;
+  max-block-size: var(--pull-refresh-height);
+  overflow-y: auto;
+  /* The pull is ours: no scroll chaining to the page, no browser
+     pull-to-refresh behind it. */
+  overscroll-behavior-y: contain;
+
+  &:focus-visible {
+    @mixin focus-ring var(--ring-offset);
+  }
+}
+
+.pull-refresh--page .pull-refresh__viewport {
+  max-block-size: none;
+  overflow: visible;
+}
+
+/* A page-scrolled region: the browser's own pull-to-refresh would run
+   under ours, so the page stops overscrolling — only with the script,
+   which brings the replacement (no-JS pages keep the browser's). */
+.js:has(.pull-refresh--page) {
+  overscroll-behavior-y: contain;
+}
+
+.pull-refresh__cue {
+  position: absolute;
+  inset-block-start: 0;
+  inset-inline: 0;
+  block-size: var(--pull-refresh-hold);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--space-2);
+  color: var(--color-text-muted);
+  font-size: var(--font-size-sm);
+  opacity: var(--pull-refresh-progress, 0);
+  pointer-events: none;
+}
+
+.pull-refresh__arrow {
+  display: inline-flex;
+  /* The arrow turns with the pull and points up at the line. */
+  rotate: calc(min(var(--pull-refresh-progress, 0), 1) * 180deg);
+}
+
+.pull-refresh__spinner {
+  display: none;
+  inline-size: 1rem;
+  block-size: 1rem;
+  border-width: var(--border-width-thick);
+  border-top-color: var(--color-accent);
+}
+
+.pull-refresh[data-pull-refresh-state="armed"] .pull-refresh__cue {
+  color: var(--color-text);
+}
+
+.pull-refresh[data-pull-refresh-state="refreshing"] {
+  & .pull-refresh__arrow {
+    display: none;
+  }
+
+  & .pull-refresh__spinner {
+    display: inline-block;
+  }
+}
+
+.pull-refresh__content {
+  position: relative;
+  z-index: 1;
+  translate: 0 var(--pull-refresh-y, 0px);
+}
+
+/* While a finger or pointer holds it the content follows at once; going
+   to the held place and back again rides the drawer curve. */
+.pull-refresh[data-pull-refresh-state="refreshing"],
+.pull-refresh[data-pull-refresh-state="settling"] {
+  & .pull-refresh__content {
+    transition: translate var(--duration-base) var(--ease-drawer);
+  }
+}
+
+.pull-refresh[data-pull-refresh-state="settling"] .pull-refresh__cue {
+  animation: ui-fade-out var(--duration-exit) var(--ease-exit) forwards;
+}
+
+/* A mouse pull is a drag: no text selection while it lasts. */
+.pull-refresh.is-pulling {
+  cursor: grabbing;
+  user-select: none;
+}
+
+/* No travel under reduced motion: the content stays put and the cue sits
+   over its top edge, fading in with the pull and out again. */
+@media (prefers-reduced-motion: reduce) {
+  .pull-refresh__content {
+    translate: none;
+  }
+
+  .pull-refresh__cue {
+    z-index: 2;
+    background: var(--color-surface);
+    border-block-end: var(--border-width) solid var(--color-border-subtle);
+  }
+
+  .pull-refresh__arrow {
+    rotate: none;
+  }
+}
+
+@media (forced-colors: active) {
+  .pull-refresh__cue {
+    color: CanvasText;
+  }
+
+  .pull-refresh__spinner {
+    border-color: GrayText;
+    border-top-color: Highlight;
+  }
+}

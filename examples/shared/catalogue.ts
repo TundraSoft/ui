@@ -89,6 +89,8 @@ import { entry as rollingNumberEntry } from "./catalogue/rolling-number.ts";
 import { entry as resendEntry } from "./catalogue/resend.ts";
 import { entry as uptimeBarEntry } from "./catalogue/uptime-bar.ts";
 import { entry as kanbanEntry } from "./catalogue/kanban.ts";
+import { entry as pullRefreshEntry } from "./catalogue/pull-refresh.ts";
+import { entry as cardStackEntry } from "./catalogue/card-stack.ts";
 import { entry as notificationBellEntry } from "./catalogue/notification-bell.ts";
 import { entry as inboxEntry } from "./catalogue/inbox.ts";
 import { entry as statusIslandEntry } from "./catalogue/status-island.ts";
@@ -350,6 +352,8 @@ const GROUP_OF: Record<string, CatalogueGroup> = {
   "resend": "actions",
   "uptime-bar": "data",
   kanban: "data",
+  "pull-refresh": "data",
+  "card-stack": "data",
 };
 
 /**
@@ -385,6 +389,8 @@ const splitEntries: ((routes: DemoRoutes, state: CatalogueState) => CatalogueEnt
   uptimeBarEntry,
   kanbanEntry,
   inboxEntry,
+  pullRefreshEntry,
+  cardStackEntry,
   notificationBellEntry,
   statusIslandEntry,
   streamingTextEntry,

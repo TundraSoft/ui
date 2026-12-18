@@ -130,6 +130,8 @@
     "./transfer": "./components/transfer/transfer.ts",
     "./tree": "./components/tree/tree.ts",
     "./uptime-bar": "./components/uptime-bar/uptime-bar.ts",
+    "./pull-refresh": "./components/pull-refresh/pull-refresh.ts",
+    "./card-stack": "./components/card-stack/card-stack.ts",
     "./version": "./version.ts",
     "./wizard": "./components/wizard/wizard.ts"
   },

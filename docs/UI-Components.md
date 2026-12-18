@@ -1662,6 +1662,76 @@ text itself (an assistant streaming its answer), `mode: "event"` never submits t
 `chat:send` (`detail: { text, list }`) and clones its `echo` — the sender's message as the server rendered it, kept in a
 `<template>` — into the log with the text. Without script the composer is a form that posts.
 
+### [PullRefresh](./reference/components-pull-refresh.md)
+
+```ts
+// A list that re-renders from its own route: rAPId swaps /inbox/list into #inbox-content.
+PullRefresh({ id: "inbox", title: "Inbox", action: "/inbox/list", content: InboxList(messages) });
+
+// A page-long feed with its Refresh button in the header.
+PullRefreshButton({ for: "feed" });
+PullRefresh({ id: "feed", scroll: "page", button: false, content: Feed(posts) });
+
+// No runtime, no action: the page refreshes the content itself.
+document.addEventListener("pullrefresh:refresh", (event) => {
+  event.preventDefault();
+  reload(event.detail.target).then(() => event.detail.done(), () => event.detail.done(false));
+});
+```
+
+Pull to refresh for a scroll box of its own (`scroll: "self"`, the default, capped at `--pull-refresh-height`: `size`
+`sm`, `md`, `lg`) or for the page (`scroll: "page"`). Only at the very top, a drag that moves down by 5px — more down
+than sideways — becomes a pull; anything else is left to the browser, so scrolling is never held up. The content follows
+on a curve that keeps slowing rather than stopping, the cue's arrow turns, and past `threshold` (64px by default) the
+words change from "Pull to refresh" to "Release to refresh". Fingers use touch events (a touchmove listener that can
+cancel the scroll exists only while the scroller rests at its top, and cancels only once a pull has started); a mouse or
+pen drags the same way, but never from a field, button or link, so selecting text still works. The scroll box has
+`overscroll-behavior-y: contain`; a page-scrolled region turns off the browser's own pull-to-refresh only while the
+script runs.
+
+Letting go past the line, or Refresh, refreshes the target — the root's `data-target` (`target`), else the content
+region `#<id>-content`. With rAPId's runtime that is `rapid.swap(action, target, { swap })` when there is an `action`,
+else `rapid.refresh(target)`, which re-fetches only a region the runtime swapped in itself (a `data-load` region); the
+cue holds a spinner until the request settles, then the content settles back on `--ease-drawer`. Without the runtime a
+cancelable `pullrefresh:refresh` event (`detail: { target, done(ok?) }`) lets the page do it. When nobody answers, a
+region with an `action` goes to it — what its Refresh link does without JS — and one without settles back with a console
+note: it never reloads the page on its own, which would lose scroll position and form state nobody asked to lose.
+
+The gesture is a shortcut. The Refresh button (or a `PullRefreshButton` elsewhere) is the keyboard and screen-reader
+path, "Refreshing…" and "Updated" (or "Couldn't refresh") are announced politely, and every word is in `labels`. Under
+reduced motion the content does not travel: the cue fades in over its top edge and out again.
+
+### [CardStack](./reference/components-card-stack.md)
+
+```ts
+CardStack({
+  id: "review",
+  label: "Review expiring links",
+  action: "/links/review", // each card posts card + choice (keep | skip) + the CSRF field
+  csrfToken,
+  cards: links.map((link) => ({ id: link.id, label: link.title, content: LinkSummary(link) })),
+  reset: html`<a class="btn btn--ghost btn--sm" href="/links/review?again=1">Review again</a>`,
+});
+```
+
+A deck to decide one card at a time. The top card drags sideways: it follows the pointer, turns with the distance (at
+most 15°), and a KEEP (right) or SKIP (left) stamp fades in; let go past a third of its width, or flick it (speed over
+the last 100ms, `uiSwipe.FLICK`), and it flies off while the next card rises from the fan of three. Short of that it
+springs back. A drag that is more vertical than sideways belongs to the page (`touch-action: pan-y`), and a press on a
+button never starts one. Skip and Keep on the card and ←/→ on the focused deck do the same; a keyboard choice is not
+animated. Each answer is announced with the next card's place ("Kept Product launch page. Card 2 of 5: Docs home"), and
+"All done" shows with the `reset` slot when the deck is empty (a `[data-card-stack-reset]` button in it restores the
+deck in the browser).
+
+Plain HTML first: without JS the deck is a list, and each card carries its own small POST form — Skip and Keep are
+submit buttons (`name="choice" value="skip|keep"`) beside a hidden `card` and the CSRF field. With JS a swipe clicks the
+matching button, so the post is identical however the choice was made: with rAPId's runtime the forms' `data-action`
+posts in place and the reply replaces `target` (by default a polite line under the deck, `#<id>-result`). A cancelable
+`cardstack:choose` (`detail: { card, choice, element }`) fires first; cancelling it keeps the card. Without an `action`
+the buttons are plain buttons and the page answers that event. A `CardStack` holds forms, so it must not sit inside
+another form. The gesture is physical in both writing directions: right keeps, left skips. Under reduced motion a card
+does not turn, and a decided card fades where it is.
+
 ### [LiveFeed](./reference/components-live-feed.md), [Presence](./reference/components-presence.md)
 
 ```ts
