@@ -730,6 +730,14 @@ for (const name of layoutNames) {
   // The editor ideas against real routes: Split's preview from /fragments/preview, an image
   // uploaded over XMLHttpRequest to /fragments/upload, and an autosave that reaches the server.
   {
+    // The mention search above was a swap, and a swap's View Transition
+    // swallows a click that lands while it runs: wait it out first (this
+    // was the intermittent "Split preview was not rendered" on CI).
+    await page.evaluate(async () => {
+      const t = (document as unknown as { activeViewTransition?: { finished: Promise<void> } }).activeViewTransition;
+      if (t) await t.finished.catch(() => {});
+    });
+    await pause(150);
     await click(page, '#cat-ed-split-editor [data-editor-view="split"]');
     await page.waitForFunction(
       () => document.querySelectorAll("#cat-ed-split-editor [data-editor-preview-panel] h2").length >= 4,
