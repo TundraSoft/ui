@@ -2697,6 +2697,22 @@ without View Transitions, reduced motion, or a click during a swap's own transit
 
 ## Feedback
 
+**Which one.** Four strips can carry a message; pick by where the message belongs and who decides it:
+
+- `Alert` sits **in the content it is about**: a form's errors, a card's warning, a section's notice. It scrolls with
+  that content.
+- `Banner` is a **page-level notice the server decides on**: maintenance tonight, a plan nudge, a failover. Full width,
+  above everything, one action.
+- `LiveStatus` says **only that the realtime connection is lost** (and back). The page decides nothing; the socket does.
+- `Toast` is a **one-off result of something the person just did**: "Saved", "Deleted — Undo". It goes away on its own.
+- `StatusIsland` follows **background work that runs a while** and changes state in place: an upload, an export, a
+  publish. Use it, not a toast, for progress.
+
+All of them follow one rule for screen readers: an error or a lost connection interrupts, everything else waits its
+turn. A modal dialog makes the rest of the page inert, live regions included, so the kit speaks through a region inside
+the topmost open dialog while one is open (`uiLive.announce`, shared/js/live.js). Toasts, the status island, LiveStatus,
+the bell, LiveFeed and LoadMore all go through it, and they are heard from inside a modal or a sheet too.
+
 ### [Alert](./reference/components-alert.md), [Toast](./reference/components-toast.md), [Modal](./reference/components-modal.md)
 
 ```ts
@@ -2716,7 +2732,14 @@ Modal({
   body,
   footer: html`${Button({ label: "Cancel", variant: "ghost" })}${Button({ label: "Delete", variant: "danger" })}`,
 });
+Alert({ variant: "info", body: "Exports now include tags.", dismissible: true, storageKey: "exports-tags" });
 ```
+
+A dismissible alert with `storageKey` stays dismissed in that browser: alert.js records it in localStorage and in a
+`ui-alert-<key>=1` cookie, and removes the alert when it arrives again. Read the cookie on the server with
+`alertDismissed(cookieHeader, key)` and leave the alert out, so the page never jumps. `Banner({ storageKey })` works the
+same way (`bannerDismissed`). The alert's role follows its variant: `alert` (interrupts) for warning and danger,
+`status` for the rest.
 
 A timed toast can show its time running out: `countdown: "bar"` (or `true`) runs a bar down its bottom edge,
 `countdown: "ring"` empties a ring round the seconds left in place of the icon; both pause while the pointer or focus is
@@ -2749,9 +2772,42 @@ trigger fill a `ToastTemplate`'s text, so one template serves many messages.
 selector. The text comes from the nearest `[data-toast-body]` around where the event fired, else `event.detail.message`,
 else the template's `body`. After the app's own logic, dispatch an event, e.g.
 `document.dispatchEvent(new CustomEvent("app:saved", { detail: { message: "Saved offline" } }))`. The region sits at any
-of six positions (`bottom-end` by default; `createCoreTemplate({ toastPosition })` in a rAPId app) and, where the
-Popover API exists, shows as a manual popover so a toast paints above an open modal. Modals are native `<dialog>`s:
-centred, backdrop click closes, Escape closes, focus returns.
+of six positions (`bottom-end` by default; `createCoreTemplate({ toastRegion: { position } })` in a rAPId app) and,
+where the Popover API exists, shows as a manual popover so a toast paints above an open modal. At the bottom it stays
+clear of a phone tab bar (`--layout-tabbar-height`), the home indicator and a showing `ConsentBanner`, whose buttons a
+toast never covers.
+
+**Toasts and the keyboard.** `Alt+T` (`ToastRegion({ hotkey })`, `false` for none) moves focus to the newest toast's
+first control, its Undo, and the clock of every toast stops while focus is there; Escape goes back to where focus was.
+The page's `ShortcutsDialog` lists the key, and the region is named by it ("Notifications (Alt+T)"). A toast holding an
+action stays at least 10 seconds whatever its `autoDismissMs`, and its announcement ends with "Press Alt+T to reach it."
+(`labels.reach`). Each new toast is said once through `uiLive.announce` (the region is not atomic, so a fourth toast
+does not re-read the first three); a danger toast interrupts.
+
+**Modals** are native `<dialog>`s: centred, backdrop click and Escape close, focus returns to what opened them. The
+header and footer stay put while a long body scrolls. `size` is `sm` (24rem), `md` (32rem, the default), `lg` (48rem) or
+`full`. Below 576px a modal docks at the bottom as a sheet with the safe area under its footer (`phone: "sheet"`, the
+default); `phone: "center"` keeps it floating (a short confirm), `phone: "full"` fills the screen. Pickers and selects
+inside lift out of the body as fixed panels, so the body keeps its scroll.
+
+```ts
+Modal({
+  id: "new-link",
+  title: "New link",
+  size: "lg",
+  guard: true, // closing with unsaved input asks first
+  dismissible: false, // the backdrop and Escape do nothing; only its own buttons close it
+  describedBy: "new-link-help",
+  body,
+  footer,
+});
+document.addEventListener("modal:open", (event) => loadOptions(event.target)); // and modal:close, sheet:open, sheet:close
+```
+
+`guard: true` marks the dialog dirty on any input; closing it then (backdrop, Escape, ×, Cancel) asks "Discard changes?"
+in the page's `ConfirmModal` (`labels.guardTitle|guardText|guardConfirm`). A valid submit or a reset clears the mark,
+and a guarded `Form` inside counts too. `modal:open` (`detail.opener`) and `modal:close` bubble from the dialog; a Sheet
+sends `sheet:open` / `sheet:close`. `headingLevel` (2–6) sets the title's heading level.
 
 ```ts
 Toast({
@@ -2795,10 +2851,12 @@ Button({
 ```
 
 The OK button says what the trigger says ("Delete invoice"; an icon button's name) unless `data-confirm-label` words it,
-and an empty `data-confirm` shows the heading alone. Two stronger asks for what cannot be undone:
-`data-confirm-type="acme"` keeps OK disabled until the word is typed, and `data-confirm-hold` (milliseconds, `1200` by
-default) makes OK a hold-to-confirm button. `RowAction` and `ActionStripItem` take the same as `confirmLabel`,
-`confirmType` and `confirmHold`.
+and an empty `data-confirm` shows the heading alone. The dialog is a `role="alertdialog"` whose question is its
+description, so a screen reader reads both on opening. Focus lands on Cancel when the action is a danger one (a stray
+Enter must not delete) and on OK otherwise. Word the page's dialog with `ConfirmModal({ labels: { confirm, cancel } })`.
+Two stronger asks for what cannot be undone: `data-confirm-type="acme"` keeps OK disabled until the word is typed, and
+`data-confirm-hold` (milliseconds, `1200` by default) makes OK a hold-to-confirm button. `RowAction` and
+`ActionStripItem` take the same as `confirmLabel`, `confirmType` and `confirmHold`.
 
 ### [Sheet](./reference/components-sheet.md), [Banner](./reference/components-banner.md)
 
@@ -2827,9 +2885,16 @@ A sheet is a native `<dialog>` that slides in from the side you name (`end`, `st
 every phone, where it becomes a bottom sheet with a drag handle. Dragged down by the handle or header, a bottom sheet
 follows the finger and closes when let go past a quarter of its height or flicked (faster than 0.11px/ms over the last
 100ms, the same rule as swiping a toast away); a smaller drag settles back. Backdrop click, Escape and
-`[data-sheet-close]` slide it out before it closes; `open` opens it on load and after a swap, the way a modal does. A
-banner is the page-level strip an alert is not: full width, centred text, one action, an optional close that
-`storageKey` remembers across visits; `sticky` keeps it at the top.
+`[data-sheet-close]` slide it out before it closes; `open` opens it on load and after a swap, the way a modal does.
+`closable: false` drops the × and makes it a flow that must finish: the backdrop and Escape do nothing, only its own
+buttons close it. It takes `guard`, `resetOnClose`, `dismissible`, `describedBy` and `headingLevel` like a modal, pads
+its footer for the home indicator and caps a bottom sheet at 85% of the small viewport (`svh`).
+
+A banner is the page-level strip an alert is not: full width, centred text, one action, an optional close that
+`storageKey` remembers across visits; `sticky` keeps it at the top. It renders visible, so a page without the script
+shows it; banner.js removes it when the browser dismissed it before, and the `ui-banner-<key>=1` cookie lets the server
+leave it out instead (`bannerDismissed(cookieHeader, key)`), which spares the jump. Its role follows its variant like an
+alert's.
 
 ### [Tour](./reference/components-tour.md)
 
@@ -2848,7 +2913,9 @@ Button({ label: "Take the tour", attrs: { "data-tour-start": "#welcome" } });
 A spotlight walkthrough: a scrim with a cut-out sized to each step's target and a card placed beside it (`placement`
 flips when there is no room; a step without a target centres its card), Back/Next/Done/Skip, arrow keys, Escape, focus
 trapped in the card and returned to the starter, `tour:step` and `tour:done` events. `storageKey` remembers completion
-and `startOn: "load"` runs it once for a new visitor.
+and `startOn: "load"` runs it once for a new visitor. The arrow that points along the line is Next (← in a right-to-left
+page), and the card is described by the step's text, so a screen reader reads it with the title. `ariaLabel` names the
+tour; `labels.progress` words "Step {n} of {total}".
 
 ### [ConsentBanner](./reference/components-consent.md)
 
@@ -2867,17 +2934,19 @@ ConsentBanner({
 html`<a href="#" data-consent-open>Cookie settings</a>`; // anywhere: shows it again
 ```
 
-Asks once, and runs analytics only after a yes. The banner renders `hidden`; consent.js shows it to a visitor with no
-stored choice, appends the `loaders` as script elements (in order, `async` opting out) on Accept and on every later
-visit while the choice stands, and on Reject calls `gtag("consent", "update", { analytics_storage: "denied" })` and
-`clarity("consent", false)` when present and expires the trackers' cookies (`cookies`, default `_ga*`, `_gid`, `_gat*`,
-`_clck`, `_clsk`) on the host and its parent domains. Accept and Reject are the same button, nothing is pre-ticked, the
-choice lives in the browser (`storageKey`, `granted` | `denied`) so cached pages stay identical for everyone, and every
-choice fires `consent:change` (`detail: { state, key }`). Without a script nothing loads and nothing is asked. No inline
-script anywhere: under a strict CSP add the trackers' origins to `script-src`, or use a nonce policy with
-`'strict-dynamic'`, which trusts the scripts the bundle inserts. The page's nonce is not copied onto the loaders: their
-`src` comes from markup, and a nonce would let injected markup load a trusted script. In a rAPId app pass the props to
-`createCoreTemplate({ consent })` and every page carries it.
+Asks once, and runs analytics only after a yes. While it shows, toasts move up above its card (consent.js publishes
+`--consent-block-size` on `<html>`), so nothing covers Reject; it sits above a phone tab bar. The banner renders
+`hidden`; consent.js shows it to a visitor with no stored choice, appends the `loaders` as script elements (in order,
+`async` opting out) on Accept and on every later visit while the choice stands, and on Reject calls
+`gtag("consent", "update", { analytics_storage: "denied" })` and `clarity("consent", false)` when present and expires
+the trackers' cookies (`cookies`, default `_ga*`, `_gid`, `_gat*`, `_clck`, `_clsk`) on the host and its parent domains.
+Accept and Reject are the same button, nothing is pre-ticked, the choice lives in the browser (`storageKey`, `granted` |
+`denied`) so cached pages stay identical for everyone, and every choice fires `consent:change`
+(`detail: { state, key }`). Without a script nothing loads and nothing is asked. No inline script anywhere: under a
+strict CSP add the trackers' origins to `script-src`, or use a nonce policy with `'strict-dynamic'`, which trusts the
+scripts the bundle inserts. The page's nonce is not copied onto the loaders: their `src` comes from markup, and a nonce
+would let injected markup load a trusted script. In a rAPId app pass the props to `createCoreTemplate({ consent })` and
+every page carries it.
 
 ### [LiveStatus](./reference/components-live-status.md), [LoadingBar](./reference/components-loading-bar.md)
 
@@ -2892,8 +2961,8 @@ event (`detail.connected`, from the live bridge) and the browser's own `offline`
 too, and it never opens a socket. Nothing shows until the connection has been down for `delay` ms (1500 by default: a
 page load or a blip never flashes it); then "Connection lost. Reconnecting…", and on reconnect "Back online" for
 `linger` ms before it leaves. `variant: "bar"` is a full-width strip that sticks to the top; `"inline"` is a dot and a
-few words for a navbar, taking no room while idle. It is a polite `role="status"` from the start, and `labels` replaces
-every message.
+few words for a navbar, taking no room while idle. Each message is said through `uiLive.announce`: a lost connection
+interrupts, "Back online" waits its turn, and both are heard inside an open modal. `labels` replaces every message.
 
 The loading bar is the thin line across the top of the page while a swap is in flight. It starts on the runtime's
 `rapid:request` once 120 ms have passed (a quick swap shows nothing), creeps towards 90%, and completes and fades when
@@ -2901,6 +2970,10 @@ every request that started has settled (`rapid:swapped` / `rapid:error`). Only `
 reduced motion it is a full bar that appears and disappears. It is `hidden` — out of the accessibility tree — while
 idle, and a named indeterminate `progressbar` while it shows. A swap whose target sits inside
 `[data-loading-bar-ignore]` does not count: a `LiveFeed` fetching a pushed item is not the page loading.
+
+The bar and the busy veil (every swap target wears a shimmer while its request runs) both follow a swap. Turn the bar on
+when swaps often replace regions far from what was clicked, where the veil may be off screen. A swap target that is its
+own scroll box (a chat pane, a capped list) dims instead of wearing the veil, so it keeps its scroll position.
 
 ### [NotificationBell](./reference/components-notification-bell.md), [StatusIsland](./reference/components-status-island.md)
 
@@ -2920,17 +2993,19 @@ StatusIsland({ id: "export-island", state: "busy", text: "Exporting 1,204 links"
 A `NotificationBell` is a bell with an unread count. When the count goes up (a swap that keeps its `id`, a push on
 `channel` whose data has a numeric `count`, or `uiBell.set(el, n)`) the bell rings and the count rolls to the new
 number; going down it only rolls, and 0 hides the badge. Counts above `max` (99) show as `99+`. Its accessible name says
-how many are unread ("Notifications, 3 unread", from `labels`), so the badge never has to be read. `href` makes it a
-link, and `bare` draws only the bell for a `Dropdown` or `Popover` trigger, which is then the button. Without the script
-it is a bell with a number on it; under reduced motion the number changes without the ring.
+how many are unread ("Notifications, 3 unread", from `labels`); the visible badge is hidden from it, so the count is
+said once. A rise is also announced through `uiLive.announce` (`announce: false` for a feed that would be chatty).
+`href` makes it a link, and `bare` draws only the bell for a `Dropdown` or `Popover` trigger, which is then the button.
+Without the script it is a bell with a number on it; under reduced motion the number changes without the ring.
 
 A `StatusIsland` is a small pill floating at the top (or `position: "bottom"`) middle of the screen that says what the
 app is doing in the background, and it morphs from one state to the next instead of popping: `idle` (hidden), `busy` (a
 spinner), `done` (a tick), `error`. It widens or narrows for the new line, the icon cross-fades, and with `detail` a
 button opens it into a card. A page renders one; the server sets it by swapping the whole island, by a push on `channel`
 (`{ state, text, detail?, progress? }`, detail as plain lines and progress a fraction drawn along the bottom), or a
-script calls `uiIsland.show(el, { state, text })`. Pushed text is always set as text, never markup. It is a polite
-`role="status"`, so each new line is announced once.
+script calls `uiIsland.show(el, { state, text })`. Pushed text is always set as text, never markup. Each new line or
+state is said through `uiLive.announce` — the first one too, which a live region hidden while idle would lose — and an
+`error` interrupts. An island the server swaps in says its line as well.
 
 ### [Inbox](./reference/components-inbox.md)
 
@@ -2962,8 +3037,8 @@ An `Inbox` puts the notification pieces together: a `NotificationBell` that open
 (`InboxItem`) is one link the width of the row. An unread row is bold, has a dot at the start edge and the visually
 hidden word "Unread", and a mark-as-read button that sits beside the link, not inside it. On desktop the button shows
 when the row is hovered or focused, on touch screens it is always there. "Mark all read" sits in the head. The counts
-stay in step: the bell's badge and its accessible name ("Notifications, 3 unread"), the Unread tab's count, and
-`data-unread` on the root.
+stay in step: the bell's badge and its accessible name ("Notifications, 3 unread"; word it with
+`bellLabels: { unread }`), the Unread tab's count, and `data-unread` on the root.
 
 It works without the script. The tabs are links to `?inbox=unread` / `?inbox=all` (`viewHrefs`; build them with
 `withQuery` to keep the page's other query keys). The server renders the chosen tab as `view`, and CSS hides the read

@@ -5,14 +5,16 @@
  * back to the opener are shared/js/dialog.js (uiDialog).
  *
  * dialog[data-modal-autoopen] (Modal({ open })) opens on load and when a
- * swap brings it in. dialog[data-modal-reset-on-close]
- * (Modal({ resetOnClose })) resets the forms inside it each time it closes.
+ * swap brings it in. Resetting on close (Modal({ resetOnClose })), the
+ * guard, `data-dialog-dismiss` and the `modal:open` / `modal:close` events
+ * are uiDialog's.
  *
  * [data-confirm="<question>"] on a link, a button or a submit button asks
  * first, in the page's dialog[data-confirm-dialog] (ConfirmModal) — or
  * the browser's confirm() without one. The OK button's text is the
- * trigger's `data-confirm-label`, else the dialog's `data-label-confirm`
- * (ConfirmModal's `labels.confirm`); the heading is the trigger's
+ * trigger's `data-confirm-label`, else the trigger's own words, else the
+ * dialog's `data-label-confirm` (ConfirmModal's `labels.confirm`); focus
+ * starts on OK, or on Cancel for a danger confirm; the heading is the trigger's
  * `data-confirm-title`, else the dialog's own title. The click is stopped in the
  * capture phase (before the rAPId runtime, busy.js or a form's own
  * script see it) and replayed on Confirm, so the same submitter and the
@@ -21,7 +23,7 @@
  */
 (() => {
   const dialogs = globalThis.uiDialog;
-  dialogs.manage("dialog.modal");
+  dialogs.manage("dialog.modal", { name: "modal" });
   const closeModal = dialogs.close;
 
   document.addEventListener("click", (event) => {
@@ -34,16 +36,6 @@
     const closer = event.target.closest?.("[data-modal-close]");
     if (closer) closeModal(closer.closest("dialog"));
   });
-
-  /* -------------------------------------------------- reset on close */
-  // However it closed. (`close` does not bubble — capture.) A reset runs
-  // every script's own reset handling: the validator drops its marks and
-  // messages, selects and pickers show their rendered values again.
-  document.addEventListener("close", (event) => {
-    const dialog = event.target;
-    if (!(dialog instanceof HTMLDialogElement) || !dialog.hasAttribute("data-modal-reset-on-close")) return;
-    dialog.querySelectorAll("form").forEach((form) => form.reset());
-  }, true);
 
   /* ------------------------------------------------------ auto-open */
   globalThis.uiInit("dialog[data-modal-autoopen]", (dialog) => {
@@ -85,7 +77,7 @@
   });
   const asking = new WeakMap();
 
-  function ask(trigger) {
+  function ask(trigger, opener = trigger) {
     const question = trigger.getAttribute("data-confirm") || "";
     const dialog = document.querySelector("dialog[data-confirm-dialog]");
     if (!(dialog instanceof HTMLDialogElement) || typeof dialog.showModal !== "function") {
@@ -127,7 +119,7 @@
         trigger.getAttribute("data-confirm-tone") === "danger";
       ok.classList.toggle("btn--danger", danger);
       const label = trigger.getAttribute("data-confirm-label") || ownText(trigger) ||
-        dialog.getAttribute("data-label-confirm") || dialog.getAttribute("data-confirm-default") || "Confirm";
+        dialog.getAttribute("data-label-confirm") || "Confirm";
       const slot = ok.querySelector("[data-confirm-ok-text]");
       if (slot) slot.textContent = label;
       else ok.textContent = label;
@@ -157,11 +149,29 @@
       // Asked again while the last answer is still animating out, open()
       // keeps the dialog (showModal() on an open dialog throws).
       asking.set(dialog, trigger);
-      dialogs.open(dialog, trigger);
+      dialogs.open(dialog, opener);
       if (typeField && !typeField.hidden) typeInput.focus();
-      else ok?.focus();
+      else if (ok?.classList.contains("btn--danger")) {
+        dialog.querySelector("[data-modal-close]:not(.modal__close)")?.focus();
+      } else ok?.focus();
     });
   }
+
+  /**
+   * Ask from a script: `uiConfirm.ask({ question, title?, label?, tone?,
+   * opener? })` resolves true on Confirm. The words go on a stand-in
+   * trigger, so they read exactly as `data-confirm-*` would; focus goes
+   * back to `opener` afterwards (uiDialog's guarded close uses this).
+   */
+  function askWith(options = {}) {
+    const stand = document.createElement("button");
+    stand.setAttribute("data-confirm", options.question ?? "");
+    if (options.title) stand.setAttribute("data-confirm-title", options.title);
+    if (options.label) stand.setAttribute("data-confirm-label", options.label);
+    if (options.tone === "danger") stand.setAttribute("data-confirm-tone", "danger");
+    return ask(stand, options.opener ?? document.activeElement);
+  }
+  globalThis.uiConfirm = { ask: askWith };
 
   // Capture: before the runtime's delegated click, busy.js and the
   // browser's own default (navigation, form submission).

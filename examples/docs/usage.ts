@@ -2433,7 +2433,7 @@ const ownUsage: Record<string, UsageExample[]> = {
         "The form posts the delete; with the runtime the row folds away and the post waits for the ring to run out, so Undo needs no server route.",
       render: () =>
         html`
-          ${UndoToast({ id: "undo-file", ms: 6000 })}<ul class="list-group">
+          ${UndoToast({ id: "undo-file", ms: 12000 })}<ul class="list-group">
             <li id="file-42" data-undo-row><span>brand-guide.pdf</span><form method="post" ${renderAttrs({
               action: "/files/42/delete",
               "data-action": "/files/42/delete",
@@ -2484,7 +2484,7 @@ const ownUsage: Record<string, UsageExample[]> = {
     { title: "The region the shell renders once", render: () => ToastRegion() },
     {
       title: "Toasts at the top, centred",
-      note: "`createCoreTemplate({ toastPosition })` sets the same on the shared region.",
+      note: "`createCoreTemplate({ toastRegion: { position } })` sets the same on the shared region.",
       render: () => ToastRegion({ position: "top-center", max: 3 }),
     },
   ],

@@ -108,6 +108,12 @@
   max-height: min(var(--sheet-size), 85vh);
   border-start-start-radius: var(--radius-lg);
   border-start-end-radius: var(--radius-lg);
+
+  /* The small viewport: with a phone's toolbar showing, 85vh is taller
+     than what is visible. */
+  @supports (height: 100svh) {
+    max-height: min(var(--sheet-size), 85svh);
+  }
 }
 
 .sheet--bottom[open] .sheet__panel {
@@ -157,10 +163,18 @@
     height: auto;
     max-height: 85vh;
     border-radius: var(--radius-lg) var(--radius-lg) 0 0;
+
+    @supports (height: 100svh) {
+      max-height: 85svh;
+    }
   }
 
   .sheet--bottom .sheet__panel {
     max-height: min(var(--sheet-size), 85vh);
+
+    @supports (height: 100svh) {
+      max-height: min(var(--sheet-size), 85svh);
+    }
   }
 
   .sheet[open] .sheet__panel,
@@ -203,7 +217,7 @@
   @mixin close-button;
   color: var(--color-text-muted);
 
-  &:hover {
+  &:hover:where(:not(:disabled, [aria-disabled="true"])) {
     color: var(--color-text);
   }
 
@@ -230,8 +244,27 @@
   background: var(--color-surface);
 }
 
-/* A floating panel inside the sheet (a select's list, a date picker) may
-   spill past the body's scroll box. */
-.sheet__body:has(.combobox--open, .datepicker--open, .timepicker--open) {
+/* A bottom sheet's last row clears the home indicator. */
+.sheet--bottom :is(.sheet__footer, .sheet__body:last-child) {
+  padding-bottom: max(var(--space-4), env(safe-area-inset-bottom, 0px));
+}
+
+@media screen and (max-width: 767px) {
+  .sheet :is(.sheet__footer, .sheet__body:last-child) {
+    padding-bottom: max(var(--space-4), env(safe-area-inset-bottom, 0px));
+  }
+}
+
+/* The body carries data-dropdown-clip: a select's list, a date or time
+   picker opened in it is lifted out as a fixed panel (float.js). One that
+   cannot lift itself out spills past the body instead of being clipped. */
+.sheet__body:has(:is(.combobox--open, .datepicker--open, .timepicker--open, .color-picker--open, .combobox--creating)):not(:has(.float-escaped)) {
   overflow: visible;
+}
+
+/* Forced colours drop the shadow that was the panel's only edge. */
+@media (forced-colors: active) {
+  .sheet__panel {
+    border: var(--border-width) solid CanvasText;
+  }
 }

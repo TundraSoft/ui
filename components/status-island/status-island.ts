@@ -57,7 +57,17 @@ const ICONS = html`
  * turns from a spinner into a tick, and with `detail` it opens into a
  * card. A page renders one; the server sets its state with a swap of the
  * whole island, a `channel` push, or `uiIsland.show(el, { state, text })`
- * from a script. It is a polite live region. `idle` hides it.
+ * from a script. `idle` hides it.
+ *
+ * It speaks through `uiLive.announce` rather than being a live region
+ * itself: a region that was hidden while idle is not yet known to a screen
+ * reader when its first line arrives, and one behind an open modal dialog
+ * is inert. Every new line is said politely, an `error` at once
+ * (assertive), and from inside an open dialog too.
+ *
+ * Which to use: the island is for one piece of background work that runs
+ * a while (an upload, a publish) and changes state in place; a `Toast` is
+ * for a one-off result ("Saved", "Deleted — Undo").
  */
 export function StatusIsland(props: StatusIslandProps = {}): Html {
   const l = resolveLabels(STATUS_ISLAND_LABELS, props.labels);
@@ -65,8 +75,6 @@ export function StatusIsland(props: StatusIslandProps = {}): Html {
   const id = props.id ?? "status-island";
   const attrs = mergeAttrs(props.attrs, {
     id,
-    role: "status",
-    "aria-live": "polite",
     "data-status-island": "",
     "data-state": state,
     "data-live-channel": props.channel,

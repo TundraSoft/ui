@@ -32,7 +32,7 @@ export function entry(_routes: DemoRoutes, _state: CatalogueState): CatalogueEnt
         }),
       ),
       caseOf(
-        "storageKey — dismissed once, hidden on later visits in this browser (#cat-banner-stored)",
+        "storageKey — rendered visible (no script, no jump), dismissed once and removed on later visits in this browser (#cat-banner-stored)",
         Banner({
           id: "cat-banner-stored",
           variant: "accent",

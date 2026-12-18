@@ -15,6 +15,19 @@ export type BannerLabels = {
 /** English defaults of {@link BannerLabels}. */
 export const BANNER_LABELS: BannerLabels = { dismiss: "Dismiss" };
 
+/**
+ * Whether a `Banner({ storageKey })` was dismissed in the browser that sent
+ * this `Cookie` header (banner.js sets `ui-banner-<key>=1` on dismiss):
+ * render nothing when it was, and the page never jumps.
+ */
+export function bannerDismissed(cookieHeader: string | null | undefined, storageKey: string): boolean {
+  const want = encodeURIComponent(`ui-banner-${storageKey}`);
+  return (cookieHeader ?? "").split(";").some((part) => {
+    const [k, v] = part.trim().split("=");
+    return k === want && v === "1";
+  });
+}
+
 export type BannerProps = {
   id?: string;
   /** Colour. `accent` is the brand strip — a launch, a promotion. @default "neutral" */
@@ -26,12 +39,16 @@ export type BannerProps = {
    * a button that needs its own `attrs` (`data-action`, `data-modal-open`…).
    */
   action?: { label: string; href?: string; attrs?: Attrs };
-  /** A close button at the end; shared/js/dismiss.js removes the strip. */
+  /** A close button at the end; shared/js/dismiss.js removes the strip. @default false */
   dismissible?: boolean;
   /**
-   * Remember a dismissal in this browser under this key (localStorage;
-   * banner.js hides the strip on later visits). Change the key to show a
-   * new notice to people who dismissed the last one.
+   * Remember a dismissal in this browser under this key: localStorage
+   * (banner.js removes the strip on later visits) and a cookie
+   * `ui-banner-<key>=1` that a server reads with {@link bannerDismissed} to
+   * leave it out — which also spares the jump of a removal after load. The
+   * strip renders visible either way, so a page without the script shows
+   * it. Change the key to show a new notice to people who dismissed the
+   * last one.
    */
   storageKey?: string;
   /** Leading icon; status variants get one by default. Pass `false` to suppress. */
@@ -39,10 +56,11 @@ export type BannerProps = {
   /** Stays at the top of the viewport while the page scrolls. */
   sticky?: boolean;
   /**
-   * How a screen reader announces it: `status` (polite) by default;
-   * `alert` interrupts (an outage notice swapped in); `none` renders no
-   * live role (a static strip that was on the page from the start).
-   * @default "status"
+   * How a screen reader announces it: `alert` interrupts (an outage
+   * notice swapped in), `status` waits its turn, `none` renders no live
+   * role (a static strip that was on the page from the start). Defaults by
+   * variant, as `Alert` does: `alert` for warning and danger, `status` for
+   * the rest.
    */
   role?: "status" | "alert" | "none";
   /** Built-in text, any subset replaced (see {@link BannerLabels}). */
@@ -78,21 +96,22 @@ function defaultIcon(variant: BannerVariant): Html | undefined {
  * nudge — for the top of a page, above or under the navbar (`Alert` is
  * the in-content notice). One line of centred text, an inline action and
  * a close button; `storageKey` keeps it dismissed across visits.
+ *
+ * Which to use: a Banner is a page-level notice the server decides on; an
+ * `Alert` sits in the content it is about (a form's error, a card's
+ * warning); `LiveStatus` only says the realtime connection is lost.
  */
 export function Banner(props: BannerProps): Html {
   const l = resolveLabels(BANNER_LABELS, props.labels);
   const variant = props.variant ?? "neutral";
   const icon = props.icon === false ? undefined : props.icon ?? defaultIcon(variant);
-  const role = props.role ?? "status";
+  const role = props.role ?? (variant === "warning" || variant === "danger" ? "alert" : "status");
   const attrs: Attrs = mergeAttrs(props.attrs, {
     id: props.id,
     role: role === "none" ? undefined : role,
     "data-banner": "",
     "data-banner-key": props.storageKey,
     "data-dismissible": props.dismissible ? "" : undefined,
-    // Hidden until banner.js has checked the stored choice; a page
-    // without the script shows it (the attribute is only set with a key).
-    hidden: props.storageKey ? "" : undefined,
   });
   const action = props.action;
   return html`
@@ -110,7 +129,7 @@ export function Banner(props: BannerProps): Html {
         : ""}</div>${props.dismissible
         ? html`
           <button type="button" class="banner__close" data-dismiss aria-label="${l.dismiss}">${Icon("x", {
-            size: 14,
+            size: 16,
           })}</button>
         `
         : ""}

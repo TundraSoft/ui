@@ -50,9 +50,10 @@ export type LiveStatusProps = {
  * `online`, so it is useful on a plain page too. It never opens a socket.
  * Rendered empty: after `delay` ms of a lost connection it shows
  * `labels.lost` (or `labels.offline`), and on reconnect `labels.restored`
- * for `linger` ms before it leaves. The root is a polite `role="status"`
- * that is in the page from the start, so a screen reader hears each
- * change. `live-status:change` (`detail: { state }`, one of `lost`,
+ * for `linger` ms before it leaves. Each change is said through
+ * `uiLive.announce` — a lost connection at once (assertive), the return
+ * politely — so a screen reader hears it even while a modal dialog is
+ * open (everything outside one is inert). `live-status:change` (`detail: { state }`, one of `lost`,
  * `offline`, `restored`, `idle`) bubbles from it. Without the script it
  * stays empty.
  *
@@ -61,15 +62,16 @@ export type LiveStatusProps = {
  * The `inline` variant sits in a row of navbar actions and takes no room
  * while there is nothing to say. A deliberate `rapid.live.disconnect()`
  * reads as a lost connection too: the bridge emits the same event.
+ *
+ * Which to use: LiveStatus is only about the connection; a `Banner` is a
+ * page-level notice the server decides on (maintenance, a plan nudge); an
+ * `Alert` is a notice inside the content it is about.
  */
 export function LiveStatus(props: LiveStatusProps = {}): Html {
   const variant = props.variant ?? "bar";
   const labels = resolveLabels(LIVE_STATUS_LABELS, props.labels);
   const attrs = mergeAttrs(props.attrs, {
     id: props.id ?? "live-status",
-    role: "status",
-    "aria-live": "polite",
-    "aria-atomic": "true",
     "data-live-status": "",
     "data-live-status-delay": String(props.delay ?? 1500),
     "data-live-status-linger": String(props.linger ?? 2500),

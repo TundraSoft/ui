@@ -15,6 +15,23 @@ export type AlertLabels = {
 /** English defaults of {@link AlertLabels}. */
 export const ALERT_LABELS: AlertLabels = { dismiss: "Dismiss" };
 
+/**
+ * Whether an `Alert({ storageKey })` was dismissed in the browser that sent
+ * this `Cookie` header — render nothing when it was.
+ */
+export function alertDismissed(cookieHeader: string | null | undefined, storageKey: string): boolean {
+  return dismissedCookie(cookieHeader, `ui-alert-${storageKey}`);
+}
+
+/** Whether a `name=1` cookie is in a `Cookie` header (the name as the kit's scripts encode it). */
+function dismissedCookie(cookieHeader: string | null | undefined, name: string): boolean {
+  const want = encodeURIComponent(name);
+  return (cookieHeader ?? "").split(";").some((part) => {
+    const [k, v] = part.trim().split("=");
+    return k === want && v === "1";
+  });
+}
+
 export type AlertProps = {
   id?: string;
   variant?: AlertVariant;
@@ -24,8 +41,8 @@ export type AlertProps = {
   items?: string[];
   /** Per-field messages, e.g. `RapidFormError.fields` — rendered name + message. */
   fields?: Readonly<Record<string, string>>;
-  /** Leading icon; status variants get one by default. Pass `false` to suppress. */
-  icon?: string | Html | false;
+  /** Leading icon (an `Icon(...)` or other markup); status variants get one by default. Pass `false` to suppress. */
+  icon?: Html | false;
   /**
    * How a screen reader announces it. `"alert"` interrupts (an error, a
    * warning); `"status"` waits its turn (a confirmation, a note); `"none"`
@@ -46,7 +63,17 @@ export type AlertProps = {
   bodyAttrs?: Attrs;
   /** The element `body` renders in: `"p"` for prose. @default "div" */
   textTag?: "div" | "p";
+  /** A × that removes it. @default false */
   dismissible?: boolean;
+  /**
+   * With `dismissible`: remember the dismissal in this browser under this
+   * key, so it stays gone on later visits — localStorage `ui-alert:<key>`,
+   * plus a cookie `ui-alert-<key>=1` a server can read to leave it out of
+   * the page altogether ({@link alertDismissed}), which also spares the
+   * jump when alert.js removes it after load. Change the key to show a new
+   * notice to people who dismissed the last one.
+   */
+  storageKey?: string;
   /** Built-in text, any subset replaced (see {@link AlertLabels}). */
   labels?: Partial<AlertLabels>;
   attrs?: Attrs;
@@ -85,6 +112,7 @@ export function Alert(props: AlertProps): Html {
     id: props.id,
     role: role === "none" ? undefined : role,
     "data-dismissible": props.dismissible ? "" : undefined,
+    "data-alert-key": props.dismissible ? props.storageKey : undefined,
   });
 
   const items = props.items?.map((item) => html`<li>${item}</li>`) ?? [];

@@ -13742,8 +13742,9 @@ async function realtimeKit(group: string): Promise<void> {
       await record(p, "live-status:change");
       const idle = await status(p, "cat-live-bar");
       check(
-        !idle.shown && idle.state === null && idle.height === 0 && idle.role === "status" && idle.live === "polite",
-        `feedback: LiveStatus is not an empty polite status while idle (${JSON.stringify(idle)})`,
+        // Not a live region itself: uiLive.announce speaks for it (heard inside an open modal too).
+        !idle.shown && idle.state === null && idle.height === 0 && idle.role === null && idle.live === null,
+        `feedback: LiveStatus is not an empty, silent strip while idle (${JSON.stringify(idle)})`,
       );
       const idleInline = await status(p, "cat-live-inline");
       check(
@@ -19347,6 +19348,361 @@ async function uiReviewActions(group: string): Promise<void> {
   });
 }
 
+// UI review: feedback — live regions inside dialogs, the toast hotkey and clearance, the modal and sheet
+// lifecycle (sizes, phone dock, dismissible, guard, events, alertdialog), the bell, alert ×, the busy
+// veil in a scroll box, banner without JS, island speech and tour RTL keys.
+async function uiReviewFeedback(group: string): Promise<void> {
+  if (group !== "feedback") return;
+  const open = async (name: string, width = 1280, height = 800) => {
+    const p = await browser.newPage();
+    await p.emulateMediaFeatures([{ name: "prefers-color-scheme", value: "light" }]);
+    await p.setViewport({ width, height });
+    p.on("pageerror", (e) => fail(`${fileOf(name)} (UI review feedback): pageerror: ${e}`));
+    await p.goto(`file://${root}/${fileOf(name)}`, { waitUntil: "networkidle0", timeout: 30000 });
+    return p;
+  };
+  const block = async (what: string, run: () => Promise<void>) => {
+    try {
+      await run();
+    } catch (e) {
+      fail(`UI review feedback — ${what}: threw ${e}`);
+    }
+  };
+  const openDialog = (p: Page, id: string) =>
+    p.evaluate((id) => {
+      const d = document.getElementById(id) as HTMLDialogElement;
+      d.scrollIntoView({ behavior: "instant" });
+      const trigger = document.querySelector<HTMLElement>(`[data-modal-open="#${id}"], [data-sheet-open="#${id}"]`);
+      trigger?.click();
+      return d.open;
+    }, id);
+
+  await block("announcements reach a screen reader inside an open modal", async () => {
+    const p = await open("modal");
+    await openDialog(p, "cat-modal-1");
+    await pause(400);
+    const r = await p.evaluate(async () => {
+      const d = document.getElementById("cat-modal-1") as HTMLDialogElement;
+      (globalThis as unknown as { uiLive: { announce: (t: string, o?: object) => void } }).uiLive.announce(
+        "Saved draft",
+      );
+      (globalThis as unknown as { uiLive: { announce: (t: string, o?: object) => void } }).uiLive.announce(
+        "Upload failed",
+        {
+          assertive: true,
+        },
+      );
+      await new Promise((r) => setTimeout(r, 200));
+      const polite = d.querySelector(":scope > [data-ui-dialog-announcer=polite]");
+      const loud = d.querySelector(":scope > [data-ui-dialog-announcer=assertive]");
+      return {
+        open: d.open,
+        polite: polite?.textContent ?? null,
+        politeLive: polite?.getAttribute("aria-live"),
+        loud: loud?.textContent ?? null,
+        loudLive: loud?.getAttribute("aria-live"),
+        page: document.querySelector("body > [data-ui-announcer=polite]")?.textContent ?? "",
+      };
+    });
+    if (
+      !r.open || r.polite !== "Saved draft" || r.politeLive !== "polite" || r.loud !== "Upload failed" ||
+      r.loudLive !== "assertive" || r.page.includes("Saved draft")
+    ) {
+      fail(`modal: announcements must go to the open dialog's own regions, not the inert page (${JSON.stringify(r)})`);
+    }
+    await p.close();
+  });
+
+  await block("modal header and footer stay in view; phone dock", async () => {
+    const p = await open("modal", 375, 667);
+    await openDialog(p, "cat-modal-lg");
+    await pause(500);
+    const r = await p.evaluate(() => {
+      const d = document.getElementById("cat-modal-lg") as HTMLDialogElement;
+      const body = d.querySelector<HTMLElement>(".modal__body")!;
+      body.scrollTop = body.scrollHeight;
+      const head = d.querySelector(".modal__header")!.getBoundingClientRect();
+      const foot = d.querySelector(".modal__footer")!.getBoundingClientRect();
+      const box = d.getBoundingClientRect();
+      return {
+        scrolls: body.scrollHeight > body.clientHeight,
+        headTop: Math.round(head.top),
+        footBottom: Math.round(foot.bottom),
+        dialogBottom: Math.round(box.bottom),
+        dialogWidth: Math.round(box.width),
+        vh: innerHeight,
+      };
+    });
+    if (!r.scrolls || r.headTop < 0 || r.footBottom > r.vh + 1) {
+      fail(`modal: a long body must scroll inside header and footer at 375 (${JSON.stringify(r)})`);
+    }
+    if (r.dialogWidth !== 375 || Math.abs(r.dialogBottom - r.vh) > 1) {
+      fail(`modal: below 576px a modal docks at the bottom, full width (${JSON.stringify(r)})`);
+    }
+    await p.close();
+  });
+
+  await block("dismissible:false, guard, modal:open/close events", async () => {
+    const p = await open("modal");
+    await p.evaluate(() => {
+      const w = globalThis as unknown as { seen: string[] };
+      w.seen = [];
+      for (const n of ["modal:open", "modal:close"]) {
+        document.addEventListener(n, (e) => w.seen.push(`${n}#${(e.target as Element).id}`));
+      }
+    });
+    await openDialog(p, "cat-modal-guard");
+    await pause(400);
+    await p.keyboard.press("Escape");
+    await pause(400);
+    // The backdrop: a press and click on the dialog element itself, outside its box.
+    await p.mouse.click(5, 5);
+    await pause(400);
+    const stillOpen = await p.$eval("#cat-modal-guard", (d) => (d as HTMLDialogElement).open);
+    await p.focus("#cat-modal-guard-note");
+    await p.keyboard.type("Half a thought");
+    await p.click("#cat-modal-guard .modal__footer [data-modal-close]");
+    await pause(500);
+    const asked = await p.evaluate(() => ({
+      guard: (document.getElementById("cat-modal-guard") as HTMLDialogElement).open,
+      confirm: (document.querySelector("dialog[data-confirm-dialog]") as HTMLDialogElement).open,
+      title: document.querySelector("dialog[data-confirm-dialog] .modal__title")?.textContent,
+    }));
+    await p.click("dialog[data-confirm-dialog] [data-confirm-ok]");
+    await pause(700);
+    const r = await p.evaluate(() => ({
+      open: (document.getElementById("cat-modal-guard") as HTMLDialogElement).open,
+      seen: (globalThis as unknown as { seen: string[] }).seen.filter((s) => s.endsWith("#cat-modal-guard")),
+    }));
+    if (!stillOpen) fail("modal: dismissible:false must ignore Escape and the backdrop");
+    if (!asked.guard || !asked.confirm || asked.title !== "Discard changes?") {
+      fail(`modal: closing a guarded dialog with unsaved input must ask first (${JSON.stringify(asked)})`);
+    }
+    if (r.open || r.seen.join() !== "modal:open#cat-modal-guard,modal:close#cat-modal-guard") {
+      fail(`modal: Discard closes it, and modal:open / modal:close bubble once each (${JSON.stringify(r)})`);
+    }
+    await p.close();
+  });
+
+  await block("ConfirmModal is an alertdialog, focus on Cancel for danger", async () => {
+    const p = await open("modal");
+    await p.$eval("#cat-confirm-title", (b) => (b as HTMLElement).click());
+    await pause(400);
+    const r = await p.evaluate(() => {
+      const d = document.querySelector("dialog[data-confirm-dialog]")!;
+      const desc = document.getElementById(d.getAttribute("aria-describedby") ?? "");
+      const f = document.activeElement as HTMLElement;
+      return {
+        role: d.getAttribute("role"),
+        desc: desc?.textContent,
+        focus: f.textContent?.trim(),
+        isCancel: f.matches("[data-modal-close]:not(.modal__close)"),
+      };
+    });
+    if (r.role !== "alertdialog" || r.desc !== "INV-2048 and its attachments go for good." || !r.isCancel) {
+      fail(
+        `ConfirmModal: role alertdialog, described by the question, focus on Cancel for danger (${JSON.stringify(r)})`,
+      );
+    }
+    await p.keyboard.press("Escape");
+    await pause(300);
+    await p.$eval("#cat-confirm-plain", (b) => (b as HTMLElement).click());
+    await pause(400);
+    const ok = await p.evaluate(() => document.activeElement?.matches("[data-confirm-ok]"));
+    if (!ok) fail("ConfirmModal: a non-danger confirm keeps focus on OK");
+    await p.close();
+  });
+
+  await block("sheet closable:false blocks Escape and the backdrop; forced-colours edge", async () => {
+    const p = await open("sheet");
+    await openDialog(p, "cat-sheet-bare");
+    await pause(500);
+    await p.keyboard.press("Escape");
+    await pause(400);
+    await p.mouse.click(5, 400);
+    await pause(400);
+    const open1 = await p.$eval("#cat-sheet-bare", (d) => (d as HTMLDialogElement).open);
+    if (!open1) fail("sheet: closable:false must ignore Escape and the backdrop");
+    await p.emulateMediaFeatures([{ name: "forced-colors", value: "active" }]);
+    const edge = await p.$eval("#cat-sheet-bare .sheet__panel", (el) => getComputedStyle(el).borderTopWidth);
+    if (edge === "0px") fail(`sheet: the panel needs an edge in forced colours (${edge})`);
+    await p.close();
+  });
+
+  await block("toast hotkey and the action floor", async () => {
+    const p = await open("toast");
+    await p.$eval("#cat-toast-hotkey", (b) => (b as HTMLElement).click());
+    await pause(300);
+    await p.focus("#cat-toast-hotkey");
+    await p.keyboard.down("Alt");
+    await p.keyboard.press("KeyT");
+    await p.keyboard.up("Alt");
+    await pause(200);
+    const r = await p.evaluate(() => {
+      const region = document.getElementById("toast-region")!;
+      const toast = region.querySelector(".toast:last-child") as HTMLElement | null;
+      return {
+        focus: (document.activeElement as HTMLElement)?.textContent?.trim(),
+        inRegion: region.contains(document.activeElement),
+        held: region.classList.contains("is-held"),
+        duration: toast?.style.getPropertyValue("--toast-duration"),
+        live: region.getAttribute("aria-live"),
+        listed: region.hasAttribute("data-shortcut"),
+      };
+    });
+    if (!r.inRegion || r.focus !== "Undo" || !r.held) {
+      fail(`toast: Alt+T must focus the newest toast's action and hold the clock (${JSON.stringify(r)})`);
+    }
+    if (r.duration !== "10000ms" || r.live !== "off" || !r.listed) {
+      fail(
+        `toast: an actionable toast stays ≥ 10 s, the script speaks through uiLive, the hotkey is listed (${
+          JSON.stringify(r)
+        })`,
+      );
+    }
+    await p.keyboard.press("Escape");
+    await pause(100);
+    const back = await p.evaluate(() => document.activeElement?.id);
+    if (back !== "cat-toast-hotkey") fail(`toast: Escape in the region returns focus (${back})`);
+    await p.close();
+  });
+
+  await block("toast clears the consent banner and the tab bar", async () => {
+    const p = await open("consent", 375, 740);
+    await p.evaluate(() => localStorage.clear());
+    await p.reload({ waitUntil: "networkidle0" });
+    await pause(300);
+    const r = await p.evaluate(async () => {
+      const banner = document.querySelector<HTMLElement>("[data-consent]:not([hidden])");
+      const region = document.getElementById("toast-region")!;
+      const t = document.createElement("div");
+      t.className = "toast";
+      t.innerHTML = '<div class="toast__body">Saved</div>';
+      region.append(t);
+      await new Promise((r) => setTimeout(r, 300));
+      const pick = banner?.querySelector<HTMLElement>("[data-consent-reject]")?.getBoundingClientRect();
+      const hit = pick ? document.elementFromPoint(pick.left + pick.width / 2, pick.top + pick.height / 2) : null;
+      document.documentElement.style.setProperty("--layout-tabbar-height", "64px");
+      banner?.setAttribute("hidden", "");
+      document.documentElement.style.removeProperty("--consent-block-size");
+      await new Promise((r) => setTimeout(r, 50));
+      const bottom = innerHeight - region.getBoundingClientRect().bottom;
+      return { banner: !!banner, reachable: !!hit?.closest("[data-consent-reject]"), bottom: Math.round(bottom) };
+    });
+    if (!r.banner || !r.reachable) {
+      fail(`toast: a toast must never cover the consent banner's Reject (${JSON.stringify(r)})`);
+    }
+    if (r.bottom < 64) fail(`toast: the region must clear --layout-tabbar-height (${JSON.stringify(r)})`);
+    await p.close();
+  });
+
+  await block("bell name says the count once", async () => {
+    const p = await open("notification-bell");
+    const r = await p.evaluate(() => {
+      const bell = document.querySelector("[data-bell]")!;
+      return {
+        hidden: bell.querySelector(".bell__badge")?.getAttribute("aria-hidden"),
+        name: bell.querySelector("[data-bell-name]")?.textContent,
+      };
+    });
+    if (r.hidden !== "true") fail(`bell: the badge must be aria-hidden (${JSON.stringify(r)})`);
+    await p.close();
+  });
+
+  await block("alert × contrast and persistent dismissal", async () => {
+    const p = await open("alert");
+    const r = await p.evaluate(() => {
+      const parse = (c: string) => c.match(/[\d.]+/g)!.slice(0, 3).map(Number);
+      const lum = ([r, g, b]: number[]) => {
+        const f = (v: number) => (v /= 255) <= 0.03928 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4;
+        return 0.2126 * f(r) + 0.7152 * f(g) + 0.0722 * f(b);
+      };
+      const ratio = (a: string, b: string) => {
+        const [x, y] = [lum(parse(a)), lum(parse(b))].sort((m, n) => n - m);
+        return (x + 0.05) / (y + 0.05);
+      };
+      return [...document.querySelectorAll<HTMLElement>(".alert .alert__close")].map((x) => {
+        const alert = x.closest<HTMLElement>(".alert")!;
+        return {
+          ratio: Math.round(ratio(getComputedStyle(x).color, getComputedStyle(alert).backgroundColor) * 100) / 100,
+          opacity: getComputedStyle(x).opacity,
+        };
+      });
+    });
+    const bad = r.filter((x) => x.ratio < 3 || x.opacity !== "1");
+    if (!r.length || bad.length) fail(`alert: the × must clear 3:1 on its alert (${JSON.stringify(bad)})`);
+    await p.$eval("#cat-alert-stored .alert__close", (b) => (b as HTMLElement).click());
+    await pause(500);
+    await p.reload({ waitUntil: "networkidle0" });
+    const gone = await p.$("#cat-alert-stored");
+    if (gone) fail("alert: storageKey keeps a dismissed alert away after a reload");
+    await p.evaluate(() => localStorage.clear());
+    await p.close();
+  });
+
+  await block("busy veil keeps a scroll box's position", async () => {
+    const p = await open("data-table");
+    const r = await p.evaluate(async () => {
+      const box = [...document.querySelectorAll<HTMLElement>(".data-table__scroll")].find((b) =>
+        b.scrollHeight > b.clientHeight + 40
+      );
+      if (!box) return null;
+      box.scrollTop = 40;
+      const before = box.scrollTop;
+      const trigger = document.createElement("button");
+      trigger.setAttribute("data-action", "#");
+      trigger.setAttribute("data-target", `#${box.id || (box.id = "probe-scroll")}`);
+      document.body.append(trigger);
+      trigger.dispatchEvent(new MouseEvent("click", { bubbles: true, cancelable: true }));
+      document.getElementById(box.id)!.dispatchEvent(new CustomEvent("rapid:request", { bubbles: true }));
+      await new Promise((r) => setTimeout(r, 60));
+      return {
+        busy: box.hasAttribute("data-busy"),
+        scroll: box.hasAttribute("data-busy-scroll"),
+        before,
+        now: box.scrollTop,
+      };
+    });
+    if (r && r.busy && (!r.scroll || r.now !== r.before)) {
+      fail(`busy veil: a self-scrolling region must keep its scroll position (${JSON.stringify(r)})`);
+    }
+    await p.close();
+  });
+
+  await block("banner shows without JavaScript", async () => {
+    const p = await browser.newPage();
+    await p.setJavaScriptEnabled(false);
+    await p.goto(`file://${root}/${fileOf("banner")}`, { waitUntil: "load" });
+    const shown = await p.$eval("#cat-banner-stored", (el) => el.getBoundingClientRect().height > 0);
+    if (!shown) fail("banner: a storageKey banner must show on a page without JavaScript");
+    await p.close();
+  });
+
+  await block("tour arrow keys follow RTL; the card is described", async () => {
+    const p = await open("tour");
+    await p.evaluate(() => document.documentElement.setAttribute("dir", "rtl"));
+    await p.$eval("[data-tour-start='#cat-tour-1']", (b) => (b as HTMLElement).click());
+    await pause(500);
+    const step = () =>
+      p.evaluate(() => {
+        const card = document.querySelector<HTMLElement>("#cat-tour-1 .tour__card")!;
+        return {
+          title: document.getElementById(card.getAttribute("aria-labelledby") ?? "")?.textContent,
+          described: !!document.getElementById(card.getAttribute("aria-describedby") ?? ""),
+        };
+      });
+    const first = await step();
+    await p.keyboard.press("ArrowLeft");
+    await pause(400);
+    const second = await step();
+    await p.keyboard.press("Escape");
+    if (first.title === second.title || !first.described) {
+      fail(`tour: in RTL ← is Next, and the card is described by the step (${JSON.stringify({ first, second })})`);
+    }
+    await p.close();
+  });
+}
+
 async function round4Gaps(group: string): Promise<void> {
   if (group !== "data") return;
   const open = async (name: string, width = 1280, touch = false) => {
@@ -20679,7 +21035,8 @@ async function effectPartials(group: string): Promise<void> {
       };
     });
     check(
-      folded.hidden && folded.toast === "“launch-plan.docx” deleted" && folded.secs === "5" &&
+      // A toast holding an action stays at least 10 s (toast.js ACTION_MIN), whatever its own time.
+      folded.hidden && folded.toast === "“launch-plan.docx” deleted" && folded.secs === "10" &&
         folded.ring === "toast-ring" && !restored.hidden && restored.order === 1,
       `feedback: a delete folds its row behind a ring-countdown toast and Undo restores it in place (${
         JSON.stringify({ folded, restored })
@@ -20687,7 +21044,7 @@ async function effectPartials(group: string): Promise<void> {
     );
     await p.$eval("#cat-undo-row-2 button[type=submit]", (el) => (el as HTMLElement).click());
     await p.mouse.move(2, 2);
-    await pause(6200);
+    await pause(10800);
     const committed = await p.evaluate(() => ({
       row: !!document.getElementById("cat-undo-row-2"),
       toasts: document.querySelectorAll("#toast-region .toast--ring").length,
@@ -23112,10 +23469,15 @@ for (const group of catalogueGroups) {
       const dlg = document.getElementById("cat-modal-3")!;
       const list = document.getElementById("cat-modal-at-time-list")!.getBoundingClientRect();
       const hit = document.elementFromPoint(list.left + 20, list.bottom - 12);
-      return { overflow: getComputedStyle(dlg).overflow, reachable: !!hit?.closest("#cat-modal-at-time-list") };
+      return {
+        overflow: getComputedStyle(dlg).overflow,
+        // The modal body is a clip box (data-dropdown-clip): the list lifts out as a fixed panel.
+        escaped: document.getElementById("cat-modal-at-time-list")!.classList.contains("float-escaped"),
+        reachable: !!hit?.closest("#cat-modal-at-time-list"),
+      };
     });
     check(
-      spill.overflow === "visible" && spill.reachable,
+      (spill.overflow === "visible" || spill.escaped) && spill.reachable,
       `feedback: an open time list escapes the modal's clip (${JSON.stringify(spill)})`,
     );
     await page.keyboard.press("Escape");
@@ -23377,6 +23739,7 @@ for (const group of catalogueGroups) {
   await actionCollapseRound4(group.id).catch((e) => fail(`${group.id}: the collapsed action strip checks threw: ${e}`));
   await round4Gaps(group.id).catch((e) => fail(`${group.id}: the round 4 gap checks threw: ${e}`));
   await uiReviewActions(group.id).catch((e) => fail(`${group.id}: the UI review (actions) checks threw: ${e}`));
+  await uiReviewFeedback(group.id).catch((e) => fail(`${group.id}: the UI review feedback checks threw: ${e}`));
 }
 
 await browser.close();

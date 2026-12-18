@@ -7,6 +7,8 @@
  * and `idle` folds it away with its exit. `detail` is plain text lines
  * (each a line of textContent: pushed data is never markup); progress is a
  * 0–1 fraction drawn along the bottom. The toggle opens the detail.
+ * Each new line or state is said through uiLive.announce (an error
+ * assertively), which also reaches a screen reader inside an open dialog.
  * A whole-island swap from the server needs none of this.
  */
 (() => {
@@ -44,6 +46,12 @@
     });
   }
 
+  /** Say the island's line: politely, an error at once. */
+  function speak(island) {
+    const line = island.querySelector("[data-island-text]")?.textContent.replace(/\s+/g, " ").trim();
+    if (line) globalThis.uiLive?.announce(line, { assertive: island.dataset.state === "error" });
+  }
+
   function show(island, { state, text, detail, progress } = {}) {
     if (!island) return;
     if (state === "idle") {
@@ -57,14 +65,19 @@
       return;
     }
     globalThis.uiMotion?.cancelExit(island);
+    let said = false;
     morph(island, () => {
+      const wasHidden = island.hidden;
+      const before = island.dataset.state;
       island.hidden = false;
       if (state) island.dataset.state = state;
       const line = island.querySelector("[data-island-text]");
       if (line && typeof text === "string" && line.textContent !== text) {
         line.textContent = text;
         globalThis.uiMotion?.beat(line, "is-changing");
+        said = true;
       }
+      if (wasHidden || before !== island.dataset.state) said = true;
       const box = island.querySelector("[data-island-detail]");
       const toggle = island.querySelector("[data-island-toggle]");
       if (box && detail !== undefined) {
@@ -83,6 +96,7 @@
         island.style.setProperty("--island-progress", String(Math.max(0, Math.min(1, progress))));
       }
     });
+    if (said) speak(island);
   }
 
   document.addEventListener("click", (event) => {
@@ -91,8 +105,14 @@
     if (island) setOpen(island, toggle.getAttribute("aria-expanded") !== "true");
   });
 
+  // An island the server swapped in (not the one the page loaded with)
+  // says its line, as a show() would.
+  let loaded = false;
+  globalThis.uiInit.ready(() => setTimeout(() => (loaded = true), 0));
   globalThis.uiInit("[data-status-island]", (island) => {
+    globalThis.uiLive?.announcer();
     if (island.dataset.liveChannel) globalThis.uiLive?.connect(island.dataset.liveChannel);
+    if (loaded && !island.hidden && island.dataset.state !== "idle") speak(island);
   });
 
   document.addEventListener("rapid:push", (event) => {

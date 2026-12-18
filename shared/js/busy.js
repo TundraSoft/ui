@@ -2,7 +2,9 @@
  * click or a form[data-action] submit really starts a request (the
  * runtime's `rapid:request` fires on the region it is about to replace),
  * that region gets `data-busy`; skeleton.css paints a shimmer veil over it
- * and turns pointer events off. The veil goes with `rapid:swapped` /
+ * and turns pointer events off. A region that is its own scroll box also
+ * gets `data-busy-scroll` and dims instead (a veil would clip it back to
+ * its top). The veil goes with `rapid:swapped` /
  * `rapid:error`, and whenever the runtime drops its own `aria-busy` from
  * the region (a request superseded by a newer one ends with no event).
  * A click the app cancelled, or one without the runtime, starts no
@@ -24,9 +26,18 @@
 
   const watching = new WeakMap();
 
+  /** A region that scrolls itself: a clip would throw it back to its top. */
+  function scrolls(el) {
+    const style = getComputedStyle(el);
+    const can = (v) => v === "auto" || v === "scroll";
+    return (can(style.overflowY) && el.scrollHeight > el.clientHeight) ||
+      (can(style.overflowX) && el.scrollWidth > el.clientWidth);
+  }
+
   function clear(el) {
     if (!el || el.nodeType !== 1) return;
     delete el.dataset.busy;
+    delete el.dataset.busyScroll;
     const t = timers.get(el);
     if (t) clearTimeout(t);
     watching.get(el)?.disconnect();
@@ -36,6 +47,7 @@
   function mark(region) {
     if (!region || region.hasAttribute("data-load")) return;
     clear(region); // a request already veiling it: one timer, one observer
+    if (scrolls(region)) region.dataset.busyScroll = "";
     region.dataset.busy = "";
     // The runtime clears its aria-busy however the request ends.
     if (typeof MutationObserver === "function") {

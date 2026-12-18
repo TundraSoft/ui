@@ -12,7 +12,7 @@ import { LoadingBar, type LoadingBarProps } from "../components/loading-bar/load
 import { ConfirmModal, type ConfirmModalProps } from "../components/modal/modal.ts";
 import { ActionSheet, type ActionSheetProps } from "../components/action-strip/action-strip.ts";
 import { ShortcutsDialog, type ShortcutsDialogProps } from "../components/shortcuts/shortcuts.ts";
-import { type ToastPosition, ToastRegion } from "../components/toast/toast.ts";
+import { ToastRegion, type ToastRegionProps } from "../components/toast/toast.ts";
 import { type Attrs, renderAttrs } from "../shared/attrs.ts";
 import { resolveLabels } from "../shared/labels.ts";
 import { UI_CSS, UI_JS } from "../version.ts";
@@ -89,10 +89,11 @@ export type CoreOptions = {
    * (`RapidCoreData.bodyEnd`) follows it.
    */
   bodyEnd?: DocumentSlot;
-  /** Render the shared `ToastRegion` every page gets. @default true */
-  toastRegion?: boolean;
-  /** Where that region stacks its toasts. @default "bottom-end" */
-  toastPosition?: ToastPosition;
+  /**
+   * The shared `ToastRegion` every page gets: `false` for none, or its
+   * props (`position`, `stack`, `hotkey`, `labels`…). @default true
+   */
+  toastRegion?: boolean | ToastRegionProps;
   /**
    * Also load rAPId's opt-in history module (`/__rapid/history.js`) —
    * pair with `ui: { history: true }`. @default false
@@ -246,9 +247,9 @@ export function createCoreTemplate(options: CoreOptions = {}): RapidTemplate<Rap
       // in place before any of them evaluate.
       body: html`
         ${skipLink}${loadingBar}${data
-          .body}${options.toastRegion === false ? "" : ToastRegion({
-            position: options.toastPosition,
-          })}${confirmDialog}${actionSheet}${shortcutsDialog}${options.consent
+          .body}${options.toastRegion === false ? "" : ToastRegion(
+            typeof options.toastRegion === "object" ? options.toastRegion : {},
+          )}${confirmDialog}${actionSheet}${shortcutsDialog}${options.consent
           ? ConsentBanner(options.consent)
           : ""}<script src="${view
           .runtimePath}"
