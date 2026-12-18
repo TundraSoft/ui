@@ -5,6 +5,7 @@
    they never replay on load. */
 .like {
   --like-color: var(--color-danger);
+  --like-mark-size: 1.375rem;
   display: inline-flex;
   align-items: center;
   gap: var(--space-2);
@@ -24,16 +25,42 @@
   --like-color: var(--color-warning);
 }
 
-.like:hover:where(:not(:disabled)) {
+.like:hover:where(:not(:disabled, [aria-disabled="true"])) {
   background: var(--color-surface-sunken);
   color: var(--color-text);
+}
+
+.like--sm {
+  --like-mark-size: 1.125rem;
+  min-height: var(--control-height-sm);
+  padding-inline: var(--space-1);
+  font-size: var(--font-size-xs);
+}
+
+.like--lg {
+  --like-mark-size: 1.625rem;
+  min-height: var(--control-height-lg);
+  padding-inline: var(--space-3);
+  font-size: var(--font-size-base);
+}
+
+/* Off: the shape and the words in the disabled colour, pressed or not. */
+.like:is(:disabled, [aria-disabled="true"]) {
+  --like-color: var(--color-disabled-text);
+  color: var(--color-disabled-text);
+  cursor: not-allowed;
+
+  .like__count,
+  .like__label {
+    color: inherit;
+  }
 }
 
 .like:focus-visible {
   @mixin focus-ring var(--ring-offset);
 }
 
-.like:active:where(:not(:disabled)) .like__mark {
+.like:active:where(:not(:disabled, [aria-disabled="true"])) .like__mark {
   scale: 0.88;
 }
 
@@ -44,8 +71,8 @@
 }
 
 .like__mark svg {
-  width: 22px;
-  height: 22px;
+  width: var(--like-mark-size);
+  height: var(--like-mark-size);
   fill: transparent;
   transition: fill var(--transition-fast);
 }
@@ -132,5 +159,10 @@
 
   .like[aria-pressed="true"] {
     outline: var(--border-width) solid Highlight;
+  }
+
+  .like:disabled,
+  .like:disabled .like__mark {
+    color: GrayText;
   }
 }

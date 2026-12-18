@@ -35,6 +35,20 @@ export function entry(_routes: DemoRoutes, _state: CatalogueState): CatalogueEnt
         }</div>`,
       ),
       caseOf(
+        "a disabled item — a link and a POST, both off; the phone sheet copies them dimmed (#cat-as-off)",
+        html`<div class="cluster">${
+          ActionStrip({
+            id: "cat-as-off",
+            ariaLabel: "Actions for archived-link",
+            items: [
+              { label: "Open", icon: "externalLink", href: "#", disabled: true },
+              { label: "Copy link", icon: "copy", attrs: { "data-copy": "https://brv.ly/archived-link" } },
+              { label: "Delete link", icon: "trash", danger: true, post: "?delete", disabled: true },
+            ],
+          })
+        }</div>`,
+      ),
+      caseOf(
         "on a card's header, with type-to-confirm and hold-to-confirm actions (#cat-as-card)",
         Card({
           title: "Workspace · Acme",

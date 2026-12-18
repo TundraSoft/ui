@@ -145,6 +145,10 @@ export type SwipeLabels = {
   dismissItem: string;
   /** The hint once letting go would dismiss the row. @default "Release to dismiss" */
   release: string;
+  /** The ⋮ button that opens a row of swipe actions without a swipe, without `item`. @default "Actions" */
+  actions: string;
+  /** The same, when the row names its `item`. @default "Actions for {item}" */
+  actionsItem: string;
 };
 
 /** English defaults of {@link SwipeLabels}. */
@@ -152,6 +156,8 @@ export const SWIPE_LABELS: SwipeLabels = {
   dismiss: "Dismiss",
   dismissItem: "Dismiss {item}",
   release: "Release to dismiss",
+  actions: "Actions",
+  actionsItem: "Actions for {item}",
 };
 
 /** The colour of a swipe action. */
@@ -235,8 +241,9 @@ export type SwipeRowProps = {
  * flicked sideways it reveals a layer behind it that fills in, turns the
  * danger colour with "Release to dismiss" past a third of the row's
  * width, and flies off when let go there; the row then folds away. With a
- * mouse a × button shows on hover; Delete (or Backspace) on the focused
- * row dismisses it too. Every route ends in a bubbling `swipe:dismiss` on
+ * mouse a × button shows on hover or focus; on a touch screen it is always
+ * shown, so a swipe is never the only way (WCAG 2.5.1). Delete (or
+ * Backspace) on the focused row dismisses it too. Every route ends in a bubbling `swipe:dismiss` on
  * the moving part. Without the script it is the plain row (and, with
  * `action`, a × that posts).
  *
@@ -251,7 +258,9 @@ export type SwipeRowProps = {
  * stays open on them when let go past a third of their width (or flicked);
  * otherwise it springs back. ←/→ on the focused row open and close it,
  * Tab into a button opens its side, Escape or a tap elsewhere closes it,
- * and one row is open at a time. `fullSwipe` lets a long drag run the
+ * and one row is open at a time. A ⋮ button on the row (`labels.actions`,
+ * shown on a touch screen always and with a mouse on hover or focus) opens
+ * and closes it without a swipe: the end side, else the start. `fullSwipe` lets a long drag run the
  * outermost action. Hand-written: `[data-swipe-actions]` on the row, the
  * moving part `[data-swipe-open]`, the buttons `.swipe-row__action` inside
  * `[data-swipe-actions-side="start|end"]` boxes, `data-swipe-full` for the
@@ -322,6 +331,8 @@ function swipeAction(a: SwipeAction, props: SwipeRowProps): Html {
 }
 
 function swipeActionsRow(props: SwipeRowProps): Html {
+  const l = resolveLabels(SWIPE_LABELS, props.labels);
+  const name = props.item ? l.actionsItem.replace("{item}", props.item) : l.actions;
   const side = (name: "start" | "end", list: SwipeAction[] | undefined) =>
     list?.length
       ? html`<div class="swipe-row__actions swipe-row__actions--${name}" data-swipe-actions-side="${name}">${
@@ -343,7 +354,12 @@ function swipeActionsRow(props: SwipeRowProps): Html {
       "data-swipe-full": props.fullSwipe ? "" : undefined,
     }),
   );
-  const inner = html`<div${renderAttrs(card)}><div class="swipe-row__content">${props.content}</div></div>${
+  // The way in without a swipe: a ⋮ that opens the row's actions.
+  const toggle = html`
+    <button type="button" class="swipe-row__toggle js-only" data-swipe-toggle aria-expanded="false"
+      aria-label="${name}">${Icon("kebab", { size: 16 })}</button>
+  `;
+  const inner = html`<div${renderAttrs(card)}><div class="swipe-row__content">${props.content}</div>${toggle}</div>${
     side("start", props.actions?.start)
   }${side("end", props.actions?.end)}`;
   return props.tag === "div" ? html`<div${row}>${inner}</div>` : html`<li${row}>${inner}</li>`;
