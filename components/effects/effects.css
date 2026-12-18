@@ -57,17 +57,10 @@
 }
 
 /* -------------------------------------------------------------- magnetic */
-/* `translate`, so the element's own transform (a button's press scale)
-   still applies. Near: it follows quickly; let go: it springs back. */
-[data-magnetic] {
-  translate: var(--magnetic-x, 0px) var(--magnetic-y, 0px);
-  transition: translate calc(var(--duration-slow) * 1.4) var(--ease-spring);
-}
-
-[data-magnetic].is-attracted {
-  transition-duration: var(--duration-fast);
-  transition-timing-function: var(--ease-out);
-}
+/* effects.js moves it on `translate` (inline, eased with WAAPI: near, it
+   follows quickly on --ease-out; let go, it springs back on --ease-spring),
+   so the element's own transform (a button's press scale) still applies and
+   an app's own `transition` on the element cannot undo the movement. */
 
 /* ------------------------------------------------------------------ tilt */
 [data-tilt] {

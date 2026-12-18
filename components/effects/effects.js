@@ -82,6 +82,27 @@
   let frame = 0;
   let pointer = null;
 
+  // Moved by WAAPI with the value kept as an inline `translate` (CSSOM), not
+  // by a CSS transition: an app sheet that sets its own `transition` on the
+  // element (a .btn restyle) would otherwise replace the easing and the
+  // button would jump to the pointer.
+  const ms = (el, name, k = 1) => {
+    const v = getComputedStyle(el).getPropertyValue(name).trim();
+    const n = parseFloat(v) || 0;
+    return (v.endsWith("ms") ? n : n * 1000) * k;
+  };
+  function moveTo(el, x, y, near) {
+    const to = `${x}px ${y}px`;
+    const from = getComputedStyle(el).translate;
+    el.style.translate = x || y ? to : "";
+    if (from === (x || y ? to : "none")) return;
+    const cs = getComputedStyle(el);
+    el.animate([{ translate: from === "none" ? "0px 0px" : from }, { translate: x || y ? to : "0px 0px" }], {
+      duration: near ? ms(el, "--duration-fast") : ms(el, "--duration-slow", 1.4),
+      easing: (near ? cs.getPropertyValue("--ease-out") : cs.getPropertyValue("--ease-spring")).trim() || "ease-out",
+    });
+  }
+
   function pull() {
     frame = 0;
     for (const el of magnets) {
@@ -91,8 +112,7 @@
       }
       // Measure without the current pull, so the element does not chase itself.
       const box = el.getBoundingClientRect();
-      const mx = parseFloat(el.style.getPropertyValue("--magnetic-x")) || 0;
-      const my = parseFloat(el.style.getPropertyValue("--magnetic-y")) || 0;
+      const [mx = 0, my = 0] = (el.style.translate || "0px 0px").split(" ").map((v) => parseFloat(v) || 0);
       const left = box.left - mx;
       const top = box.top - my;
       const near = pointer && !el.matches(":disabled") &&
@@ -101,12 +121,15 @@
       if (near) {
         const strength = Number(el.getAttribute("data-magnetic")) || 0.3;
         el.classList.add("is-attracted");
-        el.style.setProperty("--magnetic-x", `${(pointer.x - (left + box.width / 2)) * strength}px`);
-        el.style.setProperty("--magnetic-y", `${(pointer.y - (top + box.height / 2)) * strength}px`);
+        moveTo(
+          el,
+          (pointer.x - (left + box.width / 2)) * strength,
+          (pointer.y - (top + box.height / 2)) * strength,
+          true,
+        );
       } else if (el.classList.contains("is-attracted")) {
         el.classList.remove("is-attracted");
-        el.style.removeProperty("--magnetic-x");
-        el.style.removeProperty("--magnetic-y");
+        moveTo(el, 0, 0, false);
       }
     }
   }
@@ -317,6 +340,36 @@
     const follow = () => current && place();
     addEventListener("resize", follow, { passive: true });
     document.addEventListener("scroll", follow, { capture: true, passive: true });
+    // A field that moves after it took focus (a row opening, a banner above
+    // it): re-place on any transition or animation in the region, on a size
+    // change of the region or the field's frame, and frame by frame for the
+    // first half second after focus, while the layout settles.
+    region.addEventListener("transitionend", follow, true);
+    region.addEventListener("animationend", follow, true);
+    const sizes = typeof ResizeObserver === "function" ? new ResizeObserver(follow) : null;
+    sizes?.observe(region);
+    let watched = null;
+    let until = 0;
+    const settle = () => {
+      if (!current || performance.now() > until) return;
+      place();
+      requestAnimationFrame(settle);
+    };
+    region.addEventListener("focusin", () => {
+      const frame = current && (current.closest(FRAMES) ?? current);
+      if (frame !== watched) {
+        if (watched) sizes?.unobserve(watched);
+        watched = frame;
+        if (frame) sizes?.observe(frame);
+      }
+      until = performance.now() + 500;
+      requestAnimationFrame(settle);
+    });
+    region.addEventListener("focusout", (event) => {
+      if (region.contains(event.relatedTarget) || !watched) return;
+      sizes?.unobserve(watched);
+      watched = null;
+    });
   }
   globalThis.uiInit("[data-focus-glide]", glide);
 

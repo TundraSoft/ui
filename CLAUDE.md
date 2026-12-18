@@ -1943,10 +1943,17 @@ landed, and the rules that fell out:
   - The card stack keeps towards the line's end, so in RTL the keys and stamps mirror.
   - A folded action-strip overlay is capped to the room before the clipping box and scrolls, fading the fuller edge
     (`data-more-left|right`, physical sides).
-- **Real touch is tested now**: CDP `Input.synthesizeScrollGesture` with `gestureSourceType: "touch"` is a genuine touch
-  pan (touch-action, passive listeners and pointercancel all play), unlike dispatched events. Its first run found that a
-  Kanban column's `overscroll-behavior-y: contain` stopped a swipe over a short column from scrolling the page on a
-  phone; it is gone. A pull-to-refresh viewport keeps its `contain` on purpose (the pull is its own).
+- **Real touch is tested now**: a sequence of CDP `Input.dispatchTouchEvent` calls is a genuine touch pan (touch-action,
+  passive listeners and pointercancel all play), unlike DOM-dispatched events. `Input.synthesizeScrollGesture` does the
+  same on a Mac and **nothing** in Linux headless Chrome, so CI cannot use it. The first run found that a Kanban
+  column's `overscroll-behavior-y: contain` stopped a swipe over a short column from scrolling the page on a phone; it
+  is gone. A pull-to-refresh viewport keeps its `contain` on purpose (the pull is its own).
+- **CI's Chrome has a mouse now.** Linux headless Chrome reports `(hover: none)` and `(pointer: none)`, so every
+  hover-gated behaviour (the dock, hover-opened strips, `@media (hover: hover)` rules) passed on a Mac and was never
+  exercised on CI. `examples/tests/browser.ts` launches with
+  `--blink-settings=primaryHoverType=2,
+  availableHoverTypes=2,primaryPointerType=4,availablePointerTypes=4`; a page
+  that emulates touch still reports `(pointer: coarse)`. `Emulation.setEmulatedMedia` cannot emulate `hover`/`pointer`.
 - **A demo that fetches from another host is a visual flake.** The carousel samples used picsum photos. `HERMETIC`
   blocks the host, and whether Chrome paints a broken image's alt text in a full-page capture varies run to run: the
   release PR's baseline flipped on the coverflow cases with no code change. The samples are drawn SVGs now. Use local or

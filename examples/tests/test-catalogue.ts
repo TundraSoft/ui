@@ -19039,8 +19039,8 @@ async function editorMocksA(group: string): Promise<void> {
  * put while the weeks scroll, before/after prints both pictures, the card
  * stack follows the writing direction, Kanban Home/End and live refresh, an
  * Inbox count-only push, the folded action strip's capped overlay and edge
- * fades, and real touch scrolling (CDP synthesizeScrollGesture, a genuine
- * touch pan, not dispatched events) over the kanban board, the card stack and
+ * fades, and real touch scrolling (CDP Input.dispatchTouchEvent, which goes
+ * through the browser's touch pipeline, unlike DOM-dispatched events) over the kanban board, the card stack and
  * pull to refresh.
  */
 async function round4Gaps(group: string): Promise<void> {
@@ -19249,8 +19249,7 @@ async function round4Gaps(group: string): Promise<void> {
     await p.close();
   });
 
-  // A real touch pan: Chrome synthesises the touch gesture, so touch-action,
-  // passive listeners and pointercancel all play as on a phone.
+  // A real touch pan, as on a phone.
   // `min` is how far the page or a scroll box around the target must move: a
   // pull-to-refresh viewport keeps the swipe (overscroll contained on purpose,
   // the pull is its own), so there it only has to scroll its own content.
@@ -19269,14 +19268,16 @@ async function round4Gaps(group: string): Promise<void> {
         return sum;
       }, selector);
     const before = await where();
+    // Touch points through CDP's input pipeline: touch-action, passive
+    // listeners and pointercancel all play. (synthesizeScrollGesture would be
+    // nicer, but it does nothing in Linux headless Chrome.)
     const cdp = await p.createCDPSession();
-    await cdp.send("Input.synthesizeScrollGesture", {
-      x: at.x,
-      y: at.y,
-      yDistance: -200,
-      gestureSourceType: "touch",
-      speed: 800,
-    });
+    await cdp.send("Input.dispatchTouchEvent", { type: "touchStart", touchPoints: [{ x: at.x, y: at.y }] });
+    for (let i = 1; i <= 10; i++) {
+      await cdp.send("Input.dispatchTouchEvent", { type: "touchMove", touchPoints: [{ x: at.x, y: at.y - i * 20 }] });
+      await new Promise((r) => setTimeout(r, 16));
+    }
+    await cdp.send("Input.dispatchTouchEvent", { type: "touchEnd", touchPoints: [] });
     await new Promise((r) => setTimeout(r, 300));
     const after = await where();
     if (after - before < min) {
