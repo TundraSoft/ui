@@ -1,8 +1,8 @@
 import { type Html, html } from "@tundralibs/rapid/ui";
-import { type Attrs, classAttrs, mergeAttrs } from "../../shared/attrs.ts";
+import { type Attrs, classAttrs, mergeAttrs, renderAttrs } from "../../shared/attrs.ts";
 import { cx } from "../../shared/classnames.ts";
 import { Icon } from "../../shared/icons.ts";
-import { resolveLabels } from "../../shared/labels.ts";
+import { labelAttrs, resolveLabels } from "../../shared/labels.ts";
 import { Menu, type MenuItem } from "../menu/menu.ts";
 
 /** The text `Sidebar` prints of its own. */
@@ -11,10 +11,14 @@ export type SidebarLabels = {
   nav: string;
   /** Accessible name of the drawer's close (×) button. Default "Close navigation". */
   close: string;
-  /** Accessible name of the desktop collapse toggle. Default "Collapse sidebar". */
+  /** Accessible name of the desktop collapse toggle while the sidebar is expanded. Default "Collapse sidebar". */
   collapse: string;
+  /** Accessible name of the desktop collapse toggle while the sidebar is the icon rail. Default "Expand sidebar". */
+  expand: string;
   /** The collapse toggle's visible text (the foot position shows it). Default "Collapse". */
   collapseText: string;
+  /** Accessible name of the resize handle (`resizable`). Default "Resize sidebar". */
+  resize: string;
 };
 
 /** English defaults of `SidebarLabels`. */
@@ -22,7 +26,9 @@ export const SIDEBAR_LABELS: SidebarLabels = {
   nav: "Main",
   close: "Close navigation",
   collapse: "Collapse sidebar",
+  expand: "Expand sidebar",
   collapseText: "Collapse",
+  resize: "Resize sidebar",
 };
 
 /** A labelled, non-collapsing group of links (`Sidebar({ sections })`). */
@@ -67,7 +73,34 @@ export type SidebarProps = {
    * the sidebar's end border at the top (Linear/Notion style), and the nav
    * scrolls between a fixed head and foot.
    */
-  collapsible?: boolean | { position?: SidebarTogglePosition };
+  collapsible?: boolean | {
+    position?: SidebarTogglePosition;
+    /**
+     * A key that collapses and expands the sidebar ("[" is the usual one),
+     * when focus is not in a text field and no modifier is held. The
+     * toggle carries it as `aria-keyshortcuts`.
+     */
+    shortcut?: string;
+  };
+  /**
+   * Render the sidebar collapsed (`true`) or expanded (`false`) and make
+   * that the stored choice: a value given here wins over the one
+   * collapse-sidebar.js keeps in localStorage, so there is no snap from
+   * full width to the rail after the first paint. Pair with the
+   * `sidebar:collapse` event (`detail.collapsed`): store it in a cookie and
+   * pass it back here on the next render. Unset, the stored choice applies
+   * once the script runs. Needs `collapsible`.
+   */
+  collapsed?: boolean;
+  /**
+   * From 992px, a handle on the sidebar's end edge drags its width between
+   * `--sidebar-min-width` and `--sidebar-max-width` (also the arrow keys,
+   * Home and End; a double-click goes back to the theme's width). The
+   * width is `--layout-sidebar-width` on the sidebar, kept in localStorage
+   * per sidebar id; `sidebar:resize` (`detail.width`, px) fires on a
+   * change. Not while collapsed. Needs `id`.
+   */
+  resizable?: boolean;
   /**
    * A close (×) button at the top of the off-canvas drawer (below 992px,
    * with script), after the brand: a `[data-toggle-close]` that closes the
@@ -87,23 +120,45 @@ export type SidebarProps = {
 
 export function Sidebar(props: SidebarProps): Html {
   const l = resolveLabels(SIDEBAR_LABELS, props.labels, { nav: props.navLabel, close: props.closeLabel });
-  const position: SidebarTogglePosition =
-    (typeof props.collapsible === "object" ? props.collapsible.position : undefined) ?? "foot";
+  const options = typeof props.collapsible === "object" ? props.collapsible : {};
+  const position: SidebarTogglePosition = options.position ?? "foot";
+  const collapsed = props.collapsible && props.id ? props.collapsed : undefined;
   // The collapse toggle needs a selector to target; without an id it
-  // would emit `data-collapse="#"`, which throws in querySelector.
+  // would emit `data-collapse="#"`, which throws in querySelector. Its name
+  // follows the state (collapse-sidebar.js swaps it from data-label-*).
   const collapseToggle = props.collapsible && props.id &&
     html`
       <button type="button" class="${cx(
         "sidebar__collapse-toggle js-only",
         position === "edge" && "sidebar__collapse-toggle--edge",
-      )}" data-collapse="#${props.id}" aria-expanded="true" aria-controls="${props.id}"
-        aria-label="${l.collapse}"
+      )}" data-collapse="#${props.id}" aria-expanded="${collapsed ? "false" : "true"}"
+        aria-controls="${props.id}"
+        aria-label="${collapsed ? l.expand : l.collapse}" ${renderAttrs({
+          ...labelAttrs({ collapse: l.collapse, expand: l.expand }),
+          "data-collapse-key": options.shortcut,
+          "aria-keyshortcuts": options.shortcut,
+        })}
       ><span class="sidebar__collapse-icon" aria-hidden="true">${Icon("chevronLeft", {
         size: 16,
       })}</span><span class="sidebar__collapse-label"
         >${l.collapseText}</span></button>
     `;
   const edge = position === "edge" && !!collapseToggle;
+  const resize = props.resizable && props.id &&
+    html`
+      <div class="sidebar__resize js-only" ${renderAttrs({
+        role: "separator",
+        tabindex: "0",
+        "aria-orientation": "vertical",
+        "aria-label": l.resize,
+        "aria-controls": props.id,
+        // Placeholders until collapse-sidebar.js measures the real widths (px).
+        "aria-valuenow": "50",
+        "aria-valuemin": "0",
+        "aria-valuemax": "100",
+        "data-sidebar-resize": "",
+      })}></div>
+    `;
   const close = props.closeButton !== false && props.id &&
     html`<button type="button" class="${
       cx("sidebar__close btn btn--ghost btn--sm btn--icon", !props.brand && "sidebar__close--flow")
@@ -127,8 +182,13 @@ export function Sidebar(props: SidebarProps): Html {
   return html`<aside${
     classAttrs(
       "sidebar",
-      mergeAttrs(props.attrs, { id: props.id }),
+      mergeAttrs(props.attrs, {
+        id: props.id,
+        "data-sidebar-collapsed": collapsed === undefined ? undefined : String(collapsed),
+      }),
+      collapsed && "sidebar--collapsed",
       edge && "sidebar--toggle-edge",
+      resize && "sidebar--resizable",
       close && "sidebar--has-close",
     )
   }>${props.brand && html`<div class="sidebar__brand">${props.brand}</div>`}${close}${edge && collapseToggle}${
@@ -137,7 +197,7 @@ export function Sidebar(props: SidebarProps): Html {
     props.items && Menu({ items: props.items, id: props.id ? `${props.id}-menu` : undefined })
   }${sections}</nav>${props.foot && html`<div class="sidebar__foot" data-dropdown-clip>${props.foot}</div>`}${
     !edge && collapseToggle
-  }</aside>`;
+  }${resize}</aside>`;
 }
 
 /** The text `SidebarToggle` prints of its own. */
@@ -152,7 +212,7 @@ export const SIDEBAR_TOGGLE_LABELS: SidebarToggleLabels = { name: "Open navigati
 export type SidebarToggleProps = {
   /** The `id` of the `Sidebar` it opens. */
   targetId: string;
-  /** What the button shows. @default the ☰ glyph */
+  /** What the button shows. @default the `menu` icon, turning into `x` while the drawer is open */
   label?: string | Html;
   /** The button's accessible name. @default `labels.name` ("Open navigation") */
   ariaLabel?: string;
@@ -181,6 +241,8 @@ export function SidebarToggle(props: SidebarToggleProps): Html {
   });
   return html`
     <button type="button" ${classAttrs("navbar__toggle navbar__toggle--sidebar js-only", attrs)}>${props.label ??
-      html`&#9776;`}</button>
+      html`<span class="navbar__toggle-icon" aria-hidden="true">${Icon("menu", { size: 20 })}${
+        Icon("x", { size: 20 })
+      }</span>`}</button>
   `;
 }

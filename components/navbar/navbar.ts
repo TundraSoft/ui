@@ -57,13 +57,33 @@ export type NavbarLabels = {
   toggle: string;
   /** Accessible name of the disclosure button beside a parent that is also a link; `{label}` is the link's label. */
   submenu: string;
+  /**
+   * Read after the label of a parent button whose panel holds the current
+   * page (visually hidden; a parent that is a link says it with
+   * `aria-current="true"` instead).
+   */
+  current: string;
+  /** The trailing disclosure that links fold into when the bar runs out of room (`overflow: "more"`). */
+  more: string;
 };
 
 /** English defaults of {@link NavbarLabels}. */
 export const NAVBAR_LABELS: NavbarLabels = {
   toggle: "Toggle navigation",
   submenu: "{label} submenu",
+  current: "current section",
+  more: "More",
 };
+
+/**
+ * What a sticky bar does as the page scrolls: `shadow` lifts it with a
+ * shadow once the page has moved, `hide` slides it out of view on the way
+ * down and back on the way up.
+ */
+export type NavbarScroll = "shadow" | "hide";
+
+/** What happens to top-level links that do not fit the bar from 768px: `more` folds them into a trailing "More" panel. */
+export type NavbarOverflow = "more";
 
 export type NavbarProps = {
   /**
@@ -92,6 +112,26 @@ export type NavbarProps = {
    * and the keyboard work the same with or without it.
    */
   hover?: boolean;
+  /**
+   * The sticky bar reacts to the page scrolling. `shadow`: a shadow once
+   * the page has scrolled (a CSS scroll-driven animation where the browser
+   * has one, navbar.js otherwise). `hide`: it slides up out of view while
+   * the page scrolls down and comes back as soon as it scrolls up — never
+   * while focus is inside it, a panel or the phone menu is open; focus
+   * arriving in it brings it back. Inside a layout header the header moves.
+   */
+  scroll?: NavbarScroll;
+  /**
+   * From 768px a bar under the current top-level link that glides to the
+   * link the pointer is over and back (keyboard focus moves it at once).
+   */
+  indicator?: boolean;
+  /**
+   * `more`: from 768px, top-level links that do not fit fold into a
+   * trailing "More" panel (`labels.more`), last first, and come back as
+   * room returns (navbar.js measures). Without the script nothing folds.
+   */
+  overflow?: NavbarOverflow;
   /** Replaces any of the built-in text. */
   labels?: Partial<NavbarLabels>;
   /** Extra attributes on the `<nav>`; a `class` merges. */
@@ -112,9 +152,9 @@ const isCurrent = (link: NavbarLink): boolean =>
   megaColumns(link).some((column) => column.items.some((item) => item.active));
 
 /** One link inside a panel. */
-function subLink(link: NavbarLink): Html {
+function subLink(link: NavbarLink, itemAttrs?: Attrs): Html {
   return html`
-    <li class="navbar__subitem">
+    <li${classAttrs("navbar__subitem", itemAttrs)}>
       <a${classAttrs(
         "navbar__sublink",
         mergeAttrs(link.attrs, { href: link.href, "aria-current": link.active ? "page" : undefined }),
@@ -127,7 +167,9 @@ function subLink(link: NavbarLink): Html {
 
 const subList = (items: NavbarLink[], labelledBy?: string): Html =>
   html`
-    <ul class="navbar__sublist" ${renderAttrs({ "aria-labelledby": labelledBy })}>${items.map(subLink)}</ul>
+    <ul class="navbar__sublist" ${renderAttrs({ "aria-labelledby": labelledBy })}>${items.map((item) =>
+      subLink(item)
+    )}</ul>
   `;
 
 /** A mega panel's inside: the columns (or the caller's markup) and the featured slot. */
@@ -155,26 +197,47 @@ function megaBody(link: NavbarLink, panelId: string): Html {
  * links. The panel carries `data-noscript-open` so that, with scripting
  * off, the reset shows it in flow (see navbar.css).
  */
-function parentItem(link: NavbarLink, kind: "mega" | "dropdown", panelId: string, labels: NavbarLabels): Html {
-  const active = isCurrent(link) && "navbar__link--active";
+function parentItem(
+  link: NavbarLink,
+  kind: "mega" | "dropdown",
+  panelId: string,
+  labels: NavbarLabels,
+  index?: number,
+): Html {
+  const current = isCurrent(link);
+  const active = current && "navbar__link--active";
   const chevron = html`<span class="navbar__chevron">${Icon("chevronDown", { size: 14 })}</span>`;
   const disclosure = { "aria-expanded": "false", "aria-controls": panelId, "data-navbar-trigger": "" };
+  // The current section, told to a screen reader as well as drawn: a link
+  // is `aria-current` ("page" for its own page, "true" for a page in its
+  // panel — APG disclosure navigation marks the current link this way); a
+  // button's role is the disclosure, so it says it in its name instead.
   const trigger = link.href === undefined
     ? html`
       <button type="button" ${classAttrs(
         "navbar__link navbar__link--parent",
         mergeAttrs(link.attrs, disclosure),
         active,
-      )}><span class="navbar__link-label">${link.label}</span>${chevron}</button>
+      )}><span class="navbar__link-label">${link.label}${current &&
+        html`<span class="sr-only">, ${labels.current}</span>`}</span>${chevron}</button>
     `
     : html`<a${
-      classAttrs("navbar__link", mergeAttrs(link.attrs, { href: link.href }), active)
+      classAttrs(
+        "navbar__link",
+        mergeAttrs(link.attrs, {
+          href: link.href,
+          "aria-current": link.active ? "page" : current ? "true" : undefined,
+        }),
+        active,
+      )
     }>${link.label}</a><button type="button" class="navbar__disclosure js-only"${
       renderAttrs({ ...disclosure, "aria-label": labels.submenu.replace("{label}", () => link.label) })
     }>${chevron}</button>`;
   return html`
     <div class="${cx("navbar__item", kind === "mega" && "navbar__item--mega")}"
-      data-navbar-item>${trigger}<div class="${cx(
+      data-navbar-item${renderAttrs({
+        "data-navbar-index": index === undefined ? undefined : String(index),
+      })}>${trigger}<div class="${cx(
         "navbar__panel",
         kind === "mega" && "navbar__panel--mega",
       )}" id="${panelId}" data-navbar-panel data-noscript-open hidden>${kind === "mega"
@@ -200,19 +263,29 @@ export function Navbar(props: NavbarProps): Html {
   const navId = `${props.id ?? "navbar"}-nav`;
   const hasMenu = Boolean(props.links && props.links.length > 0) || Boolean(props.menuActions);
   const labels = resolveLabels(NAVBAR_LABELS, props.labels);
-  const hasPanels = (props.links ?? []).some((link) => panelKind(link));
+  const more = props.overflow === "more" && Boolean(props.links && props.links.length > 0);
+  const hasPanels = more || (props.links ?? []).some((link) => panelKind(link));
+  // Only a bar that folds links into "More" numbers them.
+  const at = (index: number) => (more ? String(index) : undefined);
 
   const links = (props.links ?? []).map((link, index) => {
     const kind = panelKind(link);
-    if (kind) return parentItem(link, kind, `${navId}-panel-${index}`, labels);
-    if (link.attrs || link.href === undefined) {
+    if (kind) return parentItem(link, kind, `${navId}-panel-${index}`, labels, more ? index : undefined);
+    const current = link.active ? "page" : undefined;
+    if (link.attrs || link.href === undefined || more) {
       return html`<a${
-        classAttrs("navbar__link", mergeAttrs(link.attrs, { href: link.href }), link.active && "navbar__link--active")
+        classAttrs(
+          "navbar__link",
+          mergeAttrs(link.attrs, { href: link.href, "aria-current": current, "data-navbar-index": at(index) }),
+          link.active && "navbar__link--active",
+        )
       }>${link.label}</a>`;
     }
-    return html`<a class="${
-      cx("navbar__link", link.active && "navbar__link--active")
-    }" href="${link.href}">${link.label}</a>`;
+    return html`
+      <a class="${cx("navbar__link", link.active && "navbar__link--active")}" href="${link.href}" ${renderAttrs({
+        "aria-current": current,
+      })}>${link.label}</a>
+    `;
   });
 
   return html`
@@ -222,15 +295,62 @@ export function Navbar(props: NavbarProps): Html {
         id: props.id,
         "data-navbar": hasPanels ? "" : undefined,
         "data-navbar-hover": hasPanels && props.hover ? "" : undefined,
+        "data-navbar-scroll": props.scroll,
+        "data-navbar-indicator": props.indicator ? "" : undefined,
+        "data-navbar-overflow": more ? "more" : undefined,
       }),
+      props.scroll && `navbar--scroll-${props.scroll}`,
+      props.indicator && "navbar--indicator",
     )}>${props.brand &&
       html`<div class="navbar__brand">${props.brand}</div>`}${hasMenu &&
       html`
-        <button type="button" class="navbar__toggle js-only" data-toggle="#${navId}" aria-expanded="false"
-          aria-controls="${navId}" aria-label="${labels.toggle}">&#9776;</button><div class="navbar__nav"
-          id="${navId}">${links}${props.menuActions &&
+        <button type="button" class="navbar__toggle js-only" data-toggle="#${navId}" data-toggle-class
+          aria-expanded="false" aria-controls="${navId}" aria-label="${labels.toggle}">${toggleGlyph()}</button><div
+          class="navbar__nav" id="${navId}">${links}${more &&
+            moreItem(props.links ?? [], `${navId}-panel-more`, labels)}${props.menuActions &&
             html`<div class="navbar__menu-actions">${props.menuActions}</div>`}</div>
       `}<div class="navbar__spacer"></div>${props.actions &&
       html`<div class="navbar__actions">${props.actions}</div>`}</nav>
+  `;
+}
+
+/**
+ * The phone-menu toggle's face: the icon set's `menu`, turning into `x`
+ * while the menu is open (navbar.css, off `aria-expanded`). SidebarToggle
+ * draws the same.
+ */
+function toggleGlyph(): Html {
+  return html`<span class="navbar__toggle-icon" aria-hidden="true">${Icon("menu", { size: 20 })}${
+    Icon("x", { size: 20 })
+  }</span>`;
+}
+
+/**
+ * `overflow: "more"`: a trailing disclosure holding a copy of every
+ * top-level link (a parent as a titled group of its links), each hidden
+ * until navbar.js folds its original away. Rendered here rather than built
+ * by the script, so the markup has one source.
+ */
+function moreItem(links: NavbarLink[], panelId: string, labels: NavbarLabels): Html {
+  const copies = links.map((link, index) => {
+    const kind = panelKind(link);
+    const own = { "data-navbar-more-for": String(index), hidden: "" };
+    if (!kind) return subLink(link, own);
+    const titleId = `${panelId}-group-${index}`;
+    const children = kind === "mega" ? megaColumns(link).flatMap((column) => column.items) : link.items ?? [];
+    const list = link.href === undefined
+      ? children
+      : [{ href: link.href, label: link.label, active: link.active }, ...children];
+    return html`<li${
+      classAttrs("navbar__subitem navbar__more-group", own)
+    }><p class="navbar__mega-title" id="${titleId}">${link.label}</p>${subList(list, titleId)}</li>`;
+  });
+  return html`
+    <div class="navbar__item navbar__more" data-navbar-item data-navbar-more hidden><button type="button"
+      class="navbar__link navbar__link--parent" aria-expanded="false" aria-controls="${panelId}"
+      data-navbar-trigger><span class="navbar__link-label">${labels.more}</span><span class="navbar__chevron">${Icon(
+        "chevronDown",
+        { size: 14 },
+      )}</span></button><div class="navbar__panel" id="${panelId}" data-navbar-panel hidden><ul class="navbar__sublist">${copies}</ul></div></div>
   `;
 }

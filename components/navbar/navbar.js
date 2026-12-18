@@ -21,6 +21,23 @@
  * and a max-height from the room under the bar, and leave through
  * uiMotion.exit. State lives in the markup (`aria-expanded`, `hidden`),
  * so nothing needs initialising after a rAPId swap.
+ *
+ * The phone menu itself is a class-only toggle.js target (`.is-open`, never
+ * `hidden`, so a window widened after closing it still shows the links):
+ * toggle.js opens it and closes it on Escape; here a press outside the bar
+ * or a pick of a link (or a `[data-action]`) inside it closes it too — the
+ * page may stay (a fragment link, a rAPId swap) — and so does the window
+ * growing past the phone width.
+ *
+ * Opt-ins, each set up per bar through uiInit: `data-navbar-scroll`
+ * (`shadow`: data-navbar-scrolled where the browser has no scroll-driven
+ * animations; `hide`: data-navbar-hidden while the page scrolls down, never
+ * while focus or an open panel is inside), `data-navbar-indicator` (the
+ * bar under the current link, --navbar-indicator-x / -w, gliding after the
+ * pointer and jumping for keyboard focus), `data-navbar-overflow` (links
+ * that do not fit fold into the More panel, `data-navbar-folded`; a
+ * ResizeObserver re-measures). The scroll and indicator state go on the
+ * layout header instead when the bar sits in one.
  */
 (() => {
   const TRIGGER = "[data-navbar-trigger]";
@@ -138,6 +155,9 @@
       if (at === undefined || performance.now() - at > HOVER_PIN) close(trigger);
       return;
     }
+    // A link (or a rAPId action) picked in the open phone menu closes it.
+    const menu = target?.closest(".navbar__nav.is-open");
+    if (menu && target.closest("a[href], [data-action]")) globalThis.uiToggle?.close(menu);
     // A press outside an item closes its panel; so does picking a link in it
     // (the page may stay: a fragment link, a rAPId swap).
     closeFloating((owner, panel) => {
@@ -152,6 +172,11 @@
   document.addEventListener("pointerdown", (event) => {
     const target = event.target instanceof Element ? event.target : null;
     closeFloating((owner) => itemOf(owner)?.contains(target));
+    // A press outside the bar closes its open phone menu.
+    document.querySelectorAll(".navbar__nav.is-open").forEach((menu) => {
+      const bar = menu.closest(".navbar");
+      if (bar && target && !bar.contains(target)) globalThis.uiToggle?.close(menu);
+    });
   });
 
   // Focus landing anywhere outside an item closes its panel (Tab past the
@@ -166,20 +191,26 @@
     });
   });
 
+  // Escape in an open panel closes that panel before anything else hears
+  // it: the capture phase runs ahead of toggle.js, which would otherwise
+  // close the whole phone menu around it.
+  document.addEventListener("keydown", (event) => {
+    if (event.key !== "Escape" || event.defaultPrevented) return;
+    const target = event.target instanceof Element ? event.target : null;
+    const own = triggerOf(itemOf(target));
+    if (!own || !isOpen(own)) return;
+    // Claimed only because something closed: a dialog around the bar
+    // still gets an Escape that found nothing open here.
+    event.preventDefault();
+    event.stopPropagation();
+    close(own, { focus: true });
+  }, true);
+
   document.addEventListener("keydown", (event) => {
     const target = event.target instanceof Element ? event.target : null;
     if (!target) return;
     if (event.key === "Escape") {
       if (event.defaultPrevented) return;
-      const own = triggerOf(itemOf(target));
-      if (own && isOpen(own)) {
-        // Claimed only because something closed: a dialog around the bar
-        // still gets an Escape that found nothing open here.
-        event.preventDefault();
-        event.stopPropagation();
-        close(own, { focus: true });
-        return;
-      }
       // A panel a hover opened, focus elsewhere: dismissible too (WCAG
       // 1.4.13), without taking the key from whatever has focus.
       closeFloating();
@@ -262,6 +293,12 @@
   // A panel that changed kind under the window (phone section ↔ floating)
   // closes; one still floating is fitted to the new viewport.
   addEventListener("resize", () => {
+    // Past the phone width the menu is the bar again: its toggle is gone,
+    // so nothing could close it (and Escape would be claimed for nothing).
+    document.querySelectorAll(".navbar__nav.is-open").forEach((menu) => {
+      const toggle = document.querySelector(`[data-toggle="#${CSS.escape(menu.id)}"]`);
+      if (toggle && getComputedStyle(toggle).display === "none") globalThis.uiToggle?.close(menu);
+    });
     openTriggers().forEach((trigger) => {
       const panel = panelOf(trigger);
       if (!panel) return;
@@ -289,4 +326,200 @@
       });
     });
   }, { capture: true, passive: true });
+
+  /* ------------------------------------------------- scroll: shadow / hide */
+  const timelines = typeof CSS !== "undefined" && CSS.supports?.("animation-timeline: scroll()");
+  const scrolling = new Set();
+  const hostOf = (bar) => (bar.parentElement?.classList.contains("layout__header") ? bar.parentElement : bar);
+  let lastY = scrollY;
+  let travel = 0; // px scrolled down since the last move up
+  const HIDE_AFTER = 12;
+
+  /** Something in the bar is open or holds focus: it stays where it is. */
+  const busy = (host) =>
+    host.contains(document.activeElement) || host.querySelector('[aria-expanded="true"], .is-open') !== null;
+
+  function onScroll() {
+    const y = scrollY;
+    const dy = y - lastY;
+    lastY = y;
+    travel = dy > 0 ? travel + dy : 0;
+    scrolling.forEach((bar) => {
+      if (!bar.isConnected) {
+        scrolling.delete(bar);
+        return;
+      }
+      const host = hostOf(bar);
+      const mode = bar.getAttribute("data-navbar-scroll");
+      if (mode === "shadow") {
+        if (!timelines) host.toggleAttribute("data-navbar-scrolled", y > 0);
+        return;
+      }
+      if (mode !== "hide") return;
+      if (y <= host.offsetHeight || dy < 0) host.removeAttribute("data-navbar-hidden");
+      else if (travel >= HIDE_AFTER && !busy(host)) host.setAttribute("data-navbar-hidden", "");
+    });
+  }
+
+  let scrollQueued = false;
+  addEventListener("scroll", () => {
+    if (!scrolling.size || scrollQueued) return;
+    scrollQueued = true;
+    requestAnimationFrame(() => {
+      scrollQueued = false;
+      onScroll();
+    });
+  }, { passive: true });
+
+  // Focus arriving in a hidden bar (Tab from the page's top) brings it back.
+  document.addEventListener("focusin", (event) => {
+    if (!(event.target instanceof Element)) return;
+    const host = event.target.closest("[data-navbar-hidden]");
+    host?.removeAttribute("data-navbar-hidden");
+  });
+
+  globalThis.uiInit?.("[data-navbar-scroll]", (bar) => {
+    const host = hostOf(bar);
+    host.setAttribute("data-navbar-scroll-host", bar.getAttribute("data-navbar-scroll") ?? "");
+    scrolling.add(bar);
+    lastY = scrollY;
+    onScroll();
+  });
+
+  /* ------------------------------------------------------------ indicator */
+  const TOP = ":scope > .navbar__link, :scope > .navbar__item > .navbar__link";
+  const READY = "data-navbar-indicator-ready";
+  const IDLE = "data-navbar-indicator-idle";
+  const INSTANT = "data-navbar-indicator-instant";
+  const aimed = new WeakMap(); // nav → the link the bar is under now
+
+  const navOf = (node) => node?.closest?.(".navbar--indicator > .navbar__nav") ?? null;
+  const shown = (el) => el.getClientRects().length > 0 && !el.closest("[data-navbar-folded]");
+  const topLinks = (nav) => Array.from(nav.querySelectorAll(TOP));
+  const currentOf = (nav) => {
+    const links = topLinks(nav).filter(shown);
+    return links.find((link) => link.classList.contains("navbar__link--active")) ?? null;
+  };
+
+  /** Put the bar under `link` (nothing: fade it out), gliding unless `instant`. */
+  function aim(nav, link, instant) {
+    // The phone menu has no indicator (navbar.css draws it from 768px).
+    if (getComputedStyle(nav).position !== "relative") return;
+    aimed.set(nav, link);
+    if (!link || !shown(link)) {
+      nav.setAttribute(IDLE, "");
+      return;
+    }
+    const jump = instant || nav.hasAttribute(IDLE) || !nav.hasAttribute(READY);
+    if (jump) nav.setAttribute(INSTANT, "");
+    const n = nav.getBoundingClientRect();
+    const r = link.getBoundingClientRect();
+    nav.style.setProperty("--navbar-indicator-x", `${r.left - n.left}px`);
+    nav.style.setProperty("--navbar-indicator-w", `${r.width}px`);
+    nav.setAttribute(READY, "");
+    nav.removeAttribute(IDLE);
+    if (!jump) return;
+    void nav.offsetWidth; // the jump lands before the transition comes back
+    requestAnimationFrame(() => requestAnimationFrame(() => nav.removeAttribute(INSTANT)));
+  }
+  const reaim = (nav) => {
+    const was = aimed.get(nav);
+    aim(nav, was && shown(was) ? was : currentOf(nav), true);
+  };
+
+  const navObserver = typeof ResizeObserver === "function"
+    ? new ResizeObserver((entries) => entries.forEach((entry) => requestAnimationFrame(() => reaim(entry.target))))
+    : null;
+
+  globalThis.uiInit?.("[data-navbar-indicator]", (bar) => {
+    const nav = bar.querySelector(":scope > .navbar__nav");
+    if (!nav) return;
+    aim(nav, currentOf(nav), true);
+    navObserver?.observe(nav);
+  });
+
+  document.addEventListener("pointerover", (event) => {
+    if (event.pointerType !== "mouse") return;
+    const nav = navOf(event.target);
+    const link = event.target.closest?.(".navbar__link");
+    if (nav && link && topLinks(nav).includes(link) && aimed.get(nav) !== link) aim(nav, link, false);
+  });
+  document.addEventListener("pointerout", (event) => {
+    const nav = navOf(event.target);
+    if (!nav || (event.relatedTarget instanceof Node && nav.contains(event.relatedTarget))) return;
+    if (nav.contains(document.activeElement) && document.activeElement.matches(":focus-visible")) return;
+    aim(nav, currentOf(nav), false);
+  });
+  // Keyboard focus moves it at once: a glide trailing behind Tab is lag.
+  document.addEventListener("focusin", (event) => {
+    const nav = navOf(event.target);
+    if (!nav || !(event.target instanceof Element) || !event.target.matches(":focus-visible")) return;
+    if (topLinks(nav).includes(event.target)) aim(nav, event.target, true);
+  });
+  document.addEventListener("focusout", (event) => {
+    const nav = navOf(event.target);
+    if (!nav || (event.relatedTarget instanceof Node && nav.contains(event.relatedTarget))) return;
+    if (nav.matches(":hover")) return;
+    aim(nav, currentOf(nav), true);
+  });
+
+  /* ------------------------------------------------------- overflow: more */
+  const FOLDED = "data-navbar-folded";
+
+  function fold(bar) {
+    const nav = bar.querySelector(":scope > .navbar__nav");
+    const more = nav?.querySelector(":scope > [data-navbar-more]");
+    if (!nav || !more) return;
+    const panel = more.querySelector("[data-navbar-panel]");
+    const items = Array.from(nav.querySelectorAll(":scope > [data-navbar-index]"));
+    const copyOf = (item) => panel?.querySelector(`[data-navbar-more-for="${item.getAttribute("data-navbar-index")}"]`);
+    const wasFolded = items.filter((item) => item.hasAttribute(FOLDED)).length;
+    items.forEach((item) => {
+      item.removeAttribute(FOLDED);
+      const copy = copyOf(item);
+      if (copy) copy.hidden = true;
+    });
+    more.hidden = true;
+    const brand = bar.querySelector(":scope > .navbar__brand");
+    const tight = () => bar.scrollWidth > bar.clientWidth + 1 || (brand && brand.scrollWidth > brand.clientWidth + 1);
+    // The phone menu lists every link; there is nothing to fold.
+    const phone = getComputedStyle(nav).position !== "static" && getComputedStyle(nav).position !== "relative";
+    let folded = 0;
+    if (!phone && tight()) {
+      more.hidden = false;
+      for (let i = items.length - 1; i >= 0 && tight(); i--) {
+        items[i].setAttribute(FOLDED, "");
+        const copy = copyOf(items[i]);
+        if (copy) copy.hidden = false;
+        folded++;
+      }
+    }
+    // A panel whose link just left the bar, or a More with nothing in it, closes.
+    items.forEach((item) => {
+      const trigger = item.hasAttribute(FOLDED) ? triggerOf(item) : null;
+      if (trigger && isOpen(trigger)) close(trigger, { instant: true });
+    });
+    const moreTrigger = triggerOf(more);
+    if (moreTrigger) {
+      if (!folded && isOpen(moreTrigger)) close(moreTrigger, { instant: true });
+      // The current page folded away: More is the current section now.
+      const current = items.some((item) =>
+        item.hasAttribute(FOLDED) &&
+        (item.matches(".navbar__link--active") || item.querySelector(".navbar__link--active"))
+      );
+      moreTrigger.classList.toggle("navbar__link--active", current);
+    }
+    if (folded !== wasFolded && bar.hasAttribute("data-navbar-indicator")) reaim(nav);
+  }
+
+  const foldObserver = typeof ResizeObserver === "function"
+    ? new ResizeObserver((entries) => entries.forEach((entry) => requestAnimationFrame(() => fold(entry.target))))
+    : null;
+
+  globalThis.uiInit?.("[data-navbar-overflow]", (bar) => {
+    fold(bar);
+    foldObserver?.observe(bar);
+    // Web fonts arriving change every link's width, not the bar's.
+    document.fonts?.ready.then(() => fold(bar));
+  });
 })();

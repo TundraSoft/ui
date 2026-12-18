@@ -274,6 +274,41 @@
   @mixin focus-ring var(--ring-offset);
 }
 
+/* The toggle's face: `menu`, turning into `x` while what it opens is open.
+   Both icons share one grid cell and swap by opacity and a small turn. */
+.navbar__toggle-icon {
+  display: inline-grid;
+  place-items: center;
+
+  & > svg {
+    grid-area: 1 / 1;
+    transition:
+      opacity var(--duration-fast) var(--ease-out),
+      rotate var(--duration-base) var(--ease-out),
+      scale var(--duration-base) var(--ease-out);
+  }
+
+  & > svg:last-child {
+    opacity: 0;
+    rotate: -45deg;
+    scale: 0.6;
+  }
+}
+
+[aria-expanded="true"] > .navbar__toggle-icon {
+  & > svg:first-child {
+    opacity: 0;
+    rotate: 45deg;
+    scale: 0.6;
+  }
+
+  & > svg:last-child {
+    opacity: 1;
+    rotate: 0deg;
+    scale: 1;
+  }
+}
+
 /* A drawer toggle for a Sidebar (see SidebarToggle) shows whenever the
    sidebar is off-canvas, i.e. below the lg breakpoint. */
 .navbar__toggle--sidebar {
@@ -306,8 +341,19 @@
     display: none;
   }
 
-  .js .navbar__nav.is-open {
+  /* Opens from under the bar and leaves the same way (toggle.js keeps
+     .is-closing on until the exit animation ends). */
+  .js .navbar__nav.is-open,
+  .js .navbar__nav.is-closing {
     display: flex;
+  }
+
+  .js .navbar__nav.is-open {
+    animation: ui-drop-in var(--duration-enter) var(--ease-out);
+  }
+
+  .js .navbar__nav.is-closing {
+    animation: ui-drop-out var(--duration-exit) var(--ease-exit) forwards;
   }
 
   .navbar__link {
@@ -527,5 +573,129 @@
 
   .navbar[data-navbar] .navbar__spacer {
     display: none;
+  }
+}
+
+/* ------------------------------------------------- overflow: "more"
+   Folded links (navbar.js marks them data-navbar-folded) leave the bar
+   from 768px; their copies in the trailing More panel show instead. The
+   phone menu lists every link, so nothing is folded there. */
+@media screen and (min-width: 768px) {
+  [data-navbar-folded] {
+    display: none;
+  }
+
+  /* The last item, beside the actions: its panel hangs from its end. */
+  .navbar__more > .navbar__panel {
+    inset-inline: auto 0;
+    transform-origin: top right;
+  }
+
+  [dir="rtl"] .navbar__more > .navbar__panel {
+    transform-origin: top left;
+  }
+}
+
+.navbar__more-group > .navbar__mega-title {
+  margin-block: var(--space-2) var(--space-1);
+}
+
+/* ------------------------------------------------------ indicator
+   A bar under the current top-level link that glides to the link under
+   the pointer (navbar.js writes --navbar-indicator-x / -w on the nav and
+   gates it with data-navbar-indicator-ready). Keyboard focus moves it at
+   once (data-navbar-indicator-instant). Wide bars only. */
+@media screen and (min-width: 768px) {
+  .navbar--indicator .navbar__nav {
+    position: relative;
+  }
+
+  .navbar--indicator .navbar__nav[data-navbar-indicator-ready]::after {
+    content: "";
+    position: absolute;
+    inset-block-end: 0;
+    left: 0;
+    width: var(--navbar-indicator-w, 0px);
+    height: var(--border-width-thick);
+    border-radius: var(--radius-full);
+    background: var(--color-primary);
+    transform: translateX(var(--navbar-indicator-x, 0px));
+    pointer-events: none;
+    /* Width as well as position: a scaleX would stretch the rounded ends
+       (the tabs underline does the same). */
+    transition:
+      transform var(--duration-base) var(--ease-out),
+      width var(--duration-base) var(--ease-out),
+      opacity var(--duration-fast) var(--ease-out);
+  }
+
+  .navbar--indicator .navbar__nav[data-navbar-indicator-idle]::after {
+    opacity: 0;
+  }
+
+  .navbar--indicator .navbar__nav[data-navbar-indicator-instant]::after {
+    transition: opacity var(--duration-fast) var(--ease-out);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .navbar--indicator .navbar__nav[data-navbar-indicator-ready]::after {
+    transition: none;
+  }
+}
+
+@media (forced-colors: active) {
+  .navbar--indicator .navbar__nav[data-navbar-indicator-ready]::after {
+    forced-color-adjust: none;
+    background: CanvasText;
+  }
+}
+
+/* ---------------------------------------------------------- scroll
+   `shadow`: the bar lifts once the page has scrolled — a scroll-driven
+   animation where the browser has one; elsewhere navbar.js sets
+   data-navbar-scrolled on the bar (or on the layout header holding it).
+   `hide`: navbar.js sets data-navbar-hidden on the same element while the
+   page scrolls down. */
+@keyframes navbar-scrolled {
+  to {
+    box-shadow: var(--shadow-md);
+  }
+}
+
+[data-navbar-scroll-host][data-navbar-scrolled] {
+  box-shadow: var(--shadow-md);
+}
+
+@supports (animation-timeline: scroll()) {
+  .navbar--scroll-shadow:not(.layout__header > .navbar) {
+    animation: navbar-scrolled linear both;
+    animation-timeline: scroll(root block);
+    animation-range: 0 var(--space-6);
+  }
+}
+
+/* Its own rule: a selector list holding :has() is dropped whole where :has()
+   is not supported. */
+@supports (animation-timeline: scroll()) {
+  .layout__header:has(> .navbar--scroll-shadow) {
+    animation: navbar-scrolled linear both;
+    animation-timeline: scroll(root block);
+    animation-range: 0 var(--space-6);
+  }
+}
+
+[data-navbar-scroll-host="hide"] {
+  transition: translate var(--duration-base) var(--ease-out);
+}
+
+[data-navbar-scroll-host][data-navbar-hidden] {
+  /* Past its own height and its shadow. */
+  translate: 0 calc(-100% - var(--space-4));
+}
+
+@media (prefers-reduced-motion: reduce) {
+  [data-navbar-scroll-host="hide"] {
+    transition: none;
   }
 }
