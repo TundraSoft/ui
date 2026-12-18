@@ -101,6 +101,25 @@ export function entry(_routes: DemoRoutes, _state: CatalogueState): CatalogueEnt
         'effect "depth" — the middle slide faces you, its neighbours turn away and shrink as they leave it; slides snap to the middle (#cat-carousel-depth)',
         Carousel({ id: "cat-carousel-depth", ariaLabel: "Customer stories, in depth", items: cards, effect: "depth" }),
       ),
+      ...([
+        [
+          "tilt",
+          "the neighbours overlap the middle slide, turned away, smaller and out of focus the further they are (the default look)",
+        ],
+        ["overlap", "they overlap it flat, smaller and out of focus"],
+        ["side", "they stand side by side with it, smaller and out of focus"],
+      ] as const).map(([look, note]) =>
+        caseOf(
+          `effect "coverflow", coverflow "${look}" — ${note}; drag, arrows, dots and ←/→ (#cat-carousel-cover-${look})`,
+          Carousel({
+            id: `cat-carousel-cover-${look}`,
+            ariaLabel: `Screens, coverflow ${look}`,
+            items: pictures,
+            effect: "coverflow",
+            coverflow: look,
+          }),
+        )
+      ),
       caseOf(
         'scroll "page" — the slides move sideways as the page scrolls down: pinned under the header (slides fill the frame) in a band of that screen plus one per later slide, each slide holding 80% of its screen, the outgoing one fading through the move; arrows, dots and keys scroll the page; a slide taller than the frame stacks instead (#cat-carousel-page)',
         Carousel({

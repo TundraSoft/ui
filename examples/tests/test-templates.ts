@@ -705,6 +705,15 @@ function doubledAttributes(markup: string, name: string): string[] {
   const depth = out(Carousel({ ariaLabel: "x", items: [html`a`], effect: "depth" }));
   check(depth.includes("carousel--depth"), `Carousel({ effect: "depth" }) (${depth.slice(0, 120)})`);
   check(!out(Carousel({ ariaLabel: "x", items: [html`a`] })).includes("carousel--depth"), "Carousel: depth by default");
+  const flow = out(Carousel({ ariaLabel: "x", items: [html`a`], effect: "coverflow" }));
+  check(
+    flow.includes("carousel--depth") && flow.includes("carousel--coverflow carousel--coverflow-tilt") &&
+      !depth.includes("carousel--coverflow") &&
+      out(Carousel({ ariaLabel: "x", items: [html`a`], effect: "coverflow", coverflow: "side" })).includes(
+        "carousel--coverflow-side",
+      ),
+    `Carousel({ effect: "coverflow" }) rides on the depth layout (${flow.slice(0, 160)})`,
+  );
 
   check(sortableAttrs({ lift: true })["data-sortable-lift"] === "", "sortableAttrs({ lift })");
   check(

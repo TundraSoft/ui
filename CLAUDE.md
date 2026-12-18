@@ -1837,19 +1837,25 @@ digit), each place travels `floor(b/place) − floor(a/place)` steps, capped at 
 **Decode** and **fold** are `effectAttrs` options: decode swaps the children for a visually hidden copy plus an
 `aria-hidden` scramble and puts the original nodes back; fold uses `uiRequests.watch` (start → `uiMotion.fold`, error →
 `unfold` + `beat("is-shaking")` 260ms later, not `uiMotion.shake`, which shakes a control's frame). **Drag lift**:
-`Sortable({ lift })` — scale via `--sortable-lift-scale`, a lean eased from the pointer's x speed (`--sortable-tilt`).
-**Avatar fanout**: `AvatarGroup({ fanout, names, ariaLabel })` (now a props type; plain markup unchanged), CSS spread on
+`Sortable({ lift })` — the item hangs from where it is held: `transform-origin` is the grip (`--sortable-origin`), the
+lean is `(vy·nx − vx·ny)·5` clamped to 3° (nx/ny = the grip's place on the item, −1…1), so the held end leads and the
+far end trails, and a static 3D pitch of up to 2° tips the held end towards the viewer (`--sortable-pitch-x/-y`, on
+`transform`, which composes after the individual `translate`/`rotate`/`scale`). **Avatar fanout**:
+`AvatarGroup({ fanout, names, ariaLabel })` (now a props type; plain markup unchanged), CSS spread on
 hover/focus/`.is-open`, avatar.js toggles on a tap. **Swipe actions**:
 `SwipeRow({ actions: { start, end }, fullSwipe })` → `shared/js/swipe-actions.js` (axis lock, resistance, flick by
 `uiSwipe`, full swipe past half the row — the outer action runs a tick after release, because the click that ends the
 drag is swallowed). **Checkmark draw**: the new `StatusMark` component (`tone: success | danger | warning`,
-`pathLength="1"` strokes, drawn on first view, `uiMarks.draw`). **Carousel depth**: `Carousel({ effect: "depth" })` —
-slides `flex: 0 0 var(--carousel-depth-width)`, the track padded by `(100% − width)/2` so the first and last can centre;
-the width is `min(18rem, 72cqi)` on a `container-type: inline-size` root, because a `%` resolved against the track for
-the slide and the carousel for the padding, and the first slide sat off centre. carousel.js writes `--carousel-p` per
-slide and picks the active slide itself (the IntersectionObserver stands aside). The static demo harness gained
-`[data-demo-call="<global>.<fn>"]` + `data-demo-target` (+ `data-demo-add`). `motionRound3()` in `test-catalogue.ts` and
-the round-3 block in `test-templates.ts` pin it.
+`pathLength="1"` strokes, drawn on first view, `uiMarks.draw`). **Coverflow**: `Carousel({ effect: "coverflow" })`
+renders `carousel--depth carousel--coverflow` (same layout and script; the script reaches ±3 slides and adds
+`--carousel-a`, up to 2) and pulls each neighbour in by 50% of its width per step, turns and blurs it — blur, not
+opacity, so the middle slide keeps its contrast (axe flagged the faded depth, whose dim is now opt-in). **Carousel
+depth**: `Carousel({ effect: "depth" })` — slides `flex: 0 0 var(--carousel-depth-width)`, the track padded by
+`(100% − width)/2` so the first and last can centre; the width is `min(18rem, 72cqi)` on a `container-type: inline-size`
+root, because a `%` resolved against the track for the slide and the carousel for the padding, and the first slide sat
+off centre. carousel.js writes `--carousel-p` per slide and picks the active slide itself (the IntersectionObserver
+stands aside). The static demo harness gained `[data-demo-call="<global>.<fn>"]` + `data-demo-target` (+
+`data-demo-add`). `motionRound3()` in `test-catalogue.ts` and the round-3 block in `test-templates.ts` pin it.
 
 ## Layouts (`layouts/`, 2026-09-15)
 

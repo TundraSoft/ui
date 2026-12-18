@@ -1330,8 +1330,10 @@ the container (a `<tbody>`, a `<table>`, a `DataTable`'s `attrs`), `sortableItem
 `SortableHandle` in a cell; the items must be siblings under one parent.
 
 `lift: true` (on `SortableList` or `sortableAttrs`) is the drag lift: the picked-up item grows a little
-(`--sortable-lift-scale`, 1.03), its shadow eases in, and it leans with the pointer's sideways speed, settling level
-when the pointer stops. A keyboard lift grows without leaning. Reduced motion keeps the plain drag.
+(`--sortable-lift-scale`, 1.03) from where it is held, its shadow eases in, and it hangs from the pointer: the held end
+leads a move and the far end trails at a slight angle (at most 3°), settling level when the pointer stops, while the
+held end tips up towards you by a degree or two. A keyboard lift grows from the middle without leaning. Reduced motion
+keeps the plain drag.
 
 ### [InlineEdit](./reference/components-inline-edit.md)
 
@@ -2822,8 +2824,13 @@ the outgoing one fades through the brief move; buttons, dots and keys scroll the
 stacks the carousel instead of being clipped. `effect: "depth"` is the carousel depth: the slide in the middle faces you
 and its neighbours turn away, and shrink as they leave it (`--carousel-depth-width`, `-turn`, `-shrink`; `-dim` fades
 them too, off by default because faded text falls below 4.5:1); slides snap to the middle and the buttons centre the
-next one. Reduced motion keeps a flat row. The lightbox is a `<dialog>` opened by any `LightboxLink` (a plain link to
-the full image without the script): keys, swipe, counter, caption, backdrop click, and focus back on the thumbnail.
+next one. Reduced motion keeps a flat row. `effect: "coverflow"` snaps the same way but tucks the neighbours in behind
+the middle slide, overlapping it, turned away, smaller and blurred the further they are; `coverflow` picks the look,
+`"tilt"` (that one, the default), `"overlap"` (overlapping, flat) or `"side"` (side by side, no overlap). The knobs are
+`--carousel-coverflow-pull`, `-turn`, `-shrink`, `-blur` and `-darken`. Blur rather than fading shows the distance, so
+the middle slide keeps full contrast; under reduced motion the slides sit flat and side by side, still blurred. The
+lightbox is a `<dialog>` opened by any `LightboxLink` (a plain link to the full image without the script): keys, swipe,
+counter, caption, backdrop click, and focus back on the thumbnail.
 
 ### [Reveal, RevealGroup, Parallax, LazySection](./reference/components-reveal.md)
 

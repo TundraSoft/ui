@@ -64,20 +64,25 @@
   @mixin focus-ring calc(-1 * var(--ring-width));
 }
 
-/* Drag lift (data-sortable-lift): the picked-up item grows a touch and
-   leans with the pointer's sideways speed (--sortable-tilt, written by
-   sortable.js every frame, decaying to level when the pointer slows). The
-   scale and the shadow ease in on the lift and back out on the drop; the
-   lean is not transitioned while dragging (the script already smooths
-   it) and eases back to level after. */
+/* Drag lift (data-sortable-lift): the picked-up item grows a touch from
+   the place it is held (--sortable-origin) and hangs from it: the held end
+   leads a move and the far end trails at a slight angle (--sortable-tilt,
+   written by sortable.js every frame, decaying to level when the pointer
+   slows), and the held end tips up towards the viewer
+   (--sortable-pitch-x / -y). The scale, the pitch and the shadow ease in
+   on the lift and back out on the drop; the lean is not transitioned
+   while dragging (the script already smooths it) and eases back to level
+   after. A keyboard lift has no held place: it grows from the middle. */
 [data-sortable-lift] {
   --sortable-lift-scale: 1.03;
 }
 
 [data-sortable-lift] [data-sortable-item] {
+  transform-origin: var(--sortable-origin, center);
   transition:
     scale var(--sortable-duration) var(--sortable-ease),
     rotate var(--sortable-duration) var(--sortable-ease),
+    transform var(--sortable-duration) var(--sortable-ease),
     box-shadow var(--sortable-duration) var(--sortable-ease);
 }
 
@@ -87,8 +92,10 @@
 
 [data-sortable-lift] [data-sortable-item][data-sortable-dragging] {
   rotate: var(--sortable-tilt, 0deg);
+  transform: perspective(40rem) rotateX(var(--sortable-pitch-x, 0deg)) rotateY(var(--sortable-pitch-y, 0deg));
   transition:
     scale var(--sortable-duration) var(--sortable-ease),
+    transform var(--sortable-duration) var(--sortable-ease),
     box-shadow var(--sortable-duration) var(--sortable-ease);
 }
 
@@ -96,6 +103,7 @@
   [data-sortable-lift] [data-sortable-item]:is([data-sortable-dragging], [data-sortable-lifted]) {
     scale: none;
     rotate: none;
+    transform: none;
   }
 }
 

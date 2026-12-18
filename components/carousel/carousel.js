@@ -209,7 +209,8 @@
   /* ------------------------------------------------------------ depth */
   // `.carousel--depth`: every slide's offset from the track's middle, in
   // slides (--carousel-p, signed, at most ±1.5; --carousel-d its size up
-  // to 1; --carousel-z the stacking), written per scroll frame; CSS turns
+  // to 1; --carousel-a the same up to 2, for coverflow, which reaches ±3;
+  // --carousel-z the stacking), written per scroll frame; CSS turns
   // the slide's content away and shrinks and dims it. The slide itself
   // stays untransformed — it is the snap target, and snapping measures
   // transformed boxes. The slide nearest the middle is the active one.
@@ -225,6 +226,7 @@
         slides.forEach((slide) => {
           slide.style.removeProperty("--carousel-p");
           slide.style.removeProperty("--carousel-d");
+          slide.style.removeProperty("--carousel-a");
           slide.style.removeProperty("--carousel-z");
         });
         return;
@@ -234,14 +236,19 @@
       const gap = parseFloat(getComputedStyle(track).columnGap) || 0;
       let best = 0;
       let nearest = Infinity;
+      // Coverflow pulls the further slides in, so they need their real
+      // distance (up to three away) and a stacking order per step.
+      const flow = root.classList.contains("carousel--coverflow");
+      const reach = flow ? 3 : 1.5;
       slides.forEach((slide, i) => {
         const r = slide.getBoundingClientRect();
         const off = (r.left + r.width / 2 - middle) / ((r.width + gap) || 1);
-        const p = Math.max(-1.5, Math.min(1.5, off));
+        const p = Math.max(-reach, Math.min(reach, off));
         const d = Math.min(1, Math.abs(p));
         slide.style.setProperty("--carousel-p", p.toFixed(3));
         slide.style.setProperty("--carousel-d", d.toFixed(3));
-        slide.style.setProperty("--carousel-z", String(10 - Math.round(d * 3)));
+        slide.style.setProperty("--carousel-a", Math.min(2, Math.abs(p)).toFixed(3));
+        slide.style.setProperty("--carousel-z", String(10 - Math.round((flow ? Math.abs(p) : d) * 3)));
         if (Math.abs(off) < nearest) {
           nearest = Math.abs(off);
           best = i;

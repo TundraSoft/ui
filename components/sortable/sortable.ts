@@ -66,10 +66,11 @@ export type SortableOptions = {
   /** Nothing drags and no key lifts. */
   disabled?: boolean;
   /**
-   * Drag lift: the picked-up item grows a little, its shadow eases in, and
-   * it leans with the pointer's sideways speed, settling level when the
-   * pointer slows — like a card lifted off a table. Off under reduced
-   * motion.
+   * Drag lift: the picked-up item grows a little from where it is held,
+   * its shadow eases in, and it hangs from the pointer — the held end
+   * leads a move and tips up towards you, the far end trails at a slight
+   * angle and settles level when the pointer slows, like a card lifted
+   * off a table by one end. Off under reduced motion.
    */
   lift?: boolean;
   /** Wording of the announcements and instructions, any subset replaced (see {@link SortableLabels}). */
@@ -205,7 +206,7 @@ export type SortableListProps = {
   autosubmit?: boolean;
   /** Nothing drags; the handles are disabled. The order still posts. */
   disabled?: boolean;
-  /** Drag lift: the picked-up item grows a little and leans with the pointer (see {@link SortableOptions.lift}). */
+  /** Drag lift: the picked-up item grows and hangs from where it is held (see {@link SortableOptions.lift}). */
   lift?: boolean;
   /** Names the list when no visible heading does. */
   ariaLabel?: string;

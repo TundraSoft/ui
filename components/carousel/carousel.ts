@@ -14,8 +14,18 @@ export type CarouselControls = "bar" | "sides";
  * How the slides look as they move. `"depth"`: the slide in the middle
  * faces you; the ones beside it turn away and shrink with their
  * distance from the middle, so the row reads as a curved shelf.
+ * `"coverflow"`: the same middle slide, with its neighbours tucked in
+ * behind it — overlapping, turned away, smaller and out of focus the
+ * further they are (see {@link CarouselCoverflow} for the three looks).
  */
-export type CarouselEffect = "none" | "depth";
+export type CarouselEffect = "none" | "depth" | "coverflow";
+/**
+ * The look of `effect: "coverflow"`. `"tilt"`: the neighbours overlap the
+ * middle slide, turned away and blurred. `"overlap"`: they overlap it,
+ * flat, smaller and blurred. `"side"`: they stand side by side with it,
+ * smaller and blurred.
+ */
+export type CarouselCoverflow = "tilt" | "overlap" | "side";
 /** Stack the slides into a plain list below this breakpoint: 576 / 768 / 992px. */
 export type CarouselStack = "sm" | "md" | "lg";
 
@@ -83,9 +93,16 @@ export type CarouselProps = {
    * you and the others turn away and shrink as they leave it — by the
    * script, on every scroll frame. Without the script it is a strip of
    * slides snapping to the middle; under reduced motion they sit flat.
+   * `"coverflow"` snaps the same way and pulls the neighbours in behind
+   * the middle slide (`--carousel-coverflow-pull`), turns them
+   * (`--carousel-coverflow-turn`) and blurs them with their distance
+   * (`--carousel-coverflow-blur`). Under reduced motion they sit flat
+   * and side by side, still blurred.
    * @default "none"
    */
   effect?: CarouselEffect;
+  /** Which coverflow look (with `effect: "coverflow"`). @default "tilt" */
+  coverflow?: CarouselCoverflow;
   /**
    * Below this breakpoint the track becomes a plain list (a grid of the
    * slides, no buttons, no dots, no autoplay) — what a narrow screen
@@ -148,7 +165,8 @@ export function Carousel(props: CarouselProps): Html {
     props.stackReducedMotion && "carousel--stack-reduced",
     props.stackNoScript && "carousel--stack-noscript",
     props.scroll === "page" && "carousel--page",
-    props.effect === "depth" && "carousel--depth",
+    (props.effect === "depth" || props.effect === "coverflow") && "carousel--depth",
+    props.effect === "coverflow" && `carousel--coverflow carousel--coverflow-${props.coverflow ?? "tilt"}`,
   );
   const iconSize = sides ? 20 : 16;
   const controls = props.controls !== false &&

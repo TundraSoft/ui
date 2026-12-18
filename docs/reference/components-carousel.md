@@ -51,9 +51,24 @@ Where the prev/next buttons sit: in the bar under the slides, or at the slides' 
 How the slides look as they move. `"depth"`: the slide in the middle
 faces you; the ones beside it turn away and shrink with their
 distance from the middle, so the row reads as a curved shelf.
+`"coverflow"`: the same middle slide, with its neighbours tucked in
+behind it — overlapping, turned away, smaller and out of focus the
+further they are (see {@link CarouselCoverflow} for the three looks).
 
 - `"none"`
 - `"depth"`
+- `"coverflow"`
+
+### `CarouselCoverflow`
+
+The look of `effect: "coverflow"`. `"tilt"`: the neighbours overlap the
+middle slide, turned away and blurred. `"overlap"`: they overlap it,
+flat, smaller and blurred. `"side"`: they stand side by side with it,
+smaller and blurred.
+
+- `"tilt"`
+- `"overlap"`
+- `"side"`
 
 ### `CarouselStack`
 
@@ -92,7 +107,8 @@ The words a `Carousel` prints of its own (all of them for screen readers).
 | `controls` | `boolean | CarouselControls` |  | Prev/next buttons: `true` / `"bar"` in the bar under the slides, `"sides"` one at each middle edge (44px, outside the slides when the page has room beside them, inside the edge when it does not), or `false` for none. @default "bar" |
 | `dots` | `boolean` |  | One dot per slide. @default true |
 | `peek` | `boolean` |  | The next slide peeks in at the edge, a hint there is more. |
-| `effect` | `CarouselEffect` |  | `"depth"`: slides snap to the middle (one at a time, each `--carousel-depth-width` wide, `perView` aside), the middle one faces you and the others turn away and shrink as they leave it — by the script, on every scroll frame. Without the script it is a strip of slides snapping to the middle; under reduced motion they sit flat. Default: "none". |
+| `effect` | `CarouselEffect` |  | `"depth"`: slides snap to the middle (one at a time, each `--carousel-depth-width` wide, `perView` aside), the middle one faces you and the others turn away and shrink as they leave it — by the script, on every scroll frame. Without the script it is a strip of slides snapping to the middle; under reduced motion they sit flat. `"coverflow"` snaps the same way and pulls the neighbours in behind the middle slide (`--carousel-coverflow-pull`), turns them (`--carousel-coverflow-turn`) and blurs them with their distance (`--carousel-coverflow-blur`). Under reduced motion they sit flat and side by side, still blurred. Default: "none". |
+| `coverflow` | `CarouselCoverflow` |  | Which coverflow look (with `effect: "coverflow"`). @default "tilt" |
 | `stack` | `CarouselStack` |  | Below this breakpoint the track becomes a plain list (a grid of the slides, no buttons, no dots, no autoplay) — what a narrow screen reads best. |
 | `stackReducedMotion` | `boolean` |  | Stack whenever the reader asks for reduced motion (`prefers-reduced-motion: reduce`). |
 | `stackNoScript` | `boolean` |  | Stack on a page without the script, instead of the hand-scrolled strip. |
@@ -292,6 +308,91 @@ Carousel({
 </section>
 ```
 
+### Screens in a coverflow
+
+`effect: "coverflow"` snaps like `"depth"` but tucks the neighbours in behind the middle slide, turned and blurred by their distance. Blur, not fading, shows the distance, so the middle slide keeps full contrast. `coverflow` picks the look: `"tilt"` (overlapping and turned, the default), `"overlap"` (overlapping, flat) or `"side"` (side by side). Knobs: `--carousel-coverflow-pull`, `-turn`, `-shrink`, `-blur`, `-darken`.
+
+```ts
+Carousel({
+  id: "screens",
+  label: "Screens",
+  effect: "coverflow",
+  coverflow: "overlap",
+  items: ["Overview", "Links", "Analytics", "Domains"].map((name) => Card({ title: name, body: "A screen" })),
+})
+```
+
+```html
+<section class="carousel carousel--per-1 carousel--depth carousel--coverflow carousel--coverflow-overlap" id="screens" data-carousel="" aria-roledescription="carousel" aria-label="Screens">
+  <div class="carousel__track" data-carousel-track tabindex="0">
+    <div class="carousel__slide" role="group" aria-roledescription="slide" aria-label="1 of 4" data-carousel-slide>
+      <div class="card">
+        <div class="card__content">
+          <div class="card__header">
+            <div class="card__heading">
+              <div class="card__title">Overview</div>
+            </div>
+          </div>
+          <div class="card__body">A screen</div>
+        </div>
+      </div>
+    </div>
+    <div class="carousel__slide" role="group" aria-roledescription="slide" aria-label="2 of 4" data-carousel-slide>
+      <div class="card">
+        <div class="card__content">
+          <div class="card__header">
+            <div class="card__heading">
+              <div class="card__title">Links</div>
+            </div>
+          </div>
+          <div class="card__body">A screen</div>
+        </div>
+      </div>
+    </div>
+    <div class="carousel__slide" role="group" aria-roledescription="slide" aria-label="3 of 4" data-carousel-slide>
+      <div class="card">
+        <div class="card__content">
+          <div class="card__header">
+            <div class="card__heading">
+              <div class="card__title">Analytics</div>
+            </div>
+          </div>
+          <div class="card__body">A screen</div>
+        </div>
+      </div>
+    </div>
+    <div class="carousel__slide" role="group" aria-roledescription="slide" aria-label="4 of 4" data-carousel-slide>
+      <div class="card">
+        <div class="card__content">
+          <div class="card__header">
+            <div class="card__heading">
+              <div class="card__title">Domains</div>
+            </div>
+          </div>
+          <div class="card__body">A screen</div>
+        </div>
+      </div>
+    </div>
+  </div>
+  <div class="carousel__bar">
+    <div class="carousel__dots" data-carousel-dots>
+      <button type="button" class="carousel__dot" data-carousel-to="0" aria-label="Go to slide 1" aria-current="true"></button>
+      <button type="button" class="carousel__dot" data-carousel-to="1" aria-label="Go to slide 2"></button>
+      <button type="button" class="carousel__dot" data-carousel-to="2" aria-label="Go to slide 3"></button>
+      <button type="button" class="carousel__dot" data-carousel-to="3" aria-label="Go to slide 4"></button>
+    </div>
+    <div class="carousel__controls">
+      <button type="button" class="btn btn--outline btn--icon carousel__button" data-carousel-prev aria-label="Previous slide">
+        <svg width="16" height="16" width="2" …>…</svg>
+      </button>
+      <button type="button" class="btn btn--outline btn--icon carousel__button" data-carousel-next aria-label="Next slide">
+        <svg width="16" height="16" width="2" …>…</svg>
+      </button>
+    </div>
+  </div>
+</section>
+```
+
 ### Screenshots that advance on their own
 
 ```ts
@@ -399,7 +500,7 @@ Carousel({
 
 Classes defined by `components/carousel/carousel.css` — structural, token-driven; override from an unlayered stylesheet (see [Theming](../UI-Theming.md)):
 
-`.carousel`, `.carousel--depth`, `.carousel--gap-lg`, `.carousel--gap-sm`, `.carousel--page`, `.carousel--peek`, `.carousel--per-2`, `.carousel--per-3`, `.carousel--per-auto`, `.carousel--stack-lg`, `.carousel--stack-md`, `.carousel--stack-noscript`, `.carousel--stack-reduced`, `.carousel--stack-sm`, `.carousel__bar`, `.carousel__button`, `.carousel__controls`, `.carousel__controls--sides`, `.carousel__dot`, `.carousel__dots`, `.carousel__frame`, `.carousel__pin`, `.carousel__side`, `.carousel__side--next`, `.carousel__side--prev`, `.carousel__slide`, `.carousel__track`, `.js`, `.sr-only`
+`.carousel`, `.carousel--coverflow`, `.carousel--coverflow-overlap`, `.carousel--coverflow-side`, `.carousel--coverflow-tilt`, `.carousel--depth`, `.carousel--gap-lg`, `.carousel--gap-sm`, `.carousel--page`, `.carousel--peek`, `.carousel--per-2`, `.carousel--per-3`, `.carousel--per-auto`, `.carousel--stack-lg`, `.carousel--stack-md`, `.carousel--stack-noscript`, `.carousel--stack-reduced`, `.carousel--stack-sm`, `.carousel__bar`, `.carousel__button`, `.carousel__controls`, `.carousel__controls--sides`, `.carousel__dot`, `.carousel__dots`, `.carousel__frame`, `.carousel__pin`, `.carousel__side`, `.carousel__side--next`, `.carousel__side--prev`, `.carousel__slide`, `.carousel__track`, `.js`, `.sr-only`
 
 ## Behaviour
 

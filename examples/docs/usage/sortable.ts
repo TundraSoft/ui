@@ -37,7 +37,7 @@ export const usage: Record<string, UsageExample[]> = {
     {
       title: "A list whose items lift when picked up",
       note:
-        "`lift` grows the dragged item a little, eases a shadow in and leans it with the pointer's sideways speed; it settles level when the pointer stops. Reduced motion keeps the plain drag.",
+        "`lift` grows the dragged item a little from where it is held and hangs it from the pointer: the held end leads, the far end trails at a slight angle and settles level when the pointer stops, and the held end tips up towards you. Reduced motion keeps the plain drag.",
       render: () =>
         SortableList({
           id: "release",

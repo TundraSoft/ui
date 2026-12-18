@@ -120,7 +120,7 @@ Every piece of text the sortable speaks or shows, for translation.
 | `orientation` | `SortableOrientation` |  | How the items flow — see {@link SortableOrientation}. @default "vertical" |
 | `autosubmit` | `boolean` |  | After a drop that changed the order, submit the form the order inputs belong to (`requestSubmit()`). |
 | `disabled` | `boolean` |  | Nothing drags and no key lifts. |
-| `lift` | `boolean` |  | Drag lift: the picked-up item grows a little, its shadow eases in, and it leans with the pointer's sideways speed, settling level when the pointer slows — like a card lifted off a table. Off under reduced motion. |
+| `lift` | `boolean` |  | Drag lift: the picked-up item grows a little from where it is held, its shadow eases in, and it hangs from the pointer — the held end leads a move and tips up towards you, the far end trails at a slight angle and settles level when the pointer slows, like a card lifted off a table by one end. Off under reduced motion. |
 | `labels` | `Partial` |  | Wording of the announcements and instructions, any subset replaced (see {@link SortableLabels}). |
 
 ### `SortableHandleProps`
@@ -158,7 +158,7 @@ Every piece of text the sortable speaks or shows, for translation.
 | `fallback` | `boolean` |  | Move up / Move down submit buttons per item for a page without the script, named `<name>-up` / `<name>-down` with the item's id as value ({@link sortableOrder} applies them). Hidden once the script runs. |
 | `autosubmit` | `boolean` |  | After a drop that changed the order, submit the form (`requestSubmit()`). |
 | `disabled` | `boolean` |  | Nothing drags; the handles are disabled. The order still posts. |
-| `lift` | `boolean` |  | Drag lift: the picked-up item grows a little and leans with the pointer (see {@link SortableOptions.lift}). |
+| `lift` | `boolean` |  | Drag lift: the picked-up item grows and hangs from where it is held (see {@link SortableOptions.lift}). |
 | `ariaLabel` | `string` |  | Names the list when no visible heading does. |
 | `labelledBy` | `string` |  | Id of the element that labels the list. |
 | `labels` | `Partial` |  | Wording of handles, announcements and the fallback buttons, any subset replaced (see {@link SortableLabels}). |
@@ -242,7 +242,7 @@ SortableList({
 
 ### A list whose items lift when picked up
 
-`lift` grows the dragged item a little, eases a shadow in and leans it with the pointer's sideways speed; it settles level when the pointer stops. Reduced motion keeps the plain drag.
+`lift` grows the dragged item a little from where it is held and hangs it from the pointer: the held end leads, the far end trails at a slight angle and settles level when the pointer stops, and the held end tips up towards you. Reduced motion keeps the plain drag.
 
 ```ts
 SortableList({

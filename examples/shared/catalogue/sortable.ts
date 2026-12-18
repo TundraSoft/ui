@@ -94,7 +94,7 @@ export function entry(_routes: DemoRoutes, _state: CatalogueState): CatalogueEnt
         `,
       ),
       caseOf(
-        "lift — drag lift: the picked-up item grows a little, its shadow eases in, and it leans with the pointer's sideways speed (#cat-sortable-lift)",
+        "lift — drag lift: the picked-up item grows a little and hangs from where it is held, the held end leading and tipping up, the far end trailing at a slight angle (#cat-sortable-lift)",
         html`
           <div class="cat-narrow">${SortableList({
             id: "cat-sortable-lift",

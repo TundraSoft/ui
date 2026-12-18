@@ -15406,7 +15406,16 @@ async function motionRound3(group: string): Promise<void> {
     await sleep(150);
     const lifted = await p.evaluate(() => {
       const it = document.querySelector<HTMLElement>("#cat-sortable-lift [data-sortable-dragging]");
-      return it ? { scale: getComputedStyle(it).scale, tilt: it.style.getPropertyValue("--sortable-tilt") } : null;
+      if (!it) return null;
+      const cs = getComputedStyle(it);
+      return {
+        scale: cs.scale,
+        tilt: it.style.getPropertyValue("--sortable-tilt"),
+        origin: cs.transformOrigin,
+        pitch: it.style.getPropertyValue("--sortable-pitch-y"),
+        pitched: cs.transform.startsWith("matrix3d"),
+        width: it.offsetWidth,
+      };
     });
     await sleep(500);
     const level = await p.evaluate(() =>
@@ -15419,8 +15428,13 @@ async function motionRound3(group: string): Promise<void> {
     const dropped = await p.evaluate(() =>
       [...document.querySelectorAll("#cat-sortable-lift [data-sortable-item]")].map((e) => getComputedStyle(e).scale)
     );
-    if (!lifted || lifted.scale !== "1.03" || !/deg$/.test(lifted.tilt) || parseFloat(lifted.tilt) === 0) {
-      fail(`sortable: the drag lift did not grow and lean (${JSON.stringify(lifted)})`);
+    // Held near its start and pulled down: it pivots on the pointer, the far end trails up (a negative
+    // tilt) and the held end tips towards the viewer.
+    if (
+      !lifted || lifted.scale !== "1.03" || !(parseFloat(lifted.tilt) < 0) ||
+      !(parseFloat(lifted.origin) < lifted.width / 4) || !(parseFloat(lifted.pitch) > 0) || !lifted.pitched
+    ) {
+      fail(`sortable: the drag lift did not grow and hang from where it is held (${JSON.stringify(lifted)})`);
     }
     if (level !== "0.00deg") fail(`sortable: the lean did not settle level when the pointer stopped (${level})`);
     if (dropped.some((v) => v !== "none")) fail(`sortable: an item kept its lift after the drop (${dropped})`);
@@ -15606,6 +15620,30 @@ async function motionRound3(group: string): Promise<void> {
         fail(`carousel (${width}): Next did not centre the second slide (${JSON.stringify(second)})`);
       }
       if (overflow) fail(`carousel (${width}): the depth case widens the page`);
+      // Coverflow: the middle slide sharp and in front, its neighbours blurred; "tilt" and "overlap" pull them
+      // in behind it (and "tilt" turns them), "side" leaves them side by side.
+      for (const look of ["tilt", "overlap", "side"]) {
+        const flow = await p.evaluate((id) => {
+          const root = document.querySelector(id)!;
+          root.scrollIntoView({ block: "center", behavior: "instant" });
+          const slides = [...root.querySelectorAll<HTMLElement>("[data-carousel-slide]")];
+          const look = (s: HTMLElement) => {
+            const cs = getComputedStyle(s.firstElementChild!);
+            return { filter: cs.filter, transform: cs.transform, z: Number(getComputedStyle(s).zIndex) };
+          };
+          const gap = slides[1].offsetLeft - slides[0].offsetLeft;
+          const box0 = slides[0].firstElementChild!.getBoundingClientRect();
+          const box1 = slides[1].firstElementChild!.getBoundingClientRect();
+          return { a: look(slides[0]), b: look(slides[1]), c: look(slides[2]), gap, shown: box1.left - box0.left };
+        }, `#cat-carousel-cover-${look}`);
+        await sleep(100);
+        const tucked = flow.shown < flow.gap * 0.8;
+        const turned = flow.b.transform.startsWith("matrix3d");
+        const ok = /blur\(0px\)/.test(flow.a.filter) && /blur\([1-9]/.test(flow.b.filter) &&
+          flow.a.z > flow.b.z && flow.b.z > flow.c.z &&
+          tucked === (look !== "side") && turned === (look === "tilt");
+        if (!ok) fail(`carousel (${width}): coverflow "${look}" (${JSON.stringify(flow)})`);
+      }
       await p.close();
     }
   }

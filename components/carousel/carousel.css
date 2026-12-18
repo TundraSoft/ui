@@ -191,6 +191,69 @@ html:not(.js) .carousel__bar {
   }
 }
 
+/* --------------------------------------------------------- coverflow */
+/* `effect: "coverflow"` (rendered with .carousel--depth, so the layout
+   and the script are the same): each neighbour is pulled towards the
+   middle by --carousel-coverflow-pull of its own width per step, so it
+   tucks in behind the middle slide, turned by --carousel-coverflow-turn,
+   shrunk and out of focus by its distance (--carousel-a, up to 2). Blur, not fading, carries the
+   distance; the middle slide is never filtered, so its text keeps its
+   contrast. */
+.carousel--coverflow {
+  --carousel-coverflow-blur: 3px;
+  --carousel-coverflow-darken: 0.12;
+}
+
+/* The three looks are knob values on the one transform below, so a theme
+   can tune any of them (or make a fourth) the same way. */
+.carousel--coverflow-tilt {
+  --carousel-coverflow-pull: 50%;
+  --carousel-coverflow-turn: 38deg;
+  --carousel-coverflow-shrink: 0.1;
+}
+
+.carousel--coverflow-overlap {
+  --carousel-coverflow-pull: 45%;
+  --carousel-coverflow-turn: 0deg;
+  --carousel-coverflow-shrink: 0.14;
+}
+
+.carousel--coverflow-side {
+  --carousel-coverflow-pull: 0%;
+  --carousel-coverflow-turn: 0deg;
+  --carousel-coverflow-shrink: 0.12;
+}
+
+.carousel--coverflow-side .carousel__track {
+  gap: var(--space-1);
+}
+
+.carousel--coverflow .carousel__slide {
+  perspective: 62rem;
+}
+
+.carousel--coverflow .carousel__slide > * {
+  transform:
+    translateX(calc(var(--carousel-p, 0) * -1 * var(--carousel-coverflow-pull)))
+    rotateY(calc(clamp(-1, var(--carousel-p, 0), 1) * -1 * var(--carousel-coverflow-turn)))
+    scale(calc(1 - var(--carousel-a, 0) * var(--carousel-coverflow-shrink)));
+  filter:
+    blur(calc(var(--carousel-a, 0) * var(--carousel-coverflow-blur)))
+    brightness(calc(1 - var(--carousel-a, 0) * var(--carousel-coverflow-darken)));
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .carousel--coverflow .carousel__slide > * {
+    transform: none;
+  }
+}
+
+@media print {
+  .carousel--coverflow .carousel__slide > * {
+    filter: none;
+  }
+}
+
 /* ------------------------------------------------- side buttons */
 /* `controls: "sides"`: one round button at each middle edge of the
    frame around the track. Outside the slides when the page has room
