@@ -19043,6 +19043,464 @@ async function editorMocksA(group: string): Promise<void> {
  * through the browser's touch pipeline, unlike DOM-dispatched events) over the kanban board, the card stack and
  * pull to refresh.
  */
+/**
+ * UI review: fields — the one field contract, composite errors, the error
+ * summary, FloatingInput over wrapped variants, NumberInput stepping from the
+ * current value (Brevily B3), the html Editor's required/label wiring and
+ * toolbar, Otp and Dropzone required, FormGrid/FormActions in narrow rooms.
+ */
+async function uiReviewFields(group: string): Promise<void> {
+  if (group !== "forms") return;
+  const open = async (name: string, width = 1280) => {
+    const p = await browser.newPage();
+    await p.emulateMediaFeatures([{ name: "prefers-color-scheme", value: "light" }]);
+    await p.setViewport({ width, height: 900 });
+    p.on("pageerror", (e) => fail(`${fileOf(name)} (UI review: fields): pageerror: ${e}`));
+    await p.goto(`file://${root}/${fileOf(name)}`, { waitUntil: "networkidle0", timeout: 30000 });
+    return p;
+  };
+  const block = async (what: string, run: () => Promise<void>) => {
+    try {
+      await run();
+    } catch (e) {
+      fail(`UI review: fields — ${what}: threw ${e}`);
+    }
+  };
+
+  await block("NumberInput steps from the current value (B3)", async () => {
+    const p = await open("number-input");
+    const r = await p.evaluate(async () => {
+      const field = document.querySelector<HTMLInputElement>("#cat-ni-step")!;
+      const root = field.closest<HTMLElement>("[data-number-input]")!;
+      const up = root.querySelector<HTMLButtonElement>('[data-number-step="up"], .number-input__step--up')!;
+      field.scrollIntoView({ block: "center", behavior: "instant" });
+      const out: Record<string, unknown> = { stepAttr: field.getAttribute("step"), valid600: field.validity.valid };
+      up.dispatchEvent(new PointerEvent("pointerdown", { bubbles: true, button: 0 }));
+      up.dispatchEvent(new PointerEvent("pointerup", { bubbles: true, button: 0 }));
+      up.click();
+      await new Promise((r) => setTimeout(r, 50));
+      out.afterPlus = field.value;
+      field.focus();
+      field.dispatchEvent(new KeyboardEvent("keydown", { key: "ArrowUp", bubbles: true, cancelable: true }));
+      out.afterArrow = field.value;
+      field.value = "99800";
+      field.dispatchEvent(new KeyboardEvent("keydown", { key: "ArrowUp", bubbles: true, cancelable: true }));
+      out.clamped = field.value;
+      field.value = "500";
+      field.dispatchEvent(new KeyboardEvent("keydown", { key: "ArrowDown", bubbles: true, cancelable: true }));
+      out.floor = field.value;
+      const snap = document.querySelector<HTMLInputElement>("#cat-ni-snap")!;
+      snap.focus();
+      snap.dispatchEvent(new KeyboardEvent("keydown", { key: "ArrowUp", bubbles: true, cancelable: true }));
+      const snapRoot = snap.closest<HTMLElement>("[data-number-input]")!;
+      snapRoot.querySelector<HTMLButtonElement>('[data-number-step="up"], .number-input__step--up')!.click();
+      await new Promise((r) => setTimeout(r, 50));
+      out.snap = snap.value;
+      out.snapStep = snap.getAttribute("step");
+      const ro = document.querySelector<HTMLInputElement>("#cat-ni-ro")!;
+      out.roSteppers = [...ro.closest("[data-number-input]")!.querySelectorAll("button")].every((b) => b.disabled);
+      out.roBg = getComputedStyle(ro.closest(".number-input")!).backgroundColor;
+      out.plainBg = getComputedStyle(document.querySelector("#cat-ni-md")!.closest(".number-input")!).backgroundColor;
+      return out;
+    });
+    if (r.stepAttr !== "any" || !r.valid600) {
+      fail(
+        `NumberInput: a step is an increment, the native field must take any value (step=${r.stepAttr}, 600 valid: ${r.valid600})`,
+      );
+    }
+    if (r.afterPlus !== "1600") {
+      fail(`NumberInput: + on 600 with min 1, step 1000 should give 1600 (got ${r.afterPlus})`);
+    }
+    if (r.afterArrow !== "2600") fail(`NumberInput: ArrowUp should step the same way as + (got ${r.afterArrow})`);
+    if (r.clamped !== "100000") fail(`NumberInput: a step past max should clamp to it (got ${r.clamped})`);
+    if (r.floor !== "1") fail(`NumberInput: a step below min should clamp to it (got ${r.floor})`);
+    if (r.snap !== "1001" || r.snapStep !== "1000") {
+      fail(
+        `NumberInput snap: the native grid from min should hold (600 → 1001, step 1000; got ${r.snap}, step ${r.snapStep})`,
+      );
+    }
+    if (!r.roSteppers) fail("NumberInput readonly: the steppers should be disabled");
+    if (r.roBg === r.plainBg) fail(`NumberInput readonly: the frame should look read-only (${r.roBg})`);
+    await p.close();
+  });
+
+  await block("Input: composite errors, frames, delegation, readonly, FloatingInput", async () => {
+    const p = await open("input");
+    const r = await p.evaluate(async () => {
+      const out: Record<string, unknown> = {};
+      // A composite email field: the domain Select's check must not wipe the local part's error.
+      const form = document.querySelector<HTMLFormElement>("#cat-invite form, form#cat-invite")!;
+      const email = document.querySelector<HTMLInputElement>("#inv-email")!;
+      email.value = "";
+      form.requestSubmit();
+      await new Promise((r) => setTimeout(r, 300));
+      const field = email.closest(".form-field")!;
+      const slot = field.querySelector<HTMLElement>(".form-field__error");
+      out.compositeError = slot?.textContent?.trim() ?? "";
+      out.describedOk = (email.getAttribute("aria-describedby") ?? "").split(/\s+/).filter(Boolean)
+        .every((id) => document.getElementById(id));
+      // Tab past the domain Select: its group's blur must leave the error.
+      const select = field.querySelector<HTMLSelectElement>("select")!;
+      select.dispatchEvent(new Event("change", { bubbles: true }));
+      email.closest(".form-field")!.querySelector<HTMLElement>("[role=combobox]")?.focus();
+      document.body.focus();
+      await new Promise((r) => setTimeout(r, 100));
+      out.compositeKept = field.querySelector(".form-field__error")?.textContent?.trim() ?? "";
+      out.groupBorder = getComputedStyle(email.closest(".input-group")!).borderTopColor;
+      out.danger = (() => {
+        const probe = document.createElement("span");
+        probe.style.color = "var(--color-danger)";
+        document.body.append(probe);
+        const c = getComputedStyle(probe).color;
+        probe.remove();
+        return c;
+      })();
+      // The addon Select fills its addon.
+      const addon = document.querySelector("#inv-email-domain")!.closest<HTMLElement>(".input-group__addon")!;
+      out.addonH = addon.getBoundingClientRect().height;
+      out.selectH = document.querySelector("#inv-email-domain")!.getBoundingClientRect().height;
+      // Delegation.
+      out.num = Boolean(document.querySelector("#cat-in-num")?.closest(".number-input"));
+      out.bare = !document.querySelector("#cat-in-bare")?.closest(".number-input");
+      out.file = Boolean(document.querySelector("#cat-in-file")?.closest(".file-input"));
+      out.color = Boolean(document.querySelector("#cat-in-color")?.closest(".color-picker"));
+      out.range = Boolean(document.querySelector("#cat-in-range")?.closest(".slider"));
+      // Readonly.
+      const ro = document.querySelector<HTMLElement>("#cat-in-ro")!;
+      const plain = document.querySelector<HTMLElement>("#cat-fl-1")!;
+      out.roBg = getComputedStyle(ro).backgroundColor;
+      out.plainBg = getComputedStyle(plain).backgroundColor;
+      out.roGroupBg =
+        getComputedStyle(document.querySelector("#cat-in-ro-g")!.closest(".input-group")!).backgroundColor;
+      out.roDescribed = ro.getAttribute("aria-describedby");
+      // FloatingInput over a password, a search and a suffix: the label lifts off the value.
+      out.floats = {} as Record<string, boolean>;
+      for (const id of ["cat-fl-pw", "cat-fl-search", "cat-fl-suffix", "cat-fl-email"]) {
+        const input = document.querySelector<HTMLInputElement>(`#${id}`)!;
+        const label = input.closest(".input-float")!.querySelector<HTMLElement>(".input-float__label")!;
+        const before = label.getBoundingClientRect().top;
+        input.focus();
+        input.value = "hello";
+        input.dispatchEvent(new Event("input", { bubbles: true }));
+        input.blur();
+        await new Promise((r) => setTimeout(r, 400));
+        (out.floats as Record<string, boolean>)[id] = label.getBoundingClientRect().top < before - 4;
+      }
+      out.prefixStatic = document.querySelector("#cat-fl-prefix")!.closest(".input-float")!
+        .classList.contains("input-float--static");
+      // The clear button is the kit's icon.
+      out.clearIcon = Boolean(document.querySelector("[data-input-clear-button] svg"));
+      return out;
+    });
+    if (!r.compositeError) {
+      fail("Input: a composite email field's error should show after submit (the domain Select wiped it)");
+    }
+    if (!r.describedOk) fail("Input: aria-describedby on the email local part points at a missing id");
+    if (!r.compositeKept) fail("Input: leaving the domain Select should not wipe the local part's error");
+    if (r.groupBorder !== r.danger) {
+      fail(`Input: an invalid grouped control should turn the group's frame red (${r.groupBorder} vs ${r.danger})`);
+    }
+    if ((r.selectH as number) < (r.addonH as number) - 4) {
+      fail(`Input: a Select in an addon should fill it (${r.selectH} in ${r.addonH})`);
+    }
+    for (const k of ["num", "bare", "file", "color", "range"]) {
+      if (!r[k]) fail(`Input: type delegation failed for ${k}`);
+    }
+    if (r.roBg === r.plainBg || r.roGroupBg === r.plainBg) {
+      fail(`Input readonly: a read-only field should look read-only (${r.roBg} / ${r.roGroupBg} vs ${r.plainBg})`);
+    }
+    if (r.roDescribed !== "cat-in-ro-note") fail(`Input describedBy: expected cat-in-ro-note, got ${r.roDescribed}`);
+    for (const [id, ok] of Object.entries(r.floats as Record<string, boolean>)) {
+      if (!ok) fail(`FloatingInput: the label of #${id} should float above the value once filled`);
+    }
+    if (!r.prefixStatic) fail("FloatingInput: a prefix leaves no room inside, the label should stack above it");
+    if (!r.clearIcon) fail("Input search: the clear button should draw the x icon");
+    await p.close();
+  });
+
+  await block("form.js: placement, focused invalid, quiet live regions, error summary", async () => {
+    const p = await open("form");
+    const r = await p.evaluate(async () => {
+      const out: Record<string, unknown> = {};
+      // Outside a FormField the error goes after the wrapper, not inside it.
+      const host = document.createElement("div");
+      host.innerHTML =
+        '<form data-validate action="#x"><div class="input-group"><span class="input-group__addon">$</span>' +
+        '<input class="input" id="ui-rf-amount" name="amount" required></div><button id="ui-rf-go">Go</button></form>';
+      document.querySelector("main")!.append(host);
+      await new Promise((r) => setTimeout(r, 50));
+      host.querySelector("form")!.requestSubmit();
+      await new Promise((r) => setTimeout(r, 100));
+      const err = host.querySelector(".form-field__error");
+      out.placedOutside = Boolean(err) && !err!.closest(".input-group");
+      // The validate form: the focused invalid field stays red.
+      const form = document.querySelector<HTMLFormElement>("#cat-validate")!;
+      form.scrollIntoView({ block: "start", behavior: "instant" });
+      form.requestSubmit();
+      await new Promise((r) => setTimeout(r, 300));
+      const focused = document.activeElement as HTMLElement;
+      out.focusedInvalid = focused.getAttribute("aria-invalid");
+      const danger = getComputedStyle(document.querySelector(".form-field__error")!).color;
+      out.focusedBorder = getComputedStyle(focused).borderTopColor;
+      out.danger = danger;
+      // Typing a still-wrong value does not rewrite the message.
+      const slot = document.getElementById(`${focused.id}-error`);
+      let writes = 0;
+      const typing = focused instanceof HTMLInputElement && focused.type !== "checkbox";
+      if (typing) {
+        // The first character may change the message (required → format); the next ones do not.
+        (focused as HTMLInputElement).value += "!";
+        focused.dispatchEvent(new Event("input", { bubbles: true }));
+      }
+      if (slot) {
+        new MutationObserver((m) => writes += m.length).observe(slot, {
+          childList: true,
+          characterData: true,
+          subtree: true,
+        });
+      }
+      if (typing) {
+        for (const ch of "!!!") {
+          (focused as HTMLInputElement).value += ch;
+          focused.dispatchEvent(new Event("input", { bubbles: true }));
+        }
+      }
+      await new Promise((r) => setTimeout(r, 100));
+      out.writes = writes;
+      out.slotRole = slot?.getAttribute("role") ?? slot?.getAttribute("aria-live");
+      // The error summary names fields and links to them.
+      const summary = document.querySelector<HTMLElement>("#cat-form-summary [data-form-errors]")!;
+      const names = [...summary.querySelectorAll(".form-errors__name")].map((n) => n.textContent?.trim());
+      const hrefs = [...summary.querySelectorAll<HTMLAnchorElement>(".form-errors__link")].map((a) =>
+        a.getAttribute("href")
+      );
+      out.names = names;
+      out.hrefs = hrefs;
+      summary.querySelectorAll<HTMLAnchorElement>(".form-errors__link")[1]?.click();
+      await new Promise((r) => setTimeout(r, 50));
+      out.linked = document.activeElement?.id;
+      return out;
+    });
+    if (!r.placedOutside) {
+      fail("form.js: outside a FormField the error should go after the control's wrapper, not inside it");
+    }
+    if (r.focusedInvalid !== "true") fail("form.js: submit should focus the first invalid field");
+    if (r.focusedBorder !== r.danger) {
+      fail(`Input: a focused invalid field should stay red (${r.focusedBorder} vs ${r.danger})`);
+    }
+    if ((r.writes as number) > 0) fail(`form.js: the error slot was rewritten ${r.writes} times with the same text`);
+    const names = r.names as string[];
+    const hrefs = r.hrefs as string[];
+    if (names[0] !== "Email" || names[1] !== "Confirm password") {
+      fail(`FormErrorAlert: the items should name their fields by label (${JSON.stringify(names)})`);
+    }
+    if (hrefs[0] !== "#cat-fs-email" || hrefs[1] !== "#cat-fs-confirm") {
+      fail(`FormErrorAlert: the items should link to their fields (${JSON.stringify(hrefs)})`);
+    }
+    if (r.linked !== "cat-fs-confirm") fail(`FormErrorAlert: a link should focus its field (focus on ${r.linked})`);
+    await p.close();
+  });
+
+  await block("FormField / FormGrid / FormActions / FormFieldset", async () => {
+    const p = await open("form-field", 375);
+    const r = await p.evaluate(() => {
+      const actions = document.querySelector<HTMLElement>("#cat-ff-actions")!;
+      const narrow = document.querySelector<HTMLElement>("#cat-ff-narrow .form-grid")!;
+      const lefts = [...narrow.children].map((c) => Math.round(c.getBoundingClientRect().left));
+      const legend = document.querySelector("#cat-ffs-address legend, #cat-ffs-address .form-fieldset__legend");
+      const fs = document.querySelector<HTMLElement>("#cat-ffs-address")!;
+      return {
+        actionsIn: [...actions.children].every((b) => b.getBoundingClientRect().left >= 0),
+        oneColumn: new Set(lefts).size === 1,
+        noOverflow: narrow.scrollWidth <= narrow.clientWidth + 1,
+        legend: legend?.textContent?.trim(),
+        fieldset: fs.tagName,
+        described: (fs.getAttribute("aria-describedby") ?? "").split(/\s+/).every((id) =>
+          id && document.getElementById(id)
+        ),
+        optional: document.querySelector("#cat-ff-opt")!.closest(".form-field")!.querySelector(".form-field__optional")
+          ?.textContent?.trim(),
+        required: document.querySelector<HTMLInputElement>("#cat-ff-req")!.required,
+      };
+    });
+    if (!r.actionsIn) fail("FormActions: buttons should wrap at 375, not run off the start edge");
+    if (!r.oneColumn || !r.noOverflow) fail("FormGrid: a 320px container should give one column with no overflow");
+    if (r.fieldset !== "FIELDSET" || !String(r.legend).startsWith("Billing address") || !r.described) {
+      fail(`FormFieldset: expected a fieldset with its legend and description wired (${JSON.stringify(r)})`);
+    }
+    if (r.optional !== "(optional)") fail(`FormField optional: expected the "(optional)" marker (${r.optional})`);
+    if (!r.required) fail("FormField required: the control function should receive required");
+    await p.setViewport({ width: 1280, height: 900 });
+    const h = await p.evaluate(() => {
+      const f = document.querySelector("#cat-ff-h1")!.closest<HTMLElement>(".form-field")!;
+      const label = f.querySelector("label")!.getBoundingClientRect();
+      const control = document.querySelector("#cat-ff-h1")!.getBoundingClientRect();
+      return { beside: label.right <= control.left + 1 && Math.abs(label.top - control.top) < 20 };
+    });
+    if (!h.beside) fail("FormField layout horizontal: the label should sit beside the control from 768px");
+    await p.close();
+  });
+
+  await block("Textarea: autosize floor and maxRows", async () => {
+    const p = await open("textarea");
+    const r = await p.evaluate(async () => {
+      const auto = document.querySelector<HTMLTextAreaElement>("#cat-ta-auto")!;
+      const capped = document.querySelector<HTMLTextAreaElement>("#cat-ta-max")!;
+      capped.value = Array.from({ length: 12 }, (_, i) => `line ${i}`).join("\n");
+      capped.dispatchEvent(new Event("input", { bubbles: true }));
+      await new Promise((r) => setTimeout(r, 100));
+      const counter = document.querySelector("#cat-ta-cnt-counter");
+      return {
+        floor: auto.getBoundingClientRect().height,
+        cappedH: capped.getBoundingClientRect().height,
+        cappedScroll: capped.scrollHeight,
+        overflow: getComputedStyle(capped).overflowY,
+        live: counter?.getAttribute("aria-live"),
+        described: document.querySelector("#cat-ta-cnt")!.getAttribute("aria-describedby"),
+        small: getComputedStyle(document.querySelector("#cat-ta-sm")!).fontSize !==
+          getComputedStyle(document.querySelector("#cat-ta-lg")!).fontSize,
+      };
+    });
+    if (r.floor < 35) fail(`Textarea autosize: an empty box should be at least an input's height (${r.floor}px)`);
+    if (r.cappedH >= r.cappedScroll || r.overflow !== "auto") {
+      fail(
+        `Textarea maxRows: past four lines the box should stop and scroll (${r.cappedH} / ${r.cappedScroll}, ${r.overflow})`,
+      );
+    }
+    if (r.live !== "off" || !String(r.described).includes("cat-ta-cnt-counter")) {
+      fail(`Textarea counter: not a live region per keystroke, linked by aria-describedby (${r.live}, ${r.described})`);
+    }
+    if (!r.small) fail("Textarea size: sm and lg should differ");
+    await p.close();
+  });
+
+  await block("Editor: required, label, toolbar", async () => {
+    const p = await open("editor");
+    const r = await p.evaluate(async () => {
+      const out: Record<string, unknown> = {};
+      const surface = document.querySelector<HTMLElement>("#cat-ed-req-surface")!;
+      const label = document.querySelector<HTMLLabelElement>('label[for="cat-ed-req"]')!;
+      surface.scrollIntoView({ block: "center", behavior: "instant" });
+      out.labelledBy = surface.getAttribute("aria-labelledby");
+      out.labelId = label.id;
+      label.click();
+      out.labelFocus = document.activeElement === surface;
+      document.querySelector<HTMLButtonElement>("#cat-ed-req-go")!.click();
+      await new Promise((r) => setTimeout(r, 300));
+      out.invalid = surface.getAttribute("aria-invalid");
+      out.error = document.querySelector("#cat-ed-req")!.closest(".form-field")!.querySelector(".form-field__error")
+        ?.textContent?.trim();
+      out.focused = document.activeElement === surface;
+      out.posted = location.search.includes("editor");
+      const bar = document.querySelector<HTMLElement>("#cat-ed-req")!.closest(".editor")!
+        .querySelector<HTMLElement>(".editor__toolbar")!;
+      const stops = [...bar.querySelectorAll<HTMLElement>("button")].filter((b) =>
+        b.tabIndex >= 0 && b.getClientRects().length && !b.closest(".combobox__list")
+      );
+      out.stops = stops.length;
+      stops[0]?.focus();
+      stops[0]?.dispatchEvent(new KeyboardEvent("keydown", { key: "ArrowRight", bubbles: true, cancelable: true }));
+      out.moved = document.activeElement !== stops[0] && bar.contains(document.activeElement);
+      const dis = document.querySelector("#cat-ed-dis")!.closest(".editor")!.querySelector<HTMLElement>(
+        ".editor__tool:disabled",
+      );
+      out.disabledOpacity = dis ? Number(getComputedStyle(dis).opacity) : 1;
+      return out;
+    });
+    if (!r.labelId || !String(r.labelledBy).split(/\s+/).includes(String(r.labelId))) {
+      fail(`Editor: the FormField label should name the surface (aria-labelledby ${r.labelledBy})`);
+    }
+    if (!r.labelFocus) fail("Editor: a click on the FormField label should focus the surface");
+    if (r.invalid !== "true" || !r.error || !r.focused || r.posted) {
+      fail(`Editor required: an empty submit should report on the surface (${JSON.stringify(r)})`);
+    }
+    if (r.stops !== 1) fail(`Editor toolbar: one tab stop expected, found ${r.stops}`);
+    if (!r.moved) fail("Editor toolbar: ArrowRight should move between tools");
+    if ((r.disabledOpacity as number) >= 1) fail("Editor: a disabled tool should look disabled");
+    await p.setViewport({ width: 375, height: 800 });
+    const bar = await p.evaluate(() =>
+      document.querySelector<HTMLElement>("#note")!.closest(".editor")!
+        .querySelector<HTMLElement>(".editor__toolbar")!.getBoundingClientRect().height
+    );
+    if (bar > 52) fail(`Editor at 375: the toolbar should be one scrolling row (${bar}px tall)`);
+    await p.close();
+  });
+
+  await block("Otp and Dropzone required; Dropzone accept/maxSize; card grouping shared", async () => {
+    const p = await open("otp");
+    const otp = await p.evaluate(async () => {
+      document.querySelector<HTMLButtonElement>("#cat-otp-req-go")!.click();
+      await new Promise((r) => setTimeout(r, 300));
+      const cell = document.querySelector<HTMLElement>("#cat-otp-req-1")!;
+      return {
+        invalid: cell.getAttribute("aria-invalid"),
+        error: document.getElementById("cat-otp-req-error")?.textContent?.trim() ??
+          cell.closest(".otp")!.parentElement!.querySelector(".form-field__error")?.textContent?.trim(),
+        posted: location.search.includes("otp"),
+        ring: (() => {
+          const c = document.querySelector<HTMLElement>("#cat-otp-inv-1")!;
+          return getComputedStyle(c).boxShadow;
+        })(),
+      };
+    });
+    if (otp.invalid !== "true" || otp.error !== "Enter the code we sent you." || otp.posted) {
+      fail(`Otp required: an empty submit should report on the first cell (${JSON.stringify(otp)})`);
+    }
+    await p.close();
+
+    const d = await open("dropzone");
+    const dz = await d.evaluate(async () => {
+      const input = document.querySelector<HTMLInputElement>("#cat-dz-req-input")!;
+      document.querySelector<HTMLButtonElement>("#cat-dz-req-go")!.click();
+      await new Promise((r) => setTimeout(r, 300));
+      const field = input.closest(".form-field")!;
+      const empty = field.querySelector(".form-field__error")?.textContent?.trim();
+      const dt = new DataTransfer();
+      dt.items.add(new File(["zip"], "archive.zip", { type: "application/zip" }));
+      input.files = dt.files;
+      input.dispatchEvent(new Event("change", { bubbles: true }));
+      const wrong = input.validationMessage;
+      const big = new DataTransfer();
+      big.items.add(new File([new Uint8Array(2 * 1024 * 1024)], "huge.png", { type: "image/png" }));
+      input.files = big.files;
+      input.dispatchEvent(new Event("change", { bubbles: true }));
+      const tooBig = input.validationMessage;
+      const badge = document.querySelector<HTMLElement>(".dropzone__file-icon")!;
+      return {
+        empty,
+        wrong,
+        tooBig,
+        frame: getComputedStyle(input.closest(".dropzone__area")!).borderTopStyle,
+        attr: input.closest(".dropzone")!.getAttribute("data-cat"),
+        badge: parseFloat(getComputedStyle(badge).fontSize),
+      };
+    });
+    if (dz.empty !== "Add at least one screenshot.") {
+      fail(`Dropzone required: expected the required message (${dz.empty})`);
+    }
+    if (!/archive\.zip/.test(dz.wrong)) fail(`Dropzone accept: a dropped .zip should be refused (${dz.wrong})`);
+    if (!/huge\.png/.test(dz.tooBig)) fail(`Dropzone maxSize: a 2 MB file should be refused (${dz.tooBig})`);
+    if (dz.frame !== "solid") fail(`Dropzone: an invalid area should show the danger frame (${dz.frame})`);
+    if (dz.attr !== "dropzone-contract") fail("Dropzone attrs: expected the caller's attribute on the root");
+    if (dz.badge < 11) fail(`Dropzone: the file-type badge is ${dz.badge}px (floor 11)`);
+    await d.close();
+
+    const c = await open("card-fields");
+    const card = await c.evaluate(() => {
+      const input = document.querySelector<HTMLInputElement>("#card-number")!;
+      input.value = "378282246310005";
+      input.dispatchEvent(new Event("input", { bubbles: true }));
+      // deno-lint-ignore no-explicit-any
+      const shared = (globalThis as any).uiCard?.group("378282246310005");
+      return { field: input.value, shared };
+    });
+    if (card.field !== "3782 822463 10005" || card.shared !== card.field) {
+      fail(`CardFields: the grouping should be uiCard's (field ${card.field}, uiCard ${card.shared})`);
+    }
+    await c.close();
+  });
+}
+
 async function round4Gaps(group: string): Promise<void> {
   if (group !== "data") return;
   const open = async (name: string, width = 1280, touch = false) => {
@@ -22283,7 +22741,7 @@ for (const group of catalogueGroups) {
         ?.textContent,
     }));
     check(
-      reveal.type === "text" && reveal.pressed === "true" && reveal.label === "Hide",
+      reveal.type === "text" && reveal.pressed === null && reveal.label === "Hide password",
       `forms: Show/Hide toggle (${JSON.stringify(reveal)})`,
     );
     await page.click('[data-password-reveal][aria-controls="cv-password"]');
@@ -23072,6 +23530,7 @@ for (const group of catalogueGroups) {
   await displayRound4(group.id).catch((e) => fail(`${group.id}: the round 4 display checks threw: ${e}`));
   await actionCollapseRound4(group.id).catch((e) => fail(`${group.id}: the collapsed action strip checks threw: ${e}`));
   await round4Gaps(group.id).catch((e) => fail(`${group.id}: the round 4 gap checks threw: ${e}`));
+  await uiReviewFields(group.id).catch((e) => fail(`${group.id}: the UI review fields checks threw: ${e}`));
 }
 
 await browser.close();
