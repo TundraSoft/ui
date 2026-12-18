@@ -1,6 +1,17 @@
 import { type Html, html } from "@tundralibs/rapid/ui";
 import { type Attrs, classAttrs, mergeAttrs, renderAttrs } from "../../shared/attrs.ts";
 import { cx } from "../../shared/classnames.ts";
+import { Icon } from "../../shared/icons.ts";
+import { resolveLabels } from "../../shared/labels.ts";
+
+/** The text `LogoCloud` prints of its own. */
+export type LogoCloudLabels = {
+  /** Accessible name of the marquee's pause control (a checkbox: checked is paused). Default "Pause the moving logos". */
+  pause: string;
+};
+
+/** English defaults of `LogoCloudLabels`. */
+export const LOGO_CLOUD_LABELS: LogoCloudLabels = { pause: "Pause the moving logos" };
 
 /** Logos per row from 992px up (two below 576, three between). */
 export type LogoCloudColumns = "3" | "4" | "5" | "6";
@@ -54,7 +65,10 @@ export type LogoCloudLogo = {
 };
 
 export type LogoCloudProps = {
-  /** With a `title`, the title's id is `<id>-title` and the list is labelled by it. */
+  /**
+   * With a `title`, the title's id is `<id>-title` and the list is
+   * labelled by it; a marquee's pause control is `<id>-pause`.
+   */
   id?: string;
   /** The line over the logos — "Trusted by 4,000 teams". */
   title?: string | Html;
@@ -69,7 +83,10 @@ export type LogoCloudProps = {
    * technology, its images without `alt`, its links out of the tab
    * order); the edges fade; it holds still while the pointer is over it
    * or focus is inside it, and the browser brings a focused logo into
-   * view. Under reduced motion it is a static wrapped row.
+   * view. A pause control (first in the tab order, drawn after the row)
+   * stops it for good — by keyboard, touch or pointer, with no script
+   * (WCAG 2.2.2). Under reduced motion it is a static wrapped row, with
+   * no control. The speed is `--logo-cloud-duration`, one pass.
    */
   marquee?: boolean;
   /**
@@ -90,17 +107,25 @@ export type LogoCloudProps = {
   align?: LogoCloudAlign;
   /** `eager` for a cloud in the first screen. @default "lazy" */
   loading?: "lazy" | "eager";
+  /** Built-in text; see `LogoCloudLabels`. */
+  labels?: Partial<LogoCloudLabels>;
   attrs?: Attrs;
 };
+
+/** A deterministic id for a cloud without one: its logos' names. */
+const slug = (text: string): string =>
+  text.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "").slice(0, 48) || "logos";
 
 /**
  * "Trusted by" logos: a titled set of images or inline SVGs as a
  * responsive grid, or one endlessly scrolling row (`marquee`). Every logo
  * is an image with its `alt` — optionally a link — at one height
  * (`--logo-cloud-height`), whatever the artwork's proportions. There is no
- * script: the marquee, its pause and its reduced-motion fallback are CSS.
+ * script: the marquee, its pause control and its reduced-motion fallback
+ * are CSS.
  */
 export function LogoCloud(props: LogoCloudProps): Html {
+  const l = resolveLabels(LOGO_CLOUD_LABELS, props.labels);
   const titleId = props.title && props.id ? `${props.id}-title` : undefined;
   const loading = props.loading ?? "lazy";
 
@@ -157,9 +182,19 @@ export function LogoCloud(props: LogoCloudProps): Html {
   // sits between two copies: it is then never left of the viewport's
   // scroll origin, so the browser can scroll any focused logo into view,
   // and wherever that leaves the viewport a copy fills what follows.
+  // The pause control is a real checkbox (checked = paused) before the
+  // viewport, so `:checked ~` reaches the track with no script; its label
+  // is the visible button, drawn after the row.
+  const pauseId = `${props.id ?? `logo-cloud-${slug(props.logos.map((x) => x.alt).join(" "))}`}-pause`;
   const body = props.marquee
     ? html`
-      <div class="logo-cloud__viewport">
+      <input class="logo-cloud__pause-input" type="checkbox" id="${pauseId}" aria-label="${l.pause}"><label
+        class="logo-cloud__pause" for="${pauseId}"><span class="logo-cloud__pause-icon logo-cloud__pause-icon--pause"
+                aria-hidden="true">${Icon("pause", { size: 14 })}</span><span
+                class="logo-cloud__pause-icon logo-cloud__pause-icon--play" aria-hidden="true">${Icon("play", {
+                  size: 14,
+                })}</span></label>
+            <div class="logo-cloud__viewport">
         <div class="logo-cloud__track">${list(true)}${list(false)}${list(true)}</div>
       </div>
     `

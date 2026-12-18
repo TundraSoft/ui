@@ -12,7 +12,7 @@ export const usage: Record<string, UsageExample[]> = {
       render: () =>
         Carousel({
           id: "stories",
-          label: "Customer stories",
+          ariaLabel: "Customer stories",
           perView: "3",
           peek: true,
           items: ["Northwind", "Contoso", "Fabrikam", "Globex"].map((name) =>
@@ -32,7 +32,7 @@ export const usage: Record<string, UsageExample[]> = {
       render: () =>
         Carousel({
           id: "plans",
-          label: "Plans",
+          ariaLabel: "Plans",
           effect: "depth",
           items: ["Starter", "Team", "Business", "Enterprise"].map((name) => Card({ title: name, body: "Per seat" })),
         }),
@@ -44,7 +44,7 @@ export const usage: Record<string, UsageExample[]> = {
       render: () =>
         Carousel({
           id: "screens",
-          label: "Screens",
+          ariaLabel: "Screens",
           effect: "coverflow",
           coverflow: "overlap",
           items: ["Overview", "Links", "Analytics", "Domains"].map((name) => Card({ title: name, body: "A screen" })),
@@ -55,7 +55,7 @@ export const usage: Record<string, UsageExample[]> = {
       render: () =>
         Carousel({
           id: "shots",
-          label: "Screenshots",
+          ariaLabel: "Screenshots",
           loop: true,
           autoplay: 5000,
           items: [1, 2, 3].map((n) =>
@@ -72,7 +72,7 @@ export const usage: Record<string, UsageExample[]> = {
       render: () =>
         Carousel({
           id: "tour",
-          label: "How it works",
+          ariaLabel: "How it works",
           controls: "sides",
           scroll: "page",
           stack: "md",

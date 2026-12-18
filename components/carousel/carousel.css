@@ -104,7 +104,8 @@ html:not(.js) .carousel__bar {
   height: 8px;
   margin: auto;
   border-radius: var(--radius-full);
-  background: var(--color-border-strong);
+  /* The control colour: a dot is a control, and needs 3:1 on the page. */
+  background: var(--color-border-control);
   transition: width var(--transition-base), background var(--transition-base);
 }
 
@@ -121,6 +122,27 @@ html:not(.js) .carousel__bar {
   display: flex;
   gap: var(--space-2);
   margin-inline-start: auto;
+}
+
+/* The autoplay's stop / start button leads the bar; its icon follows the
+   state (carousel.js renames it). Nothing to stop under reduced motion. */
+.carousel__rotate-icon {
+  display: inline-flex;
+}
+
+.carousel__rotate-icon--start,
+.carousel[data-carousel-stopped] .carousel__rotate-icon--stop {
+  display: none;
+}
+
+.carousel[data-carousel-stopped] .carousel__rotate-icon--start {
+  display: inline-flex;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .carousel__rotate {
+    display: none;
+  }
 }
 
 /* A paused autoplay shows it is paused: the active dot dims a touch. */
