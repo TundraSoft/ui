@@ -25,8 +25,23 @@ Input({ value: "bad", invalid: true }); // aria-invalid + danger border
 Input({ type: "date", name: "due" }); // renders the DatePicker
 Input({ type: "month", name: "billing" }); // renders the MonthPicker
 Input({ type: "week", name: "timesheet" }); // renders the DatePicker in week mode
+Input({ type: "number", name: "qty", min: 1 }); // renders the NumberInput (stepper: false keeps the bare field)
+Input({ type: "file", name: "doc" }); // the FileInput; "color" the ColorPicker, "range" the Slider
+Input({ id: "ref", value: "INV-2041", readonly: true, describedBy: "ref-help" });
 Input({ size: "sm" | "md" | "lg" });
 ```
+
+`number`, `file`, `color` and `range` render the kit control in place of the browser's (it needs an `id` or a `name` for
+its parts' ids; without either the native field stays). A read-only field is drawn on the sunken ground with
+full-contrast text — shown, not editable, and not disabled. `describedBy` adds ids to the control's `aria-describedby`
+(a FormField's help or error), joined with the counter's and anything in `attrs`. Masks (`mask: "date" | "time"`) are
+the typed-entry alternative to the pickers, for a birth date or a card expiry where a calendar only slows the person
+down.
+
+`FloatingInput` puts the label inside the field and lifts it once the field is focused or filled — over the password,
+search, suffix, email-domain and mask variants too. A variant with something before the value (`prefix`, a url `scheme`,
+tel `countries`, a currency mask, an expanding search) or a type that renders another control has no room inside, so its
+label is stacked above the field instead.
 
 `type: "password"` renders the [password field](#password-input-type-password) — the same `<input>` with a Show/Hide
 toggle, and `strength` / `strengthMin` / `match` for sign-up forms; `reveal: false` is the bare control. Constraints are
@@ -110,7 +125,11 @@ field submits whatever was typed, so the server parses leniently either way.
 ```ts
 Textarea({ id: "bio", name: "bio", rows: 4, placeholder: "A short bio…" });
 Textarea({ id: "memo", name: "memo", maxLength: 280, counter: true, autosize: true }); // counter + grows with the content
+Textarea({ id: "reply", name: "reply", autosize: true, maxRows: 6, size: "sm" }); // grows to six lines, then scrolls
 ```
+
+An autosizing box is never shorter than an input of its `size`; `maxRows` (or `--textarea-autosize-max`) caps it and
+past the cap it scrolls. `describedBy` joins the counter's id in `aria-describedby`.
 
 ### [Select](./reference/components-select.md)
 
@@ -396,7 +415,9 @@ Otp({ id: "code", name: "code", value: "48213", length: 5, error: "That code has
 
 Cells auto-advance, a paste or SMS autofill spreads across them, Backspace walks back, `otp:complete` fires when full
 (`autoSubmit` calls `form.requestSubmit()`). One `autocomplete="one-time-code"` input submits; without JS it is the
-control. `resend` puts a [Resend](./reference/components-resend.md) under the cells.
+control. `resend` puts a [Resend](./reference/components-resend.md) under the cells. `help` is the text under the cells
+(`<id>-help`, FormField's name for it). `required` (+ `requiredMessage`) is reported on the first cell, `invalid` draws
+the danger frame for a message rendered elsewhere, and `describedBy` adds its id to the cells.
 
 Checking a code has three result states (`data-otp-state`, the `OtpState` union). `checking`: the cells tint and bob in
 turn. `ok`: they close in on the centre and a tick takes their place. `bad`: they shake in the danger colour, then the
@@ -556,6 +577,12 @@ Dropzone({
 });
 ```
 
+The field contract is the same as every other control's: `required` / `requiredMessage`, `invalid`, `describedBy`,
+`disabled` and `attrs` on the root. `accept`, `maxSize` (bytes) and `maxFiles` are checked in the page for every pick
+and every drop — the picker filters by `accept`, a file dropped on the area does not — and a refused file becomes the
+input's custom validity (`labels.wrongType` / `tooLarge` / `tooMany`), so the validator reports it and the submit waits.
+The server checks again.
+
 A native `<input type=file>` covers the area. Upload rows are server state (`progress` is a native `<progress>`;
 `removeHref` renders a POST form that swaps the row out). Put the dropzone in a `Form` with `data-action` /
 `data-target="#<dropzone id>"` / `data-swap="outer"` and the upload is a swap: dropzone.js renders a pending row per
@@ -603,8 +630,15 @@ NumberInput({ id: "budget", name: "budget", value: 125000, step: 500, format: "g
 ```
 
 A native `<input type="number">` between − and + steppers (hold to repeat; a stepper disables at `min`/`max`), the
-browser's own spin buttons hidden. `format: "group"` shows thousands separators while the field is blurred and submits
-the raw number. Without the script the native control stands alone.
+browser's own spin buttons hidden. **− / + and ArrowDown / ArrowUp add or take away `step` from the value that is
+there**, clamped to `min`/`max`: with `min: 1, step: 1000`, 600 and + gives 1600 (the browser's own `stepUp()` counts
+its grid from `min` and gives 1001). PageUp / PageDown move ten steps. Any value can be typed — the script sets the
+native step to `any`, so 600 is not refused. `snap: true` keeps the browser's grid instead (a value off it is refused,
+and the steppers land on it) — for quantities sold in packs. `readonly`, `describedBy`, `messages`, `autocomplete` and
+`inputAttrs` (attributes on the native input; `attrs` stays on the root) make it a field like Input;
+`Input({ type:
+"number" })` renders it. `format: "group"` shows thousands separators while the field is blurred and
+submits the raw number. Without the script the native control stands alone.
 
 ```ts
 FormField({
@@ -674,13 +708,21 @@ Editor({
   id: "post",
   name: "body",
   mode: "markdown",
-  label: "Post body",
+  ariaLabel: "Post body",
   toolbar: "full", // "full" | "basic" | "minimal"
   previewAction: "/preview",
   uploadAction: "/uploads",
   maxLength: 5000,
 });
-Editor({ id: "bio", name: "bio", mode: "html", toolbar: "basic", statusBar: false, label: "Bio", value: trustedHtml });
+Editor({
+  id: "bio",
+  name: "bio",
+  mode: "html",
+  toolbar: "basic",
+  statusBar: false,
+  ariaLabel: "Bio",
+  value: trustedHtml,
+});
 ```
 
 Markdown: a textarea with a grouped icon toolbar — a block-style picker (paragraph, H1–H3), bold/italic/strikethrough,
@@ -695,6 +737,13 @@ plain text, as in other editors), and the HTML that submits carries no inline st
 word and character counts (`maxLength` counts down) and drop or paste an image to `uploadAction` (a multipart `file`,
 answered with the URL as text) with a placeholder while it uploads. Sanitise on the server; the initial HTML value is
 trusted.
+
+In a `FormField`, the html editor is a field like the others: the label names the surface and a click on it focuses the
+surface (label-control.js, through `data-field-control`), `describedBy` lands on the surface, and `required` is reported
+on it — its hidden textarea is a `data-validate-proxy` for the surface, so both `Form({ validate })` and a plain form
+show the message instead of refusing silently; empty paragraphs count as empty. The main toolbar is one tab stop: ← / →
+(mirrored in RTL), Home and End move between the tools and disabled ones are skipped. Below 576px it is one row that
+scrolls sideways instead of wrapping over the text.
 
 `sourceView: true` (html mode) adds a **Visual / HTML** switch. The HTML view is the editor's own textarea — the field
 that submits — shown as source to read and edit by hand, with the formatting tools disabled. Going back to Visual, the
@@ -858,9 +907,41 @@ a plain form the browser checks (form.js takes the `invalid` event), on the fiel
 `InputGroup`). Nothing shakes under reduced motion; the inline message and the focus move are the signal that does not
 depend on it. A script with its own check calls `uiMotion.shake(control)` for the same beat.
 
-`Form({ error })` renders rAPId's `RapidFormError` as a banner (`FormErrorAlert`), `FormField({ error })` wires
-`aria-describedby` and `aria-invalid` through the `control` callback, `FormGrid` is a 12-column field grid,
-`FormActions` the button row.
+**The one field contract.** Every field control takes the same four things, the same way: `invalid` (the danger frame),
+`describedBy` (ids for `aria-describedby`), `required` (+ `requiredMessage`) and `messages` (per-rule text for the
+validator) — Input, Textarea, NumberInput, Otp, Dropzone, Editor and the pickers. `FormField`'s `control` callback
+receives `{ id, describedBy, invalid, required }`; spread it:
+
+```ts
+FormField({
+  id: "email",
+  label: "Email",
+  required: true,
+  help: "We never share it.",
+  error: fields.email,
+  control: (a) => Input({ id: a.id, name: "email", type: "email", ...a }),
+});
+```
+
+A composite control (an email with a domain Select, a tel with a country code, a TimePicker) reports one error: each
+error slot belongs to the control that wrote it (`data-for`), and a part that checks valid never clears another part's
+message. The control's frame turns red — a group, a NumberInput, an editor, an Otp's cells — from the server's class and
+from the validator's `aria-invalid` alike, and stays red while focused. Outside a FormField the message goes after the
+control's outermost wrapper. Messages are written once per change (a polite region; `role="alert"` only on submit), and
+the counter speaks only from 90% of its limit. With `validateAction`, the field shows a running bar while the server
+checks, and `messages.valid` ("Available.") once it answers with nothing to say.
+
+**The error summary.** `Form({ error, fieldLabels, fieldIds })` renders the banner (`FormErrorAlert`) as a list of
+links: each item names its field by label and focuses it on click. A label you do not pass is read from the field's own
+`<label>` in the page, an id you do not pass is the field's name. The banner takes focus when it arrives by a swap.
+
+`FormField({ optional: true })` prints "(optional)" (`labels.optional`) instead of marking the required ones with `*`;
+`layout: "horizontal"` puts the label beside the control from 768px (a settings page).
+`FormFieldset({ legend,
+description, content, error, required })` is the `<fieldset>` for a group that one `<label for>`
+cannot name — a set of radios, an address block — with the same error wiring as a field. `FormGrid` is a 12-column grid
+that reads its own width (a container query): narrower than 36rem every field takes the row, whatever the viewport.
+`FormActions` is the button row; it wraps.
 
 `Form` lays its children out as a column of fields (`.form`). A form that is not a column turns that off with
 `layout: false` and brings its own class in `attrs`: a filter bar (`attrs: { class: "d-flex gap-2" }`, or your toolbar's

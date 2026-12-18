@@ -15,46 +15,29 @@
  * wins. The English below is only for hand-written markup.
  */
 (() => {
-  // id, prefix, the attribute that names it, the name without one
-  const BRANDS = [
-    ["amex", /^3[47]/, "data-label-amex", "Amex"],
-    ["visa", /^4/, "data-label-visa", "Visa"],
-    ["mastercard", /^(5[1-5]|2[2-7])/, "data-label-mastercard", "Mastercard"],
-    ["discover", /^6(011|5)/, "data-label-discover", "Discover"],
-    ["diners", /^3(0[0-5]|[68])/, "data-label-diners", "Diners"],
-    ["jcb", /^35/, "data-label-jcb", "JCB"],
-  ];
+  // The brand, the grouping and the checksum are uiCard's (shared/js/card-number.js),
+  // the one place a card number is formatted; here: the attribute that names
+  // each brand, and the name without one.
+  const NAMES = {
+    amex: ["data-label-amex", "Amex"],
+    visa: ["data-label-visa", "Visa"],
+    mastercard: ["data-label-mastercard", "Mastercard"],
+    discover: ["data-label-discover", "Discover"],
+    diners: ["data-label-diners", "Diners"],
+    jcb: ["data-label-jcb", "JCB"],
+  };
 
   /** A label the template rendered on the root, else the English fallback. */
   const label = (root, name, fallback) => root?.getAttribute(name) || fallback;
 
   const digits = (v) => v.replace(/\D/g, "");
 
-  function group(d, brand) {
-    if (brand === "amex") return [d.slice(0, 4), d.slice(4, 10), d.slice(10, 15)].filter(Boolean).join(" ");
-    return d.match(/.{1,4}/g)?.join(" ") ?? "";
-  }
-
-  function luhn(d) {
-    let sum = 0;
-    let double = false;
-    for (let i = d.length - 1; i >= 0; i--) {
-      let n = Number(d[i]);
-      if (double) {
-        n *= 2;
-        if (n > 9) n -= 9;
-      }
-      sum += n;
-      double = !double;
-    }
-    return sum % 10 === 0;
-  }
-
   function updateNumber(input) {
     const root = input.closest("[data-card-fields]");
-    const d = digits(input.value).slice(0, 19);
-    const brand = BRANDS.find(([, re]) => re.test(d));
-    const formatted = group(d, brand?.[0]);
+    const card = globalThis.uiCard;
+    const brand = card.brand(digits(input.value));
+    const formatted = card.group(input.value);
+    const d = digits(formatted);
     if (input.value !== formatted) {
       // The caret stays after the same number of digits, so a digit typed
       // or deleted mid-number does not throw it to the end.
@@ -70,17 +53,17 @@
       }
     }
     if (root) {
-      root.dataset.brand = brand?.[0] ?? "";
+      root.dataset.brand = brand;
       const slot = root.querySelector("[data-card-brand]");
-      if (slot) slot.textContent = d.length >= 2 && brand ? label(root, brand[2], brand[3]) : "";
+      if (slot) slot.textContent = d.length >= 2 && brand ? label(root, ...NAMES[brand]) : "";
       const cvc = root.querySelector("[data-card-cvc]");
       if (cvc) {
-        const len = brand?.[0] === "amex" ? 4 : 3;
+        const len = brand === "amex" ? 4 : 3;
         cvc.setAttribute("maxlength", String(len));
         cvc.setAttribute("pattern", `[0-9]{${len}}`);
       }
       const complete = d.length >= 13;
-      const bad = root.hasAttribute("data-luhn") && complete && !luhn(d);
+      const bad = root.hasAttribute("data-luhn") && complete && !card.luhn(d);
       input.setCustomValidity(
         bad ? input.getAttribute("data-msg-luhn") || label(root, "data-label-luhn", "Check the card number") : "",
       );

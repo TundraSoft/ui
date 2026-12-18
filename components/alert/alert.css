@@ -155,3 +155,41 @@ p.alert__text {
     --alert-aside-indent: calc(var(--alert-icon-size) + var(--space-3));
   }
 }
+
+/*
+ * FormErrorAlert: the error summary. Each field is a link — its label,
+ * then the message — that moves focus to the control (form.js). A label
+ * the server did not know stays empty until the script finds it in the
+ * form, and an empty one takes no room.
+ */
+.alert[data-form-errors]:focus-visible {
+  @mixin focus-ring var(--ring-offset);
+}
+
+.form-errors__list {
+  gap: var(--space-1);
+}
+
+.form-errors__link {
+  display: inline-flex;
+  flex-wrap: wrap;
+  gap: 0 var(--space-2);
+  color: inherit;
+  text-decoration: underline;
+  text-underline-offset: 0.2em;
+}
+
+.form-errors__link:focus-visible {
+  @mixin focus-ring 2px;
+}
+
+.alert__field-name.form-errors__name {
+  font-family: inherit;
+  font-size: inherit;
+  font-weight: var(--font-weight-semibold);
+  opacity: 1;
+}
+
+.form-errors__name:empty {
+  display: none;
+}

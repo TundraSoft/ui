@@ -2066,7 +2066,7 @@ function doubledAttributes(markup: string, name: string): string[] {
   const diffs = out(html`${DiffView({ lines, title: "t" })}${DiffView({ lines, view: "split", maxHeight: "sm" })}`);
   const fresh = { editors: fnv(editors), diffs: fnv(diffs) };
   check(
-    fresh.editors === "5df546eb" && fresh.diffs === "2d7010e7",
+    fresh.editors === "178b9685" && fresh.diffs === "2d7010e7",
     `Editor / DiffView without the new props no longer render their original markup (${JSON.stringify(fresh)})`,
   );
   for (const added of ["data-suggest", "editor__suggest", "mention"]) {
@@ -2928,6 +2928,10 @@ if (await pathExists("dist/ui.js") && await pathExists("dist/ui.css")) {
     out(Zone({
       id: "z",
       name: "f",
+      accept: "image/*",
+      maxSize: 1000,
+      maxFiles: 2,
+      multiple: true,
       files: [{ name: "1", progress: 40 }, { name: "2", removeHref: "/r" }],
       labels: marked(DROPZONE_LABELS),
     })),
@@ -2983,6 +2987,21 @@ if (await pathExists("dist/ui.js") && await pathExists("dist/ui.css")) {
     out(PlainForm({ validate: true, saveBar: true, content: html``, labels: marked(FORM_LABELS) })),
     { script: "components/form/form.js" },
   );
+  {
+    const { FORM_FIELD_LABELS, FormField: Field, FormFieldset: Fieldset } = await import(
+      "../../components/form-field/form-field.ts"
+    );
+    const l = marked(FORM_FIELD_LABELS);
+    await translated(
+      "FormField / FormFieldset",
+      FORM_FIELD_LABELS,
+      out(
+        html`${Field({ id: "f", label: "1", optional: true, control: html``, labels: l })}${
+          Fieldset({ legend: "2", optional: true, content: html``, labels: l })
+        }`,
+      ),
+    );
+  }
   await translated(
     "Lightbox",
     LIGHTBOX_LABELS,
@@ -3359,7 +3378,8 @@ if (await pathExists("dist/ui.js") && await pathExists("dist/ui.css")) {
         }`,
       );
       check(
-        plain.includes('aria-live="polite">3 / 9</span>') && plain.includes('aria-live="polite">0 / 9</span>') &&
+        // The counter is read on demand (aria-describedby), not announced per keystroke.
+        plain.includes('aria-live="off">3 / 9</span>') && plain.includes('aria-live="off">0 / 9</span>') &&
           !plain.includes("data-label-counter"),
         `Input / Textarea: the counter's default wording changed, or travels when it need not (${plain})`,
       );
@@ -4211,13 +4231,7 @@ if (await pathExists("dist/ui.js") && await pathExists("dist/ui.css")) {
     );
     has("Lightbox label", Viewer({ id: "l", items: [], label: "old" }), 'aria-label="old"');
     has("Lightbox ariaLabel", Viewer({ id: "l", items: [], label: "old", ariaLabel: "new" }), 'aria-label="new"');
-    has("Editor label", Editor({ id: "e", name: "e", mode: "html", label: "old" }), 'aria-label="old"');
-    const named = has(
-      "Editor ariaLabel",
-      Editor({ id: "e", name: "e", mode: "html", label: "old", ariaLabel: "new" }),
-      'aria-label="new"',
-    );
-    check(!named.includes('aria-label="old"'), "Editor: ariaLabel must win over label");
+    has("Editor ariaLabel", Editor({ id: "e", name: "e", mode: "html", ariaLabel: "new" }), 'aria-label="new"');
     has("Avatar statusLabel", Avatar({ initials: "1", status: "busy", statusLabel: "old" }), ">old<");
     has("CodeBlock copyLabel", CodeBlock({ code: "1", copyLabel: "old" }), 'aria-label="old"');
     has(
@@ -4246,14 +4260,6 @@ if (await pathExists("dist/ui.js") && await pathExists("dist/ui.css")) {
       'aria-label="find"',
       'placeholder="type"',
       ">none<",
-    );
-    has(
-      "CardFields messages.luhn / expired",
-      CardFields({ luhn: true, messages: { luhn: "sum", expired: "late" } }),
-      'data-msg-luhn="sum"',
-      'data-label-luhn="sum"',
-      'data-msg-expired="late"',
-      'data-label-expired="late"',
     );
     // A prop set at the call site wins over the same entry of `labels`.
     has(
@@ -4948,7 +4954,7 @@ if (await pathExists("dist/ui.js") && await pathExists("dist/ui.css")) {
       statusBar: false,
     }));
     check(
-      fnv1a(md) === "6f4bc77" && fnv1a(rich) === "6737134d",
+      fnv1a(md) === "6f4bc77" && fnv1a(rich) === "d640afb",
       `Editor: the markup of an editor without the new props changed (hashes ${fnv1a(md)} ${fnv1a(rich)})`,
     );
     const split = out(Editor({ id: "s", name: "s", preview: "split", previewAction: "/p" }));
@@ -5395,6 +5401,273 @@ if (await pathExists("dist/ui.js") && await pathExists("dist/ui.css")) {
       /forced-colors: active[\s\S]*\.sheet__panel/.test(sheetCss) && sheetCss.includes("85svh"),
     "feedback CSS lost a rule (busy scroll, toast clearance, sheet forced colours / svh)",
   );
+}
+
+// UI review: fields — the one field contract (invalid, describedBy, required,
+// messages taken the same way by every field control), FormFieldset, the
+// horizontal and optional FormField, the error summary, Input's delegation of
+// number / file / color / range, NumberInput stepping from the value, Otp and
+// Dropzone required, the html Editor's proxy and label hook, card grouping.
+{
+  const { FormField: Field, FormFieldset: Fieldset } = await import("../../components/form-field/form-field.ts");
+  const { FormErrorAlert } = await import("../../components/alert/alert.ts");
+  const { Form: F } = await import("../../components/form/form.ts");
+  const { Input: In, FloatingInput: Floating } = await import("../../components/input/input.ts");
+  const { Textarea: Ta } = await import("../../components/textarea/textarea.ts");
+  const { NumberInput: Num } = await import("../../components/number-input/number-input.ts");
+  const { Otp: Code } = await import("../../components/otp/otp.ts");
+  const { Dropzone: Drop } = await import("../../components/dropzone/dropzone.ts");
+  const { Editor: Ed } = await import("../../components/editor/editor.ts");
+  const { CardFields: Card } = await import("../../components/card-fields/card-fields.ts");
+  const has = (what: string, markup: string, ...parts: string[]) => {
+    const missing = parts.filter((part) => !markup.includes(part));
+    check(missing.length === 0, `UI review fields — ${what}: missing ${missing.join(" | ")} in ${markup}`);
+    return markup;
+  };
+  const lacks = (what: string, markup: string, ...parts: string[]) => {
+    const found = parts.filter((part) => markup.includes(part));
+    check(found.length === 0, `UI review fields — ${what}: should not contain ${found.join(" | ")} in ${markup}`);
+  };
+
+  // FieldA11y carries required; the plain FormField is unchanged by the new props.
+  let seen: { required?: boolean } = {};
+  render(Field({ id: "r", label: "R", required: true, control: (a) => (seen = a, html``) }));
+  check(seen.required === true, "FormField: the control function should receive required");
+  has(
+    "FormField optional",
+    out(Field({ id: "o", label: "O", optional: true, control: html`` })),
+    "form-field__optional",
+    "(optional)",
+  );
+  lacks(
+    "FormField optional",
+    out(Field({ id: "o", label: "O", optional: true, control: html`` })),
+    "form-field__required",
+  );
+  has(
+    "FormField horizontal",
+    out(Field({ id: "h", label: "H", layout: "horizontal", control: html`` })),
+    "form-field--horizontal",
+  );
+  lacks(
+    "FormField stacked",
+    out(Field({ id: "s", label: "S", control: html`` })),
+    "form-field--horizontal",
+    "data-for",
+  );
+  has(
+    "FormFieldset",
+    out(Fieldset({ id: "fs", legend: "Address", description: "As printed", error: "Fill it in", content: html`x` })),
+    "<fieldset",
+    '<legend class="form-fieldset__legend"',
+    'id="fs-description"',
+    'id="fs-error"',
+    'aria-describedby="fs-description fs-error"',
+    'aria-invalid="true"',
+    "data-validate-field",
+  );
+
+  // Error summary: labels and links; the key column goes when no label is known.
+  const summary = out(FormErrorAlert({ message: "Fix", fields: { email: "Bad", other: "Worse" } }, {
+    labels: { email: "Email address" },
+    ids: { email: "signup-email" },
+  }));
+  has(
+    "FormErrorAlert",
+    summary,
+    "data-form-errors",
+    'tabindex="-1"',
+    'href="#signup-email"',
+    ">Email address</span>",
+    'href="#other"',
+    'class="alert__field-name form-errors__name"></span>',
+  );
+  has(
+    "Form fieldLabels / fieldIds",
+    out(
+      F({
+        error: { message: "Fix", fields: { a: "x" } },
+        fieldLabels: { a: "Alpha" },
+        fieldIds: { a: "f-a" },
+        content: html``,
+      }),
+    ),
+    'href="#f-a"',
+    ">Alpha</span>",
+  );
+
+  // Input: describedBy, delegation, counter, clear icon, FloatingInput.
+  has(
+    "Input describedBy",
+    out(In({ id: "d", describedBy: "d-help", attrs: { "aria-describedby": "x" } })),
+    'aria-describedby="d-help x"',
+  );
+  has(
+    "Input type number",
+    out(In({ id: "n", type: "number", min: 1, step: 5, messages: { min: "Too few" } })),
+    'class="number-input',
+    'data-msg-min="Too few"',
+    'min="1"',
+  );
+  lacks("Input type number, stepper: false", out(In({ id: "n", type: "number", stepper: false })), "number-input");
+  lacks("Input type number, no id or name", out(In({ type: "number" })), "number-input", 'id="');
+  has("Input type file", out(In({ id: "f", type: "file" })), 'class="file-input"');
+  has("Input type color", out(In({ id: "c", type: "color", value: "#ff0000" })), 'class="color-picker"');
+  has("Input type range", out(In({ id: "s", type: "range", min: 0, max: 5 })), 'class="slider"');
+  has(
+    "Input counter",
+    out(In({ id: "k", maxLength: 9, counter: true })),
+    'id="k-counter"',
+    'aria-describedby="k-counter"',
+    'aria-live="off"',
+  );
+  has("Input search clear", out(In({ id: "q", type: "search" })), "<svg");
+  lacks("Input search clear", out(In({ id: "q", type: "search" })), "&times;", "×");
+  has(
+    "Input valid message",
+    out(In({ id: "v", validateAction: "/check", messages: { valid: "Available." } })),
+    'data-msg-valid="Available."',
+  );
+  lacks("Input password toggle", out(In({ id: "p", type: "password" })), "aria-pressed");
+  has("FloatingInput prefix", out(Floating({ id: "fp", prefix: "$", label: "Price" })), "input-float--static");
+  lacks("FloatingInput password", out(Floating({ id: "fw", type: "password", label: "Pw" })), "input-float--static");
+  lacks("FloatingInput without an id", out(Floating({ label: "No id" })), 'for=""', "for=");
+
+  // Textarea: size, describedBy, maxRows, counter link.
+  has(
+    "Textarea",
+    out(Ta({ id: "t", size: "sm", autosize: true, maxRows: 4, counter: true, maxLength: 9, describedBy: "t-help" })),
+    "input--sm",
+    'data-autosize-max="4"',
+    'aria-describedby="t-help t-counter"',
+  );
+
+  // NumberInput: the field contract, readonly, snap.
+  const num = out(Num({
+    id: "n",
+    name: "n",
+    step: 1000,
+    min: 1,
+    readonly: true,
+    describedBy: "n-help",
+    messages: { min: "At least 1" },
+    autocomplete: "off",
+    inputAttrs: { class: "extra", "data-x": "1" },
+  }));
+  has(
+    "NumberInput",
+    num,
+    'step="1000"',
+    "readonly",
+    'aria-describedby="n-help"',
+    'data-msg-min="At least 1"',
+    'autocomplete="off"',
+    "extra",
+    'data-x="1"',
+    "number-input--readonly",
+  );
+  lacks("NumberInput without snap", num, "data-number-snap");
+  has("NumberInput snap", out(Num({ id: "s", name: "s", step: 1000, snap: true })), "data-number-snap");
+
+  // Otp: help, required through a proxy, invalid, describedBy.
+  const code = out(
+    Code({
+      id: "o",
+      name: "o",
+      length: 4,
+      help: "From the SMS",
+      required: true,
+      requiredMessage: "Enter it",
+      invalid: true,
+      describedBy: "o-note",
+    }),
+  );
+  has(
+    "Otp",
+    code,
+    'id="o-help"',
+    "required",
+    'data-msg-required="Enter it"',
+    'data-validate-proxy="#o-1"',
+    "otp--invalid",
+    "o-help o-note",
+    "data-validate-skip",
+  );
+
+  // Dropzone: attrs, required, accept / size / count checks, disabled, invalid.
+  const drop = out(Drop({
+    id: "z",
+    name: "z",
+    accept: "image/*",
+    maxSize: 1000,
+    maxFiles: 2,
+    multiple: true,
+    required: true,
+    requiredMessage: "Add one",
+    describedBy: "z-help",
+    hint: "PNG",
+    invalid: true,
+    disabled: true,
+    attrs: { class: "mine", "data-x": "1" },
+  }));
+  has(
+    "Dropzone",
+    drop,
+    "dropzone--invalid",
+    "dropzone--disabled",
+    " mine",
+    'data-x="1"',
+    "required",
+    "disabled",
+    'data-max-size="1000"',
+    'data-max-files="2"',
+    'data-msg-required="Add one"',
+    "data-msg-accept=",
+    'aria-describedby="z-hint z-help"',
+  );
+
+  // Editor (html): the proxy, the label hook, describedBy; no `label` alias.
+  const ed = out(Ed({ id: "e", name: "e", mode: "html", required: true, describedBy: "e-help" }));
+  has(
+    "Editor html required",
+    ed,
+    'id="e-surface"',
+    'data-field-control="e"',
+    'data-validate-proxy="#e-surface"',
+    "data-validate-group",
+    'aria-required="true"',
+    'aria-describedby="e-help"',
+  );
+  lacks(
+    "Editor html, not required",
+    out(Ed({ id: "e", name: "e", mode: "html" })),
+    'data-validate-proxy="#e-surface"',
+    "aria-required",
+  );
+  has(
+    "Editor markdown describedBy",
+    out(Ed({ id: "m", name: "m", describedBy: "m-help" })),
+    'aria-describedby="m-help"',
+  );
+
+  // CardFields: the checksum and expired words are labels only now.
+  const card = out(Card({ name: "c", luhn: true, labels: { luhn: "Sum", expired: "Late" } }));
+  has("CardFields labels", card, 'data-label-luhn="Sum"', 'data-label-expired="Late"');
+  lacks("CardFields", card, "data-msg-luhn", "data-msg-expired");
+
+  // One card-number rule: input.js and card-fields.js both go through uiCard.
+  const inputJs = await readTextFile("components/input/input.js");
+  const cardJs = await readTextFile("components/card-fields/card-fields.js");
+  check(
+    inputJs.includes("uiCard.group") && cardJs.includes("uiCard"),
+    "Card grouping should live once, in shared/js/card-number.js",
+  );
+  check(
+    !/\^3\[47\]/.test(inputJs + cardJs),
+    "Card brand prefixes should not be repeated outside shared/js/card-number.js",
+  );
+  const card2 = await readTextFile("shared/js/card-number.js");
+  check(card2.includes("globalThis.uiCard"), "shared/js/card-number.js should define uiCard");
 }
 
 console.log(`\n${issues.length} issue(s) in the template and bundle rules.`);

@@ -21,9 +21,16 @@
  * (Form({ labels })), else English for hand-written markup.
  *
  * Composite controls: data-validate-skip keeps a part out of the checks
- * (one error slot has one owner — the TimePicker's minutes segment, a
- * Select's or Dropdown's search box), and focus moving inside a
- * [data-validate-group] is not a blur.
+ * (the TimePicker's minutes segment, a Select's or Dropdown's search
+ * box), and focus moving inside a [data-validate-group] is not a blur.
+ * One error slot has one owner (`data-for`, the id the error is reported
+ * on): the parts of a composite field (an email local part and its
+ * domain Select) never clear each other's message, and the help text
+ * comes back only once no error is left in the field. Outside a
+ * FormField (or a [data-validate-field] root such as an Otp) the slot is
+ * placed after the control's outermost kit wrapper, never inside its
+ * frame. A slot written on submit is an alert; one written on blur or
+ * while typing is polite, and its text is rewritten only when it changes.
  *
  * Proxies: a hidden control with data-validate-proxy="#visible" (a
  * Select's native <select>, behind its button) is checked like any other
@@ -39,7 +46,17 @@
  * from the same <body data-*> the runtime reads) to that route; a
  * non-empty text reply is shown as the field's error and pinned with
  * setCustomValidity until the value changes. `aria-busy` marks the
- * pending state; a newer check aborts an older one.
+ * pending state (input.css draws a bar along the field's edge); a newer
+ * check aborts an older one. An empty reply is a pass: with
+ * `data-msg-valid` ("Available") that word shows as `.form-field__valid`
+ * until the value changes.
+ *
+ * Error summary: a `[data-form-errors]` banner (FormErrorAlert) names each
+ * field by the label it carries; an item whose label the server did not
+ * know (`data-field`, the field name) takes the label of that control in
+ * the form, and its link points at the control (or the stand-in it
+ * reports on). A click on a link focuses that control. A banner that
+ * arrives after the page loaded (a swapped reply) takes focus.
  *
  * Guard: form[data-guard] (Form({ guard })) asks before the page is left
  * once any field changed, until the form submits (validly) or resets; a
@@ -110,53 +127,146 @@
     return control.validationMessage;
   }
 
-  const errorId = (control) => (control.id ? `${control.id}-error` : "");
+  /**
+   * The key an error slot is owned by: the id of the element the error is
+   * reported on (a proxied control's stand-in), else the control's own id
+   * or name. FormField's server-rendered error is `<id>-error`.
+   */
+  const keyOf = (control) => (proxyOf(control) ?? control).id || control.id || control.name || "";
+  const errorId = (control) => (keyOf(control) ? `${keyOf(control)}-error` : "");
 
-  function render(control, text) {
+  // The kit's wrappers around a control: outside a FormField the error goes
+  // after the outermost one, never inside its frame (a flex row, a
+  // positioned password field).
+  const OUTER =
+    ".input-group, .password, .input-clear, .input-expand, .number-input, .select, .combobox, .editor, .dropzone, .file-input, .datepicker, .monthpicker, .timepicker, .datetimepicker, .color-picker, .slider, .otp";
+  function outerOf(control) {
+    let outer = control;
+    for (let el = control.parentElement?.closest(OUTER); el; el = el.parentElement?.closest(OUTER)) outer = el;
+    return outer;
+  }
+
+  /** The field a control reports into: its FormField, a self-contained field root, else none. */
+  const fieldOf = (control) =>
+    control.closest(".form-field, [data-validate-field]") ?? control.closest("[data-combobox]:not(.select__ui)");
+
+  /** The control a field's server-rendered error (no data-for) speaks about: its first reporting control. */
+  const primary = (field) =>
+    Array.from(field.querySelectorAll(CONTROLS)).find((c) => !c.hasAttribute("data-validate-skip"));
+
+  /**
+   * One error slot has one owner, so the parts of a composite field (an
+   * email local part and its domain Select, a number and its country code)
+   * never clear each other's message: a slot the validator wrote carries
+   * `data-for`; a server-rendered one belongs to the control its id names,
+   * else to the field's first control.
+   */
+  function owns(slot, control, field) {
+    const key = keyOf(control);
+    if (slot.dataset.for !== undefined) return slot.dataset.for === key;
+    if (key && slot.id === `${key}-error`) return true;
+    if (control.id && slot.id === `${control.id}-error`) return true;
+    // `<id>-error` naming an element: the control it is, or the component
+    // root that holds it (a date picker's).
+    const named = slot.id.endsWith("-error") ? document.getElementById(slot.id.slice(0, -6)) : null;
+    if (named) return named.contains(control);
+    return !!field && primary(field) === control;
+  }
+
+  /** Where a control's error slots live: the field, else the parent of its outermost wrapper. */
+  const hostOf = (control) => {
+    const field = fieldOf(control);
+    return { field, box: field ?? outerOf(control).parentElement };
+  };
+  const slotsIn = (box, cls) => Array.from(box?.querySelectorAll(`:scope > .${cls}`) ?? []);
+
+  /** Help text shows only while no error does. */
+  function syncHelp(box) {
+    const help = box?.querySelector(":scope > .form-field__help");
+    if (help) help.hidden = slotsIn(box, "form-field__error").length > 0;
+  }
+
+  function describe(target, add, remove) {
+    const ids = (target.getAttribute("aria-describedby") || "").split(/\s+/).filter((id) => id && !remove.includes(id));
+    for (const id of add) if (id && !ids.includes(id)) ids.push(id);
+    if (ids.length) target.setAttribute("aria-describedby", ids.join(" "));
+    else target.removeAttribute("aria-describedby");
+  }
+
+  /**
+   * Show or clear a control's message. `urgent` (the submit pass) makes a
+   * new slot an alert; a message that appears while typing or on blur is
+   * polite, and the text is written only when it changes, so a screen
+   * reader does not hear the same sentence on every keystroke.
+   */
+  function render(control, text, urgent = false) {
     // A proxied control's error sits in its own field; the state goes on the stand-in.
     const target = proxyOf(control) ?? control;
-    const field = control.closest(".form-field") ?? control.closest("[data-combobox]:not(.select__ui)") ??
-      control.parentElement;
+    const { field, box } = hostOf(control);
+    if (!box) return;
     const base = target.classList[0] || "input";
-    let error = field.querySelector(":scope > .form-field__error");
-    const help = field.querySelector(":scope > .form-field__help");
+    const mine = slotsIn(box, "form-field__error").filter((slot) => owns(slot, control, field));
+    clearValid(control, box);
     if (text) {
+      let error = mine[0];
       if (!error) {
         error = document.createElement("p");
         error.className = "form-field__error";
-        error.setAttribute("role", "alert");
-        if (errorId(control)) error.id = errorId(control);
-        (help ?? field).insertAdjacentElement(help ? "beforebegin" : "beforeend", error);
+        error.dataset.for = keyOf(control);
+        if (urgent) error.setAttribute("role", "alert");
+        else error.setAttribute("aria-live", "polite");
+        if (errorId(control) && !document.getElementById(errorId(control))) error.id = errorId(control);
+        const help = box.querySelector(":scope > .form-field__help");
+        if (field) (help ?? field).insertAdjacentElement(help ? "beforebegin" : "beforeend", error);
+        else outerOf(control).insertAdjacentElement("afterend", error);
       }
-      error.textContent = text;
-      if (help) help.hidden = true;
+      if (error.textContent !== text) error.textContent = text;
       target.setAttribute("aria-invalid", "true");
       target.classList.add(`${base}--invalid`);
       target.closest("[data-combobox]")?.classList.add("combobox--invalid");
-      const ids = (target.getAttribute("aria-describedby") || "").split(/\s+/).filter(Boolean);
-      if (error.id && !ids.includes(error.id)) target.setAttribute("aria-describedby", [...ids, error.id].join(" "));
+      describe(target, [error.id], []);
       control.dataset.validated = "invalid";
     } else {
-      error?.remove();
-      if (help) help.hidden = false;
+      const gone = mine.map((slot) => slot.id).filter(Boolean);
+      mine.forEach((slot) => slot.remove());
       target.removeAttribute("aria-invalid");
       if (target !== control) control.removeAttribute("aria-invalid");
       target.classList.remove(`${base}--invalid`);
       target.closest("[data-combobox]")?.classList.remove("combobox--invalid");
       target.closest(".select--invalid")?.classList.remove("select--invalid"); // a server-rendered error, now edited
-      const ids = (target.getAttribute("aria-describedby") || "").split(/\s+/).filter((id) =>
-        id && id !== errorId(control)
-      );
-      if (ids.length) target.setAttribute("aria-describedby", ids.join(" "));
-      else target.removeAttribute("aria-describedby");
+      describe(target, [], [...gone, errorId(control)]);
       control.dataset.validated = "valid";
     }
+    syncHelp(box);
   }
 
-  const check = (control) => {
+  /* A validateAction check that passed, with a word for it (data-msg-valid). */
+  function clearValid(control, box) {
+    const key = keyOf(control);
+    slotsIn(box, "form-field__valid").filter((slot) => slot.dataset.for === key).forEach((slot) => {
+      describe(proxyOf(control) ?? control, [], [slot.id]);
+      slot.remove();
+    });
+  }
+  function renderValid(control, text) {
+    const { box } = hostOf(control);
+    if (!box || !text) return;
+    const slot = document.createElement("p");
+    slot.className = "form-field__valid";
+    slot.dataset.for = keyOf(control);
+    slot.setAttribute("role", "status");
+    if (keyOf(control)) slot.id = `${keyOf(control)}-valid`;
+    slot.textContent = text;
+    const help = box.querySelector(":scope > .form-field__help");
+    if (fieldOf(control)) (help ?? box).insertAdjacentElement(help ? "beforebegin" : "beforeend", slot);
+    else outerOf(control).insertAdjacentElement("afterend", slot);
+    describe(proxyOf(control) ?? control, [slot.id], []);
+  }
+
+  const check = (control, urgent = false) => {
     if (!visible(control) || control.disabled || control.hasAttribute("data-validate-skip")) return true;
     const text = message(control);
-    render(control, text);
+    render(control, text, urgent);
     return !text;
   };
 
@@ -204,7 +314,7 @@
     if (!proxy || formOf(control)) return;
     event.preventDefault();
     control.dataset.touched = "";
-    render(control, message(control));
+    render(control, message(control), true);
     // Focus it when it is the form's first problem; a later native field
     // that is also invalid is left to the browser (it focuses the first
     // report it was not stopped from making).
@@ -278,6 +388,8 @@
       control.setCustomValidity(text);
       control.dataset.remoteValue = value;
       render(control, text);
+      // An empty reply is a pass; `data-msg-valid` says so ("Available").
+      if (!text && res.ok) renderValid(control, control.getAttribute("data-msg-valid"));
     } catch {
       // network / aborted: say nothing, the server decides on submit
     } finally {
@@ -299,6 +411,8 @@
     ) {
       delete control.dataset.remoteValue;
       control.setCustomValidity("");
+      const { box } = hostOf(control);
+      if (box) clearValid(control, box);
       if (control.dataset.touched !== undefined) check(control);
     }
   });
@@ -406,7 +520,7 @@
     let first = null;
     for (const control of form.querySelectorAll(CONTROLS)) {
       control.dataset.touched = "";
-      if (!check(control) && !first) first = control;
+      if (!check(control, true) && !first) first = control;
     }
     if (!first) {
       saving(form); // a valid submit leaves nothing unsaved — unless it fails
@@ -521,6 +635,59 @@
       save.removeAttribute("aria-busy");
     };
   }, true);
+
+  /* ------------------------------------------------ error summary */
+  /** The element a field name stands for in a form, as a person reaches it. */
+  function controlNamed(scope, name) {
+    const found = scope?.querySelector?.(`[name="${CSS.escape(name)}"]`) ??
+      document.getElementById(name);
+    if (!found) return null;
+    return proxyOf(found) ?? found.closest("[data-editor]")?.querySelector("[data-editor-surface]") ?? found;
+  }
+  /** What a person sees as the field's name. */
+  function labelOf(control) {
+    const field = control.closest(".form-field, fieldset");
+    const own = control.labels?.[0] ?? (control.id && document.querySelector(`label[for="${CSS.escape(control.id)}"]`));
+    const label = own ?? field?.querySelector(":scope > .form-field__label, :scope > legend");
+    let text = control.getAttribute("aria-label") ?? "";
+    if (label) {
+      // The label's words, without its required or optional marker.
+      const copy = label.cloneNode(true);
+      copy.querySelectorAll(".form-field__required, .form-field__optional, .sr-only").forEach((el) => el.remove());
+      text = copy.textContent;
+    }
+    return text.replace(/\s+/g, " ").trim();
+  }
+  let loaded = document.readyState === "complete";
+  addEventListener("load", () => (loaded = true), { once: true });
+  globalThis.uiInit("[data-form-errors]", (banner) => {
+    const scope = banner.closest("form") ?? document;
+    banner.querySelectorAll("[data-field]").forEach((item) => {
+      const control = controlNamed(scope, item.getAttribute("data-field"));
+      if (!control) return;
+      const link = item.querySelector("a");
+      if (link && control.id) link.setAttribute("href", `#${control.id}`);
+      const name = item.querySelector(".form-errors__name");
+      if (name && !name.textContent.trim()) {
+        const text = labelOf(control);
+        if (text) name.textContent = text;
+      }
+    });
+    if (loaded) banner.focus({ preventScroll: false });
+  });
+  document.addEventListener("click", (event) => {
+    const link = event.target.closest?.("[data-form-errors] a[href^='#']");
+    if (!link) return;
+    const banner = link.closest("[data-form-errors]");
+    const item = link.closest("[data-field]");
+    const scope = banner.closest("form") ?? document;
+    const control = (item && controlNamed(scope, item.getAttribute("data-field"))) ??
+      globalThis.uiFind(link.getAttribute("href"));
+    if (!control) return;
+    event.preventDefault();
+    control.scrollIntoView({ block: "center" });
+    control.focus();
+  });
 
   globalThis.uiInit("form[data-validate]", (form) => form.setAttribute("novalidate", ""));
 })();

@@ -48,6 +48,28 @@
   }
 }
 
+/* Invalid from the server (the class) or the validator (aria-invalid on
+   the input: a required pick missing, a dropped file refused). */
+.dropzone--invalid .dropzone__area,
+.dropzone__area:has(> .dropzone__input[aria-invalid="true"]) {
+  border-color: var(--color-danger);
+  border-style: solid;
+}
+
+.dropzone--disabled .dropzone__area {
+  background: var(--color-disabled);
+  border-color: var(--color-border);
+  color: var(--color-disabled-text);
+}
+
+.dropzone--disabled .dropzone__input {
+  cursor: not-allowed;
+}
+
+.dropzone--disabled .dropzone__browse {
+  color: inherit;
+}
+
 /* The real input covers the area so keyboard and click both work and no
    JS is needed to open the picker. */
 .dropzone__input {
@@ -136,7 +158,8 @@
   background: var(--color-surface-sunken);
   color: var(--color-text-muted);
   font-family: var(--font-family-mono);
-  font-size: 9px;
+  font-size: var(--font-size-2xs);
+  letter-spacing: -0.02em;
   text-transform: uppercase;
 }
 

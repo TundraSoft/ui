@@ -32,7 +32,7 @@ import { Dropzone } from "../../components/dropzone/dropzone.ts";
 import { Editor } from "../../components/editor/editor.ts";
 import { Empty } from "../../components/empty/empty.ts";
 import { Form } from "../../components/form/form.ts";
-import { FormActions, FormField, FormGrid } from "../../components/form-field/form-field.ts";
+import { FormActions, FormField, FormFieldset, FormGrid } from "../../components/form-field/form-field.ts";
 import { Grid, GridCol } from "../../components/grid/grid.ts";
 import { FloatingInput, Input, InputGroup, InputIcon } from "../../components/input/input.ts";
 import { Menu } from "../../components/menu/menu.ts";
@@ -1369,7 +1369,7 @@ const ownUsage: Record<string, UsageExample[]> = {
         CardFields({
           name: "card",
           luhn: true,
-          messages: { luhn: "Check the card number.", expired: "This card has expired." },
+          labels: { luhn: "Check the card number.", expired: "This card has expired." },
         }),
     },
     {
@@ -1381,15 +1381,15 @@ const ownUsage: Record<string, UsageExample[]> = {
   "components/form-field": [
     {
       title: "A field with help text",
-      note: "Pass `control` as a function to receive the id and `aria-describedby` the field expects.",
+      note:
+        "Pass `control` as a function to receive `{ id, describedBy, invalid, required }` — the one field contract every control takes — and spread it.",
       render: () =>
         FormField({
           id: "email",
           label: "Email",
           required: true,
           help: "We only use it to send receipts.",
-          control: (a) =>
-            Input({ id: a.id, name: "email", type: "email", attrs: { "aria-describedby": a.describedBy } }),
+          control: (a) => Input({ name: "email", type: "email", ...a }),
         }),
     },
     {
@@ -1400,15 +1400,37 @@ const ownUsage: Record<string, UsageExample[]> = {
           label: "Email",
           required: true,
           error: "Enter a valid address.",
-          control: (a) =>
-            Input({
-              id: a.id,
-              name: "email",
-              type: "email",
-              value: "ada@",
-              invalid: a.invalid,
-              attrs: { "aria-describedby": a.describedBy },
-            }),
+          control: (a) => Input({ name: "email", type: "email", value: "ada@", ...a }),
+        }),
+    },
+    {
+      title: "Optional instead of required, label beside the control",
+      note:
+        '`optional` prints “(optional)” (`labels.optional`); `layout: "horizontal"` puts the label beside the control from 768px.',
+      render: () =>
+        FormField({
+          id: "company",
+          label: "Company",
+          optional: true,
+          layout: "horizontal",
+          control: (a) => Input({ name: "company", ...a }),
+        }),
+    },
+    {
+      title: "A fieldset for a group one label cannot name",
+      render: () =>
+        FormFieldset({
+          id: "address",
+          legend: "Billing address",
+          description: "As it appears on your card statement.",
+          required: true,
+          content: FormGrid({
+            fields: [
+              FormField({ id: "street", label: "Street", span: 12, control: (a) => Input({ name: "street", ...a }) }),
+              FormField({ id: "city", label: "City", span: 6, control: (a) => Input({ name: "city", ...a }) }),
+              FormField({ id: "zip", label: "Postcode", span: 6, control: (a) => Input({ name: "zip", ...a }) }),
+            ],
+          }),
         }),
     },
     {

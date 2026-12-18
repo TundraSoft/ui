@@ -301,7 +301,49 @@
       }
       if (tool.matches(".select__native")) tool.dispatchEvent(new CustomEvent("select:refresh", { bubbles: true }));
     });
+    const bar = root.querySelector(".editor__toolbar");
+    if (bar) rove(bar);
   }
+
+  /* --- the main toolbar is one tab stop (APG toolbar) */
+  // Tab reaches the toolbar once, on the tool used last (else the first);
+  // ArrowLeft / ArrowRight move between the tools (mirrored in RTL), Home
+  // and End go to the ends, disabled tools are skipped. A Select's button
+  // in the bar keeps its own ArrowUp / ArrowDown.
+  const barItems = (bar) =>
+    [...bar.querySelectorAll("button")].filter((el) =>
+      !el.disabled && !el.closest("template, [hidden], .combobox__list") && el.getClientRects().length > 0
+    );
+  function rove(bar, current) {
+    const items = barItems(bar);
+    if (!items.length) return;
+    const pick = current && items.includes(current)
+      ? current
+      : items.find((el) => el.getAttribute("tabindex") === "0") ?? items[0];
+    for (const el of bar.querySelectorAll("button")) {
+      if (!el.closest("template, .combobox__list")) el.setAttribute("tabindex", el === pick ? "0" : "-1");
+    }
+  }
+  document.addEventListener("focusin", (ev) => {
+    const el = ev.target instanceof Element ? ev.target : null;
+    const bar = el?.closest(".editor__toolbar");
+    if (bar && el.matches("button") && !el.closest(".combobox__list")) rove(bar, el);
+  });
+  document.addEventListener("keydown", (ev) => {
+    const el = ev.target instanceof Element ? ev.target : null;
+    const bar = el?.closest(".editor__toolbar");
+    if (!bar || !el.matches("button") || el.closest(".combobox__list")) return;
+    if (!["ArrowLeft", "ArrowRight", "Home", "End"].includes(ev.key) || ev.altKey || ev.ctrlKey || ev.metaKey) return;
+    if (el.getAttribute("aria-expanded") === "true") return; // an open Select keeps its keys
+    const items = barItems(bar);
+    const i = items.indexOf(el);
+    if (i < 0) return;
+    const rtl = getComputedStyle(bar).direction === "rtl";
+    const step = (ev.key === "ArrowRight") !== rtl ? 1 : -1;
+    const next = ev.key === "Home" ? 0 : ev.key === "End" ? items.length - 1 : (i + step + items.length) % items.length;
+    ev.preventDefault();
+    items[next].focus();
+  });
 
   /**
    * HTML → Visual. Hand-written source never becomes live markup as typed:
@@ -400,7 +442,10 @@
         if (!el.classList.length) el.removeAttribute("class");
       });
       copy.querySelectorAll("[contenteditable]").forEach((el) => el.removeAttribute("contenteditable"));
-      ta.value = copy.innerHTML;
+      // Empty paragraphs and line breaks are no text: a required editor
+      // that holds only them is empty, as its textarea must say.
+      const blank = !copy.textContent.trim() && !copy.querySelector("img, table, hr, input, video, iframe");
+      ta.value = blank ? "" : copy.innerHTML;
       ta.dispatchEvent(new Event("input", { bubbles: true }));
     }
   }
@@ -2039,6 +2084,8 @@
     }
     count(root);
     reflect(root);
+    const bar = root.querySelector(".editor__toolbar");
+    if (bar) rove(bar);
   }
 
   // A form reset puts the textarea back to what the server rendered: the

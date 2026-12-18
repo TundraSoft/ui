@@ -31,7 +31,7 @@ import { Dropzone } from "../../components/dropzone/dropzone.ts";
 import { Editor } from "../../components/editor/editor.ts";
 import { cases as editorLiveCases } from "./catalogue/editor-live.ts";
 import { Empty } from "../../components/empty/empty.ts";
-import { FormActions, FormField, FormGrid } from "../../components/form-field/form-field.ts";
+import { FormActions, FormField, FormFieldset, FormGrid } from "../../components/form-field/form-field.ts";
 import { CsrfField, Form } from "../../components/form/form.ts";
 import { Grid, GridCol } from "../../components/grid/grid.ts";
 import { Counter, FloatingInput, Input, InputGroup, InputIcon } from "../../components/input/input.ts";
@@ -2785,6 +2785,42 @@ function entries(routes: DemoRoutes, state: CatalogueState): Omit<CatalogueEntry
             }, { name: "c.zip", error: "Unsupported" }],
           }),
         ),
+        c(
+          "required, accept, maxSize, maxFiles in a validated form (#cat-dz-req) — a dropped .zip or a file over 1 MB is refused before the submit; disabled; invalid",
+          html`${
+            Form({
+              id: "cat-dz-req-form",
+              action: "?dropzone",
+              validate: true,
+              content: html`${
+                FormField({
+                  id: "cat-dz-req",
+                  label: "Screenshots",
+                  help: "PNG or JPEG, up to 1 MB each, three at most.",
+                  required: true,
+                  control: (a) =>
+                    Dropzone({
+                      id: "cat-dz-req",
+                      name: "shots",
+                      multiple: true,
+                      accept: "image/png,image/jpeg",
+                      maxSize: 1024 * 1024,
+                      maxFiles: 3,
+                      required: a.required,
+                      requiredMessage: "Add at least one screenshot.",
+                      describedBy: a.describedBy,
+                      attrs: { "data-cat": "dropzone-contract" },
+                    }),
+                })
+              }${FormActions({ content: Button({ label: "Send", type: "submit", attrs: { id: "cat-dz-req-go" } }) })}`,
+            })
+          }${
+            row(
+              Dropzone({ id: "cat-dz-off", name: "off", disabled: true, label: "Uploads are closed" }),
+              Dropzone({ id: "cat-dz-bad", name: "bad", invalid: true, label: "Drop the signed contract" }),
+            )
+          }`,
+        ),
       ],
     },
     {
@@ -2904,6 +2940,33 @@ function entries(routes: DemoRoutes, state: CatalogueState): Omit<CatalogueEntry
             `,
           ),
         ),
+        c(
+          "html mode, required, in a FormField of a validated form (#cat-ed-req) — the label names and focuses the surface; an empty submit reports on it; the toolbar is one tab stop (← / → between tools)",
+          Form({
+            id: "cat-ed-req-form",
+            action: "?editor",
+            validate: true,
+            content: html`${
+              FormField({
+                id: "cat-ed-req",
+                label: "Release notes",
+                help: "What changed, for the changelog.",
+                required: true,
+                control: (a) =>
+                  Editor({
+                    id: a.id,
+                    name: "notes",
+                    mode: "html",
+                    toolbar: "basic",
+                    rows: 3,
+                    required: a.required,
+                    invalid: a.invalid,
+                    describedBy: a.describedBy,
+                  }),
+              })
+            }${FormActions({ content: Button({ label: "Publish", type: "submit", attrs: { id: "cat-ed-req-go" } }) })}`,
+          }),
+        ),
         ...editorLiveCases(routes),
       ],
     },
@@ -2983,6 +3046,115 @@ function entries(routes: DemoRoutes, state: CatalogueState): Omit<CatalogueEntry
               ${Button({ label: "Cancel", variant: "ghost" })}${Button({ label: "Save" })}
             `,
           }),
+        ),
+        c(
+          "FormActions with three long buttons — wraps instead of running off the start edge (#cat-ff-actions)",
+          FormActions({
+            attrs: { id: "cat-ff-actions" },
+            content: html`${Button({ label: "Delete workspace", variant: "ghost" })}${
+              Button({ label: "Save as draft", variant: "outline" })
+            }${Button({ label: "Publish changes" })}`,
+          }),
+        ),
+        c(
+          "optional marker instead of * (labels.optional), required reaching the control (a.required)",
+          FormGrid({
+            fields: [
+              FormField({
+                id: "cat-ff-opt",
+                label: "Company",
+                optional: true,
+                span: 6,
+                control: (a) => Input({ id: a.id, name: "company", describedBy: a.describedBy }),
+              }),
+              FormField({
+                id: "cat-ff-req",
+                label: "Work email",
+                required: true,
+                span: 6,
+                control: (a) =>
+                  Input({ id: a.id, name: "work", type: "email", required: a.required, describedBy: a.describedBy }),
+              }),
+            ],
+          }),
+        ),
+        c(
+          "layout: horizontal — label beside the control from 768px (settings pages); stacked below",
+          html`${
+            FormField({
+              id: "cat-ff-h1",
+              label: "Display name",
+              layout: "horizontal",
+              help: "Shown on your profile and in mentions.",
+              control: (a) => Input({ id: a.id, name: "display", describedBy: a.describedBy }),
+            })
+          }${
+            FormField({
+              id: "cat-ff-h2",
+              label: "Time zone",
+              layout: "horizontal",
+              error: "Pick a time zone.",
+              control: (a) =>
+                Input({ id: a.id, name: "tz", invalid: a.invalid, describedBy: a.describedBy, placeholder: "UTC" }),
+            })
+          }${
+            FormField({
+              id: "cat-ff-h3",
+              label: "Notes",
+              layout: "stacked",
+              control: (a) => Textarea({ id: a.id, name: "notes", rows: 2, describedBy: a.describedBy }),
+            })
+          }`,
+        ),
+        c(
+          "FormFieldset — a legend and description naming a group (an address block; radios); error; horizontal",
+          html`${
+            FormFieldset({
+              id: "cat-ffs-address",
+              legend: "Billing address",
+              description: "As it appears on your card statement.",
+              required: true,
+              content: FormGrid({
+                fields: [
+                  FormField({
+                    id: "cat-ffs-street",
+                    label: "Street",
+                    span: 12,
+                    control: Input({ id: "cat-ffs-street" }),
+                  }),
+                  FormField({ id: "cat-ffs-city", label: "City", span: 6, control: Input({ id: "cat-ffs-city" }) }),
+                  FormField({ id: "cat-ffs-zip", label: "Postcode", span: 6, control: Input({ id: "cat-ffs-zip" }) }),
+                ],
+              }),
+            })
+          }${
+            FormFieldset({
+              id: "cat-ffs-plan",
+              legend: "Plan",
+              error: "Choose a plan.",
+              layout: "horizontal",
+              content: html`${Choice({ type: "radio", name: "cat-ffs-plan", value: "free", label: "Free" })}${
+                Choice({ type: "radio", name: "cat-ffs-plan", value: "pro", label: "Pro" })
+              }`,
+            })
+          }`,
+        ),
+        c(
+          "FormGrid in a narrow container — one column below a 36rem container, whatever the viewport (#cat-ff-narrow)",
+          html`<div class="cat-narrow" id="cat-ff-narrow">${
+            FormGrid({
+              fields: [
+                FormField({ id: "cat-ffn-1", label: "First name", span: 6, control: Input({ id: "cat-ffn-1" }) }),
+                FormField({ id: "cat-ffn-2", label: "Last name", span: 6, control: Input({ id: "cat-ffn-2" }) }),
+                FormField({
+                  id: "cat-ffn-3",
+                  label: "Email",
+                  span: 12,
+                  control: Input({ id: "cat-ffn-3", type: "email", domains: ["example.com", "example.org"] }),
+                }),
+              ],
+            })
+          }</div>`,
         ),
       ],
     },
@@ -3133,6 +3305,45 @@ function entries(routes: DemoRoutes, state: CatalogueState): Omit<CatalogueEntry
           }),
         ),
         c(
+          "error summary — fieldLabels / fieldIds: each problem names its field and links to it (#cat-form-summary)",
+          Form({
+            id: "cat-form-summary",
+            action: "#",
+            error: {
+              message: "There is a problem",
+              fields: {
+                email: "Enter an email address like name@example.com",
+                password_confirm: "The passwords differ",
+              },
+            },
+            fieldLabels: { email: "Email" },
+            fieldIds: { email: "cat-fs-email" },
+            content: html`${
+              FormField({
+                id: "cat-fs-email",
+                label: "Email",
+                error: "Enter an email address like name@example.com",
+                control: (a) =>
+                  Input({ id: a.id, name: "email", type: "email", invalid: a.invalid, describedBy: a.describedBy }),
+              })
+            }${
+              FormField({
+                id: "cat-fs-confirm",
+                label: "Confirm password",
+                error: "The passwords differ",
+                control: (a) =>
+                  Input({
+                    id: a.id,
+                    name: "password_confirm",
+                    type: "password",
+                    invalid: a.invalid,
+                    describedBy: a.describedBy,
+                  }),
+              })
+            }`,
+          }),
+        ),
+        c(
           "validate: true — inline client-side validation (required, email, pattern, min/max, password strength + confirm)",
           Form({
             id: "cat-validate",
@@ -3174,6 +3385,7 @@ function entries(routes: DemoRoutes, state: CatalogueState): Omit<CatalogueEntry
                         messages: {
                           pattern: "Lowercase letters, digits and dashes only.",
                           minLength: "At least 3 characters.",
+                          valid: "Available.",
                         },
                         attrs: { "aria-describedby": a.describedBy },
                       }),
@@ -3527,6 +3739,80 @@ function entries(routes: DemoRoutes, state: CatalogueState): Omit<CatalogueEntry
           row(
             FloatingInput({ id: "cat-fl-1", label: "Empty" }),
             FloatingInput({ id: "cat-fl-2", label: "Filled", value: "Ada" }),
+          ),
+        ),
+        c(
+          "FloatingInput over wrapped variants — password, search, suffix, email domains, mask float (#cat-fl-wrap); prefix, url scheme and a number stack the label above",
+          html`<div class="stack" id="cat-fl-wrap">${
+            row(
+              FloatingInput({ id: "cat-fl-pw", name: "pw", type: "password", label: "Password" }),
+              FloatingInput({ id: "cat-fl-search", name: "q", type: "search", label: "Search" }),
+              FloatingInput({ id: "cat-fl-suffix", name: "weight", suffix: "kg", label: "Weight" }),
+            )
+          }${
+            row(
+              FloatingInput({
+                id: "cat-fl-email",
+                name: "mail",
+                type: "email",
+                domains: ["example.com"],
+                label: "Email",
+              }),
+              FloatingInput({ id: "cat-fl-phone", name: "phone", mask: "phone", label: "Phone" }),
+            )
+          }${
+            row(
+              FloatingInput({ id: "cat-fl-prefix", name: "price", prefix: "$", label: "Price" }),
+              FloatingInput({ id: "cat-fl-url", name: "site", type: "url", scheme: "https://", label: "Website" }),
+              FloatingInput({ id: "cat-fl-num", name: "count", type: "number", value: "2", label: "Count" }),
+            )
+          }</div>`,
+        ),
+        c(
+          "type number / file / color / range render the kit control (NumberInput, FileInput, ColorPicker, Slider); stepper: false keeps the bare field",
+          row(
+            Input({
+              id: "cat-in-num",
+              name: "qty",
+              type: "number",
+              value: "3",
+              min: 0,
+              max: 9,
+              attrs: { "aria-label": "Quantity" },
+            }),
+            Input({
+              id: "cat-in-bare",
+              name: "bare",
+              type: "number",
+              stepper: false,
+              value: "3",
+              attrs: { "aria-label": "Bare number" },
+            }),
+            Input({ id: "cat-in-file", name: "doc", type: "file", attrs: { "aria-label": "Document" } }),
+            Input({ id: "cat-in-color", name: "tint", type: "color", value: "#3b82f6" }),
+            Input({ id: "cat-in-range", name: "volume", type: "range", min: 0, max: 10, value: "4" }),
+          ),
+        ),
+        c(
+          "read-only — plain, grouped, number (sunken, full-contrast text); describedBy",
+          row(
+            Input({
+              id: "cat-in-ro",
+              value: "INV-2041",
+              readonly: true,
+              describedBy: "cat-in-ro-note",
+              attrs: { "aria-label": "Invoice" },
+            }),
+            Input({ id: "cat-in-ro-g", value: "42.00", prefix: "$", readonly: true, attrs: { "aria-label": "Total" } }),
+            Input({
+              id: "cat-in-ro-n",
+              name: "ro-n",
+              type: "number",
+              value: "4",
+              readonly: true,
+              attrs: { "aria-label": "Seats" },
+            }),
+            html`<span class="form-field__help" id="cat-in-ro-note">Assigned when the invoice was created.</span>`,
           ),
         ),
         c(
@@ -4100,7 +4386,7 @@ function entries(routes: DemoRoutes, state: CatalogueState): Omit<CatalogueEntry
               ${CardFields({
                 name: "card",
                 luhn: true,
-                messages: { luhn: "Check the card number.", expired: "This card has expired." },
+                labels: { luhn: "Check the card number.", expired: "This card has expired." },
               })}${FormActions({ content: Button({ label: "Pay", type: "submit" }) })}
             `,
           }),
@@ -4179,7 +4465,7 @@ function entries(routes: DemoRoutes, state: CatalogueState): Omit<CatalogueEntry
             id: "otp-sms",
             name: "code",
             label: "SMS code",
-            hint: "Paste the whole code into any cell.",
+            help: "Paste the whole code into any cell.",
             groups: 3,
           }),
         ),
@@ -4209,7 +4495,7 @@ function entries(routes: DemoRoutes, state: CatalogueState): Omit<CatalogueEntry
         ),
         c(
           "value + error + hint",
-          Otp({ id: "cat-otp-err", name: "e", value: "1234", length: 4, error: "Expired.", hint: "Check your phone." }),
+          Otp({ id: "cat-otp-err", name: "e", value: "1234", length: 4, error: "Expired.", help: "Check your phone." }),
         ),
         c(
           "disabled / autoSubmit / autofocus",
@@ -4236,6 +4522,38 @@ function entries(routes: DemoRoutes, state: CatalogueState): Omit<CatalogueEntry
               })}${FormActions({ content: Button({ label: "Verify", type: "submit" }) })}
             `,
           }),
+        ),
+        c(
+          "required in a validated form (#cat-otp-req) — an empty submit reports on the first cell; invalid + describedBy (a message rendered elsewhere)",
+          html`${
+            Form({
+              id: "cat-otp-req-form",
+              action: "?otp",
+              validate: true,
+              content: html`${
+                Otp({
+                  id: "cat-otp-req",
+                  name: "code",
+                  label: "Code",
+                  length: 4,
+                  required: true,
+                  requiredMessage: "Enter the code we sent you.",
+                  autofocus: false,
+                })
+              }${
+                FormActions({ content: Button({ label: "Verify", type: "submit", attrs: { id: "cat-otp-req-go" } }) })
+              }`,
+            })
+          }${
+            Otp({
+              id: "cat-otp-inv",
+              name: "inv",
+              length: 4,
+              invalid: true,
+              describedBy: "cat-otp-inv-note",
+              autofocus: false,
+            })
+          }<p class="form-field__error" id="cat-otp-inv-note">This code has expired.</p>`,
         ),
       ],
     },
@@ -5058,6 +5376,36 @@ function entries(routes: DemoRoutes, state: CatalogueState): Omit<CatalogueEntry
         c(
           "autosize — grows with the content",
           Textarea({ id: "cat-ta-auto", name: "note", autosize: true, rows: 2, placeholder: "Type a few lines…" }),
+        ),
+        c(
+          "autosize + maxRows: 4 — grows to four lines, then scrolls (#cat-ta-max); sizes sm / lg",
+          row(
+            Textarea({
+              id: "cat-ta-max",
+              name: "note",
+              autosize: true,
+              maxRows: 4,
+              rows: 1,
+              placeholder: "Type more than four lines…",
+              attrs: { "aria-label": "Capped note" },
+            }),
+            Textarea({
+              id: "cat-ta-sm",
+              name: "sm",
+              size: "sm",
+              rows: 2,
+              value: "Small",
+              attrs: { "aria-label": "Small" },
+            }),
+            Textarea({
+              id: "cat-ta-lg",
+              name: "lg",
+              size: "lg",
+              rows: 2,
+              value: "Large",
+              attrs: { "aria-label": "Large" },
+            }),
+          ),
         ),
         c(
           "plain / rows / states",

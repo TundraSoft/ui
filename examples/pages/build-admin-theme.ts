@@ -2171,7 +2171,7 @@ const lockScreenPage = html`
                   id: "unlock-otp",
                   name: "otp",
                   label: "Authenticator code",
-                  hint: "The 6-digit code from your authenticator app.",
+                  help: "The 6-digit code from your authenticator app.",
                   groups: 3,
                 })}<br>${FormActions({ content: Button({ label: "Unlock", type: "submit", block: true }) })}
               `,

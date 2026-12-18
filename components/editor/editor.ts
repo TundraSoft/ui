@@ -491,16 +491,13 @@ export type EditorProps = {
   value?: string;
   placeholder?: string;
   /**
-   * Accessible name of the editing surface in html mode (a `<label for>`
-   * reaches the textarea, not the surface), and of the textarea in
-   * markdown mode. @default the placeholder, else `labels.label` ("Editor")
+   * Accessible name of the editing surface in html mode, and of the
+   * textarea in markdown mode, when no `<label for="<id>">` names it. A
+   * FormField's label does: in html mode label-control.js points the
+   * surface's `aria-labelledby` at it and a click on it focuses the
+   * surface. @default the placeholder, else `labels.label` ("Editor")
    */
   ariaLabel?: string;
-  /**
-   * The old name of `ariaLabel`, which wins when both are set.
-   * @deprecated Use `ariaLabel`.
-   */
-  label?: string;
   /** Built-in text, any subset replaced (see {@link EditorLabels}). */
   labels?: Partial<EditorLabels>;
   /**
@@ -511,8 +508,17 @@ export type EditorProps = {
   selectLabels?: Partial<SelectLabels>;
   rows?: number;
   disabled?: boolean;
+  /**
+   * Something must be written. In html mode the hidden textarea that
+   * submits reports on the surface (`data-validate-proxy`): the validator
+   * (`Form({ validate })`) and a plain form's own check both show the
+   * message and focus the surface; an editor holding only empty paragraphs
+   * counts as empty.
+   */
   required?: boolean;
   invalid?: boolean;
+  /** Ids for the text's `aria-describedby` (a FormField's help or error) — the surface's in html mode. */
+  describedBy?: string;
   /**
    * Markdown only: a route that renders `text` (posted as a form field)
    * to an HTML fragment for the Preview view — swapped in through rAPId's
@@ -832,7 +838,7 @@ const CURSORS = html`
 
 export function Editor(props: EditorProps): Html {
   const l = resolveLabels(EDITOR_LABELS, props.labels);
-  const name = props.ariaLabel ?? props.label;
+  const name = props.ariaLabel;
   const mode = props.mode ?? "markdown";
   const preset = props.toolbar ?? "full";
   const shown = TOOLS.filter((t) => (!t.mode || t.mode === mode) && (preset === "full" || t.presets.includes(preset)));
@@ -920,12 +926,15 @@ export function Editor(props: EditorProps): Html {
     rows: props.rows ?? 8,
     disabled: props.disabled,
     // `ariaLabel` names the markdown textarea the way it names the html surface.
-    attrs: name || (suggest && mode === "markdown")
+    attrs: name || (suggest && mode === "markdown") || mode === "html" && props.required
       ? {
         ...(name ? { "aria-label": name } : {}),
         ...(suggest && mode === "markdown" ? { "data-suggest-field": "" } : {}),
+        // html mode: the hidden textarea reports on the surface.
+        ...(mode === "html" && props.required ? { "data-validate-proxy": `#${props.id}-surface` } : {}),
       }
       : undefined,
+    describedBy: mode === "markdown" ? props.describedBy : undefined,
     required: props.required,
     invalid: props.invalid,
     maxLength: mode === "markdown" ? props.maxLength : undefined,
@@ -936,8 +945,13 @@ export function Editor(props: EditorProps): Html {
     ? html`
       <div class="input textarea editor__surface" role="textbox" aria-multiline="true" tabindex="0"
         data-editor-surface${renderAttrs({
+          id: `${props.id}-surface`,
+          // A FormField's <label for="<id>"> names and focuses the surface (label-control.js).
+          "data-field-control": props.id,
           "aria-label": name ?? props.placeholder ?? l.label,
           "aria-invalid": props.invalid ? "true" : undefined,
+          "aria-required": props.required ? "true" : undefined,
+          "aria-describedby": props.describedBy,
           "data-placeholder": props.placeholder,
           "data-suggest-field": suggest ? "" : undefined,
         })}></div>
@@ -1038,6 +1052,8 @@ export function Editor(props: EditorProps): Html {
       props.disabled && "editor--disabled",
     )} data-editor data-editor-mode="${mode}" data-dropdown-clip
       ${renderAttrs({
+        // Focus moving between the surface and the toolbar is not leaving the field.
+        "data-validate-group": mode === "html" && props.required ? "" : undefined,
         "data-editor-preview": mode === "markdown" ? props.previewAction : undefined,
         "data-editor-source": sourceView ? "" : undefined,
         "data-editor-sanitize": mode === "html" ? props.sanitizeAction || undefined : undefined,

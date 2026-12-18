@@ -28,8 +28,18 @@ export type FormProps = {
   id?: string;
   action?: string;
   method?: "get" | "post";
-  /** rAPId's `RapidFormError` (§6) — rendered as a banner above `content`. */
+  /**
+   * rAPId's `RapidFormError` (§6) — rendered as an error summary above
+   * `content` (`FormErrorAlert`): one link per field that focuses it.
+   */
   error?: { message: string; fields: Readonly<Record<string, string>> };
+  /**
+   * The label of each field name in the error summary (`{ email: "Email" }`).
+   * A name left out takes its control's label in the form once form.js runs.
+   */
+  fieldLabels?: Readonly<Record<string, string>>;
+  /** The control id of each field name, where it differs from the name (the summary's links). */
+  fieldIds?: Readonly<Record<string, string>>;
   /**
    * Client-side validation (form.js): the browser's own constraint checks
    * (`required`, `type`, `minLength`, `pattern`, `min`/`max`, `match`) are
@@ -146,6 +156,7 @@ export function Form(props: FormProps): Html {
       token: props.csrfToken,
       name: props.csrfField,
     })}${props
-      .error && FormErrorAlert(props.error)}${props.content}${saveBar && SaveBar(l)}</form>
+      .error && FormErrorAlert(props.error, { labels: props.fieldLabels, ids: props.fieldIds })}${props
+      .content}${saveBar && SaveBar(l)}</form>
   `;
 }

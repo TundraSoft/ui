@@ -38,8 +38,25 @@
   height: var(--control-height-lg);
 }
 
-.number-input--invalid {
+/* Invalid from the server (the class) or from the validator (aria-invalid
+   on the field): the frame is what turns red, focused or not. */
+.number-input--invalid,
+.number-input:has(> .number-input__field[aria-invalid="true"]) {
   border-color: var(--color-danger);
+}
+
+.number-input--invalid:has(:focus-visible),
+.number-input:has(> .number-input__field[aria-invalid="true"]:focus-visible) {
+  border-color: var(--color-danger);
+  outline-color: var(--color-danger);
+}
+
+/* Read-only: a sunken ground, no inset shadow; the text keeps its contrast. */
+.number-input--readonly,
+.number-input:has(> .number-input__field[readonly]) {
+  background: var(--color-surface-sunken);
+  border-color: var(--color-border);
+  box-shadow: none;
 }
 
 .number-input--disabled {
@@ -109,12 +126,12 @@
   border-inline-start: var(--border-width) solid var(--color-border);
 }
 
-.number-input__step:hover {
+.number-input__step:hover:where(:not(:disabled, [aria-disabled="true"])) {
   background: var(--color-border);
   color: var(--color-text);
 }
 
-.number-input__step:active {
+.number-input__step:active:where(:not(:disabled, [aria-disabled="true"])) {
   background: var(--color-border-strong);
 }
 
