@@ -1,7 +1,7 @@
 import { type Html, html } from "@tundralibs/rapid/ui";
 import { type Attrs, classAttrs } from "../../shared/attrs.ts";
 import { cx } from "../../shared/classnames.ts";
-import { Badge, type BadgeVariant } from "../badge/badge.ts";
+import { Badge, type BadgeTone } from "../badge/badge.ts";
 
 export type MenuItem = {
   id?: string;
@@ -22,7 +22,7 @@ export type MenuItem = {
    */
   badge?: string | number | Html;
   /** Variant of a string/number `badge`. @default "neutral" */
-  badgeVariant?: BadgeVariant;
+  badgeVariant?: BadgeTone;
   /**
    * On the collapsed rail, where the badge is hidden, mark the icon with a
    * dot (`.menu__link--alert`) so the item still asks for attention.
@@ -46,7 +46,7 @@ export type MenuProps = {
 function renderBadge(item: MenuItem): Html | "" {
   if (item.badge === undefined || item.badge === "") return "";
   const content = typeof item.badge === "string" || typeof item.badge === "number"
-    ? Badge({ label: String(item.badge), variant: item.badgeVariant ?? "neutral" })
+    ? Badge({ label: String(item.badge), tone: item.badgeVariant ?? "neutral" })
     : item.badge;
   return html`<span class="menu__badge">${content}</span>`;
 }

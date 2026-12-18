@@ -347,7 +347,7 @@ export function PricingTable(props: PricingTableProps): Html {
         "data-noscript-open": "",
         hidden: period === "yearly" ? undefined : "",
       })
-    }>${Badge({ label: saveText, variant: "success" })}</span>`;
+    }>${Badge({ label: saveText, tone: "success" })}</span>`;
   const toggle = props.toggle &&
     html`
       <div class="pricing__toggle" role="radiogroup"

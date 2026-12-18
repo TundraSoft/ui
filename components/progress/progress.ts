@@ -313,11 +313,6 @@ export function Meter(props: MeterProps): Html {
 export type SpinnerProps = {
   /** The spinner's accessible name (it has no visible text) — say what is loading. @default `labels.loading` */
   ariaLabel?: string;
-  /**
-   * Older name of `ariaLabel` (it was never visible text): still honoured, and `ariaLabel` wins when both are set.
-   * @deprecated Use `ariaLabel`.
-   */
-  label?: string;
   /** Built-in text — see {@link SpinnerLabels}. */
   labels?: Partial<SpinnerLabels>;
   /** Attributes for the element; `class` merges. */
@@ -332,7 +327,7 @@ export function Spinner(props: SpinnerProps = {}): Html {
   const l = resolveLabels(SPINNER_LABELS, props.labels);
   const attrs: Attrs = mergeAttrs(props.attrs, {
     role: "status",
-    "aria-label": props.ariaLabel ?? props.label ?? l.loading,
+    "aria-label": props.ariaLabel ?? l.loading,
   });
   return inline(html`
     <span ${classAttrs("spinner", attrs)}></span>

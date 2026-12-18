@@ -13,8 +13,8 @@ export type UptimeBarLabels = {
 /** English defaults of `UptimeBarLabels`. */
 export const UPTIME_BAR_LABELS: UptimeBarLabels = { list: "Uptime over the last {n} days" };
 
-/** A day's state: up, degraded, down, or no data. */
-export type UptimeTone = "ok" | "warning" | "danger" | "none";
+/** A day's state: up (`success`), degraded (`warning`), down (`danger`), or no data (`neutral`). */
+export type UptimeTone = "success" | "warning" | "danger" | "neutral";
 
 /** Where a day's text shows while it is hovered or focused. */
 export type UptimeDetail = "slot" | "tip";
@@ -26,7 +26,7 @@ export type UptimeDay = {
    * when there is no `text`.
    */
   label: string;
-  /** @default "ok" */
+  /** @default "success" */
   tone?: UptimeTone;
   /** Shorter hover text, when the label is long. */
   text?: string;
@@ -77,7 +77,7 @@ export function UptimeBar(props: UptimeBarProps): Html {
   const tip = props.detail === "tip";
   const detailId = `${props.id}-detail`;
   const bars = props.days.map((day, i) => {
-    const tone = day.tone ?? "ok";
+    const tone = day.tone ?? "success";
     const text = day.text ?? day.label;
     return html`<li${
       renderAttrs({

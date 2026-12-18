@@ -2,6 +2,9 @@ import { type Html, html } from "@tundralibs/rapid/ui";
 import { cx } from "../../shared/classnames.ts";
 import { Icon, type IconName } from "../../shared/icons.ts";
 
+/** An empty state's tone: `neutral` (nothing here yet) or `danger` (something failed — with a `code`). */
+export type EmptyTone = "neutral" | "danger";
+
 export type EmptyProps = {
   title: string;
   text?: string | Html;
@@ -12,8 +15,9 @@ export type EmptyProps = {
   actions?: Html;
   /** inline = inside a list/table region; page = a whole route. */
   variant?: "card" | "inline" | "page";
-  tone?: "default" | "error";
-  /** Request id / status, shown monospaced. Error tone only. */
+  /** @default "neutral" */
+  tone?: EmptyTone;
+  /** Request id / status, shown monospaced. Danger tone only. */
   code?: string;
 };
 
@@ -34,7 +38,7 @@ export function Empty(props: EmptyProps): Html {
       "empty",
       inline && "empty--inline",
       props.variant === "page" && "empty--page",
-      props.tone === "error" && "empty--error",
+      props.tone === "danger" && "empty--danger",
     )
   }">${
     props.icon
