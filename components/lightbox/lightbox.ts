@@ -6,6 +6,10 @@ import { labelAttrs, resolveLabels } from "../../shared/labels.ts";
 export type LightboxItem = {
   /** The full-size image. */
   src: string;
+  /** Larger and smaller files of the same image (`srcset`); the browser picks one for the screen. */
+  srcset?: string;
+  /** How wide the image shows (`sizes`), for `srcset`. @default "100vw" with a `srcset` */
+  sizes?: string;
   alt: string;
   caption?: string | Html;
 };
@@ -22,6 +26,13 @@ export type LightboxLabels = {
   next: string;
   /** The counter: `{n}` the image shown, `{total}` how many there are. @default "{n} / {total}" */
   counter: string;
+  /**
+   * What a screen reader hears when the image changes: `{n}`, `{total}`
+   * and `{alt}` (the new image's text). @default "Image {n} of {total}: {alt}"
+   */
+  announce: string;
+  /** Shown in place of an image that failed to load. @default "This image could not be loaded." */
+  error: string;
 };
 
 /** English defaults of {@link LightboxLabels}. */
@@ -31,6 +42,8 @@ export const LIGHTBOX_LABELS: LightboxLabels = {
   prev: "Previous image",
   next: "Next image",
   counter: "{n} / {total}",
+  announce: "Image {n} of {total}: {alt}",
+  error: "This image could not be loaded.",
 };
 
 export type LightboxProps = {
@@ -38,11 +51,6 @@ export type LightboxProps = {
   items: LightboxItem[];
   /** Accessible name of the dialog. @default `labels.label`, "Image viewer" */
   ariaLabel?: string;
-  /**
-   * The old name of `ariaLabel`, which wins when both are set.
-   * @deprecated Use `ariaLabel`.
-   */
-  label?: string;
   /** Built-in text, any subset replaced (see {@link LightboxLabels}). */
   labels?: Partial<LightboxLabels>;
   attrs?: Attrs;
@@ -54,11 +62,13 @@ export type LightboxProps = {
  * element carrying `data-lightbox="#<id>"` and `data-lightbox-index`
  * (`LightboxLink` renders one — a plain link to the full image, so a page
  * without the script still opens the picture). Arrow keys, a swipe and
- * the buttons move between items; Escape and a click on the backdrop
+ * the buttons move between items, each change announced politely (the
+ * new image's position and text); an image still loading is veiled with a
+ * spinner, one that fails says so. Escape and a click on the backdrop
  * close it, and focus returns to the trigger.
  */
 export function Lightbox(props: LightboxProps): Html {
-  const l = resolveLabels(LIGHTBOX_LABELS, props.labels, { label: props.ariaLabel ?? props.label });
+  const l = resolveLabels(LIGHTBOX_LABELS, props.labels, { label: props.ariaLabel });
   const first = props.items[0];
   const attrs = mergeAttrs(props.attrs, {
     id: props.id,
@@ -69,13 +79,15 @@ export function Lightbox(props: LightboxProps): Html {
       // nodes — the same trust as the markup around it.
       props.items.map((i) => ({
         src: i.src,
+        srcset: i.srcset,
+        sizes: i.srcset ? i.sizes ?? "100vw" : undefined,
         alt: i.alt,
         caption: typeof i.caption === "string" ? i.caption : undefined,
         captionHtml: i.caption && typeof i.caption !== "string" ? render(i.caption).trim() : undefined,
       })),
     ),
     "aria-label": l.label,
-    ...labelAttrs({ counter: l.counter }),
+    ...labelAttrs({ counter: l.counter, announce: l.announce }),
   });
   return html`
     <dialog${classAttrs("lightbox", attrs)}>
@@ -86,8 +98,15 @@ export function Lightbox(props: LightboxProps): Html {
         )}</span><button type="button" class="btn btn--ghost btn--icon lightbox__close" data-lightbox-close
           aria-label="${l.close}">${Icon("x", { size: 18 })}</button></div>
       <figure class="lightbox__figure" data-lightbox-figure><img class="lightbox__image" data-lightbox-image${renderAttrs(
-        { src: first?.src, alt: first?.alt ?? "" },
-      )}><figcaption class="lightbox__caption" data-lightbox-caption>${first?.caption ?? ""}</figcaption></figure>
+        {
+          src: first?.src,
+          srcset: first?.srcset,
+          sizes: first?.srcset ? first.sizes ?? "100vw" : undefined,
+          alt: first?.alt ?? "",
+        },
+      )}><p class="lightbox__error" data-lightbox-error hidden>${l.error}</p><figcaption class="lightbox__caption"
+          data-lightbox-caption>${first?.caption ?? ""}</figcaption></figure>
+      <p class="sr-only" data-lightbox-status aria-live="polite" aria-atomic="true"></p>
       <button type="button" class="btn btn--outline btn--icon lightbox__nav lightbox__nav--prev" data-lightbox-prev
         aria-label="${l.prev}">${Icon("chevronLeft", { size: 18 })}</button><button type="button"
         class="btn btn--outline btn--icon lightbox__nav lightbox__nav--next" data-lightbox-next

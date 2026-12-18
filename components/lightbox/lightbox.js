@@ -10,7 +10,10 @@
  * instead) moves nothing. While the page is pinch-zoomed a sideways drag
  * pans the zoomed photo instead (`lightbox--zoomed` gives the figure its
  * horizontal panning back) and changes no image. The counter is worded by the dialog's
- * `data-label-counter` (`{n}` of `{total}`; Lightbox({ labels })).
+ * `data-label-counter` (`{n}` of `{total}`; Lightbox({ labels })). Each
+ * step is announced in `[data-lightbox-status]` (`data-label-announce`,
+ * with `{alt}`); the figure carries `data-loading` until the new image
+ * loads and `data-error` (showing `[data-lightbox-error]`) if it fails.
  */
 (() => {
   const indices = new WeakMap();
@@ -34,10 +37,26 @@
     const img = dialog.querySelector("[data-lightbox-image]");
     const caption = dialog.querySelector("[data-lightbox-caption]");
     const counter = dialog.querySelector("[data-lightbox-counter]");
+    const figure = dialog.querySelector("[data-lightbox-figure]");
+    const error = dialog.querySelector("[data-lightbox-error]");
     if (img) {
       img.classList.remove("is-entering");
-      img.src = item.src;
+      // srcset first: with one still set, a new src alone would not change the picture.
+      if (item.srcset) {
+        img.srcset = item.srcset;
+        img.sizes = item.sizes || "100vw";
+      } else {
+        img.removeAttribute("srcset");
+        img.removeAttribute("sizes");
+      }
+      if (img.getAttribute("src") !== item.src) img.src = item.src;
       img.alt = item.alt || "";
+      if (error) error.hidden = true;
+      figure?.removeAttribute("data-error");
+      // Veiled until it has loaded: the old picture never sits under the
+      // new caption on a slow network.
+      if (!img.complete || img.naturalWidth === 0) figure?.setAttribute("data-loading", "");
+      else figure?.removeAttribute("data-loading");
       if (fade) {
         // Restart the fade for the new picture.
         void img.offsetWidth;
@@ -56,6 +75,13 @@
       const text = dialog.getAttribute("data-label-counter") || "{n} / {total}";
       counter.textContent = text.replace("{n}", String(i + 1)).replace("{total}", String(items.length));
     }
+    // A step is announced (opening is not: the dialog's name and focus say enough).
+    const status = dialog.querySelector("[data-lightbox-status]");
+    if (status && fade) {
+      const text = dialog.getAttribute("data-label-announce") || "Image {n} of {total}: {alt}";
+      status.textContent = text.replace("{n}", String(i + 1)).replace("{total}", String(items.length))
+        .replace("{alt}", () => item.alt || "");
+    }
     const prev = dialog.querySelector("[data-lightbox-prev]");
     const next = dialog.querySelector("[data-lightbox-next]");
     if (prev) prev.hidden = items.length < 2;
@@ -72,6 +98,22 @@
   }
 
   const step = (dialog, delta) => show(dialog, (indices.get(dialog) ?? 0) + delta);
+
+  // load / error do not bubble: listen in the capture phase.
+  document.addEventListener("load", (event) => {
+    const img = event.target;
+    if (!img?.matches?.("[data-lightbox-image]")) return;
+    img.closest("[data-lightbox-figure]")?.removeAttribute("data-loading");
+  }, true);
+  document.addEventListener("error", (event) => {
+    const img = event.target;
+    if (!img?.matches?.("[data-lightbox-image]")) return;
+    const figure = img.closest("[data-lightbox-figure]");
+    figure?.removeAttribute("data-loading");
+    figure?.setAttribute("data-error", "");
+    const error = figure?.querySelector("[data-lightbox-error]");
+    if (error) error.hidden = false;
+  }, true);
 
   let swipe = null;
 
