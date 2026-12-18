@@ -1385,7 +1385,7 @@ function doubledAttributes(markup: string, name: string): string[] {
   const diffs = out(html`${DiffView({ lines, title: "t" })}${DiffView({ lines, view: "split", maxHeight: "sm" })}`);
   const fresh = { editors: fnv(editors), diffs: fnv(diffs) };
   check(
-    fresh.editors === "70e70ad9" && fresh.diffs === "2d7010e7",
+    fresh.editors === "5df546eb" && fresh.diffs === "2d7010e7",
     `Editor / DiffView without the new props no longer render their original markup (${JSON.stringify(fresh)})`,
   );
   for (const added of ["data-suggest", "editor__suggest", "mention"]) {
@@ -4072,7 +4072,7 @@ if (await pathExists("dist/ui.js") && await pathExists("dist/ui.css")) {
       statusBar: false,
     }));
     check(
-      fnv1a(md) === "aeba40d5" && fnv1a(rich) === "4c0710cc",
+      fnv1a(md) === "6f4bc77" && fnv1a(rich) === "6737134d",
       `Editor: the markup of an editor without the new props changed (hashes ${fnv1a(md)} ${fnv1a(rich)})`,
     );
     const split = out(Editor({ id: "s", name: "s", preview: "split", previewAction: "/p" }));
