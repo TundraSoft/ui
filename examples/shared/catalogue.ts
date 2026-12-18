@@ -3878,6 +3878,53 @@ function entries(routes: DemoRoutes, state: CatalogueState): Omit<CatalogueEntry
       name: "otp",
       cases: [
         c(
+          "result states, live — otp:checking / otp:ok / otp:bad on the root (or data-otp-state); bad shakes, clears and refocuses (#cat-otp-states)",
+          html`<div class="stack stack--sm">${
+            Otp({ id: "cat-otp-states", name: "code-states", length: 6, value: "482913", label: "Verification code" })
+          }${
+            row(
+              ...(["checking", "ok", "bad"] as const).map((state) =>
+                Button({
+                  label: `otp:${state}`,
+                  size: "sm",
+                  variant: "outline",
+                  attrs: {
+                    id: `cat-otp-states-${state}`,
+                    "data-demo-event": `otp:${state}`,
+                    "data-demo-target": "#cat-otp-states-1",
+                  },
+                })
+              ),
+            )
+          }</div>`,
+        ),
+        c(
+          "state: rendered by the server — checking (#cat-otp-checking), ok (#cat-otp-ok)",
+          row(
+            Otp({
+              id: "cat-otp-checking",
+              name: "code-c",
+              length: 4,
+              value: "1234",
+              state: "checking",
+              ariaLabel: "Checking",
+            }),
+            Otp({ id: "cat-otp-ok", name: "code-o", length: 4, value: "1234", state: "ok", ariaLabel: "Accepted" }),
+          ),
+        ),
+        c(
+          'state: "bad" with error — a reply after a wrong code: it shakes once, then the cells clear (#cat-otp-bad)',
+          Otp({
+            id: "cat-otp-bad",
+            name: "code-b",
+            length: 4,
+            value: "9999",
+            state: "bad",
+            error: "That code has expired.",
+            ariaLabel: "Refused",
+          }),
+        ),
+        c(
           "SMS code, 3 groups (#otp-sms)",
           Otp({
             id: "otp-sms",
@@ -4196,6 +4243,29 @@ function entries(routes: DemoRoutes, state: CatalogueState): Omit<CatalogueEntry
     {
       name: "select",
       cases: [
+        c(
+          "fit: true — two Selects side by side in a 300px cell share it instead of each holding 12rem (#cat-sel-narrow)",
+          html`
+            <div class="cat-narrow">
+              <div id="cat-sel-narrow" class="grid grid--gap-sm">
+                <div class="col-xs-6">${Select({
+                  id: "cat-sel-narrow-a",
+                  fit: true,
+                  searchable: false,
+                  attrs: { "aria-label": "Status" },
+                  options: ["Active", "Paused"].map((label) => ({ value: label.toLowerCase(), label })),
+                })}</div>
+                <div class="col-xs-6">${Select({
+                  id: "cat-sel-narrow-b",
+                  fit: true,
+                  searchable: false,
+                  attrs: { "aria-label": "Owner" },
+                  options: ["Anyone", "Me"].map((label) => ({ value: label.toLowerCase(), label })),
+                })}</div>
+              </div>
+            </div>
+          `,
+        ),
         c(
           "searchable: 5 — a threshold: three options stay a plain list (#cat-sel-few), eight get the search box (#cat-sel-many)",
           row(

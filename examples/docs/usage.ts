@@ -1812,6 +1812,20 @@ const ownUsage: Record<string, UsageExample[]> = {
       render: () =>
         Otp({ id: "sms-code", name: "code", label: "Enter the code we texted you", groups: 3, autoSubmit: true }),
     },
+    {
+      title: "The reply after a wrong code",
+      note:
+        'Inside a `form[data-action]` the cells already show `checking` while the request runs. A reply that swaps the Otp back in with `state: "bad"` shakes it once, clears the cells and focuses the first. `ok` shows a tick. An app can also dispatch `otp:ok` / `otp:bad` on the root.',
+      render: () =>
+        Otp({
+          id: "sms-code",
+          name: "code",
+          label: "Enter the code we texted you",
+          state: "bad",
+          error: "That code did not work. Try again.",
+          autoSubmit: true,
+        }),
+    },
   ],
   "components/page-header": [
     {

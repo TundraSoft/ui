@@ -89,7 +89,7 @@ html`<form method="post" action="/verify" data-action="/verify">${
 
 ```html
 <form method="post" action="/verify" data-action="/verify">
-  <div class="otp" data-otp data-otp-mode="numeric">
+  <div class="otp" data-otp data-otp-mode="numeric" data-label-checking="Checking the code" data-label-ok="Code accepted" data-label-bad="That code did not work. Try again.">
     <label class="form-field__label" for="code-value">Enter the code we sent</label>
     <input class="otp__value" id="code-value" name="code" type="text" value="" maxlength="6" autocomplete="one-time-code" autocapitalize="off" spellcheck="false" inputmode="numeric" pattern="[0-9]{6}">
     <div class="otp__cells" role="group" aria-label="Enter the code we sent">
@@ -99,7 +99,11 @@ html`<form method="post" action="/verify" data-action="/verify">${
       <input class="otp__cell" id="code-4" type="text" value="" aria-label="Digit 4 of 6" autocapitalize="off" autocorrect="off" spellcheck="false" tabindex="-1" inputmode="numeric" pattern="[0-9]*" autocomplete="off">
       <input class="otp__cell" id="code-5" type="text" value="" aria-label="Digit 5 of 6" autocapitalize="off" autocorrect="off" spellcheck="false" tabindex="-1" inputmode="numeric" pattern="[0-9]*" autocomplete="off">
       <input class="otp__cell" id="code-6" type="text" value="" aria-label="Digit 6 of 6" autocapitalize="off" autocorrect="off" spellcheck="false" tabindex="-1" inputmode="numeric" pattern="[0-9]*" autocomplete="off">
+      <span class="otp__done" aria-hidden="true">
+        <svg width="22" height="22" width="2" …>…</svg>
+      </span>
     </div>
+    <span class="sr-only" aria-live="polite" data-otp-live></span>
     <div class="otp__resend">
       <button type="submit" class="btn btn--ghost btn--sm resend" data-resend-wait="30" data-label-wait="Send again in {s}s" data-action="/verify/resend" data-method="post" data-target="#code-note" formaction="/verify/resend" formmethod="post" formenctype="application/x-www-form-urlencoded" formnovalidate="">
         <span class="resend__label" data-resend-label>Send a new code</span>

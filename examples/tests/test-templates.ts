@@ -508,6 +508,38 @@ function doubledAttributes(markup: string, name: string): string[] {
   check(!auto.includes("form-savebar") && !auto.includes("data-guard"), "Form({ saveBar, autosubmit }) rendered a bar");
 }
 
+/* ------------------------------------- Otp result states, Select width */
+{
+  const { Otp } = await import("../../components/otp/otp.ts");
+  const plain = out(Otp({ id: "o", name: "code" }));
+  check(
+    !plain.includes("data-otp-state") && plain.includes('data-label-bad="That code did not work. Try again."') &&
+      /<span class="otp__done" aria-hidden="true"><svg/.test(plain) &&
+      /<span class="sr-only" aria-live="polite" data-otp-live><\/span>/.test(plain),
+    `Otp: the tick, the live region and the state words are in the markup, no state by default (${plain})`,
+  );
+  const bad = out(Otp({ id: "b", name: "code", state: "bad", error: "Expired" }));
+  check(
+    bad.includes('data-otp-state="bad"') &&
+      /data-otp-live>That code did not work\. Try again\.<\/span>/.test(bad),
+    `Otp({ state: "bad" }): the state and its words render (${bad})`,
+  );
+  const { Select } = await import("../../components/select/select.ts");
+  const selOpts = [{ value: "a", label: "A" }];
+  const fitted = render(Select({ id: "f", fit: true, options: selOpts }));
+  const plainSel = render(Select({ id: "p", options: selOpts }));
+  check(
+    /class="select select--fit"/.test(fitted) && !plainSel.includes("select--fit"),
+    `Select({ fit }) does not mark the root .select--fit (${fitted.slice(0, 200)})`,
+  );
+  const css = await readTextFile("components/select/select.css");
+  check(
+    /min-width: var\(--select-min-width, 12rem\)/.test(css) && !/--select-min-width:\s*12rem/.test(css) &&
+      /\.select--fit \{\s*min-width: 0;/.test(css),
+    "Select: the 12rem floor must stay a knob ancestors can set, and .select--fit must drop it",
+  );
+}
+
 /* --------------------- 0.38: pricing spotlight, resend, uptime, toast markup */
 {
   const { PricingTable } = await import("../../components/pricing/pricing.ts");
@@ -569,6 +601,38 @@ function doubledAttributes(markup: string, name: string): string[] {
       tpl.includes("data-toast-text>Copied</span>") && tpl.includes("data-toast-meta></span>") &&
       tpl.includes('data-toast-autodismiss="5000"'),
     `ToastTemplate: an event-driven template with text and meta slots (${tpl})`,
+  );
+}
+
+/* ----------------------- LogoCloud: rel, referrerPolicy, grayscale tone */
+{
+  const { LogoCloud } = await import("../../components/logo-cloud/logo-cloud.ts");
+  const logo = (alt: string, extra: Record<string, string> = {}) => ({
+    alt,
+    src: `/${alt}.svg`,
+    width: 100,
+    height: 40,
+    href: `/${alt}`,
+    ...extra,
+  });
+  const cloud = out(LogoCloud({
+    ariaLabel: "Press",
+    rel: "nofollow",
+    referrerPolicy: "no-referrer",
+    tone: "grayscale",
+    logos: [logo("a"), logo("b", { rel: "sponsored", referrerPolicy: "origin" })],
+  }));
+  check(
+    /<a class="logo-cloud__link" href="\/a"\s+rel="nofollow">/.test(cloud) &&
+      /<a class="logo-cloud__link" href="\/b"\s+rel="sponsored">/.test(cloud) &&
+      /src="\/a\.svg"[^>]*referrerpolicy="no-referrer"/.test(cloud) &&
+      /src="\/b\.svg"[^>]*referrerpolicy="origin"/.test(cloud) && cloud.includes("logo-cloud--grayscale"),
+    `LogoCloud: rel / referrerPolicy (cloud default, logo wins) or the grayscale tone did not render (${cloud})`,
+  );
+  const plainCloud = out(LogoCloud({ ariaLabel: "Press", logos: [logo("a")] }));
+  check(
+    !/\srel=|referrerpolicy=|logo-cloud--grayscale/.test(plainCloud),
+    `LogoCloud: rel, referrerpolicy or the grayscale class rendered when not asked for (${plainCloud})`,
   );
 }
 
@@ -3564,7 +3628,9 @@ if (await pathExists("dist/ui.js") && await pathExists("dist/ui.css")) {
     NUMBER_INPUT_LABELS,
     (labels) => NumberInput({ id: "n", name: "n", labels }),
   );
-  labelled("Otp", OTP_LABELS, (labels) => Otp({ id: "o", name: "o", length: 2, labels }));
+  labelled("Otp", OTP_LABELS, (labels) => Otp({ id: "o", name: "o", length: 2, labels }), {
+    readers: ["components/otp/otp.js"],
+  });
   labelled(
     "Pagination",
     PAGINATION_LABELS,

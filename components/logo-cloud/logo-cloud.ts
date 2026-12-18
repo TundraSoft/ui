@@ -4,8 +4,22 @@ import { cx } from "../../shared/classnames.ts";
 
 /** Logos per row from 992px up (two below 576, three between). */
 export type LogoCloudColumns = "3" | "4" | "5" | "6";
-/** As supplied, or one quiet grey until a logo is hovered or focused. */
-export type LogoCloudTone = "default" | "muted";
+/**
+ * As supplied; `muted`, one flat grey until a logo is hovered or focused;
+ * `grayscale`, the logo's own shapes and shading without colour, a little
+ * faded, until hovered or focused.
+ */
+export type LogoCloudTone = "default" | "muted" | "grayscale";
+/** The values of an image's `referrerpolicy`. */
+export type LogoCloudReferrerPolicy =
+  | "no-referrer"
+  | "no-referrer-when-downgrade"
+  | "origin"
+  | "origin-when-cross-origin"
+  | "same-origin"
+  | "strict-origin"
+  | "strict-origin-when-cross-origin"
+  | "unsafe-url";
 /** Where the title sits (and a short last row of the grid). */
 export type LogoCloudAlign = "start" | "center";
 
@@ -26,6 +40,17 @@ export type LogoCloudLogo = {
   height: number;
   /** Makes the logo a link — a customer story, the customer's site. */
   href?: string;
+  /**
+   * The link's `rel` (with `href`): `"nofollow"`, `"sponsored"`,
+   * `"noopener"`… Wins over the cloud's `rel`.
+   */
+  rel?: string;
+  /**
+   * The image's `referrerpolicy` (with `src`): `"no-referrer"` keeps the
+   * page's address from the host serving a third-party logo. Wins over
+   * the cloud's `referrerPolicy`.
+   */
+  referrerPolicy?: LogoCloudReferrerPolicy;
 };
 
 export type LogoCloudProps = {
@@ -50,9 +75,17 @@ export type LogoCloudProps = {
   /**
    * `muted` paints every logo one mid grey (`--logo-cloud-muted-filter`),
    * legible on the light and the dark ground alike, until it is hovered
-   * or focused. @default "default"
+   * or focused. It flattens everything, so a logo drawn as a filled badge
+   * (a word knocked out of a shape) becomes a grey block: use
+   * `grayscale` for those, which drops the colour but keeps the light and
+   * dark parts apart (`--logo-cloud-grayscale-filter`,
+   * `--logo-cloud-grayscale-opacity`). @default "default"
    */
   tone?: LogoCloudTone;
+  /** `rel` for every linked logo that does not set its own. */
+  rel?: string;
+  /** `referrerpolicy` for every image logo that does not set its own. */
+  referrerPolicy?: LogoCloudReferrerPolicy;
   /** @default "center" */
   align?: LogoCloudAlign;
   /** `eager` for a cloud in the first screen. @default "lazy" */
@@ -84,12 +117,15 @@ export function LogoCloud(props: LogoCloudProps): Html {
         <img class="logo-cloud__image" src="${l.src ?? ""}" alt="${copy ? "" : l.alt}" width="${String(
           l.width,
         )}" height="${String(l.height)}"
-          loading="${loading}" decoding="async">
+          loading="${loading}" decoding="async" ${renderAttrs({
+            referrerpolicy: l.referrerPolicy ?? props.referrerPolicy,
+          })}>
       `;
     return html`<li class="logo-cloud__item">${
       l.href
         ? html`
           <a class="logo-cloud__link" href="${l.href}" ${renderAttrs({
+            rel: l.rel ?? props.rel,
             tabindex: copy ? "-1" : undefined,
           })}>${picture}</a>
         `
@@ -114,6 +150,7 @@ export function LogoCloud(props: LogoCloudProps): Html {
     "logo-cloud",
     props.marquee ? "logo-cloud--marquee" : `logo-cloud--${props.columns ?? "5"}`,
     props.tone === "muted" && "logo-cloud--muted",
+    props.tone === "grayscale" && "logo-cloud--grayscale",
     props.align === "start" && "logo-cloud--start",
   );
   // A marquee slides by one list's width and starts over. The real list
