@@ -1,0 +1,86 @@
+/*
+ * The keyboard-shortcut list (a .modal.shortcuts dialog) and ShortcutKeys.
+ * The dialog is a keyboard tool, like the command palette: it opens and
+ * closes without animation.
+ */
+.modal.shortcuts {
+  max-width: 40rem;
+
+  &[open],
+  &[open]::backdrop,
+  &.is-closing,
+  &.is-closing::backdrop {
+    animation: none;
+  }
+}
+
+.shortcuts__filter {
+  width: 100%;
+  margin-block-end: var(--space-4);
+}
+
+.shortcuts__groups {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--space-5);
+}
+
+@media (min-width: 576px) {
+  .shortcuts__groups {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+.shortcuts__group[hidden],
+.shortcuts__row[hidden] {
+  display: none;
+}
+
+.shortcuts__heading {
+  margin: 0 0 var(--space-2);
+  font-size: var(--font-size-xs);
+  font-weight: var(--font-weight-semibold);
+  letter-spacing: var(--letter-spacing-caps);
+  text-transform: uppercase;
+  color: var(--color-text-muted);
+}
+
+.shortcuts__list {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  margin: 0;
+}
+
+.shortcuts__row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-3);
+  font-size: var(--font-size-sm);
+}
+
+.shortcuts__label,
+.shortcuts__keys {
+  margin: 0;
+}
+
+.shortcuts__keys {
+  flex: 0 0 auto;
+}
+
+.shortcuts__empty {
+  margin: 0;
+  font-size: var(--font-size-sm);
+  color: var(--color-text-muted);
+}
+
+/* ShortcutKeys: keycaps with the joining words between them. */
+.shortcut-keys {
+  flex-wrap: wrap;
+}
+
+.shortcut-keys__word {
+  font-family: var(--font-family-base);
+  font-size: var(--font-size-2xs);
+}
