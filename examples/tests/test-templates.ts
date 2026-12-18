@@ -1649,7 +1649,8 @@ function doubledAttributes(markup: string, name: string): string[] {
       actions: () => ({ menu: items }),
     }),
   ].map((h) => out(h)).join("\n----\n");
-  check(fnv(legacy) === "15afaa23", `collapse: the markup without it changed (hash ${fnv(legacy)})`);
+  // 0.39 (UI review): an icon-only CopyButton names itself with an sr-only label, not aria-label.
+  check(fnv(legacy) === "9ee6bbd6", `collapse: the markup without it changed (hash ${fnv(legacy)})`);
 
   // Folded by default: no js-only, a toggle naming the strip and its items, no dialog popup in the markup.
   const folded = out(ActionStrip({ id: "f", items, ariaLabel: "Actions for INV-2048", collapse: true }));
@@ -2751,7 +2752,7 @@ if (await pathExists("dist/ui.js") && await pathExists("dist/ui.css")) {
     out(
       html`${HoldButton({ label: "1", hold: true, labels: marked(BUTTON_LABELS) })}${
         HoldButton({ label: "2", progress: true, labels: marked(BUTTON_LABELS) })
-      }`,
+      }${HoldButton({ label: "3", loading: true, labels: marked(BUTTON_LABELS) })}`,
     ),
     { own: false, script: "components/button/button.js" },
   );
@@ -2779,7 +2780,7 @@ if (await pathExists("dist/ui.js") && await pathExists("dist/ui.css")) {
     await translated(
       "CopyButton",
       COPY_BUTTON_LABELS,
-      out(html`${CopyButton({ value: "1", labels: l })}${CopyButton({ value: "1", label: false, labels: l })}`),
+      out(html`${CopyButton({ value: "1", labels: l })}${CopyButton({ value: "1", iconOnly: true, labels: l })}`),
     );
   }
   {
@@ -4218,7 +4219,6 @@ if (await pathExists("dist/ui.js") && await pathExists("dist/ui.css")) {
     );
     check(!named.includes('aria-label="old"'), "Editor: ariaLabel must win over label");
     has("Avatar statusLabel", Avatar({ initials: "1", status: "busy", statusLabel: "old" }), ">old<");
-    has("CopyButton doneLabel", CopyButton({ value: "1", doneLabel: "old" }), "old</span>", 'data-copy-announce="old"');
     has("CodeBlock copyLabel", CodeBlock({ code: "1", copyLabel: "old" }), 'aria-label="old"');
     has(
       "ConsentBanner accept / reject",
@@ -4276,7 +4276,6 @@ if (await pathExists("dist/ui.js") && await pathExists("dist/ui.css")) {
   const { NUMBER_INPUT_LABELS, NumberInput } = await import("../../components/number-input/number-input.ts");
   const { Otp, OTP_LABELS } = await import("../../components/otp/otp.ts");
   const { Pagination, PAGINATION_LABELS } = await import("../../components/pagination/pagination.ts");
-  const { Popover } = await import("../../components/popover/popover.ts");
   const { PRICING_LABELS, PricingTable } = await import("../../components/pricing/pricing.ts");
   const { Rating, RATING_LABELS } = await import("../../components/rating/rating.ts");
   const { SCROLL_STEPS_LABELS, ScrollSteps } = await import("../../components/reveal/reveal.ts");
@@ -4510,7 +4509,10 @@ if (await pathExists("dist/ui.js") && await pathExists("dist/ui.css")) {
   labelled(
     "SwipeRow",
     SWIPE_LABELS,
-    (labels) => html`${SwipeRow({ content: one, item: "2", labels })}${SwipeRow({ content: one, labels })}`,
+    (labels) =>
+      html`${SwipeRow({ content: one, item: "2", labels })}${SwipeRow({ content: one, labels })}${
+        SwipeRow({ content: one, item: "2", labels, actions: { end: [{ label: "3" }] } })
+      }${SwipeRow({ content: one, labels, actions: { end: [{ label: "3" }] } })}`,
     { readers: ["shared/js/swipe.js"] },
   );
   labelled(
@@ -4676,10 +4678,6 @@ if (await pathExists("dist/ui.js") && await pathExists("dist/ui.css")) {
     const named: [string, (p: Named) => Html][] = [
       ["Menubar.label", (p) => Menubar({ id: "m", items: [], ariaLabel: p.ariaLabel, label: p.old })],
       ["Modal.label", (p) => Modal({ id: "m", body: "1", ariaLabel: p.ariaLabel, label: p.old })],
-      [
-        "Popover.label",
-        (p) => Popover({ id: "p", trigger: html`<button></button>`, ariaLabel: p.ariaLabel, label: p.old }),
-      ],
       ["Rating.label", (p) => Rating({ id: "r", ariaLabel: p.ariaLabel, label: p.old })],
       ["ScrollArea.label", (p) => ScrollArea({ content: html`<p></p>`, ariaLabel: p.ariaLabel, label: p.old })],
       ["ScrollSpy.label", (p) => ScrollSpy({ id: "s", items: [], ariaLabel: p.ariaLabel, label: p.old })],
@@ -5120,6 +5118,126 @@ if (await pathExists("dist/ui.js") && await pathExists("dist/ui.css")) {
     !render(Separator({ orientation: "vertical", beam: true })).includes("beam"),
     "a vertical Separator takes no beam",
   );
+}
+
+// UI review: actions
+{
+  const { Button: B, ButtonGroup, CopyButton } = await import("../../components/button/button.ts");
+  const { LikeButton } = await import("../../components/like-button/like-button.ts");
+  const { ActionStrip } = await import("../../components/action-strip/action-strip.ts");
+  const { Fab } = await import("../../components/fab/fab.ts");
+  const { InfoTip, tipAttrs } = await import("../../components/tooltip/tooltip.ts");
+  const tooltipModule = await import("../../components/tooltip/tooltip.ts");
+  const popoverModule = await import("../../components/popover/popover.ts");
+  const { SwipeRow } = await import("../../components/effects/effects.ts");
+  const { Icon } = await import("../../shared/icons.ts");
+  const i = Icon("x");
+
+  // Button: iconOnly hides the label; ariaLabel names; loading is aria-disabled + aria-busy and announced.
+  const icon = out(B({ iconOnly: true, iconStart: i, label: "Close" }));
+  check(icon.includes('<span class="sr-only">Close</span>'), `Button iconOnly: the label should be sr-only (${icon})`);
+  const named = out(B({ iconOnly: true, iconStart: i, label: "Close", ariaLabel: "Close dialog" }));
+  check(named.includes('aria-label="Close dialog"'), `Button ariaLabel (${named})`);
+  const loading = out(B({ label: "Save", loading: true }));
+  check(
+    loading.includes('aria-disabled="true"') && loading.includes('aria-busy="true"') &&
+      loading.includes('<span class="sr-only btn__busy">, loading</span>') && !/\sdisabled[\s>=]/.test(loading),
+    `Button loading: aria-disabled + aria-busy + an sr-only "loading", never the disabled attribute (${loading})`,
+  );
+  const loadingLink = out(B({ label: "Export", href: "#", loading: true }));
+  check(loadingLink.includes('aria-disabled="true"'), `Button loading link (${loadingLink})`);
+  const hold = out(B({ id: "h", label: "Delete", hold: true }));
+  check(
+    /aria-describedby="h-hold-hint"/.test(hold) &&
+      /<span class="btn__hold-hint"\s+id="h-hold-hint"\s+data-hold-hint\s+hidden>/.test(hold),
+    `Button hold: the hint describes the button and is not part of its name (${hold})`,
+  );
+  // ButtonGroup: a named group, size and vertical.
+  const group = out(
+    ButtonGroup({ buttons: [B({ label: "a" })], ariaLabel: "Range", size: "sm", orientation: "vertical" }),
+  );
+  check(
+    group.includes('role="group"') && group.includes('aria-label="Range"') &&
+      group.includes('aria-orientation="vertical"') && group.includes("btn-group--sm") &&
+      group.includes("btn-group--vertical"),
+    `ButtonGroup role/ariaLabel/size/orientation (${group})`,
+  );
+  check(out(ButtonGroup({ buttons: [] })).includes('role="group"'), "ButtonGroup: always role=group");
+  // CopyButton: iconOnly replaces label: false; the label names it.
+  const copy = out(CopyButton({ value: "k", iconOnly: true, label: "Copy key" }));
+  check(copy.includes('<span class="sr-only">Copy key</span>'), `CopyButton iconOnly (${copy})`);
+  // LikeButton disabled + size; ActionStrip disabled items.
+  const like = out(LikeButton({ id: "l", disabled: true, size: "lg" }));
+  check(/\sdisabled[\s>=]/.test(like) && like.includes("like--lg"), `LikeButton disabled + size (${like})`);
+  const strip = out(ActionStrip({
+    id: "s",
+    items: [
+      { label: "Open", icon: "edit", href: "/o", disabled: true },
+      { label: "Delete", icon: "trash", post: "/d", disabled: true },
+    ],
+  }));
+  check(
+    !strip.includes('href="/o"') && !strip.includes("<form"),
+    `ActionStrip: a disabled link/POST is a disabled button (${strip})`,
+  );
+  check((strip.match(/\sdisabled=""/g) ?? []).length >= 2, `ActionStrip: disabled items carry disabled (${strip})`);
+  // Fab: speed dial markup; sizes.
+  const dial = out(Fab({
+    id: "f",
+    icon: i,
+    label: "Create",
+    actions: [{ label: "A", icon: i }, { label: "B", icon: i, href: "/b" }, { label: "C", icon: i, disabled: true }],
+  }));
+  check(
+    dial.includes('aria-haspopup="menu"') && dial.includes('aria-expanded="false"') &&
+      dial.includes('aria-controls="f-menu"') && dial.includes('role="menu"') &&
+      (dial.match(/role="menuitem"/g) ?? []).length === 3 && dial.includes('aria-disabled="true"') &&
+      dial.includes("data-noscript-open"),
+    `Fab actions: an APG menu button (${dial})`,
+  );
+  check(out(Fab({ icon: i, label: "x", size: "sm" })).includes("fab--sm"), "Fab size sm");
+  // One tooltip mechanism: Tooltip is gone; InfoTip takes an icon and button attributes; tipAttrs stays.
+  check(!("Tooltip" in tooltipModule), "tooltip: the generic Tooltip export should be gone (InfoTip + tipAttrs)");
+  const info = out(InfoTip({ id: "t", content: "c", icon: "help", ariaLabel: "Why", buttonAttrs: { class: "mine" } }));
+  check(
+    info.includes('class="info-tip__button mine"') && info.includes('aria-label="Why"') &&
+      info.includes('aria-describedby="t"') && info.includes('role="tooltip" id="t"'),
+    `InfoTip icon + buttonAttrs (${info})`,
+  );
+  check(tipAttrs("Hi")["data-tip"] === "Hi", "tipAttrs");
+  // Popover: the deprecated aliases are gone; PopoverTrigger renders a Button.
+  const trig = out(popoverModule.PopoverTrigger({ controls: "p", label: "Open", variant: "subtle", size: "md" }));
+  check(trig.includes("btn btn--subtle") && !trig.includes("btn--sm"), `PopoverTrigger variant + size (${trig})`);
+  // SwipeRow: a visible ⋮ opens the actions without a swipe.
+  const swipe = out(SwipeRow({ content: html`x`, item: "Row 1", actions: { end: [{ label: "Archive" }] } }));
+  check(
+    swipe.includes("data-swipe-toggle") && swipe.includes('aria-expanded="false"') &&
+      swipe.includes('aria-label="Actions for Row 1"'),
+    `SwipeRow actions: a ⋮ toggle (${swipe})`,
+  );
+  // Danger hover token in every sample theme that sets --color-danger, in each palette.
+  for (const theme of ["console", "portal"]) {
+    const css = await readTextFile(`examples/themes/${theme}.css`);
+    const strong = (css.match(/--color-danger-strong:/g) ?? []).length;
+    const danger = (css.match(/--color-danger:/g) ?? []).length;
+    check(strong >= danger, `themes: ${theme}.css sets --color-danger ${danger}× but --color-danger-strong ${strong}×`);
+  }
+  // Disabled buttons do not answer the pointer: every hover in the files this group owns is guarded.
+  for (
+    const file of [
+      "components/button/button.css",
+      "components/like-button/like-button.css",
+      "components/action-strip/action-strip.css",
+      "components/fab/fab.css",
+    ]
+  ) {
+    const css = await readTextFile(file);
+    const bare = css.split("\n").filter((line) =>
+      !/^\s*(\/\*|\*)/.test(line) &&
+      /:hover(?!:where\(:not)/.test(line) && !/@media|hover: hover|:hover\)/.test(line)
+    );
+    check(bare.length === 0, `${file}: an unguarded :hover (${bare.join(" | ")})`);
+  }
 }
 
 console.log(`\n${issues.length} issue(s) in the template and bundle rules.`);

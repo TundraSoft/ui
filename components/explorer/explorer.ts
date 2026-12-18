@@ -386,9 +386,9 @@ function quickButton(action: ExplorerQuickAction): Html {
   if (action.copy !== undefined) {
     return CopyButton({
       value: action.copy,
-      label: false,
+      iconOnly: true,
       icon,
-      ariaLabel: action.label,
+      label: action.label,
       attrs: mergeAttrs(action.attrs, { title: action.label }),
     });
   }
@@ -397,8 +397,9 @@ function quickButton(action: ExplorerQuickAction): Html {
     iconOnly: true,
     variant: "ghost",
     size: "sm",
-    label: icon,
-    attrs: mergeAttrs(action.attrs, { "aria-label": action.label, title: action.label }),
+    iconStart: icon,
+    label: action.label,
+    attrs: mergeAttrs(action.attrs, { title: action.label }),
   });
 }
 

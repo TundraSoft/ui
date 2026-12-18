@@ -60,7 +60,7 @@ import { Toast, ToastRegion, ToastTemplate, undoAttrs, UndoToast } from "../../c
 import { ListGroup } from "../../components/list-group/list-group.ts";
 import { renderAttrs } from "../../shared/attrs.ts";
 import { Toolbar } from "../../components/toolbar/toolbar.ts";
-import { InfoTip, tipAttrs, Tooltip } from "../../components/tooltip/tooltip.ts";
+import { InfoTip, tipAttrs } from "../../components/tooltip/tooltip.ts";
 import { Wizard } from "../../components/wizard/wizard.ts";
 import { Icon } from "../../shared/icons.ts";
 import { chartSamples } from "./charts.ts";
@@ -619,7 +619,7 @@ function panelInCell(kind: string): Html {
     default:
       return Popover({
         id,
-        label: "A popover in a cell",
+        ariaLabel: "A popover in a cell",
         trigger: PopoverTrigger({ controls: id, label: "Details" }),
         content: html`
           <p>This panel leaves the table's scroll box while it is open.</p>
@@ -877,6 +877,22 @@ function entries(routes: DemoRoutes, state: CatalogueState): Omit<CatalogueEntry
         c("Button variants", row(...buttonVariants.map((variant) => Button({ label: variant, variant })))),
         c("Button sizes", row(...buttonSizes.map((size) => Button({ label: size, size })))),
         c(
+          "disabled — every variant; ghost and subtle stay transparent, outline keeps a frame (#cat-btn-off-*)",
+          row(
+            ...buttonVariants.map((variant) =>
+              Button({ id: `cat-btn-off-${variant}`, label: variant, variant, disabled: true })
+            ),
+          ),
+        ),
+        c(
+          "loading — aria-disabled + aria-busy, read as “…, loading”; a click or key press does nothing (#cat-btn-loading)",
+          row(
+            Button({ id: "cat-btn-loading", label: "Save", loading: true }),
+            Button({ label: "Delete", variant: "danger", loading: true }),
+            Button({ label: "Export", variant: "outline", loading: true, href: "#export" }),
+          ),
+        ),
+        c(
           "states",
           row(
             Button({ label: "Disabled", disabled: true }),
@@ -891,7 +907,15 @@ function entries(routes: DemoRoutes, state: CatalogueState): Omit<CatalogueEntry
           row(
             Button({ label: "Start", iconStart: Icon("plus", { size: 15 }) }),
             Button({ label: "End", iconEnd: Icon("chevronDown", { size: 15 }) }),
-            Button({ iconOnly: true, iconStart: Icon("search", { size: 16 }), attrs: { "aria-label": "Search" } }),
+            Button({ iconOnly: true, iconStart: Icon("search", { size: 16 }), label: "Search" }),
+            Button({
+              id: "cat-btn-icon-name",
+              iconOnly: true,
+              variant: "ghost",
+              iconStart: Icon("trash", { size: 16 }),
+              label: "Delete",
+              ariaLabel: "Delete invoice INV-2048",
+            }),
           ),
         ),
         c("block", Button({ label: "Block", block: true })),
@@ -955,16 +979,59 @@ function entries(routes: DemoRoutes, state: CatalogueState): Omit<CatalogueEntry
           row(
             CopyButton({ id: "cat-copy", value: "https://go.acme.com/spring" }),
             CopyButton({ value: "brv_ak_7f2c", label: "Copy key", icon: false, variant: "ghost" }),
-            CopyButton({ id: "cat-copy-icon", value: "brv_ak_7f2c", label: false, ariaLabel: "Copy key id" }),
+            CopyButton({ id: "cat-copy-icon", value: "brv_ak_7f2c", iconOnly: true, label: "Copy key id" }),
           ),
         ),
         c(
-          "ButtonGroup (see dropdown for the split-button caret)",
+          'ButtonGroup — a named role="group" (see dropdown for the split-button caret) (#cat-btn-group)',
           ButtonGroup({
+            ariaLabel: "Range",
+            orientation: "horizontal",
+            attrs: { id: "cat-btn-group" },
             buttons: [
               Button({ label: "Day", variant: "outline" }),
               Button({ label: "Week", variant: "outline" }),
               Button({ label: "Month", variant: "outline" }),
+            ],
+          }),
+        ),
+        c(
+          "ButtonGroup sizes sm / lg — every button follows the group (#cat-btn-group-sm, #cat-btn-group-lg)",
+          row(
+            ...(["sm", "lg"] as const).map((size) =>
+              ButtonGroup({
+                ariaLabel: `Alignment, ${size}`,
+                size,
+                attrs: { id: `cat-btn-group-${size}` },
+                buttons: [
+                  Button({
+                    iconOnly: true,
+                    iconStart: Icon("chevronLeft", { size: 15 }),
+                    label: "Previous",
+                    variant: "outline",
+                  }),
+                  Button({ label: "Today", variant: "outline" }),
+                  Button({
+                    iconOnly: true,
+                    iconStart: Icon("chevronRight", { size: 15 }),
+                    label: "Next",
+                    variant: "outline",
+                  }),
+                ],
+              })
+            ),
+          ),
+        ),
+        c(
+          "ButtonGroup vertical (#cat-btn-group-v)",
+          ButtonGroup({
+            ariaLabel: "Move",
+            orientation: "vertical",
+            attrs: { id: "cat-btn-group-v" },
+            buttons: [
+              Button({ label: "Move up", variant: "outline" }),
+              Button({ label: "Move down", variant: "outline" }),
+              Button({ label: "Remove", variant: "outline" }),
             ],
           }),
         ),
@@ -2056,7 +2123,7 @@ function entries(routes: DemoRoutes, state: CatalogueState): Omit<CatalogueEntry
           }),
         ),
         c(
-          "A Tooltip and a Dropdown in the pinned cell: both paint above the sticky header and the next rows (#cat-dt-float)",
+          "A tipAttrs tooltip and a Dropdown in the pinned cell: both paint above the sticky header and the next rows (#cat-dt-float)",
           DataTable<Row>({
             id: "cat-dt-float",
             pinEnd: true,
@@ -2065,10 +2132,11 @@ function entries(routes: DemoRoutes, state: CatalogueState): Omit<CatalogueEntry
             rowKey: (r) => r.id,
             rowActions: (r) =>
               html`
-                ${Tooltip({
-                  id: `cat-dt-float-tip-${r.id}`,
-                  trigger: Button({ label: "Pause", size: "sm", variant: "ghost" }),
-                  content: "Pause this row",
+                ${Button({
+                  label: "Pause",
+                  size: "sm",
+                  variant: "ghost",
+                  attrs: tipAttrs("Pause this row"),
                 })}${Dropdown({
                   id: `cat-dt-float-menu-${r.id}`,
                   trigger: "More",
@@ -4144,7 +4212,6 @@ function entries(routes: DemoRoutes, state: CatalogueState): Omit<CatalogueEntry
                 controls: "cat-pop-shared",
                 label: slug,
                 detached: true,
-                className: "btn btn--outline btn--sm",
               })
             )
           }${
@@ -4197,17 +4264,16 @@ function entries(routes: DemoRoutes, state: CatalogueState): Omit<CatalogueEntry
           )
         ),
         c(
-          "open + label",
+          "open + ariaLabel",
           html`
             <div class="cat-room">${Popover({
               id: "cat-pop-open",
               open: true,
-              label: "Details",
+              ariaLabel: "Details",
               trigger: PopoverTrigger({
                 controls: "cat-pop-open",
                 label: "Open",
                 open: true,
-                className: "btn btn--outline btn--sm",
               }),
               content: lorem,
             })}</div>
@@ -5240,57 +5306,52 @@ function entries(routes: DemoRoutes, state: CatalogueState): Omit<CatalogueEntry
               >Tue · 31</title></rect><rect x="28" y="9" width="10" height="7" fill="currentColor"><title>Wed · 7</title></rect></svg></div>`,
         ),
         c(
-          "hover trigger (#cat-tip)",
-          Tooltip({
-            id: "cat-tip",
-            trigger: Button({ label: "Hover me", variant: "outline", attrs: { "aria-describedby": "cat-tip" } }),
-            content: "Helpful context",
+          "tipAttrs on a large button — hover it, then move onto the bubble: it stays (#cat-tip-big)",
+          Button({
+            id: "cat-tip-big",
+            label: "Hover me",
+            variant: "outline",
+            size: "lg",
+            attrs: tipAttrs("Helpful context"),
           }),
+        ),
+        c(
+          "InfoTip — hover, focus or tap the (i) (#cat-tip)",
+          html`<span class="cluster">Invoices${
+            InfoTip({ id: "cat-tip", ariaLabel: "About invoices", content: "Helpful context" })
+          }</span>`,
         ),
         c(
           "side top / bottom / start / end — flips when there is no room (#cat-tip-side-top…)",
           row(
             ...tooltipSides.map((side) =>
-              Tooltip({
+              InfoTip({
                 id: `cat-tip-side-${side}`,
                 side,
-                trigger: Button({
-                  label: side,
-                  variant: "outline",
-                  size: "sm",
-                  attrs: { "aria-describedby": `cat-tip-side-${side}` },
-                }),
+                ariaLabel: `Shown on the ${side}`,
                 content: `Shown on the ${side}`,
               })
             ),
           ),
         ),
         c(
-          "long content wraps; delay 0 (#cat-tip-long)",
-          Tooltip({
-            id: "cat-tip-long",
-            delay: 0,
-            trigger: Button({
-              label: "Why is this disabled?",
-              variant: "ghost",
-              attrs: { "aria-describedby": "cat-tip-long" },
-            }),
-            content:
-              "Invoices that have been sent cannot be deleted; void them instead, and the client gets a credit note.",
-          }),
+          "long content wraps; a help icon; delay 0 (#cat-tip-long)",
+          html`<span class="cluster">Why is this disabled?${
+            InfoTip({
+              id: "cat-tip-long",
+              icon: "help",
+              ariaLabel: "Why is this disabled?",
+              content:
+                "Invoices that have been sent cannot be deleted; void them instead, and the client gets a credit note.",
+            })
+          }</span>`,
         ),
         c(
           "at the viewport edge — shifted back on screen (#cat-tip-edge)",
           html`
-            <div class="cat-tip-edge">${Tooltip({
+            <div class="cat-tip-edge">${InfoTip({
               id: "cat-tip-edge",
-              trigger: Button({
-                iconOnly: true,
-                variant: "outline",
-                size: "sm",
-                iconStart: Icon("info", { size: 14 }),
-                attrs: { "aria-label": "About this", "aria-describedby": "cat-tip-edge" },
-              }),
+              ariaLabel: "About this",
               content: "A bubble that would run off the right edge is pulled back inside the viewport.",
             })}</div>
           `,
