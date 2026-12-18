@@ -110,17 +110,43 @@ export function Alert(props: AlertProps): Html {
   }</div>`;
 }
 
-/** Builds an Alert straight from rAPId's `RapidFormError` shape (§6). */
+/** How `FormErrorAlert` names and links each field. */
+export type FormErrorAlertOptions = {
+  /**
+   * The label a person sees for each field name (`{ email: "Email" }`).
+   * A field left out takes the label of its control in the form once the
+   * script runs (form.js); without either, only the message shows.
+   */
+  labels?: Readonly<Record<string, string>>;
+  /** The id of each field's control, where it is not the field name itself. @default the name */
+  ids?: Readonly<Record<string, string>>;
+};
+
+/**
+ * Builds an error summary straight from rAPId's `RapidFormError` shape
+ * (§6): the message as the title, then one link per field, "Label
+ * message", that moves focus to the field. The banner is focusable
+ * (`tabindex="-1"`) and form.js focuses it when it arrives in a swapped
+ * reply, so a screen reader starts at the list of problems.
+ */
 export function FormErrorAlert(
   error: { message: string; fields: Readonly<Record<string, string>> },
+  options: FormErrorAlertOptions = {},
 ): Html {
-  const fields = Object.fromEntries(
-    Object.entries(error.fields).filter(([key]) => key !== "(root)"),
-  );
+  const items = Object.entries(error.fields).filter(([key]) => key !== "(root)").map(([name, message]) => {
+    const id = options.ids?.[name] ?? name;
+    return html`
+      <li class="alert__field form-errors__item"
+        data-field="${name}"><a class="form-errors__link" href="#${id}"><span
+            class="alert__field-name form-errors__name">${options.labels?.[name] ??
+              ""}</span><span class="form-errors__message">${message}</span></a></li>
+    `;
+  });
 
   return Alert({
     variant: "danger",
     title: error.message,
-    fields,
+    body: items.length ? html`<ul class="alert__list form-errors__list">${items}</ul>` : undefined,
+    attrs: { tabindex: "-1", "data-form-errors": "" },
   });
 }
