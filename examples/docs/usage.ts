@@ -86,7 +86,6 @@ import { usage as siteFooterUsage } from "./usage/site-footer.ts";
 import { usage as revealUsage } from "./usage/reveal.ts";
 import { usage as listGroupUsage } from "./usage/list-group.ts";
 import { usage as toggleUsage } from "./usage/toggle.ts";
-import { usage as kbdUsage } from "./usage/kbd.ts";
 import { usage as effectsUsage } from "./usage/effects.ts";
 import { usage as rollingNumberUsage } from "./usage/rolling-number.ts";
 import { usage as resendUsage } from "./usage/resend.ts";
@@ -170,7 +169,6 @@ const splitUsage: Record<string, UsageExample[]>[] = [
   revealUsage,
   listGroupUsage,
   toggleUsage,
-  kbdUsage,
   effectsUsage,
   rollingNumberUsage,
   resendUsage,
@@ -744,7 +742,7 @@ const ownUsage: Record<string, UsageExample[]> = {
           })}${Command({
             id: "palette",
             action: "/fragments/commands",
-            placeholder: "Jump to…",
+            labels: { placeholder: "Jump to…" },
             items: [
               { label: "New invoice", group: "Actions", icon: "plus", shortcut: "N" },
               { label: "Contoso Ltd", group: "Clients", badge: "CL", href: "/clients/contoso" },
@@ -1105,8 +1103,7 @@ const ownUsage: Record<string, UsageExample[]> = {
         Dropdown({
           id: "jump",
           trigger: "Jump to project",
-          searchPlaceholder: "Filter projects…",
-          emptyText: "No project matches.",
+          labels: { searchPlaceholder: "Filter projects…", empty: "No project matches." },
           content: Menu({
             items: ["Atlas", "Borealis", "Cirrus", "Dynamo", "Ember", "Fjord"].map((label) => ({
               label,
@@ -2067,7 +2064,7 @@ const ownUsage: Record<string, UsageExample[]> = {
     {
       title: "An app console: an action and a switcher on top, groups, a usage card, the toggle on the edge",
       note:
-        "Text in `.sidebar__label` folds to its icon on the collapsed rail; `foot` hides there; `navLabel` names the nav.",
+        "Text in `.sidebar__label` folds to its icon on the collapsed rail; `foot` hides there; `labels.nav` names the nav.",
       render: () =>
         Sidebar({
           id: "console-nav",
@@ -2102,7 +2099,7 @@ const ownUsage: Record<string, UsageExample[]> = {
                 attrs: { "aria-label": "Links used" },
               })}<a class="text-sm" href="/billing">Upgrade</a></div>
           `,
-          navLabel: "Console",
+          labels: { nav: "Console" },
           collapsible: { position: "edge" },
         }),
     },

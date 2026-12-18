@@ -2423,7 +2423,8 @@ function doubledAttributes(markup: string, name: string): string[] {
   check(
     /class="sidebar sidebar--collapsed/.test(shut) && shut.includes('data-sidebar-collapsed="true"') &&
       shut.includes('aria-expanded="false"') && shut.includes('aria-label="Expand sidebar"') &&
-      shut.includes('data-collapse-key="["') && shut.includes('aria-keyshortcuts="["'),
+      shut.includes('data-shortcut="["') && shut.includes("data-shortcut-activate") &&
+      shut.includes('aria-keyshortcuts="["'),
     `Sidebar({ collapsed, collapsible: { shortcut } }) (${shut})`,
   );
   check(
@@ -2630,7 +2631,6 @@ if (await pathExists("dist/ui.js") && await pathExists("dist/ui.css")) {
   const { COLOR_PICKER_LABELS, ColorPicker } = await import("../../components/color-picker/color-picker.ts");
   const { COMMAND_LABELS, Command, CommandList } = await import("../../components/command/command.ts");
   const { CONSENT_BANNER_LABELS, ConsentBanner } = await import("../../components/consent/consent.ts");
-  const { ContextMenu } = await import("../../components/context-menu/context-menu.ts");
   const { DATE_TIME_PICKER_LABELS, DATE_TIME_PRESET_LABELS, DateTimePicker, dateTimePresets } = await import(
     "../../components/datetimepicker/datetimepicker.ts"
   );
@@ -4187,27 +4187,10 @@ if (await pathExists("dist/ui.js") && await pathExists("dist/ui.css")) {
       for (const needle of needles) check(text.includes(needle), `${name} is ignored (${needle} not in the markup)`);
       return text;
     };
-    has("BackToTop label", BackToTop({ label: "old" }), 'aria-label="old"', 'title="old"');
-    has("BackToTop ariaLabel", BackToTop({ label: "old", ariaLabel: "new" }), 'aria-label="new"');
     has("Carousel label", Carousel({ label: "old", items: [] }), 'aria-label="old"');
     has("Carousel ariaLabel", Carousel({ label: "old", ariaLabel: "new", items: [] }), 'aria-label="new"');
     has("ColorPicker label", ColorPicker({ id: "c", label: "old" }), 'aria-label="old"');
     has("ColorPicker ariaLabel", ColorPicker({ id: "c", label: "old", ariaLabel: "new" }), 'aria-label="new"');
-    has(
-      "Command label / placeholder / emptyText",
-      Command({ id: "c", items: [], label: "old", placeholder: "find", emptyText: "none" }),
-      'aria-label="old"',
-      'placeholder="find"',
-      ">none<",
-      'data-label-empty="none"',
-    );
-    has("Command ariaLabel", Command({ id: "c", items: [], label: "old", ariaLabel: "new" }), 'aria-label="new"');
-    has("ContextMenu label", ContextMenu({ id: "c", content: html``, label: "old" }), 'aria-label="old"');
-    has(
-      "ContextMenu ariaLabel",
-      ContextMenu({ id: "c", content: html``, label: "old", ariaLabel: "new" }),
-      'aria-label="new"',
-    );
     has("Lightbox label", Viewer({ id: "l", items: [], label: "old" }), 'aria-label="old"');
     has("Lightbox ariaLabel", Viewer({ id: "l", items: [], label: "old", ariaLabel: "new" }), 'aria-label="new"');
     has("Editor label", Editor({ id: "e", name: "e", mode: "html", label: "old" }), 'aria-label="old"');
@@ -4234,32 +4217,12 @@ if (await pathExists("dist/ui.js") && await pathExists("dist/ui.css")) {
       'data-label-date-required="when"',
     );
     has(
-      "Dropdown searchLabel / searchPlaceholder / emptyText",
-      Dropdown({
-        id: "d",
-        trigger: "1",
-        content: html``,
-        searchLabel: "find",
-        searchPlaceholder: "type",
-        emptyText: "none",
-      }),
-      'aria-label="find"',
-      'placeholder="type"',
-      ">none<",
-    );
-    has(
       "CardFields messages.luhn / expired",
       CardFields({ luhn: true, messages: { luhn: "sum", expired: "late" } }),
       'data-msg-luhn="sum"',
       'data-label-luhn="sum"',
       'data-msg-expired="late"',
       'data-label-expired="late"',
-    );
-    // A prop set at the call site wins over the same entry of `labels`.
-    has(
-      "Dropdown emptyText over labels.empty",
-      Dropdown({ id: "d", trigger: "1", content: html``, emptyText: "prop", labels: { empty: "label" } }),
-      ">prop<",
     );
   }
 }
@@ -4674,7 +4637,6 @@ if (await pathExists("dist/ui.js") && await pathExists("dist/ui.css")) {
   {
     type Named = { ariaLabel?: string; old?: string };
     const named: [string, (p: Named) => Html][] = [
-      ["Menubar.label", (p) => Menubar({ id: "m", items: [], ariaLabel: p.ariaLabel, label: p.old })],
       ["Modal.label", (p) => Modal({ id: "m", body: "1", ariaLabel: p.ariaLabel, label: p.old })],
       [
         "Popover.label",
@@ -4682,7 +4644,6 @@ if (await pathExists("dist/ui.js") && await pathExists("dist/ui.css")) {
       ],
       ["Rating.label", (p) => Rating({ id: "r", ariaLabel: p.ariaLabel, label: p.old })],
       ["ScrollArea.label", (p) => ScrollArea({ content: html`<p></p>`, ariaLabel: p.ariaLabel, label: p.old })],
-      ["ScrollSpy.label", (p) => ScrollSpy({ id: "s", items: [], ariaLabel: p.ariaLabel, label: p.old })],
       ["ScrollSteps.label", (p) => ScrollSteps({ id: "s", steps: [], ariaLabel: p.ariaLabel, label: p.old })],
       [
         "Segmented.legend",
@@ -4739,8 +4700,6 @@ if (await pathExists("dist/ui.js") && await pathExists("dist/ui.css")) {
     const step = [{ label: "1", status: "done" as const }];
     const option = [{ value: "1", label: "1" }];
     const older: [string, Html][] = [
-      ["Sidebar.navLabel", side.Sidebar({ id: "s", navLabel: "«prop»", labels: { nav: "«label»" } })],
-      ["Sidebar.closeLabel", side.Sidebar({ id: "s", closeLabel: "«prop»", labels: { close: "«label»" } })],
       [
         "Select.searchPlaceholder",
         Select({ id: "s", options: [], searchPlaceholder: "«prop»", labels: { searchPlaceholder: "«label»" } }),
@@ -5120,6 +5079,222 @@ if (await pathExists("dist/ui.js") && await pathExists("dist/ui.css")) {
     !render(Separator({ orientation: "vertical", beam: true })).includes("beam"),
     "a vertical Separator takes no beam",
   );
+}
+
+// UI review: navigation
+{
+  const { Menu: NavMenu, MENU_SEPARATOR: SEP } = await import("../../components/menu/menu.ts");
+  const { Dropdown: NavDropdown } = await import("../../components/dropdown/dropdown.ts");
+  const { ContextMenu: NavContext } = await import("../../components/context-menu/context-menu.ts");
+  const { Command: NavCommand } = await import("../../components/command/command.ts");
+  const { Tree: NavTree, TreeBranch: NavBranch } = await import("../../components/tree/tree.ts");
+  const { Breadcrumb: NavCrumbs } = await import("../../components/breadcrumb/breadcrumb.ts");
+  const { Navbar: NavBar } = await import("../../components/navbar/navbar.ts");
+  const { ListGroup: NavList } = await import("../../components/list-group/list-group.ts");
+  const { BackToTop: NavTop } = await import("../../components/back-to-top/back-to-top.ts");
+  const { Sidebar: NavSide } = await import("../../components/sidebar/sidebar.ts");
+  const { ShortcutKeys: Keys } = await import("../../components/shortcuts/shortcuts.ts");
+  const cssOf = (path: string) => readTextFile(path);
+  const { Icon } = await import("../../shared/icons.ts");
+
+  // The shared item model, in a navigation list.
+  const nav = out(NavMenu({
+    id: "m",
+    csrfToken: "tok",
+    items: [
+      { label: "Run", attrs: { "data-run": "1" } },
+      { label: "Save", post: "/save", fields: { id: "7" }, target: "#x", danger: true },
+      { label: "Off", href: "/off", disabled: true },
+      SEP,
+      { label: "Wrap", type: "checkbox", checked: true, name: "wrap" },
+      { label: "Keys", shortcut: "g k", shortcutGroup: "Go", href: "/k" },
+      { label: "Docs", href: "/docs", children: [{ label: "API", href: "/docs/api", active: true }] },
+    ],
+  }));
+  check(
+    /<button[^>]*type="button"[^>]*data-run="1"|<button[^>]*data-run="1"[^>]*type="button"/.test(nav) &&
+      !nav.includes('href="#"'),
+    `Menu: an item without href must be a button, never href="#" (${nav})`,
+  );
+  check(
+    /<form class="menu__form" method="post" action="\/save"[^>]*data-target="#x"/.test(nav) &&
+      nav.includes('name="_csrf" value="tok"') && nav.includes('name="id" value="7"') &&
+      nav.includes("menu__link--danger"),
+    `Menu: a post item renders its own POST form with the CSRF field and fields (${nav})`,
+  );
+  check(
+    /<a[^>]*aria-disabled="true"[^>]*>|<a[^>]*role="link"[^>]*aria-disabled/.test(nav) && !nav.includes('href="/off"'),
+    `Menu: a disabled link drops its href and says aria-disabled (${nav})`,
+  );
+  check(
+    /class="menu__separator"[^>]*aria-hidden="true"/.test(nav),
+    `Menu: a separator in a nav list is hidden (${nav})`,
+  );
+  check(
+    /data-menu-check="checkbox"[^>]*aria-pressed="true"|aria-pressed="true"[^>]*data-menu-check="checkbox"/.test(nav),
+    `Menu: a checkbox item outside a menu is aria-pressed (${nav})`,
+  );
+  check(
+    nav.includes('data-shortcut="g k"') && nav.includes('data-shortcut-group="Go"') &&
+      nav.includes('data-shortcut-activate="hidden"') && nav.includes('class="menu__shortcut"') &&
+      nav.includes('class="kbd__key"'),
+    `Menu: a shortcut is drawn by ShortcutKeys and bound through shortcutAttrs (${nav})`,
+  );
+  check(
+    nav.includes("menu__item--split") && /<a[^>]*href="\/docs"[^>]*aria-current="true"/.test(nav) &&
+      /<button[^>]*class="menu__disclosure"[^>]*aria-label="Docs submenu"/.test(nav),
+    `Menu: href + children is a link plus a disclosure button, marked as the current section (${nav})`,
+  );
+  check(
+    /class="menu__caret" aria-hidden="true"/.test(
+      out(NavMenu({ items: [{ label: "P", children: [{ label: "c" }] }] })),
+    ),
+    "Menu: the caret must be hidden from assistive technology",
+  );
+
+  // Menu mode: roles for a dropdown / context menu / menubar.
+  const menuMode = out(NavMenu({
+    id: "mm",
+    menu: true,
+    items: [{ label: "A" }, SEP, { label: "B", type: "radio", name: "v", value: "b", checked: true }],
+  }));
+  check(
+    menuMode.includes('role="menuitem"') && menuMode.includes('role="separator"') &&
+      /role="menuitemradio"[^>]*aria-checked="true"|aria-checked="true"[^>]*role="menuitemradio"/.test(menuMode) &&
+      menuMode.includes('role="none"'),
+    `Menu({ menu: true }): menuitem / menuitemradio / separator / none roles (${menuMode})`,
+  );
+  check(
+    /class="menu__list menu__list--sm/.test(out(NavMenu({ size: "sm", items: [{ label: "a" }] }))) ||
+      out(NavMenu({ size: "sm", items: [{ label: "a" }] })).includes("menu__list--sm"),
+    "Menu: size sm adds menu__list--sm",
+  );
+
+  const dd = out(NavDropdown({ id: "d", trigger: "File", size: "sm", items: [{ label: "Open", href: "/o" }] }));
+  check(
+    /class="dropdown__body"\s+role="menu"\s+aria-label="File"/.test(dd) && dd.includes('role="menuitem"') &&
+      dd.includes("btn--sm"),
+    `Dropdown({ items, size }): a role=menu body named by the trigger, menuitems, a sized trigger (${dd})`,
+  );
+  const ctx = out(NavContext({ id: "c", ariaLabel: "Row", items: [{ label: "Copy" }] }));
+  check(ctx.includes('role="menuitem"') && ctx.includes('aria-label="Row"'), `ContextMenu({ items }) (${ctx})`);
+
+  // Command.
+  const cmd = out(NavCommand({
+    id: "p",
+    items: [
+      { label: "Theme", attrs: { "data-theme-toggle": "", class: "x" }, keywords: ["night", "dark"], value: "theme" },
+      { label: "New", shortcut: "c n", group: "Actions" },
+      { label: "Own", icon: Icon("star") },
+    ],
+  }));
+  check(
+    /class="command__item x"[^>]*data-theme-toggle=""|data-theme-toggle=""[^>]*class="command__item x"/.test(cmd) &&
+      cmd.includes('data-command-keywords="night dark"') && cmd.includes('data-command-value="theme"'),
+    `Command: item attrs merge (class too), keywords and value travel (${cmd})`,
+  );
+  check(
+    cmd.includes('data-shortcut="c n"') && cmd.includes('class="command__shortcut"') && !cmd.includes("command__kbd"),
+    `Command: shortcuts use ShortcutKeys + shortcutAttrs, the old .command__kbd is gone (${cmd})`,
+  );
+  check(
+    /class="command__count" role="status" aria-live="polite" aria-atomic="true"/.test(cmd) &&
+      /class="command__esc"[^>]*aria-label="Close"/.test(cmd) && cmd.includes('data-shortcut="⌘+K"'),
+    `Command: a live count, a named close button, the ⌘K entry for the ? dialog (${cmd})`,
+  );
+  check(
+    !(await cssOf("components/command/command.css")).includes(".command__kbd"),
+    "command.css still styles .command__kbd",
+  );
+
+  // Tree.
+  const tree = out(NavTree({
+    id: "t",
+    ariaLabel: "Files",
+    size: "md",
+    items: [{ label: "A", children: [{ label: "a" }] }, { label: "Lazy", action: "/lazy" }],
+  }));
+  check(
+    tree.includes('aria-label="Files"') && tree.includes("tree--md") && !tree.includes("Toggle") &&
+      /class="tree__toggle"[^>]*aria-hidden="true"/.test(tree),
+    `Tree: ariaLabel names it, size md, the toggle is hidden and says nothing in English (${tree})`,
+  );
+  check(
+    tree.includes('data-tree-action="/lazy"') && tree.includes('id="t-1-group"') && tree.includes("Loading…") &&
+      tree.includes('data-label-failed="Could not load this folder."'),
+    `Tree: a lazy branch renders a loading group and the failure text (${tree})`,
+  );
+  const branch = out(NavBranch({ parentId: "t-1", level: 1, items: [{ label: "b" }] }));
+  check(
+    branch.includes('id="t-1-0"') && branch.includes('aria-level="2"'),
+    `TreeBranch continues ids and levels (${branch})`,
+  );
+  check(
+    !out(NavTree({ id: "t2", ariaLabel: "x", items: [{ label: "a" }] })).includes("data-label-failed"),
+    "Tree: no lazy branch, no failure text",
+  );
+
+  // Breadcrumb: crumb attrs, decorative separators, a dismissible fold.
+  const bc = out(NavCrumbs({
+    collapse: true,
+    attrs: { class: "own" },
+    items: [{ label: "A", href: "/a", attrs: { "data-push": "" } }, { label: "B", href: "/b" }, {
+      label: "C",
+      href: "/c",
+    }, {
+      label: "D",
+    }],
+  }));
+  check(
+    /<a\s+class="breadcrumb__link"[^>]*data-push=""/.test(bc) &&
+      /<nav\s+class="breadcrumb-nav breadcrumb-nav--collapse own"/.test(bc) && bc.includes("data-dismissible"),
+    `Breadcrumb: crumb attrs, root attrs on the nav, a dismissible fold (${bc})`,
+  );
+  check(
+    (await cssOf("components/breadcrumb/breadcrumb.css")).includes('content: "/" / "";'),
+    "Breadcrumb separators must have empty alt text",
+  );
+
+  // Navbar: icon, badge; an Html mega folds as a link or not at all.
+  const bar = out(NavBar({
+    id: "n",
+    overflow: "more",
+    links: [
+      { href: "/i", label: "Inbox", icon: Icon("mail"), badge: 3 },
+      { label: "Own", href: "/own", mega: html`<p>x</p>` },
+      { label: "Bare", mega: html`<p>y</p>` },
+    ],
+  }));
+  check(
+    bar.includes("navbar__link-icon") && bar.includes("navbar__link-badge") && bar.includes(">3<"),
+    `Navbar: top-level icon and badge (${bar})`,
+  );
+  const more = bar.slice(bar.indexOf("navbar__more"));
+  check(
+    /data-navbar-more-for="1"[^>]*>|href="\/own"[^>]*data-navbar-more-for="1"/.test(bar) &&
+      !bar.includes('data-navbar-more-for="2"') && !more.includes("<p>x</p>"),
+    `Navbar overflow "more": an Html mega folds as one link to its href, one without href never folds (${bar})`,
+  );
+
+  // ListGroup lg, BackToTop offset and tip, Sidebar shortcut through shortcutAttrs.
+  check(out(NavList({ size: "lg", items: [{ label: "a" }] })).includes("list-group--lg"), "ListGroup size lg");
+  const top = out(NavTop({}));
+  check(top.includes('data-tip="Back to top"') && !top.includes("title="), `BackToTop uses the kit tip (${top})`);
+  check(
+    (await cssOf("components/back-to-top/back-to-top.css")).includes("var(--layout-tabbar-height, 0px)"),
+    "BackToTop must sit above a phone tab bar",
+  );
+  const side = out(NavSide({ id: "s", items: [], collapsible: { shortcut: "[" } }));
+  check(side.includes('data-shortcut="["') && !side.includes("data-collapse-key"), `Sidebar shortcut (${side})`);
+  check(
+    Keys({ keys: "a", size: "sm" }) && out(Keys({ keys: "a", size: "sm" })).includes("kbd--sm"),
+    "ShortcutKeys size sm",
+  );
+
+  // Kbd is gone: ShortcutKeys is the one key renderer.
+  const exportsMap = JSON.parse(await readTextFile("deno.json")).exports as Record<string, string>;
+  check(!("./kbd" in exportsMap), "deno.json still exports ./kbd");
+  check(!(await readTextFile("styles/index.css")).includes("kbd/kbd.css"), "styles/index.css still imports kbd.css");
 }
 
 console.log(`\n${issues.length} issue(s) in the template and bundle rules.`);

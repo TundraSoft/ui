@@ -25,11 +25,6 @@ export type ScrollSpyProps = {
   items: ScrollSpyItem[];
   /** The nav's accessible name. @default `labels.name` ("On this page") */
   ariaLabel?: string;
-  /**
-   * Older name of `ariaLabel`: still honoured, and `ariaLabel` wins when both are set.
-   * @deprecated Use `ariaLabel`.
-   */
-  label?: string;
   /** Built-in text; see `ScrollSpyLabels`. */
   labels?: Partial<ScrollSpyLabels>;
   /**
@@ -60,7 +55,7 @@ function renderItems(items: ScrollSpyItem[]): Html {
  * table of contents does. Without the script it is a plain list of links.
  */
 export function ScrollSpy(props: ScrollSpyProps): Html {
-  const l = resolveLabels(SCROLL_SPY_LABELS, props.labels, { name: props.ariaLabel ?? props.label });
+  const l = resolveLabels(SCROLL_SPY_LABELS, props.labels, { name: props.ariaLabel });
   return html`<nav${
     classAttrs(
       "scrollspy",

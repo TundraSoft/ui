@@ -1,11 +1,13 @@
 import { type Html, html } from "@tundralibs/rapid/ui";
-import { type Attrs, classAttrs, renderAttrs } from "../../shared/attrs.ts";
+import { type Attrs, classAttrs, mergeAttrs } from "../../shared/attrs.ts";
 import { Icon } from "../../shared/icons.ts";
 import { resolveLabels } from "../../shared/labels.ts";
 
 export type BreadcrumbItem = {
   label: string;
   href?: string;
+  /** Extra attributes on the crumb's link (a rAPId swap: `data-action`, `data-target`, `data-push`); `class` merges. */
+  attrs?: Attrs;
 };
 
 /** The words a `Breadcrumb` prints of its own. */
@@ -30,9 +32,15 @@ export type BreadcrumbProps = {
   collapse?: boolean;
   /** Built-in text, any subset replaced (see {@link BreadcrumbLabels}). */
   labels?: Partial<BreadcrumbLabels>;
+  /** Extra attributes on the `<nav>` landmark (the root); `class` merges. */
   attrs?: Attrs;
 };
 
+/**
+ * The path to the current page. The separators are drawn by CSS and read
+ * as nothing; with `collapse`, the folded "…" menu closes on an outside
+ * press, Escape (focus back on the "…") or a pick (shared/js/details.js).
+ */
 export function Breadcrumb(props: BreadcrumbProps): Html {
   const l = resolveLabels(BREADCRUMB_LABELS, props.labels);
   const last = props.items.length - 1;
@@ -41,20 +49,24 @@ export function Breadcrumb(props: BreadcrumbProps): Html {
   const items = props.items.map((item, index) => {
     const isCurrent = index === last;
     const content = item.href && !isCurrent
-      ? html`<a class="breadcrumb__link" href="${item.href}">${item.label}</a>`
+      ? html`<a ${classAttrs("breadcrumb__link", mergeAttrs(item.attrs, { href: item.href }))}>${item.label}</a>`
       : item.label;
     const mid = fold && index > 0 && index < last;
     return html`${
       fold && index === 1
         ? html`
           <li class="breadcrumb__item breadcrumb__more">
-            <details class="breadcrumb__menu">
+            <details class="breadcrumb__menu" data-dismissible>
               <summary class="breadcrumb__more-button" aria-label="${l.more}">${Icon("more", {
                 size: 14,
               })}</summary>
               <ul class="breadcrumb__menu-list">${middle.map((m) =>
                 html`<li>${
-                  m.href ? html`<a class="breadcrumb__menu-link" href="${m.href}">${m.label}</a>` : m.label
+                  m.href
+                    ? html`<a ${
+                      classAttrs("breadcrumb__menu-link", mergeAttrs(m.attrs, { href: m.href }))
+                    }>${m.label}</a>`
+                    : m.label
                 }</li>`
               )}</ul>
             </details>
@@ -71,10 +83,11 @@ export function Breadcrumb(props: BreadcrumbProps): Html {
   });
 
   return html`
-    <nav aria-label="${l.nav}" ${renderAttrs({
-      class: fold ? "breadcrumb-nav breadcrumb-nav--collapse" : undefined,
-    })}>
-      <ol ${classAttrs("breadcrumb", props.attrs ?? {})}>${items}</ol>
+    <nav ${classAttrs(
+      fold ? "breadcrumb-nav breadcrumb-nav--collapse" : "breadcrumb-nav",
+      mergeAttrs(props.attrs, { "aria-label": l.nav }),
+    )}>
+      <ol class="breadcrumb">${items}</ol>
     </nav>
   `;
 }

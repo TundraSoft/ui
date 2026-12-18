@@ -24,7 +24,7 @@ export function entry(_routes: DemoRoutes, _state: CatalogueState): CatalogueEnt
       ),
       caseOf(
         "threshold 200 and a custom label",
-        BackToTop({ id: "cat-btt-soon", threshold: 200, label: "Top of page", static: true }),
+        BackToTop({ id: "cat-btt-soon", threshold: 200, ariaLabel: "Top of page", static: true }),
       ),
     ],
   };

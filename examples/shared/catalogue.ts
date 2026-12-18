@@ -36,7 +36,7 @@ import { CsrfField, Form } from "../../components/form/form.ts";
 import { Grid, GridCol } from "../../components/grid/grid.ts";
 import { Counter, FloatingInput, Input, InputGroup, InputIcon } from "../../components/input/input.ts";
 import { flags, sampleCountries } from "./flags.ts";
-import { Menu } from "../../components/menu/menu.ts";
+import { Menu, MENU_SEPARATOR, type MenuItem } from "../../components/menu/menu.ts";
 import { ConfirmModal, Modal } from "../../components/modal/modal.ts";
 import { Navbar } from "../../components/navbar/navbar.ts";
 import { cases as navbarCases } from "./catalogue/navbar.ts";
@@ -83,7 +83,6 @@ import { entry as siteFooterEntry } from "./catalogue/site-footer.ts";
 import { entry as revealEntry } from "./catalogue/reveal.ts";
 import { entry as listGroupEntry } from "./catalogue/list-group.ts";
 import { entry as toggleEntry } from "./catalogue/toggle.ts";
-import { entry as kbdEntry } from "./catalogue/kbd.ts";
 import { entry as effectsEntry } from "./catalogue/effects.ts";
 import { entry as rollingNumberEntry } from "./catalogue/rolling-number.ts";
 import { entry as resendEntry } from "./catalogue/resend.ts";
@@ -313,7 +312,6 @@ const GROUP_OF: Record<string, CatalogueGroup> = {
   reveal: "marketing",
   "list-group": "navigation",
   "toggle": "actions",
-  "kbd": "actions",
   "rating": "forms",
   "separator": "cards",
   "ratio": "cards",
@@ -390,7 +388,6 @@ const splitEntries: ((routes: DemoRoutes, state: CatalogueState) => CatalogueEnt
   revealEntry,
   listGroupEntry,
   toggleEntry,
-  kbdEntry,
   effectsEntry,
   rollingNumberEntry,
   resendEntry,
@@ -445,6 +442,26 @@ const splitEntries: ((routes: DemoRoutes, state: CatalogueState) => CatalogueEnt
 ];
 
 const c = (label: string, html: Html): CatalogueCase => ({ label, html });
+const menuModelItems: MenuItem[] = [
+  { label: "Duplicate", icon: Icon("copy", { size: 16 }), shortcut: "d u", attrs: { "data-cat-noop": "" } },
+  { label: "Export", icon: Icon("download", { size: 16 }), post: "?export=1" },
+  { label: "Share (owner only)", href: "#share", disabled: true },
+  MENU_SEPARATOR,
+  { label: "Show archived", type: "checkbox", checked: true, name: "archived" },
+  { label: "List", type: "radio", name: "view", value: "list", checked: true },
+  { label: "Grid", type: "radio", name: "view", value: "grid" },
+  MENU_SEPARATOR,
+  { label: "Delete", icon: Icon("trash", { size: 16 }), danger: true, attrs: { "data-confirm": "Delete it?" } },
+];
+
+const dropdownModelItems: MenuItem[] = [
+  { label: "New file", shortcut: "n f" },
+  { label: "Open recent", children: [{ label: "notes.txt", href: "#notes" }, { label: "plan.md", href: "#plan" }] },
+  { label: "Word wrap", type: "checkbox", checked: false, name: "wrap" },
+  MENU_SEPARATOR,
+  { label: "Close all", post: "?close=all", danger: true },
+];
+
 const row = (...items: Html[]) =>
   html`
     <div class="cat-row">${items}</div>
@@ -855,6 +872,20 @@ function entries(routes: DemoRoutes, state: CatalogueState): Omit<CatalogueEntry
           Breadcrumb({ items: [{ label: "Home", href: "#" }, { label: "Settings", href: "#" }, { label: "Profile" }] }),
         ),
         c("single", Breadcrumb({ items: [{ label: "Home" }] })),
+        c(
+          "a crumb's attrs — a rAPId swap on the link (data-action, data-target, data-push); the separators are not read",
+          Breadcrumb({
+            items: [
+              {
+                label: "Home",
+                href: "#",
+                attrs: { "data-action": "#", "data-target": "#main-content", "data-push": "" },
+              },
+              { label: "Projects", href: "#" },
+              { label: "Atlas" },
+            ],
+          }),
+        ),
         c(
           "collapse — the middle folds into … when the trail does not fit (#cat-bc-fold)",
           html`
@@ -1790,15 +1821,48 @@ function entries(routes: DemoRoutes, state: CatalogueState): Omit<CatalogueEntry
           }),
         ),
         c(
+          'commands that act — attrs (the theme toggle, a toast), keywords (type "night" or "theme"), value, an Html icon; command:run fires first and can take over (#cat-cmd-run)',
+          html`${
+            Command({
+              id: "cat-cmd-run",
+              inline: true,
+              items: [
+                {
+                  label: "Toggle dark mode",
+                  group: "Actions",
+                  icon: "moon",
+                  keywords: ["theme", "night", "light"],
+                  attrs: { "data-theme-toggle": "" },
+                },
+                {
+                  label: "Say hello",
+                  group: "Actions",
+                  icon: Icon("send", { size: 16 }),
+                  value: "hello",
+                  attrs: { "data-toast-open": "#cat-cmd-toast" },
+                },
+                {
+                  label: "Browse invoices",
+                  group: "Pages",
+                  icon: "invoice",
+                  href: "#cat-cmd-run",
+                  keywords: ["bills"],
+                },
+              ],
+            })
+          }<template id="cat-cmd-toast">${
+            Toast({ body: "Hello from the palette.", variant: "info", dismissible: true })
+          }</template>`,
+        ),
+        c(
           "inline empty + placeholder + label",
           Command({
             id: "cat-cmd-2",
             inline: true,
             query: "zzz",
             items: [],
-            emptyText: "Nothing.",
-            placeholder: "Type a command",
-            label: "Commands",
+            labels: { empty: "Nothing.", placeholder: "Type a command" },
+            ariaLabel: "Commands",
           }),
         ),
         c("floating (closed; ⌘K opens)", Command({ id: "cat-cmd-3", items: [{ label: "Only in the palette" }] })),
@@ -2604,63 +2668,71 @@ function entries(routes: DemoRoutes, state: CatalogueState): Omit<CatalogueEntry
     },
     {
       name: "dropdown",
-      cases: dropdownAligns.map((align) =>
+      cases: [
         c(
-          `align ${align}`,
-          Dropdown({
-            id: `cat-dd-${align}`,
-            trigger: `Options ${align}`,
-            align,
-            content: Menu({ items: [{ label: "Edit", href: "#" }, { label: "Delete", href: "#" }] }),
-          }),
-        )
-      ).concat([
-        c(
-          "triggerClass (split button caret)",
-          ButtonGroup({
-            buttons: [
-              Button({ label: "Download" }),
-              Dropdown({
-                id: "cat-dd-split",
-                trigger: html`${Icon("chevronDown", { size: 15 })}<span class="sr-only">More download formats</span>`,
-                triggerClass: "btn btn--primary",
-                content: Menu({ items: [{ label: "PDF", href: "#" }, { label: "CSV", href: "#" }] }),
-              }),
-            ],
-          }),
+          "items — a menu button: ↓/↑ open on the first/last item, Home/End, type-ahead, → into a submenu, Tab out closes; buttons, a shortcut, a choice, a separator, a danger POST (#cat-dd-items)",
+          html`<div class="cat-room">${
+            Dropdown({ id: "cat-dd-items", trigger: "File", size: "sm", items: dropdownModelItems })
+          }</div>`,
         ),
-        c(
-          "a long menu: the panel caps at --dropdown-max-height and scrolls; the search box (on by default) filters items, keeping a parent whose child matches",
-          Dropdown({
-            id: "cat-dd-long",
-            trigger: "Jump to a city",
-            searchPlaceholder: "Filter cities…",
-            emptyText: "No city matches.",
-            content: Menu({
-              id: "cat-dd-long-menu",
-              items: [
-                {
-                  label: "Nordics",
-                  children: ["Copenhagen", "Helsinki", "Oslo", "Reykjavík", "Stockholm"].map((label) => ({
-                    label,
-                    href: "#",
-                  })),
-                },
-                ...cities.map((label) => ({ label, href: "#" })),
+      ].concat(
+        dropdownAligns.map((align) =>
+          c(
+            `align ${align}`,
+            Dropdown({
+              id: `cat-dd-${align}`,
+              trigger: `Options ${align}`,
+              align,
+              content: Menu({ items: [{ label: "Edit", href: "#" }, { label: "Delete", href: "#" }] }),
+            }),
+          )
+        ).concat([
+          c(
+            "triggerClass (split button caret)",
+            ButtonGroup({
+              buttons: [
+                Button({ label: "Download" }),
+                Dropdown({
+                  id: "cat-dd-split",
+                  trigger: html`${Icon("chevronDown", { size: 15 })}<span class="sr-only">More download formats</span>`,
+                  triggerClass: "btn btn--primary",
+                  content: Menu({ items: [{ label: "PDF", href: "#" }, { label: "CSV", href: "#" }] }),
+                }),
               ],
             }),
-          }),
-        ),
-        c(
-          "searchable: false",
-          Dropdown({
-            id: "cat-dd-plain",
-            trigger: "No search",
-            searchable: false,
-            content: Menu({ items: [{ label: "Rename", href: "#" }, { label: "Archive", href: "#" }] }),
-          }),
-        ),
-      ]),
+          ),
+          c(
+            "a long menu: the panel caps at --dropdown-max-height and scrolls; the search box (on by default) filters items, keeping a parent whose child matches",
+            Dropdown({
+              id: "cat-dd-long",
+              trigger: "Jump to a city",
+              labels: { searchPlaceholder: "Filter cities…", empty: "No city matches." },
+              content: Menu({
+                id: "cat-dd-long-menu",
+                items: [
+                  {
+                    label: "Nordics",
+                    children: ["Copenhagen", "Helsinki", "Oslo", "Reykjavík", "Stockholm"].map((label) => ({
+                      label,
+                      href: "#",
+                    })),
+                  },
+                  ...cities.map((label) => ({ label, href: "#" })),
+                ],
+              }),
+            }),
+          ),
+          c(
+            "searchable: false",
+            Dropdown({
+              id: "cat-dd-plain",
+              trigger: "No search",
+              searchable: false,
+              content: Menu({ items: [{ label: "Rename", href: "#" }, { label: "Archive", href: "#" }] }),
+            }),
+          ),
+        ]),
+      ),
     },
     {
       name: "dropzone",
@@ -3660,6 +3732,39 @@ function entries(routes: DemoRoutes, state: CatalogueState): Omit<CatalogueEntry
           "badge — a count after the label (a parent carries its children's sum), badgeVariant, Html; outside the label, so the rail's tooltip and flyout title read the label alone (#cat-menu-badges)",
           Menu({ id: "cat-menu-badges", items: badgeItems, attrs: { id: "cat-menu-badges" } }),
         ),
+        c(
+          "the item model — a button (no href), a POST, a disabled link, danger, a separator, a shortcut hint, checkbox and radio choices (#cat-menu-model)",
+          html`<div class="cat-narrow">${
+            Menu({ id: "cat-menu-model", items: menuModelItems, attrs: { id: "cat-menu-model" } })
+          }</div>`,
+        ),
+        c(
+          "a parent that is also a page — href + children: the link and a disclosure button for its sublist (#cat-menu-split)",
+          html`<div class="cat-narrow">${
+            Menu({
+              id: "cat-menu-split",
+              attrs: { id: "cat-menu-split" },
+              items: [{
+                label: "Reports",
+                href: "#cat-menu-split",
+                icon: Icon("file", { size: 16 }),
+                expanded: true,
+                children: [{ label: "Monthly", href: "#monthly" }, { label: "Quarterly", href: "#quarterly" }],
+              }, { label: "Billing", href: "#billing", icon: Icon("creditCard", { size: 16 }) }],
+            })
+          }</div>`,
+        ),
+        c(
+          "size sm and lg — rows on --control-height-sm / -lg (data-density retunes them)",
+          row(
+            html`<div class="cat-narrow">${
+              Menu({ id: "cat-menu-sm", size: "sm", items: menuItems.slice(0, 3) })
+            }</div>`,
+            html`<div class="cat-narrow">${
+              Menu({ id: "cat-menu-lg", size: "lg", items: menuItems.slice(0, 3) })
+            }</div>`,
+          ),
+        ),
       ],
     },
     {
@@ -4592,7 +4697,7 @@ function entries(routes: DemoRoutes, state: CatalogueState): Omit<CatalogueEntry
           }</div>`,
         ),
         c(
-          'head, sections, foot, navLabel and the edge collapse toggle (collapsible: { position: "edge" }; "foot" is the default) (#cat-sb-full)',
+          'head, sections, foot, labels.nav and the edge collapse toggle (collapsible: { position: "edge" }; "foot" is the default) (#cat-sb-full)',
           html`<div class="cat-sidebar-frame">${
             Sidebar({
               id: "cat-sb-full",
@@ -4631,7 +4736,7 @@ function entries(routes: DemoRoutes, state: CatalogueState): Omit<CatalogueEntry
                 },
                 { label: "Help", items: [{ label: "Docs", href: "#", icon: Icon("help", { size: 16 }) }] },
               ],
-              navLabel: "Console",
+              labels: { nav: "Console" },
               foot: html`
                 <div class="card p-3 stack stack--sm"
                   id="cat-sb-full-usage"><p class="text-sm">1,240 of 2,000 links</p>${Progress({

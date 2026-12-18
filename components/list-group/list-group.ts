@@ -5,7 +5,7 @@ import { type SwipeLabels, SwipeRow } from "../effects/effects.ts";
 
 /** `flush` drops the outer border and radius — for a list inside a card. */
 export type ListGroupVariant = "default" | "flush";
-export type ListGroupSize = "sm" | "md";
+export type ListGroupSize = "sm" | "md" | "lg";
 
 export type ListGroupItem = {
   label: string | Html;
@@ -15,7 +15,12 @@ export type ListGroupItem = {
   href?: string;
   /** Makes the row a `<button type="button">` (give it `attrs`); ignored with `href`. */
   action?: boolean;
-  /** The current row: accent bar and sunken ground, `aria-current="true"`. */
+  /**
+   * The selected row: accent bar and tint (the navigation components'
+   * current look), `aria-current="true"`. A ListGroup is a list of rows
+   * where one may be selected; for the site's navigation use `Menu` (or a
+   * `Sidebar`), which marks the page with `aria-current="page"`.
+   */
   active?: boolean;
   /** Muted and inert (`aria-disabled`; a link loses its href). */
   disabled?: boolean;
@@ -123,7 +128,9 @@ function row(item: ListGroupItem, list: ListGroupProps): Html {
 /**
  * A vertical list of rows — links, buttons or plain text — with an
  * active row, disabled rows, icons, badges and trailing meta. A real
- * `<ul>` (or `<ol>` when `numbered`), so it needs no script.
+ * `<ul>` (or `<ol>` when `numbered`), so it needs no script. Rows with
+ * `href` are links to pick from (a settings section, a search result);
+ * the site's navigation belongs in `Menu` / `Sidebar`.
  */
 export function ListGroup(props: ListGroupProps): Html {
   const tag = props.numbered ? "ol" : "ul";
@@ -132,6 +139,7 @@ export function ListGroup(props: ListGroupProps): Html {
     mergeAttrs(props.attrs, { id: props.id, role: "list" }),
     props.variant === "flush" && "list-group--flush",
     props.size === "sm" && "list-group--sm",
+    props.size === "lg" && "list-group--lg",
     props.numbered && "list-group--numbered",
   );
   return tag === "ol"

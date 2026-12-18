@@ -218,5 +218,34 @@ export function cases(): CatalogueCase[] {
         })}</div>
       `,
     ),
+    caseOf(
+      'top-level icon and badge; overflow: "more" with a mega of your own markup — with an href it folds as one link, without one it never folds (#cat-nav-iconbadge)',
+      html`
+        <div class="cat-room">${Navbar({
+          id: "cat-nav-iconbadge",
+          brand: "Acme",
+          overflow: "more",
+          links: [
+            { href: "#cat-nav-iconbadge", label: "Inbox", icon: Icon("mail", { size: 16 }), badge: 3, active: true },
+            { href: "#cat-nav-iconbadge", label: "Alerts", badge: "New", badgeVariant: "danger" },
+            {
+              label: "Solutions",
+              href: "#cat-nav-iconbadge",
+              mega: html`
+                <p class="p-3">Markup of your own in a mega panel.</p>
+              `,
+            },
+            {
+              label: "Resources",
+              mega: html`
+                <p class="p-3">No href: this link stays in the bar.</p>
+              `,
+            },
+            { href: "#cat-nav-iconbadge", label: "Pricing" },
+            { href: "#cat-nav-iconbadge", label: "Changelog" },
+          ],
+        })}</div>
+      `,
+    ),
   ];
 }
