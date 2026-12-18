@@ -184,7 +184,7 @@ function framePreview(id: string, src: string, title: string, view = "desktop"):
       <div class="site-preview__bar">${Segmented({
         id: `${id}-width`,
         name: `${id}-width`,
-        legend: "Preview width",
+        ariaLabel: "Preview width",
         size: "sm",
         value: view,
         options: [

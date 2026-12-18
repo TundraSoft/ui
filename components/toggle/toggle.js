@@ -1,7 +1,6 @@
 /*
- * Toggle: a click flips aria-pressed; in an exclusive group
- * ([data-toggle-exclusive]) the others unpress; Left/Right (Up/Down)
- * move focus within a group; a toggle with a name + value keeps its
+ * Toggle: a click flips aria-pressed; Left/Right (Up/Down) move focus
+ * within a group; a toggle with a name + value keeps its
  * hidden input enabled only while pressed, so a form submits the state.
  * Dispatches `toggle:change` ({ pressed, value }) on the button.
  */
@@ -21,15 +20,7 @@
   document.addEventListener("click", (event) => {
     const button = event.target.closest?.("[data-toggle-button]");
     if (!button || button.disabled) return;
-    const on = button.getAttribute("aria-pressed") !== "true";
-    const group = button.closest("[data-toggle-group]");
-    if (group?.hasAttribute("data-toggle-exclusive")) {
-      if (!on) return; // the pressed one stays pressed, like a radio
-      group.querySelectorAll('[data-toggle-button][aria-pressed="true"]').forEach((other) => {
-        if (other !== button) setPressed(other, false);
-      });
-    }
-    setPressed(button, on);
+    setPressed(button, button.getAttribute("aria-pressed") !== "true");
   });
 
   document.addEventListener("keydown", (event) => {

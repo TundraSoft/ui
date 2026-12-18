@@ -65,23 +65,19 @@ export type ToggleGroupProps = {
   id: string;
   /** Accessible name of the group. */
   ariaLabel?: string;
-  /**
-   * Older name of `ariaLabel`: still honoured, and `ariaLabel` wins when both are set.
-   * @deprecated Use `ariaLabel`.
-   */
-  label?: string;
   items: ToggleProps[];
-  /** Radio-like: pressing one unpresses the others. */
-  exclusive?: boolean;
   size?: ToggleSize;
   variant?: ToggleVariant;
   attrs?: Attrs;
 };
 
 /**
- * Toggles joined edge to edge; Left/Right move focus between them. A
- * subtle group (the default) sits on one sunken tray; an outline group
- * is a row of bordered buttons sharing their edges.
+ * Toggles joined edge to edge, each pressed or not on its own (bold,
+ * italic, underline); Left/Right move focus between them. A subtle group
+ * (the default) sits on one sunken tray; an outline group is a row of
+ * bordered buttons sharing their edges. One choice out of several (grid
+ * or list view) is a `Segmented`: a real radiogroup that submits without
+ * the script.
  */
 export function ToggleGroup(props: ToggleGroupProps): Html {
   const outline = props.variant === "outline" || props.items.some((item) => item.variant === "outline");
@@ -91,9 +87,8 @@ export function ToggleGroup(props: ToggleGroupProps): Html {
       mergeAttrs(props.attrs, {
         id: props.id,
         role: "group",
-        "aria-label": props.ariaLabel ?? props.label,
+        "aria-label": props.ariaLabel,
         "data-toggle-group": "",
-        "data-toggle-exclusive": props.exclusive ? "" : undefined,
       }),
       outline ? "toggle-group--outline" : "toggle-group--subtle",
     )

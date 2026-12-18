@@ -8,12 +8,12 @@ export const usage: Record<string, UsageExample[]> = {
       title: "Ask for a rating in a form",
       note:
         "A real radio group: arrows move the pick, the form posts `score=4`. `clearable` lets a second click on the picked star clear it.",
-      render: () => Rating({ id: "score", name: "score", label: "Your rating", value: 4, clearable: true }),
+      render: () => Rating({ id: "score", name: "score", ariaLabel: "Your rating", value: 4, clearable: true }),
     },
     {
       title: "Show an average",
       note: "Read-only renders an image named with the value; halves are drawn.",
-      render: () => Rating({ id: "avg", label: "Average rating", value: 4.5, readOnly: true, size: "sm" }),
+      render: () => Rating({ id: "avg", ariaLabel: "Average rating", value: 4.5, readOnly: true, size: "sm" }),
     },
     {
       title: "Hearts that fill with liquid",

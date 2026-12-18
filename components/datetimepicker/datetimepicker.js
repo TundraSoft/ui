@@ -79,7 +79,7 @@
     const required = root.hasAttribute("data-datetimepicker-required");
     let error = "";
     if (!date && (time || required)) {
-      error = root.getAttribute("data-label-date-required") || root.getAttribute("data-msg-date") || "Pick a date.";
+      error = root.getAttribute("data-label-date-required") || "Pick a date.";
     } else if (date && !time && !required) {
       error = p.hour?.getAttribute("data-msg-required") || root.getAttribute("data-label-time-required") ||
         "Enter a time.";

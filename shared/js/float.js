@@ -29,7 +29,25 @@
  * in the top layer (an open popover, a modal) is always on the viewport.
  */
 (() => {
-  const GUTTER = 8;
+  /**
+   * How close a panel may come to the viewport's edge: the same `--space-4`
+   * the panels' own CSS caps their width with (`100vw - 2 * --space-4`), so
+   * a panel at its widest and one nudged inside agree. 8px where it cannot
+   * be read.
+   */
+  let gutterPx = 0;
+  const viewportGutter = () => {
+    if (!gutterPx) {
+      const probe = document.createElement("span");
+      probe.style.setProperty("position", "absolute");
+      probe.style.setProperty("visibility", "hidden");
+      probe.style.setProperty("width", "var(--space-4)");
+      (document.body ?? document.documentElement).append(probe);
+      gutterPx = probe.getBoundingClientRect().width || 8;
+      probe.remove();
+    }
+    return gutterPx;
+  };
 
   /**
    * The panel's box as laid out, not as its enter animation is drawing it
@@ -54,7 +72,7 @@
     return r;
   }
 
-  function fit(panel, { gutter = GUTTER, anchor, flip = false } = {}) {
+  function fit(panel, { gutter = viewportGutter(), anchor, flip = false } = {}) {
     if (!panel) return { shift: 0, below: true };
     panel.style.setProperty("--float-shift-x", "0px");
     const r = layoutRect(panel);
@@ -111,7 +129,7 @@
     return { x: r.left, y: r.top };
   }
 
-  function place(anchor, panel, { side = "bottom", align = "center", offset = 8, gutter = GUTTER } = {}) {
+  function place(anchor, panel, { side = "bottom", align = "center", offset = 8, gutter = viewportGutter() } = {}) {
     if (!anchor || !panel) return;
     const a = anchor.getBoundingClientRect();
     const vw = document.documentElement.clientWidth;
@@ -202,7 +220,11 @@
    * panel whose anchor sits in a scroll box (a table, or [data-dropdown-clip]),
    * which would clip it: while open the panel is fixed and follows its anchor,
    * and `onLeave` runs once the anchor scrolls out of the box. Does nothing
-   * anywhere else; returns whether it escaped. `restore(panel)` undoes it.
+   * anywhere else — unless `within` names the box that clips it (the picker
+   * shell, shared/js/picker.js, finds one: a modal dialog, an accordion
+   * panel, any scroll box) — and returns whether it escaped.
+   * `restore(panel)` undoes it. `uiFloat.rect(panel)` is the panel's laid-out
+   * box, its enter animation seeked to the end.
    */
   const CLIPPERS = ".data-table__scroll, [data-dropdown-clip]";
   const escaped = new WeakMap();
@@ -214,9 +236,9 @@
     panel.style.removeProperty("min-width");
     clear(panel);
   }
-  function escape(anchor, panel, { side = "bottom", align = "start", offset = 4, onLeave } = {}) {
+  function escape(anchor, panel, { side = "bottom", align = "start", offset = 4, onLeave, within = null } = {}) {
     restore(panel);
-    const clip = anchor?.closest(CLIPPERS);
+    const clip = anchor?.closest(CLIPPERS) ?? within;
     if (!clip) return false;
     panel.classList.add("float-escaped");
     panel.style.minWidth = `${anchor.offsetWidth}px`;
@@ -235,5 +257,5 @@
     return true;
   }
 
-  globalThis.uiFloat = { fit, place, follow, clear, escape, restore };
+  globalThis.uiFloat = { fit, place, follow, clear, escape, restore, rect: layoutRect };
 })();

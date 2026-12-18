@@ -1,5 +1,5 @@
 /*
- * The list-picking core shared by Combobox (and Select, TagInput), the
+ * The list-picking core shared by Combobox (and Select, its tag fields), the
  * command palette and the time picker: one active option marked
  * `data-active`, named by `aria-activedescendant` on whatever has focus
  * (an input, a search box, the listbox itself), kept in view inside the

@@ -56,16 +56,8 @@ export type RatingProps = {
   size?: RatingSize;
   /** The group's accessible name ("Your rating", "Average rating"). @default `labels.name` ("Rating") */
   ariaLabel?: string;
-  /**
-   * Older name of `ariaLabel`: still honoured, and `ariaLabel` wins when both are set.
-   * @deprecated Use `ariaLabel`.
-   */
-  label?: string;
-  /**
-   * Built-in text; see `RatingLabels`. An array is the older way to
-   * give `labels.stars` (one accessible name per star) and still works.
-   */
-  labels?: Partial<RatingLabels> | string[];
+  /** Built-in text; see `RatingLabels` (`stars`: one accessible name per star). */
+  labels?: Partial<RatingLabels>;
   /** How a pick fills the stars; see `RatingEffect`. Without it a pick simply fills. */
   effect?: RatingEffect;
   /** @default "star" — a heart also takes the danger colour. */
@@ -85,11 +77,7 @@ export type RatingProps = {
  * needs the script.
  */
 export function Rating(props: RatingProps): Html {
-  const l = resolveLabels(
-    RATING_LABELS,
-    Array.isArray(props.labels) ? { stars: props.labels } : props.labels,
-    { name: props.ariaLabel ?? props.label },
-  );
+  const l = resolveLabels(RATING_LABELS, props.labels, { name: props.ariaLabel });
   const max = props.max ?? 5;
   const size = props.size ?? "md";
   const value = Math.max(0, Math.min(max, props.value ?? 0));

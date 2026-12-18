@@ -10,7 +10,7 @@ import { type Html, html, render } from "@tundralibs/rapid/ui";
 import { pathExists, readTextFile } from "@tundralibs/compat/file";
 import { exit } from "@tundralibs/compat/runtime";
 import { Button } from "../../components/button/button.ts";
-import { Combobox, ComboboxList, TagInput } from "../../components/combobox/combobox.ts";
+import { Combobox, ComboboxList } from "../../components/combobox/combobox.ts";
 import { DataTable, DataTableCellEditor, DataTableRows, RowActions } from "../../components/data-table/data-table.ts";
 import { DatePicker, formatWeek, isoWeek, weekDates } from "../../components/datepicker/datepicker.ts";
 import { formatMonth, MonthPicker, YearPicker } from "../../components/monthpicker/monthpicker.ts";
@@ -982,7 +982,6 @@ function doubledAttributes(markup: string, name: string): string[] {
 
 /* ------------- round 4 effects: clip tabs / segmented, shimmer, beam, dock, clip reveal */
 {
-  const { Segmented } = await import("../../components/segmented/segmented.ts");
   const { Reveal, RevealGroup } = await import("../../components/reveal/reveal.ts");
   const { effectAttrs } = await import("../../components/effects/effects.ts");
   const fnv = (text: string) => {
@@ -1333,7 +1332,7 @@ function doubledAttributes(markup: string, name: string): string[] {
   );
 }
 
-/* ------------------------------------- creatable Combobox and TagInput */
+/* ------------------------------------ creatable Combobox and tag fields */
 {
   const cities = [{ value: "accra", label: "Accra" }, { value: "athens", label: "Athens", disabled: true }];
   // The formatter reflows templates: read the markup with its whitespace
@@ -1430,7 +1429,7 @@ function doubledAttributes(markup: string, name: string): string[] {
   // The fragment a route returns: the row is an option, after the options,
   // instead of "No matches."; the text is data and stays escaped.
   const list = out(
-    ComboboxList({ id: "c", query: "Zan", options: [], create: " Zan ", createLabel: 'New city "{value}"' }),
+    ComboboxList({ id: "c", query: "Zan", options: [], create: " Zan ", labels: { create: 'New city "{value}"' } }),
   );
   check(
     /<div class="combobox__option combobox__option--create" role="option" id="c-opt-create" aria-selected="false" data-combobox-create data-value="Zan" data-label-create="New city &quot;{value}&quot;">/
@@ -1482,7 +1481,7 @@ function doubledAttributes(markup: string, name: string): string[] {
   );
   check(
     /\sdisabled=""/.test(entry(off)) && count(live(off), /<input type="hidden"[^>]*disabled=""/g) === 3 &&
-      count(live(off), /<button type="button" class="combobox__token-remove"[^>]*disabled=""/g) === 2 &&
+      count(live(off), /<button type="button" class="chip__remove combobox__token-remove"[^>]*disabled=""/g) === 2 &&
       tag(off, /<div class="combobox[^>]*>/).includes("combobox--disabled"),
     `Combobox disabled: something can still be posted or removed (${off.slice(0, 600)})`,
   );
@@ -1495,10 +1494,20 @@ function doubledAttributes(markup: string, name: string): string[] {
     `Combobox error: not rendered as the field's error (${failed.slice(-300)})`,
   );
 
-  // TagInput, as markup: one text box, named for the field, holding the
+  // A tag field (Combobox tags), as markup: one text box, named for the field, holding the
   // list — trimmed, de-duplicated — and nothing a no-script page cannot use.
   const tags = out(
-    TagInput({ id: "t", name: "tags", label: "Tags", value: [" design ", "ops", "Design", ""], required: true }),
+    Combobox({
+      multi: true,
+      creatable: true,
+      tags: true,
+      options: [],
+      id: "t",
+      name: "tags",
+      label: "Tags",
+      selected: [" design ", "ops", "Design", ""],
+      required: true,
+    }),
   );
   check(
     count(live(tags), "<input") === 1 && entry(tags).includes('name="tags"') &&
@@ -1506,25 +1515,25 @@ function doubledAttributes(markup: string, name: string): string[] {
       /\srequired=""/.test(entry(tags)) && entry(tags).includes('data-combobox-required="Add at least one tag."') &&
       !live(tags).includes("combobox__token") && !entry(tags).includes("role=") && !tags.includes("combobox__list") &&
       !tags.includes("data-combobox-create-template"),
-    `TagInput: the markup is not one named text box holding the list (${tags})`,
+    `Combobox tags: the markup is not one named text box holding the list (${tags})`,
   );
   check(
     tags.includes("data-tag-input") && tags.includes('data-tag-separators="[&quot;,&quot;]"') &&
       !/data-tag-(max|max-length|pattern)=/.test(tags) && !/data-msg-/.test(tags) &&
       !/data-label-(remove|added)=/.test(tags) &&
       tags.includes('data-label-selected="{count} added: {list}."'),
-    `TagInput: rules or labels nobody set are rendered (${tag(tags, /<div class="combobox[^>]*>/)})`,
+    `Combobox tags: rules or labels nobody set are rendered (${tag(tags, /<div class="combobox[^>]*>/)})`,
   );
-  const ruled = out(TagInput({
+  const ruled = out(Combobox({
+    multi: true,
+    creatable: true,
+    tags: { separators: [" ", ""], max: 3, maxLength: 8, pattern: "[a-z]+", addOnBlur: false },
+    options: [],
+
     id: "t",
     name: "tags",
     ariaLabel: "Tags",
-    separators: [" ", ""],
-    value: ["a", "b"],
-    max: 3,
-    maxLength: 8,
-    pattern: "[a-z]+",
-    addOnBlur: false,
+    selected: ["a", "b"],
     labels: { remove: "Drop {label}", max: "Three is plenty." },
   }));
   check(
@@ -1534,16 +1543,26 @@ function doubledAttributes(markup: string, name: string): string[] {
       entry(ruled).includes('data-msg-max="Three is plenty."') && entry(ruled).includes("data-msg-max-length=") &&
       entry(ruled).includes("data-msg-pattern=") && ruled.includes('data-label-remove="Drop {label}"') &&
       entry(ruled).includes('aria-label="Tags"') && !/maxlength=|\spattern=/.test(entry(ruled)),
-    `TagInput: separators, rules or labels do not reach the markup (${ruled})`,
+    `Combobox tags: separators, rules or labels do not reach the markup (${ruled})`,
   );
   check(
-    out(TagInput({ id: "t", name: "tags", separators: [] })).includes('data-tag-separators="[&quot;,&quot;]"'),
-    "TagInput: no separator at all must fall back to the comma",
+    out(Combobox({ multi: true, creatable: true, tags: { separators: [] }, options: [], id: "t", name: "tags" }))
+      .includes('data-tag-separators="[&quot;,&quot;]"'),
+    "Combobox tags: no separator at all must fall back to the comma",
   );
   // With suggestions it is a combobox: a listbox, the picked ones ticked,
   // and the row to clone.
   const suggest = out(
-    TagInput({ id: "t", name: "tags", label: "Tags", value: ["deno"], suggestions: ["deno", "node"] }),
+    Combobox({
+      multi: true,
+      creatable: true,
+      tags: true,
+      id: "t",
+      name: "tags",
+      label: "Tags",
+      selected: ["deno"],
+      options: ["deno", "node"].map((tag) => ({ value: tag, label: tag })),
+    }),
   );
   check(
     entry(suggest).includes('role="combobox"') && entry(suggest).includes('aria-controls="t-list"') &&
@@ -1553,11 +1572,11 @@ function doubledAttributes(markup: string, name: string): string[] {
       /aria-selected="true"[^>]*data-value="deno"/.test(suggest) && suggest.includes("data-combobox-hide-selected") &&
       suggest.includes("<template data-combobox-create-template>") &&
       suggest.includes('data-label-create="Add &quot;{value}&quot;"'),
-    `TagInput suggestions: not a creatable multi combobox (${suggest.slice(0, 900)})`,
+    `Combobox tags, with options: not a creatable multi combobox (${suggest.slice(0, 900)})`,
   );
   check(
     nestedForms(out(Form({ id: "f", content: html`${suggest}` }))) === 0 && !suggest.includes("<form"),
-    "TagInput renders a form",
+    "Combobox tags renders a form",
   );
 
   // What the server reads. Tags: one field per token, or one field with the list.
@@ -3008,7 +3027,7 @@ if (await pathExists("dist/ui.js") && await pathExists("dist/ui.css")) {
     );
   }
 
-  // DatePicker, MonthPicker and YearPicker, Combobox and TagInput, Input
+  // DatePicker, MonthPicker and YearPicker, Combobox (tag fields too), Input
   // (its own words, a password's, and what it passes to a picker or a
   // select), Textarea's counter — and the markup that is drawn once: a
   // token and a day cell are rendered into a <template> the script clones.
@@ -3021,7 +3040,7 @@ if (await pathExists("dist/ui.js") && await pathExists("dist/ui.css")) {
     const { TIME_PICKER_LABELS } = await import("../../components/timepicker/timepicker.ts");
     const { SELECT_LABELS: LIST_LABELS } = await import("../../components/select/select.ts");
     const { DATE_PICKER_LABELS, DatePicker, DatePickerPanel } = dates;
-    const { COMBOBOX_LABELS, Combobox, ComboboxList, TAG_INPUT_LABELS, TagInput } = combo;
+    const { COMBOBOX_LABELS, Combobox, ComboboxList } = combo;
     const { Input, INPUT_LABELS, PASSWORD_LABELS } = input;
 
     const datepickerJs = "components/datepicker/datepicker.js";
@@ -3037,7 +3056,7 @@ if (await pathExists("dist/ui.js") && await pathExists("dist/ui.css")) {
     {
       const l = marked(DATE_PICKER_LABELS);
       const all = out(
-        html`${DatePicker({ id: "a", name: "a", today, labels: l })}${
+        html`${DatePicker({ id: "a", name: "a", today, clearable: true, labels: l })}${
           DatePicker({ id: "b", name: "b", today, start: "2026-09-14", labels: l })
         }${
           DatePicker({
@@ -3198,7 +3217,7 @@ if (await pathExists("dist/ui.js") && await pathExists("dist/ui.css")) {
       );
     }
 
-    /* --------------------------------------------- Combobox, TagInput */
+    /* ------------------------------------------------------ Combobox */
     const cities = [{ value: "1", label: "1" }, { value: "2", label: "2" }];
     {
       const l = marked(COMBOBOX_LABELS);
@@ -3220,7 +3239,19 @@ if (await pathExists("dist/ui.js") && await pathExists("dist/ui.css")) {
         })
       }${Combobox({ id: "b", name: "b", options: [cities[0]], required: true, labels: l })}${
         Combobox({ id: "c", name: "c", options: [], labels: l })
-      }`);
+      }${
+        // A tag field: its own rules' wording.
+        Combobox({
+          id: "t",
+          name: "t",
+          multi: true,
+          creatable: true,
+          tags: { pattern: "[a-z]+", max: 3, maxLength: 9 },
+          options: cities,
+          action: "/tags",
+          required: true,
+          labels: l,
+        })}`);
       await translated("Combobox", COMBOBOX_LABELS, all, { script: comboboxJs });
 
       // The list alone — a route's swap fragment — takes the same labels.
@@ -3246,7 +3277,8 @@ if (await pathExists("dist/ui.js") && await pathExists("dist/ui.css")) {
         Combobox({ id: "m", name: "m", options: cities, multi: true, creatable: true, selected: ["1"] }),
       );
       const blank = templateOf(multi, "data-combobox-token");
-      const drawn = live(multi).match(/<span\s+class="combobox__token">[\s\S]*?<\/span>/)?.[0] ?? "";
+      const drawn =
+        live(multi).match(/<span\s+class="chip chip--removable combobox__token"\s*>[\s\S]*?<\/span>/)?.[0] ?? "";
       const shape = (token: string) =>
         token.replace(/\s+/g, " ").replace(/>1</, "><").replace(/="[^"]*"/g, '=""').replace(/<svg[\s\S]*?<\/svg>/, "")
           .trim();
@@ -3257,13 +3289,13 @@ if (await pathExists("dist/ui.js") && await pathExists("dist/ui.css")) {
           shape(blank).replace(/<input type="" name="" value="" data-combobox-new>/, "") === shape(drawn),
         `Combobox: the <template data-combobox-token> does not hold a token like the ones rendered (${blank} / ${drawn})`,
       );
-      const tagged = out(TagInput({ id: "t", name: "t" }));
+      const tagged = out(Combobox({ multi: true, creatable: true, tags: true, options: [], id: "t", name: "t" }));
       check(
         templateOf(tagged, "data-combobox-token").includes('<input type="hidden" name="t" value="">') &&
           !templateOf(tagged, "data-combobox-token").includes("data-combobox-new") &&
           !live(tagged).includes("combobox__token") &&
           !out(Combobox({ id: "s", name: "s", options: cities })).includes("data-combobox-token"),
-        "TagInput: no empty token for the script to clone (or a single Combobox carries one it never needs)",
+        "Combobox tags: no empty token for the script to clone (or a single Combobox carries one it never needs)",
       );
       const script = await readTextFile(comboboxJs);
       check(
@@ -3271,26 +3303,6 @@ if (await pathExists("dist/ui.js") && await pathExists("dist/ui.css")) {
         "combobox.js does not clone the template's token",
       );
 
-      // The older one-off props are the last word.
-      const old = out(Combobox({
-        id: "o",
-        name: "o",
-        options: [],
-        multi: true,
-        emptyText: "old empty",
-        selectedText: "old picked",
-        createLabel: "old {value}",
-        creatable: true,
-        labels: { empty: "new empty", alreadySelected: "new picked", create: "new {value}" },
-      }));
-      check(
-        old.includes(">old empty</div>") && old.includes('data-combobox-empty="old empty"') &&
-          old.includes('data-combobox-selected-text="old picked"') && old.includes('data-label-create="old {value}"') &&
-          !old.includes("new "),
-        "Combobox: emptyText, selectedText and createLabel must still work, and win over labels",
-      );
-      const capped = out(ComboboxList({ id: "l", options: cities, total: 9, moreText: "old {shown}/{total}" }));
-      check(capped.includes(">old 2/9</div>"), "ComboboxList: moreText must still word the note under a capped list");
       const needed = out(
         html`${Combobox({ id: "r", name: "r", options: cities, required: true })}${
           Combobox({ id: "q", name: "q", options: cities, required: true, multi: true, requiredMessage: "old" })
@@ -3302,25 +3314,6 @@ if (await pathExists("dist/ui.js") && await pathExists("dist/ui.css")) {
         "Combobox: the required wording changed, or requiredMessage no longer words one field",
       );
     }
-    {
-      const l = marked(TAG_INPUT_LABELS);
-      const all = out(html`${
-        TagInput({
-          id: "a",
-          name: "a",
-          required: true,
-          pattern: "[a-z]+",
-          max: 3,
-          maxLength: 9,
-          suggestions: ["1", "2"],
-          labels: l,
-        })
-      }${TagInput({ id: "b", name: "b", suggestions: ["1"], labels: l })}${
-        TagInput({ id: "c", name: "c", action: "/tags", labels: l })
-      }`);
-      await translated("TagInput", TAG_INPUT_LABELS, all, { script: comboboxJs });
-    }
-
     /* ------------------------------------------------ Input, Textarea */
     {
       const l = marked(INPUT_LABELS);
@@ -4191,8 +4184,6 @@ if (await pathExists("dist/ui.js") && await pathExists("dist/ui.css")) {
     has("BackToTop ariaLabel", BackToTop({ label: "old", ariaLabel: "new" }), 'aria-label="new"');
     has("Carousel label", Carousel({ label: "old", items: [] }), 'aria-label="old"');
     has("Carousel ariaLabel", Carousel({ label: "old", ariaLabel: "new", items: [] }), 'aria-label="new"');
-    has("ColorPicker label", ColorPicker({ id: "c", label: "old" }), 'aria-label="old"');
-    has("ColorPicker ariaLabel", ColorPicker({ id: "c", label: "old", ariaLabel: "new" }), 'aria-label="new"');
     has(
       "Command label / placeholder / emptyText",
       Command({ id: "c", items: [], label: "old", placeholder: "find", emptyText: "none" }),
@@ -4225,13 +4216,6 @@ if (await pathExists("dist/ui.js") && await pathExists("dist/ui.css")) {
       ConsentBanner({ title: "1", body: "2", accept: "yes", reject: "no" }),
       ">yes<",
       ">no<",
-    );
-    has(
-      "DateTimePicker clearLabel / messages.date",
-      DateTimePicker({ id: "d", name: "d", clearable: true, clearLabel: "old", messages: { date: "when" } }),
-      ">old</button>",
-      'data-msg-date="when"',
-      'data-label-date-required="when"',
     );
     has(
       "Dropdown searchLabel / searchPlaceholder / emptyText",
@@ -4282,7 +4266,6 @@ if (await pathExists("dist/ui.js") && await pathExists("dist/ui.css")) {
   const { SCROLL_STEPS_LABELS, ScrollSteps } = await import("../../components/reveal/reveal.ts");
   const { ScrollArea } = await import("../../components/scroll-area/scroll-area.ts");
   const { SCROLL_SPY_LABELS, ScrollSpy } = await import("../../components/scrollspy/scrollspy.ts");
-  const { Segmented } = await import("../../components/segmented/segmented.ts");
   const { Select, SELECT_LABELS } = await import("../../components/select/select.ts");
   const { Sheet, SHEET_LABELS } = await import("../../components/sheet/sheet.ts");
   const { Resend, RESEND_LABELS } = await import("../../components/resend/resend.ts");
@@ -4305,7 +4288,6 @@ if (await pathExists("dist/ui.js") && await pathExists("dist/ui.css")) {
   );
   const { STATUS_ISLAND_LABELS, StatusIsland } = await import("../../components/status-island/status-island.ts");
   const { STATUS_MARK_LABELS, StatusMark } = await import("../../components/status-mark/status-mark.ts");
-  const { ToggleGroup } = await import("../../components/toggle/toggle.ts");
   const { Tour, TOUR_LABELS } = await import("../../components/tour/tour.ts");
   const { Transfer, TRANSFER_LABELS } = await import("../../components/transfer/transfer.ts");
   const { Wizard, WIZARD_LABELS } = await import("../../components/wizard/wizard.ts");
@@ -4414,7 +4396,7 @@ if (await pathExists("dist/ui.js") && await pathExists("dist/ui.css")) {
     SELECT_LABELS,
     (labels) =>
       html`${Select({ id: "se", name: "se", options: [], labels })}${
-        Select({ id: "s1", name: "s1", options: [{ value: "1", label: "1" }], labels })
+        Select({ id: "s1", name: "s1", options: [{ value: "1", label: "1" }], value: "1", clearable: true, labels })
       }`,
     { readers: ["components/combobox/combobox.js"] },
   );
@@ -4680,17 +4662,10 @@ if (await pathExists("dist/ui.js") && await pathExists("dist/ui.css")) {
         "Popover.label",
         (p) => Popover({ id: "p", trigger: html`<button></button>`, ariaLabel: p.ariaLabel, label: p.old }),
       ],
-      ["Rating.label", (p) => Rating({ id: "r", ariaLabel: p.ariaLabel, label: p.old })],
       ["ScrollArea.label", (p) => ScrollArea({ content: html`<p></p>`, ariaLabel: p.ariaLabel, label: p.old })],
       ["ScrollSpy.label", (p) => ScrollSpy({ id: "s", items: [], ariaLabel: p.ariaLabel, label: p.old })],
       ["ScrollSteps.label", (p) => ScrollSteps({ id: "s", steps: [], ariaLabel: p.ariaLabel, label: p.old })],
-      [
-        "Segmented.legend",
-        (p) => Segmented({ id: "s", name: "s", options: [], ariaLabel: p.ariaLabel, legend: p.old }),
-      ],
       ["Sheet.label", (p) => Sheet({ id: "s", body: "1", ariaLabel: p.ariaLabel, label: p.old })],
-      ["TimePicker.label", (p) => time.TimePicker({ id: "t", name: "t", ariaLabel: p.ariaLabel, label: p.old })],
-      ["ToggleGroup.label", (p) => ToggleGroup({ id: "t", items: [], ariaLabel: p.ariaLabel, label: p.old })],
       ["Tour.label", (p) => Tour({ id: "t", steps: [], ariaLabel: p.ariaLabel, label: p.old })],
       ["Wizard.label", (p) => Wizard({ steps: [], ariaLabel: p.ariaLabel, label: p.old })],
       [
@@ -4742,12 +4717,6 @@ if (await pathExists("dist/ui.js") && await pathExists("dist/ui.css")) {
       ["Sidebar.navLabel", side.Sidebar({ id: "s", navLabel: "«prop»", labels: { nav: "«label»" } })],
       ["Sidebar.closeLabel", side.Sidebar({ id: "s", closeLabel: "«prop»", labels: { close: "«label»" } })],
       [
-        "Select.searchPlaceholder",
-        Select({ id: "s", options: [], searchPlaceholder: "«prop»", labels: { searchPlaceholder: "«label»" } }),
-      ],
-      ["Select.searchLabel", Select({ id: "s", options: [], searchLabel: "«prop»", labels: { search: "«label»" } })],
-      ["Select.emptyText", Select({ id: "s", options: [], emptyText: "«prop»", labels: { empty: "«label»" } })],
-      [
         "SplitPane.label",
         SplitPane({
           id: "s",
@@ -4758,24 +4727,6 @@ if (await pathExists("dist/ui.js") && await pathExists("dist/ui.css")) {
         }),
       ],
       ["Tour.progress", Tour({ id: "t", steps: [], progress: "«prop»", labels: { progress: "«label»" } })],
-      [
-        "Transfer.searchPlaceholder",
-        Transfer({
-          id: "t",
-          name: "t",
-          options: option,
-          searchPlaceholder: "«prop»",
-          labels: { searchPlaceholder: "«label»" },
-        }),
-      ],
-      [
-        "Transfer.emptyText",
-        Transfer({ id: "t", name: "t", options: option, emptyText: "«prop»", labels: { empty: "«label»" } }),
-      ],
-      [
-        "Transfer.noMatchText",
-        Transfer({ id: "t", name: "t", options: option, noMatchText: "«prop»", labels: { noMatch: "«label»" } }),
-      ],
       [
         "Transfer.sourceTitle",
         Transfer({ id: "t", name: "t", options: option, sourceTitle: "«prop»", labels: { sourceTitle: "«label»" } }),
@@ -4810,11 +4761,6 @@ if (await pathExists("dist/ui.js") && await pathExists("dist/ui.css")) {
 
   // `labels` shapes that predate the contract.
   {
-    const stars = out(Rating({ id: "r", label: "1", max: 2, labels: ["«one»", "«two»"] }));
-    check(
-      stars.includes('title="«one»"') && stars.includes('title="«two»"') && !stars.includes("of 2 stars"),
-      "Rating: labels as an array of star names stopped working",
-    );
     const named = out(Rating({ id: "r", max: 2, labels: { stars: ["«one»"] } }));
     check(
       named.includes('title="«one»"') && named.includes('title="2 of 2 stars"') &&

@@ -62,7 +62,7 @@ Select({ name: "market", options: [{ value: "de", label: "Germany", lead: flag("
 
 The composite fields (email domains, tel countries, url scheme) submit two parts each; a handler joins them with
 `emailFrom` / `telFrom` / `urlFrom` from `@tundralibs/ui/shared/compose`, which also pass a whole value through
-untouched (the same module reads a `TagInput` with `tagsFrom` and a creatable `Combobox` with `picksFrom`).
+untouched (the same module reads a tag field with `tagsFrom` and a creatable `Combobox` with `picksFrom`).
 `validateAction` posts `<name>=<value>` once the native rules pass and shows a non-empty text reply as the field's
 error, pinned until the value changes.
 
@@ -147,7 +147,7 @@ Every Select is **searchable by default**: the open list has a search box on top
 unnamed and belongs to no form, so it never posts and never stops Enter in a sibling field from submitting.
 `searchable: false` drops it and brings back the native-style type-ahead; a number is a threshold (`searchable: 12`
 renders the box only for a list of twelve options or more, so one wrapper suits short and long lists);
-`searchPlaceholder`, `searchLabel` and `emptyText` word it. The list caps at `--dropdown-max-height`
+`labels.searchPlaceholder`, `labels.search` and `labels.empty` word it. The list caps at `--dropdown-max-height`
 (`min(20rem, 60vh)`) and scrolls, opening on the picked option. A Select fills its container's width and holds at least
 `--select-min-width` (12rem). For a narrow grid cell holding two Selects, `fit: true` drops that floor so they share the
 cell instead of overflowing it; setting `--select-min-width` on any ancestor changes the floor for every Select inside.
@@ -183,11 +183,11 @@ matches highlights nothing, so Enter creates. `required` asks for a pick — one
 
 A multi combobox leaves its picks out of the list each time it opens or is searched (`hideSelected: false` keeps them,
 ticked); a pick made while the list is open keeps its row until then, so nothing moves under the pointer, and a search
-that finds only picks says "Already selected." (`selectedText`). For a large, server-searched set: `openOn: "type"` with
-`minChars` keeps the list shut — and unfetched — until enough is typed (it also drops the chevron; `caret` overrides);
-the route returns one page as `ComboboxList({ …, total })`, which ends with "Showing 50 of 9,812. Keep typing to
-narrow." (`moreText`); and `selectedOptions` gives the labels of picks that page does not hold, so a token never shows a
-raw id.
+that finds only picks says "Already selected." (`labels.alreadySelected`). For a large, server-searched set:
+`openOn: "type"` with `minChars` keeps the list shut — and unfetched — until enough is typed (it also drops the chevron;
+`caret` overrides); the route returns one page as `ComboboxList({ …, total })`, which ends with "Showing 50 of 9,812.
+Keep typing to narrow." (`labels.more`); and `selectedOptions` gives the labels of picks that page does not hold, so a
+token never shows a raw id.
 
 A combobox with no visible `label` — a filter in a toolbar — takes `ariaLabel` ("Organisation"), or `labelledBy` with
 the id of a caption already on the page; either names the input and its list. With a `label`, the label names both.
@@ -213,10 +213,10 @@ Combobox({
 ```
 
 Text that is no option's label and not already picked (compared trimmed, ignoring case) ends the list with a **Create
-"…"** row (`createLabel`, with `{value}`). It is an option like the others — the arrows reach it, Enter or a click takes
-it, and it is highlighted by itself when nothing else matches. Single: the text becomes the value. `multi`: it becomes a
-token. `combobox:create` fires on the root (`detail.value` is the text) so the page can persist it. It keeps to
-`required` (typed text is still not a value until the row is taken), `disabled`, `hideSelected` and `openOn: "type"`.
+"…"** row (`labels.create`, with `{value}`). It is an option like the others — the arrows reach it, Enter or a click
+takes it, and it is highlighted by itself when nothing else matches. Single: the text becomes the value. `multi`: it
+becomes a token. `combobox:create` fires on the root (`detail.value` is the text) so the page can persist it. It keeps
+to `required` (typed text is still not a value until the row is taken), `disabled`, `hideSelected` and `openOn: "type"`.
 
 What the server receives: **`<name>` carries every pick, and `<name>-new` repeats the ones that were typed in** — so a
 handler whose options are plain words can read `<name>` alone, and one whose options are ids reads `<name>-new` first.
@@ -229,35 +229,40 @@ With `action` the route knows whether the text exists, the page does not: return
 `ComboboxList({ id, options, query, create: exists ? undefined : query })` and the row comes with the fragment (tokens
 on the page survive the swap, and a row for text that is a token already is not shown).
 
-#### TagInput
+#### Tag fields — `Combobox({ multi, creatable, tags })`
 
 ```ts
-import { TagInput } from "@tundralibs/ui/combobox";
-
-TagInput({ id: "tags", name: "tags", label: "Tags", value: ["design", "ops"] });
-TagInput({
+Combobox({ id: "tags", name: "tags", label: "Tags", multi: true, creatable: true, tags: true, options: [] });
+Combobox({
   id: "labels",
   name: "labels",
   label: "Labels",
+  multi: true,
+  creatable: true,
+  tags: { max: 5, maxLength: 24, pattern: "[a-z0-9-]+" },
+  options: ["bug", "feature", "docs"].map((tag) => ({ value: tag, label: tag })),
+  selected: ["bug"],
   required: true,
-  max: 5,
-  maxLength: 24,
-  pattern: "[a-z0-9-]+",
-  suggestions: ["bug", "feature", "docs"],
 });
 ```
 
-A free-text token field. A token is made by Enter, by a separator as it is typed (`separators`, default `[","]`), by a
-pasted list (split on the separators, line breaks and tabs, trimmed, de-duplicated), when focus leaves the field
-(`addOnBlur: false` turns that off) and when the form is submitted — never while an IME is composing. Backspace in the
-empty box selects the last token (focus moves to its button) and a second one removes it; the arrow keys walk the
-tokens; every token has a remove button. A duplicate, however it is cased, is dropped and its token outlined.
+A free-text token field is the creatable multi Combobox with `tags` (the separate `TagInput` export is gone). A token is
+made by Enter, by a separator as it is typed (`tags.separators`, default `[","]`), by a pasted list (split on the
+separators, line breaks and tabs, trimmed, de-duplicated), when focus leaves the field (`tags.addOnBlur: false` turns
+that off) and when the form is submitted — never while an IME is composing. Backspace in the empty box selects the last
+token (focus moves to its button) and a second one removes it; the arrow keys walk the tokens; every token has a remove
+button. A duplicate, however it is cased, is dropped and its token outlined. `options` are suggestions: the list opens
+as you type (`openOn` defaults to `"type"`) and ends with an "Add …" row.
 
-`max` tokens, `maxLength` per token and `pattern` per token (written like the `pattern` attribute) are enforced as you
-go: a token that breaks one is **refused, not dropped** — it stays in the box and its message becomes the field's
-validity, shown inline by `Form({ validate: true })` and by the browser in a plain form, and the form will not submit
-until it is fixed. `required` asks for at least one token. `labels` replaces any built-in text, the messages included
-(`{value}`, `{max}`). The server must apply the same rules.
+Unlike a plain creatable multi field, every token posts under `<name>` alone (no `<name>-new`), and the markup is one
+text box holding the separated list — what a page without the script posts. `tagsFrom(body, name)` reads either.
+
+`tags.max` tokens, `tags.maxLength` per token and `tags.pattern` per token (written like the `pattern` attribute) are
+enforced as you go: a token that breaks one is **refused, not dropped** — it stays in the box and its message becomes
+the field's validity, shown inline by `Form({ validate: true })` and by the browser in a plain form, and the form will
+not submit until it is fixed. `required` asks for at least one token. `labels` replaces any built-in text, the messages
+included (`labels.pattern`, `labels.maxLength`, `labels.max`, with `{value}` and `{max}`). The server must apply the
+same rules.
 
 Progressive: the markup is **one text box named `name` holding the separated list** (`value` joined), which is exactly
 what a page without the script posts; the script turns the list into tokens, each a hidden input of the same name.
@@ -431,7 +436,7 @@ ChoiceGroup({ inline: true, items: [Checkbox({ label: "A" }), Checkbox({ label: 
 Segmented({
   id: "view",
   name: "view",
-  legend: "View",
+  ariaLabel: "View",
   value: "board",
   options: [{ value: "board", label: "Board" }, { value: "grid", icon: Icon("dashboard"), ariaLabel: "Grid" }],
   size: "sm",
@@ -2520,12 +2525,11 @@ capped to that room and scrolls sideways, and the edge that holds more fades out
 
 ```ts
 ToggleGroup({
-  id: "view",
-  label: "View",
-  exclusive: true,
+  id: "format",
+  ariaLabel: "Formatting",
   items: [
-    { label: "Grid", icon: Icon("dashboard"), iconOnly: true, name: "view", value: "grid", pressed: true },
-    { label: "List", icon: Icon("list"), iconOnly: true, name: "view", value: "list" },
+    { label: "Bold", icon: Icon("bold"), iconOnly: true, pressed: true },
+    { label: "Italic", icon: Icon("italic"), iconOnly: true },
   ],
 });
 Toggle({ label: "Bold", icon: Icon("bold"), iconOnly: true, variant: "outline" });
@@ -2535,11 +2539,13 @@ ContextMenu({ id: "row-menu", content: Menu({ items: [{ label: "Rename", href: "
 html`<tr data-context-menu="#row-menu">…</tr>`;
 ```
 
-A toggle is a `<button aria-pressed>`; with `name` and `value` a hidden mirror input submits it only while pressed. An
-`exclusive` group behaves like radios (arrow keys move within the group) and fires `toggle:change`. The FAB is a fixed
-round action in a corner (`position`, `extended` for a pill with its label, `hideOnScroll` tucks it away while scrolling
-down). A context menu opens on right-click, Shift+F10 or a long press on any element pointing at it, placed at the
-pointer and flipped to stay on screen, with arrow keys over its items and focus returned on close.
+A toggle is a `<button aria-pressed>`; with `name` and `value` a hidden mirror input submits it only while pressed, and
+every press fires `toggle:change`. In a group each toggle is pressed on its own (the arrow keys move between them). One
+choice out of several, such as grid or list view, is a `Segmented`: the group's `exclusive` mode was removed in favour
+of it. The FAB is a fixed round action in a corner (`position`, `extended` for a pill with its label, `hideOnScroll`
+tucks it away while scrolling down). A context menu opens on right-click, Shift+F10 or a long press on any element
+pointing at it, placed at the pointer and flipped to stay on screen, with arrow keys over its items and focus returned
+on close.
 
 ### [LikeButton](./reference/components-like-button.md)
 

@@ -73,7 +73,7 @@ function controls(): Html {
       ${Segmented({
         id: "tb-scheme",
         name: "scheme",
-        legend: "Editing",
+        ariaLabel: "Editing",
         value: "light",
         block: true,
         options: [{ value: "light", label: "Light palette" }, { value: "dark", label: "Dark palette" }],

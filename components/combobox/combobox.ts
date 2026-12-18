@@ -2,6 +2,10 @@ import { type Html, html } from "@tundralibs/rapid/ui";
 import { type Attrs, classAttrs, mergeAttrs, renderAttrs } from "../../shared/attrs.ts";
 import { Icon } from "../../shared/icons.ts";
 import { labelAttrs, resolveLabels } from "../../shared/labels.ts";
+import type { InputSize } from "../input/input.ts";
+
+/** The kit's tone vocabulary, for an option's dot. */
+export type ComboboxTone = "neutral" | "accent" | "success" | "warning" | "danger" | "info";
 
 export type ComboboxOption = {
   /** What is submitted when the option is picked. */
@@ -16,6 +20,13 @@ export type ComboboxOption = {
   disabled?: boolean;
   /** Rendered before the label — an avatar or badge. */
   lead?: Html;
+  /**
+   * A small dot in this tone before the label — on the option, on its token
+   * (`multi`) and, in a `Select`, beside the closed value — plus
+   * `data-tone` on `.combobox__option` and `.combobox__token` for an app's
+   * own styling. Colour alone: the label still has to say what it means.
+   */
+  tone?: ComboboxTone;
 };
 
 /** When the list opens: on focus (the whole list at once) or only once something is typed. */
@@ -74,6 +85,14 @@ export type ComboboxLabels = {
   createOpen: string;
   /** Shown in the create form when saving failed and the reply said nothing more. @default "Could not create it. Try again." */
   createFailed: string;
+  /** Shown while a server search (`action`) is on its way. @default "Searching…" */
+  searching: string;
+  /** `tags`: a token `tags.pattern` does not match. @default "“{value}” is not a valid tag." */
+  pattern: string;
+  /** `tags`: a token longer than `tags.maxLength`. @default "A tag can be at most {max} characters long." */
+  maxLength: string;
+  /** `tags`: a token beyond `tags.max`. @default "No more than {max} tags." */
+  max: string;
 };
 
 /** English defaults of {@link ComboboxLabels}. */
@@ -99,6 +118,21 @@ export const COMBOBOX_LABELS: ComboboxLabels = {
   createCancel: "Cancel",
   createOpen: "Create new",
   createFailed: "Could not create it. Try again.",
+  searching: "Searching…",
+  pattern: "“{value}” is not a valid tag.",
+  maxLength: "A tag can be at most {max} characters long.",
+  max: "No more than {max} tags.",
+};
+
+/**
+ * The defaults a tag field (`tags`) reads instead: what it says about its
+ * tokens is "added" and "tag", not "selected" and "item". A caller's
+ * `labels` replace these as they replace the others.
+ */
+const TAG_DEFAULTS: Partial<ComboboxLabels> = {
+  selected: "{count} added: {list}.",
+  create: 'Add "{value}"',
+  requiredMulti: "Add at least one tag.",
 };
 
 /** The part of {@link ComboboxLabels} a `ComboboxList` prints: what a route passes with the fragment it answers. */
@@ -106,6 +140,42 @@ export type ComboboxListLabels = Pick<
   ComboboxLabels,
   "create" | "empty" | "more" | "navigate" | "select" | "matchOne" | "matchOther"
 >;
+
+/**
+ * A free-text tag field (`Combobox({ multi: true, creatable: true, tags })`):
+ * type a tag and press Enter or a separator, paste a separated list, remove
+ * a token with its button or Backspace. Unlike a plain creatable multi
+ * field every token posts under `<name>` alone (no `<name>-new`), and the
+ * markup is one text box holding the separated list, named `name` — what a
+ * page without the script posts. `tagsFrom(body, name)` in `shared/compose`
+ * reads either. `options` are suggestions (value and label both the tag).
+ */
+export type ComboboxTags = {
+  /**
+   * What ends a token as it is typed, and splits a pasted list (a paste
+   * also splits on line breaks and tabs). Enter always ends one. The first
+   * is what the no-script list is joined with. A tag cannot contain one.
+   * @default [","]
+   */
+  separators?: string[];
+  /** The most tokens the field takes; one more is refused with `labels.max`. */
+  max?: number;
+  /** The longest a token may be, in characters; a longer one is refused with `labels.maxLength`. */
+  maxLength?: number;
+  /**
+   * A regular expression every token must match in full, as the `pattern`
+   * attribute would (`"[a-z0-9-]+"`). A token that does not is refused —
+   * left in the text box, with `labels.pattern` as the field's validity, so
+   * form.js (or the browser, in a plain form) reports it. The server must
+   * check every token too.
+   */
+  pattern?: string;
+  /**
+   * Text still in the box becomes a token when focus leaves the field (it
+   * always does when the form is submitted). @default true
+   */
+  addOnBlur?: boolean;
+};
 
 export type ComboboxProps = {
   /** Required: the listbox is a swap target and needs a stable id. */
@@ -149,7 +219,7 @@ export type ComboboxProps = {
   multi?: boolean;
   /**
    * Text that matches no option can be added. The list then ends with a
-   * "Create …" row (`createLabel`) — a real option: the arrows reach it,
+   * "Create …" row (`labels.create`) — a real option: the arrows reach it,
    * Enter or a click takes it — whenever the text typed is not an option's
    * label and not already picked (compared trimmed, ignoring case). Single:
    * the text becomes the value. `multi`: it becomes a token. Either way
@@ -168,11 +238,6 @@ export type ComboboxProps = {
    * query as `ComboboxList({ create })` when the text names nothing yet.
    */
   creatable?: boolean;
-  /**
-   * Older form of `labels.create`: still honoured, and wins over it when both are set.
-   * @deprecated Use `labels.create`.
-   */
-  createLabel?: string;
   /**
    * Fields asked for before something is created — a category, a colour,
    * who it is shared with: any markup, kit controls included. Picking
@@ -271,26 +336,11 @@ export type ComboboxProps = {
    */
   hideSelected?: boolean;
   /**
-   * Older form of `labels.alreadySelected`: still honoured, and wins over it when both are set.
-   * @deprecated Use `labels.alreadySelected`.
-   */
-  selectedText?: string;
-  /**
    * How many options match in all, when `options` is one page of them
    * (a server-searched list capped at, say, 50). Above `options.length`
-   * the list ends with a note — `moreText` — and the hints count shows it.
+   * the list ends with a note — `labels.more` — and the hints count shows it.
    */
   total?: number;
-  /**
-   * Older form of `labels.more`: still honoured, and wins over it when both are set.
-   * @deprecated Use `labels.more`.
-   */
-  moreText?: string;
-  /**
-   * Older form of `labels.empty`: still honoured, and wins over it when both are set.
-   * @deprecated Use `labels.empty`.
-   */
-  emptyText?: string;
   /** Help text under the field. */
   hint?: string;
   /**
@@ -299,6 +349,15 @@ export type ComboboxProps = {
    * search. @default true
    */
   hints?: boolean;
+  /** Field height and type size, matching `Input({ size })`. @default "md" */
+  size?: InputSize;
+  /**
+   * With `multi` and `creatable`: a free-text tag field (see
+   * {@link ComboboxTags}). `true` takes every default. The list opens only
+   * once something is typed (`openOn` defaults to `"type"`), and there is
+   * no list at all without `options` or `action`.
+   */
+  tags?: boolean | ComboboxTags;
   /** Built-in text, any subset replaced (see {@link ComboboxLabels}). */
   labels?: Partial<ComboboxLabels>;
   /** Extra attributes for the root element; `class` merges. */
@@ -344,6 +403,10 @@ function withMatch(label: string, query?: string): Html {
   }`;
 }
 
+/** An option's tone, as the dot before its label (and its token's, and a Select's closed value). */
+export const toneDot = (tone?: ComboboxTone): Html | "" =>
+  tone ? html`<span class="combobox__tone" aria-hidden="true"></span>` : "";
+
 const toSet = (selected?: string | string[]) =>
   new Set(Array.isArray(selected) ? selected : selected ? [selected] : []);
 
@@ -367,21 +430,20 @@ function createOption(id: string, text: string, label: string): Html {
 export type ComboboxListProps =
   & Pick<
     ComboboxProps,
-    "id" | "options" | "query" | "selected" | "emptyText" | "total" | "moreText" | "createLabel"
+    "id" | "options" | "query" | "selected" | "total"
   >
   & {
     /**
      * Text to offer as a "Create …" row after the options (a creatable
-     * Combobox, a `TagInput` with suggestions). The route passes the query
+     * Combobox, a tag field with suggestions). The route passes the query
      * when it names nothing that exists yet — it knows; with a
      * server-searched list the page cannot. Empty or absent: no row.
      */
     create?: string;
     /**
      * The list's own text, any subset replaced (see
-     * {@link ComboboxListLabels}): pass what the `Combobox` (or `Select`,
-     * or `TagInput`) around it was given, so a swapped-in list reads the
-     * same.
+     * {@link ComboboxListLabels}): pass what the `Combobox` (or `Select`)
+     * around it was given, so a swapped-in list reads the same.
      */
     labels?: Partial<ComboboxListLabels>;
   };
@@ -393,11 +455,7 @@ const count = (n: number) => n.toLocaleString("en");
  * (§3: every swap target needs a self-contained partial).
  */
 export function ComboboxList(props: ComboboxListProps): Html {
-  const l = resolveLabels(COMBOBOX_LABELS, props.labels, {
-    empty: props.emptyText,
-    more: props.moreText,
-    create: props.createLabel,
-  });
+  const l = resolveLabels(COMBOBOX_LABELS, props.labels);
   const selected = toSet(props.selected);
   let lastGroup: string | undefined;
   const rows = props.options.flatMap((opt, i) => {
@@ -407,6 +465,8 @@ export function ComboboxList(props: ComboboxListProps): Html {
       out.push(html`<div class="combobox__group" role="presentation">${opt.group}</div>`);
     }
     const isSelected = selected.has(opt.value);
+    const tone = renderAttrs({ "data-tone": opt.tone });
+    // deno-fmt-ignore: `${tone}` must stay against the attribute before it (byte-identical markup without a tone).
     out.push(html`
       <div class="combobox__option" role="option" id="${props.id}-opt-${i}" aria-selected="${isSelected
         ? "true"
@@ -415,7 +475,7 @@ export function ComboboxList(props: ComboboxListProps): Html {
           aria-disabled="true"
         `
         : ""}
-        data-value="${opt.value}">${opt.lead
+        data-value="${opt.value}"${tone}>${toneDot(opt.tone)}${opt.lead
           ? html`<span class="combobox__option-lead">${opt.lead}</span>`
           : ""}<span class="combobox__option-label">${withMatch(
             opt.label,
@@ -486,11 +546,16 @@ function drawTokens(o: {
       const opt = value === undefined ? undefined : o.known.find((x) => x.value === v);
       const label = value === undefined ? "" : opt?.label ?? v;
       if (value !== undefined) labels.push(label);
+      // A token is the kit's removable Chip; `.combobox__token` stays on it as the hook.
+      const tone = renderAttrs({ "data-tone": opt?.tone });
+      // deno-fmt-ignore: `${tone}` stays against the class attribute.
       return html`
         <span
-          class="combobox__token">${o.lead && opt?.lead
+          class="chip chip--removable combobox__token"${tone}>${toneDot(
+            opt?.tone,
+          )}${o.lead && opt?.lead
             ? html`<span class="combobox__token-lead" aria-hidden="true">${opt.lead}</span>`
-            : ""}${label}<button type="button" class="combobox__token-remove" aria-label="${fill(
+            : ""}${label}<button type="button" class="chip__remove combobox__token-remove" aria-label="${fill(
               o.remove,
               { label: value === undefined ? "{label}" : label },
             )}" data-combobox-remove="${v}"${renderAttrs({ disabled })}>${Icon("x", {
@@ -533,15 +598,11 @@ const ids = (...parts: (string | false | undefined)[]): string | undefined =>
  * text that matches nothing become a value.
  */
 export function Combobox(props: ComboboxProps): Html {
+  if (props.tags && props.multi && props.creatable) return tagField(props);
   const listId = `${props.id}-list`;
   const selected = toSet(props.selected);
   const known = [...props.options, ...(props.selectedOptions ?? [])];
-  const labels = resolveLabels(COMBOBOX_LABELS, props.labels, {
-    create: props.createLabel,
-    empty: props.emptyText,
-    alreadySelected: props.selectedText,
-    more: props.moreText,
-  });
+  const labels = resolveLabels(COMBOBOX_LABELS, props.labels);
   const creatable = Boolean(props.creatable || props.createForm);
   const newName = creatable ? `${props.name}-new` : undefined;
   const disabled = props.disabled ? "" : undefined;
@@ -602,6 +663,8 @@ export function Combobox(props: ComboboxProps): Html {
       props.multi && "combobox--multi",
       props.open && "combobox--open",
       props.hints === false && "combobox--no-hints",
+      props.size === "sm" && "combobox--sm",
+      props.size === "lg" && "combobox--lg",
       props.disabled && "combobox--disabled",
       invalid && "combobox--invalid",
     )}
@@ -645,10 +708,9 @@ export function Combobox(props: ComboboxProps): Html {
           "aria-labelledby": labelledBy,
           "aria-multiselectable": props.multi ? "true" : undefined,
           // The notes combobox.js writes when it filters the list itself.
-          "data-combobox-empty": props.emptyText ?? changed(labels.empty, "empty"),
-          "data-combobox-selected-text": props.multi
-            ? props.selectedText ?? changed(labels.alreadySelected, "alreadySelected")
-            : undefined,
+          "data-combobox-empty": changed(labels.empty, "empty"),
+          "data-combobox-selected-text": props.multi ? changed(labels.alreadySelected, "alreadySelected") : undefined,
+          "data-label-searching": changed(labels.searching, "searching"),
         })}${props.open ? "" : html`
         hidden
       `}>${ComboboxList({ ...props, labels, create: offer ? query : undefined })}</div></div>${props.multi
@@ -710,168 +772,25 @@ export function ComboboxCreated(props: ComboboxCreatedProps): Html {
 }
 
 /**
- * Every piece of text a `TagInput` shows or announces, and the messages it
- * refuses a token with. `{label}` and `{value}` are a token's text,
- * `{count}` and `{list}` all of them, `{max}` the limit that was hit.
- */
-export type TagInputLabels = {
-  /** Accessible name of a token's remove button. @default "Remove {label}" */
-  remove: string;
-  /** Announced, politely, when a token is added. @default "{label} added." */
-  added: string;
-  /** Announced when several tokens arrive at once (a pasted list). @default "{count} added." */
-  addedMany: string;
-  /** Announced, politely, when a token is removed. @default "{label} removed." */
-  removed: string;
-  /** Announced when the text typed is a token already. @default "{label} is already added." */
-  duplicate: string;
-  /** What the field is described by while it holds tokens. @default "{count} added: {list}." */
-  selected: string;
-  /** The row of a suggestion list that adds the text as typed. @default 'Add "{value}"' */
-  create: string;
-  /** A suggestion list (`action`) that holds nothing. @default "No matches." */
-  empty: string;
-  /** A search that finds only suggestions that are tokens already. @default "Already selected." */
-  alreadySelected: string;
-  /** The suggestion list's hint bar: what the arrow keys do. @default "navigate" */
-  navigate: string;
-  /** The hint bar: what Enter does. @default "select" */
-  select: string;
-  /** The hint bar's count when one suggestion matches. @default "{n} match" */
-  matchOne: string;
-  /** The hint bar's count otherwise. @default "{n} matches" */
-  matchOther: string;
-  /** `required` with no token. @default "Add at least one tag." */
-  required: string;
-  /** A token `pattern` does not match. @default "“{value}” is not a valid tag." */
-  pattern: string;
-  /** A token longer than `maxLength`. @default "A tag can be at most {max} characters long." */
-  maxLength: string;
-  /** A token beyond `max`. @default "No more than {max} tags." */
-  max: string;
-};
-
-/** English defaults of {@link TagInputLabels}: the Combobox's, with a tag field's own wording. */
-export const TAG_INPUT_LABELS: TagInputLabels = {
-  remove: COMBOBOX_LABELS.remove,
-  added: COMBOBOX_LABELS.added,
-  addedMany: COMBOBOX_LABELS.addedMany,
-  removed: COMBOBOX_LABELS.removed,
-  duplicate: COMBOBOX_LABELS.duplicate,
-  selected: "{count} added: {list}.",
-  create: 'Add "{value}"',
-  empty: COMBOBOX_LABELS.empty,
-  alreadySelected: COMBOBOX_LABELS.alreadySelected,
-  navigate: COMBOBOX_LABELS.navigate,
-  select: COMBOBOX_LABELS.select,
-  matchOne: COMBOBOX_LABELS.matchOne,
-  matchOther: COMBOBOX_LABELS.matchOther,
-  required: "Add at least one tag.",
-  pattern: "“{value}” is not a valid tag.",
-  maxLength: "A tag can be at most {max} characters long.",
-  max: "No more than {max} tags.",
-};
-
-export type TagInputProps = {
-  /** Required: the label, the suggestion list, the summary and the error slot derive their ids from it. */
-  id: string;
-  /**
-   * The field name. With the script every token is a hidden input of this
-   * name; without it the text box posts the whole separated list under it.
-   * `tagsFrom()` in `shared/compose` reads either.
-   */
-  name: string;
-  /** Visible label text, tied to the input. */
-  label?: string;
-  /** The input's accessible name when there is no visible `label`. Ignored when `label` or `labelledBy` is given. */
-  ariaLabel?: string;
-  /** Id(s) of the element(s) that name the input. Wins over `label` and `ariaLabel`. */
-  labelledBy?: string;
-  /** Placeholder of the text box. */
-  placeholder?: string;
-  /** The tokens. Rendered as one separated list in the text box, which the script turns into tokens. */
-  value?: string[];
-  /**
-   * What ends a token as it is typed, and splits a pasted list (a paste
-   * also splits on line breaks and tabs). Enter always ends one. The first
-   * is what the no-script list is joined with. A tag cannot contain one.
-   * @default [","]
-   */
-  separators?: string[];
-  /** The most tokens the field takes; one more is refused with `labels.max`. */
-  max?: number;
-  /** The longest a token may be, in characters; a longer one is refused with `labels.maxLength`. */
-  maxLength?: number;
-  /**
-   * A regular expression every token must match in full, as the `pattern`
-   * attribute would (`"[a-z0-9-]+"`). A token that does not is refused —
-   * left in the text box, with `labels.pattern` as the field's validity, so
-   * form.js (or the browser, in a plain form) reports it. The server must
-   * check every token too.
-   */
-  pattern?: string;
-  /** At least one token is needed; reported like any rule, worded by `labels.required`. */
-  required?: boolean;
-  /** Nothing can be typed or removed, and nothing is submitted. */
-  disabled?: boolean;
-  /** The field is in error (`aria-invalid` and the danger border). Implied by `error`. */
-  invalid?: boolean;
-  /**
-   * An error message under the field — `RapidFormError.fields[name]`.
-   * Inside `Form({ validate })` it goes when the field is edited.
-   */
-  error?: string;
-  /** Help text under the field. */
-  hint?: string;
-  /**
-   * Tags to offer while typing: the field is then a creatable multi
-   * Combobox — a listbox under the text box, filtered as you type, ending
-   * with a row that adds the text as typed.
-   */
-  suggestions?: string[];
-  /**
-   * URL that returns the suggestions for `?q=<text>` as a
-   * `ComboboxList({ id, options, query, create })` fragment (value and
-   * label of an option are both the tag). Needs rAPId's runtime; without
-   * it `suggestions` are filtered on the page.
-   */
-  action?: string;
-  /** When the suggestion list opens. @default "type" */
-  openOn?: ComboboxOpenOn;
-  /** With `openOn: "type"`: characters needed before the list opens. @default 1 */
-  minChars?: number;
-  /**
-   * Text still in the box becomes a token when focus leaves the field (it
-   * always does when the form is submitted). @default true
-   */
-  addOnBlur?: boolean;
-  /** Built-in text, any subset replaced (see {@link TagInputLabels}). */
-  labels?: Partial<TagInputLabels>;
-  /** Extra attributes for the root element; `class` merges. */
-  attrs?: Attrs;
-};
-
-/**
- * A free-text token field: type a tag and press Enter or a separator,
- * paste a separated list, remove a token with its button or Backspace.
- * Progressive: the markup is one text box holding the separated list
+ * `Combobox({ multi: true, creatable: true, tags })`: the free-text tag
+ * field. Progressive: the markup is one text box holding the separated list
  * (named `name`, so that is what a page without the script posts);
  * combobox.js turns the list into tokens, each a hidden input of the same
- * name. `tagsFrom(body, name)` in `shared/compose` returns the tags from
- * either. `combobox:create` fires for every tag typed in,
- * `combobox:change` (`detail.values`) whenever the set changes.
+ * name. `combobox:create` fires for every tag typed in, `combobox:change`
+ * (`detail.values`) whenever the set changes.
  */
-export function TagInput(props: TagInputProps): Html {
-  const labels = resolveLabels(TAG_INPUT_LABELS, props.labels);
-  const given = (props.separators ?? []).filter((s) => s !== "");
+function tagField(props: ComboboxProps): Html {
+  const labels = resolveLabels({ ...COMBOBOX_LABELS, ...TAG_DEFAULTS }, props.labels);
+  const opts: ComboboxTags = typeof props.tags === "object" ? props.tags : {};
+  const given = (opts.separators ?? []).filter((s) => s !== "");
   const separators = given.length ? given : [","];
   const joiner = separators[0].trim() === "" ? separators[0] : `${separators[0]} `;
   const tags: string[] = [];
-  for (const tag of props.value ?? []) {
+  for (const tag of [...toSet(props.selected)]) {
     if (tag.trim() && !tags.some((t) => same(t, tag))) tags.push(tag.trim());
   }
   const listId = `${props.id}-list`;
-  const hasList = Boolean(props.suggestions?.length || props.action);
+  const hasList = Boolean(props.options.length || props.action);
   const typeOnly = (props.openOn ?? "type") === "type";
   const disabled = props.disabled ? "" : undefined;
   const invalid = Boolean(props.invalid || props.error);
@@ -887,10 +806,10 @@ export function TagInput(props: TagInputProps): Html {
     "data-combobox-creatable": "",
     "data-tag-input": "",
     "data-tag-separators": JSON.stringify(separators),
-    "data-tag-max": limit(props.max),
-    "data-tag-max-length": limit(props.maxLength),
-    "data-tag-pattern": props.pattern,
-    "data-tag-blur": props.addOnBlur === false ? "false" : undefined,
+    "data-tag-max": limit(opts.max),
+    "data-tag-max-length": limit(opts.maxLength),
+    "data-tag-pattern": opts.pattern,
+    "data-tag-blur": opts.addOnBlur === false ? "false" : undefined,
     ...tokenLabelAttrs(labels),
   });
 
@@ -902,10 +821,11 @@ export function TagInput(props: TagInputProps): Html {
         // The notes combobox.js writes when it filters the list itself.
         "data-combobox-empty": changed(labels.empty, "empty"),
         "data-combobox-selected-text": changed(labels.alreadySelected, "alreadySelected"),
+        "data-label-searching": changed(labels.searching, "searching"),
       })}
         hidden>${ComboboxList({
           id: props.id,
-          options: (props.suggestions ?? []).map((tag) => ({ value: tag, label: tag })),
+          options: props.options,
           selected: tags,
           labels,
         })}</div>
@@ -928,6 +848,8 @@ export function TagInput(props: TagInputProps): Html {
       "combobox--multi",
       "combobox--tags",
       "combobox--no-hints",
+      props.size === "sm" && "combobox--sm",
+      props.size === "lg" && "combobox--lg",
       props.disabled && "combobox--disabled",
       invalid && "combobox--invalid",
     )}
@@ -959,10 +881,10 @@ export function TagInput(props: TagInputProps): Html {
           "data-combobox-min-chars": hasList && typeOnly && props.minChars !== undefined
             ? String(props.minChars)
             : undefined,
-          "data-combobox-required": props.required ? labels.required : undefined,
-          "data-msg-pattern": props.pattern ? labels.pattern : undefined,
-          "data-msg-max-length": limit(props.maxLength) ? labels.maxLength : undefined,
-          "data-msg-max": limit(props.max) ? labels.max : undefined,
+          "data-combobox-required": props.required ? props.requiredMessage ?? labels.requiredMulti : undefined,
+          "data-msg-pattern": opts.pattern ? labels.pattern : undefined,
+          "data-msg-max-length": limit(opts.maxLength) ? labels.maxLength : undefined,
+          "data-msg-max": limit(opts.max) ? labels.max : undefined,
         })}></div>${list}</div>${tokenStatus(
           props.id,
           "",

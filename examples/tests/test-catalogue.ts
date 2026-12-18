@@ -5731,7 +5731,7 @@ async function rangeAndProgress(group: string): Promise<void> {
 }
 
 /**
- * Creatable Combobox and TagInput (2026-12-02): a "Create …" row for text
+ * Creatable Combobox and tag fields (2026-12-02): a "Create …" row for text
  * that names nothing yet — on the page and from the route —, what is
  * posted for a created value, tokens from Enter, a separator, a paste, an
  * IME, a blur and a submit, the rules a tag is refused by and where the
@@ -5742,7 +5742,7 @@ async function rangeAndProgress(group: string): Promise<void> {
 async function tokenFields(group: string): Promise<void> {
   if (group !== "forms") return;
   const { render } = await import("@tundralibs/rapid/ui");
-  const { ComboboxList, TagInput } = await import("../../components/combobox/combobox.ts");
+  const { Combobox, ComboboxList } = await import("../../components/combobox/combobox.ts");
   const file = fileOf("combobox");
 
   /** What the page records: the component's events and every submit that got through. */
@@ -5870,14 +5870,14 @@ async function tokenFields(group: string): Promise<void> {
     }, text);
   const j = JSON.stringify;
 
-  /* ------------------------------------------------------- TagInput */
+  /* ------------------------------------------- Combobox({ tags }) */
   const p = await open();
   // The text box held the list; the script made tokens of it and posts them.
   const start = await state(p, "cat-tags");
   check(
     start.tokens.join() === "design,ops" && start.posted.join() === "tags=design,tags=ops" && start.text === "" &&
       start.summary === "2 added: design, ops." && !start.open,
-    `forms: TagInput does not turn its list into tokens (${j(start)})`,
+    `forms: Combobox tags does not turn its list into tokens (${j(start)})`,
   );
   // Enter and a typed comma each end a token; the page hears of both.
   await into(p, "cat-tags", "urgent");
@@ -5891,7 +5891,7 @@ async function tokenFields(group: string): Promise<void> {
       typed.status === "Q4 launch added." && typed.summary === "4 added: design, ops, urgent, Q4 launch." &&
       typedEvents.join() ===
         "create@cat-tags:urgent,change@cat-tags:design|ops|urgent,create@cat-tags:Q4 launch,change@cat-tags:design|ops|urgent|Q4 launch",
-    `forms: TagInput Enter / separator (${j({ typed, typedEvents })})`,
+    `forms: Combobox tags Enter / separator (${j({ typed, typedEvents })})`,
   );
   // A duplicate, however it is cased, adds nothing: its token is outlined and named.
   await p.keyboard.type("  DESIGN");
@@ -5905,7 +5905,7 @@ async function tokenFields(group: string): Promise<void> {
   check(
     dup.tokens.length === 4 && dup.text === "" && dup.status === "design is already added." &&
       dupOutline === "solid" && (await events(p)).length === 0,
-    `forms: TagInput takes a duplicate (${j({ dup, dupOutline })})`,
+    `forms: Combobox tags takes a duplicate (${j({ dup, dupOutline })})`,
   );
   // A pasted list: split on the separator and on line breaks, trimmed,
   // de-duplicated against itself and against the tokens. One word is the browser's paste.
@@ -5916,7 +5916,7 @@ async function tokenFields(group: string): Promise<void> {
   check(
     !single && listed && pasted.tokens.slice(4).join() === "alpha,beta,gamma" && pasted.text === "" &&
       pasted.status === "3 added.",
-    `forms: TagInput paste (${j({ single, listed, pasted })})`,
+    `forms: Combobox tags paste (${j({ single, listed, pasted })})`,
   );
   await events(p);
   // Backspace in the empty box selects the last token (its button has
@@ -5935,7 +5935,7 @@ async function tokenFields(group: string): Promise<void> {
       removed.tokens.length === 6 && !removed.tokens.includes("gamma") && removed.focus === "box" &&
       removed.status === "gamma removed." && (await events(p)).join() ===
         "change@cat-tags:design|ops|urgent|Q4 launch|alpha|beta",
-    `forms: TagInput Backspace selects, then removes (${j({ selected, ring, removed })})`,
+    `forms: Combobox tags Backspace selects, then removes (${j({ selected, ring, removed })})`,
   );
   // The arrows walk from the start of the box onto the tokens and back;
   // Delete on a token removes it. A click on a token's × leaves focus in the box.
@@ -5956,7 +5956,7 @@ async function tokenFields(group: string): Promise<void> {
     onLast === "x:beta" && onPrev === "x:alpha" && backInBox === "box" && deleted.focus === "box" &&
       !deleted.tokens.includes("beta") && clicked.tokens.join() === "design,ops,Q4 launch,alpha" &&
       clicked.focus === "box" && clicked.status === "urgent removed.",
-    `forms: TagInput keyboard between tokens (${j({ onLast, onPrev, backInBox, deleted, clicked })})`,
+    `forms: Combobox tags keyboard between tokens (${j({ onLast, onPrev, backInBox, deleted, clicked })})`,
   );
   // A finger tap on × (as Safari sends it: the click carries no
   // pointerType): focus goes to a neighbouring token, not into the box —
@@ -5971,7 +5971,7 @@ async function tokenFields(group: string): Promise<void> {
   const tapped = await state(p, "cat-tags");
   check(
     tapped.tokens.join() === "design,ops,Q4 launch" && tapped.focus === "x:Q4 launch",
-    `forms: TagInput, a tap on a token's × moves focus into the box (${j(tapped)})`,
+    `forms: Combobox tags, a tap on a token's × moves focus into the box (${j(tapped)})`,
   );
   await pause(1100); // the pointer type is remembered for a second
   // An IME: nothing becomes a token while it composes — not on its comma,
@@ -5993,7 +5993,7 @@ async function tokenFields(group: string): Promise<void> {
     composing.tokens.length === 3 && composing.text === "にほん," &&
       composed.tokens.join() === "design,ops,Q4 launch,日本" &&
       composed.text === "",
-    `forms: TagInput during an IME composition (${j({ composing, composed })})`,
+    `forms: Combobox tags during an IME composition (${j({ composing, composed })})`,
   );
   // Text left in the box is a tag when focus moves on.
   await into(p, "cat-tags", "left behind");
@@ -6002,7 +6002,7 @@ async function tokenFields(group: string): Promise<void> {
   const blurred = await state(p, "cat-tags");
   check(
     blurred.tokens[blurred.tokens.length - 1] === "left behind" && blurred.text === "",
-    `forms: TagInput does not keep text on blur (${j(blurred)})`,
+    `forms: Combobox tags does not keep text on blur (${j(blurred)})`,
   );
 
   // The rules, in a validated form: a refused tag stays in the box and the
@@ -6037,7 +6037,7 @@ async function tokenFields(group: string): Promise<void> {
       edited.error === null && edited.invalid === null &&
       overMax.tokens.join() === "bug,one,two,four" && overMax.text === "Three!, five" &&
       overMax.error === "“Three!” is not a valid tag.",
-    `forms: TagInput refusals in Form({ validate }) (${
+    `forms: Combobox tags refusals in Form({ validate }) (${
       j({ badPattern, refusedBorder, resting, tooLong, edited, overMax })
     })`,
   );
@@ -6058,7 +6058,7 @@ async function tokenFields(group: string): Promise<void> {
   check(
     full.error === "No more than 4 tags." && full.text === "five" && stopped.length === 0 &&
       sent.join() === "cat-tags-form?labels=bug&labels=one&labels=two&labels=five",
-    `forms: TagInput max, and text committed at submit (${j({ full, stopped, sent })})`,
+    `forms: Combobox tags max, and text committed at submit (${j({ full, stopped, sent })})`,
   );
   // Required: no token, no submit — and the reason. Reset: what the page came with.
   for (const tag of ["bug", "one", "two", "five"]) await clickIn(p, `#cat-tags-form [data-combobox-remove="${tag}"]`);
@@ -6072,7 +6072,7 @@ async function tokenFields(group: string): Promise<void> {
     needed.subs.length === 0 && needed.error === "Add at least one tag." && needed.focus === "box" &&
       reset.tokens.join() === "bug" && reset.posted.join() === "labels=bug" && reset.text === "" &&
       reset.error === null && reset.message === "",
-    `forms: TagInput required and reset (${j({ needed, reset })})`,
+    `forms: Combobox tags required and reset (${j({ needed, reset })})`,
   );
 
   // A plain form: the reason is the box's validity (the browser reports
@@ -6102,7 +6102,7 @@ async function tokenFields(group: string): Promise<void> {
       plainStopped.subs.length === 0 && plainStopped.text === "Still no!" &&
       plainStopped.message === "“Still no!” is not a valid tag." &&
       plainSent.join() === "cat-tags-plain?labels=fixed",
-    `forms: TagInput in a plain form (${j({ plainEmpty, plainRefused, plainInvalid, plainStopped, plainSent })})`,
+    `forms: Combobox tags in a plain form (${j({ plainEmpty, plainRefused, plainInvalid, plainStopped, plainSent })})`,
   );
 
   // Suggestions: shut until something is typed; picked ones are left out;
@@ -6136,7 +6136,7 @@ async function tokenFields(group: string): Promise<void> {
       sugAdded.tokens.join() === "TypeScript,Deno,Rust" &&
       sugAdded.posted.join() === "skills=TypeScript,skills=Deno,skills=Rust" &&
       sugEvents.filter((e) => e.startsWith("create")).join() === "create@cat-tags-suggest:Rust",
-    `forms: TagInput suggestions (${j({ sugShut, sugOpen, sugPicked, sugTaken, sugNew, sugAdded, sugEvents })})`,
+    `forms: Combobox tags suggestions (${j({ sugShut, sugOpen, sugPicked, sugTaken, sugNew, sugAdded, sugEvents })})`,
   );
 
   // Other separators, other words, no token on blur.
@@ -6158,7 +6158,7 @@ async function tokenFields(group: string): Promise<void> {
       sep.tokens.join() === "ada@acme.io,grace@acme.io,a,b" && sep.status === "a,b is in." &&
       sep.summary === "3 recipients: ada@acme.io, grace@acme.io, a,b." && sepName === "Drop a,b" &&
       sepBlur.tokens.length === 3 && sepBlur.text === "later" && !sepBlur.open,
-    `forms: TagInput separators / labels / addOnBlur: false (${j({ sepFocus, sep, sepName, sepBlur })})`,
+    `forms: Combobox tags separators / labels / addOnBlur: false (${j({ sepFocus, sep, sepName, sepBlur })})`,
   );
 
   // Disabled: tokens to read, nothing to post, nothing to remove. A
@@ -6180,7 +6180,7 @@ async function tokenFields(group: string): Promise<void> {
     off.disabled && off.tokens === 2 && off.live === 0 && off.cursor === "not-allowed" &&
       err.tokens.join() === "ok,Not Valid!" && err.error === "“Not Valid!” is not a valid tag." &&
       err.invalid === "true",
-    `forms: TagInput disabled / server error (${j({ off, err })})`,
+    `forms: Combobox tags disabled / server error (${j({ off, err })})`,
   );
 
   // Right to left: tokens run from the right, the text sits at the inline
@@ -6212,7 +6212,7 @@ async function tokenFields(group: string): Promise<void> {
   check(
     rtl.descending && rtl.startsRight && rtl.boxLeftOfTokens && rtl.pad && rtl.buttonLeftOfText &&
       rtlStay === "box" && rtlLast === "x:urgent" && rtlPrev === "x:ops" && rtlBack === "box",
-    `forms: TagInput right to left (${j({ rtl, rtlStay, rtlLast, rtlPrev, rtlBack })})`,
+    `forms: Combobox tags right to left (${j({ rtl, rtlStay, rtlLast, rtlPrev, rtlBack })})`,
   );
 
   // What a screen reader is given: the box named and described by what it
@@ -6239,15 +6239,29 @@ async function tokenFields(group: string): Promise<void> {
       axCombo.description === "3 added: TypeScript, Deno, Rust." &&
       axChip.role === "button" && axChip.name === "Remove design" &&
       axStatus.role === "status" && !axStatus.hiddenFromAT,
-    `forms: TagInput in the accessibility tree (${j({ axBox, axCombo, axChip, axStatus })})`,
+    `forms: Combobox tags in the accessibility tree (${j({ axBox, axCombo, axChip, axStatus })})`,
   );
 
   // A field that arrives after load without a swap (cloned, inserted by
   // a script) is set up as it arrives (uiInit's observer): its text box
   // gives up the name the picks now carry.
-  await p.evaluate((markup) => {
-    document.getElementById("cat-tags")!.closest(".cat-case__body")!.insertAdjacentHTML("beforeend", markup);
-  }, render(TagInput({ id: "cat-tags-late", name: "late", label: "Arrived late", value: ["one", "two"] })));
+  await p.evaluate(
+    (markup) => {
+      document.getElementById("cat-tags")!.closest(".cat-case__body")!.insertAdjacentHTML("beforeend", markup);
+    },
+    render(
+      Combobox({
+        multi: true,
+        creatable: true,
+        tags: true,
+        options: [],
+        id: "cat-tags-late",
+        name: "late",
+        label: "Arrived late",
+        selected: ["one", "two"],
+      }),
+    ),
+  );
   const lateBefore = await p.$eval(
     "#cat-tags-late",
     (el) => `${(el as HTMLInputElement).name}=${(el as HTMLInputElement).value}`,
@@ -6258,7 +6272,7 @@ async function tokenFields(group: string): Promise<void> {
   check(
     lateBefore === "=" && late.tokens.join() === "one,two,three" &&
       late.posted.join() === "late=one,late=two,late=three" && late.text === "",
-    `forms: a TagInput inserted after load is not set up as it arrives (${j({ lateBefore, late })})`,
+    `forms: a tag field inserted after load is not set up as it arrives (${j({ lateBefore, late })})`,
   );
 
   /* ------------------------------- #143: Enter takes the match typing left */
@@ -6564,7 +6578,7 @@ async function tokenFields(group: string): Promise<void> {
   check(
     narrow.page <= 0 && narrow.field <= 0 && narrow.tokens === 7 && narrow.inside && narrow.lines >= 3 &&
       narrow.wrappedToken && narrow.boxWidth >= 96 && narrow.target >= 24,
-    `forms: TagInput at 375px (${j(narrow)})`,
+    `forms: Combobox tags at 375px (${j(narrow)})`,
   );
   await m.close();
 
@@ -6597,7 +6611,7 @@ async function tokenFields(group: string): Promise<void> {
       bare.sep === "ada@acme.io" &&
       bare.listShut && bare.form === "labels=bug" && bare.single === "city-new" &&
       bare.creatableForm === "owner-new=Accra&teams-new=",
-    `forms: TagInput / creatable Combobox without JS (${j(bare)})`,
+    `forms: Combobox tags / creatable Combobox without JS (${j(bare)})`,
   );
   await n.close();
 }
@@ -9461,7 +9475,7 @@ async function labelsAndTemplates(group: string): Promise<void> {
   );
   await gb.close();
 
-  /* ------------------------------------------------ Combobox, TagInput */
+  /* ------------------------------------------- Combobox, tag fields */
   const cb = await open("combobox");
   const token = await cb.evaluate(async () => {
     const field = document.getElementById("cat-cb-3")!.closest<HTMLElement>("[data-combobox]")!;

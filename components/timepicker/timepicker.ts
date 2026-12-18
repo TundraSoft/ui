@@ -92,11 +92,6 @@ export type TimePickerProps = {
   zone?: string;
   /** Accessible name for the whole control when no `<label for>` points at it. */
   ariaLabel?: string;
-  /**
-   * Older name of `ariaLabel`: still honoured, and `ariaLabel` wins when both are set.
-   * @deprecated Use `ariaLabel`.
-   */
-  label?: string;
   /** Which edge of the field the slot list aligns to. */
   align?: "start" | "end";
   /** This field's own validation wording, over the defaults in `labels`; see `TimePickerMessages`. */
@@ -161,7 +156,7 @@ export function TimePicker(props: TimePickerProps): Html {
   const hi = timeToMinutes(props.max) ?? 1439;
   const msg = props.messages ?? {};
   const l = resolveLabels(TIME_PICKER_LABELS, props.labels);
-  const name = props.ariaLabel ?? props.label;
+  const name = props.ariaLabel;
 
   const slots = timeSlots(Math.max(MIN_SLOT_STEP, step)).map((slot) => {
     const t = timeToMinutes(slot)!;

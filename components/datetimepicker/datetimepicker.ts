@@ -8,13 +8,7 @@ import { TimePicker, type TimePickerLabels, type TimePickerMessages } from "../t
 /** A one-click value: `value` is an ISO instant (`2026-10-01T09:00:00Z`). See `dateTimePresets()`. */
 export type DateTimePreset = { label: string; value: string };
 
-export type DateTimePickerMessages = TimePickerMessages & {
-  /**
-   * A time without a date (or `required` and no date). Deprecated: use `labels.dateRequired`.
-   * @deprecated Use `labels.dateRequired`.
-   */
-  date?: string;
-};
+export type DateTimePickerMessages = TimePickerMessages;
 
 /** The words a `DateTimePicker` prints of its own (its date and time halves have theirs). */
 export type DateTimePickerLabels = {
@@ -81,11 +75,6 @@ export type DateTimePickerProps = {
    * while there is something to clear.
    */
   clearable?: boolean;
-  /**
-   * The Clear button's text. Deprecated: use `labels.clear`.
-   * @deprecated Use `labels.clear`.
-   */
-  clearLabel?: string;
   /** Built-in text, any subset replaced (see {@link DateTimePickerLabels}). */
   labels?: Partial<DateTimePickerLabels>;
   /** The date part's own text (its trigger, the calendar's buttons, month and weekday names): see `DatePickerLabels`. */
@@ -187,7 +176,7 @@ export function DateTimePicker(props: DateTimePickerProps): Html {
   const hi = utcParts(props.max);
   const date = parts?.date;
   const msg = props.messages ?? {};
-  const l = resolveLabels(DATE_TIME_PICKER_LABELS, props.labels, { clear: props.clearLabel, dateRequired: msg.date });
+  const l = resolveLabels(DATE_TIME_PICKER_LABELS, props.labels);
   const presets = (props.presets ?? []).flatMap((p) => {
     const value = normal(p.value);
     return value ? [{ label: p.label, value }] : [];
@@ -202,7 +191,6 @@ export function DateTimePicker(props: DateTimePickerProps): Html {
     "data-datetimepicker-min": normal(props.min),
     "data-datetimepicker-max": normal(props.max),
     "data-datetimepicker-required": props.required ? "" : undefined,
-    "data-msg-date": msg.date,
     ...labelAttrs({ dateRequired: l.dateRequired, timeRequired: l.timeRequired }),
   });
 

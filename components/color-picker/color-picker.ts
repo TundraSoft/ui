@@ -56,11 +56,6 @@ export type ColorPickerProps = {
   inline?: boolean;
   /** Accessible name of the trigger and the panel. @default `labels.label`, "Colour" */
   ariaLabel?: string;
-  /**
-   * The old name of `ariaLabel`, which wins when both are set.
-   * @deprecated Use `ariaLabel`.
-   */
-  label?: string;
   /** Built-in text, any subset replaced (see {@link ColorPickerLabels}). */
   labels?: Partial<ColorPickerLabels>;
   disabled?: boolean;
@@ -82,7 +77,7 @@ export function ColorPicker(props: ColorPickerProps): Html {
   const id = props.id;
   const format = props.format ?? "hex";
   const value = props.value ?? "#3b82f6";
-  const l = resolveLabels(COLOR_PICKER_LABELS, props.labels, { label: props.ariaLabel ?? props.label });
+  const l = resolveLabels(COLOR_PICKER_LABELS, props.labels, { label: props.ariaLabel });
   const label = l.label;
   const scope = `${id}-search-scope`;
   const root = classAttrs(

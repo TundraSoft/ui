@@ -39,11 +39,6 @@ export type SegmentedProps = {
   indicator?: SegmentedIndicator;
   /** The group's accessible name when no visible label names it. */
   ariaLabel?: string;
-  /**
-   * Older name of `ariaLabel`: still honoured, and `ariaLabel` wins when both are set.
-   * @deprecated Use `ariaLabel`.
-   */
-  legend?: string;
   /** Extra attributes on every radio, e.g. `data-table-filter` for filter.js
    * or `data-view-target` for view-switch.js. */
   inputAttrs?: Attrs;
@@ -70,7 +65,7 @@ export function Segmented(props: SegmentedProps): Html {
       props.block && "segmented--block",
       props.indicator === "clip" && "segmented--clip",
     )} role="radiogroup" id="${props.id}" data-segmented ${renderAttrs({
-      "aria-label": props.ariaLabel ?? props.legend,
+      "aria-label": props.ariaLabel,
     })}>${props.options
       .map(
         (opt, i) => {
