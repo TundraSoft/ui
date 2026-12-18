@@ -34,6 +34,8 @@
   --color-warning-contrast: #fffdfb;
   --color-danger: #b8342a;
   --color-danger-contrast: #fffdfb;
+  /* Hover/pressed ground of a danger fill; keeps its contrast text legible. */
+  --color-danger-strong: #9a2b22;
   --color-info: #1f6a84;
   --color-info-contrast: #fffdfb;
 
@@ -71,7 +73,7 @@
      it is the lightest value that still clears 4.5:1 on surface. */
   --color-text: #1a1917;
   --color-text-muted: #6e6a64;
-  --color-text-subtle: #77726b;
+  --color-text-subtle: #736e68;
   --color-text-inverse: #fdfcfb;
   --color-disabled: #f4f2ef;
   --color-disabled-text: #6e6a64;
@@ -312,6 +314,7 @@
     --color-warning-contrast: #1c1b17;
     --color-danger: #d1655a;
     --color-danger-contrast: #1c1b17;
+    --color-danger-strong: #e07a6f;
     --color-info: #5aa2c4;
     --color-info-contrast: #1c1b17;
 
@@ -368,6 +371,7 @@
     --color-warning-contrast: #1c1b17;
     --color-danger: #d1655a;
     --color-danger-contrast: #1c1b17;
+    --color-danger-strong: #e07a6f;
     --color-info: #5aa2c4;
     --color-info-contrast: #1c1b17;
 
