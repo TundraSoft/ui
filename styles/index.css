@@ -96,7 +96,6 @@
 /* v3.1 additions (2026-10-28) */
 @import "../components/list-group/list-group.css" layer(components);
 @import "../components/toggle/toggle.css" layer(components);
-@import "../components/kbd/kbd.css" layer(components);
 @import "../components/rating/rating.css" layer(components);
 @import "../components/separator/separator.css" layer(components);
 @import "../components/ratio/ratio.css" layer(components);

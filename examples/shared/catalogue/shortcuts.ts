@@ -72,6 +72,14 @@ export function entry(_routes: DemoRoutes, _state: CatalogueState): CatalogueEnt
         ),
       ),
       caseOf(
+        'ShortcutKeys size: "sm" (a menu row, a palette result) beside "md", the default (#cat-shortcut-sizes)',
+        caseRow(
+          html`<span id="cat-shortcut-sizes">${ShortcutKeys({ keys: "⌘+S", size: "sm" })} ${
+            ShortcutKeys({ keys: "⌘+S", size: "md" })
+          }</span>`,
+        ),
+      ),
+      caseOf(
         "filter: false — a second dialog opened by its own button, the list without the box (#cat-shortcuts-plain)",
         html`${
           caseRow(

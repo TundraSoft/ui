@@ -15,7 +15,7 @@ import { Card } from "../../../components/card/card.ts";
 import { CodeBlock } from "../../../components/code/code.ts";
 import { Grid, GridCol } from "../../../components/grid/grid.ts";
 import { Input } from "../../../components/input/input.ts";
-import { Kbd } from "../../../components/kbd/kbd.ts";
+import { ShortcutKeys } from "../../../components/shortcuts/shortcuts.ts";
 import { PageHeader } from "../../../components/page-header/page-header.ts";
 import { Prose } from "../../../components/prose/prose.ts";
 import { Select } from "../../../components/select/select.ts";
@@ -266,7 +266,7 @@ export async function typographyPage(page: SitePage, tokens: Token[]): Promise<H
               <li>Nested <em>inline</em> styles stay readable.</li>
             </ul>
             <blockquote>A quote sits on the accent rule.</blockquote>
-            <p>Press ${Kbd({ keys: ["⌘", "K"] })} to open a palette.</p>
+            <p>Press ${ShortcutKeys({ keys: "⌘+K" })} to open a palette.</p>
           `,
         }),
       }),
