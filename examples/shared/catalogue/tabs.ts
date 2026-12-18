@@ -97,6 +97,60 @@ export function cases(): CatalogueCase[] {
       `,
     ),
     caseOf(
+      'indicator "clip" — a copy of the strip in the selected style is clipped to the selected tab; the clip slides on a click and jumps on the arrow keys, so the text changes colour exactly at its edge · underline (#cat-tabs-clip) · pills (#cat-tabs-clip-pills)',
+      html`
+        <div class="stack">${Tabs({
+          id: "cat-tabs-clip",
+          indicator: "clip",
+          ariaLabel: "Workspace settings",
+          items: settings("cu"),
+        })}${Tabs({
+          id: "cat-tabs-clip-pills",
+          variant: "pills",
+          indicator: "clip",
+          ariaLabel: "Workspace settings",
+          items: settings("cp"),
+        })}</div>
+      `,
+    ),
+    caseOf(
+      'indicator "clip" — vertical pills (#cat-tabs-clip-v) · right to left (#cat-tabs-clip-rtl) · TabLinks (#cat-tablinks-clip) · "glide" spelled out (#cat-tabs-glide)',
+      html`
+        <div class="stack">${Tabs({
+          id: "cat-tabs-clip-v",
+          variant: "pills",
+          orientation: "vertical",
+          indicator: "clip",
+          ariaLabel: "Workspace settings",
+          items: settings("cv"),
+        })}${Tabs({
+          id: "cat-tabs-clip-rtl",
+          variant: "pills",
+          indicator: "clip",
+          ariaLabel: "Workspace settings",
+          attrs: { dir: "rtl" },
+          active: "cr-team",
+          items: settings("cr"),
+        })}${TabLinks({
+          id: "cat-tablinks-clip",
+          label: "Reports",
+          variant: "pills",
+          indicator: "clip",
+          items: [
+            { label: "Overview", href: "#cat-tablinks-clip" },
+            { label: "Clicks", href: "#cat-tablinks-clip", current: true, count: 12 },
+            { label: "Conversions", href: "#cat-tablinks-clip" },
+          ],
+        })}${Tabs({
+          id: "cat-tabs-glide",
+          variant: "pills",
+          indicator: "glide",
+          ariaLabel: "Workspace settings",
+          items: settings("cg"),
+        })}</div>
+      `,
+    ),
+    caseOf(
       "TabLinks, pills (#cat-tablinks-pills)",
       TabLinks({
         id: "cat-tablinks-pills",

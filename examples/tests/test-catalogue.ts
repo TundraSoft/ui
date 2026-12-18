@@ -16220,6 +16220,594 @@ async function inboxRound4(group: string): Promise<void> {
   }
 }
 
+/**
+ * Round 4 effects: the clip-path indicator on Tabs and Segmented, shimmer,
+ * border beam and dock magnification (effectAttrs), and Reveal's clip.
+ */
+async function effectsRound4(group: string): Promise<void> {
+  const open = async (name: string, opts: { width?: number; scheme?: string; reduced?: boolean } = {}) => {
+    const p = await browser.newPage();
+    await p.emulateMediaFeatures([
+      { name: "prefers-color-scheme", value: opts.scheme ?? "light" },
+      { name: "prefers-reduced-motion", value: opts.reduced ? "reduce" : "no-preference" },
+    ]);
+    await p.setViewport({ width: opts.width ?? 1280, height: 900 });
+    p.on("pageerror", (e) => fail(`${fileOf(name)} (round 4): pageerror: ${e}`));
+    await p.goto(`file://${root}/${fileOf(name)}`, { waitUntil: "networkidle0", timeout: 30000 });
+    return p;
+  };
+  // The clip's box in page coordinates against the item it should frame:
+  // the real selected tab / checked label, and the copy's own item.
+  type ClipRead = {
+    ready: boolean;
+    visible: boolean;
+    running: number;
+    clipBox: number[];
+    real: number[];
+    copyItem: number[];
+    aligned: boolean;
+    realColor: string;
+    restColor: string;
+    copyColor: string;
+  };
+  const readClip = (p: Page, rootSel: string, realSel: string, copySel: string, restSel: string) =>
+    p.evaluate(
+      (rootSel, realSel, copySel, restSel): ClipRead => {
+        const host = document.querySelector<HTMLElement>(rootSel)!;
+        const copy = host.querySelector<HTMLElement>(copySel)!;
+        const realItems = [...host.querySelectorAll<HTMLElement>(realSel)];
+        const selected = host.querySelector<HTMLElement>(
+          `${realSel}[aria-selected="true"], ${realSel}[aria-current="page"], .segmented__input:checked + .segmented__label`,
+        )!;
+        const box = (r: DOMRect) => [r.left, r.top, r.right, r.bottom].map((n) => Math.round(n * 10) / 10);
+        const c = copy.getBoundingClientRect();
+        const cs = getComputedStyle(copy);
+        const v = (n: string) => parseFloat(cs.getPropertyValue(n)) || 0;
+        const index = realItems.indexOf(selected);
+        const copyItems = [...copy.children] as HTMLElement[];
+        const aligned = realItems.every((el, i) => {
+          const a = el.getBoundingClientRect();
+          const b = copyItems[i]?.getBoundingClientRect();
+          return b && Math.abs(a.left - b.left) < 0.6 && Math.abs(a.top - b.top) < 0.6 &&
+            Math.abs(a.width - b.width) < 0.6 && Math.abs(a.height - b.height) < 0.6;
+        });
+        return {
+          ready: copy.hasAttribute("data-clip-ready"),
+          visible: cs.visibility === "visible" && cs.display !== "none",
+          running: copy.getAnimations().filter((a) => a.playState === "running").length,
+          clipBox: box(
+            new DOMRect(
+              c.left + v("--clip-left"),
+              c.top + v("--clip-top"),
+              c.width - v("--clip-left") - v("--clip-right"),
+              c.height - v("--clip-top") - v("--clip-bottom"),
+            ),
+          ),
+          real: box(selected.getBoundingClientRect()),
+          copyItem: box(copyItems[index].getBoundingClientRect()),
+          aligned,
+          realColor: getComputedStyle(selected).color,
+          restColor: getComputedStyle(host.querySelector<HTMLElement>(restSel)!).color,
+          copyColor: getComputedStyle(copyItems[index]).color,
+        };
+      },
+      rootSel,
+      realSel,
+      copySel,
+      restSel,
+    );
+  const near = (a: number[], b: number[]) => a.every((n, i) => Math.abs(n - b[i]) < 1);
+
+  if (group === "cards") {
+    const p = await open("tabs");
+    const pills = (): Promise<ClipRead> =>
+      readClip(p, "#cat-tabs-clip-pills", ":scope > .tabs__list > .tabs__tab", ".tabs__clip", "#tab-cp-billing");
+    await p.$eval("#cat-tabs-clip-pills", (el) => el.scrollIntoView({ block: "center", behavior: "instant" }));
+    const first = await pills();
+    check(
+      first.ready && first.visible && first.aligned && near(first.clipBox, first.real) &&
+        first.realColor === first.restColor && first.copyColor !== first.restColor,
+      `tabs: the clip copy is placed over the selected pill, aligned item for item, the real tab resting under it (${
+        JSON.stringify(first)
+      })`,
+    );
+    check(
+      await p.$eval(
+        "#cat-tabs-clip-pills .tabs__clip",
+        (el) =>
+          el.getAttribute("aria-hidden") === "true" && (el as HTMLElement).inert &&
+          !el.querySelector("[id], button, a, [tabindex]") && getComputedStyle(el).pointerEvents === "none",
+      ),
+      "tabs: the clip copy is not hidden, inert and id-free",
+    );
+    // A click slides the clip...
+    await p.click("#tab-cp-team");
+    const sliding = await pills();
+    await pause(400);
+    const slid = await pills();
+    check(
+      sliding.running > 0 && slid.running === 0 && near(slid.clipBox, slid.real) && near(slid.copyItem, slid.real),
+      `tabs: a click slides the clip to the picked tab (${JSON.stringify({ sliding, slid })})`,
+    );
+    // ...a key jumps it: no transition runs at all.
+    await p.keyboard.press("ArrowRight");
+    const keyed = await pills();
+    await p.keyboard.press("Home");
+    const home = await pills();
+    check(
+      keyed.running === 0 && near(keyed.clipBox, keyed.real) && home.running === 0 && near(home.clipBox, home.real) &&
+        (await p.$eval("#tab-cp-general", (el) => el.getAttribute("aria-selected"))) === "true",
+      `tabs: the arrow keys and Home move the clip at once, never sliding (${JSON.stringify({ keyed, home })})`,
+    );
+    // Underline, vertical, right to left and TabLinks frame their tab too.
+    await p.click("#tab-cu-audit");
+    await p.click("#tab-cv-team");
+    await p.click("#tab-cr-general");
+    await pause(400);
+    const under = await readClip(
+      p,
+      "#cat-tabs-clip",
+      ":scope > .tabs__list > .tabs__tab",
+      ".tabs__clip",
+      "#tab-cu-general",
+    );
+    const vert = await readClip(
+      p,
+      "#cat-tabs-clip-v",
+      ":scope > .tabs__list > .tabs__tab",
+      ".tabs__clip",
+      "#tab-cv-general",
+    );
+    const rtl = await readClip(
+      p,
+      "#cat-tabs-clip-rtl",
+      ":scope > .tabs__list > .tabs__tab",
+      ".tabs__clip",
+      "#tab-cr-billing",
+    );
+    const links = await readClip(
+      p,
+      "#cat-tablinks-clip",
+      ":scope > .tabs__list > .tabs__tab",
+      ".tabs__clip",
+      "#cat-tablinks-clip .tabs__tab",
+    );
+    for (const [name, r] of Object.entries({ under, vert, rtl, links })) {
+      check(
+        r.ready && r.aligned && near(r.clipBox, r.real),
+        `tabs: the ${name} clip does not frame its selected tab (${JSON.stringify(r)})`,
+      );
+    }
+    check(
+      rtl.real[0] > (await p.$eval("#tab-cr-billing", (el) => el.getBoundingClientRect().left)),
+      "tabs: right to left, the first tab is not on the right",
+    );
+    // A resize re-measures, and does not slide: below 768 the vertical list
+    // turns into a strip, so its selected tab moves.
+    await p.setViewport({ width: 700, height: 900 });
+    await p.$eval("#cat-tabs-clip-v", (el) => el.scrollIntoView({ block: "center", behavior: "instant" }));
+    await pause(60);
+    const resized = await readClip(
+      p,
+      "#cat-tabs-clip-v",
+      ":scope > .tabs__list > .tabs__tab",
+      ".tabs__clip",
+      "#tab-cv-general",
+    );
+    check(
+      resized.running === 0 && resized.aligned && near(resized.clipBox, resized.real) &&
+        Math.abs(resized.real[1] - vert.real[1]) > 4,
+      `tabs: after a resize the clip is not on the selected tab, or slid there (${JSON.stringify({ resized, vert })})`,
+    );
+    // Forced colours: the copy goes, the real selected pill shows its state.
+    await p.emulateMediaFeatures([{ name: "forced-colors", value: "active" }]);
+    await pause(400); // the tab's own colour transition runs into the forced colours
+    const forced = await p.evaluate(() => ({
+      copy: getComputedStyle(document.querySelector("#cat-tabs-clip-pills .tabs__clip")!).display,
+      bg: getComputedStyle(document.querySelector("#tab-cp-general")!).backgroundColor,
+      rest: getComputedStyle(document.querySelector("#tab-cp-billing")!).backgroundColor,
+    }));
+    check(
+      forced.copy === "none" && forced.bg !== forced.rest,
+      `tabs: forced colours hide the copy and keep the selected pill's own state (${JSON.stringify(forced)})`,
+    );
+    await p.close();
+
+    const still = await open("tabs", { reduced: true });
+    await still.$eval("#cat-tabs-clip-pills", (el) => el.scrollIntoView({ block: "center", behavior: "instant" }));
+    await still.click("#tab-cp-audit");
+    const calm = await readClip(
+      still,
+      "#cat-tabs-clip-pills",
+      ":scope > .tabs__list > .tabs__tab",
+      ".tabs__clip",
+      "#tab-cp-general",
+    );
+    check(
+      calm.running === 0 && near(calm.clipBox, calm.real),
+      `tabs: under reduced motion the clip moves without sliding (${JSON.stringify(calm)})`,
+    );
+    await still.close();
+  }
+
+  if (group === "forms") {
+    const read = (p: Page, id: string, rest: string) =>
+      readClip(p, id, ":scope > .segmented__item > .segmented__label", ".segmented__clip", rest);
+    for (const scheme of ["light", "dark"]) {
+      const p = await open("segmented", { scheme });
+      await p.$eval("#cat-seg-clip", (el) => el.scrollIntoView({ block: "center", behavior: "instant" }));
+      const first = await read(p, "#cat-seg-clip", 'label[for="cat-seg-clip-0"]');
+      const tokens = await p.evaluate(() => {
+        const probe = document.createElement("span");
+        document.body.append(probe);
+        const tone = (v: string, prop: "color" | "backgroundColor") => {
+          probe.style.setProperty(prop === "color" ? "color" : "background-color", `var(${v})`);
+          return getComputedStyle(probe)[prop];
+        };
+        const out = { text: tone("--color-text", "color"), surface: tone("--color-surface", "backgroundColor") };
+        probe.remove();
+        return out;
+      });
+      const copyBg = await p.$eval("#cat-seg-clip .segmented__clip", (el) => getComputedStyle(el).backgroundColor);
+      check(
+        first.ready && first.visible && first.aligned && near(first.clipBox, first.real) &&
+          first.realColor === first.restColor && first.copyColor === tokens.text && copyBg === tokens.surface,
+        `segmented (${scheme}): the clip copy frames the checked label in the token colours (${
+          JSON.stringify({ first, tokens, copyBg })
+        })`,
+      );
+      if (scheme === "dark") {
+        await p.close();
+        continue;
+      }
+      check(
+        await p.$eval(
+          "#cat-seg-clip .segmented__clip",
+          (el) =>
+            el.getAttribute("aria-hidden") === "true" && (el as HTMLElement).inert &&
+            !el.querySelector("input, [id], [for]"),
+        ),
+        "segmented: the clip copy holds a control, an id or a label reference",
+      );
+      await p.click('label[for="cat-seg-clip-2"]');
+      const sliding = await read(p, "#cat-seg-clip", 'label[for="cat-seg-clip-0"]');
+      const thumbMoving = await p.$eval(
+        "#cat-seg-clip",
+        (el) => el.getAnimations({ subtree: true }).filter((a) => a.playState === "running").length,
+      );
+      await pause(400);
+      const slid = await read(p, "#cat-seg-clip", 'label[for="cat-seg-clip-0"]');
+      const thumb = await p.$eval("#cat-seg-clip", (el) => ({
+        x: (el as HTMLElement).style.getPropertyValue("--segmented-x"),
+        w: parseFloat((el as HTMLElement).style.getPropertyValue("--segmented-w")),
+      }));
+      check(
+        sliding.running > 0 && thumbMoving >= 2 && slid.running === 0 && near(slid.clipBox, slid.real) &&
+          Math.abs(thumb.w - (slid.real[2] - slid.real[0])) < 1,
+        `segmented: a click slides the clip and the thumb together onto the picked label (${
+          JSON.stringify({ sliding, thumbMoving, slid, thumb })
+        })`,
+      );
+      await p.focus("#cat-seg-clip-2");
+      await p.keyboard.press("ArrowRight");
+      const keyed = await read(p, "#cat-seg-clip", 'label[for="cat-seg-clip-0"]');
+      const keyedAll = await p.$eval(
+        "#cat-seg-clip",
+        (el) => el.getAnimations({ subtree: true }).filter((a) => a.playState === "running").length,
+      );
+      const value = await p.$eval(
+        "#cat-seg-clip .segmented__input:checked",
+        (el) => `${(el as HTMLInputElement).name}=${(el as HTMLInputElement).value}`,
+      );
+      check(
+        keyed.running === 0 && keyedAll === 0 && near(keyed.clipBox, keyed.real) && value === "seg-clip=year",
+        `segmented: an arrow key moves the check and the clip at once, the radio carrying the value (${
+          JSON.stringify({ keyed, keyedAll, value })
+        })`,
+      );
+      await p.click('#cat-seg-clip-rtl label[for="cat-seg-clip-rtl-2"]');
+      await pause(400);
+      const rtl = await read(p, "#cat-seg-clip-rtl", 'label[for="cat-seg-clip-rtl-0"]');
+      const sm = await read(p, "#cat-seg-clip-sm", 'label[for="cat-seg-clip-sm-0"]');
+      check(
+        rtl.aligned && near(rtl.clipBox, rtl.real) && sm.aligned && near(sm.clipBox, sm.real),
+        `segmented: right to left and small, the clip frames the checked label (${JSON.stringify({ rtl, sm })})`,
+      );
+      await p.emulateMediaFeatures([{ name: "forced-colors", value: "active" }]);
+      await pause(400); // the label's own colour transition runs into the forced colours
+      const forced = await p.evaluate(() => ({
+        copy: getComputedStyle(document.querySelector("#cat-seg-clip .segmented__clip")!).display,
+        bg: getComputedStyle(document.querySelector('label[for="cat-seg-clip-3"]')!).backgroundColor,
+        rest: getComputedStyle(document.querySelector('label[for="cat-seg-clip-0"]')!).backgroundColor,
+      }));
+      check(
+        forced.copy === "none" && forced.bg !== forced.rest,
+        `segmented: forced colours hide the copy and keep the checked label's highlight (${JSON.stringify(forced)})`,
+      );
+      await p.close();
+    }
+  }
+
+  if (group === "actions") {
+    const p = await open("effects");
+    // Shimmer: running where asked, plain text where a "busy" one is idle.
+    const shimmer = await p.evaluate(() => {
+      const anim = (id: string) =>
+        document.getElementById(id)!.getAnimations().filter((a) =>
+          (a as CSSAnimation).animationName === "effect-shimmer" && a.playState === "running"
+        ).length;
+      const probe = document.createElement("span");
+      document.body.append(probe);
+      const resolve = (v: string) => {
+        probe.style.color = `var(${v})`;
+        return getComputedStyle(probe).color;
+      };
+      const t = { text: resolve("--color-text"), muted: resolve("--color-text-muted") };
+      probe.remove();
+      return {
+        on: anim("cat-fx-shimmer"),
+        busy: anim("cat-fx-shimmer-busy"),
+        idle: anim("cat-fx-shimmer-idle"),
+        idleColor: getComputedStyle(document.getElementById("cat-fx-shimmer-idle")!).color,
+        clip: getComputedStyle(document.getElementById("cat-fx-shimmer")!).backgroundClip,
+        ...t,
+      };
+    });
+    check(
+      shimmer.on === 1 && shimmer.busy === 1 && shimmer.idle === 0 && shimmer.clip === "text" &&
+        shimmer.idleColor === shimmer.text,
+      `effects: shimmer runs on its text, and a "busy" one only inside aria-busy (${JSON.stringify(shimmer)})`,
+    );
+    // The resting colour clears 4.5:1 on surface and canvas, light and dark.
+    for (const scheme of ["light", "dark"]) {
+      await p.emulateMediaFeatures([{ name: "prefers-color-scheme", value: scheme }]);
+      const ratios = await p.evaluate(() => {
+        const probe = document.createElement("span");
+        document.body.append(probe);
+        const rgb = (v: string) => {
+          probe.style.color = `var(${v})`;
+          return getComputedStyle(probe).color.match(/[\d.]+/g)!.slice(0, 3).map(Number);
+        };
+        const lum = (c: number[]) => {
+          const [r, g, b] = c.map((x) => {
+            const s = x / 255;
+            return s <= 0.03928 ? s / 12.92 : ((s + 0.055) / 1.055) ** 2.4;
+          });
+          return 0.2126 * r + 0.7152 * g + 0.0722 * b;
+        };
+        const ratio = (a: number[], b: number[]) => {
+          const [x, y] = [lum(a), lum(b)].sort((m, n) => n - m);
+          return Math.round(((x + 0.05) / (y + 0.05)) * 100) / 100;
+        };
+        const host = document.getElementById("cat-fx-shimmer")!;
+        const rest = getComputedStyle(host).getPropertyValue("--shimmer-rest").trim();
+        const out = {
+          rest,
+          surface: ratio(rgb("--color-text-muted"), rgb("--color-surface")),
+          canvas: ratio(rgb("--color-text-muted"), rgb("--color-canvas")),
+        };
+        probe.remove();
+        return out;
+      });
+      check(
+        ratios.rest !== "" && ratios.surface >= 4.5 && ratios.canvas >= 4.5,
+        `effects: shimmer's resting text is under 4.5:1 in ${scheme} (${JSON.stringify(ratios)})`,
+      );
+    }
+    await p.emulateMediaFeatures([{ name: "prefers-color-scheme", value: "light" }]);
+
+    // Beam: a turning light that only paints.
+    const beam = await p.evaluate(async () => {
+      const host = document.getElementById("cat-fx-beam")!;
+      const layer = host.querySelector<HTMLElement>(":scope > .effect-beam");
+      const before = host.getBoundingClientRect();
+      const angle = () => parseFloat(getComputedStyle(layer!).getPropertyValue("--beam-angle"));
+      const a = layer ? angle() : NaN;
+      await new Promise((r) => setTimeout(r, 300));
+      const b = layer ? angle() : NaN;
+      if (layer) layer.style.display = "none";
+      const without = host.getBoundingClientRect();
+      if (layer) layer.style.display = "";
+      return {
+        has: host.classList.contains("has-beam"),
+        running: layer?.getAnimations().filter((x) => x.playState === "running").length ?? 0,
+        position: layer ? getComputedStyle(layer).position : "",
+        turned: Math.abs(b - a),
+        same: before.width === without.width && before.height === without.height,
+        sibling: host.nextElementSibling?.getBoundingClientRect().left,
+      };
+    });
+    check(
+      beam.has && beam.running === 1 && beam.position === "absolute" && beam.turned > 5 && beam.same,
+      `effects: the beam turns round the border without changing the layout (${JSON.stringify(beam)})`,
+    );
+
+    // Dock: the item under the pointer grows most, its neighbours make room.
+    const items = async () =>
+      await p.$$eval("#cat-fx-dock > li", (list) =>
+        list.map((el) => {
+          const cs = getComputedStyle(el);
+          return { scale: parseFloat(cs.scale) || 1, shift: parseFloat(cs.translate) || 0 };
+        }));
+    await p.$eval("#cat-fx-dock", (el) => el.scrollIntoView({ block: "center", behavior: "instant" }));
+    const centres = await p.$$eval("#cat-fx-dock > li", (list) =>
+      list.map((el) => {
+        const r = el.getBoundingClientRect();
+        return [r.left + r.width / 2, r.top + r.height / 2];
+      }));
+    await p.mouse.move(centres[3][0], centres[3][1] + 160);
+    await p.mouse.move(centres[3][0] - 8, centres[3][1], { steps: 6 });
+    await p.mouse.move(centres[3][0], centres[3][1], { steps: 3 });
+    await pause(300);
+    const grown = await items();
+    const spread = await p.$eval(
+      "#cat-fx-dock",
+      (el) => parseFloat((el as HTMLElement).style.getPropertyValue("--dock-spread")),
+    );
+    check(
+      grown[3].scale > 1.6 && grown[3].scale <= 1.75 && grown[2].scale < grown[3].scale &&
+        grown[0].scale < 1.1 && grown[0].shift < -5 && grown[6].shift > 5 && Math.abs(grown[3].shift) < 4 &&
+        spread > 10,
+      `effects: the dock does not magnify by the pointer's distance or make room (${
+        JSON.stringify({ grown, spread })
+      })`,
+    );
+    await p.mouse.move(centres[3][0], centres[3][1] + 200, { steps: 3 });
+    await pause(400);
+    const settled = await items();
+    check(
+      settled.every((i) => i.scale === 1 && i.shift === 0),
+      `effects: the dock does not settle back when the pointer leaves (${JSON.stringify(settled)})`,
+    );
+    // Keyboard focus shows the tip and grows nothing.
+    await p.focus("#cat-fx-dock > li:nth-child(2) a");
+    await p.keyboard.press("Tab");
+    await pause(200);
+    const focused = await p.evaluate(() => ({
+      tip: document.getElementById("ui-tip")?.classList.contains("is-open") &&
+        document.getElementById("ui-tip")?.textContent,
+      scales: [...document.querySelectorAll("#cat-fx-dock > li")].map((el) => getComputedStyle(el).scale),
+    }));
+    check(
+      focused.tip === "Analytics" && focused.scales.every((s) => s === "none" || s === "1"),
+      `effects: keyboard focus on a dock item shows its tip without magnifying (${JSON.stringify(focused)})`,
+    );
+    // A touch pointer moves nothing (the same events with pointerType "mouse"
+    // do: the control proves the dispatch reaches the dock).
+    const poke = (type: string) =>
+      p.evaluate(async (type) => {
+        const dock = document.getElementById("cat-fx-dock")!;
+        dock.dispatchEvent(new PointerEvent("pointerleave", { pointerType: "mouse" }));
+        await new Promise((r) => setTimeout(r, 300));
+        const li = dock.children[3] as HTMLElement;
+        const r = li.getBoundingClientRect();
+        const at = { clientX: r.left + r.width / 2, clientY: r.top + r.height / 2, pointerType: type };
+        dock.dispatchEvent(new PointerEvent("pointerenter", at));
+        li.dispatchEvent(new PointerEvent("pointermove", { ...at, bubbles: true }));
+        await new Promise((r) => setTimeout(r, 300));
+        return [...dock.children].map((el) => (el as HTMLElement).style.scale || "1");
+      }, type);
+    const touched = await poke("touch");
+    const moused = await poke("mouse");
+    check(
+      touched.every((s) => s === "1") && Number(moused[3]) > 1.5,
+      `effects: a touch grows the dock, or the control did not (${JSON.stringify({ touched, moused })})`,
+    );
+    await p.close();
+
+    // Reduced motion: still shimmer text, a still beam, a still dock.
+    const r = await open("effects", { reduced: true });
+    await r.$eval("#cat-fx-dock", (el) => el.scrollIntoView({ block: "center", behavior: "instant" }));
+    const box = await r.$eval("#cat-fx-dock > li:nth-child(4)", (el) => {
+      const b = el.getBoundingClientRect();
+      return [b.left + b.width / 2, b.top + b.height / 2];
+    });
+    await r.mouse.move(box[0], box[1] + 160);
+    await r.mouse.move(box[0], box[1], { steps: 5 });
+    await pause(200);
+    const calm = await r.evaluate(() => {
+      const shimmer = document.getElementById("cat-fx-shimmer")!;
+      const layer = document.querySelector("#cat-fx-beam > .effect-beam");
+      return {
+        shimmer: shimmer.getAnimations().length,
+        shimmerColor: getComputedStyle(shimmer).color,
+        beam: layer?.getAnimations().length ?? -1,
+        dock: [...document.querySelectorAll("#cat-fx-dock > li")].map((el) => getComputedStyle(el).scale),
+      };
+    });
+    check(
+      calm.shimmer === 0 && calm.shimmerColor !== "rgba(0, 0, 0, 0)" && calm.beam === 0 &&
+        calm.dock.every((s) => s === "none" || s === "1"),
+      `effects: under reduced motion shimmer, beam and dock stand still (${JSON.stringify(calm)})`,
+    );
+    await r.close();
+
+    // No registered angle (a browser without @property): an accent border, no layer.
+    const old = await browser.newPage();
+    await old.emulateMediaFeatures([{ name: "prefers-color-scheme", value: "light" }]);
+    await old.evaluateOnNewDocument(() => {
+      // deno-lint-ignore no-explicit-any
+      (CSS as any).registerProperty = undefined;
+    });
+    await old.goto(`file://${root}/${fileOf("effects")}`, { waitUntil: "networkidle0", timeout: 30000 });
+    const fallback = await old.evaluate(() => {
+      // A kit Card: the harness's own unlayered .cat-plan border would rightly win.
+      const host = document.getElementById("cat-fx-beam-fast")!;
+      const probe = document.createElement("span");
+      document.body.append(probe);
+      probe.style.color = "var(--color-accent)";
+      const accent = getComputedStyle(probe).color;
+      probe.remove();
+      return {
+        layer: !!host.querySelector(".effect-beam"),
+        has: host.classList.contains("has-beam"),
+        border: getComputedStyle(host).borderTopColor,
+        accent,
+      };
+    });
+    check(
+      !fallback.layer && !fallback.has && fallback.border === fallback.accent,
+      `effects: without a registrable angle the beam is not an accent border (${JSON.stringify(fallback)})`,
+    );
+    await old.close();
+  }
+
+  if (group === "marketing") {
+    const p = await open("reveal");
+    const state = (id: string) =>
+      p.$eval(id, (el) => ({
+        revealed: el.classList.contains("is-revealed"),
+        opacity: getComputedStyle(el).opacity,
+        clip: getComputedStyle(el).clipPath,
+        anims: el.getAnimations({ subtree: true }).filter((a) => a.playState === "running").map((a) =>
+          (a as CSSAnimation).animationName
+        ),
+      }));
+    const waiting = await state("#cat-reveal-clip-left");
+    await p.$eval("#cat-reveal-clip-left", (el) => el.scrollIntoView({ block: "center", behavior: "instant" }));
+    await pause(160);
+    const playing = await state("#cat-reveal-clip-left");
+    await pause(1100);
+    const done = await state("#cat-reveal-clip-left");
+    check(
+      !waiting.revealed && waiting.opacity === "0" && playing.revealed && playing.clip.startsWith("inset(") &&
+        playing.anims.includes("reveal-clip") && playing.anims.includes("reveal-clip-media") &&
+        done.clip === "none" && done.opacity === "1" && done.anims.length === 0,
+      `reveal: a clip block uncovers as it scrolls in and keeps no clip after (${
+        JSON.stringify({ waiting, playing, done })
+      })`,
+    );
+    await p.close();
+
+    // A jump past a block that never crossed the viewport reveals it.
+    const j = await open("reveal");
+    await j.evaluate(() => scrollTo({ top: document.documentElement.scrollHeight, behavior: "instant" }));
+    await pause(400);
+    const jumped = await j.$$eval(
+      "#cat-reveal-clip-right, #cat-reveal-clip-center",
+      (list) => list.map((el) => [el.getBoundingClientRect().top < 0, el.classList.contains("is-revealed")]),
+    );
+    check(
+      jumped.every(([above, revealed]) => above && revealed),
+      `reveal: clip blocks jumped past are not revealed (${JSON.stringify(jumped)})`,
+    );
+    await j.close();
+
+    const r = await open("reveal", { reduced: true });
+    const calm = await r.$$eval('[data-reveal="clip"]', (list) =>
+      list.map((el) => ({
+        clip: getComputedStyle(el).clipPath,
+        opacity: getComputedStyle(el).opacity,
+        anims: el.getAnimations({ subtree: true }).length,
+      })));
+    check(
+      calm.length >= 8 && calm.every((c) => c.clip === "none" && c.opacity === "1" && c.anims === 0),
+      `reveal: under reduced motion clip blocks are simply shown (${JSON.stringify(calm)})`,
+    );
+    await r.close();
+  }
+}
+
 async function asks038(group: string): Promise<void> {
   const open = async (name: string, width = 1280) => {
     const p = await browser.newPage();
@@ -20846,6 +21434,7 @@ for (const group of catalogueGroups) {
   await kanbanRound4(group.id).catch((e) => fail(`${group.id}: the kanban checks threw: ${e}`));
   await inboxRound4(group.id).catch((e) => fail(`${group.id}: the inbox checks threw: ${e}`));
   await gesturesRound4(group.id).catch((e) => fail(`${group.id}: the round 4 gesture checks threw: ${e}`));
+  await effectsRound4(group.id).catch((e) => fail(`${group.id}: the round 4 effects checks threw: ${e}`));
 }
 
 await browser.close();

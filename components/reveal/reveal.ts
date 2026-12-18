@@ -3,8 +3,15 @@ import { type Attrs, classAttrs, mergeAttrs, renderAttrs } from "../../shared/at
 import { cx } from "../../shared/classnames.ts";
 import { resolveLabels } from "../../shared/labels.ts";
 
-/** How a revealed block arrives: fade in place, rise from below, grow from 96%, or sharpen from a blur. */
-export type RevealEffect = "fade" | "rise" | "scale" | "blur";
+/**
+ * How a revealed block arrives: fade in place, rise from below, grow from
+ * 96%, sharpen from a blur, or uncover from an edge (`clip`: a
+ * `clip-path` opening from `from`, an image directly inside settling
+ * from a slight zoom).
+ */
+export type RevealEffect = "fade" | "rise" | "scale" | "blur" | "clip";
+/** The edge a `clip` reveal uncovers from (physical sides), or `center` to open outwards. */
+export type RevealFrom = "bottom" | "top" | "left" | "right" | "center";
 /** A delay before the reveal plays, in steps of 80 ms (classes, never an inline style). */
 export type RevealDelay = "0" | "1" | "2" | "3";
 /** The element the reveal renders as. */
@@ -14,6 +21,8 @@ export type RevealProps = {
   content: Html;
   /** @default "rise" */
   effect?: RevealEffect;
+  /** Where a `clip` reveal uncovers from; ignored by the other effects. @default "bottom" */
+  from?: RevealFrom;
   /** @default "0" */
   delay?: RevealDelay;
   /**
@@ -47,6 +56,7 @@ export function Reveal(props: RevealProps): Html {
     "data-reveal": props.effect ?? "rise",
     "data-reveal-repeat": props.once === false ? "" : undefined,
     "data-reveal-hide": props.hide ? "" : undefined,
+    "data-reveal-from": props.effect === "clip" && props.from && props.from !== "bottom" ? props.from : undefined,
   });
   const cls = cx("reveal", props.delay && props.delay !== "0" && `reveal--delay-${props.delay}`);
   switch (props.tag) {
@@ -66,6 +76,8 @@ export type RevealGroupProps = {
   items: Html[];
   /** @default "rise" */
   effect?: RevealEffect;
+  /** Where each item of a `clip` group uncovers from. @default "bottom" */
+  from?: RevealFrom;
   /**
    * Stagger the items: reveal.js numbers each child (`--reveal-index`,
    * through the CSSOM) and the stylesheet delays it by that many steps.
@@ -88,7 +100,7 @@ export function RevealGroup(props: RevealGroupProps): Html {
   });
   const tag = props.tag === "ul" ? "li" : "div";
   const items = props.items.map((content) =>
-    Reveal({ content, effect: props.effect, once: props.once, hide: props.hide, tag })
+    Reveal({ content, effect: props.effect, from: props.from, once: props.once, hide: props.hide, tag })
   );
   return props.tag === "ul"
     ? html`<ul${classAttrs("reveal-group", attrs)}>${items}</ul>`

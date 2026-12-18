@@ -50,6 +50,94 @@
   filter: none;
 }
 
+/* clip: the block uncovers from an edge — a clip-path animation from
+   --reveal-clip-from to the whole box, with `backwards` fill only, so the
+   clip is gone once it has played (no focus ring or shadow is cut off
+   afterwards). An image directly inside (or anything marked
+   data-reveal-media) settles from a slight zoom over the same time,
+   inside the clip. Scroll-driven, not a reply to a press: it takes longer
+   than UI motion. Under reduced motion the block is simply there. */
+.js .reveal[data-reveal="clip"] {
+  --reveal-clip-from: inset(100% 0 0 0 round var(--reveal-clip-radius, 0));
+  --reveal-clip-duration: calc(var(--duration-slow) * 2.5);
+  --reveal-clip-zoom: 1.06;
+}
+
+.js .reveal[data-reveal="clip"][data-reveal-from="top"] {
+  --reveal-clip-from: inset(0 0 100% 0 round var(--reveal-clip-radius, 0));
+}
+
+.js .reveal[data-reveal="clip"][data-reveal-from="left"] {
+  --reveal-clip-from: inset(0 100% 0 0 round var(--reveal-clip-radius, 0));
+}
+
+.js .reveal[data-reveal="clip"][data-reveal-from="right"] {
+  --reveal-clip-from: inset(0 0 0 100% round var(--reveal-clip-radius, 0));
+}
+
+.js .reveal[data-reveal="clip"][data-reveal-from="center"] {
+  --reveal-clip-from: inset(50% 50% 50% 50% round var(--reveal-clip-radius, 0));
+}
+
+/* Waiting, the block is transparent rather than clipped: an element's own
+   clip-path counts against its intersection, so a fully clipped block
+   would never be seen by the IntersectionObserver that reveals it. The
+   animation's `backwards` fill holds the clip from the frame it starts. */
+.js .reveal[data-reveal="clip"] {
+  transition: none;
+}
+
+.js .reveal[data-reveal="clip"]:not(.is-revealed) {
+  opacity: 0;
+}
+
+.js .reveal[data-reveal="clip"]:not(.is-revealed) > :is(img, video, picture),
+.js .reveal[data-reveal="clip"]:not(.is-revealed) [data-reveal-media] {
+  scale: var(--reveal-clip-zoom);
+}
+
+.js .reveal[data-reveal="clip"].is-revealed {
+  animation: reveal-clip var(--reveal-clip-duration) var(--ease-out) backwards;
+  animation-delay: calc(var(--reveal-step, 80ms) * var(--reveal-index, 0));
+}
+
+.js .reveal[data-reveal="clip"].is-revealed > :is(img, video, picture),
+.js .reveal[data-reveal="clip"].is-revealed [data-reveal-media] {
+  animation: reveal-clip-media var(--reveal-clip-duration) var(--ease-out) backwards;
+  animation-delay: calc(var(--reveal-step, 80ms) * var(--reveal-index, 0));
+}
+
+@keyframes reveal-clip {
+  from {
+    clip-path: var(--reveal-clip-from);
+  }
+
+  to {
+    clip-path: inset(0 round var(--reveal-clip-radius, 0));
+  }
+}
+
+@keyframes reveal-clip-media {
+  from {
+    scale: var(--reveal-clip-zoom);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .js .reveal[data-reveal="clip"]:not(.is-revealed),
+  .js .reveal[data-reveal="clip"].is-revealed {
+    opacity: 1;
+    clip-path: none;
+    animation: none;
+  }
+
+  .js .reveal[data-reveal="clip"] > :is(img, video, picture),
+  .js .reveal[data-reveal="clip"] [data-reveal-media] {
+    scale: none;
+    animation: none;
+  }
+}
+
 /* Fixed delays (steps of 80 ms), for a block that follows a sibling. */
 .reveal--delay-1 {
   --reveal-index: 1;

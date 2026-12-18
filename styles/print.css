@@ -105,6 +105,13 @@
     opacity: 1;
     transform: none;
     filter: none;
+    clip-path: none;
     transition: none;
+    animation: none;
+  }
+
+  .reveal :is(img, video, picture, [data-reveal-media]) {
+    scale: none;
+    animation: none;
   }
 }

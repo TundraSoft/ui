@@ -19,6 +19,15 @@ export type SegmentedOption = {
   alert?: boolean;
 };
 
+/**
+ * How the checked option is shown changing. `"glide"`: the thumb glides
+ * to it and its text changes colour on its own. `"clip"`: a copy of the
+ * labels in the checked style is clipped to the thumb and slides with it,
+ * so the text changes colour exactly at the thumb's edge (segmented.js;
+ * without the script both look the same and the radios still submit).
+ */
+export type SegmentedIndicator = "glide" | "clip";
+
 export type SegmentedProps = {
   id: string;
   name: string;
@@ -26,6 +35,8 @@ export type SegmentedProps = {
   value?: string;
   size?: "sm" | "md";
   block?: boolean;
+  /** @default "glide" */
+  indicator?: SegmentedIndicator;
   /** The group's accessible name when no visible label names it. */
   ariaLabel?: string;
   /**
@@ -57,6 +68,7 @@ export function Segmented(props: SegmentedProps): Html {
       props.size === "sm" && "segmented--sm",
       iconOnly && "segmented--icon",
       props.block && "segmented--block",
+      props.indicator === "clip" && "segmented--clip",
     )} role="radiogroup" id="${props.id}" data-segmented ${renderAttrs({
       "aria-label": props.ariaLabel ?? props.legend,
     })}>${props.options
