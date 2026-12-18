@@ -21397,20 +21397,12 @@ async function uiReviewMarketing(group: string): Promise<void> {
   await block("count up", async () => {
     const p = await browser.newPage();
     await p.setViewport({ width: 1280, height: 800 });
-    // What the figure shows (not what a screen reader reads) once the deferred bundle set it up: uiInit runs
-    // its setups from a DOMContentLoaded listener, before the first paint; this one reads a task later.
-    await p.evaluateOnNewDocument(() => {
-      document.addEventListener("DOMContentLoaded", () =>
-        queueMicrotask(() => {
-          const el = document.getElementById("cat-count-up-int");
-          const shown = el?.querySelector("[aria-hidden]") ?? el;
-          (globalThis as unknown as { __countShown: string }).__countShown = shown?.textContent ?? "";
-        }));
-    });
     await p.goto(`file://${root}/${fileOf("reveal")}`, { waitUntil: "networkidle0", timeout: 30000 });
     const r = await p.evaluate(async () => {
       const el = document.getElementById("cat-count-up-int")!;
-      const atLoad = (globalThis as unknown as { __countShown: string }).__countShown;
+      // Below the fold, once the bundle ran (uiInit sets it up from DOMContentLoaded, before the first
+      // paint): what it shows — not the sr-only copy a screen reader reads — is the start, never the answer.
+      const atLoad = (el.querySelector("[aria-hidden]") ?? el).textContent!.trim();
       el.scrollIntoView({ block: "center", behavior: "instant" });
       const widths: number[] = [];
       const shown: string[] = [];
@@ -21425,6 +21417,13 @@ async function uiReviewMarketing(group: string): Promise<void> {
       r.atLoad !== "" && r.atLoad !== "1,840",
       `marketing: CountUp shows its final value before it counts (${r.atLoad})`,
     );
+    // Without the script the figure is simply the final value.
+    const plain = await browser.newPage();
+    await plain.setJavaScriptEnabled(false);
+    await plain.goto(`file://${root}/${fileOf("reveal")}`, { waitUntil: "load", timeout: 30000 });
+    const noJs = await plain.$eval("#cat-count-up-int", (el) => (el as HTMLElement).innerText.trim());
+    check(noJs === "1,840", `marketing: CountUp without the script does not show its value (${noJs})`);
+    await plain.close();
     const finalAt = r.shown.indexOf("1,840");
     check(
       finalAt !== -1 && r.shown.slice(finalAt).every((t) => t === "1,840") && r.text === "1,840",
