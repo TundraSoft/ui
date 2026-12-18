@@ -24451,11 +24451,14 @@ async function displayRound4(group: string): Promise<void> {
     ) {
       fail(`shortcuts: ? did not open the grouped list with keys drawn (${JSON.stringify(listed)})`);
     }
-    await p.keyboard.type("go to");
+    // "the board", not "go to": the toast region's hotkey ("Go to the newest
+    // notification", Alt+T, group Other) is on every page now and matches "go to"
+    // too, and a bare "board" matches "Show keyboard shortcuts".
+    await p.keyboard.type("the board");
     const filtered = await dialog();
     await p.keyboard.type("zzz");
     const none = await dialog();
-    for (let i = 0; i < 9; i++) await p.keyboard.press("Backspace");
+    for (let i = 0; i < 12; i++) await p.keyboard.press("Backspace");
     await p.keyboard.press("Escape");
     await pause();
     const closed = await dialog();
