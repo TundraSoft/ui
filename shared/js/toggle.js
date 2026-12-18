@@ -14,6 +14,13 @@
  *
  * `data-toggle-close` inside its own target (the drawer's × button)
  * returns focus to the trigger that opened it.
+ *
+ * A class-only close waits for a transition (the drawer's slide) or a
+ * `.is-closing` animation (the navbar's phone menu), whichever its
+ * stylesheet declares. `uiToggle.close(target, { focus })` closes a
+ * target from another script the way its trigger would (the navbar and
+ * the sidebar close theirs on an outside press or a link pick);
+ * `uiToggle.isOpen(target)` says whether a trigger has it open.
  */
 (() => {
   const classOnly = (trigger) => trigger.hasAttribute("data-toggle-class");
@@ -59,19 +66,28 @@
     const done = () => {
       clearTimeout(timer);
       target.removeEventListener("transitionend", onEnd);
+      target.removeEventListener("animationend", onEnd);
       if (!target.classList.contains("is-open")) target.classList.remove("is-closing");
     };
     const onEnd = (event) => {
       if (event.target === target) done();
     };
+
     // transitionend never comes when nothing transitions (reduced motion,
-    // a desktop width): fall back to the longest declared duration.
+    // a desktop width): fall back to the longest declared duration — of a
+    // transition, or of an animation the closing class plays.
     const style = getComputedStyle(target);
     const secs = (list) => list.split(",").map((t) => parseFloat(t) || 0);
-    const delays = secs(style.transitionDelay);
-    const ms = 1000 * Math.max(0, ...secs(style.transitionDuration).map((d, i) => d + (delays[i] ?? 0)));
+    const longest = (durations, delays) =>
+      1000 * Math.max(0, ...secs(durations).map((d, i) => d + (secs(delays)[i] ?? 0)));
+    const animated = style.animationName !== "none";
+    const ms = Math.max(
+      longest(style.transitionDuration, style.transitionDelay),
+      animated ? longest(style.animationDuration, style.animationDelay) : 0,
+    );
     const timer = setTimeout(done, ms + 50);
     target.addEventListener("transitionend", onEnd);
+    if (animated) target.addEventListener("animationend", onEnd);
   }
 
   document.addEventListener("click", (event) => {
@@ -101,6 +117,23 @@
       event.preventDefault();
     });
   });
+
+  globalThis.uiToggle = {
+    close(target, { focus = false } = {}) {
+      const opener = openerOf(target);
+      if (!opener) return false;
+      close(target);
+      if (focus) opener.focus();
+      return true;
+    },
+    isOpen: (target) => Boolean(openerOf(target)),
+  };
+
+  function openerOf(target) {
+    return [...document.querySelectorAll('[data-toggle][aria-expanded="true"]')].find((t) =>
+      globalThis.uiFind(t.getAttribute("data-toggle")) === target
+    ) ?? null;
+  }
 
   function close(target) {
     let hideIt = false;

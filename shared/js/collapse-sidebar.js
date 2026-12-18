@@ -1,22 +1,73 @@
 /*
+ * The Sidebar's script.
+ *
  * Desktop "mini sidebar" collapse — distinct from shared/js/toggle.js's
  * [data-toggle], which also hides the target via the `hidden` attribute
- * (wrong here: a collapsed sidebar must stay visible, just narrower).
+ * (wrong here: a collapsed sidebar must stay visible, just narrower). A
+ * `[data-collapse="#id"]` toggle flips `sidebar--collapsed`, keeps its own
+ * `aria-expanded` and name in step (`data-label-collapse` /
+ * `data-label-expand`), stores the choice in localStorage per sidebar id
+ * (`ui-sidebar-collapsed:<id>`; the older page-wide `ui-sidebar-collapsed`
+ * is still read when there is none) and fires `sidebar:collapse`
+ * (`detail.collapsed`) on the sidebar. A sidebar the server rendered with
+ * `data-sidebar-collapsed` ("true" | "false", `Sidebar({ collapsed })`)
+ * wins over the stored choice and is stored — the same pattern as a
+ * server-set `data-theme` in theme-toggle.js: an app keeps the choice in a
+ * cookie from the event and renders it, so nothing snaps after the first
+ * paint. `data-collapse-key` on the toggle is a keyboard shortcut for it.
+ *
+ * Rail labels: in the collapsed rail the labels are visually hidden (they
+ * still name their links), and each link — and each head control whose
+ * text is a `.sidebar__label` — shows its label as the kit tooltip
+ * (`data-tip`, on hover and keyboard focus) instead of a slow `title`.
+ * Parents get none: hovering or focusing one opens its flyout.
  *
  * Flyouts: in the collapsed rail a parent item's sublist has nowhere to
  * open (labels are hidden, the rail is 4.5rem wide), so when toggle.js
  * opens one it is shown as a panel floating beside the rail — fixed at
- * the trigger's row, titled with the parent's label, closed by an outside
+ * the trigger's row, titled with the parent's label, on the rail's end
+ * side (the left of it in a right-to-left page), closed by an outside
  * click, Escape, a scroll, a resize, or expanding the sidebar again.
  * Positioned through the CSSOM (CSP-clean), like dropdown.js. Hovering or
  * focusing a parent in the rail opens its flyout too (a parent that is a
  * link navigates on click, so a click alone could never show its
- * children), and every rail link carries its label as a title while the
- * labels are hidden.
+ * children).
+ *
+ * Resizing (`[data-sidebar-resize]`, `Sidebar({ resizable })`): a pointer
+ * drag, ← → (Shift: further), Home / End and a double-click (back to the
+ * theme's width) set `--layout-sidebar-width` on the sidebar within
+ * `--sidebar-min-width` / `--sidebar-max-width`, stored per id
+ * (`ui-sidebar-width:<id>`), with `sidebar:resize` (`detail.width`, px).
+ *
+ * The drawer (below 992px, opened by a SidebarToggle through toggle.js)
+ * follows a finger or a mouse dragged towards its edge and closes past a
+ * third of its width or on a flick (uiSwipe), else springs back; a link
+ * picked in it (or a `[data-action]`) closes it, since the page may stay.
  */
 (() => {
   const KEY = "ui-sidebar-collapsed";
+  const WIDTH_KEY = "ui-sidebar-width";
   const FLYOUT = "menu__sublist--flyout";
+  const DESKTOP = "(min-width: 992px)";
+
+  const read = (key) => {
+    try {
+      return localStorage.getItem(key);
+    } catch {
+      return null; // No persistence available: the default applies.
+    }
+  };
+  const write = (key, value) => {
+    try {
+      if (value === null) localStorage.removeItem(key);
+      else localStorage.setItem(key, value);
+    } catch {
+      // Storage unavailable: the choice lasts for the page.
+    }
+  };
+  const togglesOf = (sidebar) =>
+    sidebar.id ? Array.from(document.querySelectorAll(`[data-collapse="#${CSS.escape(sidebar.id)}"]`)) : [];
+  const isCollapsed = (sidebar) => sidebar.classList.contains("sidebar--collapsed");
 
   const flyouts = () => document.querySelectorAll(`.${FLYOUT}`);
 
@@ -57,48 +108,130 @@
     sublist.classList.add(FLYOUT);
     const r = trigger.getBoundingClientRect();
     const s = sidebar.getBoundingClientRect();
-    sublist.style.left = `${s.right + 4}px`;
+    // Beside the rail's end edge: its right in a left-to-right page, its
+    // left in a right-to-left one.
+    const rtl = getComputedStyle(sidebar).direction === "rtl";
+    sublist.style.left = rtl ? `${Math.max(8, s.left - 4 - sublist.offsetWidth)}px` : `${s.right + 4}px`;
     sublist.style.top = `${r.top}px`;
     const height = sublist.offsetHeight;
     if (r.top + height > innerHeight - 8) sublist.style.top = `${Math.max(8, innerHeight - 8 - height)}px`;
   }
 
-  // Labels are hidden in the rail: the link's title says what the icon is.
-  function applyTitles(sidebar) {
-    const collapsed = sidebar.classList.contains("sidebar--collapsed");
+  /* ------------------------------------------------------------ rail tips */
+  const TIP = "data-sidebar-tip";
+  const setTip = (el, label) => {
+    el.setAttribute("data-tip", label);
+    el.setAttribute("data-tip-side", "end");
+    el.setAttribute(TIP, "");
+  };
+  const clearTip = (el) => {
+    if (!el.hasAttribute(TIP)) return;
+    el.removeAttribute("data-tip");
+    el.removeAttribute("data-tip-side");
+    el.removeAttribute(TIP);
+  };
+
+  // Labels are hidden in the rail: the tooltip says what the icon is.
+  function applyTips(sidebar) {
+    const rail = isCollapsed(sidebar) && matchMedia(DESKTOP).matches;
     sidebar.querySelectorAll(".menu__link").forEach((link) => {
       const label = link.querySelector(".menu__link-label")?.textContent?.trim();
-      if (!label) return;
-      if (collapsed && !link.closest(`.${FLYOUT}`)) link.setAttribute("title", label);
-      else link.removeAttribute("title");
+      if (!label || (link.hasAttribute("data-tip") && !link.hasAttribute(TIP))) return;
+      // A parent opens its flyout instead; a child lives in one.
+      const parent = link.nextElementSibling?.classList.contains("menu__sublist");
+      if (rail && !parent && !link.closest(".menu__sublist")) setTip(link, label);
+      else clearTip(link);
     });
     // A head control whose text is a `.sidebar__label` folds to its icon the
-    // same way. A title the control carried itself is left alone.
+    // same way. A tip the control carried itself is left alone.
     sidebar.querySelectorAll(".sidebar__label").forEach((span) => {
       const control = span.closest("a, button, summary");
       const label = span.textContent?.trim();
-      if (!control || !label) return;
-      if (collapsed && !control.hasAttribute("title")) {
-        control.setAttribute("title", label);
-        control.setAttribute("data-sidebar-title", "");
-      } else if (!collapsed && control.hasAttribute("data-sidebar-title")) {
-        control.removeAttribute("title");
-        control.removeAttribute("data-sidebar-title");
+      if (!control || !label || (control.hasAttribute("data-tip") && !control.hasAttribute(TIP))) return;
+      if (rail) setTip(control, label);
+      else clearTip(control);
+    });
+  }
+
+  /* ------------------------------------------------------------- collapse */
+  const DEFAULT_NAMES = { collapse: "Collapse sidebar", expand: "Expand sidebar" };
+
+  /** The toggles' state and name follow the sidebar. */
+  function sync(sidebar) {
+    const collapsed = isCollapsed(sidebar);
+    togglesOf(sidebar).forEach((toggle) => {
+      toggle.setAttribute("aria-expanded", String(!collapsed));
+      const name = toggle.getAttribute(collapsed ? "data-label-expand" : "data-label-collapse");
+      const current = toggle.getAttribute("aria-label");
+      if (name) toggle.setAttribute("aria-label", name);
+      // Hand-written markup without the labels: swap the English defaults only.
+      else if (current === DEFAULT_NAMES.collapse || current === DEFAULT_NAMES.expand) {
+        toggle.setAttribute("aria-label", collapsed ? DEFAULT_NAMES.expand : DEFAULT_NAMES.collapse);
       }
     });
   }
 
-  try {
-    if (localStorage.getItem(KEY) === "1") {
-      document.querySelectorAll(".sidebar").forEach((el) => {
-        el.classList.add("sidebar--collapsed");
-      });
-    }
-  } catch {
-    // No persistence available — starts expanded, which is fine.
+  function setCollapsed(sidebar, collapsed, { store = false, emit = false, instant = false } = {}) {
+    closeFlyouts();
+    if (instant && isCollapsed(sidebar) !== collapsed) {
+      // A restored choice lands at once: no width animation on page load.
+      sidebar.style.setProperty("transition", "none");
+      sidebar.classList.toggle("sidebar--collapsed", collapsed);
+      void sidebar.offsetWidth;
+      sidebar.style.removeProperty("transition");
+    } else sidebar.classList.toggle("sidebar--collapsed", collapsed);
+    sync(sidebar);
+    applyTips(sidebar);
+    if (store && sidebar.id) write(`${KEY}:${sidebar.id}`, collapsed ? "1" : "0");
+    if (emit) sidebar.dispatchEvent(new CustomEvent("sidebar:collapse", { bubbles: true, detail: { collapsed } }));
   }
-  document.querySelectorAll(".sidebar").forEach(applyTitles);
 
+  // Read once, before any sidebar stores anything: a sidebar the server
+  // rendered collapsed must not decide for the others on this page.
+  const legacy = read(KEY);
+
+  function setup(sidebar) {
+    if (togglesOf(sidebar).length) {
+      const server = sidebar.getAttribute("data-sidebar-collapsed");
+      if (server === "true" || server === "false") {
+        setCollapsed(sidebar, server === "true", { store: true, instant: true });
+      } else {
+        const stored = (sidebar.id && read(`${KEY}:${sidebar.id}`)) ?? legacy;
+        setCollapsed(sidebar, stored === "1" ? true : isCollapsed(sidebar), { instant: true });
+      }
+    } else applyTips(sidebar);
+    setupResize(sidebar);
+  }
+
+  document.addEventListener("click", (event) => {
+    const trigger = event.target.closest?.("[data-collapse]");
+    if (!trigger) return;
+    const selector = trigger.getAttribute("data-collapse");
+    if (!selector || selector === "#") return;
+    const target = globalThis.uiFind(selector);
+    if (!target) return;
+    setCollapsed(target, !isCollapsed(target), { store: true, emit: true });
+  });
+
+  // `data-collapse-key`: the shortcut, when focus is not in a text field,
+  // no modifier is held, and the toggle is on show (desktop).
+  const typing = (el) =>
+    el instanceof Element &&
+    (el.closest("textarea, select, [contenteditable]:not([contenteditable='false'])") !== null ||
+      (el.matches("input") &&
+        !/^(checkbox|radio|button|submit|reset|range|color|file|image)$/.test(el.getAttribute("type") ?? "")));
+  document.addEventListener("keydown", (event) => {
+    if (event.defaultPrevented || event.repeat || event.ctrlKey || event.metaKey || event.altKey) return;
+    if (typing(event.target) || document.querySelector("dialog:modal")) return;
+    const toggle = Array.from(document.querySelectorAll("[data-collapse-key]")).find((t) =>
+      t.getAttribute("data-collapse-key") === event.key && t.getClientRects().length > 0
+    );
+    if (!toggle) return;
+    event.preventDefault();
+    toggle.click();
+  });
+
+  /* ------------------------------------------------------------- flyouts */
   // Hover or focus on a parent in the rail shows its children; leaving
   // both the parent and the flyout closes it after a short grace period.
   let hoverTimer = 0;
@@ -182,23 +315,198 @@
     closeFlyouts();
   }, { capture: true, passive: true });
   addEventListener("resize", closeFlyouts, { passive: true });
+  // Rail or drawer: the tips belong to the rail alone.
+  matchMedia(DESKTOP).addEventListener?.("change", () => document.querySelectorAll(".sidebar").forEach(applyTips));
 
-  document.addEventListener("click", (event) => {
-    const trigger = event.target.closest?.("[data-collapse]");
-    if (!trigger) return;
-    const selector = trigger.getAttribute("data-collapse");
-    if (!selector || selector === "#") return;
-    const target = globalThis.uiFind(selector);
-    if (!target) return;
+  /* -------------------------------------------------------------- resize */
+  const handleOf = (sidebar) => sidebar.querySelector(":scope > [data-sidebar-resize]");
 
-    closeFlyouts();
-    const collapsed = target.classList.toggle("sidebar--collapsed");
-    trigger.setAttribute("aria-expanded", String(!collapsed));
-    applyTitles(target);
+  /** A length custom property, resolved to px in the sidebar's own context. */
+  function measure(sidebar, property, fallback) {
+    const probe = document.createElement("div");
+    probe.style.setProperty("position", "absolute");
+    probe.style.setProperty("visibility", "hidden");
+    probe.style.setProperty("width", `var(${property})`);
+    sidebar.append(probe);
+    const px = probe.offsetWidth;
+    probe.remove();
+    return px > 0 ? px : fallback;
+  }
+
+  function bounds(sidebar) {
+    const min = measure(sidebar, "--sidebar-min-width", 192);
+    return { min, max: Math.max(min, measure(sidebar, "--sidebar-max-width", 400)) };
+  }
+
+  function setWidth(sidebar, px, { persist = false, limits = bounds(sidebar) } = {}) {
+    const width = Math.round(Math.min(limits.max, Math.max(limits.min, px)));
+    sidebar.style.setProperty("--layout-sidebar-width", `${width}px`);
+    describe(sidebar, width, limits);
+    if (!persist) return;
+    write(`${WIDTH_KEY}:${sidebar.id}`, String(width));
+    sidebar.dispatchEvent(new CustomEvent("sidebar:resize", { bubbles: true, detail: { width } }));
+  }
+
+  function describe(sidebar, width, limits) {
+    const handle = handleOf(sidebar);
+    if (!handle) return;
+    handle.setAttribute("aria-valuemin", String(Math.round(limits.min)));
+    handle.setAttribute("aria-valuemax", String(Math.round(limits.max)));
+    handle.setAttribute("aria-valuenow", String(width));
+  }
+
+  const widthOf = (sidebar) => measure(sidebar, "--layout-sidebar-width", sidebar.offsetWidth);
+
+  function setupResize(sidebar) {
+    if (!handleOf(sidebar) || !sidebar.id) return;
+    const stored = Number(read(`${WIDTH_KEY}:${sidebar.id}`));
+    if (stored > 0) setWidth(sidebar, stored);
+    else describe(sidebar, Math.round(widthOf(sidebar)), bounds(sidebar));
+  }
+
+  document.addEventListener("pointerdown", (event) => {
+    const handle = event.target.closest?.("[data-sidebar-resize]");
+    if (!handle || event.button !== 0) return;
+    const sidebar = handle.closest(".sidebar");
+    if (!sidebar || isCollapsed(sidebar)) return;
+    event.preventDefault();
     try {
-      localStorage.setItem(KEY, collapsed ? "1" : "0");
-    } catch {
-      // Same fallback as above.
-    }
+      handle.setPointerCapture(event.pointerId);
+    } catch { /* a synthetic pointer */ }
+    const rtl = getComputedStyle(sidebar).direction === "rtl";
+    const box = sidebar.getBoundingClientRect();
+    const limits = bounds(sidebar);
+    sidebar.classList.add("is-resizing");
+    const move = (e) => {
+      if (e.pointerId !== event.pointerId) return;
+      setWidth(sidebar, rtl ? box.right - e.clientX : e.clientX - box.left, { limits });
+    };
+    const up = (e) => {
+      if (e.pointerId !== event.pointerId) return;
+      handle.removeEventListener("pointermove", move);
+      handle.removeEventListener("pointerup", up);
+      handle.removeEventListener("pointercancel", up);
+      sidebar.classList.remove("is-resizing");
+      setWidth(sidebar, widthOf(sidebar), { persist: true, limits });
+    };
+    handle.addEventListener("pointermove", move);
+    handle.addEventListener("pointerup", up);
+    handle.addEventListener("pointercancel", up);
   });
+
+  document.addEventListener("keydown", (event) => {
+    const handle = event.target.closest?.("[data-sidebar-resize]");
+    const sidebar = handle?.closest(".sidebar");
+    if (!sidebar || event.altKey || event.ctrlKey || event.metaKey) return;
+    const rtl = getComputedStyle(sidebar).direction === "rtl";
+    const step = event.shiftKey ? 64 : 16;
+    const limits = bounds(sidebar);
+    const now = widthOf(sidebar);
+    let next;
+    if (event.key === (rtl ? "ArrowLeft" : "ArrowRight")) next = now + step;
+    else if (event.key === (rtl ? "ArrowRight" : "ArrowLeft")) next = now - step;
+    else if (event.key === "Home") next = limits.min;
+    else if (event.key === "End") next = limits.max;
+    else return;
+    event.preventDefault();
+    // A key press lands at once: no width transition trailing behind it.
+    sidebar.classList.add("is-resizing");
+    setWidth(sidebar, next, { persist: true, limits });
+    requestAnimationFrame(() => requestAnimationFrame(() => sidebar.classList.remove("is-resizing")));
+  });
+
+  // A double-click goes back to the theme's width.
+  document.addEventListener("dblclick", (event) => {
+    const sidebar = event.target.closest?.("[data-sidebar-resize]")?.closest(".sidebar");
+    if (!sidebar) return;
+    sidebar.style.removeProperty("--layout-sidebar-width");
+    write(`${WIDTH_KEY}:${sidebar.id}`, null);
+    const width = Math.round(widthOf(sidebar));
+    describe(sidebar, width, bounds(sidebar));
+    sidebar.dispatchEvent(new CustomEvent("sidebar:resize", { bubbles: true, detail: { width } }));
+  });
+
+  /* -------------------------------------------------------------- drawer */
+  // The open drawer is a fixed panel (sidebar.css, below 992px).
+  const drawerOf = (node) => {
+    const sidebar = node?.closest?.(".sidebar.is-open");
+    return sidebar && getComputedStyle(sidebar).position === "fixed" ? sidebar : null;
+  };
+
+  // A link or a rAPId action picked inside the open drawer closes it.
+  document.addEventListener("click", (event) => {
+    const sidebar = event.target.closest?.(".sidebar.is-open");
+    const pick = sidebar && event.target.closest("a[href], [data-action]");
+    if (!pick || pick.matches("[data-toggle], [data-collapse]")) return;
+    globalThis.uiToggle?.close(sidebar);
+  });
+
+  let drag = null;
+  document.addEventListener("pointerdown", (event) => {
+    if (drag || event.button !== 0) return; // one pointer at a time
+    const sidebar = drawerOf(event.target);
+    if (!sidebar || event.target.closest("input, textarea, select, [contenteditable], [data-sidebar-resize]")) return;
+    drag = {
+      sidebar,
+      id: event.pointerId,
+      x: event.clientX,
+      y: event.clientY,
+      moved: false,
+      samples: [],
+      rtl: getComputedStyle(sidebar).direction === "rtl",
+      shut: 0,
+    };
+  });
+
+  document.addEventListener("pointermove", (event) => {
+    if (!drag || event.pointerId !== drag.id) return;
+    const dx = event.clientX - drag.x;
+    const dy = event.clientY - drag.y;
+    if (!drag.moved) {
+      if (Math.abs(dy) > 8 && Math.abs(dy) > Math.abs(dx)) {
+        drag = null; // a scroll of the nav, not a swipe
+        return;
+      }
+      if (Math.abs(dx) < 5) return;
+      drag.moved = true;
+      drag.width = drag.sidebar.offsetWidth || 1;
+      drag.sidebar.classList.add("is-dragging");
+      try {
+        drag.sidebar.setPointerCapture(event.pointerId);
+      } catch { /* a synthetic pointer */ }
+    }
+    // How far towards its own edge (positive); the other way resists.
+    const toward = drag.rtl ? dx : -dx;
+    drag.shut = toward >= 0 ? toward : -Math.min(24, -toward / 4);
+    drag.sidebar.style.setProperty("--sidebar-drag-x", `${drag.rtl ? drag.shut : -drag.shut}px`);
+    globalThis.uiSwipe?.track(drag.samples, toward);
+  });
+
+  function endDrag(event) {
+    if (!drag || event.pointerId !== drag.id) return;
+    const { sidebar, moved, samples, shut, width } = drag;
+    drag = null;
+    if (!moved) return;
+    // The click that ends a drag is not a pick of the link under it.
+    const swallow = (e) => {
+      if (sidebar.contains(e.target)) {
+        e.preventDefault();
+        e.stopPropagation();
+      }
+    };
+    document.addEventListener("click", swallow, { capture: true, once: true });
+    setTimeout(() => document.removeEventListener("click", swallow, true), 0);
+    const flick = (globalThis.uiSwipe?.speed(samples) ?? 0) > (globalThis.uiSwipe?.FLICK ?? 0.11);
+    // Both land in one style change, so the offset and the close (or the
+    // spring back) transition together from where the finger let go.
+    sidebar.classList.remove("is-dragging");
+    sidebar.style.removeProperty("--sidebar-drag-x");
+    if (event.type !== "pointercancel" && (shut > width / 3 || (flick && shut > 0))) {
+      globalThis.uiToggle?.close(sidebar);
+    }
+  }
+  document.addEventListener("pointerup", endDrag);
+  document.addEventListener("pointercancel", endDrag);
+
+  globalThis.uiInit(".sidebar", setup);
 })();

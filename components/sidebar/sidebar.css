@@ -1,6 +1,11 @@
 .sidebar {
   --sidebar-edge-toggle-size: 24px;
   --sidebar-alert-dot-size: 7px;
+  /* The range a resizable sidebar's handle drags its width in. */
+  --sidebar-min-width: 12rem;
+  --sidebar-max-width: 26rem;
+  /* The resize handle's hit area, centred on the end border. */
+  --sidebar-resize-size: 8px;
   display: flex;
   flex-direction: column;
   gap: var(--space-4);
@@ -134,15 +139,29 @@
   }
 
   .sidebar--collapsed .sidebar__brand-label,
-  .sidebar--collapsed .menu__link-label,
   .sidebar--collapsed .menu__badge,
   .sidebar--collapsed .menu__caret,
   .sidebar--collapsed .menu__sublist,
   .sidebar--collapsed .sidebar__collapse-label,
-  .sidebar--collapsed .sidebar__label,
   .sidebar--collapsed .sidebar__section-label,
   .sidebar--collapsed .sidebar__foot {
     display: none;
+  }
+
+  /* A link's or a head control's label is hidden from sight only: it
+     still names its link, and collapse-sidebar.js shows it as the kit
+     tooltip (data-tip) on hover and keyboard focus. */
+  .sidebar--collapsed .menu__link-label,
+  .sidebar--collapsed .sidebar__label {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    margin: -1px;
+    padding: 0;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+    border: 0;
   }
 
   /* A head control folds to its icon, centred in the rail. */
@@ -178,6 +197,70 @@
     flex: 1 1 auto;
     min-height: 0;
     overflow-y: auto;
+  }
+
+  /* A resizable sidebar: the handle straddles the end border, so the
+     sidebar stops being the scroll box (it would clip and scroll the
+     handle away) and the nav scrolls instead, as with the edge toggle. */
+  .sidebar--resizable {
+    overflow: visible;
+  }
+
+  .sidebar--resizable:not(.layout__body > .sidebar) {
+    position: relative;
+  }
+
+  .sidebar--resizable .sidebar__nav {
+    flex: 1 1 auto;
+    min-height: 0;
+    overflow-y: auto;
+  }
+
+  /* While the handle is dragged the width follows the pointer exactly. */
+  .sidebar.is-resizing {
+    transition: none;
+    user-select: none;
+  }
+
+  .sidebar__resize {
+    position: absolute;
+    z-index: 1;
+    inset-block: 0;
+    inset-inline-end: calc(var(--sidebar-resize-size) / -2);
+    width: var(--sidebar-resize-size);
+    cursor: col-resize;
+    touch-action: none;
+  }
+
+  /* The line it draws over the border, on hover, focus and drag. */
+  .sidebar__resize::before {
+    content: "";
+    position: absolute;
+    inset-block: 0;
+    inset-inline-start: calc(50% - var(--border-width-thick) / 2);
+    width: var(--border-width-thick);
+    background: var(--color-accent);
+    opacity: 0;
+    transition: opacity var(--duration-fast) var(--ease-out);
+  }
+
+  .sidebar__resize:focus-visible {
+    @mixin focus-ring 0;
+  }
+
+  .sidebar__resize:focus-visible::before,
+  .sidebar.is-resizing .sidebar__resize::before {
+    opacity: 1;
+  }
+
+  @media (hover: hover) and (pointer: fine) {
+    .sidebar__resize:hover::before {
+      opacity: 1;
+    }
+  }
+
+  .sidebar--collapsed .sidebar__resize {
+    display: none;
   }
 
   .sidebar__collapse-toggle--edge {
@@ -241,7 +324,17 @@
   }
 
   .sidebar--collapsed .menu__sublist--flyout .menu__link-label {
-    display: inline;
+    position: static;
+    width: auto;
+    height: auto;
+    margin: 0;
+    overflow: visible;
+    clip-path: none;
+    white-space: normal;
+  }
+
+  [dir="rtl"] .sidebar--collapsed .menu__sublist.menu__sublist--flyout {
+    transform-origin: right center;
   }
 
   .sidebar--collapsed .menu__sublist--flyout .menu__badge {
@@ -304,6 +397,9 @@
        after the slide-out. */
     visibility: hidden;
     box-shadow: var(--shadow-xl);
+    /* The finger's offset while the open drawer is dragged towards its
+       edge (collapse-sidebar.js); `translate` composes with the slide. */
+    translate: var(--sidebar-drag-x, 0px) 0;
   }
 
   /* `.js` is on <html>, so `dir` is either on that same element or on
@@ -314,13 +410,32 @@
   }
 
   .js .sidebar.is-closing {
-    transition: transform var(--transition-base), visibility 0s var(--transition-base);
+    transition:
+      transform var(--duration-base) var(--ease-drawer),
+      translate var(--duration-base) var(--ease-drawer),
+      visibility 0s var(--duration-base);
   }
 
   .js .sidebar.is-open {
     transform: translateX(0);
     visibility: visible;
-    transition: transform var(--transition-base);
+    transition:
+      transform var(--duration-base) var(--ease-drawer),
+      translate var(--duration-base) var(--ease-drawer);
+    /* Sideways drags are the drawer's (swipe to close); the nav still
+       scrolls up and down. */
+    touch-action: pan-y;
+  }
+
+  /* Under the finger: no easing between it and the panel. */
+  .js .sidebar.is-dragging {
+    transition: none;
+    user-select: none;
+  }
+
+  /* The resize handle is a desktop affordance. */
+  .sidebar__resize {
+    display: none;
   }
 
   /* The drawer's own close button (Sidebar renders it when it has an id);
@@ -331,5 +446,12 @@
 
   .js .sidebar--has-close > .sidebar__brand {
     padding-inline-end: var(--space-8);
+  }
+}
+
+@media (forced-colors: active) {
+  .sidebar__resize::before {
+    forced-color-adjust: none;
+    background: Highlight;
   }
 }

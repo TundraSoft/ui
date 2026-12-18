@@ -4417,7 +4417,28 @@ function entries(routes: DemoRoutes, state: CatalogueState): Omit<CatalogueEntry
             })
           }</div>`,
         ),
+        c(
+          "collapsed: true — rendered as the rail by the server, so nothing snaps after the first paint; the toggle is already Expand sidebar (#cat-sb-collapsed)",
+          html`<div class="cat-sidebar-frame">${
+            Sidebar({ id: "cat-sb-collapsed", items: menuItems, collapsible: true, collapsed: true })
+          }</div>`,
+        ),
+        c(
+          'resizable, and collapsible: { shortcut: "[" } — drag the end edge (or focus it and use the arrow keys); [ collapses and expands (#cat-sb-resize)',
+          html`<div class="cat-sidebar-frame">${
+            Sidebar({
+              id: "cat-sb-resize",
+              brand: html`
+                <span class="sidebar__brand-mark">A</span><span class="sidebar__brand-label">Acme</span>
+              `,
+              items: menuItems,
+              collapsible: { shortcut: "[" },
+              resizable: true,
+            })
+          }</div>`,
+        ),
         c("SidebarToggle", SidebarToggle({ targetId: "cat-sb-1", label: "Menu" })),
+        c("SidebarToggle — the default face: menu, turning into x while open", SidebarToggle({ targetId: "cat-sb-1" })),
       ],
     },
     {

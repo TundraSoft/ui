@@ -1791,6 +1791,27 @@ const ownUsage: Record<string, UsageExample[]> = {
           }],
         }),
     },
+    {
+      title: "A bar that lifts on scroll, marks the current link and folds what does not fit",
+      note:
+        '`scroll: "shadow"` adds a shadow once the page has moved (`"hide"` slides the bar away on the way down). `indicator` draws a bar under the current link that glides after the pointer. `overflow: "more"` folds the links that do not fit into a trailing More panel from 768px.',
+      render: () =>
+        Navbar({
+          id: "docs-bar",
+          brand: "Acme",
+          scroll: "shadow",
+          indicator: true,
+          overflow: "more",
+          links: [
+            { href: "/", label: "Overview" },
+            { href: "/features", label: "Features" },
+            { href: "/integrations", label: "Integrations" },
+            { href: "/customers", label: "Customers" },
+            { href: "/pricing", label: "Pricing", active: true },
+            { href: "/changelog", label: "Changelog" },
+          ],
+        }),
+    },
   ],
   "components/otp": [
     {
@@ -2032,6 +2053,23 @@ const ownUsage: Record<string, UsageExample[]> = {
       title: "The drawer toggle for a header",
       note: "`SidebarLayout` renders one for you; use this when the header carries its own.",
       render: () => SidebarToggle({ targetId: "nav", label: "Menu" }),
+    },
+    {
+      title: "Collapsed state from a cookie, a shortcut and a resizable edge",
+      note:
+        "`collapsed` renders the rail (or the full sidebar) on the server, so nothing snaps in after the first paint; it wins over the choice the script stored. Keep it in a cookie from `sidebar:collapse` (`detail.collapsed`) and pass it back on the next render. `shortcut` makes a key toggle it; `resizable` adds a drag handle on the end edge (`sidebar:resize`, `detail.width`).",
+      render: () =>
+        Sidebar({
+          id: "app-nav",
+          brand: "Acme",
+          collapsed: true,
+          collapsible: { shortcut: "[" },
+          resizable: true,
+          items: [
+            { label: "Dashboard", href: "/", icon: Icon("dashboard", { size: 18 }), active: true },
+            { label: "Invoices", href: "/invoices", icon: Icon("invoice", { size: 18 }) },
+          ],
+        }),
     },
   ],
   "components/skeleton": [

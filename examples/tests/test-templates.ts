@@ -19,7 +19,7 @@ import { FormField } from "../../components/form-field/form-field.ts";
 import { Form } from "../../components/form/form.ts";
 import { Input } from "../../components/input/input.ts";
 import { Lightbox } from "../../components/lightbox/lightbox.ts";
-import { Navbar } from "../../components/navbar/navbar.ts";
+import { Navbar, NAVBAR_LABELS } from "../../components/navbar/navbar.ts";
 import { Sidebar } from "../../components/sidebar/sidebar.ts";
 import { SiteFooter } from "../../components/site-footer/site-footer.ts";
 import { Switch } from "../../components/switch/switch.ts";
@@ -1536,11 +1536,19 @@ function doubledAttributes(markup: string, name: string): string[] {
     links: [{ href: "/", label: "Home", active: true }, { href: "/docs", label: "Docs" }],
     actions: "Sign in",
   }));
+  // Round 4 changed it on purpose, once: the phone-menu toggle is class-only
+  // (`data-toggle-class`, so the links never get `hidden`) and draws the
+  // `menu` icon that turns into `x`; the current link says aria-current.
+  const { Icon } = await import("../../shared/icons.ts");
+  const glyph = `<span class="navbar__toggle-icon" aria-hidden="true">${out(Icon("menu", { size: 20 }))}${
+    out(Icon("x", { size: 20 }))
+  }</span>`;
   const expected = '\n    <nav  class="navbar" id="n"><div class="navbar__brand">Acme</div>\n' +
-    '        <button type="button" class="navbar__toggle js-only" data-toggle="#n-nav" aria-expanded="false"\n' +
-    '          aria-controls="n-nav" aria-label="Toggle navigation">&#9776;</button><div class="navbar__nav"\n' +
-    '          id="n-nav"><a class="navbar__link navbar__link--active" href="/">Home</a>' +
-    '<a class="navbar__link" href="/docs">Docs</a></div>\n' +
+    '        <button type="button" class="navbar__toggle js-only" data-toggle="#n-nav" data-toggle-class\n' +
+    '          aria-expanded="false" aria-controls="n-nav" aria-label="Toggle navigation">' + glyph +
+    "</button><div\n" +
+    '          class="navbar__nav" id="n-nav"><a class="navbar__link navbar__link--active" href="/" aria-current="page">' +
+    'Home</a><a class="navbar__link" href="/docs">Docs</a></div>\n' +
     '      <div class="navbar__spacer"></div><div class="navbar__actions">Sign in</div></nav>\n  ';
   check(plain === expected, `Navbar without panels no longer renders its original markup (${JSON.stringify(plain)})`);
   check(
@@ -1660,6 +1668,98 @@ function doubledAttributes(markup: string, name: string): string[] {
   check(
     defaults.includes('aria-label="Docs submenu"') && defaults.includes('id="navbar-nav-panel-0"'),
     `Navbar: default labels / ids (${defaults.slice(0, 500)})`,
+  );
+}
+
+/* ------------------------------------- Navbar and Sidebar: round 4 options */
+{
+  const links = [{ href: "/", label: "Home", active: true }, { href: "/docs", label: "Docs" }];
+  const plain = out(Navbar({ id: "n", links }));
+  check(
+    !/data-navbar-(scroll|indicator|overflow|index|more)|navbar--(scroll|indicator)|navbar__more/.test(plain),
+    `Navbar: a bar without scroll / indicator / overflow carries their hooks (${plain})`,
+  );
+  check(
+    plain.includes("data-toggle-class") && !plain.includes("&#9776;"),
+    "Navbar: the phone menu toggle is not class-only, or still draws the text glyph",
+  );
+  for (const mode of ["shadow", "hide"] as const) {
+    const bar = out(Navbar({ id: "n", links, scroll: mode }));
+    check(
+      bar.includes(`data-navbar-scroll="${mode}"`) && bar.includes(`navbar--scroll-${mode}`),
+      `Navbar({ scroll: "${mode}" }) lacks its class or hook`,
+    );
+  }
+  const ind = out(Navbar({ id: "n", links, indicator: true }));
+  check(
+    ind.includes('data-navbar-indicator=""') && /class="navbar navbar--indicator"/.test(ind),
+    "Navbar({ indicator }) lacks its class or hook",
+  );
+  // A current section: a parent button says it in its name, a parent link with aria-current="true".
+  const sections = out(Navbar({
+    id: "s",
+    links: [
+      { label: "Products", items: [{ href: "/a", label: "A", active: true }] },
+      { href: "/docs", label: "Docs", items: [{ href: "/b", label: "B", active: true }] },
+      { href: "/own", label: "Own", active: true, items: [{ href: "/c", label: "C" }] },
+    ],
+  }));
+  check(
+    /<span class="navbar__link-label">Products<span class="sr-only">, current section<\/span><\/span>/.test(sections) &&
+      /<a class="navbar__link navbar__link--active" href="\/docs" aria-current="true">/.test(sections) &&
+      /<a class="navbar__link navbar__link--active" href="\/own" aria-current="page">/.test(sections),
+    `Navbar: a current section is not announced (${sections.slice(0, 900)})`,
+  );
+  const folding = out(Navbar({
+    id: "m",
+    overflow: "more",
+    links: [
+      { href: "/a", label: "A" },
+      { label: "P", items: [{ href: "/x", label: "X" }] },
+      { href: "/q", label: "Q", mega: [{ title: "T", items: [{ href: "/y", label: "Y" }] }] },
+    ],
+  }));
+  const copies = [...folding.matchAll(/data-navbar-more-for="(\d)"/g)].map((m) => m[1]).join();
+  check(
+    folding.includes('data-navbar-overflow="more"') &&
+      folding.includes('<a class="navbar__link" href="/a" data-navbar-index="0">') &&
+      folding.includes('data-navbar-item data-navbar-index="1"') &&
+      /<div class="navbar__item navbar__more" data-navbar-item data-navbar-more hidden>/.test(folding) &&
+      folding.includes('aria-controls="m-nav-panel-more"') && folding.includes(">More</span>") && copies === "0,1,2" &&
+      /id="m-nav-panel-more-group-2">Q<\/p>\s*<ul class="navbar__sublist"\s+aria-labelledby="m-nav-panel-more-group-2">.*href="\/q".*href="\/y"/s
+        .test(folding),
+    `Navbar({ overflow: "more" }) does not render numbered links and their hidden copies (${folding.slice(0, 1400)})`,
+  );
+
+  // Sidebar: a toggle that knows both names, and the opt-ins only when asked for.
+  const sb = out(Sidebar({ id: "sb", items: [{ label: "A", href: "#a" }], collapsible: true }));
+  check(
+    sb.includes('aria-expanded="true"') && sb.includes('aria-label="Collapse sidebar"') &&
+      sb.includes('data-label-collapse="Collapse sidebar"') && sb.includes('data-label-expand="Expand sidebar"') &&
+      !/data-sidebar-collapsed|sidebar__resize|sidebar--resizable|aria-keyshortcuts|sidebar--collapsed/.test(sb),
+    `Sidebar: the collapse toggle's labels, or an opt-in rendered unasked (${sb})`,
+  );
+  const shut = out(Sidebar({ id: "sb", items: [], collapsible: { shortcut: "[" }, collapsed: true }));
+  check(
+    /class="sidebar sidebar--collapsed/.test(shut) && shut.includes('data-sidebar-collapsed="true"') &&
+      shut.includes('aria-expanded="false"') && shut.includes('aria-label="Expand sidebar"') &&
+      shut.includes('data-collapse-key="["') && shut.includes('aria-keyshortcuts="["'),
+    `Sidebar({ collapsed, collapsible: { shortcut } }) (${shut})`,
+  );
+  check(
+    out(Sidebar({ id: "sb", items: [], collapsible: true, collapsed: false })).includes(
+      'data-sidebar-collapsed="false"',
+    ) &&
+      !out(Sidebar({ id: "sb", items: [], collapsed: true })).includes("sidebar--collapsed"),
+    "Sidebar: collapsed: false is not stored as the server's choice, or collapsed applies without collapsible",
+  );
+  const wide = out(Sidebar({ id: "sb", items: [], resizable: true }));
+  check(
+    wide.includes("sidebar--resizable") &&
+      /<div class="sidebar__resize js-only"\s+role="separator" tabindex="0" aria-orientation="vertical" aria-label="Resize sidebar" aria-controls="sb"/
+        .test(wide) &&
+      !out(Sidebar({ items: [], resizable: true })).includes("sidebar__resize"),
+    `Sidebar({ resizable }) (${wide})`,
   );
 }
 
@@ -3607,7 +3707,23 @@ if (await pathExists("dist/ui.js") && await pathExists("dist/ui.css")) {
   labelled(
     "Sidebar",
     side.SIDEBAR_LABELS,
-    (labels) => side.Sidebar({ id: "sb", items: links, collapsible: true, labels }),
+    (labels) => side.Sidebar({ id: "sb", items: links, collapsible: true, resizable: true, labels }),
+    { readers: ["shared/js/collapse-sidebar.js"] },
+  );
+  labelled(
+    "Navbar",
+    NAVBAR_LABELS,
+    (labels) =>
+      Navbar({
+        id: "nb",
+        overflow: "more",
+        labels,
+        links: [{ label: "1", items: [{ href: "#2", label: "2", active: true }] }, {
+          href: "#3",
+          label: "3",
+          items: [{ href: "#4", label: "4" }],
+        }],
+      }),
   );
   labelled(
     "SidebarToggle",
@@ -3689,15 +3805,17 @@ if (await pathExists("dist/ui.js") && await pathExists("dist/ui.css")) {
     const page = createErrorTemplate({ labels });
     return html`${[404, 500, 400].map((status) => page.render({ status, requestId: "7" }, view) as Html)}`;
   });
+  // The frame's sidebar is not resizable, so it never prints `resize`.
+  const { resize: _resize, ...frameSidebarLabels } = side.SIDEBAR_LABELS;
   labelled(
     "createLayoutTemplate",
-    { ...side.SIDEBAR_LABELS, ...SIDEBAR_LAYOUT_LABELS },
+    { ...frameSidebarLabels, ...SIDEBAR_LAYOUT_LABELS },
     (labels) =>
       createLayoutTemplate({ sidebarItems: links, labels }).render({
         body: one,
       }, view) as Html,
     // Its Navbar is outside this set and prints wording of its own.
-    { loose: true },
+    { loose: true, readers: ["shared/js/collapse-sidebar.js"] },
   );
 
   for (const c of cases) {

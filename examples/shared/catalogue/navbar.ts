@@ -162,5 +162,61 @@ export function cases(): CatalogueCase[] {
         })}</div>
       `,
     ),
+    caseOf(
+      'scroll: "shadow" — the bar lifts with a shadow once the page has scrolled (#cat-nav-scroll)',
+      Navbar({
+        id: "cat-nav-scroll",
+        brand: "Acme",
+        scroll: "shadow",
+        links: [{ href: "#cat-nav-scroll", label: "Home", active: true }, { href: "#cat-nav-scroll", label: "Docs" }],
+      }),
+    ),
+    caseOf(
+      'scroll: "hide" — slides up while the page scrolls down, back on the way up; stays while focused or open (#cat-nav-hide)',
+      Navbar({
+        id: "cat-nav-hide",
+        brand: "Acme",
+        scroll: "hide",
+        links: [{ href: "#cat-nav-hide", label: "Home", active: true }, { href: "#cat-nav-hide", label: "Docs" }],
+      }),
+    ),
+    caseOf(
+      "indicator — a bar under the current link that glides to the one the pointer is over (#cat-nav-indicator)",
+      html`
+        <div class="cat-room">${Navbar({
+          id: "cat-nav-indicator",
+          brand: "Acme",
+          indicator: true,
+          links: [
+            { href: "#cat-nav-indicator", label: "Overview" },
+            { href: "#cat-nav-indicator", label: "Pricing", active: true },
+            { label: "Products", items: products("#cat-nav-indicator") },
+            { href: "#cat-nav-indicator", label: "Customers" },
+          ],
+        })}</div>
+      `,
+    ),
+    caseOf(
+      'overflow: "more" — eight links; those that do not fit fold into More, and come back as room returns (#cat-nav-more)',
+      html`
+        <div class="cat-room">${Navbar({
+          id: "cat-nav-more",
+          brand: "Acme",
+          overflow: "more",
+          indicator: true,
+          links: [
+            { href: "#cat-nav-more", label: "Overview" },
+            { href: "#cat-nav-more", label: "Features" },
+            { label: "Products", items: products("#cat-nav-more") },
+            { href: "#cat-nav-more", label: "Integrations" },
+            { href: "#cat-nav-more", label: "Customers" },
+            { href: "#cat-nav-more", label: "Pricing" },
+            { href: "#cat-nav-more", label: "Changelog", active: true },
+            { href: "#cat-nav-more", label: "Contact sales" },
+          ],
+          actions: Button({ label: "Sign in", size: "sm" }),
+        })}</div>
+      `,
+    ),
   ];
 }
