@@ -40,14 +40,25 @@
     padding: 0;
   }
 
+  /* The narrative is on the inverse surface, and inside it the whole
+     palette is turned over (styles/mixins.css): a heading, muted text, a
+     link or a button there reads as it would on the page — before, only
+     the text colour flipped and an <h2> kept the page's dark heading
+     colour on the dark panel. */
+  .layout--auth-split {
+    @mixin inverse-capture;
+    background: var(--color-canvas);
+    color: var(--color-text);
+  }
+
   .layout--auth-split .layout__auth-narrative {
+    @mixin inverse-remap;
     display: flex;
     flex-direction: column;
     justify-content: center;
     gap: var(--space-6);
     padding: var(--space-10) var(--space-8);
-    background: var(--color-surface-inverse);
-    color: var(--color-text-inverse);
+    background: var(--color-surface);
   }
 
   .layout--auth-split .layout__auth-form {

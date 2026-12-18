@@ -4,7 +4,8 @@
  * turns any of them into the `RapidTemplate` a rAPId app hands to
  * `ui.layout`.
  */
-export { StackedLayout, type StackedLayoutProps } from "./stacked/stacked.ts";
+export type { LayoutHeaderWidth, LayoutWidth } from "./header.ts";
+export { StackedLayout, type StackedLayoutProps, type StackedLayoutWidth } from "./stacked/stacked.ts";
 export {
   SIDEBAR_LAYOUT_LABELS,
   SidebarLayout,

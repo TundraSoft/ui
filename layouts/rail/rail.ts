@@ -3,7 +3,9 @@ import { type Attrs, classAttrs, renderAttrs } from "../../shared/attrs.ts";
 import { Icon } from "../../shared/icons.ts";
 import { resolveLabels } from "../../shared/labels.ts";
 import { Sheet } from "../../components/sheet/sheet.ts";
-import { frameHeader } from "../header.ts";
+import { frameHeader, type LayoutWidth } from "../header.ts";
+
+export type { LayoutHeaderWidth, LayoutWidth } from "../header.ts";
 
 /** The text `RailLayout` prints of its own. */
 export type RailLayoutLabels = {
@@ -73,7 +75,15 @@ export type RailLayoutProps = {
    */
   subheader?: Html;
   content: Html;
-  width?: "fluid" | "boxed";
+  /**
+   * Under the content, beside the rail (above the tab bar on a phone,
+   * which pads it clear of the bar instead of the content).
+   */
+  footer?: Html;
+  /** @default "fluid" */
+  width?: LayoutWidth;
+  /** Header is sticky by default. */
+  stickyHeader?: boolean;
   contentId?: string;
   /**
    * The phone tab bar: labels under the icons, and a "More" tab for what
@@ -151,6 +161,7 @@ export function RailLayout(props: RailLayoutProps): Html {
     : "";
 
   const overflowFrom = props.items.length - overflow.length;
+  const main = html`<main class="layout__content" id="${props.contentId ?? "main-content"}">${props.content}</main>`;
   return html`<div${
     classAttrs(
       "layout layout--rail",
@@ -158,6 +169,8 @@ export function RailLayout(props: RailLayoutProps): Html {
       props.width === "boxed" && "layout--boxed",
       showLabels && "layout--rail-labels",
       overflow.length > 0 && "layout--rail-more",
+      props.footer !== undefined && "layout--has-footer",
+      props.stickyHeader === false && "layout--static-header",
     )
   }>${
     frameHeader(props.header, props.subheader)
@@ -165,7 +178,9 @@ export function RailLayout(props: RailLayoutProps): Html {
     props.brand && html`<span class="layout__rail-brand">${props.brand}</span>`
   }${props.items.map((item, i) => link(item, i >= overflowFrom))}${more}${
     props.end && html`<span class="layout__rail-end">${props.end}</span>`
-  }</nav>${sheet}<main class="layout__content" id="${
-    props.contentId ?? "main-content"
-  }">${props.content}</main></div></div>`;
+  }</nav>${sheet}${
+    props.footer === undefined
+      ? main
+      : html`<div class="layout__column">${main}<footer class="layout__footer">${props.footer}</footer></div>`
+  }</div></div>`;
 }

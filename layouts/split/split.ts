@@ -21,11 +21,17 @@ export type SplitLayoutProps = {
    * `/inbox/42` → detail). The detail should carry its own back link.
    */
   mobileView?: "pane" | "detail";
+  /** Under both panes, the full width: a status line, legal links. The page scrolls to it past the panes. */
+  footer?: Html;
+  /** Header is sticky by default. */
   stickyHeader?: boolean;
   attrs?: Attrs;
 };
 
-/** Master/detail two-pane frame; one pane at a time on phones. */
+/**
+ * Master/detail two-pane frame; one pane at a time on phones. A skip link
+ * aimed at `#<contentId>` (the detail) lets a keyboard pass a long list.
+ */
 export function SplitLayout(props: SplitLayoutProps): Html {
   return html`<div${
     classAttrs(
@@ -39,5 +45,7 @@ export function SplitLayout(props: SplitLayoutProps): Html {
     props.paneId ?? "pane"
   }">${props.pane}</section><main class="layout__content" id="${
     props.contentId ?? "main-content"
-  }">${props.content}</main></div></div>`;
+  }">${props.content}</main></div>${
+    props.footer && html`<footer class="layout__footer">${props.footer}</footer>`
+  }</div>`;
 }
