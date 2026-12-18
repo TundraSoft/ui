@@ -59,25 +59,47 @@ export function entry(_routes: DemoRoutes, _state: CatalogueState): CatalogueEnt
         }),
       ),
       caseOf(
-        "tone inverse",
+        "ground inverse — every colour token re-mapped, as an inverse Section; both CTAs read on the dark ground (#cat-hero-inverse)",
         Hero({
           eyebrow: "New",
           title: "Dark on purpose",
-          text: "The inverse surface, text re-mapped.",
+          text: "The inverse surface, every token re-mapped.",
           actions,
-          tone: "inverse",
+          ground: "inverse",
+          attrs: { id: "cat-hero-inverse" },
         }),
       ),
       caseOf(
-        "tone accent · align start · no media",
+        "ground accent · align start · no media",
         Hero({
           title: "A soft wash of the accent",
           text: "A gradient with a plain fallback.",
-          tone: "accent",
+          ground: "accent",
           align: "start",
         }),
       ),
-      caseOf("tone default", Hero({ title: "Just the words", tone: "default", align: "center" })),
+      caseOf(
+        "ground sunken · headingLevel 2 — a hero further down a page (#cat-hero-sunken)",
+        Hero({
+          title: "A band on the sunken ground",
+          text: "Its title is an h2: the page has its h1 already.",
+          ground: "sunken",
+          headingLevel: 2,
+          align: "center",
+          attrs: { id: "cat-hero-sunken" },
+        }),
+      ),
+      caseOf(
+        "mediaFrame false — the picture brings its own shape: no radius, clip or shadow (#cat-hero-plain-media)",
+        Hero({
+          title: "An illustration, unframed",
+          text: "A transparent drawing needs no card around it.",
+          media: picture(43),
+          mediaFrame: false,
+          attrs: { id: "cat-hero-plain-media" },
+        }),
+      ),
+      caseOf("ground default", Hero({ title: "Just the words", ground: "default", align: "center" })),
       caseOf(
         "fill + footer — hero and its facts strip are the first screen: 100svh minus --hero-fill-offset (the sticky header) (#cat-hero-fill)",
         Hero({

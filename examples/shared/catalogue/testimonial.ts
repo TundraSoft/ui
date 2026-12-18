@@ -1,4 +1,5 @@
 /** Catalogue cases for components/testimonial — see examples/shared/catalogue.ts. */
+import { html } from "@tundralibs/rapid/ui";
 import { Avatar } from "../../../components/avatar/avatar.ts";
 import { Testimonial, TestimonialGrid, type TestimonialProps } from "../../../components/testimonial/testimonial.ts";
 import { caseOf, type CatalogueEntryInput, type CatalogueState } from "../catalogue.ts";
@@ -39,6 +40,43 @@ export function entry(_routes: DemoRoutes, _state: CatalogueState): CatalogueEnt
         Testimonial({ ...voices[0], variant: "large", logo: undefined }),
       ),
       caseOf("variant plain", Testimonial({ ...voices[1], variant: "plain" })),
+      caseOf(
+        "rating 4.6 — drawn and read as 4.6 (a liquid fill draws the tenths) · source, href and date (#cat-testimonial-source)",
+        Testimonial({
+          ...voices[1],
+          id: "cat-testimonial-source",
+          rating: 4.6,
+          source: "G2",
+          href: "#",
+          date: "March 2026",
+        }),
+      ),
+      caseOf(
+        "a quote of paragraphs — the marks hang on the first and last one · labels.openQuote / closeQuote (#cat-testimonial-blocks)",
+        Testimonial({
+          id: "cat-testimonial-blocks",
+          variant: "plain",
+          name: "Élodie Martin",
+          role: "Gérante, Atelier Martin",
+          quote: html`
+            <p>Nous avons arrêté de relancer nos clients.</p>
+            <p>Les rappels partent seuls, et l'argent arrive.</p>
+          `,
+          labels: { openQuote: "« ", closeQuote: " »" },
+          attrs: { lang: "fr" },
+        }),
+      ),
+      caseOf(
+        "a text quote in French — labels.openQuote / closeQuote (#cat-testimonial-fr)",
+        Testimonial({
+          id: "cat-testimonial-fr",
+          variant: "plain",
+          quote: "Le premier outil que notre comptable n'a pas voulu remplacer.",
+          name: "Jamie Sun",
+          labels: { openQuote: "« ", closeQuote: " »" },
+          attrs: { lang: "fr" },
+        }),
+      ),
       caseOf(
         "variant card · rating 3 · no avatar",
         Testimonial({ ...voices[2], variant: "card", avatar: undefined, rating: 3 }),

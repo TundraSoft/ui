@@ -80,6 +80,9 @@ export const COMPARE_TABLE_LABELS: CompareTableLabels = {
   hint: "About {feature}",
 };
 
+/** The heading level of the group titles, when they should be headings. */
+export type CompareTableHeadingLevel = 2 | 3 | 4 | 5 | 6;
+
 export type CompareTableProps = {
   /** Names the plan tabs' radio group and every hint (`<id>-plan-<n>`, `<id>-hint-<group>-<row>`). */
   id: string;
@@ -108,10 +111,26 @@ export type CompareTableProps = {
    * `--scroll-padding-top` by default. @default true
    */
   stickyHeader?: boolean;
+  /**
+   * Make each group title a heading of this level too (inside its row
+   * header cell), so a reader moving by headings finds the groups — one
+   * below the title the table sits under. Without it a group title is a
+   * row-group header only.
+   */
+  headingLevel?: CompareTableHeadingLevel;
   /** Built-in text, any subset replaced (see {@link CompareTableLabels}). */
   labels?: Partial<CompareTableLabels>;
   attrs?: Attrs;
 };
+
+function groupHeading(level: CompareTableHeadingLevel | undefined, title: string | Html): string | Html {
+  if (level === 2) return html`<h2 class="compare-table__group-heading">${title}</h2>`;
+  if (level === 3) return html`<h3 class="compare-table__group-heading">${title}</h3>`;
+  if (level === 4) return html`<h4 class="compare-table__group-heading">${title}</h4>`;
+  if (level === 5) return html`<h5 class="compare-table__group-heading">${title}</h5>`;
+  if (level === 6) return html`<h6 class="compare-table__group-heading">${title}</h6>`;
+  return title;
+}
 
 function mark(value: CompareValue | undefined, labels: CompareTableLabels): Html {
   if (value === true) {
@@ -215,12 +234,14 @@ export function CompareTable(props: CompareTableProps): Html {
       group.title &&
       html`
         <tr
-          class="compare-table__group"><th scope="rowgroup" class="compare-table__group-title">${group
-            .title}</th>${plans.map((p, i) =>
-              html`<td class="${
-                cx("compare-table__cell", p.recommended && "compare-table__cell--recommended")
-              }" data-plan="${String(i + 1)}"></td>`
-            )}</tr>
+          class="compare-table__group"><th scope="rowgroup" class="compare-table__group-title">${groupHeading(
+            props.headingLevel,
+            group.title,
+          )}</th>${plans.map((p, i) =>
+            html`<td class="${
+              cx("compare-table__cell", p.recommended && "compare-table__cell--recommended")
+            }" data-plan="${String(i + 1)}"></td>`
+          )}</tr>
       `
     }${group.features.map((f, r) => row(f, g, r))}</tbody>`
   );

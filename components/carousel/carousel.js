@@ -7,6 +7,10 @@
  * right however the track was scrolled. `data-carousel-loop` wraps at the
  * ends; `data-carousel-autoplay="<ms>"` advances on a timer that pauses
  * while the region is hovered or holds focus, and while it is off screen.
+ * Its `[data-carousel-rotate]` button stops it for good (the root gets
+ * `data-carousel-stopped`; the button is renamed `data-label-start`) and
+ * starts it again. A slide change is announced in `[data-carousel-status]`
+ * (`data-label-position`) — never while the slides rotate by themselves.
  *
  * A stacked carousel (`stack*`: the stylesheet turns the track into a
  * grid) is left alone — no keys, no autoplay. `data-carousel-scroll="page"`
@@ -268,10 +272,27 @@
     return state.get(root)?.index ?? 0;
   }
 
+  /** Whether the slides are turning by themselves right now. */
+  const rotating = (root) => {
+    const s = state.get(root);
+    return !!s?.autoplay && !root.hasAttribute("data-carousel-paused");
+  };
+
+  function announce(root, index) {
+    const status = root.querySelector("[data-carousel-status]");
+    if (!status) return;
+    const text = root.getAttribute("data-label-position") || "{n} of {total}";
+    status.textContent = text.replace("{n}", String(index + 1)).replace("{total}", String(slidesOf(root).length));
+  }
+
   function setActive(root, index) {
     const s = state.get(root);
     if (!s || s.index === index) return;
+    const first = s.index < 0;
     s.index = index;
+    // The first pick is the page loading, not a change; a rotation nobody
+    // asked for is not announced either.
+    if (!first && !rotating(root)) announce(root, index);
     const slides = slidesOf(root);
     root.querySelectorAll("[data-carousel-to]").forEach((dot) => {
       if (Number(dot.getAttribute("data-carousel-to")) === index) dot.setAttribute("aria-current", "true");
@@ -289,7 +310,7 @@
     const s = state.get(root);
     if (!s || !s.autoplay) return;
     clearTimeout(s.timer);
-    if (s.hovered || s.focused || !s.visible || reduced() || stacked(root) || pinned(root)) {
+    if (s.stopped || s.hovered || s.focused || !s.visible || reduced() || stacked(root) || pinned(root)) {
       root.setAttribute("data-carousel-paused", "");
       return;
     }
@@ -311,6 +332,7 @@
       hovered: false,
       focused: false,
       visible: true,
+      stopped: false,
       timer: 0,
     };
     state.set(root, s);
@@ -380,7 +402,24 @@
     schedule(root);
   }
 
+  /** The stop / start button: a person's stop holds whatever the pointer does next. */
+  function toggleRotation(root, button) {
+    const s = state.get(root);
+    if (!s) return;
+    s.stopped = !s.stopped;
+    root.toggleAttribute("data-carousel-stopped", s.stopped);
+    const name = root.getAttribute(s.stopped ? "data-label-start" : "data-label-stop");
+    if (name) button.setAttribute("aria-label", name);
+    schedule(root);
+  }
+
   document.addEventListener("click", (event) => {
+    const rotate = event.target.closest?.("[data-carousel-rotate]");
+    if (rotate) {
+      const root = rotate.closest("[data-carousel]");
+      if (root) toggleRotation(root, rotate);
+      return;
+    }
     const prev = event.target.closest?.("[data-carousel-prev]");
     const next = event.target.closest?.("[data-carousel-next]");
     const dot = event.target.closest?.("[data-carousel-to]");

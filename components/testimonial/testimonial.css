@@ -29,22 +29,13 @@
   width: auto;
 }
 
+/* The rating is the kit's read-only Rating. */
 .testimonial__rating {
-  display: inline-flex;
-  gap: 2px;
-  color: var(--color-border-strong);
+  align-self: flex-start;
 }
 
-.testimonial__star {
-  display: inline-flex;
-}
-
-.testimonial__star--on {
-  color: var(--color-warning);
-}
-
-.testimonial__star--on svg {
-  fill: currentColor;
+.testimonial--large .testimonial__rating {
+  align-self: center;
 }
 
 .testimonial__quote {
@@ -54,12 +45,37 @@
   text-wrap: pretty;
 }
 
-.testimonial__quote::before {
-  content: "\201C";
+/* The marks are `labels.openQuote` / `labels.closeQuote` (data-label-*),
+   so a page in another language sets its own. A quote of paragraphs
+   (attr() can only read the element the mark hangs on) hangs the page
+   language's own marks (`quotes: auto` follows `lang`) on its first and
+   last paragraph, not on lines of their own. */
+.testimonial__quote:not(.testimonial__quote--blocks)::before {
+  content: attr(data-label-open-quote);
 }
 
-.testimonial__quote::after {
-  content: "\201D";
+.testimonial__quote:not(.testimonial__quote--blocks)::after {
+  content: attr(data-label-close-quote);
+}
+
+.testimonial__quote--blocks {
+  quotes: auto;
+}
+
+.testimonial__quote--blocks > :first-child::before {
+  content: open-quote;
+}
+
+.testimonial__quote--blocks > :last-child::after {
+  content: close-quote;
+}
+
+.testimonial__quote--blocks > * {
+  margin: 0;
+}
+
+.testimonial__quote--blocks > * + * {
+  margin-block-start: var(--space-3);
 }
 
 .testimonial__by {
@@ -85,9 +101,28 @@
   font-weight: var(--font-weight-semibold);
 }
 
-.testimonial__role {
+.testimonial__role,
+.testimonial__meta {
   font-size: var(--font-size-xs);
   color: var(--color-text-muted);
+}
+
+.testimonial__source {
+  color: inherit;
+}
+
+a.testimonial__source {
+  text-decoration: underline;
+  text-underline-offset: 0.2em;
+}
+
+a.testimonial__source:hover {
+  color: var(--color-text);
+}
+
+a.testimonial__source:focus-visible {
+  @mixin focus-ring var(--ring-offset);
+  border-radius: var(--radius-sm);
 }
 
 /* One big quote, centred — a section of its own. */
@@ -102,7 +137,9 @@
   font-family: var(--font-family-display);
   font-size: clamp(var(--font-size-xl), 3vw, var(--font-size-3xl));
   font-weight: var(--font-weight-medium);
-  line-height: var(--line-height-tight);
+  /* Between tight and base: a pull quote runs to several lines on a
+     phone, where the tight leading crowded them. */
+  line-height: calc((var(--line-height-tight) + var(--line-height-base)) / 2);
   letter-spacing: var(--letter-spacing-tight);
   text-wrap: balance;
 }
@@ -123,11 +160,15 @@
   align-items: stretch;
 }
 
-@media screen and (min-width: 768px) {
-  .testimonial-grid--2 {
+/* One column, two from 576px, `columns` from 992px — the FeatureGrid's
+   ladder. */
+@media screen and (min-width: 576px) {
+  .testimonial-grid {
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
+}
 
+@media screen and (min-width: 992px) {
   .testimonial-grid--3 {
     grid-template-columns: repeat(3, minmax(0, 1fr));
   }

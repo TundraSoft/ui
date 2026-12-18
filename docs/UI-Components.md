@@ -3407,11 +3407,13 @@ Hero({
   size: "lg",
   parallax: true,
 });
-FeatureGrid({
+Section({
   title: "Everything the finance team asked for",
-  columns: "3",
-  variant: "cards",
-  items: [{ icon: Icon("invoice"), title: "Recurring invoices", text: "Set it once." }, …],
+  content: FeatureGrid({
+    columns: "3",
+    variant: "cards",
+    items: [{ icon: Icon("invoice"), title: "Recurring invoices", text: "Set it once.", href: "/recurring" }, …],
+  }),
 });
 PricingTable({
   toggle: { monthly: "Monthly", yearly: "Yearly", note: "Two months free" },
@@ -3420,26 +3422,42 @@ PricingTable({
     price: "$49",
     priceYearly: "$490",
     period: "/mo",
-    features: ["10 seats", { label: "Audit log", included: false }],
+    features: ["10 seats", { label: "SSO", hint: "SAML and OIDC." }, { label: "Audit log", included: false }],
     action: Button({ label: "Choose Team", block: true }),
-    featured: true,
+    recommended: true,
     badge: "Popular",
   }, …],
+  recommendedFirst: true,
 });
 ```
 
-The hero's `tone` paints it on the surface, inverse (ink) or an accent wash; `parallax` lets the media drift on scroll;
-`fill` makes it the first screen (`100svh` minus `--hero-fill-offset`, the sticky header by default), with a `footer`
-strip (facts, logos) inside it. A plan's name is the card's title (`--pricing-name-size`, default `--font-size-2xl`).
-The pricing toggle is a real radio group that `pricing.js` mirrors onto `data-billing`; without the script both prices
-show. `toggle.value` is the period the page opens on (read the submitted `name`, default `billing`, back into it after a
-round trip).
+The hero's `ground` is a Section's vocabulary — `default`, `sunken`, an `accent` wash or `inverse` — and an inverse hero
+re-maps every colour token through the same shared rule as an inverse Section (`styles/mixins.css`), so its buttons,
+links and fields need no variant. Its title is an `h1` (`headingLevel` for a hero further down a page) and its sizes
+stay above a Section's at every width. `mediaFrame: false` drops the media's radius, clip and shadow for a picture with
+its own shape; a framed picture's shadow is no longer clipped by the hero. `parallax` lets the media drift on scroll —
+only beside the text in a split layout from 992px, and only downwards (away from the actions) when stacked; the text
+always paints above it. `fill` makes it the first screen (`100svh` minus `--hero-fill-offset`, the sticky header by
+default), with a `footer` strip (facts, logos) inside it.
+
+A FeatureGrid has no heading of its own: put it in a Section, which titles it, and its items' titles are `h3`s
+(`headingLevel` otherwise). A linked item is clickable as a whole; its title carries an arrow, underlines on hover and
+the arrow nudges. Columns run one on a phone, two from 576px and `columns` from 992px.
+
+A plan's name is the card's title (`--pricing-name-size`, default `--font-size-2xl`; an `h2` unless `headingLevel`).
+`recommended` (the same name as CompareTable's) draws the plan raised with a badge — `labels.recommended`
+("Recommended") unless `badge` says otherwise — and `recommendedFirst` puts it first on a phone. An excluded feature is
+struck through and says "Not included" to a screen reader (`labels.excluded`); a feature's `hint` adds an `InfoTip`
+beside it. Four plans are two by two from 768px and four across from 992px, the recommended plan raised only when the
+row is one row. The pricing toggle is the kit's `Segmented` (a real radio group, `.pricing__toggle` on its root) that
+`pricing.js` mirrors onto `data-billing`; without the script both prices show. `toggle.value` is the period the page
+opens on (read the submitted `name`, default `billing`, back into it after a round trip).
 
 Give a plan a numeric `amount` (and `amountYearly`) instead of a `price` string and it prints as a `RollingNumber` in
 the table's `currency` (ISO 4217, default `"USD"`; the server formats in `locale`, the script in `<html lang>`), so the
 digits roll when the period changes. `toggle.save` adds a badge beside the switch that pops in while yearly is picked
 and leaves through `uiMotion.exit`: its text, or `true` for `labels.save` ("Save {percent}%") with the saving worked out
-from the featured plan's amounts (else the largest). A plan's `seats`
+from the recommended plan's amounts (else the largest). A plan's `seats`
 (`{ id, name, min, max, step, value, label,
 control: "slider" | "number", period }`) adds the kit's `Slider` or
 `NumberInput` and a total — amount × seats, "per month" by default — that rolls as the count changes. The seat control
@@ -3496,7 +3514,7 @@ Section({
 Section({
   title: "How reminders are timed",
   titleId: "reminders",
-  level: 3,
+  headingLevel: 3,
   width: "narrow",
   ground: "sunken",
   content,
@@ -3507,12 +3525,12 @@ One band of a page: an optional header (eyebrow, title, lead, actions) over its 
 (`sm`, `md`, `lg`; fluid between a phone and a desktop), `width` the container (`default`, a `narrow` reading measure,
 `wide`, or `bleed` — the content runs edge to edge and the header keeps the page column), `ground` what it paints
 (`default` none, `sunken`, an `accent` wash, or `inverse`) and `divider` a hairline along its top. The `id` is the
-anchor and names the title (`<id>-title`), which labels the `<section>`; `level` (1–4, default 2) picks the heading and
-its size, a scale that keeps each level above the next and a level-2 title above any card or plan title set inside it
-(`--section-title-size-1…4`). Inside an `inverse` section the text, surface, border, primary, accent and focus-ring
-tokens are re-mapped (and the `-inverse` ones turned back), so a `Button`, a `Card`, an `Input`, a link or a tooltip
-placed there needs no variant of its own; status colours are left alone. Anchors land under the sticky header through
-the page's own `scroll-padding-top` — `--section-scroll-margin` adds to it where the scroller is not the page.
+anchor and names the title (`<id>-title`), which labels the `<section>`; `headingLevel` (1–6, default 2) picks the
+heading and its size, a scale that keeps each level above the next and a level-2 title above any card or plan title set
+inside it (`--section-title-size-1…4`). Inside an `inverse` section the text, surface, border, primary, accent and
+focus-ring tokens are re-mapped (and the `-inverse` ones turned back), so a `Button`, a `Card`, an `Input`, a link or a
+tooltip placed there needs no variant of its own; status colours are left alone. Anchors land under the sticky header
+through the page's own `scroll-padding-top` — `--section-scroll-margin` adds to it where the scroller is not the page.
 
 ### [CompareTable](./reference/components-compare-table.md), [LogoCloud](./reference/components-logo-cloud.md)
 
@@ -3540,7 +3558,7 @@ LogoCloud({
   logos: [{ alt: "Northwind", src: "/img/logos/northwind.svg", width: 168, height: 40, href: "/customers/northwind" }, …],
   columns: "5",
 });
-LogoCloud({ ariaLabel: "Our customers", logos, marquee: true, tone: "muted" });
+LogoCloud({ id: "press", ariaLabel: "Our customers", logos, marquee: true, tone: "muted" });
 ```
 
 A compare table is a real `<table>`: plan columns (`scope="col"`) with a name, a price and a call to action, feature
@@ -3553,73 +3571,106 @@ a row of plan tabs — radios and sibling selectors, so it works with no script 
 a phone one and a bit plans, loses its pinned plan header (an overflow box captures `position: sticky`) and makes every
 row a scrub; the tabs stay pinned instead, so a tap flips the rows in view to another plan. `"scroll"` keeps every
 column and scrolls sideways with the feature column pinned, for a spec sheet whose plans must stay side by side. Sitting
-on a ground of its own (a card), give the pinned cells that ground: `--compare-table-ground`.
+on a ground of its own (a card), give the pinned cells that ground: `--compare-table-ground`. `headingLevel` makes each
+group title a heading too (inside its row-group header), so a reader moving by headings finds the groups.
 
 A logo cloud draws every logo at one height (`--logo-cloud-height`), from an image (`src`, `alt`, and the artwork's own
 `width` / `height`, so its box is reserved; `loading="lazy" decoding="async"`) or an inline `svg`, optionally linked. It
 is a grid (`columns`: two on a phone, three from 576px, `columns` from 992px) or, with `marquee`, one endlessly
 scrolling row in CSS alone: the list between two `aria-hidden` copies whose links leave the tab order, edges faded, held
 still under the pointer and while focus is inside (the browser scrolls a focused logo into view), and a static wrapped
-row under reduced motion. `tone: "muted"` paints every logo one mid grey that reads on the light and the dark ground
-(`--logo-cloud-muted-filter`) until it is hovered or focused; use artwork with a transparent ground. That grey flattens
-everything, so a logo drawn as a filled badge (a word knocked out of a shape) becomes a grey block: `tone: "grayscale"`
-drops the colour but keeps light and dark apart, faded a little (`--logo-cloud-grayscale-filter`,
-`--logo-cloud-grayscale-opacity`). `rel` (a linked logo's `<a>`, e.g. `"nofollow"`) and `referrerPolicy` (an image
-logo's `referrerpolicy`, e.g. `"no-referrer"` for a third-party host) can be set on the cloud for every logo, or on a
-logo, which wins.
+row under reduced motion. A pause button (a checkbox in CSS alone, first in the tab order, drawn after the row; its name
+is `labels.pause`) stops it for good, as WCAG 2.2.2 asks of anything that moves for more than five seconds. One pass
+takes `--logo-cloud-duration` (32s), a knob of its own rather than a multiple of the UI motion tokens. `tone: "muted"`
+paints every logo one mid grey that reads on the light and the dark ground (`--logo-cloud-muted-filter`) until it is
+hovered or focused; use artwork with a transparent ground. That grey flattens everything, so a logo drawn as a filled
+badge (a word knocked out of a shape) becomes a grey block: `tone: "grayscale"` drops the colour but keeps light and
+dark apart, faded a little (`--logo-cloud-grayscale-filter`, `--logo-cloud-grayscale-opacity`). `rel` (a linked logo's
+`<a>`, e.g. `"nofollow"`) and `referrerPolicy` (an image logo's `referrerpolicy`, e.g. `"no-referrer"` for a third-party
+host) can be set on the cloud for every logo, or on a logo, which wins.
 
 ### [Testimonial](./reference/components-testimonial.md), [SiteFooter](./reference/components-site-footer.md)
 
 ```ts
 TestimonialGrid({
   columns: "3",
-  items: [{ quote: "We got paid 11 days faster.", name: "Priya N.", role: "CFO, Northwind", rating: 5, avatar: Avatar({ initials: "PN" }) }, …],
+  items: [{
+    quote: "We got paid 11 days faster.",
+    name: "Priya N.",
+    role: "CFO, Northwind",
+    rating: 4.6,
+    source: "G2",
+    href: "https://www.g2.com/…",
+    date: "March 2026",
+    avatar: Avatar({ initials: "PN" }),
+  }, …],
 });
 SiteFooter({
   brand: html`<span class="sidebar__brand-mark">A</span> Acme`,
   tagline: "Invoicing for teams.",
   columns: [{ title: "Product", links: [{ label: "Pricing", href: "/pricing" }] }, { title: "Company", links }],
-  social: [{ label: "GitHub", href: "https://github.com/acme", icon: Icon("externalLink") }],
+  social: [{ ariaLabel: "Acme on GitHub", href: "https://github.com/acme", icon: Icon("externalLink") }],
   bottom: html`© 2026 Acme`,
+  ground: "inverse",
   tag: "div", // in a layout's footer slot, which is already a <footer>
 });
 ```
+
+A testimonial's `rating` is the kit's read-only `Rating`: a whole or half star is drawn as stars, any other fraction by
+its liquid fill, and the name says the value as given ("4.6 out of 5 stars", `labels.rating`). The quote marks are
+`labels.openQuote` / `labels.closeQuote` (French « », German „ “); a quote given as paragraphs (`Html`) hangs the page
+language's own marks on its first and last paragraph. `source` and `href` say where it was published, `date` when. A
+grid is one column on a phone, two from 576px and `columns` from 992px.
+
+The footer's link columns are one navigation landmark (`labels.nav`, "Footer"), each column an `h3` (`headingLevel`)
+directly followed by its list, which it labels; they fit as many across as there is room for
+(`--site-footer-column-min`). A social link shows only its icon, so `ariaLabel` is required. `ground` is a Section's
+vocabulary — `sunken`, or `inverse` with every colour token re-mapped, so a newsletter form inside follows.
 
 ### [Carousel](./reference/components-carousel.md), [Lightbox](./reference/components-lightbox.md)
 
 ```ts
 Carousel({
   id: "stories",
-  label: "Customer stories",
+  ariaLabel: "Customer stories",
   items: cards,
   perView: "3",
   gap: "md",
   peek: true,
   autoplay: 6000,
 });
-Lightbox({ id: "office", items: photos.map((p) => ({ src: p.src, alt: p.alt, caption: p.caption })) });
+Lightbox({
+  id: "office",
+  items: photos.map((p) => ({ src: p.src, srcset: p.srcset, sizes: "90vw", alt: p.alt, caption: p.caption })),
+});
 photos.map((p, i) =>
   LightboxLink({ controls: "office", index: i, href: p.src, content: html`<img src="${p.thumb}" alt="${p.alt}">` })
 );
 ```
 
 The carousel is a scroll-snap track: it scrolls by hand with nothing loaded, and the script adds prev/next, dots, arrow
-keys, the active slide and autoplay that pauses on hover, focus and off-screen. `controls: "sides"` puts 44px arrows at
-the slides' middle edges (outside them where the viewport has room). `stack: "sm" | "md" | "lg"`, `stackReducedMotion`
-and `stackNoScript` turn the track into a plain grid of the slides below that breakpoint, under reduced motion, or
-without the script. `scroll: "page"` drives the track from the page: pinned under the header with the slides filling the
-frame, in a band of that screen plus one per later slide; each slide holds for `hold` (default 0.8) of its screen and
-the outgoing one fades through the brief move; buttons, dots and keys scroll the page. A slide taller than the frame
-stacks the carousel instead of being clipped. `effect: "depth"` is the carousel depth: the slide in the middle faces you
-and its neighbours turn away, and shrink as they leave it (`--carousel-depth-width`, `-turn`, `-shrink`; `-dim` fades
-them too, off by default because faded text falls below 4.5:1); slides snap to the middle and the buttons centre the
-next one. Reduced motion keeps a flat row. `effect: "coverflow"` snaps the same way but tucks the neighbours in behind
-the middle slide, overlapping it, turned away, smaller and blurred the further they are; `coverflow` picks the look,
+keys, the active slide and autoplay that pauses on hover, focus and off-screen. With `autoplay` a stop / start button
+leads the bar (`labels.stop`, `labels.start`; WCAG 2.2.2): a stop holds whatever the pointer does next. A slide change a
+person makes is announced politely ("2 of 5", `labels.position`); one the autoplay makes is not. Dots are drawn in the
+control colour (`--color-border-control`), at least 3:1 against the page. `controls: "sides"` puts 44px arrows at the
+slides' middle edges (outside them where the viewport has room). `stack: "sm" | "md" | "lg"`, `stackReducedMotion` and
+`stackNoScript` turn the track into a plain grid of the slides below that breakpoint, under reduced motion, or without
+the script. `scroll: "page"` drives the track from the page: pinned under the header with the slides filling the frame,
+in a band of that screen plus one per later slide; each slide holds for `hold` (default 0.8) of its screen and the
+outgoing one fades through the brief move; buttons, dots and keys scroll the page. A slide taller than the frame stacks
+the carousel instead of being clipped. `effect: "depth"` is the carousel depth: the slide in the middle faces you and
+its neighbours turn away, and shrink as they leave it (`--carousel-depth-width`, `-turn`, `-shrink`; `-dim` fades them
+too, off by default because faded text falls below 4.5:1); slides snap to the middle and the buttons centre the next
+one. Reduced motion keeps a flat row. `effect: "coverflow"` snaps the same way but tucks the neighbours in behind the
+middle slide, overlapping it, turned away, smaller and blurred the further they are; `coverflow` picks the look,
 `"tilt"` (that one, the default), `"overlap"` (overlapping, flat) or `"side"` (side by side, no overlap). The knobs are
 `--carousel-coverflow-pull`, `-turn`, `-shrink`, `-blur` and `-darken`. Blur rather than fading shows the distance, so
 the middle slide keeps full contrast; under reduced motion the slides sit flat and side by side, still blurred. The
 lightbox is a `<dialog>` opened by any `LightboxLink` (a plain link to the full image without the script): keys, swipe,
-counter, caption, backdrop click, and focus back on the thumbnail.
+counter, caption, backdrop click, and focus back on the thumbnail. Each step is announced ("Image 2 of 6: …",
+`labels.announce`); an image still loading is veiled with a turning ring, one that fails says so (`labels.error`); an
+item's `srcset` / `sizes` let the browser pick the file for the screen. The backdrop is denser than the page's media
+scrim (`--lightbox-scrim`, 0.9 black) and the counter sits on a ground of its own.
 
 ### [BeforeAfter](./reference/components-before-after.md)
 
@@ -3675,15 +3726,20 @@ ScrollSteps({ id: "story", steps: [{ content: step1, media: shot1 }, { content: 
 ```
 
 A reading-progress bar driven by `--scroll-progress` (pure CSS where scroll-driven animations exist, a rAF script
-elsewhere). A count-up renders its final `Intl`-formatted value in the markup and animates from `from` once, when it
-first enters the viewport, ending on the exact server text — never a 0 at rest. Scroll steps pin a stage while the page
-scrolls through the steps' text, cross-fading each step's media and marking the current one `aria-current` — the step
-whose text is nearest the viewport's middle, so picture and text never disagree; a step's opening heading is drawn at
-`--scroll-steps-title-size` (default `--font-size-3xl`, a `clamp()` works), and `dim: false` keeps every step at full
-text colour. `transition: "fade-in"` hides the outgoing picture at once and fades only the new one in — for pictures of
-different sizes, which a cross-fade (the default) shows through each other. On a phone the stage unpins and every step
-shows its media in order. A reveal block the page jumps past (an anchor link, Home) is revealed as soon as it is above
-the viewport, so a fade block is never left invisible.
+elsewhere). A count-up renders its final `Intl`-formatted value in the markup — what a screen reader, a search engine,
+paper and a no-script page get — and with the script shows `from` at once (so the final value never flashes and snaps
+back), keeps the final value's width reserved (the digits never shift the line) and counts up once when it first enters
+the viewport, ending on the exact server text. `format` takes the Chart's names — `number`, `integer`, `compact`,
+`percent`, `currency:XXX`, `unit:<intl unit>` or `{ intl, prefix, suffix }` — so one vocabulary formats a chart axis and
+the figure above it. Use CountUp for a figure that arrives once; `RollingNumber` for a value that changes while the page
+is open (a price per period, a live count). Scroll steps pin a stage while the page scrolls through the steps' text,
+cross-fading each step's media and marking the current one `aria-current` — the step whose text is nearest the
+viewport's middle, so picture and text never disagree; a step's opening heading is drawn at `--scroll-steps-title-size`
+(default `--font-size-3xl`, a `clamp()` works), and `dim: false` keeps every step at full text colour.
+`transition: "fade-in"` hides the outgoing picture at once and fades only the new one in — for pictures of different
+sizes, which a cross-fade (the default) shows through each other. On a phone the stage unpins and every step shows its
+media in order. A reveal block the page jumps past (an anchor link, Home) is revealed as soon as it is above the
+viewport, so a fade block is never left invisible.
 
 ---
 

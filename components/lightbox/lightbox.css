@@ -33,8 +33,10 @@
 
 /* The fallback is for a browser whose ::backdrop cannot read custom
    properties (see the reset's dialog::backdrop). */
+/* Denser than the page's media scrim: the page under it must not show
+   through behind the chrome. `--lightbox-scrim` retunes it. */
 .lightbox::backdrop {
-  background: var(--color-media-scrim, rgb(0 0 0 / 0.6));
+  background: var(--lightbox-scrim, rgb(0 0 0 / 0.9));
   animation: ui-fade-in var(--duration-enter) var(--ease-out);
 }
 
@@ -48,6 +50,45 @@
 
 .lightbox.is-closing::backdrop {
   animation: ui-fade-out var(--duration-exit) var(--ease-exit) forwards;
+}
+
+/* Loading: the image is veiled (the previous one never shows under the
+   new caption) and a ring turns in the middle. */
+.lightbox__figure[data-loading] .lightbox__image {
+  opacity: 0;
+}
+
+.lightbox__figure[data-loading]::after {
+  content: "";
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  width: var(--space-8);
+  height: var(--space-8);
+  margin: calc(-0.5 * var(--space-8)) 0 0 calc(-0.5 * var(--space-8));
+  border: var(--border-width-thick) solid var(--color-on-media);
+  border-inline-end-color: transparent;
+  border-radius: var(--radius-full);
+  animation: lightbox-spin 0.8s linear infinite;
+}
+
+@keyframes lightbox-spin {
+  to {
+    rotate: 1turn;
+  }
+}
+
+/* Failed: the message stands in for the picture. */
+.lightbox__figure[data-error] .lightbox__image {
+  display: none;
+}
+
+.lightbox__error {
+  margin: 0;
+  padding: var(--space-8) var(--space-6);
+  border-radius: var(--radius-md);
+  background: var(--color-media-scrim);
+  font-size: var(--font-size-sm);
 }
 
 /* The image swap: a fresh image fades in. */
@@ -65,12 +106,14 @@
   gap: var(--space-3);
 }
 
+/* On a ground of its own: never text straight over the page beneath. */
 .lightbox__counter {
-  padding-inline: var(--space-2);
+  padding: var(--space-1) var(--space-2);
+  border-radius: var(--radius-full);
+  background: var(--color-media-scrim);
   font-family: var(--font-family-mono);
   font-size: var(--font-size-xs);
   font-variant-numeric: tabular-nums;
-  opacity: 0.8;
 }
 
 .lightbox__close,
@@ -89,6 +132,7 @@
 }
 
 .lightbox__figure {
+  position: relative;
   display: flex;
   flex-direction: column;
   align-items: center;

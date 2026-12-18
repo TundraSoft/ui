@@ -17,8 +17,11 @@ export type SectionGround = "default" | "sunken" | "accent" | "inverse";
  * none (the content runs edge to edge; the header keeps the page column).
  */
 export type SectionWidth = "default" | "narrow" | "wide" | "bleed";
-/** The title's heading level. */
-export type SectionLevel = 1 | 2 | 3 | 4;
+/**
+ * The title's heading level: 2–6 as on every kit component that prints a
+ * title, plus 1 for a section that is the page's opening band.
+ */
+export type SectionHeadingLevel = 1 | 2 | 3 | 4 | 5 | 6;
 
 export type SectionProps = {
   /**
@@ -33,9 +36,9 @@ export type SectionProps = {
   title?: string | Html;
   /**
    * The title's heading level; its size follows the level, a step under
-   * the page's `Hero`. @default 2
+   * the page's `Hero` (5 and 6 are set like 4). @default 2
    */
-  level?: SectionLevel;
+  headingLevel?: SectionHeadingLevel;
   /** A sentence or two under the title. */
   lead?: string | Html;
   /** Buttons or links: beside the title from 768px when `align` is `start`, under the lead otherwise. */
@@ -60,11 +63,13 @@ export type SectionProps = {
   attrs?: Attrs;
 };
 
-function heading(level: SectionLevel, id: string | undefined, title: string | Html): Html {
+function heading(level: SectionHeadingLevel, id: string | undefined, title: string | Html): Html {
   const attrs = renderAttrs({ class: "section__title", id });
   if (level === 1) return html`<h1${attrs}>${title}</h1>`;
   if (level === 3) return html`<h3${attrs}>${title}</h3>`;
   if (level === 4) return html`<h4${attrs}>${title}</h4>`;
+  if (level === 5) return html`<h5${attrs}>${title}</h5>`;
+  if (level === 6) return html`<h6${attrs}>${title}</h6>`;
   return html`<h2${attrs}>${title}</h2>`;
 }
 
@@ -79,6 +84,12 @@ function heading(level: SectionLevel, id: string | undefined, title: string | Ht
  * `inverse` section re-maps the text, surface, border, primary, accent and
  * focus-ring tokens, so buttons, links, cards and inputs placed inside
  * follow without a rule of their own; status colours are left alone.
+ *
+ * The section's header is the one to use for a block inside it: a
+ * `FeatureGrid`, `PricingTable` or `TestimonialGrid` placed in `content`
+ * takes no title of its own (its `title` would print a second header and
+ * nest a landmark), and its items' headings take `headingLevel` one
+ * below this section's.
  *
  * Anchor links land under the sticky header through the page's own
  * `scroll-padding-top`; `--section-scroll-margin` adds to it where the
@@ -97,7 +108,7 @@ export function Section(props: SectionProps): Html {
   );
   const text = (props.eyebrow || hasTitle || props.lead) &&
     html`<div class="section__heading">${props.eyebrow && html`<p class="section__eyebrow">${props.eyebrow}</p>`}${
-      hasTitle && heading(props.level ?? 2, titleId, props.title!)
+      hasTitle && heading(props.headingLevel ?? 2, titleId, props.title!)
     }${props.lead && html`<p class="section__lead">${props.lead}</p>`}</div>`;
   const header = (text || props.actions) &&
     html`<header class="section__header">${text}${

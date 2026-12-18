@@ -244,6 +244,14 @@
   color: var(--color-text);
 }
 
+/* A group title that is also a heading (`headingLevel`) looks the same. */
+.compare-table__group-heading {
+  margin: 0;
+  font: inherit;
+  letter-spacing: inherit;
+  color: inherit;
+}
+
 .compare-table__feature {
   font-weight: var(--font-weight-medium);
   color: var(--color-text);

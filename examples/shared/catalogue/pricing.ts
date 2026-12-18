@@ -29,7 +29,7 @@ const plans: PricingPlan[] = [
       included: false,
     }],
     action: Button({ label: "Start 14-day trial", href: "#" }),
-    featured: true,
+    recommended: true,
     badge: "Most popular",
   },
   {
@@ -59,7 +59,7 @@ export function entry(_routes: DemoRoutes, _state: CatalogueState): CatalogueEnt
     name: "pricing",
     cases: [
       caseOf(
-        "columns 3 · monthly/yearly toggle · a featured plan (#cat-pricing-3)",
+        "columns 3 · monthly/yearly toggle · a recommended plan (#cat-pricing-3)",
         PricingTable({
           plans,
           columns: "3",
@@ -112,16 +112,39 @@ export function entry(_routes: DemoRoutes, _state: CatalogueState): CatalogueEnt
       ),
       caseOf("columns 2 · no toggle", PricingTable({ plans: plans.slice(0, 2), columns: "2" })),
       caseOf(
-        "columns 4",
+        "columns 4 — two by two from 768px (the recommended plan's raise only from 992px, four across), four across from 992px (#cat-pricing-4)",
         PricingTable({
+          id: "cat-pricing-4",
           plans: [...plans, {
             ...plans[2],
             name: "Enterprise",
             price: "Let's talk",
             period: undefined,
-            featured: false,
+            recommended: false,
           }],
           columns: "4",
+        }),
+      ),
+      caseOf(
+        "recommendedFirst — the recommended plan leads on a phone · feature hints (an InfoTip) · headingLevel 3 · the default badge (labels.recommended) (#cat-pricing-first)",
+        PricingTable({
+          id: "cat-pricing-first",
+          recommendedFirst: true,
+          headingLevel: 3,
+          columns: "3",
+          plans: [
+            plans[0],
+            {
+              ...plans[1],
+              badge: undefined,
+              features: [
+                "Unlimited invoices",
+                { label: "Automatic reminders", hint: "Three reminders, timed around the due date." },
+                { label: "Multi-currency", included: false, hint: "Bill in 30 currencies on Business." },
+              ],
+            },
+            plans[2],
+          ],
         }),
       ),
     ],

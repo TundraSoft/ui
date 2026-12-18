@@ -134,3 +134,29 @@
     --color-accent-strong: color-mix(in oklab, var(--inverse-accent) 86%, var(--inverse-ink));
   }
 }
+
+/*
+ * The inverse ground, shared by Section and Hero so the two can never
+ * drift apart. `inverse-band` goes on the band (it keeps the page's
+ * values under private names and sets the band's text colour); the band
+ * also sets `--inverse-ground`, the colour it paints (where
+ * `inverse-capture` paints `--color-surface-inverse` itself). `inverse-remap`
+ * (above) goes one level down, on the container(s): it re-maps every token a
+ * component reads for text, surfaces, borders, the primary and accent
+ * buttons, links and the focus ring to its counterpart — and the
+ * `-inverse` tokens back to the page's plain ones, so a tooltip or an ink
+ * toast inside still stands off its ground. (One level down because a
+ * custom property that referred to a token while re-declaring it on the
+ * same element would be a cycle.) `--ring-color` is re-declared because a
+ * custom property resolves its var()s where it is declared. Status
+ * colours are not re-mapped. Without color-mix() the quieter steps fall
+ * back to the nearest solid token.
+ */
+@define-mixin inverse-band {
+  --inverse-ink: var(--color-text-inverse);
+  --inverse-accent: var(--color-accent-inverse);
+  --inverse-flip-ground: var(--color-surface);
+  --inverse-flip-ink: var(--color-text);
+  --inverse-flip-accent: var(--color-accent);
+  color: var(--inverse-ink);
+}

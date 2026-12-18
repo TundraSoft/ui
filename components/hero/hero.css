@@ -5,10 +5,16 @@
  */
 .hero {
   --hero-padding-block: clamp(var(--space-10), 12vw, var(--space-16));
+  --hero-ground: var(--color-canvas);
   position: relative;
-  overflow: hidden;
+  /* Clip what drifts or spills sideways, but let the media's shadow and
+     its parallax drift reach past the band's edge by up to the shadow's
+     own reach: `hidden` cut the shadow flat at the band's bottom. (A
+     browser without overflow-clip-margin clips at the edge.) */
+  overflow: clip;
+  overflow-clip-margin: var(--space-12);
   padding-block: var(--hero-padding-block);
-  background: var(--color-canvas);
+  background: var(--hero-ground);
   color: var(--color-text);
 }
 
@@ -18,7 +24,11 @@
   gap: var(--space-8);
 }
 
+/* Above the media: a drifting or overlapping picture never covers the
+   actions, which stay clickable. */
 .hero__body {
+  position: relative;
+  z-index: 1;
   display: flex;
   flex-direction: column;
   align-items: flex-start;
@@ -36,16 +46,19 @@
   color: var(--color-accent);
 }
 
+/* The scale stays above a Section's titles at every width, on a phone
+   too: lg (38px at 375) over a Section level-1 (30px), md (30px) over a
+   Section level-2 (27px). */
 .hero__title {
   margin: 0;
-  font-size: clamp(var(--font-size-3xl), 6vw, calc(var(--font-size-4xl) * 1.5));
+  font-size: clamp(calc(var(--font-size-4xl) * 0.95), 6vw, calc(var(--font-size-4xl) * 1.5));
   line-height: 1.02;
   letter-spacing: var(--letter-spacing-tighter);
   text-wrap: balance;
 }
 
 .hero--md .hero__title {
-  font-size: clamp(var(--font-size-2xl), 4.5vw, var(--font-size-4xl));
+  font-size: clamp(var(--font-size-3xl), 4.5vw, var(--font-size-4xl));
 }
 
 .hero__text {
@@ -76,6 +89,13 @@
   display: block;
   width: 100%;
   height: auto;
+}
+
+/* `mediaFrame: false`: the media as it is, no frame of the hero's own. */
+.hero__media--plain {
+  border-radius: 0;
+  overflow: visible;
+  box-shadow: none;
 }
 
 /* A strip at the foot of the band (facts, logos). */
@@ -117,39 +137,29 @@
   justify-content: center;
 }
 
-/* Tones. The inverse ground re-maps the text tokens locally, so every
-   component inside follows; the accent wash is a soft gradient with a
-   plain fallback for a browser without color-mix(). */
+/* Grounds — a Section's vocabulary and, for the inverse one, the same
+   token re-map (styles/mixins.css `inverse-band` / `inverse-remap`): a
+   Button, a link, a Card or an Input inside follows with no rule of its
+   own. The containers carry the re-map; the band paints the ground. */
+.hero--sunken {
+  --hero-ground: var(--color-surface-sunken);
+}
+
+.hero--sunken > .hero__inner,
+.hero--sunken > .hero__footer {
+  --color-canvas: var(--hero-ground);
+}
+
 .hero--inverse {
-  --color-text: var(--color-text-inverse);
-  --color-text-muted: var(--color-text-inverse);
-  background: var(--color-surface-inverse);
-  color: var(--color-text-inverse);
+  --hero-ground: var(--color-surface-inverse);
+  --inverse-ground: var(--hero-ground);
+
+  @mixin inverse-band;
 }
 
-.hero--inverse .hero__text {
-  opacity: 0.8;
-}
-
-.hero--inverse .hero__eyebrow {
-  color: var(--color-accent-inverse);
-}
-
-/* An outline button keeps its light surface, which the re-mapped text
-   colour would vanish on: on the inverse ground it is a ghost outline. */
-.hero--inverse .btn--outline {
-  background: transparent;
-  border-color: var(--color-text-inverse);
-  color: var(--color-text-inverse);
-  box-shadow: none;
-}
-
-.hero--inverse .btn--outline:hover {
-  background: var(--color-surface-inverse);
-  @supports (color: color-mix(in oklab, red, blue)) {
-    background: color-mix(in oklab, var(--color-text-inverse) 12%, var(--color-surface-inverse));
-  }
-  border-color: var(--color-text-inverse);
+.hero--inverse > .hero__inner,
+.hero--inverse > .hero__footer {
+  @mixin inverse-remap;
 }
 
 .hero--accent {
@@ -160,6 +170,15 @@
       color-mix(in oklab, var(--color-accent) 14%, var(--color-canvas)),
       var(--color-canvas) 60%
     );
+  }
+}
+
+/* Forced colours drop the ground: a hairline keeps the band apart. */
+@media (forced-colors: active) {
+  .hero--sunken,
+  .hero--accent,
+  .hero--inverse {
+    border-block: var(--border-width) solid CanvasText;
   }
 }
 

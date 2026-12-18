@@ -93,13 +93,14 @@ export function entry(_routes: DemoRoutes, _state: CatalogueState): CatalogueEnt
     name: "compare-table",
     cases: [
       caseOf(
-        "4 plans · narrow switch (the default) — group headings, ticks and crosses, text and markup cells, hints, a linked feature, a recommended plan; below 768px one plan at a time behind the plan tabs, no script (#cat-compare)",
+        "4 plans · narrow switch (the default) · headingLevel 3 (group titles are h3s too) — group headings, ticks and crosses, text and markup cells, hints, a linked feature, a recommended plan; below 768px one plan at a time behind the plan tabs, no script (#cat-compare)",
         CompareTable({
           id: "cat-compare",
           caption: "What each plan includes",
           plans,
           groups,
           narrow: "switch",
+          headingLevel: 3,
         }),
       ),
       caseOf(

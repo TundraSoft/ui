@@ -224,6 +224,15 @@
   font-variant-numeric: tabular-nums;
 }
 
+/* While it counts it holds the final figure's width (reveal.js writes
+   min-inline-size), the running digits against the end edge — the way a
+   counter grows — so nothing beside it moves. */
+.count-up[data-counting] {
+  display: inline-block;
+  text-align: end;
+  white-space: nowrap;
+}
+
 /* ---------------------------------------------------- scrollytelling */
 .scroll-steps {
   --scroll-steps-band: 80vh;

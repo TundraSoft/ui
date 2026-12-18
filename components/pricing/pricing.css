@@ -5,78 +5,16 @@
   gap: var(--space-6);
 }
 
-/* The monthly / yearly switch: radios under labels, the checked one
-   raised on a surface — the Segmented idiom, without its script. */
-.pricing__toggle {
-  display: inline-flex;
+/* The monthly / yearly switch is the kit's Segmented (it wears
+   .pricing__toggle for a theme's rules); the note and the saving badge sit
+   beside it. */
+.pricing__switch {
+  display: flex;
+  flex-wrap: wrap;
   align-items: center;
-  gap: 2px;
-  padding: 3px;
-  border: var(--border-width) solid var(--color-border);
-  border-radius: var(--radius-md);
-  background: var(--color-surface-sunken);
-}
-
-.pricing__toggle-option {
-  position: relative;
-  display: inline-flex;
-  align-items: center;
-  height: calc(var(--control-height-sm) - 6px);
-  padding-inline: var(--space-3);
-  border-radius: var(--radius-sm);
-  font-size: var(--font-size-sm);
-  font-weight: var(--font-weight-medium);
-  color: var(--color-text-muted);
-  cursor: pointer;
-  transition: background var(--transition-fast), color var(--transition-fast), box-shadow var(--transition-fast);
-}
-
-.pricing__toggle-input {
-  position: absolute;
-  inset: 0;
-  width: 100%;
-  height: 100%;
-  margin: 0;
-  opacity: 0;
-  cursor: pointer;
-}
-
-.pricing__toggle-input:checked + .pricing__toggle-label {
-  color: var(--color-text);
-}
-
-.pricing__toggle-option:has(.pricing__toggle-input:checked) {
-  background: var(--color-surface);
-  box-shadow: var(--shadow-sm);
-}
-
-.pricing__toggle-option:has(.pricing__toggle-input:focus-visible) {
-  @mixin focus-ring 1px;
-}
-
-/* Firefox before 121 has no :has(): the option's ground and focus ring
-   move onto the label, which fills the option instead. */
-@supports not selector(:has(*)) {
-  .pricing__toggle-option {
-    padding-inline: 0;
-  }
-
-  .pricing__toggle-label {
-    align-self: stretch;
-    display: flex;
-    align-items: center;
-    padding-inline: var(--space-3);
-    border-radius: inherit;
-  }
-
-  .pricing__toggle-input:checked + .pricing__toggle-label {
-    background: var(--color-surface);
-    box-shadow: var(--shadow-sm);
-  }
-
-  .pricing__toggle-input:focus-visible + .pricing__toggle-label {
-    @mixin focus-ring 1px;
-  }
+  justify-content: center;
+  gap: var(--space-2);
+  max-width: 100%;
 }
 
 .pricing__toggle-note {
@@ -108,7 +46,7 @@
     var(--shadow-sm);
 }
 
-.pricing__plan--featured {
+.pricing__plan--recommended {
   border-color: var(--color-accent);
   box-shadow: 0 0 0 1px var(--color-accent), var(--shadow-lg);
 }
@@ -318,8 +256,24 @@
   color: var(--color-success);
 }
 
+.pricing__feature-label {
+  min-width: 0;
+}
+
+/* What a plan lacks: struck through, an x, and words for a screen reader
+   (labels.excluded, visually hidden). */
 .pricing__feature--off {
   color: var(--color-text-subtle);
+}
+
+.pricing__feature--off .pricing__feature-label {
+  text-decoration: line-through;
+}
+
+/* A feature's help button sits on the label's first line. */
+.pricing__feature > .tooltip {
+  flex: 0 0 auto;
+  margin-inline-start: calc(-1 * var(--space-1));
 }
 
 .pricing__feature--off .pricing__feature-icon {
@@ -335,6 +289,10 @@
   width: 100%;
 }
 
+/* Plans side by side from 768px (four two by two, then four across from
+   992px). The recommended plan stands a little proud of its neighbours —
+   only where every plan shares one row: in a two-by-two grid the raise
+   would misalign the row. */
 @media screen and (min-width: 768px) {
   .pricing--2 .pricing__plans {
     grid-template-columns: repeat(2, minmax(0, 1fr));
@@ -348,24 +306,26 @@
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
 
-  /* The featured plan stands a little proud of its neighbours. */
-  .pricing__plan--featured {
+  .pricing--2 .pricing__plan--recommended,
+  .pricing--3 .pricing__plan--recommended {
     translate: 0 calc(-1 * var(--space-2));
   }
 }
 
-@media screen and (min-width: 1200px) {
+@media screen and (min-width: 992px) {
   .pricing--4 .pricing__plans {
     grid-template-columns: repeat(4, minmax(0, 1fr));
   }
+
+  .pricing--4 .pricing__plan--recommended {
+    translate: 0 calc(-1 * var(--space-2));
+  }
 }
 
-/* Forced colours drop the chosen period's ground. A rule of its own: a
-   browser without :has() drops a selector list that contains it. */
-@media (forced-colors: active) {
-  .pricing__toggle-option:has(.pricing__toggle-input:checked) {
-    forced-color-adjust: none;
-    background: Highlight;
-    color: HighlightText;
+/* `recommendedFirst`: on a phone, where plans stack, the recommended plan
+   leads. */
+@media screen and (max-width: 767.98px) {
+  .pricing--recommended-first .pricing__plan--recommended {
+    order: -1;
   }
 }
