@@ -285,8 +285,15 @@
   // setup would not do; the observer below sees both.
   globalThis.uiInit.ready(initAll);
   // The engine is a `defer`red script that runs after this bundle but
-  // before `load` — try again then. init is idempotent.
-  addEventListener("load", initAll);
+  // before `load` — try again then. init is idempotent. If it is still not
+  // there (a CSP, offline, a blocked CDN), show each chart's data table.
+  addEventListener("load", () => {
+    initAll();
+    if (typeof globalThis.ApexCharts !== "undefined") return;
+    document.querySelectorAll(SELECTOR).forEach((el) => {
+      if (el.querySelector(".chart__data")) el.classList.add("chart--fallback");
+    });
+  });
 
   new MutationObserver((mutations) => {
     for (const mutation of mutations) {

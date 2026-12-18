@@ -37,6 +37,79 @@
 }
 
 /* The engine's own tooltip/menu chrome, on our tokens. */
+/* The series as a table (Chart's `table`): for screen readers while the
+   chart is drawn, and in its place when there is no script or the engine
+   never loaded (chart.js marks .chart--fallback on `load`). */
+.chart__data {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  margin: -1px;
+  overflow: hidden;
+  clip: rect(0, 0, 0, 0);
+  white-space: nowrap;
+  border: 0;
+}
+
+.chart--fallback .chart__data {
+  position: static;
+  width: 100%;
+  height: auto;
+  margin: 0;
+  overflow: visible;
+  clip: auto;
+  white-space: normal;
+  border-collapse: collapse;
+  font-size: var(--font-size-sm);
+  font-variant-numeric: tabular-nums;
+}
+
+.chart--fallback .chart__reserve {
+  display: none;
+}
+
+.chart--fallback .chart__data caption {
+  padding-block-end: var(--space-2);
+  font-weight: var(--font-weight-semibold);
+  text-align: start;
+}
+
+.chart--fallback .chart__data :is(th, td) {
+  padding: var(--space-1) var(--space-2);
+  border-block-end: var(--border-width) solid var(--color-border-subtle);
+  text-align: start;
+}
+
+.chart--fallback .chart__data td {
+  text-align: end;
+}
+
+@media (scripting: none) {
+  .chart .chart__data {
+    position: static;
+    width: 100%;
+    height: auto;
+    margin: 0;
+    overflow: visible;
+    clip: auto;
+    white-space: normal;
+    font-size: var(--font-size-sm);
+  }
+
+  .chart .chart__reserve {
+    display: none;
+  }
+}
+
+/* Legend toggles: a 24px target (WCAG 2.5.8), they were 16px tall. */
+.chart .apexcharts-legend-series {
+  display: inline-flex !important;
+  align-items: center;
+  min-height: 24px;
+  margin-block: 2px !important;
+}
+
 .chart .apexcharts-tooltip,
 .chart .apexcharts-menu {
   background: var(--color-surface);

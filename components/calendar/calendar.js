@@ -1,7 +1,7 @@
 /*
  * Calendar: "+N more" unfolds the day's hidden event chips. The chips are
- * server-rendered with `hidden`, so a page without JS shows the first
- * few and the button is inert; the month links are plain links (or rAPId
+ * server-rendered `.calendar__event--folded`, so a page without JS shows
+ * the first few and the button is inert (a phone's agenda lists them all); the month links are plain links (or rAPId
  * swaps) and need nothing here.
  */
 (() => {
@@ -10,11 +10,10 @@
     if (!button) return;
     const day = button.closest(".calendar__day");
     if (!day) return;
-    day.querySelectorAll(".calendar__event[hidden]").forEach((chip) => {
-      chip.hidden = false;
-    });
+    const folded = [...day.querySelectorAll(".calendar__event--folded")];
+    folded.forEach((chip) => chip.classList.remove("calendar__event--folded"));
     button.setAttribute("aria-expanded", "true");
-    // The button hides itself (CSS); keep the keyboard somewhere useful.
-    day.querySelector(".calendar__event:not([hidden])")?.focus?.();
+    // The button hides itself (CSS); keep the keyboard on the first chip it unfolded.
+    folded[0]?.focus?.();
   });
 })();

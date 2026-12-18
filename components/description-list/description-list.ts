@@ -10,7 +10,7 @@ import { cx } from "../../shared/classnames.ts";
  */
 export type DescriptionListLayout = "stacked" | "inline" | "columns";
 
-export type DescriptionListSize = "sm" | "md";
+export type DescriptionListSize = "sm" | "md" | "lg";
 
 export type DescriptionItem = {
   /** The key. */
