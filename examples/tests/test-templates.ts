@@ -4230,7 +4230,6 @@ if (await pathExists("dist/ui.js") && await pathExists("dist/ui.css")) {
       'data-msg-date="when"',
       'data-label-date-required="when"',
     );
-    has(
   }
 }
 
