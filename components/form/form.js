@@ -186,6 +186,15 @@
     if (help) help.hidden = slotsIn(box, "form-field__error").length > 0;
   }
 
+  /** A new message slot goes before the field's help, else at the end of
+   * the field, else (no field) right after the control's outer wrapper. */
+  function place(slot, control) {
+    const field = fieldOf(control);
+    const help = field?.querySelector(":scope > .form-field__help");
+    if (field) (help ?? field).insertAdjacentElement(help ? "beforebegin" : "beforeend", slot);
+    else outerOf(control).insertAdjacentElement("afterend", slot);
+  }
+
   function describe(target, add, remove) {
     const ids = (target.getAttribute("aria-describedby") || "").split(/\s+/).filter((id) => id && !remove.includes(id));
     for (const id of add) if (id && !ids.includes(id)) ids.push(id);
@@ -216,9 +225,7 @@
         if (urgent) error.setAttribute("role", "alert");
         else error.setAttribute("aria-live", "polite");
         if (errorId(control) && !document.getElementById(errorId(control))) error.id = errorId(control);
-        const help = box.querySelector(":scope > .form-field__help");
-        if (field) (help ?? field).insertAdjacentElement(help ? "beforebegin" : "beforeend", error);
-        else outerOf(control).insertAdjacentElement("afterend", error);
+        place(error, control);
       }
       if (error.textContent !== text) error.textContent = text;
       target.setAttribute("aria-invalid", "true");
@@ -257,9 +264,7 @@
     slot.setAttribute("role", "status");
     if (keyOf(control)) slot.id = `${keyOf(control)}-valid`;
     slot.textContent = text;
-    const help = box.querySelector(":scope > .form-field__help");
-    if (fieldOf(control)) (help ?? box).insertAdjacentElement(help ? "beforebegin" : "beforeend", slot);
-    else outerOf(control).insertAdjacentElement("afterend", slot);
+    place(slot, control);
     describe(proxyOf(control) ?? control, [slot.id], []);
   }
 

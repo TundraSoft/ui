@@ -1,9 +1,7 @@
 /*
  * Open layers: one stack for the floating panels a component opens (a
  * popover, a date or time picker, a colour picker, a dropdown, a context
- * menu). Each used to carry its own outside-click and Escape handling, and
- * they disagreed: some closed every open panel on Escape, some only their
- * own, some stopped the event and some did not.
+ * menu), so outside clicks and Escape close them the same way everywhere.
  *
  *   uiLayer.open(panel, { close, trigger?, inside?, dismiss? })
  *     A panel that just opened goes on top of the stack. `close(reason)`
@@ -43,14 +41,10 @@
   const indexOf = (panel) => stack.findIndex((layer) => layer.panel === panel);
   // The modal dialog on top: the one holding focus, else the last open one.
   const modal = () => {
-    try {
-      const focused = document.activeElement?.closest?.("dialog:modal");
-      if (focused) return focused;
-      const all = document.querySelectorAll("dialog:modal");
-      return all[all.length - 1] ?? null;
-    } catch {
-      return null; // no :modal support: every layer counts, as before
-    }
+    const focused = document.activeElement?.closest?.("dialog:modal");
+    if (focused) return focused;
+    const all = document.querySelectorAll("dialog:modal");
+    return all[all.length - 1] ?? null;
   };
   // The layers a key or a click may reach: all of them, or those inside the open modal.
   const reachable = () => {

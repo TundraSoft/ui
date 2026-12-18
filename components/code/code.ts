@@ -181,7 +181,7 @@ export function CodeBlock(props: CodeBlockProps): Html {
       class: "code__pre",
       // A capped block scrolls vertically and an unwrapped one sideways:
       // the server renders the tab stop (a no-JS keyboard gets in) and
-      // scroll-area.js drops it while nothing overflows.
+      // shared/js/scroll.js drops it while nothing overflows.
       tabindex: props.maxHeight || !props.wrap ? "0" : undefined,
       role: "group",
       "aria-label": props.title ?? l.region,

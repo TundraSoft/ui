@@ -112,7 +112,7 @@
    * as --consent-block-size (toast.css reads it), kept current as the card
    * changes size; it is removed when no banner shows.
    */
-  const sizing = typeof ResizeObserver === "function" ? new ResizeObserver(() => publish()) : null;
+  const sizing = new ResizeObserver(() => publish());
   function publish() {
     let size = 0;
     document.querySelectorAll("[data-consent]:not([hidden]) .consent__card").forEach((card) => {

@@ -202,7 +202,7 @@
   function setOpen(dp, on, restoreFocus, focusDay = false) {
     const o = shell(dp);
     if (!o.panel) return;
-    if (dp.classList.contains("datepicker--inline") || !globalThis.uiPicker) {
+    if (dp.classList.contains("datepicker--inline")) {
       o.panel.hidden = !on;
       dp.classList.toggle("datepicker--open", !!on);
       o.trigger?.setAttribute("aria-expanded", on ? "true" : "false");

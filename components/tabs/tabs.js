@@ -170,18 +170,16 @@
   }
 
   const watched = new WeakSet();
-  const observer = typeof ResizeObserver === "function"
-    ? new ResizeObserver((entries) =>
-      // A frame later, never inside the observer's own delivery (WebKit
-      // reports a write there as a loop); and still — a resize is no gesture.
-      requestAnimationFrame(() =>
-        entries.forEach((e) => {
-          globalThis.uiClip?.instant(e.target);
-          place(e.target);
-        })
-      )
+  const observer = new ResizeObserver((entries) =>
+    // A frame later, never inside the observer's own delivery (WebKit
+    // reports a write there as a loop); and still — a resize is no gesture.
+    requestAnimationFrame(() =>
+      entries.forEach((e) => {
+        globalThis.uiClip?.instant(e.target);
+        place(e.target);
+      })
     )
-    : null;
+  );
   // A strip that arrives is scrolled to its selected tab; after a swap
   // every strip is measured again (the layout may have moved), but one the
   // person has scrolled since stays put.

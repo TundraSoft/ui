@@ -20,11 +20,7 @@
   const panelOf = (button) => document.getElementById(button.getAttribute("aria-controls") ?? "");
   const buttonsOf = (bar) =>
     Array.from(bar.querySelectorAll("[data-menubar-button]")).filter((b) => b.getAttribute("aria-disabled") !== "true");
-  const itemsOf = (panel) =>
-    globalThis.uiMenu?.items(panel) ??
-      Array.from(panel.querySelectorAll("a[href], button:not([disabled])")).filter((el) =>
-        el.getClientRects().length > 0
-      );
+  const itemsOf = (panel) => globalThis.uiMenu.items(panel);
 
   function rove(bar, button) {
     bar.querySelectorAll("[data-menubar-button]").forEach((b) => b.setAttribute("tabindex", b === button ? "0" : "-1"));
@@ -166,7 +162,7 @@
     if (!panel?.contains(event.target)) return;
     // The kit's menu keys first (menu.js): ↑ ↓ Home End, type-ahead, and
     // → / ← into and out of a submenu; what they leave, the bar takes.
-    if (event.key !== "Escape" && event.key !== "Tab" && globalThis.uiMenu?.key(event, panel, { wrap: true })) return;
+    if (event.key !== "Escape" && event.key !== "Tab" && globalThis.uiMenu.key(event, panel, { wrap: true })) return;
     const items = itemsOf(panel);
     const i = items.indexOf(event.target);
     let next;

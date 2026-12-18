@@ -70,7 +70,7 @@ export type AlertProps = {
    * key, so it stays gone on later visits — localStorage `ui-alert:<key>`,
    * plus a cookie `ui-alert-<key>=1` a server can read to leave it out of
    * the page altogether ({@link alertDismissed}), which also spares the
-   * jump when alert.js removes it after load. Change the key to show a new
+   * jump when shared/js/dismiss.js removes it after load. Change the key to show a new
    * notice to people who dismissed the last one.
    */
   storageKey?: string;

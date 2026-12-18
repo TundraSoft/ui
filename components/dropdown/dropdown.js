@@ -244,7 +244,7 @@
       return;
     }
     const body = panel.querySelector(".dropdown__body") ?? panel;
-    if (globalThis.uiMenu?.key(event, body, { wrap: true })) return;
+    if (globalThis.uiMenu.key(event, body, { wrap: true })) return;
     if (event.key !== "ArrowDown" && event.key !== "ArrowUp") return;
     event.preventDefault();
     const next = i + (event.key === "ArrowDown" ? 1 : -1);

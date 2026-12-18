@@ -70,14 +70,6 @@
     if (s === "end") return rtl ? "left" : "right";
     return s;
   };
-  /** The viewport gutter the panels' CSS clamps use (--space-4), in px. */
-  const gutter = () => {
-    const root = document.documentElement;
-    const v = getComputedStyle(root).getPropertyValue("--space-4").trim();
-    const n = parseFloat(v);
-    if (!Number.isFinite(n)) return 16;
-    return v.endsWith("rem") ? n * parseFloat(getComputedStyle(root).fontSize) : n;
-  };
 
   const bubbleOf = (root) => root.querySelector(":scope > .tooltip__content");
   let tip = null; // the shared bubble
@@ -126,7 +118,6 @@
       side: s.side,
       align: "center",
       offset: 6,
-      gutter: gutter(),
     });
     session = s;
   }

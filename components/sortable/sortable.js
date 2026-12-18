@@ -253,8 +253,7 @@
     if (!root.hasAttribute("data-sortable-autosubmit")) return;
     const form = item.querySelector("[data-sortable-value]")?.form ?? root.closest("form");
     if (!form) return;
-    if (typeof form.requestSubmit === "function") form.requestSubmit();
-    else form.submit();
+    form.requestSubmit();
   }
 
   /* ------------------------------------------------------ pointer */

@@ -275,39 +275,15 @@
   addEventListener("resize", scheduleProgress, { passive: true });
 
   /* ---------------------------------------------------------- count-up */
-  // The format vocabulary is a Chart's (`ChartFormat`): a name, or JSON
-  // `{ intl, prefix, suffix }`.
+  // The format vocabulary is a Chart's (shared/js/format.js): a name, or
+  // JSON `{ intl, prefix, suffix }`.
   function formatter(el, decimals) {
-    const raw = el.getAttribute("data-count-format") || "number";
-    const locale = el.getAttribute("data-count-locale") || document.documentElement.lang || "en";
-    const opts = { maximumFractionDigits: decimals, minimumFractionDigits: decimals };
-    let prefix = "";
-    let suffix = "";
-    if (raw.startsWith("{")) {
-      try {
-        const spec = JSON.parse(raw);
-        Object.assign(opts, spec.intl || {});
-        prefix = spec.prefix || "";
-        suffix = spec.suffix || "";
-      } catch { /* the default */ }
-    } else if (raw === "integer") {
-      Object.assign(opts, { maximumFractionDigits: 0, minimumFractionDigits: 0 });
-    } else if (raw === "compact") {
-      Object.assign(opts, { notation: "compact", maximumFractionDigits: 1, minimumFractionDigits: 0 });
-    } else if (raw === "percent") opts.style = "percent";
-    else if (raw.startsWith("currency:")) Object.assign(opts, { style: "currency", currency: raw.slice(9) });
-    else if (raw.startsWith("unit:")) Object.assign(opts, { style: "unit", unit: raw.slice(5) });
-    // An intl object's own maximum wins over the inferred minimum.
-    if (opts.minimumFractionDigits > opts.maximumFractionDigits) {
-      opts.minimumFractionDigits = opts.maximumFractionDigits;
-    }
-    let nf;
-    try {
-      nf = new Intl.NumberFormat(locale, opts);
-    } catch {
-      nf = new Intl.NumberFormat("en", { maximumFractionDigits: decimals, minimumFractionDigits: decimals });
-    }
-    return { format: (n) => prefix + nf.format(n) + suffix };
+    const format = globalThis.uiFormat.number(el.getAttribute("data-count-format") || "number", {
+      locale: el.getAttribute("data-count-locale") || document.documentElement.lang || "en",
+      decimals,
+      name: "count-up",
+    });
+    return { format };
   }
 
   // A figure that is counting shows the running number in an aria-hidden

@@ -290,20 +290,18 @@
   // is the "ResizeObserver loop" error WebKit reports as a page error.
   const widths = new WeakMap();
   const due = new Set();
-  const sizer = typeof ResizeObserver === "function"
-    ? new ResizeObserver((entries) => {
-      for (const { target } of entries) {
-        const w = target.offsetWidth;
-        if (w && w !== widths.get(target)) due.add(target);
-      }
-      if (due.size) {
-        requestAnimationFrame(() => {
-          due.forEach((control) => autosize(control));
-          due.clear();
-        });
-      }
-    })
-    : null;
+  const sizer = new ResizeObserver((entries) => {
+    for (const { target } of entries) {
+      const w = target.offsetWidth;
+      if (w && w !== widths.get(target)) due.add(target);
+    }
+    if (due.size) {
+      requestAnimationFrame(() => {
+        due.forEach((control) => autosize(control));
+        due.clear();
+      });
+    }
+  });
   // `data-autosize-max` (Textarea({ maxRows })) caps the height at that
   // many lines, and a CSS max-height (--textarea-autosize-max) caps it too;
   // past the cap the box scrolls (`data-autosize-capped`), so the rest of

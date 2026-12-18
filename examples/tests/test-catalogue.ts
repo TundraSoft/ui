@@ -21659,22 +21659,22 @@ async function round4Gaps(group: string): Promise<void> {
       const first = {
         max: panel.style.getPropertyValue("--action-strip-max"),
         scrolls: panel.scrollWidth > panel.clientWidth + 1,
-        left: panel.hasAttribute("data-more-left"),
-        right: panel.hasAttribute("data-more-right"),
+        start: panel.hasAttribute("data-more-start"),
+        end: panel.hasAttribute("data-more-end"),
         inside: panel.getBoundingClientRect().left >= host.getBoundingClientRect().left - 1,
       };
       panel.scrollLeft = panel.scrollWidth;
       await new Promise((r) => setTimeout(r, 50));
-      return { first, endLeft: panel.hasAttribute("data-more-left"), endRight: panel.hasAttribute("data-more-right") };
+      return { first, endStart: panel.hasAttribute("data-more-start"), endEnd: panel.hasAttribute("data-more-end") };
     });
     if (!r.first.max || !r.first.scrolls) {
       fail(`action strip: an overlay with too little room should be capped and scroll (${JSON.stringify(r.first)})`);
     }
     if (!r.first.inside) fail("action strip: the capped overlay should stay inside the clipping box");
-    if (r.first.left || !r.first.right) {
-      fail(`action strip: at the start only the right edge should fade (${JSON.stringify(r.first)})`);
+    if (r.first.start || !r.first.end) {
+      fail(`action strip: at the start only the end edge should fade (${JSON.stringify(r.first)})`);
     }
-    if (!r.endLeft || r.endRight) fail("action strip: scrolled to the end only the left edge should fade");
+    if (!r.endStart || r.endEnd) fail("action strip: scrolled to the end only the start edge should fade");
     await p.close();
   });
 

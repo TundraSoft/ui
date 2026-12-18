@@ -26,44 +26,10 @@
   // Category axes whose ticks sit ON the points — tickAmount thins them.
   const THINNABLE = new Set(["line", "area", "rangeArea"]);
 
-  function intlOptions(spec) {
-    if (spec && typeof spec === "object") return spec.intl ?? { maximumFractionDigits: 2 };
-    const [kind, arg] = String(spec).split(":");
-    switch (kind) {
-      case "integer":
-        return { maximumFractionDigits: 0 };
-      case "compact":
-        return { notation: "compact", maximumFractionDigits: 1 };
-      case "percent":
-        return { style: "percent", maximumFractionDigits: 1 };
-      case "currency":
-        return { style: "currency", currency: arg || "USD" };
-      case "unit":
-        return { style: "unit", unit: arg, maximumFractionDigits: 2 };
-      case "number":
-        return { maximumFractionDigits: 2 };
-      default:
-        console.warn(`chart: unknown format "${spec}", using "number"`);
-        return { maximumFractionDigits: 2 };
-    }
-  }
-
-  /** A formatter for a spec: numbers formatted, anything else (a category
-   * name on a horizontal bar's axis, a series name) passed through. */
-  function formatter(spec) {
-    const lang = document.documentElement.lang || undefined;
-    let nf;
-    try {
-      nf = new Intl.NumberFormat(lang, intlOptions(spec));
-    } catch (error) {
-      console.warn(`chart: format ${JSON.stringify(spec)} is not valid (${error.message}), using "number"`);
-      nf = new Intl.NumberFormat(lang, { maximumFractionDigits: 2 });
-    }
-    const prefix = (spec && typeof spec === "object" && spec.prefix) || "";
-    const suffix = (spec && typeof spec === "object" && spec.suffix) || "";
-    return (value) =>
-      typeof value === "number" && Number.isFinite(value) ? `${prefix}${nf.format(value)}${suffix}` : value;
-  }
+  /** A formatter for a spec (shared/js/format.js): numbers formatted,
+   * anything else (a category name on a horizontal bar's axis, a series
+   * name) passed through. */
+  const formatter = (spec) => globalThis.uiFormat.number(spec, { name: "chart" });
 
   const assign = (obj, path, value) => {
     let at = obj;

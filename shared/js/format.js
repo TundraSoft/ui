@@ -1,0 +1,80 @@
+/*
+ * Number formats: the one parser for the format vocabulary a Chart's
+ * `format` and a CountUp's `format` share (`ChartFormat`): a name —
+ * `number`, `integer`, `compact`, `percent`, `currency:XXX`,
+ * `unit:<intl unit>` — or `{ intl, prefix, suffix }` (an object, or its
+ * JSON in an attribute).
+ *
+ *   uiFormat.number(spec, { locale?, decimals?, name? }) → (value) => text
+ *     Formats a finite number through Intl.NumberFormat in `locale`
+ *     (default `<html lang>`); anything else (a category name on a bar
+ *     chart's axis) passes through. Without `decimals` each name keeps its
+ *     own precision (two places, one for percent and compact, none for
+ *     integer); with `decimals` the figure shows exactly that many, unless
+ *     the format says fewer. `name` prefixes the console warning an unknown
+ *     or invalid format logs.
+ */
+(() => {
+  function options(spec, decimals, name) {
+    const pinned = Number.isFinite(decimals);
+    const digits = (max) =>
+      pinned
+        ? { minimumFractionDigits: decimals, maximumFractionDigits: decimals }
+        : max === undefined
+        ? {}
+        : { maximumFractionDigits: max };
+    if (spec && typeof spec === "object") return { ...digits(spec.intl ? undefined : 2), ...spec.intl };
+    const [kind, arg] = String(spec).split(":");
+    switch (kind) {
+      case "integer":
+        return { minimumFractionDigits: 0, maximumFractionDigits: 0 };
+      case "compact":
+        return { notation: "compact", minimumFractionDigits: 0, maximumFractionDigits: 1 };
+      case "percent":
+        return { style: "percent", ...digits(1) };
+      case "currency":
+        return { style: "currency", currency: arg || "USD", ...digits() };
+      case "unit":
+        return { style: "unit", unit: arg, ...digits(2) };
+      case "number":
+        return digits(2);
+      default:
+        console.warn(`${name}: unknown format "${spec}", using "number"`);
+        return digits(2);
+    }
+  }
+
+  function number(spec, { locale, decimals, name = "format" } = {}) {
+    if (typeof spec === "string" && spec.startsWith("{")) {
+      try {
+        spec = JSON.parse(spec);
+      } catch {
+        spec = "number";
+      }
+    }
+    const lang = locale || document.documentElement.lang || undefined;
+    const opts = options(spec, decimals, name);
+    // A format's own maximum wins over the minimum `decimals` implied.
+    if (opts.minimumFractionDigits > opts.maximumFractionDigits) {
+      opts.minimumFractionDigits = opts.maximumFractionDigits;
+    }
+    let nf;
+    try {
+      nf = new Intl.NumberFormat(lang, opts);
+    } catch (error) {
+      console.warn(`${name}: format ${JSON.stringify(spec)} is not valid (${error.message}), using "number"`);
+      const fallback = options("number", decimals, name);
+      try {
+        nf = new Intl.NumberFormat(lang, fallback);
+      } catch {
+        nf = new Intl.NumberFormat("en", fallback);
+      }
+    }
+    const prefix = (spec && typeof spec === "object" && spec.prefix) || "";
+    const suffix = (spec && typeof spec === "object" && spec.suffix) || "";
+    return (value) =>
+      typeof value === "number" && Number.isFinite(value) ? `${prefix}${nf.format(value)}${suffix}` : value;
+  }
+
+  globalThis.uiFormat = { number };
+})();

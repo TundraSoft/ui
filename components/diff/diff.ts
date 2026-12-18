@@ -414,7 +414,7 @@ export function DiffView(props: DiffViewProps): Html {
       data-diff>${header}<div ${renderAttrs({
         class: "diff__scroll",
         // Capped, or unwrapped (long lines scroll sideways): the server
-        // renders the tab stop and scroll-area.js drops it while nothing
+        // renders the tab stop and shared/js/scroll.js drops it while nothing
         // overflows.
         tabindex: props.maxHeight || !props.wrap ? "0" : undefined,
         role: "group",

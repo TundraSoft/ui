@@ -139,8 +139,7 @@
       if (form) {
         passing.add(close);
         try {
-          if (typeof form.requestSubmit === "function") form.requestSubmit(close);
-          else close.click();
+          form.requestSubmit(close);
         } finally {
           passing.delete(close);
         }

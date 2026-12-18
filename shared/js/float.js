@@ -192,7 +192,7 @@
     // transform, and with it the containing block the panel was placed in).
     addEventListener("transitionend", later, { capture: true, passive: true });
     addEventListener("animationend", later, { capture: true, passive: true });
-    const observer = typeof ResizeObserver === "function" ? new ResizeObserver(later) : null;
+    const observer = new ResizeObserver(later);
     observer?.observe(panel);
     if (anchor) observer?.observe(anchor);
     return () => {

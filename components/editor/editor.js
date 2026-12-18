@@ -1354,10 +1354,8 @@
     splits.set(root, state);
     // A width change rewraps both panes: measure again, a frame later (never
     // inside the observer's own delivery, which WebKit reports as a loop).
-    if (typeof ResizeObserver === "function") {
-      state.observer = new ResizeObserver(() => remeasure(root));
-      state.observer.observe(box);
-    }
+    state.observer = new ResizeObserver(() => remeasure(root));
+    state.observer.observe(box);
     measure(root);
     box.scrollTop = interp(state.anchors, 0, state.lead, from);
     follow(root);
