@@ -4,6 +4,7 @@ import { Icon } from "../../shared/icons.ts";
 import { labelAttrs, resolveLabels } from "../../shared/labels.ts";
 import { Card, CARD_LABELS, type CardProps } from "../card/card.ts";
 import { CsrfField } from "../form/form.ts";
+import type { GridGap } from "../grid/grid.ts";
 import { sortableAttrs, SortableHandle, sortableItemAttrs, type SortableLabels } from "../sortable/sortable.ts";
 
 /** The words a `CardGrid` prints of its own. */
@@ -93,6 +94,11 @@ export type CardGridProps = {
    * keyboard (Space lifts, the arrow keys move across and between rows).
    */
   sortable?: boolean | CardGridSortable;
+  /**
+   * The gutter between cards, the `Grid`'s steps: `--space-2`, the
+   * `--card-grid-gap` token (default) or `--space-6`. @default "md"
+   */
+  gap?: GridGap;
   /** Built-in text, any subset replaced — see {@link CardGridLabels}. */
   labels?: Partial<CardGridLabels>;
   attrs?: Attrs;
@@ -110,8 +116,14 @@ const fmtCount = (n: number) => n.toLocaleString("en-US");
  * with the count, the operations (`bulkActions`) and Clear once anything is
  * ticked, and offers "Select all N" at rest — its room is kept, so nothing
  * below it moves when the first card is ticked. A card that is no link is
- * its checkbox's label (a click anywhere on it ticks it). Without the
- * script the bar shows its operations and the checkboxes still post.
+ * its checkbox's label (a click anywhere on it ticks it). Shift+click (or
+ * Shift+Space on a checkbox) ticks or unticks the whole run from the card
+ * toggled last, as a table's rows do. Without the script the bar shows its
+ * operations and the checkboxes still post.
+ *
+ * CardGrid is for a collection of cards a person browses, selects or
+ * reorders; laying out a page (a main column beside an aside, a row of
+ * stat tiles) is the 12-column `Grid`.
  */
 export function CardGrid(props: CardGridProps): Html {
   const l = resolveLabels(CARD_GRID_LABELS, props.labels);
@@ -202,6 +214,7 @@ export function CardGrid(props: CardGridProps): Html {
       "data-card-grid": "",
       ...(bar ? labelAttrs({ countOne: l.countOne, countOther: l.countOther, selectAll: l.selectAll }) : {}),
     }),
+    props.gap && props.gap !== "md" && `card-grid--gap-${props.gap}`,
   );
   return html`<div ${root}>${head}${list}</div>`;
 }

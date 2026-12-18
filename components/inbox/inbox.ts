@@ -291,7 +291,7 @@ export function Inbox(props: InboxProps): Html {
   const hrefs = { unread: "?inbox=unread", all: "?inbox=all", ...props.viewHrefs };
   const head = tabs
     ? TabLinks({
-      label: l.tabs,
+      ariaLabel: l.tabs,
       variant: "pills",
       attrs: { class: "inbox__tabs" },
       items: [

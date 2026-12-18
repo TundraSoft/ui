@@ -67,7 +67,9 @@
   cursor: row-resize;
 }
 
-/* A wider hit area than the hairline it draws. */
+/* A wider hit area than the hairline it draws: a 24px band centred on it
+   (12px either side of its middle), a WCAG 2.5.8 target that a finger
+   can also start a drag on. */
 .split-pane__separator::before {
   content: "";
   position: absolute;
@@ -75,11 +77,11 @@
 }
 
 .split-pane--horizontal > .split-pane__separator::before {
-  inset-inline: calc(-1 * var(--space-2));
+  inset-inline: calc(var(--border-width) / 2 - 12px);
 }
 
 .split-pane--vertical > .split-pane__separator::before {
-  inset-block: calc(-1 * var(--space-2));
+  inset-block: calc(var(--border-width) / 2 - 12px);
 }
 
 .split-pane__grip {
@@ -136,7 +138,7 @@
 }
 
 /* Phones: stacked, the divider gone, unless asked to keep the split. */
-@media (max-width: 767px) {
+@media screen and (max-width: 767.98px) {
   .split-pane--horizontal:not(.split-pane--keep) {
     flex-direction: column;
     min-height: 0;

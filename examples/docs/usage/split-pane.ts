@@ -24,7 +24,7 @@ export const usage: Record<string, UsageExample[]> = {
           initial: 30,
           min: 20,
           max: 50,
-          label: "Resize the message list",
+          labels: { separator: "Resize the message list" },
           start: html`
             <ul class="menu__list">
               <li><a class="menu__link" href="/mail/1">Welcome</a></li>

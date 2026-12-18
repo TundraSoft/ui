@@ -1828,6 +1828,12 @@ does not rest on colour); `view: "inline"` draws each pair as one row. That is t
 an editor's text: diff them on the server and render the result. `diffWords(before, after)` returns the runs on their
 own for a layout of your own.
 
+`view: "auto"` is the choice for a page a phone also opens: side by side while the view is at least 40rem wide, and
+below that (a container query on the view itself, not the viewport) each old line stacks above its new one in a single
+column. Both a code block and a diff view cap at the kit's one height scale, `maxHeight: "sm" | "md" | "lg"` (15 / 24 /
+36rem, `--max-height-*`). A capped or unwrapped one is a keyboard tab stop only while it actually overflows, named by
+its `title` or `labels.region` ("Code" / "Changes") — the same rule ScrollArea follows (see below).
+
 ### [Chat](./reference/components-chat.md)
 
 ```ts
@@ -1999,7 +2005,7 @@ Card({
   body: html`<p>…</p>`,
   footer: Button({ label: "Action", size: "sm" }),
 });
-Card({ href: "/projects/1", media: { src, alt: "", ratio: "wide" }, title: "Linked", body });
+Card({ href: "/projects/1", media: { src, alt: "", ratio: "16x9" }, title: "Linked", body });
 Card({
   as: "button",
   interactive: true,
@@ -2012,11 +2018,15 @@ Card({
 Card({ variant: "danger", title: "Delete workspace", body, footer: Button({ label: "Delete", variant: "danger" }) });
 ```
 
-Variants outlined / elevated / flat / danger, vertical or horizontal, as a `div`, `a` or `button`, with media (four
-ratios, lazy by default, an overlay caption), header avatar/actions, split footer. On a narrow card the header's actions
-drop to a line of their own instead of squeezing the title (the heading keeps at least `--card-heading-min-width`,
-10rem, beside them), and a long title or subtitle breaks rather than overflowing. The parts (`CardMedia`, `CardHeader`,
-`CardBody`, `CardFooter`) are exported for custom compositions.
+Variants outlined / elevated / flat / danger, vertical or horizontal, as a `div`, `a` or `button`, with media (the Ratio
+names — `16x9`, the default, `4x3`, `1x1`, `21x9`, `3x4`, `9x16`; lazy by default, an overlay caption), header
+avatar/actions, split footer. The title is a real heading, an `<h3>` unless `headingLevel` (2–6) fits the page's outline
+better, so a screen-reader user can move card to card; a card that is itself a button (`as: "button"`, or `interactive`
+without a link) keeps a plain title, and a title passed as heading markup is used as it is. An `interactive` card that
+is not a link answers Enter and Space like a button (card.js). On a narrow card the header's actions drop to a line of
+their own instead of squeezing the title (the heading keeps at least `--card-heading-min-width`, 10rem, beside them),
+and a long title or subtitle breaks rather than overflowing. The parts (`CardMedia`, `CardHeader`, `CardBody`,
+`CardFooter`) are exported for custom compositions.
 
 #### Card menus, status, selection and edit in place
 
@@ -2079,8 +2089,14 @@ attribute (the cards are in no form, so a card's own posting menu item keeps one
 — which keeps its room at rest, offering "Select all N" — turns to ink with the count, the operations and Clear once a
 card is ticked. `selected` renders a selection (a reply that keeps one); `selectable: false` on an item leaves it out.
 `sortable` makes every card a Sortable item (grid orientation): drag by the grip, or Space + the arrow keys, across and
-between rows. Without the script the bar shows its operations and the boxes still post. `--card-grid-min` and
-`--card-grid-gap` size the grid.
+between rows. Shift+click, or Shift+Space on a card's box, ticks (or clears) every card between it and the one toggled
+last, as a DataTable row range does. Without the script the bar shows its operations and the boxes still post.
+`--card-grid-min` and `gap` (`sm`, `md`, `lg` — Grid's scale) size the grid.
+
+**Grid or CardGrid?** A `Grid` composes a page: a main column and an aside, a dashboard's tiles, spans you choose per
+breakpoint (or `minItem` for as many columns as fit). A `CardGrid` is a collection of like cards a person acts on —
+select, sort, a menu each — laid out as many as fit. Reach for CardGrid when the cards are records, Grid when they are
+regions.
 
 ### [Grid](./reference/components-grid.md), [PageHeader](./reference/components-page-header.md), [Toolbar](./reference/components-toolbar.md)
 
@@ -2094,11 +2110,18 @@ PageHeader({
   actions: Button({ label: "New" }),
 });
 Toolbar({ start: html`${searchInput}${statusSelect}`, end: html`${exportButton}${newButton}` });
+Grid({ minItem: "md", items: tiles.map((tile) => GridCol({ content: tile })) }); // as many ≥ 16rem columns as fit
+html`<div class="stack stack--lg">${PageHeader({ title: "Projects", headingLevel: 1 })}${Toolbar({ start })}</div>`;
 ```
 
 A number span applies from 768px (`col-N`); an object is mobile first — `xs` at every width, `sm` from 576px, `md` from
-768px, `lg` from 992px, `xl` from 1400px (`col-xs-6 col-md-4 col-xl-3`). `gap` is `sm`, `md` or `lg`. For the layout
-classes that go with it (`d-flex`, `gap-3`, `mt-4`, `text-truncate`, `hide-md` …) see the utilities layer in
+768px, `lg` from 992px, `xl` from 1200px and `xxl` from 1400px (`col-xs-6 col-md-4 col-xl-3`). `gap` is `sm`, `md` or
+`lg`. `minItem` (`sm` / `md` / `lg` = 12 / 16 / 20rem) needs no spans at all: the grid fits as many columns as hold an
+item that wide. PageHeader, Toolbar and Separator carry **no outer margin**: the parent's gap (a `.stack`, a card body,
+a layout column) or a margin utility spaces them, so they sit flush in a toolbar, a card or a dialog. PageHeader's title
+is an `<h1>` unless `headingLevel` says otherwise (`2`–`6` also tighten it, for a section inside a page). A search field
+in a Toolbar — with its clear button, an icon or a group — sizes like any other field (12–20rem). For the layout classes
+that go with it (`d-flex`, `gap-3`, `mt-4`, `text-truncate`, `hide-md` …) see the utilities layer in
 [Getting Started](./UI-Getting-Started.md#the-grid-and-the-utilities).
 
 ### [Tabs](./reference/components-tabs.md), [Collapsible](./reference/components-collapsible.md), [Wizard](./reference/components-wizard.md)
@@ -2110,9 +2133,17 @@ Tabs({
   items: [{ id: "general", label: "General", content }, { id: "billing", label: "Billing", content }],
 });
 Collapsible({ id: "faq-1", title: "What is this?", content, defaultOpen: true });
+Collapsible({ id: "filters", title: "Filters", meta: Badge({ label: "3" }), headingLevel: 4, content });
 Accordion({ id: "faq", items: [{ title: "One", content }, { title: "Two", content }] });
+Accordion({ id: "settings", multiple: true, items }); // rows open independently
 Wizard({
-  steps: [{ label: "Details", status: "done" }, { label: "Payment", status: "active" }, { label: "Review" }],
+  ariaLabel: "Checkout steps",
+  steps: [
+    { label: "Details", status: "done", href: "/checkout/details" }, // a settled step links back
+    { label: "Shipping", status: "error", href: "/checkout/shipping", description: "Postcode missing" },
+    { label: "Payment", status: "active" },
+    { label: "Review" },
+  ],
   content,
 });
 ```
@@ -2125,7 +2156,16 @@ that support it make exclusive natively. The script adds the height animation, a
 a heading), so set the size on the container if a row should be larger. A row's `id` is on its root, so `/faq#plans`
 lands on it (and Chromium opens a closed row for a fragment inside it, even without the script); with the script, a hash
 naming a row (or anything inside one) opens it on arrival — before first paint, with no transition — and on hashchange,
-closing the rest of its accordion.
+closing the rest of its accordion. `headingLevel` (2–6, default 3; on an Accordion for every row) fits the row's heading
+to the page's outline without changing its size, `meta` puts a count, a badge or a short value between the title and the
+mark, and `Accordion({ multiple: true })` drops the shared name so any number of rows stay open.
+
+A wizard marks the current step `aria-current="step"`, a done one with a check and an `error` one with a "!", each state
+also in words for a screen reader. A done or error step with `href` is a link back to its page; the current and coming
+steps never are. Labels that do not fit end in an ellipsis instead of widening the page, and where the strip is narrow
+(a phone, a card) only the current step keeps its label on screen, under a "Step n of N" line (`labels.progress`) — the
+other labels stay readable to assistive technology. `orientation: "vertical"` runs the steps down a side column, with
+room for each step's `description`.
 
 ```ts
 Tabs({
@@ -2135,7 +2175,16 @@ Tabs({
   ariaLabel: "Account",
   items: [{ id: "profile", label: "Profile", content }, { id: "sso", label: "SSO", content, disabled: true }],
 });
-TabLinks({ label: "Account", orientation: "vertical", items: [{ label: "Profile", href: "/account", current: true }] });
+TabLinks({
+  ariaLabel: "Account",
+  orientation: "vertical",
+  items: [{ label: "Profile", href: "/account", current: true }],
+});
+Tabs({
+  id: "inbox",
+  size: "sm", // inside a card or a panel; "lg" for a page's top sections
+  items: [{ id: "all", label: "All", icon: Icon("mail"), count: "1.2k", countTitle: "1,204", content }],
+});
 ```
 
 `orientation: "vertical"` puts the tab list beside the panels from 768px — below that it is the horizontal strip again —
@@ -2146,7 +2195,10 @@ step). The indicator then runs along the list's inline-end edge, which is the le
 but skipped by the arrow keys and ignored by clicks and `#tab-<id>` links; if `active` names one, the first tab that can
 be chosen is selected instead. A strip longer than its box scrolls sideways with no scrollbar drawn, and the script
 scrolls the strip — never the page — to keep the selected tab in view. Choosing a tab dispatches `tabs:change`
-(`detail: { tab, panel }`). `TabLinks`, the tabs that are links to pages, takes the same `orientation` and `variant`.
+(`detail: { tab, panel }`). `TabLinks`, the tabs that are links to pages, takes the same `orientation`, `variant` and
+`size`, and its `<nav>` is named by `ariaLabel` (default `labels.nav`, "Sections"). A tab in either takes `icon`,
+`count` (+ `countTitle` for the exact figure behind a rounded one) and `badge`; `listAttrs` puts attributes on the
+strip.
 
 A newly picked panel slides in from the side of the tab that was picked: from the end when the tab is further along the
 strip, from the start when it is before the old one. It plays only when the selection changes, and never under reduced
@@ -2170,21 +2222,25 @@ Prose({ content: proseHtml(renderedMarkdown), size: "md", measure: true });
 Styles for rendered Markdown — headings with rhythm, lists, quotes, code, tables, figures, `kbd` — on the library's
 tokens. Headings scale from the body size (`--prose-h2-size` is 1.75× `--prose-size`, h3 1.35×, a step less below
 576px), so a `size: "lg"` article keeps titles that read as titles; list items and table cells are body-sized.
-`proseHtml()` wraps an HTML string the **server has already sanitised**; never hand it user input.
+`proseHtml()` wraps an HTML string the **server has already sanitised**; never hand it user input. A code block whose
+lines run past the edge becomes a keyboard tab stop named by `labels.region` ("Code"), as every scroll box does.
 
 ---
 
 ### [ScrollArea](./reference/components-scroll-area.md), [SplitPane](./reference/components-split-pane.md)
 
 ```ts
-ScrollArea({ content: changelog, maxHeight: "md", label: "Changelog" });
+ScrollArea({ content: changelog, maxHeight: "md", ariaLabel: "Changelog" });
 SplitPane({ id: "editor", start: source, end: preview, initial: 40, min: 25, storageKey: "editor-split" });
 ```
 
-A scroll area is a scroll box with themed thin scrollbars and edge fades; `label` makes it a focusable region so the
-keyboard can scroll content with no focusable children. A split pane is two panes and a `role="separator"` grip: pointer
-drag, arrow keys (Shift for bigger steps), Home/End, double-click or Enter to reset, the share remembered per
-`storageKey`; it stacks below 768px unless `keep`.
+A scroll area is a scroll box with themed thin scrollbars and edge shadows (`--scroll-shadow-color`, light on a dark
+page). `maxHeight` is the kit's one height scale, `sm` / `md` / `lg` = 15 / 24 / 36rem (`--max-height-*`), shared with
+CodeBlock and DiffView. Every scroll box follows one tab-stop rule (scroll-area.js): while it overflows it is a tab
+stop, so the keyboard can scroll content with no focusable children, and it has a name — `ariaLabel` (which also makes
+it a `region`), else `labels.region`; while it fits it is no stop at all. A split pane is two panes and a
+`role="separator"` grip: pointer drag, arrow keys (Shift for bigger steps), Home/End, double-click or Enter to reset,
+the share remembered per `storageKey`; it stacks below 768px unless `keep`.
 
 ### [Separator](./reference/components-separator.md), [Ratio](./reference/components-ratio.md), [Figure](./reference/components-figure.md)
 
@@ -2192,18 +2248,20 @@ drag, arrow keys (Shift for bigger steps), Home/End, double-click or Enter to re
 Separator({ label: "or" });
 Separator({ label: "Today", beam: true }); // a light crosses the rule and lights the label
 Separator({ orientation: "vertical" }); // in a toolbar
+html`<div class="stack">${form}${Separator({ label: html`<b>or</b>`, ariaLabel: "or" })}${socialButtons}</div>`;
 Ratio({ ratio: "16x9", content: html`<iframe src="…" title="Talk"></iframe>` });
 Figure({ media: html`<img src="…" alt="" />`, caption: "The old pier at dawn.", align: "wide" });
 ```
 
-A separator is a rule with an optional centred label (`role="separator"`, or decorative). `beam: true` sends a soft
-light along a horizontal rule from the reading start every few seconds, and the label's words light up as it passes (a
-masked, `aria-hidden` lit copy over the rule; `--separator-beam-color`, `--separator-beam-text`,
-`--separator-beam-duration`); it is off under reduced motion, in forced colours and on paper. A ratio box keeps an
-`<iframe>`, `<video>` or image at `16x9`, `4x3`, `1x1`, `21x9`, `3x4` or `9x16`; a figure is media with a caption at
-`start`, `center`, `end` or `wide` (bleeds to the container) in three size steps, its media clipped to a rounded box
-unless `clip: false` (media with its own radius, outline or shadow, like a device mockup). Keycaps for a shortcut are
-`ShortcutKeys` (see Navigation).
+A separator is a rule with an optional centred label (`role="separator"` named by its label, or `ariaLabel` when the
+label is markup; or decorative). It has no margin of its own: the parent's gap or a margin utility (`.my-4`) spaces it.
+`beam: true` sends a soft light along a horizontal rule from the reading start every few seconds, and the label's words
+light up as it passes (a masked, `aria-hidden` lit copy over the rule; `--separator-beam-color`,
+`--separator-beam-text`, `--separator-beam-duration`); it is off under reduced motion, in forced colours and on paper. A
+ratio box keeps an `<iframe>`, `<video>` or image at `16x9`, `4x3`, `1x1`, `21x9`, `3x4` or `9x16`; a figure is media
+with a caption at `start`, `center`, `end` or `wide` (bleeds to the container) in three size steps, its media clipped to
+a rounded box unless `clip: false` (media with its own radius, outline or shadow, like a device mockup). Keycaps for a
+shortcut are `ShortcutKeys` (see Navigation).
 
 ## Navigation
 
@@ -2332,25 +2390,24 @@ The navbar collapses to a toggle on phones, and links stay on one line (`white-s
 horizontal. `actions` never wrap or shrink, so a long set overflows a phone: move the extras into `menuActions` (shown
 inside the phone menu, hidden from 768px) and mark their twins in `actions` `hide-md` (hidden below 768px; `hide-sm`
 hides below 576px). A top-level link takes `icon` and `badge` (a count — a string or number drawn as a `Badge` in
-`badgeTone` — or `Html`), as panel links already did. The sidebar is the drawer / collapsible rail the
-`SidebarLayout` manages; `SidebarToggle({ targetId })` is the button it renders. Beyond `brand` and `items` a sidebar
-takes `head` (below the brand: an action, an organisation switcher — wrap a control's text in
-`<span class="sidebar__label">` and it folds to its icon on the rail, the text shown as its tooltip; a dropdown there
-floats free of the sidebar's scroll box), `sections` (labelled groups after `items`, `{ label?, items }`, a rule between
-them on the rail), `foot` (pinned to the bottom above the toggle — a usage card; hidden on the rail) and `labels.nav`
-(the nav's accessible name, default "Main"; give each nav on a page its own). When the links overflow, a shade at the
-top or bottom edge of the scroll box says there is more (pure CSS: scroll-linked background layers). `size` sets the
-link rows' height. `collapsible: { position: "edge" }` puts the collapse toggle on the sidebar's end border at the top,
-a small round button, and makes the nav scroll between a fixed head and foot; `true` keeps it at the foot. As the
-off-canvas drawer (below 992px) a sidebar with an `id` shows a close (×) button at the top (`closeButton: false` drops
-it, `labels.close` names it), which hands focus back to the toggle; the drawer slides only when it opens or closes,
-never when a window is resized across the breakpoint. **The open drawer is modal** (toggle.js, for a class-only target
-that is a `.sidebar` or carries `data-toggle-modal`, while it is `position: fixed`): it becomes `role="dialog"` with
-`aria-modal`, named by its toggle; focus moves to its close button (else its first link); the rest of the page is
-`inert` (the backdrop stays live, so a press there closes it); the page stops scrolling (`html.has-drawer`); Escape, the
-backdrop, the × or a picked link close it, and focus goes back to the toggle. The DocsLayout nav drawer is the same
-`Sidebar`, so it behaves the same. Menus nest to any depth; the script marks the link matching the full URL (path +
-hash) current and opens its parents.
+`badgeTone` — or `Html`), as panel links already did. The sidebar is the drawer / collapsible rail the `SidebarLayout`
+manages; `SidebarToggle({ targetId })` is the button it renders. Beyond `brand` and `items` a sidebar takes `head`
+(below the brand: an action, an organisation switcher — wrap a control's text in `<span class="sidebar__label">` and it
+folds to its icon on the rail, the text shown as its tooltip; a dropdown there floats free of the sidebar's scroll box),
+`sections` (labelled groups after `items`, `{ label?, items }`, a rule between them on the rail), `foot` (pinned to the
+bottom above the toggle — a usage card; hidden on the rail) and `labels.nav` (the nav's accessible name, default "Main";
+give each nav on a page its own). When the links overflow, a shade at the top or bottom edge of the scroll box says
+there is more (pure CSS: scroll-linked background layers). `size` sets the link rows' height.
+`collapsible: { position: "edge" }` puts the collapse toggle on the sidebar's end border at the top, a small round
+button, and makes the nav scroll between a fixed head and foot; `true` keeps it at the foot. As the off-canvas drawer
+(below 992px) a sidebar with an `id` shows a close (×) button at the top (`closeButton: false` drops it, `labels.close`
+names it), which hands focus back to the toggle; the drawer slides only when it opens or closes, never when a window is
+resized across the breakpoint. **The open drawer is modal** (toggle.js, for a class-only target that is a `.sidebar` or
+carries `data-toggle-modal`, while it is `position: fixed`): it becomes `role="dialog"` with `aria-modal`, named by its
+toggle; focus moves to its close button (else its first link); the rest of the page is `inert` (the backdrop stays live,
+so a press there closes it); the page stops scrolling (`html.has-drawer`); Escape, the backdrop, the × or a picked link
+close it, and focus goes back to the toggle. The DocsLayout nav drawer is the same `Sidebar`, so it behaves the same.
+Menus nest to any depth; the script marks the link matching the full URL (path + hash) current and opens its parents.
 
 ```ts
 Navbar({

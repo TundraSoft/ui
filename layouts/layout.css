@@ -3,9 +3,12 @@
  * slots — never content. Sizes come from the --layout-* tokens so a theme
  * retunes the frame without touching this file.
  *
- * Bands: mobile < 768 · tablet 768–991 · laptop 992–1399 · wide ≥ 1400.
- * Every layout has a defined behaviour in each band, and a test
- * (examples/tests/test-layouts.ts) that proves it.
+ * Bands: mobile < 768 · tablet 768–991 · laptop 992–1399 · wide ≥ 1400
+ * (the md / lg / xxl breakpoints of tokens/default.css; the DocsLayout
+ * also switches at xl, 1200). A maximum is written `.98px` below the next
+ * band and every query is `screen and …`, so a band never overlaps the
+ * next and print gets its own layer. Every layout has a defined behaviour
+ * in each band, and a test (examples/tests/test-layouts.ts) that proves it.
  */
 .layout {
   display: flex;
@@ -85,18 +88,40 @@
   margin-inline: auto;
 }
 
+/* headerWidth: "boxed" — the header's ground still spans the viewport;
+   its contents line up with a boxed content column. */
+.layout--header-boxed > .layout__header {
+  padding-inline: max(0px, (100% - var(--layout-max-width)) / 2);
+}
+
+/* A footer beside the rail (RailLayout) sits under the content in one column. */
+.layout__column {
+  display: flex;
+  flex: 1 1 auto;
+  flex-direction: column;
+  min-width: 0;
+}
+
 /* Off-canvas backdrop shared by drawer-style layouts (sidebar, docs). */
 .layout__backdrop {
   display: none;
 }
 
-@media screen and (max-width: 991px) {
+@media screen and (max-width: 991.98px) {
   .js .sidebar.is-open ~ .layout__backdrop {
     display: block;
     position: fixed;
     inset: 0;
     z-index: calc(var(--z-overlay) - 1);
     background: var(--color-overlay);
+  }
+}
+
+/* The page under an open drawer does not scroll (a rule of its own: a
+   browser without :has() drops it and the page scrolls as before). */
+@media screen and (max-width: 991.98px) {
+  html.js:has(.layout[data-layout-drawer] .sidebar.is-open) {
+    overflow: hidden;
   }
 }
 

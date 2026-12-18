@@ -63,7 +63,7 @@ const frame = (body: Html) =>
     content: body,
   });
 export const layout = asRapidLayout((body) => frame(body));
-out.shell = frame(html`${PageHeader({ title: "Dashboard" })}<p>Page content goes here.</p>`);
+out.shell = frame(html`${PageHeader({ attrs: { class: "mb-6" }, title: "Dashboard" })}<p>Page content goes here.</p>`);
 
 /* ------------------------------------------------ 2. sign in */
 type SignIn = { state: "clean" } | RapidFormError;
@@ -142,7 +142,7 @@ const statsRow = (s: { revenue: string; open: number; overdue: number }) =>
   });
 export const StatsFragment = template<{ revenue: string; open: number; overdue: number }>(statsRow, "StatsFragment");
 const dashboard = html`${
-  PageHeader({ title: "Dashboard", subtitle: "The last 30 days." })
+  PageHeader({ attrs: { class: "mb-6" }, title: "Dashboard", subtitle: "The last 30 days." })
 }<div id="stats" data-load data-action="/fragments/stats">${
   SkeletonTable({ rows: 1, columns: [["lg", "sm"], ["lg", "sm"], ["lg", "sm"]] })
 }</div>${
@@ -263,11 +263,13 @@ const invoicesTable = (rows: Invoice[], sort: Sort, page: number, totalPages: nu
 type InvoicesData = { rows: Invoice[]; sort: Sort; page: number; totalPages: number; fragment: boolean };
 export const InvoicesPage = template<InvoicesData>(
   (d) =>
-    d.fragment
-      ? invoicesTable(d.rows, d.sort, d.page, d.totalPages)
-      : html`${PageHeader({ title: "Invoices", actions: Button({ label: "New invoice", href: "/invoices/new" }) })}${
-        invoicesTable(d.rows, d.sort, d.page, d.totalPages)
-      }`,
+    d.fragment ? invoicesTable(d.rows, d.sort, d.page, d.totalPages) : html`${
+      PageHeader({
+        attrs: { class: "mb-6" },
+        title: "Invoices",
+        actions: Button({ label: "New invoice", href: "/invoices/new" }),
+      })
+    }${invoicesTable(d.rows, d.sort, d.page, d.totalPages)}`,
   "InvoicesPage",
 );
 out.invoices = invoicesTable(

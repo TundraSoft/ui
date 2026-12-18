@@ -51,7 +51,7 @@ export const usage: Record<string, UsageExample[]> = {
           code: "deno task build\ndeno task build:demos\nCI=1 HERMETIC=1 deno task test\n",
           maxHeight: "sm",
           wrap: true,
-          copyLabel: "Copy commands",
+          labels: { copy: "Copy commands" },
         }),
     },
   ],

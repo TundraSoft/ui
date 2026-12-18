@@ -6,6 +6,7 @@
 import { type Html, html } from "@tundralibs/rapid/ui";
 import { type TabItem, TabLinks, Tabs } from "../../../components/tabs/tabs.ts";
 import { Icon } from "../../../shared/icons.ts";
+import { Badge } from "../../../components/badge/badge.ts";
 import { caseOf, type CatalogueCase } from "../catalogue.ts";
 
 const panel = (text: string): Html =>
@@ -133,7 +134,7 @@ export function cases(): CatalogueCase[] {
           items: settings("cr"),
         })}${TabLinks({
           id: "cat-tablinks-clip",
-          label: "Reports",
+          ariaLabel: "Reports",
           variant: "pills",
           indicator: "clip",
           items: [
@@ -154,7 +155,7 @@ export function cases(): CatalogueCase[] {
       "TabLinks, pills (#cat-tablinks-pills)",
       TabLinks({
         id: "cat-tablinks-pills",
-        label: "Reports",
+        ariaLabel: "Reports",
         variant: "pills",
         items: [
           { label: "Overview", href: "#cat-tablinks-pills" },
@@ -167,7 +168,7 @@ export function cases(): CatalogueCase[] {
       "TabLinks, vertical — a section nav for the page beside it (#cat-tablinks-v)",
       TabLinks({
         id: "cat-tablinks-v",
-        label: "Account",
+        ariaLabel: "Account",
         orientation: "vertical",
         items: [
           { label: "Profile", href: "#cat-tablinks-v", icon: Icon("user", { size: 15 }) },
@@ -175,6 +176,66 @@ export function cases(): CatalogueCase[] {
           { label: "Notifications", href: "#cat-tablinks-v", icon: Icon("bell", { size: 15 }) },
         ],
       }),
+    ),
+    caseOf(
+      "icon, count (countTitle) and badge on a panel tab — the same slots TabLinks has (#cat-tabs-extras)",
+      Tabs({
+        id: "cat-tabs-extras",
+        ariaLabel: "Inbox",
+        items: [
+          {
+            id: "x-inbox",
+            label: "Inbox",
+            icon: Icon("mail", { size: 16 }),
+            count: "1.2k",
+            countTitle: "1,204",
+            content: panel("Everything addressed to you."),
+          },
+          {
+            id: "x-starred",
+            label: "Starred",
+            icon: Icon("star", { size: 16 }),
+            count: 8,
+            content: panel("What you marked to come back to."),
+          },
+          {
+            id: "x-rules",
+            label: "Rules",
+            badge: Badge({ label: "New", tone: "accent" }),
+            content: panel("Sort mail as it arrives."),
+          },
+        ],
+      }),
+    ),
+    caseOf(
+      "size sm / md / lg — sm inside a card or a panel, lg for a page's top sections (#cat-tabs-sm)",
+      html`<div class="stack">${
+        (["sm", "md", "lg"] as const).map((size) =>
+          Tabs({ id: `cat-tabs-${size}`, size, ariaLabel: `Settings, ${size}`, items: settings(`s${size}`) })
+        )
+      }</div>`,
+    ),
+    caseOf(
+      "TabLinks size sm, listAttrs on Tabs — a class on the strip (#cat-tablinks-sm)",
+      html`${
+        TabLinks({
+          id: "cat-tablinks-sm",
+          size: "sm",
+          ariaLabel: "Report sections",
+          items: [{ label: "Summary", href: "#cat-tablinks-sm", current: true }, {
+            label: "Raw data",
+            href: "#cat-tablinks-sm",
+            count: 3,
+          }],
+        })
+      }${
+        Tabs({
+          id: "cat-tabs-listattrs",
+          ariaLabel: "Settings",
+          listAttrs: { class: "cat-tabs-strip" },
+          items: settings("la"),
+        })
+      }`,
     ),
   ];
 }

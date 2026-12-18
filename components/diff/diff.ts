@@ -1,6 +1,7 @@
 import { type Html, html } from "@tundralibs/rapid/ui";
 import { type Attrs, classAttrs, mergeAttrs, renderAttrs } from "../../shared/attrs.ts";
 import { cx } from "../../shared/classnames.ts";
+import { resolveLabels } from "../../shared/labels.ts";
 
 /** A line's part in the change: added, removed, unchanged context, or a hunk header. */
 export type DiffLineType = "add" | "remove" | "context" | "meta";
@@ -53,9 +54,25 @@ export type DiffLinesOptions = {
  * (`inline`, for prose: two versions of a note or a post). `inline` needs
  * {@link DiffLine.words}; a line without them is drawn as in `unified`.
  */
-export type DiffViewMode = "unified" | "split" | "inline";
-/** How tall the view may grow before it scrolls inside itself: 12 / 20 / 32 rem. */
+/**
+ * `unified`: one column of changes. `split`: old beside new, always (a
+ * narrow box scrolls sideways). `inline`: a changed line once, its words
+ * marked. `auto`: split while the view is at least 40rem wide, and below
+ * that the same rows stacked into one column (each old line above its
+ * new one) — the choice for a page a phone also opens.
+ */
+export type DiffViewMode = "unified" | "split" | "inline" | "auto";
+/** How tall the view may grow before it scrolls inside itself: the kit's `maxHeight` scale, 15 / 24 / 36rem. */
 export type DiffViewSize = "sm" | "md" | "lg";
+
+/** The words a `DiffView` prints of its own. */
+export type DiffViewLabels = {
+  /** The scroll box's name while it is a tab stop: the view's `title` wins. @default "Changes" */
+  region: string;
+};
+
+/** English defaults of {@link DiffViewLabels}. */
+export const DIFF_VIEW_LABELS: DiffViewLabels = { region: "Changes" };
 
 export type DiffViewProps = {
   id?: string;
@@ -71,6 +88,8 @@ export type DiffViewProps = {
   wrap?: boolean;
   /** Cap the height; the view scrolls inside itself past it. */
   maxHeight?: DiffViewSize;
+  /** Built-in text, any subset replaced — see {@link DiffViewLabels}. */
+  labels?: Partial<DiffViewLabels>;
   attrs?: Attrs;
 };
 
@@ -366,6 +385,7 @@ function splitRows(lines: DiffLine[]): Html[] {
  * strings, with `granularity: "word"` for the words.
  */
 export function DiffView(props: DiffViewProps): Html {
+  const l = resolveLabels(DIFF_VIEW_LABELS, props.labels);
   const view = props.view ?? "unified";
   const adds = props.lines.filter((l) => l.type === "add").length;
   const removes = props.lines.filter((l) => l.type === "remove").length;
@@ -378,7 +398,7 @@ export function DiffView(props: DiffViewProps): Html {
         : ""}</div>
     `
     : "";
-  const rows = view === "split"
+  const rows = view === "split" || view === "auto"
     ? splitRows(props.lines)
     : view === "inline"
     ? inlineRows(props.lines)
@@ -387,13 +407,19 @@ export function DiffView(props: DiffViewProps): Html {
     <div ${classAttrs(
       "diff",
       mergeAttrs(props.attrs, { id: props.id }),
-      `diff--${view}`,
+      view === "auto" ? "diff--split diff--auto" : `diff--${view}`,
       props.wrap && "diff--wrap",
       props.maxHeight && `diff--${props.maxHeight}`,
     )}
       data-diff>${header}<div ${renderAttrs({
         class: "diff__scroll",
-        tabindex: props.maxHeight ? "0" : undefined,
+        // Capped, or unwrapped (long lines scroll sideways): the server
+        // renders the tab stop and scroll-area.js drops it while nothing
+        // overflows.
+        tabindex: props.maxHeight || !props.wrap ? "0" : undefined,
+        role: "group",
+        "aria-label": props.title ?? l.region,
+        "data-scroll-focus": "",
       })}><table class="diff__table"><tbody>${rows}</tbody></table></div></div>
   `;
 }

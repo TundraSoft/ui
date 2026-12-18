@@ -5,10 +5,11 @@ export type GridColSpan = 1 | 2 | 3 | 4 | 5 | 6 | 7 | 8 | 9 | 10 | 11 | 12;
 
 /**
  * The grid's breakpoints, mobile first: `xs` is every width, `sm` from
- * 576px, `md` from 768px, `lg` from 992px, `xl` from 1400px — the same
- * bands the layouts and the `.hide-*` / `.d-*-*` utilities use.
+ * 576px, `md` from 768px, `lg` from 992px, `xl` from 1200px, `xxl` from
+ * 1400px — the same bands the layouts and the `.d-*-*` utilities use
+ * (`xl` was 1400px in earlier releases; `xxl` is that width now).
  */
-export type GridBreakpoint = "xs" | "sm" | "md" | "lg" | "xl";
+export type GridBreakpoint = "xs" | "sm" | "md" | "lg" | "xl" | "xxl";
 
 /**
  * A span per breakpoint, mobile first: a width applies from its
@@ -23,6 +24,12 @@ export type GridPhoneColumns = "1" | "2";
 /** The gutter between cells: `--space-2`, `--space-4` (default) or `--space-6`. */
 export type GridGap = "sm" | "md" | "lg";
 
+/**
+ * `Grid({ minItem })`: the narrowest an item gets before the grid drops a
+ * column — 12rem / 16rem / 20rem (`--grid-min-item` retunes it).
+ */
+export type GridItemSize = "sm" | "md" | "lg";
+
 export type GridProps = {
   items: Html[];
   /**
@@ -33,9 +40,23 @@ export type GridProps = {
   phoneColumns?: GridPhoneColumns;
   /** The gutter between cells. @default "md" */
   gap?: GridGap;
+  /**
+   * Auto-fit tiles instead of 12 columns: as many equal columns as fit,
+   * each at least this wide, a phone getting one. `GridCol` spans are
+   * ignored in this mode — every item takes one column. For tiles that
+   * are not cards (stats, links, logos); a set of cards is a `CardGrid`.
+   */
+  minItem?: GridItemSize;
   attrs?: Attrs;
 };
 
+/**
+ * A 12-column grid for composing a page: a main column beside an aside, a
+ * row of stat tiles, a form beside its help (`GridCol` spans, one column
+ * below 768px). `minItem` turns it into auto-fit tiles. A collection of
+ * cards someone browses, selects or reorders is a `CardGrid` instead (its
+ * own auto-fill columns, bulk selection and sorting).
+ */
 export function Grid(props: GridProps): Html {
   return html`
     <div ${classAttrs(
@@ -43,6 +64,7 @@ export function Grid(props: GridProps): Html {
       props.attrs,
       props.phoneColumns === "2" && "grid--phone-2",
       props.gap && props.gap !== "md" && `grid--gap-${props.gap}`,
+      props.minItem && `grid--fit grid--fit-${props.minItem}`,
     )}>${props.items}</div>
   `;
 }
@@ -52,14 +74,14 @@ export type GridColProps = {
    * How many of the 12 columns the cell spans. A number applies from
    * 768px (`col-N`; below that every cell is full width, or two-up with
    * `phoneColumns`). An object sets a span per breakpoint, mobile first
-   * (`col-xs-N` … `col-xl-N`): `{ xs: 6, md: 4, xl: 3 }`.
+   * (`col-xs-N` … `col-xxl-N`): `{ xs: 6, md: 4, xl: 3 }`.
    */
   span?: GridColSpan | GridColSpans;
   content: Html;
   attrs?: Attrs;
 };
 
-const breakpoints: GridBreakpoint[] = ["xs", "sm", "md", "lg", "xl"];
+const breakpoints: GridBreakpoint[] = ["xs", "sm", "md", "lg", "xl", "xxl"];
 
 /** The `col-*` classes for a span, as `GridCol` renders them. */
 export function gridColClasses(span: GridColProps["span"]): string | undefined {

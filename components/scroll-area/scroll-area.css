@@ -7,7 +7,7 @@
  */
 .scroll-area {
   --scroll-area-max-height: none;
-  --scroll-area-shadow: rgb(var(--shadow-color) / 0.16);
+  --scroll-area-shadow: var(--scroll-shadow-color);
   position: relative;
   min-width: 0;
   min-height: 0;
@@ -39,15 +39,15 @@
 }
 
 .scroll-area--sm {
-  --scroll-area-max-height: 240px;
+  --scroll-area-max-height: var(--max-height-sm);
 }
 
 .scroll-area--md {
-  --scroll-area-max-height: 400px;
+  --scroll-area-max-height: var(--max-height-md);
 }
 
 .scroll-area--lg {
-  --scroll-area-max-height: 600px;
+  --scroll-area-max-height: var(--max-height-lg);
 }
 
 .scroll-area:focus-visible {

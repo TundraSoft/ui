@@ -1,11 +1,12 @@
 /* Toolbar: a wrapping row of controls above a list/table — search,
-   filters, an action. `.toolbar__end` pushes its group to the far edge. */
+   filters, an action. `.toolbar__end` pushes its group to the far edge.
+   No outer margin: the parent's gap (`.stack`, a card body) spaces it
+   from the list. */
 .toolbar {
   display: flex;
   align-items: center;
   gap: var(--space-3);
   flex-wrap: wrap;
-  margin-bottom: var(--space-4);
 }
 
 .toolbar__end {
@@ -16,8 +17,18 @@
   margin-inline-start: auto;
 }
 
-/* Controls in a toolbar size to content, not to the row. */
-.toolbar .input-icon {
+/* Controls in a toolbar size to content, not to the row. A text field —
+   bare, with an icon, a search with its clear button, a prefix/suffix
+   group — grows from 12rem to at most 20rem (whichever wrapper is the
+   toolbar's own child). */
+.toolbar > .input,
+.toolbar > .input-icon,
+.toolbar > .input-clear,
+.toolbar > .input-group,
+.toolbar__end > .input,
+.toolbar__end > .input-icon,
+.toolbar__end > .input-clear,
+.toolbar__end > .input-group {
   flex: 1 1 12rem;
   max-width: 20rem;
 }
@@ -41,8 +52,15 @@
   display: contents;
 }
 
-@media screen and (max-width: 575px) {
-  .toolbar .input-icon,
+@media screen and (max-width: 575.98px) {
+  .toolbar > .input,
+  .toolbar > .input-icon,
+  .toolbar > .input-clear,
+  .toolbar > .input-group,
+  .toolbar__end > .input,
+  .toolbar__end > .input-icon,
+  .toolbar__end > .input-clear,
+  .toolbar__end > .input-group,
   .toolbar .datepicker__trigger,
   .toolbar .select {
     flex-basis: 100%;

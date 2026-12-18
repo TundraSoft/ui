@@ -26,7 +26,7 @@
   --prose-size: var(--font-size-lg);
 }
 
-@media (max-width: 575.98px) {
+@media screen and (max-width: 575.98px) {
   .prose {
     --prose-h1-size: calc(var(--prose-size) * 1.9);
     --prose-h2-size: calc(var(--prose-size) * 1.5);
@@ -180,6 +180,11 @@
   border: var(--border-width) solid var(--color-border-subtle);
   overflow-x: auto;
   line-height: var(--line-height-base);
+}
+
+/* A block that overflows is a tab stop (scroll-area.js). */
+.prose pre:focus-visible {
+  @mixin focus-ring var(--ring-offset);
 }
 
 .prose pre code {

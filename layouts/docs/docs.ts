@@ -40,34 +40,35 @@ export type DocsLayoutProps = {
   attrs?: Attrs;
 };
 
-/** Nav · content · table of contents. */
+/**
+ * Nav · content · table of contents. Below 992px the nav is an off-canvas
+ * drawer: the root carries `data-layout-drawer="#<navId>"` (the hook drawer
+ * behaviour keys off) and the page under an open drawer does not scroll.
+ */
 export function DocsLayout(props: DocsLayoutProps): Html {
   const l = resolveLabels(DOCS_LAYOUT_LABELS, props.labels);
   const tocId = `${props.contentId ?? "main-content"}-toc`;
-  return html`<div${
-    classAttrs("layout layout--docs", props.attrs, props.stickyHeader === false && "layout--static-header")
-  }>${
-    frameHeader(
-      html`${
-        SidebarToggle({
-          targetId: props.navId,
-          labels: { name: l.drawerToggle },
-          attrs: { class: "layout__drawer-toggle" },
-        })
-      }${props.header ?? ""}`,
-      props.subheader,
-    )
-  }<div class="layout__body">${props.nav}<div class="layout__backdrop" data-toggle-close="#${props.navId}"></div><main class="layout__content" id="${
-    props.contentId ?? "main-content"
-  }"><article class="layout__article">${props.content}</article>${
-    props.toc &&
-    html`
-      <nav class="layout__toc"
-        aria-label="${l
-          .toc}"><button type="button" class="layout__toc-toggle js-only" data-toggle="#${tocId}" data-toggle-class aria-expanded="false" aria-controls="${tocId}">${l
-          .toc}</button><p class="layout__toc-title">${l
-          .toc}</p><div class="layout__toc-body" id="${tocId}" data-scrollspy>${props
-          .toc}</div></nav>
-    `
-  }</main></div>${props.footer && html`<footer class="layout__footer">${props.footer}</footer>`}</div>`;
+  return html`
+    <div${classAttrs("layout layout--docs", props.attrs, props.stickyHeader === false && "layout--static-header")}
+      data-layout-drawer="#${props.navId}">${frameHeader(
+        html`${
+          SidebarToggle({
+            targetId: props.navId,
+            labels: { name: l.drawerToggle },
+            attrs: { class: "layout__drawer-toggle" },
+          })
+        }${props.header ?? ""}`,
+        props.subheader,
+      )}<div class="layout__body">${props.nav}<div class="layout__backdrop" data-toggle-close="#${props
+        .navId}"></div><main class="layout__content" id="${props.contentId ??
+        "main-content"}"><article class="layout__article">${props.content}</article>${props.toc &&
+        html`
+          <nav class="layout__toc"
+            aria-label="${l
+              .toc}"><button type="button" class="layout__toc-toggle js-only" data-toggle="#${tocId}" data-toggle-class aria-expanded="false" aria-controls="${tocId}">${l
+              .toc}</button><p class="layout__toc-title">${l
+              .toc}</p><div class="layout__toc-body" id="${tocId}" data-scrollspy>${props
+              .toc}</div></nav>
+        `}</main></div>${props.footer && html`<footer class="layout__footer">${props.footer}</footer>`}</div>
+  `;
 }

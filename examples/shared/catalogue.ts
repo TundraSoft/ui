@@ -585,7 +585,7 @@ const buttonSizes = ["sm", "md", "lg"] as const;
 const cardVariants = ["outlined", "elevated", "flat", "danger"] as const;
 const cardOrientations = ["vertical", "horizontal"] as const;
 const cardTags = ["div", "a", "button"] as const;
-const cardMediaRatios = ["wide", "square", "tall", "banner"] as const;
+const cardMediaRatios = ["16x9", "4x3", "1x1", "21x9", "3x4", "9x16"] as const;
 const choiceTypes = ["checkbox", "radio"] as const;
 const emptyVariants = ["card", "inline", "page"] as const;
 const emptyTones = ["neutral", "danger"] as const;
@@ -596,7 +596,7 @@ const statTones = ["neutral", "accent", "success", "warning", "danger", "info"] 
 const toastVariants = ["neutral", "success", "warning", "danger", "info", "ink"] as const;
 const timelineStatuses = ["done", "current", "pending"] as const;
 const timelineTones = ["neutral", "success", "warning", "danger", "info", "accent"] as const;
-const wizardStatuses = ["pending", "active", "done"] as const;
+const wizardStatuses = ["pending", "active", "done", "error"] as const;
 const popoverAligns = ["center", "start", "end"] as const;
 const tooltipSides = ["top", "bottom", "start", "end"] as const;
 const dropdownAligns = ["start", "end"] as const;
@@ -1135,6 +1135,20 @@ function entries(routes: DemoRoutes, state: CatalogueState): Omit<CatalogueEntry
           )
         ),
         c(
+          "title as a real heading: h3 by default, headingLevel 2 here; a button-like card (as button, or interactive) keeps a plain title (#cat-card-heading, #cat-card-press)",
+          caseRow(
+            Card({ id: "cat-card-heading", headingLevel: 2, title: "Monthly report", subtitle: "An h2", body: lorem }),
+            Card({
+              id: "cat-card-press",
+              interactive: true,
+              title: "Press me",
+              subtitle: "Enter or Space activates it, like a button",
+              body: lorem,
+              attrs: { "data-demo-pressed": "0" },
+            }),
+          ),
+        ),
+        c(
           "selected + footerSplit + avatar + actions (not interactive: a card holding its own controls is never one control)",
           Card({
             selected: true,
@@ -1388,6 +1402,29 @@ function entries(routes: DemoRoutes, state: CatalogueState): Omit<CatalogueEntry
               title: "Third",
               content: lorem,
             }],
+          }),
+        ),
+        c(
+          "Collapsible meta (a count beside the title) and headingLevel 4 (#cat-col-meta)",
+          Collapsible({
+            id: "cat-col-meta",
+            title: "Filters",
+            meta: html`${Badge({ label: "3", tone: "accent" })}`,
+            headingLevel: 4,
+            content: lorem,
+          }),
+        ),
+        c(
+          "Accordion multiple — rows open independently, headingLevel 2 (#cat-acc-multi)",
+          Accordion({
+            id: "cat-acc-multi",
+            multiple: true,
+            headingLevel: 2,
+            items: [
+              { title: "Notifications", meta: "2 on", content: lorem, defaultOpen: true },
+              { title: "Privacy", content: lorem, defaultOpen: true },
+              { title: "Billing", content: lorem },
+            ],
           }),
         ),
         c(
@@ -3562,6 +3599,32 @@ function entries(routes: DemoRoutes, state: CatalogueState): Omit<CatalogueEntry
           }),
         ),
         c(
+          "minItem sm / md / lg — auto-fit columns, as many as fit at the item size, no spans needed (#cat-grid-fit-md)",
+          html`<div class="stack">${
+            (["sm", "md", "lg"] as const).map((minItem) =>
+              Grid({
+                minItem,
+                attrs: { id: `cat-grid-fit-${minItem}` },
+                items: ["1", "2", "3", "4", "5"].map((n) =>
+                  GridCol({ content: html`<div class="cat-swatch">${minItem} ${n}</div>` })
+                ),
+              })
+            )
+          }</div>`,
+        ),
+        c(
+          "a span map up to xxl (1400px and wider): 12 → 6 at md → 4 at lg → 3 at xl (1200) → 2 at xxl (#cat-grid-xxl)",
+          Grid({
+            attrs: { id: "cat-grid-xxl" },
+            items: ["a", "b", "c", "d", "e", "f"].map((n) =>
+              GridCol({
+                span: { xs: 12, md: 6, lg: 4, xl: 3, xxl: 2 },
+                content: html`<div class="cat-swatch">${n}</div>`,
+              })
+            ),
+          }),
+        ),
+        c(
           'phoneColumns: "2" — two-up below 768 (every GridPhoneColumns)',
           Grid({
             phoneColumns: "2",
@@ -4692,9 +4755,9 @@ function entries(routes: DemoRoutes, state: CatalogueState): Omit<CatalogueEntry
       cases: [
         c("title only", PageHeader({ title: "Title" })),
         c(
-          "level 2 + badge — a section's own header",
+          "headingLevel 2 + badge — a section's own header",
           PageHeader({
-            level: 2,
+            headingLevel: 2,
             title: "Single sign-on",
             subtitle: "Let people sign in with your identity provider.",
             badge: Badge({ label: "Business", tone: "accent" }),
@@ -4709,6 +4772,12 @@ function entries(routes: DemoRoutes, state: CatalogueState): Omit<CatalogueEntry
             breadcrumb: Breadcrumb({ items: [{ label: "Home", href: "#" }, { label: "Projects" }] }),
             actions: Button({ label: "New", size: "sm" }),
           }),
+        ),
+        c(
+          "headingLevel 3, in a .stack — no outer margin, the stack's gap spaces it (#cat-ph-stack)",
+          html`<div class="stack" id="cat-ph-stack">${
+            PageHeader({ headingLevel: 3, title: "Webhooks", subtitle: "Events sent to your endpoints." })
+          }${Toolbar({ start: Button({ label: "Add endpoint", size: "sm" }) })}</div>`,
         ),
       ],
     },
@@ -5489,7 +5558,7 @@ function entries(routes: DemoRoutes, state: CatalogueState): Omit<CatalogueEntry
           "TabLinks — tabs that are pages (#cat-tablinks)",
           TabLinks({
             id: "cat-tablinks",
-            label: "Analytics",
+            ariaLabel: "Analytics",
             listAttrs: { class: "cat-tablinks-list", "data-kind": "links" },
             items: [
               { label: "Clicks", href: "#", current: true, icon: Icon("trendUp", { size: 15 }) },
@@ -5879,8 +5948,9 @@ function entries(routes: DemoRoutes, state: CatalogueState): Omit<CatalogueEntry
       name: "toolbar",
       cases: [
         c(
-          "start + end",
+          "start + end — the default search (with its clear button) sizes like any field (#cat-toolbar)",
           Toolbar({
+            attrs: { id: "cat-toolbar" },
             start: html`
               ${Input({ type: "search", placeholder: "Search", size: "sm" })}${Select({
                 id: "cat-toolbar-filter",
@@ -6000,11 +6070,58 @@ function entries(routes: DemoRoutes, state: CatalogueState): Omit<CatalogueEntry
           "steps only — no content (a flow whose pages carry their own)",
           Wizard({
             id: "cat-wz-steps",
-            label: "Import steps",
+            ariaLabel: "Import steps",
             listAttrs: { class: "cat-wz-list" },
             steps: [{ label: "Upload", status: "done" }, { label: "Columns", status: "active" }, {
               label: "Results",
             }],
+          }),
+        ),
+        c(
+          'href on settled steps (links back), an error step, descriptions; at a narrow width only the current label shows, with "Step n of N" (#cat-wz-links)',
+          Wizard({
+            id: "cat-wz-links",
+            ariaLabel: "Checkout steps",
+            steps: [
+              { label: "Account", status: "done", href: "#cat-wz-links", description: "Signed in" },
+              { label: "Shipping address", status: "error", href: "#cat-wz-links", description: "Postcode missing" },
+              { label: "Payment method", status: "active", description: "Card or invoice" },
+              { label: "Review and confirm", description: "One last look" },
+            ],
+          }),
+        ),
+        c(
+          "a long flow in a narrow column — labels end in an ellipsis, never widen the page (#cat-wz-narrow)",
+          html`<div class="cat-narrow">${
+            Wizard({
+              id: "cat-wz-narrow",
+              ariaLabel: "Import steps",
+              steps: ["Choose the file", "Map the columns", "Resolve duplicates", "Preview", "Import"].map((
+                label,
+                i,
+              ) => ({ label, status: i < 2 ? "done" as const : i === 2 ? "active" as const : undefined })),
+            })
+          }</div>`,
+        ),
+        c(
+          'orientation: "vertical" — the steps run down the side (#cat-wz-vertical)',
+          Wizard({
+            id: "cat-wz-vertical",
+            orientation: "vertical",
+            ariaLabel: "Setup steps",
+            steps: [
+              { label: "Create the workspace", status: "done", href: "#cat-wz-vertical" },
+              { label: "Invite your team", status: "active", description: "Up to five people on the free plan" },
+              { label: "Connect a domain" },
+            ],
+          }),
+        ),
+        c(
+          'orientation: "horizontal" (the default), explicit',
+          Wizard({
+            orientation: "horizontal",
+            ariaLabel: "Two steps",
+            steps: [{ label: "One", status: "active" }, { label: "Two" }],
           }),
         ),
       ],

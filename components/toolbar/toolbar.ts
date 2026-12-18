@@ -9,7 +9,11 @@ export type ToolbarProps = {
   attrs?: Attrs;
 };
 
-/** A wrapping row of controls above a list or table. */
+/**
+ * A wrapping row of controls above a list or table. It has no outer
+ * margin: put it and the list in a `.stack` (or a card body) for the room
+ * between them.
+ */
 export function Toolbar(props: ToolbarProps): Html {
   return html`<div${classAttrs("toolbar", props.attrs)}>${props.start ?? ""}${
     props.end && html`<div class="toolbar__end">${props.end}</div>`

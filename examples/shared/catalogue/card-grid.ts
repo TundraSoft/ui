@@ -41,7 +41,7 @@ export function entry(_routes: DemoRoutes, _state: CatalogueState): CatalogueEnt
     name: "card-grid",
     cases: [
       caseOf(
-        "selectable + bulkActions — tick a card (or click it) and the bar turns to ink with the count; Select all N; the bulk form posts `selected` + `op`, the cards in no form (#cat-cg-bulk)",
+        "selectable + bulkActions — tick a card (or click it) and the bar turns to ink with the count; Shift+click (or Shift+Space) ticks the range from the last card toggled; Select all N; the bulk form posts `selected` + `op`, the cards in no form (#cat-cg-bulk)",
         CardGrid({
           id: "cat-cg-bulk",
           ariaLabel: "Links",
@@ -50,6 +50,24 @@ export function entry(_routes: DemoRoutes, _state: CatalogueState): CatalogueEnt
           bulkActions,
           items: links,
         }),
+      ),
+      caseOf(
+        'gap "sm" / "lg" — the same spacing scale as Grid (#cat-cg-gap-sm)',
+        html`<div class="stack">${
+          (["sm", "lg"] as const).map((gap) =>
+            CardGrid({
+              id: `cat-cg-gap-${gap}`,
+              ariaLabel: `Widgets, gap ${gap}`,
+              gap,
+              items: widgets.slice(0, 3).map(([key, title, note]) => ({
+                key: `${gap}-${key}`,
+                label: title,
+                title,
+                body: html`<p class="text-muted text-sm">${note}</p>`,
+              })),
+            })
+          )
+        }</div>`,
       ),
       caseOf(
         "sortable — drag a card by its grip, or focus the grip: Space lifts, the arrow keys move across and between rows, Space drops; the order posts as hidden `order` fields (#cat-cg-sort)",

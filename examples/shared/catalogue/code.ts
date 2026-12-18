@@ -117,7 +117,7 @@ export function entry(_routes: DemoRoutes, _state: CatalogueState): CatalogueEnt
           <div class="stack">${CodeBlock({ id: "cat-code-json", language: "json", code: JSON_SAMPLE })}${CodeBlock({
             language: "bash",
             code: BASH,
-            copyLabel: "Copy commands",
+            labels: { copy: "Copy commands" },
           })}${CodeBlock({ language: "html", code: HTML_SAMPLE, lineNumbers: true })}${CodeBlock({
             language: "css",
             code: CSS_SAMPLE,

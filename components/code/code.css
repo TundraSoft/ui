@@ -94,7 +94,7 @@
   tab-size: 2;
 }
 
-/* A capped block is focusable (tabindex="0") so the keyboard can scroll it. */
+/* A block that overflows is a tab stop (scroll-area.js) so the keyboard can scroll it. */
 .code__pre:focus-visible {
   @mixin focus-ring calc(-1 * var(--ring-width));
 }
@@ -160,15 +160,15 @@
 }
 
 .code--sm {
-  --code-max-height: 12rem;
+  --code-max-height: var(--max-height-sm);
 }
 
 .code--md {
-  --code-max-height: 20rem;
+  --code-max-height: var(--max-height-md);
 }
 
 .code--lg {
-  --code-max-height: 32rem;
+  --code-max-height: var(--max-height-lg);
 }
 
 /* ------------------------------------------------------------ tokens */

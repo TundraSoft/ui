@@ -1,9 +1,10 @@
-/* Separator: a rule, with room around it; a label splits it in two. */
+/* Separator: a rule; a label splits it in two. It carries no outer
+   margin: the room around it is the parent's gap (`.stack`, `.cluster`, a
+   toolbar) or a margin utility on it (`.my-4`). */
 .separator {
   display: flex;
   align-items: center;
   gap: var(--space-3);
-  margin-block: var(--space-4);
   border: none;
   color: var(--color-text-muted);
 }
@@ -29,35 +30,17 @@
   color: var(--color-text-subtle);
 }
 
-.separator--sm {
-  margin-block: var(--space-2);
-}
-
-.separator--lg {
-  margin-block: var(--space-8);
-}
-
 .separator--vertical {
   display: inline-flex;
   align-self: stretch;
   width: var(--border-width);
   min-height: 1em;
-  margin-block: 0;
-  margin-inline: var(--space-2);
   background: var(--color-border);
 }
 
 .separator--vertical::before,
 .separator--vertical::after {
   display: none;
-}
-
-.separator--vertical.separator--sm {
-  margin-inline: var(--space-1);
-}
-
-.separator--vertical.separator--lg {
-  margin-inline: var(--space-4);
 }
 
 /* Beam: a lit copy of the rule (and label) drawn over it, shown only inside a
