@@ -17543,6 +17543,502 @@ async function asks038(group: string): Promise<void> {
   }
 }
 
+/**
+ * Round 4: ActionStrip({ collapse }) — the icons folded behind the ⋮ from
+ * 768px, a swipe out over the row or card, and the same option threaded
+ * through RowActions, Card, CardGrid and Explorer.
+ */
+async function actionCollapseRound4(group: string): Promise<void> {
+  if (!["actions", "data", "cards"].includes(group)) return;
+  const open = async (
+    name: string,
+    { width = 1280, reduce = false, js = true, touch = false }: {
+      width?: number;
+      reduce?: boolean;
+      js?: boolean;
+      touch?: boolean;
+    } = {},
+  ) => {
+    const p = await browser.newPage();
+    await p.emulateMediaFeatures([
+      { name: "prefers-color-scheme", value: "light" },
+      { name: "prefers-reduced-motion", value: reduce ? "reduce" : "no-preference" },
+    ]);
+    await p.setJavaScriptEnabled(js);
+    await p.setViewport({ width, height: 900, hasTouch: touch });
+    p.on("pageerror", (e) => fail(`${fileOf(name)} (round 4 collapse): pageerror: ${e}`));
+    await p.goto(`file://${root}/${fileOf(name)}`, { waitUntil: "networkidle0", timeout: 30000 });
+    return p;
+  };
+  const center = (p: Page, sel: string) =>
+    p.evaluate((s) => {
+      const el = document.querySelector(s)!;
+      el.scrollIntoView({ block: "center", behavior: "instant" });
+      const r = el.getBoundingClientRect();
+      return { x: r.left + r.width / 2, y: r.top + r.height / 2 };
+    }, sel);
+  const press = async (p: Page, sel: string) => {
+    const at = await center(p, sel);
+    await p.mouse.click(at.x, at.y);
+  };
+  /** A strip's state: open, its kebab, its items' boxes and whether they are at rest. */
+  const state = (p: Page, id: string) =>
+    p.evaluate((id) => {
+      const strip = document.getElementById(id)!;
+      const more = strip.querySelector<HTMLElement>("[data-action-strip-more]")!;
+      const items = strip.querySelector<HTMLElement>(".action-strip__items")!;
+      const buttons = [...strip.querySelectorAll<HTMLElement>(".action-strip__item")];
+      const box = (el: Element) => {
+        const r = el.getBoundingClientRect();
+        return { x: Math.round(r.left), y: Math.round(r.top), w: Math.round(r.width), h: Math.round(r.height) };
+      };
+      return {
+        expanded: more.getAttribute("aria-expanded"),
+        controls: more.getAttribute("aria-controls") === items.id,
+        name: more.textContent?.trim(),
+        haspopup: more.getAttribute("aria-haspopup"),
+        open: strip.classList.contains("is-open"),
+        visible: getComputedStyle(items).visibility,
+        moreDisplay: getComputedStyle(more).display,
+        items: box(items),
+        more: box(more),
+        rest: buttons.every((b) => {
+          const cs = getComputedStyle(b);
+          return Number(cs.opacity) === 1 && (cs.translate === "none" || /^0px/.test(cs.translate));
+        }),
+        running: buttons.some((b) => b.getAnimations().some((a) => a.playState === "running")),
+        focus: document.activeElement === more ? "more" : buttons.indexOf(document.activeElement as HTMLElement),
+      };
+    }, id);
+
+  if (group === "actions") {
+    // Markup: the server's starting state is in the HTML, not set by the script.
+    const markup = await readTextFile(`demo/${fileOf("action-strip")}`);
+    const folded = markup.match(/<div\s+class="action-strip action-strip--collapse" id="cat-as-fold"[^>]*>/)?.[0] ??
+      "";
+    const opened = markup.match(
+      /class="action-strip action-strip--collapse action-strip--start-expanded is-open" id="cat-as-fold-open"/,
+    );
+    const openKebab = /aria-expanded="true" aria-controls="cat-as-fold-open-items"/.test(markup);
+    if (!folded.includes('data-action-strip-collapse="click"') || !opened || !openKebab) {
+      fail(
+        `action-strip: the collapse markup does not carry its starting state (${
+          JSON.stringify({ folded, opened: !!opened, openKebab })
+        })`,
+      );
+    }
+
+    let p = await open("action-strip");
+    const label = await p.evaluate(() => {
+      const r = document.querySelector("#cat-as-fold")!.previousElementSibling!.getBoundingClientRect();
+      return { x: r.left, w: r.width };
+    });
+    const closed = await state(p, "cat-as-fold");
+    if (
+      closed.expanded !== "false" || !closed.controls || closed.name !== "Actions for spring-sale" ||
+      closed.visible !== "hidden" || closed.moreDisplay === "none" || closed.haspopup !== null
+    ) fail(`action-strip collapse: closed by default with a named kebab (${JSON.stringify(closed)})`);
+
+    // A pointer press expands it: the swipe runs (transform, staggered, ≤ 250ms) and settles.
+    await press(p, "#cat-as-fold [data-action-strip-more]");
+    const motion = await p.evaluate(() => {
+      const strip = document.querySelector("#cat-as-fold")!;
+      const anims = strip.querySelector(".action-strip__items")!.getAnimations({ subtree: true }) as CSSAnimation[];
+      const items = anims.filter((a) => a.animationName === "action-strip-item-in");
+      const end = Math.max(...anims.map((a) => Number(a.effect!.getComputedTiming().endTime)));
+      const delays = items.map((a) => Number(a.effect!.getTiming().delay));
+      return {
+        names: [...new Set(anims.map((a) => a.animationName))],
+        moves: items.length > 0 && items.every((a) => {
+          a.pause();
+          a.currentTime = 0;
+          const t = getComputedStyle((a.effect as KeyframeEffect).target!).translate;
+          a.play();
+          return /^\d/.test(t) && parseFloat(t) > 0;
+        }),
+        end,
+        staggered: new Set(delays).size > 1,
+      };
+    });
+    if (!motion.names.includes("action-strip-reveal") || !motion.moves || motion.end > 250 || !motion.staggered) {
+      fail(
+        `action-strip collapse: the icons swipe out from the ⋮, staggered, within 250ms (${JSON.stringify(motion)})`,
+      );
+    }
+    await pause(400);
+    const shown = await state(p, "cat-as-fold");
+    const labelAfter = await p.evaluate(() => {
+      const r = document.querySelector("#cat-as-fold")!.previousElementSibling!.getBoundingClientRect();
+      return { x: r.left, w: r.width };
+    });
+    if (
+      shown.expanded !== "true" || shown.visible !== "visible" || !shown.rest || shown.running ||
+      shown.items.x + shown.items.w > shown.more.x + 1 || shown.more.x !== closed.more.x ||
+      Math.abs(label.x - labelAfter.x) > 0.5 || Math.abs(label.w - labelAfter.w) > 0.5 || shown.focus !== "more"
+    ) {
+      fail(
+        `action-strip collapse: a press expands it before the ⋮ and nothing beside it moves (${
+          JSON.stringify({ shown, label, labelAfter })
+        })`,
+      );
+    }
+    // An outside press folds it.
+    await p.mouse.click(5, 5);
+    await pause(300);
+    const outside = await state(p, "cat-as-fold");
+    if (outside.open || outside.expanded !== "false" || outside.visible !== "hidden") {
+      fail(`action-strip collapse: an outside press folds it (${JSON.stringify(outside)})`);
+    }
+
+    // Keyboard: Enter focuses the first icon, → walks, Escape folds and returns focus.
+    await p.focus("#cat-as-fold [data-action-strip-more]");
+    await p.keyboard.press("Enter");
+    await pause(60);
+    const kOpen = await state(p, "cat-as-fold");
+    await p.keyboard.press("ArrowRight");
+    const kWalk = await state(p, "cat-as-fold");
+    await p.keyboard.press("End");
+    const kEnd = await state(p, "cat-as-fold");
+    await p.keyboard.press("Escape");
+    await pause(300);
+    const kShut = await state(p, "cat-as-fold");
+    if (kOpen.focus !== 0 || kWalk.focus !== 1 || kEnd.focus !== 3 || kShut.open || kShut.focus !== "more") {
+      fail(
+        `action-strip collapse: keyboard open, arrows, Escape back to the ⋮ (${
+          JSON.stringify({ kOpen, kWalk, kEnd, kShut })
+        })`,
+      );
+    }
+
+    // Focus leaving folds it.
+    await p.keyboard.press("Enter");
+    await pause(60);
+    await p.keyboard.down("Shift");
+    await p.keyboard.press("Tab");
+    await p.keyboard.up("Shift");
+    await pause(300);
+    const left = await state(p, "cat-as-fold");
+    if (left.open) fail(`action-strip collapse: focus leaving the strip folds it (${JSON.stringify(left)})`);
+
+    // Running an action folds it (Copy link: no confirmation).
+    await press(p, "#cat-as-fold [data-action-strip-more]");
+    await pause(300);
+    await press(p, "#cat-as-fold [data-copy]");
+    await pause(300);
+    const ran = await state(p, "cat-as-fold");
+    if (ran.open) fail(`action-strip collapse: running an action folds it (${JSON.stringify(ran)})`);
+
+    // One open at a time.
+    await press(p, "#cat-as-fold [data-action-strip-more]");
+    await pause(300);
+    await press(p, "#cat-as-fold-hover [data-action-strip-more]");
+    await pause(300);
+    const one = [await state(p, "cat-as-fold"), await state(p, "cat-as-fold-hover")];
+    if (one[0].open || !one[1].open) {
+      fail(`action-strip collapse: only one strip open at a time (${JSON.stringify(one)})`);
+    }
+    await p.mouse.click(5, 5);
+    await pause(300);
+
+    // Start expanded: the ⋮ folds it in place, nothing moves, and unfolds it again.
+    const s0 = await state(p, "cat-as-fold-open");
+    await press(p, "#cat-as-fold-open [data-action-strip-more]");
+    await pause(300);
+    const s1 = await state(p, "cat-as-fold-open");
+    await p.mouse.click(5, 5);
+    const s1b = await state(p, "cat-as-fold-open");
+    await press(p, "#cat-as-fold-open [data-action-strip-more]");
+    await pause(400);
+    const s2 = await state(p, "cat-as-fold-open");
+    if (
+      !s0.open || s0.expanded !== "true" || s0.visible !== "visible" || s1.open || s1.visible !== "hidden" ||
+      s1.more.x !== s0.more.x || s1.items.x !== s0.items.x || s1b.open || !s2.open || !s2.rest
+    ) {
+      fail(
+        `action-strip collapse: a strip that starts expanded folds and unfolds in place (${
+          JSON.stringify({ s0, s1, s2 })
+        })`,
+      );
+    }
+    await p.close();
+
+    // Hover: a fine pointer resting on the card opens it; leaving folds it.
+    p = await open("action-strip");
+    const body = await center(p, "#cat-as-fold-hover");
+    const card = await p.evaluate(() => {
+      const r = document.querySelector("#cat-as-fold-hover")!.closest(".card")!.querySelector(".card__body")!
+        .getBoundingClientRect();
+      return { x: r.left + 20, y: r.top + r.height / 2 };
+    });
+    void body;
+    await p.mouse.move(card.x, card.y, { steps: 3 });
+    await pause(400);
+    const hOpen = await state(p, "cat-as-fold-hover");
+    await p.mouse.move(5, 5, { steps: 3 });
+    await pause(700);
+    const hShut = await state(p, "cat-as-fold-hover");
+    if (!hOpen.open || hShut.open) {
+      fail(`action-strip collapse: hover opens on rest and folds after leaving (${JSON.stringify({ hOpen, hShut })})`);
+    }
+    await p.close();
+    // …and a touch does not.
+    p = await open("action-strip", { touch: true });
+    const tap = await p.evaluate(() => {
+      const el = document.querySelector("#cat-as-fold-hover")!.closest(".card")!.querySelector(".card__body")!;
+      el.scrollIntoView({ block: "center", behavior: "instant" });
+      const r = el.getBoundingClientRect();
+      return { x: r.left + 20, y: r.top + r.height / 2 };
+    });
+    await p.touchscreen.tap(tap.x, tap.y);
+    await pause(500);
+    const touched = await state(p, "cat-as-fold-hover");
+    if (touched.open) {
+      fail(`action-strip collapse: a touch on the card does not expand it (${JSON.stringify(touched)})`);
+    }
+    await p.close();
+
+    // 375: the same ⋮ opens the ActionSheet.
+    p = await open("action-strip", { width: 375 });
+    const narrow = await state(p, "cat-as-fold");
+    await press(p, "#cat-as-fold [data-action-strip-more]");
+    await pause(450);
+    const sheet = await p.evaluate(() => {
+      const d = document.querySelector<HTMLDialogElement>("#action-sheet")!;
+      return { open: d.open, title: d.querySelector(".sheet__title")?.textContent };
+    });
+    if (!sheet.open || sheet.title !== "Actions for spring-sale" || narrow.haspopup !== "dialog") {
+      fail(`action-strip collapse: at 375 the ⋮ opens the ActionSheet (${JSON.stringify({ narrow, sheet })})`);
+    }
+    await p.close();
+
+    // Reduced motion: a fade, no movement.
+    p = await open("action-strip", { reduce: true });
+    await press(p, "#cat-as-fold [data-action-strip-more]");
+    const calm = await p.evaluate(() => {
+      const anims = document.querySelector("#cat-as-fold .action-strip__items")!.getAnimations({
+        subtree: true,
+      }) as CSSAnimation[];
+      return anims.map((a) => ({
+        name: a.animationName,
+        moves: (a.effect as KeyframeEffect).getKeyframes().some((k) => k.transform || k.translate || k.clipPath),
+      }));
+    });
+    if (!calm.some((a) => a.name === "ui-fade-in") || calm.some((a) => a.moves)) {
+      fail(`action-strip collapse: reduced motion fades and does not slide (${JSON.stringify(calm)})`);
+    }
+    await p.close();
+
+    // RTL: the icons lie to the ⋮'s left in LTR, to its right in RTL, and slide the other way.
+    p = await open("action-strip");
+    await p.evaluate(() => document.documentElement.setAttribute("dir", "rtl"));
+    await press(p, "#cat-as-fold [data-action-strip-more]");
+    const rtl = await p.evaluate(() => {
+      const strip = document.querySelector("#cat-as-fold")!;
+      const a = strip.querySelector(".action-strip__item")!.getAnimations()[0];
+      let from = "";
+      if (a) {
+        a.pause();
+        a.currentTime = 0;
+        from = getComputedStyle(strip.querySelector(".action-strip__item")!).translate;
+        a.play();
+      }
+      return { from };
+    });
+    await pause(400);
+    const rtlState = await state(p, "cat-as-fold");
+    if (!rtl.from.startsWith("-") || rtlState.items.x < rtlState.more.x + rtlState.more.w - 1) {
+      fail(
+        `action-strip collapse: in RTL the strip opens to the ⋮'s right and slides the other way (${
+          JSON.stringify({ rtl, rtlState })
+        })`,
+      );
+    }
+    await p.close();
+
+    // No script: the icons show, the ⋮ is hidden.
+    p = await open("action-strip", { js: false });
+    const plain = await p.evaluate(() => {
+      const strip = document.querySelector("#cat-as-fold")!;
+      return {
+        items: getComputedStyle(strip.querySelector(".action-strip__items")!).visibility,
+        position: getComputedStyle(strip.querySelector(".action-strip__items")!).position,
+        more: getComputedStyle(strip.querySelector("[data-action-strip-more]")!).display,
+      };
+    });
+    if (plain.items !== "visible" || plain.more !== "none" || plain.position !== "static") {
+      fail(`action-strip collapse: without the script the icons show and the ⋮ is hidden (${JSON.stringify(plain)})`);
+    }
+    await p.close();
+
+    // axe with a strip open.
+    p = await open("action-strip");
+    await press(p, "#cat-as-fold [data-action-strip-more]");
+    await pause(400);
+    await axePass(p, `${fileOf("action-strip")} (collapse open)`);
+    await p.close();
+  }
+
+  if (group === "data") {
+    let p = await open("data-table");
+    const cell = (sel: string) =>
+      p.evaluate((s) => {
+        const r = document.querySelector(s)!.getBoundingClientRect();
+        return [Math.round(r.left + scrollX), Math.round(r.top + scrollY), Math.round(r.width), Math.round(r.height)]
+          .join(",");
+      }, sel);
+    const amount = '#cat-dt-fold tr[data-row-key="2"] td:nth-child(3)';
+    const at1 = await center(p, "#cat-dt-fold-2-icons [data-action-strip-more]");
+    const before = await cell(amount);
+    const rowBefore = await cell('#cat-dt-fold tr[data-row-key="2"]');
+    await p.mouse.click(at1.x, at1.y);
+    await pause(400);
+    const dt = await state(p, "cat-dt-fold-2-icons");
+    const over = await p.evaluate(() => {
+      const items = document.querySelector("#cat-dt-fold-2-icons .action-strip__items")!.getBoundingClientRect();
+      const hit = document.elementFromPoint(items.left + 12, items.top + items.height / 2);
+      return !!hit?.closest("#cat-dt-fold-2-icons");
+    });
+    if (
+      !dt.open || !dt.rest || (await cell(amount)) !== before ||
+      (await cell('#cat-dt-fold tr[data-row-key="2"]')) !== rowBefore || !over
+    ) {
+      fail(
+        `data-table collapse: the row's icons swipe out over its cells and no cell moves (${
+          JSON.stringify({ dt, before, over })
+        })`,
+      );
+    }
+    // Another row's ⋮ folds the first.
+    await press(p, "#cat-dt-fold-3-icons [data-action-strip-more]");
+    await pause(300);
+    if ((await state(p, "cat-dt-fold-2-icons")).open) fail("data-table collapse: one row's strip open at a time");
+    await p.mouse.click(5, 5);
+    await pause(300);
+
+    // pinEnd + compact: the strip stays inside its 28px row, above the cells under it.
+    const pinRow = '#cat-dt-fold-pin tr[data-row-key="2"]';
+    // Measured after the one scroll into view: scrolling a sticky cell into view again moves the box sideways.
+    const at2 = await center(p, "#cat-dt-fold-pin-2-icons [data-action-strip-more]");
+    const pinBefore = await cell(pinRow);
+    await p.mouse.click(at2.x, at2.y);
+    await pause(400);
+    const pin = await p.evaluate((rowSel) => {
+      const row = document.querySelector(rowSel)!.getBoundingClientRect();
+      const strip = document.querySelector("#cat-dt-fold-pin-2-icons")!;
+      const items = strip.querySelector(".action-strip__items")!.getBoundingClientRect();
+      const first = strip.querySelector(".action-strip__item")!.getBoundingClientRect();
+      const hit = document.elementFromPoint(first.left + first.width / 2, first.top + first.height / 2);
+      return {
+        inside: items.top >= row.top - 1 && items.bottom <= row.bottom + 1,
+        height: Math.round(row.height),
+        above: !!hit?.closest(".action-strip__item"),
+      };
+    }, pinRow);
+    const pinAfter = await cell(pinRow);
+    if (!pin.inside || !pin.above || pinAfter !== pinBefore || pin.height > 32) {
+      fail(
+        `data-table collapse: in a pinEnd compact table the strip stays in its row, above the cells (${
+          JSON.stringify({ ...pin, pinBefore, pinAfter })
+        })`,
+      );
+    }
+    await p.mouse.click(5, 5);
+    await pause(300);
+    // Hover mode opens on rest over the row.
+    const rest = await center(p, '#cat-dt-fold-pin tr[data-row-key="1"] td:nth-child(4)');
+    await p.mouse.move(rest.x, rest.y, { steps: 3 });
+    await pause(400);
+    const hovered = await state(p, "cat-dt-fold-pin-1-icons");
+    if (!hovered.open) fail(`data-table collapse: hover opens a row's strip on rest (${JSON.stringify(hovered)})`);
+    await p.mouse.move(5, 5);
+    await pause(600);
+
+    // Start expanded: folding keeps every cell where it was.
+    const amt = '#cat-dt-fold-open tr[data-row-key="1"] td:nth-child(2)';
+    const at3 = await center(p, "#cat-dt-fold-open-1-icons [data-action-strip-more]");
+    const open0 = await cell(amt);
+    const e0 = await state(p, "cat-dt-fold-open-1-icons");
+    await p.mouse.click(at3.x, at3.y);
+    await pause(300);
+    const e1 = await state(p, "cat-dt-fold-open-1-icons");
+    if (!e0.open || e0.expanded !== "true" || e1.open || (await cell(amt)) !== open0) {
+      fail(`data-table collapse: a row that starts expanded folds in place (${JSON.stringify({ e0, e1 })})`);
+    }
+    await p.close();
+
+    // Explorer: a right-click on a row expands its folded strip, focus on the first icon; Shift+F10 too.
+    p = await open("explorer");
+    const row = await center(p, '#cat-explorer-icons tr[data-row-key="budget"] td:nth-child(2)');
+    await p.mouse.click(row.x, row.y, { button: "right" });
+    await pause(300);
+    const ctx = await state(p, "cat-explorer-icons-act-budget-icons");
+    await p.focus(
+      '#cat-explorer-icons tr[data-row-key="brand"] a, #cat-explorer-icons tr[data-row-key="brand"] button',
+    );
+    await p.keyboard.down("Shift");
+    await p.keyboard.press("F10");
+    await p.keyboard.up("Shift");
+    await pause(300);
+    const f10 = await state(p, "cat-explorer-icons-act-brand-icons");
+    const firstGone = await state(p, "cat-explorer-icons-act-budget-icons");
+    if (!ctx.open || ctx.focus !== 0 || !f10.open || f10.focus !== 0 || firstGone.open) {
+      fail(
+        `explorer collapse: right-click / Shift+F10 expands the row's strip, focus on its first icon (${
+          JSON.stringify({ ctx, f10, firstGone })
+        })`,
+      );
+    }
+    await p.close();
+  }
+
+  if (group === "cards") {
+    let p = await open("card");
+    const title = () =>
+      p.evaluate(() => {
+        const r = document.querySelector("#cat-card-fold .card__title")!.getBoundingClientRect();
+        return `${Math.round(r.left)},${Math.round(r.width)}`;
+      });
+    const t0 = await title();
+    await press(p, "#cat-card-fold-icons [data-action-strip-more]");
+    await pause(400);
+    const c1 = await state(p, "cat-card-fold-icons");
+    if (!c1.open || !c1.rest || (await title()) !== t0) {
+      fail(`card collapse: the ⋮ swipes the icons out over the header, the title stays put (${JSON.stringify(c1)})`);
+    }
+    await p.mouse.click(5, 5);
+    await pause(300);
+    const body = await center(p, "#cat-card-fold .card__body");
+    await p.mouse.click(body.x, body.y, { button: "right" });
+    await pause(300);
+    const c2 = await state(p, "cat-card-fold-icons");
+    if (!c2.open || c2.focus !== 0) {
+      fail(
+        `card collapse: a right-click on the card expands its strip, focus on the first icon (${JSON.stringify(c2)})`,
+      );
+    }
+    await p.close();
+
+    p = await open("card-grid");
+    await press(p, "#cat-cg-fold-launch-icons [data-action-strip-more]");
+    await pause(300);
+    await press(p, "#cat-cg-fold-price-icons [data-action-strip-more]");
+    await pause(300);
+    const grid = [
+      await state(p, "cat-cg-fold-launch-icons"),
+      await state(p, "cat-cg-fold-price-icons"),
+      await state(p, "cat-cg-fold-web26-icons"),
+    ];
+    if (grid[0].open || !grid[1].open || !grid[2].open || grid[2].expanded !== "true") {
+      fail(
+        `card-grid collapse: one card's strip out at a time, a card that starts expanded stays so (${
+          JSON.stringify(grid)
+        })`,
+      );
+    }
+    await p.close();
+  }
+}
+
 async function brevilyAsks(group: string): Promise<void> {
   const open = async (name: string, width = 1280) => {
     const p = await browser.newPage();
@@ -22298,6 +22794,7 @@ for (const group of catalogueGroups) {
   await gesturesRound4(group.id).catch((e) => fail(`${group.id}: the round 4 gesture checks threw: ${e}`));
   await effectsRound4(group.id).catch((e) => fail(`${group.id}: the round 4 effects checks threw: ${e}`));
   await displayRound4(group.id).catch((e) => fail(`${group.id}: the round 4 display checks threw: ${e}`));
+  await actionCollapseRound4(group.id).catch((e) => fail(`${group.id}: the collapsed action strip checks threw: ${e}`));
 }
 
 await browser.close();

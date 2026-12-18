@@ -1610,6 +1610,100 @@ function doubledAttributes(markup: string, name: string): string[] {
   same(picksFrom({}, "city"), { picked: [], created: [] }, "picksFrom, nothing posted");
 }
 
+/* ------------------- round 4: ActionStrip({ collapse }), threaded through */
+{
+  const { ActionStrip } = await import("../../components/action-strip/action-strip.ts");
+  const { Card } = await import("../../components/card/card.ts");
+  const { Explorer } = await import("../../components/explorer/explorer.ts");
+  const fnv = (text: string) => {
+    let h = 0x811c9dc5;
+    for (let i = 0; i < text.length; i++) h = Math.imul(h ^ text.charCodeAt(i), 0x01000193) >>> 0;
+    return h.toString(16);
+  };
+  const items = [
+    { label: "Open", icon: "externalLink" as const, href: "#" },
+    { label: "Del", icon: "trash" as const, danger: true, post: "/d", confirm: "x" },
+  ];
+  // Without `collapse` every caller renders what it did before, to the byte
+  // (FNV-1a of the renders; change it only with a deliberate change).
+  const legacy = [
+    ActionStrip({ id: "a", items, ariaLabel: "A" }),
+    ActionStrip({ id: "b", items, always: true }),
+    RowActions({ id: "r", display: "icons", items }),
+    RowActions({ id: "r", items }),
+    RowActions({ id: "r", display: "menu", items }),
+    Card({ id: "c", title: "T", menu: { items, display: "icons" } }),
+    Card({ id: "c", title: "T", menu: { items } }),
+    Explorer({
+      id: "e",
+      ariaLabel: "Files",
+      items: [{ kind: "item", id: "1", label: "x" }],
+      actionsDisplay: "strip",
+      actions: () => ({ quick: [{ label: "Q", icon: "copy", copy: "z" }], menu: items }),
+    }),
+    Explorer({
+      id: "e",
+      ariaLabel: "Files",
+      items: [{ kind: "item", id: "1", label: "x" }],
+      actions: () => ({ menu: items }),
+    }),
+  ].map((h) => out(h)).join("\n----\n");
+  check(fnv(legacy) === "15afaa23", `collapse: the markup without it changed (hash ${fnv(legacy)})`);
+
+  // Folded by default: no js-only, a toggle naming the strip and its items, no dialog popup in the markup.
+  const folded = out(ActionStrip({ id: "f", items, ariaLabel: "Actions for INV-2048", collapse: true }));
+  check(
+    /^\s*<div\s+class="action-strip action-strip--collapse" id="f" role="group" aria-label="Actions for INV-2048" data-action-strip="#action-sheet" data-action-strip-collapse="click"><div class="action-strip__items" id="f-items">/
+      .test(folded) &&
+      /<button type="button"\s+class="btn btn--ghost btn--sm btn--icon action-strip__more" aria-expanded="false" aria-controls="f-items" data-action-strip-more>/
+        .test(folded) &&
+      /<span class="sr-only">Actions for INV-2048<\/span><\/button><\/div>/.test(folded) &&
+      !/js-only|aria-haspopup|is-open/.test(folded),
+    `ActionStrip({ collapse: true }): folded markup (${folded})`,
+  );
+  // Start expanded: the state is in the markup, not left to the script.
+  const shown = out(ActionStrip({ id: "g", items, collapse: { start: "expanded", open: "hover" } }));
+  check(
+    /class="action-strip action-strip--collapse action-strip--start-expanded is-open"/.test(shown) &&
+      /data-action-strip-collapse="hover"/.test(shown) && /aria-expanded="true" aria-controls="g-items"/.test(shown),
+    `ActionStrip({ collapse: { start: "expanded" } }): open in the markup (${shown})`,
+  );
+  check(
+    !/action-strip--always/.test(out(ActionStrip({ id: "h", items, always: true, collapse: true }))),
+    "ActionStrip: always has no effect with collapse",
+  );
+  // Threaded through every caller.
+  check(
+    /id="r-icons"[^>]*data-action-strip-collapse="click"/.test(
+      out(RowActions({ id: "r", display: "icons", items, collapse: true })),
+    ),
+    "RowActions({ display: icons, collapse }) does not collapse",
+  );
+  check(
+    /id="c-icons"[^>]*data-action-strip-collapse="hover"/.test(
+      out(Card({ id: "c", title: "T", menu: { items, display: "icons", collapse: { open: "hover" } } })),
+    ),
+    "Card({ menu: { collapse } }) does not collapse",
+  );
+  const ex = out(Explorer({
+    id: "e",
+    ariaLabel: "Files",
+    items: [{ kind: "item", id: "1", label: "x" }],
+    actionsDisplay: "icons",
+    actionsCollapse: { start: "expanded" },
+    actions: () => ({ quick: [{ label: "Q", icon: "copy", copy: "z" }], menu: items }),
+  }));
+  check(
+    /class="explorer explorer--flat explorer--icons"/.test(ex) &&
+      /<span class="explorer__strip">\s*<div\s+class="action-strip action-strip--collapse action-strip--start-expanded is-open" id="e-act-1-icons"/
+        .test(ex) &&
+      /class="explorer__menu"><div class="dropdown/.test(ex) &&
+      // The quick action stays beside the strip, not inside it.
+      (ex.match(/data-action-strip-item/g) ?? []).length === 2,
+    `Explorer({ actionsDisplay: "icons", actionsCollapse }): strip of the menu items beside the menu (${ex})`,
+  );
+}
+
 /* ------------------------- Card: menu, select, status, edit; CardGrid */
 {
   const { Card, CardEdit, CardHeader } = await import("../../components/card/card.ts");

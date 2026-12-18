@@ -3,7 +3,7 @@ import { type Attrs, classAttrs, mergeAttrs, renderAttrs } from "../../shared/at
 import { cx } from "../../shared/classnames.ts";
 import { Icon, type IconName } from "../../shared/icons.ts";
 import { labelAttrs, resolveLabels } from "../../shared/labels.ts";
-import { ActionStrip, confirmAttrs } from "../action-strip/action-strip.ts";
+import { ActionStrip, type ActionStripCollapse, confirmAttrs } from "../action-strip/action-strip.ts";
 import { Checkbox } from "../choice/choice.ts";
 import { Dropdown, type DropdownLabels } from "../dropdown/dropdown.ts";
 import { InlineEdit, type InlineEditBlur, type InlineEditLabels } from "../inline-edit/inline-edit.ts";
@@ -718,6 +718,13 @@ export type RowActionsProps = {
   /** @default "strip" — see {@link RowActionsDisplay}. */
   display?: RowActionsDisplay;
   /**
+   * `display: "icons"`: fold the icons behind one ⋮ from 768px that slides
+   * them out over the row's cells — see `ActionStripCollapse` (start
+   * collapsed or expanded, open on click or also on hover). Below 768 the
+   * ⋮ opens the ActionSheet as before.
+   */
+  collapse?: boolean | ActionStripCollapse;
+  /**
    * Accessible name of the kebab and of the group it opens, e.g. "Actions
    * for INV-2048" — say which row. @default `labels.actions`
    */
@@ -794,6 +801,7 @@ export function RowActions(props: RowActionsProps): Html {
       ariaLabel: name,
       csrfToken: props.csrfToken,
       csrfField: props.csrfField,
+      collapse: props.collapse,
     });
   }
   const stripId = `${props.id}-strip`;

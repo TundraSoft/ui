@@ -126,6 +126,25 @@ export function cardCases(routes: DemoRoutes): CatalogueCase[] {
       }),
     ),
     caseOf(
+      'menu display "icons" with collapse — from 768px one ⋮ that slides the icons out over the header; a right-click or Shift+F10 on the card expands it (#cat-card-fold)',
+      Card({
+        id: "cat-card-fold",
+        title: "summer-camp",
+        subtitle: "5 links · Social",
+        body: stat("612", "clicks this week"),
+        menu: {
+          display: "icons",
+          collapse: true,
+          items: [
+            { label: "Open", icon: "externalLink", href: "#sc" },
+            { label: "Edit", icon: "edit", href: "#sc-edit" },
+            { label: "Copy link", icon: "copy", attrs: { "data-copy": "https://brv.ly/sc" } },
+            { label: "Delete", icon: "trash", danger: true, post: "?delete", confirm: "Delete summer-camp?" },
+          ],
+        },
+      }),
+    ),
+    caseOf(
       "status success / warning / danger / info / neutral — a coloured start edge (it flips in RTL; a thick system-colour edge in forced colours) and the state in words; neutral says it in screen-reader text only (badge: false) because its body does (#cat-card-status-<tone>)",
       caseRow(
         ...domains.map((d) =>

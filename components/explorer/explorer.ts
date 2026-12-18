@@ -3,6 +3,7 @@ import { type Attrs, classAttrs, mergeAttrs, renderAttrs } from "../../shared/at
 import { cx } from "../../shared/classnames.ts";
 import { Icon, type IconName } from "../../shared/icons.ts";
 import { resolveLabels } from "../../shared/labels.ts";
+import type { ActionStripCollapse } from "../action-strip/action-strip.ts";
 import { Breadcrumb, type BreadcrumbItem } from "../breadcrumb/breadcrumb.ts";
 import { Button, CopyButton } from "../button/button.ts";
 import {
@@ -71,16 +72,18 @@ export type ExplorerView = "list" | "grid";
  */
 export type ExplorerTreePhone = "picker" | "hidden";
 
-/**
- * How a row's ⋮ actions open. `menu`: a dropdown, everywhere. `strip`: the
- * in-row strip (`RowActions`' default) in a list from 768px, which grows
- * over the row's values; a tile and a phone card keep the menu, since a
- * strip spans a table row.
- */
 /** Where a long name may break: between any two letters, or only between words. */
 export type ExplorerWrap = "anywhere" | "word";
 
-export type ExplorerActionsDisplay = "menu" | "strip";
+/**
+ * How a row's ⋮ actions open. `menu`: a dropdown, everywhere. `strip`: the
+ * in-row strip (`RowActions`' default) in a list from 768px, which grows
+ * over the row's values. `icons`: the `menu` items as icon buttons
+ * (`RowActions` `icons`, each item's `icon`) in a list from 768px, beside
+ * the quick actions — fold them behind a ⋮ with `actionsCollapse`. A tile
+ * and a phone card keep the menu in both, since a strip spans a table row.
+ */
+export type ExplorerActionsDisplay = "menu" | "strip" | "icons";
 
 /** The tint of a row's icon square. */
 export type ExplorerTone = "neutral" | "accent" | "success" | "warning" | "danger" | "info";
@@ -282,6 +285,12 @@ export type ExplorerProps<T extends ExplorerItem> = {
   wrap?: ExplorerWrap;
   /** How a row's ⋮ actions open. @default "menu" */
   actionsDisplay?: ExplorerActionsDisplay;
+  /**
+   * `actionsDisplay: "icons"`: fold each row's icons behind one ⋮ that
+   * slides them out over the row — see `ActionStripCollapse`. A right-click
+   * or Shift+F10 on the row expands the folded strip, focus on its first icon.
+   */
+  actionsCollapse?: boolean | ActionStripCollapse;
   /**
    * `view.csrfToken`: the hidden CSRF field of the bulk form and of every
    * row menu item that `post`s, for a submit without the runtime (which
@@ -527,14 +536,22 @@ export function Explorer<T extends ExplorerItem>(props: ExplorerProps<T>): Html 
 
   const actions = props.actions;
   const strip = props.actionsDisplay === "strip";
-  // The menu always (tiles, phones, right-click); with "strip" the strip
-  // beside it, and CSS shows the one the view and the width call for.
-  const rowMenus = (id: string, ariaLabel: string, items: RowAction[]) => {
+  const icons = props.actionsDisplay === "icons";
+  // The menu always (tiles, phones, right-click); with "strip" or "icons"
+  // the strip beside it, and CSS shows the one the view and the width call
+  // for. The icons strip holds the menu's own items: the quick actions are
+  // already on show beside it.
+  const rowMenus = (id: string, ariaLabel: string, items: RowAction[], own: RowAction[]) => {
     const shared = { id, ariaLabel, items, csrfToken: props.csrfToken, csrfField: props.csrfField };
     const menu = RowActions({ ...shared, display: "menu" });
-    return strip
+    const beside = strip
+      ? RowActions({ ...shared, display: "strip" })
+      : icons && own.length
+      ? RowActions({ ...shared, items: own, display: "icons", collapse: props.actionsCollapse })
+      : undefined;
+    return beside
       ? html`
-        <span class="explorer__strip">${RowActions({ ...shared, display: "strip" })}</span><span
+        <span class="explorer__strip">${beside}</span><span
           class="explorer__menu">${menu}</span>
       `
       : menu;
@@ -571,7 +588,9 @@ export function Explorer<T extends ExplorerItem>(props: ExplorerProps<T>): Html 
           return html`<div class="explorer__actions">${
             quick.length ? html`<span class="explorer__quick">${quick.map(quickButton)}</span>` : ""
           }${
-            items.length ? rowMenus(`${props.id}-act-${row.id}`, l.actions.replace("{name}", row.label), items) : ""
+            items.length
+              ? rowMenus(`${props.id}-act-${row.id}`, l.actions.replace("{name}", row.label), items, menu)
+              : ""
           }</div>`;
         }
         : undefined,
@@ -595,6 +614,7 @@ export function Explorer<T extends ExplorerItem>(props: ExplorerProps<T>): Html 
         "explorer",
         !tree && "explorer--flat",
         strip && "explorer--strip",
+        icons && "explorer--icons",
         props.wrap === "word" && "explorer--wrap-word",
       ),
       mergeAttrs(props.attrs, {

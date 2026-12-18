@@ -65,6 +65,42 @@ export function entry(_routes: DemoRoutes, _state: CatalogueState): CatalogueEnt
         }),
       ),
       caseOf(
+        "collapse: true — from 768px the icons rest behind the ⋮, which slides them out towards the start over what is beside it; Escape, a press outside, an action or focus leaving folds them; below 768 the ⋮ opens the ActionSheet (#cat-as-fold)",
+        html`<div class="cluster"><span>spring-sale · 1,204 clicks this week</span>${
+          ActionStrip({
+            id: "cat-as-fold",
+            ariaLabel: "Actions for spring-sale",
+            collapse: true,
+            items: linkItems("spring-sale"),
+          })
+        }</div>`,
+      ),
+      caseOf(
+        'collapse open "hover" — a fine pointer resting on the card also expands it, leaving folds it after a moment; the ⋮ and the keyboard still work (#cat-as-fold-hover)',
+        Card({
+          title: "Workspace · Globex",
+          subtitle: "4 members · 1 domain",
+          actions: ActionStrip({
+            id: "cat-as-fold-hover",
+            ariaLabel: "Actions for Globex",
+            collapse: { start: "collapsed", open: "hover" },
+            items: linkItems("globex"),
+          }),
+          body: "Rest the pointer on this card.",
+        }),
+      ),
+      caseOf(
+        'collapse start "expanded" — the icons show from the first paint (is-open, aria-expanded="true" in the markup) and the ⋮ folds them in place; their room is kept (#cat-as-fold-open)',
+        html`<div class="cluster"><span>autumn-drop · 88 clicks</span>${
+          ActionStrip({
+            id: "cat-as-fold-open",
+            ariaLabel: "Actions for autumn-drop",
+            collapse: { start: "expanded", open: "click" },
+            items: linkItems("autumn-drop"),
+          })
+        }</div>`,
+      ),
+      caseOf(
         "always: icons at every width (a toolbar with room), items without icons show their label",
         ActionStrip({
           id: "cat-as-always",
