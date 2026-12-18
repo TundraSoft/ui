@@ -59,3 +59,78 @@
 .separator--vertical.separator--lg {
   margin-inline: var(--space-4);
 }
+
+/* Beam: a lit copy of the rule (and label) drawn over it, shown only inside a
+   soft band of mask that crosses from the reading start and then rests — the
+   line brightens and the label's words light up as the band passes. */
+.separator--beam {
+  --separator-beam-color: var(--color-accent);
+  --separator-beam-text: var(--color-text);
+  --separator-beam-duration: 4.5s;
+
+  position: relative;
+}
+
+.separator__beam {
+  display: none;
+}
+
+@media screen and (prefers-reduced-motion: no-preference) {
+  .separator__beam {
+    position: absolute;
+    inset: 0;
+    display: flex;
+    align-items: center;
+    gap: var(--space-3);
+    pointer-events: none;
+    -webkit-mask-image: linear-gradient(90deg, transparent 0 40%, #000 50%, transparent 60% 100%);
+    mask-image: linear-gradient(90deg, transparent 0 40%, #000 50%, transparent 60% 100%);
+    -webkit-mask-size: 300% 100%;
+    mask-size: 300% 100%;
+    -webkit-mask-repeat: no-repeat;
+    mask-repeat: no-repeat;
+    -webkit-mask-position: 100% 0;
+    mask-position: 100% 0;
+    animation: separator-beam var(--separator-beam-duration) var(--ease-in-out) infinite;
+
+    &::before,
+    &::after {
+      content: "";
+      flex: 1 1 auto;
+      height: var(--border-width);
+      background: var(--separator-beam-color);
+    }
+  }
+
+  .separator:not(.separator--labelled) > .separator__beam::after {
+    display: none;
+  }
+
+  .separator__beam-label {
+    color: var(--separator-beam-text);
+  }
+
+  [dir="rtl"] .separator__beam {
+    animation-direction: reverse;
+  }
+}
+
+/* The band crosses in the first 55% of the cycle, then the rule rests. */
+@keyframes separator-beam {
+  0% {
+    -webkit-mask-position: 100% 0;
+    mask-position: 100% 0;
+  }
+
+  55%,
+  100% {
+    -webkit-mask-position: 0% 0;
+    mask-position: 0% 0;
+  }
+}
+
+@media (forced-colors: active) {
+  .separator__beam {
+    display: none;
+  }
+}

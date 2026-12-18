@@ -12,6 +12,14 @@ export type SeparatorProps = {
   spacing?: SeparatorSpacing;
   /** Purely visual: `aria-hidden` instead of `role="separator"`. */
   decorative?: boolean;
+  /**
+   * A soft light travels along the rule from the reading start, then rests;
+   * a label lights up as it passes (a masked, `aria-hidden` lit copy drawn
+   * over the rule). Horizontal only; off under reduced motion, in forced
+   * colours and on paper. Tune with `--separator-beam-color` (the lit rule),
+   * `--separator-beam-text` (the lit label) and `--separator-beam-duration`.
+   */
+  beam?: boolean;
   attrs?: Attrs;
 };
 
@@ -28,6 +36,12 @@ export function Separator(props: SeparatorProps): Html {
     vertical && "separator--vertical",
     props.spacing && props.spacing !== "md" && `separator--${props.spacing}`,
     props.label && "separator--labelled",
+    props.beam && !vertical && "separator--beam",
   );
-  return html`<div${attrs}>${props.label && html`<span class="separator__label">${props.label}</span>`}</div>`;
+  const beam = props.beam && !vertical
+    ? html`<span class="separator__beam" aria-hidden="true">${
+      props.label ? html`<span class="separator__label separator__beam-label">${props.label}</span>` : ""
+    }</span>`
+    : "";
+  return html`<div${attrs}>${props.label && html`<span class="separator__label">${props.label}</span>`}${beam}</div>`;
 }

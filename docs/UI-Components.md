@@ -2039,13 +2039,17 @@ drag, arrow keys (Shift for bigger steps), Home/End, double-click or Enter to re
 
 ```ts
 Separator({ label: "or" });
+Separator({ label: "Today", beam: true }); // a light crosses the rule and lights the label
 Separator({ orientation: "vertical" }); // in a toolbar
 Ratio({ ratio: "16x9", content: html`<iframe src="…" title="Talk"></iframe>` });
 Figure({ media: html`<img src="…" alt="" />`, caption: "The old pier at dawn.", align: "wide" });
 Kbd({ keys: ["⌘", "K"] });
 ```
 
-A separator is a rule with an optional centred label (`role="separator"`, or decorative); a ratio box keeps an
+A separator is a rule with an optional centred label (`role="separator"`, or decorative). `beam: true` sends a soft
+light along a horizontal rule from the reading start every few seconds, and the label's words light up as it passes (a
+masked, `aria-hidden` lit copy over the rule; `--separator-beam-color`, `--separator-beam-text`,
+`--separator-beam-duration`); it is off under reduced motion, in forced colours and on paper. A ratio box keeps an
 `<iframe>`, `<video>` or image at `16x9`, `4x3`, `1x1`, `21x9`, `3x4` or `9x16`; a figure is media with a caption at
 `start`, `center`, `end` or `wide` (bleeds to the container) in three size steps, its media clipped to a rounded box
 unless `clip: false` (media with its own radius, outline or shadow, like a device mockup); `Kbd` renders keycaps for a

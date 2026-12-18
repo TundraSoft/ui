@@ -30,6 +30,7 @@ import { picksFrom, tagsFrom } from "../../shared/compose.ts";
 import { usage as monthpickerUsage } from "../docs/usage/monthpicker.ts";
 import { entry as monthpickerEntry } from "../shared/catalogue/monthpicker.ts";
 import { staticRoutes } from "../shared/data.ts";
+import { Separator } from "../../components/separator/separator.ts";
 
 const issues: string[] = [];
 const check = (cond: unknown, message: string) => {
@@ -5097,6 +5098,28 @@ if (await pathExists("dist/ui.js") && await pathExists("dist/ui.css")) {
     const guards = ((await readTextFile("dist/ui.js")).match(/failed to start/g) ?? []).length;
     check(guards === scripts, `dist/ui.js guards ${guards} of ${scripts} scripts`);
   }
+}
+
+// Separator beam: an aria-hidden lit copy of the label; plain markup unchanged; never on a vertical rule.
+{
+  const plain = render(Separator({ label: "Today" }));
+  check(
+    plain ===
+      '<div class="separator separator--labelled" role="separator"><span class="separator__label">Today</span></div>',
+    `Separator without beam changed its markup: ${plain}`,
+  );
+  const lit = render(Separator({ label: "Today", beam: true }));
+  check(
+    lit.includes("separator--beam") &&
+      lit.includes(
+        '<span class="separator__beam" aria-hidden="true"><span class="separator__label separator__beam-label">Today</span></span>',
+      ),
+    `Separator beam should add an aria-hidden lit copy of the label: ${lit}`,
+  );
+  check(
+    !render(Separator({ orientation: "vertical", beam: true })).includes("beam"),
+    "a vertical Separator takes no beam",
+  );
 }
 
 console.log(`\n${issues.length} issue(s) in the template and bundle rules.`);

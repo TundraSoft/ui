@@ -19,6 +19,16 @@ export function entry(_routes: DemoRoutes, _state: CatalogueState): CatalogueEnt
       ...spacings.map((spacing) => caseOf(`spacing ${spacing}`, html`${caseCopy}${Separator({ spacing })}${caseCopy}`)),
       caseOf("with a label", html`${caseCopy}${Separator({ label: "or" })}${caseCopy}`),
       caseOf(
+        "beam — a soft light crosses the rule and the label lights up as it passes, then rests; off under reduced motion (#cat-sep-beam)",
+        html`${caseCopy}${
+          Separator({ decorative: true, label: "Today", beam: true, attrs: { id: "cat-sep-beam" } })
+        }${caseCopy}`,
+      ),
+      caseOf(
+        "beam on a plain rule (#cat-sep-beam-plain)",
+        html`${caseCopy}${Separator({ beam: true, attrs: { id: "cat-sep-beam-plain" } })}${caseCopy}`,
+      ),
+      caseOf(
         "decorative (aria-hidden)",
         html`${caseCopy}${Separator({ decorative: true, label: "Today" })}${caseCopy}`,
       ),
