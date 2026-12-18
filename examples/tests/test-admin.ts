@@ -344,6 +344,7 @@ for (const name of pages) {
     );
     if (!active) fail("palette", "ArrowDown did not activate a result");
     if (name === "dashboard") await page.screenshot({ path: `${outDir}/${name}-palette.png` });
+    const total = await visibleCount("#global-command", "[role=option]");
     // Typing filters the rendered list client-side (no data-action here).
     await page.keyboard.type("proj");
     await pause();
@@ -357,7 +358,7 @@ for (const name of pages) {
     if (countText !== "2 results") fail("palette-filter", `count reads "${countText}"`);
     await page.keyboard.press("Escape"); // clears the query first…
     await pause();
-    if ((await visibleCount("#global-command", "[role=option]")) !== 10) {
+    if ((await visibleCount("#global-command", "[role=option]")) !== total) {
       fail("palette-filter", "Escape did not restore the full list");
     }
     await page.keyboard.press("Escape"); // …then closes
