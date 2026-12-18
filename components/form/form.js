@@ -132,7 +132,10 @@
    * reported on (a proxied control's stand-in), else the control's own id
    * or name. FormField's server-rendered error is `<id>-error`.
    */
-  const keyOf = (control) => (proxyOf(control) ?? control).id || control.id || control.name || "";
+  // A radio set is one answer: its radios share one slot, keyed by the name
+  // (each checks itself on submit; the pick that answers clears them all).
+  const keyOf = (control) =>
+    (control.type === "radio" && control.name) || (proxyOf(control) ?? control).id || control.id || control.name || "";
   const errorId = (control) => (keyOf(control) ? `${keyOf(control)}-error` : "");
 
   // The kit's wrappers around a control: outside a FormField the error goes
@@ -147,8 +150,10 @@
   }
 
   /** The field a control reports into: its FormField, a self-contained field root, else none. */
+  // A Choice outside a FormField is its own field: the message goes under its label.
   const fieldOf = (control) =>
-    control.closest(".form-field, [data-validate-field]") ?? control.closest("[data-combobox]:not(.select__ui)");
+    control.closest(".form-field, [data-validate-field]") ?? control.closest("[data-combobox]:not(.select__ui)") ??
+      control.closest(".choice");
 
   /** The control a field's server-rendered error (no data-for) speaks about: its first reporting control. */
   const primary = (field) =>

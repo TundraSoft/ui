@@ -429,6 +429,12 @@
   outline: none;
 }
 
+/* The remove button is a 24px target (badge.css): it must not shrink
+   when a long token wraps inside the field. */
+.combobox__token-remove {
+  flex-shrink: 0;
+}
+
 .combobox__token-remove:disabled {
   cursor: not-allowed;
 }
@@ -590,6 +596,11 @@
   .combobox__tone {
     forced-color-adjust: none;
     background: CanvasText;
+  }
+
+  /* A token's ground is dropped: an outline keeps its edge. */
+  .combobox__token {
+    outline: var(--border-width) solid CanvasText;
   }
 
   .combobox__token[data-flash] {

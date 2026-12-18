@@ -8187,7 +8187,9 @@ async function pickerAsks(group: string): Promise<void> {
   check((await read(mp, "cat-mp-range")).open, "forms: an inline MonthPicker must stay open on an outside click");
 
   // Required, in a validated form: Save with nothing picked keeps the
-  // page and reports on each trigger; a pick clears its own message.
+  // page and reports on each trigger; a pick clears its own message. The
+  // slot is named for the element the error is reported on (the trigger,
+  // form.js's one-owner rule), not the hidden field behind it.
   let r = await report(mp, "cat-mp-req");
   check(
     r.type === "month" && r.shown === "none" && r.invalid === null,
@@ -8201,7 +8203,7 @@ async function pickerAsks(group: string): Promise<void> {
   const y = await report(mp, "cat-yp-req");
   check(
     mp.url() === urlBefore && r.invalid === "true" && r.error === "Pick a billing month." && r.focused &&
-      r.border !== restingBorder && (r.describedBy ?? "").includes("cat-mp-req-value-error") &&
+      r.border !== restingBorder && (r.describedBy ?? "").includes("cat-mp-req-trigger-error") &&
       y.invalid === "true" && y.error === "Pick a tax year." && y.type === "number",
     `forms: required Month/YearPicker let an empty form through (${say({ r, y })})`,
   );
@@ -21842,7 +21844,18 @@ async function uiReviewPickers(group: string): Promise<void> {
         (d) => getComputedStyle(document.querySelector(`#cat-dp-1 [data-day="${d}"]`)!).backgroundColor,
         r.id,
       );
-      if (hovered !== r.ground) {
+      // Hover may deepen the fill to --color-primary-strong (the kit's
+      // selected hover, as on a pressed Toggle); it must never drop to the
+      // sunken ground under the contrast text, which hid the day (P1).
+      const strong = await p.evaluate(() => {
+        const probe = document.createElement("span");
+        probe.style.color = "var(--color-primary-strong)";
+        document.body.append(probe);
+        const c = getComputedStyle(probe).color;
+        probe.remove();
+        return c;
+      });
+      if (hovered !== r.ground && hovered !== strong) {
         fail(`DatePicker: hovering the picked day repainted its fill (${r.ground} → ${hovered})`);
       }
     } else fail("DatePicker: no picked day in #cat-dp-1");
