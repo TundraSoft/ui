@@ -3061,9 +3061,9 @@ Scripts reach three of them directly: `uiEffects.ripple(el, x?, y?)`, `uiEffects
 half the row stretches the outer button across it and lets go into it. Each action is a link (`href`), a POST form that
 swaps the row (`action`, `fields`, the row's `csrfToken`), or a button that fires `swipe:action`
 (`detail: { row, action }`). Nothing needs the gesture: a ⋮ on the row (`[data-swipe-toggle]`, shown on a touch screen
-and on hover or focus with a mouse, named "Actions for <item>", `labels.actions` / `labels.actionsItem`) opens the end
-side (else the start) and closes it again, ←/→ on the focused row open and close its sides, Tab into a button opens its
-side, Escape or a click elsewhere closes it, and one row is open at a time. Tones are
+and on hover with a mouse, not a Tab stop, named "Actions for <item>", `labels.actions` / `labels.actionsItem`) opens
+the end side (else the start) and closes it again, ←/→ on the focused row open and close its sides, Tab into a button
+opens its side, Escape or a click elsewhere closes it, and one row is open at a time. Tones are
 `neutral | accent | success | warning | danger`; the width is `--swipe-action-width`. Without the script the buttons sit
 beside the row.
 

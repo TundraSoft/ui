@@ -354,9 +354,13 @@ function swipeActionsRow(props: SwipeRowProps): Html {
       "data-swipe-full": props.fullSwipe ? "" : undefined,
     }),
   );
-  // The way in without a swipe: a ⋮ that opens the row's actions.
+  // The way in without a swipe: a ⋮ that opens the row's actions, for a
+  // pointer or a touch screen (a screen reader's swipe reaches it too). It
+  // stays out of the Tab order: the keyboard already has ←/→ on the row and
+  // Tab into an action, and a stop between the row and its actions would
+  // break that path.
   const toggle = html`
-    <button type="button" class="swipe-row__toggle js-only" data-swipe-toggle aria-expanded="false"
+    <button type="button" class="swipe-row__toggle js-only" data-swipe-toggle aria-expanded="false" tabindex="-1"
       aria-label="${name}">${Icon("kebab", { size: 16 })}</button>
   `;
   const inner = html`<div${renderAttrs(card)}><div class="swipe-row__content">${props.content}</div>${toggle}</div>${

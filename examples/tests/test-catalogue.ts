@@ -11396,15 +11396,18 @@ async function consoleGaps(page: Page, group: string): Promise<void> {
       const b = document.getElementById("cat-copy-icon")!;
       return {
         text: (globalThis as unknown as { __copied?: string }).__copied,
-        name: b.getAttribute("aria-label"),
-        visibleText: b.textContent!.trim(),
+        // The name is the sr-only label (or aria-label when given); nothing else is text.
+        name: b.getAttribute("aria-label") ?? b.querySelector(".sr-only")?.textContent?.trim() ?? null,
+        visibleText: [...b.childNodes].filter((n) => !(n instanceof Element && n.matches(".sr-only")))
+          .map((n) => n.textContent).join("").trim(),
+        hidden: (b.querySelector(".sr-only")?.getBoundingClientRect().width ?? 0) <= 1,
         icon: b.classList.contains("btn--icon"),
         check: getComputedStyle(b.querySelector(".btn__tick")!).display !== "none",
       };
     });
     check(
       iconOnly.text === "brv_ak_7f2c" && iconOnly.name === "Copy key id" && iconOnly.visibleText === "" &&
-        iconOnly.icon && iconOnly.check,
+        iconOnly.hidden && iconOnly.icon && iconOnly.check,
       `actions: icon-only CopyButton (${JSON.stringify(iconOnly)})`,
     );
   }
