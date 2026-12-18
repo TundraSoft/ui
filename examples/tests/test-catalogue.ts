@@ -18508,7 +18508,7 @@ async function pricingMocks(group: string): Promise<void> {
   check(
     JSON.stringify(roll.yearly.prices) === '["$0","$19","$49"]' && roll.yearly.billing === "yearly" &&
       roll.yearly.save === "Save 21%" && roll.yearly.strips.length === 2 && roll.yearly.strips[1] < 0,
-    `marketing: yearly shows the yearly amounts, the strips moved, "Save 21%" from the featured plan (${
+    `marketing: yearly shows the yearly amounts, the strips moved, "Save 21%" from the recommended plan (${
       JSON.stringify(roll.yearly)
     })`,
   );
@@ -19043,6 +19043,361 @@ async function editorMocksA(group: string): Promise<void> {
  * through the browser's touch pipeline, unlike DOM-dispatched events) over the kanban board, the card stack and
  * pull to refresh.
  */
+/** UI review, marketing: each finding of the review pinned (test-templates.ts has the markup half). */
+async function uiReviewMarketing(group: string): Promise<void> {
+  if (group !== "marketing") return;
+  const sleep = (ms: number) => new Promise((done) => setTimeout(done, ms));
+  const open = async (name: string, width = 1280, dark = false, reduced = false) => {
+    const p = await browser.newPage();
+    await p.emulateMediaFeatures([
+      { name: "prefers-color-scheme", value: dark ? "dark" : "light" },
+      { name: "prefers-reduced-motion", value: reduced ? "reduce" : "no-preference" },
+    ]);
+    await p.setViewport({ width, height: 800 });
+    p.on("pageerror", (e) => fail(`${fileOf(name)} (UI review marketing): pageerror: ${e}`));
+    await p.goto(`file://${root}/${fileOf(name)}`, { waitUntil: "networkidle0", timeout: 30000 });
+    return p;
+  };
+  const block = async (what: string, run: () => Promise<void>) => {
+    try {
+      await run();
+    } catch (e) {
+      fail(`UI review marketing — ${what}: threw ${e}`);
+    }
+  };
+
+  // Hero inverse: the outline CTA reads on the dark ground (every token re-mapped), light and dark.
+  await block("hero inverse", async () => {
+    for (const dark of [false, true]) {
+      const p = await open("hero", 1280, dark);
+      const r = await p.evaluate(() => {
+        const lum = (c: string) => {
+          const [r, g, b] = (c.match(/[\d.]+/g) ?? []).map(Number).map((v) => {
+            const s = v / 255;
+            return s <= 0.03928 ? s / 12.92 : ((s + 0.055) / 1.055) ** 2.4;
+          });
+          return 0.2126 * r + 0.7152 * g + 0.0722 * b;
+        };
+        const ratio = (a: string, b: string) => {
+          const [x, y] = [lum(a), lum(b)].sort((m, n) => n - m);
+          return (x + 0.05) / (y + 0.05);
+        };
+        const hero = document.getElementById("cat-hero-inverse")!;
+        const ground = getComputedStyle(hero).backgroundColor;
+        const outline = hero.querySelector<HTMLElement>(".btn--outline, .btn:not(.btn--primary):last-child")!;
+        const title = hero.querySelector<HTMLElement>(".hero__title")!;
+        return {
+          ground,
+          outline: ratio(getComputedStyle(outline).color, ground),
+          title: ratio(getComputedStyle(title).color, ground),
+        };
+      });
+      check(
+        r.outline >= 4.5 && r.title >= 4.5,
+        `marketing: inverse hero CTA / title do not read on the ground (${dark ? "dark" : "light"}: ${
+          JSON.stringify(r)
+        })`,
+      );
+      await p.close();
+    }
+  });
+
+  // Hero media shadow is not clipped; parallax media never covers the actions.
+  await block("hero shadow and parallax", async () => {
+    for (const width of [768, 1280]) {
+      const p = await open("hero", width);
+      const r = await p.evaluate(async () => {
+        const hero = document.querySelector<HTMLElement>(".hero .parallax")?.closest<HTMLElement>(".hero");
+        if (!hero) return null;
+        hero.scrollIntoView({ block: "end", behavior: "instant" });
+        globalThis.scrollBy(0, 200);
+        await new Promise((d) => requestAnimationFrame(() => requestAnimationFrame(d)));
+        const media = hero.querySelector<HTMLElement>(".hero__media")!.getBoundingClientRect();
+        const actions = hero.querySelector<HTMLElement>(".hero__actions")?.getBoundingClientRect();
+        return {
+          overflow: getComputedStyle(hero).overflowY,
+          covers: actions
+            ? media.top < actions.bottom - 1 && media.bottom > actions.top + 1 &&
+              media.left < actions.right && media.right > actions.left
+            : false,
+        };
+      });
+      check(r && r.overflow !== "hidden", `marketing: the hero clips its media's shadow at ${width}`);
+      check(r && !r.covers, `marketing: the hero's parallax media covers its actions at ${width}`);
+      await p.close();
+    }
+  });
+
+  // Heading scale: section h2 < hero md title < hero lg title at every band; h4 < h3.
+  await block("heading scale", async () => {
+    for (const width of [375, 768, 1440]) {
+      const h = await open("hero", width);
+      const hero = await h.evaluate(() => {
+        const size = (sel: string) => {
+          const el = document.querySelector<HTMLElement>(sel);
+          return el ? parseFloat(getComputedStyle(el).fontSize) : 0;
+        };
+        return {
+          lg: size(".hero--lg .hero__title, .hero:not(.hero--md) .hero__title"),
+          md: size(".hero--md .hero__title"),
+        };
+      });
+      await h.close();
+      const s = await open("section", width);
+      const sec = await s.evaluate(() => {
+        const size = (sel: string) => {
+          const el = document.querySelector<HTMLElement>(sel);
+          return el ? parseFloat(getComputedStyle(el).fontSize) : 0;
+        };
+        return { h2: size("h2.section__title"), h3: size("h3.section__title"), h4: size("h4.section__title") };
+      });
+      await s.close();
+      check(
+        hero.lg > hero.md && hero.md > sec.h2 && sec.h2 > sec.h3 && sec.h3 >= sec.h4,
+        `marketing: heading scale out of order at ${width} (${JSON.stringify({ hero, sec })})`,
+      );
+    }
+  });
+
+  // Pricing: excluded features struck and said; the Segmented toggle; 2×2 raise aligned; recommended first.
+  await block("pricing", async () => {
+    const p = await open("pricing", 1280);
+    const r = await p.evaluate(() => {
+      const off = document.querySelector<HTMLElement>("#cat-pricing-3 .pricing__feature--off")!;
+      const label = off.querySelector<HTMLElement>(".pricing__feature-label")!;
+      return {
+        line: getComputedStyle(label).textDecorationLine,
+        said: off.querySelector(".sr-only")?.textContent,
+        toggle: !!document.querySelector("#cat-pricing-3 .segmented.pricing__toggle[role=radiogroup]"),
+      };
+    });
+    check(
+      r.line.includes("line-through") && r.said === ", Not included",
+      `marketing: pricing excluded (${JSON.stringify(r)})`,
+    );
+    check(r.toggle, "marketing: the pricing toggle is not a Segmented");
+    await p.close();
+
+    const t = await open("pricing", 800);
+    const two = await t.evaluate(() => {
+      const plans = [...document.querySelectorAll<HTMLElement>("#cat-pricing-4 .pricing__plan")]
+        .map((el) => el.getBoundingClientRect());
+      return { tops: plans.map((b) => Math.round(b.top)), lefts: plans.map((b) => Math.round(b.left)) };
+    });
+    check(
+      two.tops[0] === two.tops[1] && two.tops[2] === two.tops[3] && two.lefts[0] === two.lefts[2] &&
+        two.tops[2] > two.tops[0],
+      `marketing: the four-plan grid is not an aligned two by two at 800 (${JSON.stringify(two)})`,
+    );
+    await t.close();
+
+    const ph = await open("pricing", 375);
+    const first = await ph.evaluate(() => {
+      const plans = [...document.querySelectorAll<HTMLElement>("#cat-pricing-first .pricing__plan")];
+      const top = plans.reduce((a, b) => (a.getBoundingClientRect().top <= b.getBoundingClientRect().top ? a : b));
+      return top.classList.contains("pricing__plan--recommended");
+    });
+    check(first, "marketing: recommendedFirst does not lead with the recommended plan on a phone");
+    await ph.close();
+  });
+
+  // LogoCloud: the pause control stops the marquee for good.
+  await block("logo cloud pause", async () => {
+    const p = await open("logo-cloud", 1280);
+    const r = await p.evaluate(async () => {
+      const cloud = document.querySelector<HTMLElement>(".logo-cloud--marquee")!;
+      cloud.scrollIntoView({ block: "center", behavior: "instant" });
+      const input = cloud.querySelector<HTMLInputElement>(".logo-cloud__pause-input")!;
+      const track = cloud.querySelector<HTMLElement>(".logo-cloud__track")!;
+      const before = getComputedStyle(track).animationPlayState;
+      cloud.querySelector<HTMLElement>(".logo-cloud__pause")!.click();
+      await new Promise((d) => requestAnimationFrame(d));
+      const label = cloud.querySelector<HTMLElement>(".logo-cloud__pause")!.getBoundingClientRect();
+      return {
+        before,
+        after: getComputedStyle(track).animationPlayState,
+        checked: input.checked,
+        name: input.getAttribute("aria-label"),
+        size: Math.min(label.width, label.height),
+      };
+    });
+    check(
+      r.before === "running" && r.after === "paused" && r.checked && !!r.name && r.size >= 24,
+      `marketing: the logo cloud's pause control does not stop the marquee (${JSON.stringify(r)})`,
+    );
+    await p.close();
+  });
+
+  // Carousel: the stop control holds; changes are announced except while rotating; dots reach 3:1.
+  await block("carousel", async () => {
+    const p = await open("carousel", 1280);
+    const r = await p.evaluate(async () => {
+      const root = document.getElementById("cat-carousel-shots")!;
+      root.scrollIntoView({ block: "center", behavior: "instant" });
+      const status = root.querySelector<HTMLElement>("[data-carousel-status]")!;
+      const rotate = root.querySelector<HTMLButtonElement>("[data-carousel-rotate]")!;
+      const quiet = status.textContent;
+      rotate.click();
+      const stopped = root.hasAttribute("data-carousel-stopped") && rotate.getAttribute("aria-label");
+      root.querySelector<HTMLButtonElement>("[data-carousel-next]")!.click();
+      await new Promise((d) => setTimeout(d, 900));
+      const lum = (c: string) => {
+        const [r, g, b] = (c.match(/[\d.]+/g) ?? []).map(Number).map((v) => {
+          const s = v / 255;
+          return s <= 0.03928 ? s / 12.92 : ((s + 0.055) / 1.055) ** 2.4;
+        });
+        return 0.2126 * r + 0.7152 * g + 0.0722 * b;
+      };
+      const dot = root.querySelector<HTMLElement>('.carousel__dot:not([aria-current="true"])')!;
+      const page = getComputedStyle(document.body).backgroundColor;
+      const [a, b] = [lum(getComputedStyle(dot, "::before").backgroundColor), lum(page)].sort((x, y) => y - x);
+      return {
+        quiet,
+        stopped,
+        said: status.textContent,
+        live: status.getAttribute("aria-live"),
+        dot: (a + 0.05) / (b + 0.05),
+      };
+    });
+    check(r.quiet === "", `marketing: the carousel announced its first slide on load (${r.quiet})`);
+    check(r.stopped === "Start the slides", `marketing: the carousel's stop control (${JSON.stringify(r)})`);
+    check(r.live === "polite" && /2 of/.test(r.said ?? ""), `marketing: a carousel step is not announced (${r.said})`);
+    check(r.dot >= 3, `marketing: carousel dots are under 3:1 (${r.dot.toFixed(2)})`);
+    await p.close();
+  });
+
+  // Testimonial: 4.6 read as 4.6, through the kit's Rating.
+  await block("testimonial", async () => {
+    const p = await open("testimonial", 1280);
+    const r = await p.evaluate(() => {
+      const rating = document.querySelector<HTMLElement>("#cat-testimonial-source .rating")!;
+      const blocks = document.querySelector<HTMLElement>("#cat-testimonial-blocks .testimonial__quote")!;
+      return {
+        name: rating.getAttribute("aria-label"),
+        part: !!rating.querySelector(".rating__star--part"),
+        before: getComputedStyle(blocks.firstElementChild!, "::before").content,
+        own: getComputedStyle(blocks, "::before").content,
+        fr: getComputedStyle(document.querySelector("#cat-testimonial-fr .testimonial__quote")!, "::before").content,
+      };
+    });
+    check(r.name === "4.6 out of 5 stars" && r.part, `marketing: testimonial 4.6 (${JSON.stringify(r)})`);
+    check(r.before !== "none" && r.own === "none", `marketing: block quote marks (${JSON.stringify(r)})`);
+    check(r.fr.includes("«"), `marketing: the quote marks are not localisable (${r.fr})`);
+    await p.close();
+  });
+
+  // Lightbox: a step is announced; a failing image says so.
+  await block("lightbox", async () => {
+    const p = await open("lightbox", 1280);
+    const r = await p.evaluate(async () => {
+      document.getElementById("cat-lb-thumb-0")!.click();
+      await new Promise((d) => setTimeout(d, 400));
+      const dialog = document.getElementById("cat-lb")!;
+      const status = dialog.querySelector<HTMLElement>("[data-lightbox-status]")!;
+      const opened = status.textContent;
+      dialog.querySelector<HTMLElement>("[data-lightbox-next]")!.click();
+      await new Promise((d) => setTimeout(d, 400));
+      const said = status.textContent;
+      const img = dialog.querySelector<HTMLImageElement>("[data-lightbox-image]")!;
+      const srcset = img.getAttribute("srcset");
+      img.dispatchEvent(new Event("error"));
+      const figure = dialog.querySelector<HTMLElement>("[data-lightbox-figure]")!;
+      return {
+        opened,
+        said,
+        srcset: !!srcset,
+        error: figure.hasAttribute("data-error") && !dialog.querySelector<HTMLElement>("[data-lightbox-error]")!.hidden,
+        scrim: getComputedStyle(dialog, "::backdrop").backgroundColor,
+      };
+    });
+    check(
+      r.opened === "" && r.said === "Image 2 of 6: Photograph 2",
+      `marketing: lightbox announce (${JSON.stringify(r)})`,
+    );
+    check(r.srcset && r.error, `marketing: lightbox srcset / error state (${JSON.stringify(r)})`);
+    check(/0\.9\)/.test(r.scrim), `marketing: the lightbox scrim is thin (${r.scrim})`);
+    await p.close();
+  });
+
+  // CountUp: the width holds and the final value never shows before it counts.
+  await block("count up", async () => {
+    const p = await browser.newPage();
+    await p.setViewport({ width: 1280, height: 800 });
+    // What the figure shows (not what a screen reader reads) once the deferred bundle set it up: uiInit runs
+    // its setups from a DOMContentLoaded listener, before the first paint; this one reads a task later.
+    await p.evaluateOnNewDocument(() => {
+      document.addEventListener("DOMContentLoaded", () =>
+        queueMicrotask(() => {
+          const el = document.getElementById("cat-count-up-int");
+          const shown = el?.querySelector("[aria-hidden]") ?? el;
+          (globalThis as unknown as { __countShown: string }).__countShown = shown?.textContent ?? "";
+        }));
+    });
+    await p.goto(`file://${root}/${fileOf("reveal")}`, { waitUntil: "networkidle0", timeout: 30000 });
+    const r = await p.evaluate(async () => {
+      const el = document.getElementById("cat-count-up-int")!;
+      const atLoad = (globalThis as unknown as { __countShown: string }).__countShown;
+      el.scrollIntoView({ block: "center", behavior: "instant" });
+      const widths: number[] = [];
+      const shown: string[] = [];
+      for (let i = 0; i < 24; i++) {
+        await new Promise((d) => setTimeout(d, 60));
+        widths.push(el.getBoundingClientRect().width);
+        shown.push((el.querySelector("[aria-hidden]") ?? el).textContent!.trim());
+      }
+      return { atLoad, widths, shown, text: el.textContent!.trim() };
+    });
+    check(
+      r.atLoad !== "" && r.atLoad !== "1,840",
+      `marketing: CountUp shows its final value before it counts (${r.atLoad})`,
+    );
+    const finalAt = r.shown.indexOf("1,840");
+    check(
+      finalAt !== -1 && r.shown.slice(finalAt).every((t) => t === "1,840") && r.text === "1,840",
+      `marketing: CountUp did not end on its value, or left it (${r.shown.join(" → ")})`,
+    );
+    check(
+      r.widths.every((w) => Math.abs(w - r.widths[r.widths.length - 1]) < 1),
+      `marketing: CountUp changes width while counting (${JSON.stringify(r.widths)})`,
+    );
+    await p.close();
+  });
+
+  // FeatureGrid: a linked item answers the pointer.
+  await block("feature grid hover", async () => {
+    const p = await open("feature-grid", 1280);
+    const link = await p.$("#cat-features-plain-links .feature-grid__item a");
+    await link!.evaluate((a) => a.scrollIntoView({ block: "center", behavior: "instant" }));
+    const before = await link!.evaluate((a) => getComputedStyle(a).textDecorationLine);
+    await link!.hover();
+    await sleep(250);
+    const after = await link!.evaluate((a) => getComputedStyle(a).textDecorationLine);
+    check(
+      before !== after && after.includes("underline"),
+      `marketing: a linked feature has no hover (${before} → ${after})`,
+    );
+    await p.close();
+  });
+
+  // SiteFooter: one nav landmark, inverse ground reads.
+  await block("site footer", async () => {
+    const p = await open("site-footer", 1280);
+    const r = await p.evaluate(() => {
+      const full = document.getElementById("cat-footer-full")!;
+      const inv = document.getElementById("cat-footer-inverse")!;
+      return {
+        navs: full.querySelectorAll("nav").length,
+        named: [...full.querySelectorAll(".site-footer__social-link")].every((a) => a.getAttribute("aria-label")),
+        ground: getComputedStyle(inv).backgroundColor,
+        link: getComputedStyle(inv.querySelector(".site-footer__link")!).color,
+      };
+    });
+    check(r.navs === 1 && r.named, `marketing: footer landmarks / social names (${JSON.stringify(r)})`);
+    check(r.ground !== r.link, `marketing: the inverse footer's links vanish (${JSON.stringify(r)})`);
+    await p.close();
+  });
+}
+
 async function round4Gaps(group: string): Promise<void> {
   if (group !== "data") return;
   const open = async (name: string, width = 1280, touch = false) => {
@@ -23072,6 +23427,7 @@ for (const group of catalogueGroups) {
   await displayRound4(group.id).catch((e) => fail(`${group.id}: the round 4 display checks threw: ${e}`));
   await actionCollapseRound4(group.id).catch((e) => fail(`${group.id}: the collapsed action strip checks threw: ${e}`));
   await round4Gaps(group.id).catch((e) => fail(`${group.id}: the round 4 gap checks threw: ${e}`));
+  await uiReviewMarketing(group.id).catch((e) => fail(`${group.id}: the UI review marketing checks threw: ${e}`));
 }
 
 await browser.close();

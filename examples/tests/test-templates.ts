@@ -834,7 +834,13 @@ function doubledAttributes(markup: string, name: string): string[] {
   const { Otp } = await import("../../components/otp/otp.ts");
   const { UptimeBar } = await import("../../components/uptime-bar/uptime-bar.ts");
   const { ToastTemplate } = await import("../../components/toast/toast.ts");
-  const plan = (name: string, featured = false) => ({ name, price: "$9", features: [], action: html``, featured });
+  const plan = (name: string, recommended = false) => ({
+    name,
+    price: "$9",
+    features: [],
+    action: html``,
+    recommended,
+  });
   const table = out(PricingTable({ plans: [plan("A"), plan("B", true)], toggle: { monthly: "M", yearly: "Y" } }));
   check(
     (table.match(/data-spotlight-item/g) ?? []).length === 2 && !/pricing__toggle[^>]*data-spotlight-item/.test(table),
@@ -2849,7 +2855,8 @@ if (await pathExists("dist/ui.js") && await pathExists("dist/ui.css")) {
   await translated(
     "Carousel",
     CAROUSEL_LABELS,
-    out(Carousel({ ariaLabel: "1", items: [html`2`, html`3`], labels: marked(CAROUSEL_LABELS) })),
+    out(Carousel({ ariaLabel: "1", autoplay: 5000, items: [html`2`, html`3`], labels: marked(CAROUSEL_LABELS) })),
+    { script: "components/carousel/carousel.js" },
   );
   await translated(
     "Chart",
@@ -4189,8 +4196,7 @@ if (await pathExists("dist/ui.js") && await pathExists("dist/ui.css")) {
     };
     has("BackToTop label", BackToTop({ label: "old" }), 'aria-label="old"', 'title="old"');
     has("BackToTop ariaLabel", BackToTop({ label: "old", ariaLabel: "new" }), 'aria-label="new"');
-    has("Carousel label", Carousel({ label: "old", items: [] }), 'aria-label="old"');
-    has("Carousel ariaLabel", Carousel({ label: "old", ariaLabel: "new", items: [] }), 'aria-label="new"');
+    has("Carousel ariaLabel", Carousel({ ariaLabel: "new", items: [] }), 'aria-label="new"');
     has("ColorPicker label", ColorPicker({ id: "c", label: "old" }), 'aria-label="old"');
     has("ColorPicker ariaLabel", ColorPicker({ id: "c", label: "old", ariaLabel: "new" }), 'aria-label="new"');
     has(
@@ -4208,8 +4214,7 @@ if (await pathExists("dist/ui.js") && await pathExists("dist/ui.css")) {
       ContextMenu({ id: "c", content: html``, label: "old", ariaLabel: "new" }),
       'aria-label="new"',
     );
-    has("Lightbox label", Viewer({ id: "l", items: [], label: "old" }), 'aria-label="old"');
-    has("Lightbox ariaLabel", Viewer({ id: "l", items: [], label: "old", ariaLabel: "new" }), 'aria-label="new"');
+    has("Lightbox ariaLabel", Viewer({ id: "l", items: [], ariaLabel: "new" }), 'aria-label="new"');
     has("Editor label", Editor({ id: "e", name: "e", mode: "html", label: "old" }), 'aria-label="old"');
     const named = has(
       "Editor ariaLabel",
@@ -4316,7 +4321,8 @@ if (await pathExists("dist/ui.js") && await pathExists("dist/ui.css")) {
     "../../templates/errors.ts"
   );
   const { createLayoutTemplate } = await import("../../templates/layout.ts");
-  const { SiteFooter: Footer } = await import("../../components/site-footer/site-footer.ts");
+  const { SITE_FOOTER_LABELS, SiteFooter: Footer } = await import("../../components/site-footer/site-footer.ts");
+  const { LOGO_CLOUD_LABELS, LogoCloud } = await import("../../components/logo-cloud/logo-cloud.ts");
 
   type Labels = Record<string, string>;
   type LabelCase = {
@@ -4381,7 +4387,14 @@ if (await pathExists("dist/ui.js") && await pathExists("dist/ui.css")) {
     PricingTable({
       toggle: { monthly: "1", yearly: "2", save: true },
       plans: [
-        { name: "1", price: "2", priceYearly: "3", features: [], action: html`<a href="#">4</a>` },
+        {
+          name: "1",
+          price: "2",
+          priceYearly: "3",
+          recommended: true,
+          features: [{ label: "8", included: false, hint: "9" }],
+          action: html`<a href="#">4</a>`,
+        },
         {
           name: "5",
           amount: 6,
@@ -4392,7 +4405,11 @@ if (await pathExists("dist/ui.js") && await pathExists("dist/ui.css")) {
         },
       ],
       labels,
-    }), { readers: ["components/pricing/pricing.css"] });
+    }), {
+    readers: ["components/pricing/pricing.css"],
+    // The hint is an InfoTip (its side attribute is not a word).
+    foreign: /data-tooltip-side="[a-z]+"/g,
+  });
   labelled(
     "Rating",
     RATING_LABELS,
@@ -4494,7 +4511,18 @@ if (await pathExists("dist/ui.js") && await pathExists("dist/ui.css")) {
   labelled(
     "Testimonial",
     TESTIMONIAL_LABELS,
-    (labels) => html`${Testimonial({ quote: "1", name: "2", rating: 4, labels })}`,
+    (labels) => html`${Testimonial({ quote: "1", name: "2", rating: 4.6, href: "#", labels })}`,
+    { readers: ["components/testimonial/testimonial.css"] },
+  );
+  labelled(
+    "SiteFooter",
+    SITE_FOOTER_LABELS,
+    (labels) => Footer({ columns: [{ title: "1", links }], labels }),
+  );
+  labelled(
+    "LogoCloud",
+    LOGO_CLOUD_LABELS,
+    (labels) => LogoCloud({ marquee: true, logos: [{ src: "1.svg", alt: "2", width: 1, height: 1 }], labels }),
   );
   labelled(
     "TimePicker",
@@ -4693,11 +4721,6 @@ if (await pathExists("dist/ui.js") && await pathExists("dist/ui.css")) {
       ["ToggleGroup.label", (p) => ToggleGroup({ id: "t", items: [], ariaLabel: p.ariaLabel, label: p.old })],
       ["Tour.label", (p) => Tour({ id: "t", steps: [], ariaLabel: p.ariaLabel, label: p.old })],
       ["Wizard.label", (p) => Wizard({ steps: [], ariaLabel: p.ariaLabel, label: p.old })],
-      [
-        "SiteFooterSocial.label",
-        (p) =>
-          Footer({ columns: [], social: [{ href: "#", icon: html`<i></i>`, ariaLabel: p.ariaLabel, label: p.old }] }),
-      ],
       [
         "RailItem.label",
         (p) =>
@@ -5120,6 +5143,206 @@ if (await pathExists("dist/ui.js") && await pathExists("dist/ui.css")) {
     !render(Separator({ orientation: "vertical", beam: true })).includes("beam"),
     "a vertical Separator takes no beam",
   );
+}
+
+// UI review: marketing
+{
+  const { Hero } = await import("../../components/hero/hero.ts");
+  const { Section } = await import("../../components/section/section.ts");
+  const { FeatureGrid } = await import("../../components/feature-grid/feature-grid.ts");
+  const { PricingTable } = await import("../../components/pricing/pricing.ts");
+  const { CompareTable } = await import("../../components/compare-table/compare-table.ts");
+  const { LogoCloud } = await import("../../components/logo-cloud/logo-cloud.ts");
+  const { Testimonial, TestimonialGrid } = await import("../../components/testimonial/testimonial.ts");
+  const { SiteFooter } = await import("../../components/site-footer/site-footer.ts");
+  const { Carousel } = await import("../../components/carousel/carousel.ts");
+  const { Lightbox } = await import("../../components/lightbox/lightbox.ts");
+  const { CountUp } = await import("../../components/reveal/reveal.ts");
+  const ui = await readTextFile("dist/ui.css");
+  const m = (_name: string, markup: Html) => render(markup).replace(/\s+/g, " ");
+
+  // Hero: one ground vocabulary with Section; inverse re-maps every token through the shared rule.
+  const inverse = m("hero", Hero({ title: "T", ground: "inverse", actions: html`<a class="btn">A</a>` }));
+  check(/class="hero[^"]*\bhero--inverse\b/.test(inverse), `Hero ground inverse: no hero--inverse class (${inverse})`);
+  check(/<h1 class="hero__title"/.test(inverse), "Hero: the default title is not an h1");
+  check(/<h2 class="hero__title"/.test(m("hero", Hero({ title: "T", headingLevel: 2 }))), "Hero headingLevel ignored");
+  check(
+    m("hero", Hero({ title: "T", media: html`<img alt="">`, mediaFrame: false })).includes("hero__media--plain"),
+    "Hero mediaFrame: false does not drop the frame",
+  );
+  check(
+    /\.hero--inverse>\.hero__inner[^{]*\{[^}]*--color-text:/.test(ui) &&
+      /\.section--inverse>\.section__inner[^{]*\{[^}]*--color-text:/.test(ui),
+    "Hero / Section inverse: the token re-map (styles/mixins.css inverse-tokens) is not in the bundle for both",
+  );
+  check(!/\.hero--inverse \.btn--outline/.test(ui), "Hero inverse still patches buttons one by one");
+  const parallax = m("hero", Hero({ title: "T", layout: "split", media: html`<img alt="">`, parallax: true }));
+  check(
+    parallax.includes('data-parallax-min="992"') && /\.hero__body\{[^}]*z-index:1/.test(ui),
+    `Hero parallax: the media must rest below the split layout and sit under the text (${parallax})`,
+  );
+  check(
+    m("hero", Hero({ title: "T", media: html`<img alt="">`, parallax: true })).includes('data-parallax-dir="down"'),
+    "Hero parallax: stacked media may drift up over the actions",
+  );
+  check(/\.hero\{[^}]*overflow:clip/.test(ui), "Hero: overflow hidden clips the media's shadow");
+
+  // Section / FeatureGrid / CompareTable / SiteFooter / Pricing: headingLevel everywhere.
+  check(/<h3 class="section__title"/.test(m("s", Section({ title: "T", headingLevel: 3 }))), "Section headingLevel");
+  const grid = m("fg", FeatureGrid({ items: [{ title: "A", text: "B", href: "#" }], headingLevel: 4 }));
+  check(/<h4 class="feature-grid__title"/.test(grid), `FeatureGrid headingLevel (${grid})`);
+  check(
+    !/<section/.test(grid) && !grid.includes("feature-grid__head"),
+    "FeatureGrid still carries a heading of its own",
+  );
+  check(grid.includes("feature-grid__arrow"), "FeatureGrid: a linked item has no arrow affordance");
+  const compare = m(
+    "ct",
+    CompareTable({
+      id: "c",
+      caption: "C",
+      plans: [{ name: "A", recommended: true }],
+      groups: [{ title: "G", features: [{ label: "F", values: [true] }] }],
+      headingLevel: 3,
+    }),
+  );
+  check(/<h3 class="compare-table__group-heading">G<\/h3>/.test(compare), `CompareTable headingLevel (${compare})`);
+
+  // Pricing: one name for the recommended plan, excluded features said, hints, Segmented toggle.
+  const table = m(
+    "pricing",
+    PricingTable({
+      id: "p",
+      recommendedFirst: true,
+      headingLevel: 3,
+      toggle: { monthly: "M", yearly: "Y" },
+      plans: [
+        {
+          name: "A",
+          price: "1",
+          recommended: true,
+          features: [{ label: "X", included: false }, { label: "H", hint: "Why" }],
+          action: html``,
+        },
+      ],
+    }),
+  );
+  check(table.includes("pricing__plan--recommended") && !table.includes("--featured"), "Pricing: not one name");
+  check(/>Recommended</.test(table), "Pricing: a recommended plan without a badge does not say so");
+  check(table.includes('<span class="sr-only">, Not included</span>'), `Pricing: excluded is not said (${table})`);
+  check(/\.pricing__feature--off[^{]*\{[^}]*line-through/.test(ui), "Pricing: an excluded feature is not struck");
+  check(
+    table.includes("info-tip") && table.includes('aria-label="About H"'),
+    "Pricing: a feature hint is not an InfoTip",
+  );
+  check(/<h3 class="pricing__name"/.test(table), "Pricing headingLevel");
+  check(table.includes("pricing--recommended-first"), "Pricing recommendedFirst");
+  check(
+    /class="segmented[^"]*pricing__toggle/.test(table) && !table.includes("pricing__toggle-option"),
+    `Pricing: the period toggle is not the kit's Segmented (${table})`,
+  );
+
+  // LogoCloud: a pause control (WCAG 2.2.2), its own duration.
+  const cloud = m(
+    "lc",
+    LogoCloud({ id: "l", marquee: true, logos: [{ src: "a.svg", alt: "A", width: 1, height: 1 }] }),
+  );
+  check(
+    /<input class="logo-cloud__pause-input" type="checkbox" id="l-pause" aria-label="Pause the moving logos">/.test(
+      cloud,
+    ) && cloud.indexOf("logo-cloud__pause") < cloud.indexOf("logo-cloud__viewport"),
+    `LogoCloud: no pause control before the moving row (${cloud})`,
+  );
+  check(/--logo-cloud-duration: ?32s/.test(ui), "LogoCloud: the marquee speed is not its own token");
+
+  // Carousel: a stop control with autoplay, a polite status, dots at the control colour.
+  const auto = m("car", Carousel({ ariaLabel: "C", autoplay: 3000, items: [html`1`, html`2`] }));
+  check(
+    auto.includes("data-carousel-rotate") && auto.includes('aria-label="Stop the slides"') &&
+      auto.includes('data-carousel-status aria-live="polite"'),
+    `Carousel: no stop control or polite status (${auto})`,
+  );
+  check(
+    !m("car", Carousel({ ariaLabel: "C", items: [] })).includes("data-carousel-rotate"),
+    "Carousel: a stop without autoplay",
+  );
+  check(/\.carousel__dot:before\{[^}]*--color-border-control/.test(ui), "Carousel: inactive dots under 3:1");
+
+  // Testimonial: the kit's read-only Rating (4.6 is 4.6), localisable marks, a source.
+  const voice = m(
+    "t",
+    Testimonial({ id: "t", quote: "Q", name: "N", rating: 4.6, source: "G2", href: "/g2", date: "May" }),
+  );
+  check(
+    voice.includes('aria-label="4.6 out of 5 stars"') && voice.includes("rating--readonly") &&
+      !voice.includes("testimonial__star"),
+    `Testimonial: the rating is not a read-only Rating saying 4.6 (${voice})`,
+  );
+  check(
+    voice.includes('data-label-open-quote="“"') && /content:attr\(data-label-open-quote\)/.test(ui),
+    "Testimonial: the quote marks are not labels",
+  );
+  check(
+    /<a class="testimonial__source" href="\/g2">G2<\/a>/.test(voice) && voice.includes("May"),
+    "Testimonial source",
+  );
+  const blocks = m(
+    "t",
+    Testimonial({
+      quote: html`
+        <p>A</p>
+        <p>B</p>
+      `,
+      name: "N",
+    }),
+  );
+  check(blocks.includes("testimonial__quote--blocks"), "Testimonial: a quote of paragraphs is not marked");
+  check(
+    m("tg", TestimonialGrid({ items: [{ quote: "Q", name: "N" }], columns: "2" })).includes("testimonial-grid--2"),
+    "TestimonialGrid columns",
+  );
+
+  // SiteFooter: one navigation landmark, columns labelled by their titles, social links named, inverse ground.
+  const foot = m(
+    "sf",
+    SiteFooter({
+      id: "f",
+      columns: [{ title: "A", links: [{ label: "x", href: "#" }] }, { title: "B", links: [] }],
+      social: [{ ariaLabel: "Acme on GitHub", href: "#", icon: html`<i></i>` }],
+      ground: "inverse",
+    }),
+  );
+  check((foot.match(/<nav /g) ?? []).length === 1 && foot.includes('aria-label="Footer"'), `SiteFooter nav (${foot})`);
+  check(
+    /<h3 class="site-footer__title" id="f-col-1">A<\/h3> <ul class="site-footer__links" aria-labelledby="f-col-1">/
+      .test(
+        foot,
+      ),
+    "SiteFooter: a column is not an h3 directly followed by its labelled list",
+  );
+  check(
+    foot.includes('aria-label="Acme on GitHub"') && foot.includes("site-footer--inverse"),
+    "SiteFooter social / ground",
+  );
+
+  // Lightbox: announced steps, loading and error states, srcset.
+  const box = m(
+    "lb",
+    Lightbox({ id: "l", items: [{ src: "a.jpg", srcset: "a.jpg 1x, b.jpg 2x", alt: "A" }] }),
+  );
+  check(
+    box.includes('data-lightbox-status aria-live="polite"') && box.includes("data-lightbox-error hidden") &&
+      box.includes('srcset="a.jpg 1x, b.jpg 2x"') && box.includes('sizes="100vw"'),
+    `Lightbox: no live status, error slot or srcset (${box})`,
+  );
+  check(
+    /\.lightbox::backdrop\{[^}]*var\(--lightbox-scrim, ?rgb\(0 0 0 ?\/ ?\.9\)\)/.test(ui),
+    "Lightbox: the scrim is thin",
+  );
+
+  // CountUp: Chart format names; the final value is in the markup.
+  const count = m("cu", CountUp({ value: 1840.4, format: "integer" }));
+  check(count.includes('data-count-format="integer"') && count.includes(">1,840<"), `CountUp integer (${count})`);
 }
 
 console.log(`\n${issues.length} issue(s) in the template and bundle rules.`);
