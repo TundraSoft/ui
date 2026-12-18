@@ -176,8 +176,7 @@
 .action-strip--collapse.is-opening > .action-strip__items {
   animation: action-strip-reveal var(--duration-base) var(--ease-out);
 
-  > :is(.action-strip__item, .action-strip__sep),
-  > .action-strip__form > .action-strip__item {
+  & :is(.action-strip__item, .action-strip__sep) {
     animation: action-strip-item-in var(--duration-base) var(--ease-out) var(--action-strip-in, 0ms) both;
   }
 }
@@ -186,8 +185,7 @@
   pointer-events: none;
   animation: action-strip-unreveal var(--duration-exit) var(--ease-exit) forwards;
 
-  > :is(.action-strip__item, .action-strip__sep),
-  > .action-strip__form > .action-strip__item {
+  & :is(.action-strip__item, .action-strip__sep) {
     animation: action-strip-item-out var(--duration-fast) var(--ease-exit) var(--action-strip-out, 0ms)
       forwards;
   }
@@ -213,8 +211,7 @@
   }
 
   .action-strip--collapse:is(.is-opening, .is-closing) > .action-strip__items {
-    > :is(.action-strip__item, .action-strip__sep),
-    > .action-strip__form > .action-strip__item {
+    & :is(.action-strip__item, .action-strip__sep) {
       animation: none;
     }
   }

@@ -212,8 +212,8 @@ export function ActionStrip(props: ActionStripProps): Html {
           class="btn btn--ghost btn--sm btn--icon action-strip__more" aria-expanded="${expanded
             ? "true"
             : "false"}" aria-controls="${itemsId}" data-action-strip-more>${Icon("kebab", {
-            size: 16,
-          })}<span class="sr-only">${name}</span></button></div>
+              size: 16,
+            })}<span class="sr-only">${name}</span></button></div>
     `;
   }
   return html`

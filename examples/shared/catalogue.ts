@@ -611,6 +611,13 @@ const longStripActions: RowAction[] = [
   "Disable",
 ]
   .map((label): RowAction => ({ label, href: "#" })).concat({ label: "Delete", href: "#", danger: true });
+/** Icon row actions for the collapsed-strip cases. */
+const foldItems = (name: string): RowAction[] => [
+  { label: "Open", icon: "externalLink", href: "#" },
+  { label: "Edit", icon: "edit", href: "#" },
+  { label: "Copy link", icon: "copy", attrs: { "data-copy": `https://brv.ly/${name.toLowerCase()}` } },
+  { label: "Delete", icon: "trash", danger: true, post: "?delete", confirm: `Delete ${name}?` },
+];
 const rows: Row[] = [
   { id: "1", name: "Northwind", status: "Active", amount: "$1,200" },
   { id: "2", name: "Contoso", status: "Paused", amount: "$840" },
@@ -1806,6 +1813,64 @@ function entries(routes: DemoRoutes, state: CatalogueState): Omit<CatalogueEntry
               }`,
             })
           }</div>`,
+        ),
+        c(
+          'row icons collapsed (RowActions display "icons", collapse: true) — from 768px each row shows one ⋮; it slides the icons out over the row\'s cells (#cat-dt-fold)',
+          DataTable<Row>({
+            id: "cat-dt-fold",
+            columns: [
+              { key: "name", label: "Name" },
+              { key: "status", label: "Status" },
+              { key: "amount", label: "Amount", numeric: true },
+            ],
+            rows,
+            rowKey: (r) => r.id,
+            rowActions: (r) =>
+              RowActions({
+                id: `cat-dt-fold-${r.id}`,
+                display: "icons",
+                collapse: true,
+                ariaLabel: `Actions for ${r.name}`,
+                items: foldItems(r.name),
+              }),
+          }),
+        ),
+        c(
+          'row icons collapsed in a pinEnd, compact table, opening on hover too (collapse: { open: "hover" }) — the strip stays above the cells under it, inside a 28px row (#cat-dt-fold-pin)',
+          DataTable<Row>({
+            id: "cat-dt-fold-pin",
+            pinEnd: true,
+            density: "compact",
+            selectable: true,
+            columns: wideColumns,
+            rows,
+            rowKey: (r) => r.id,
+            rowActions: (r) =>
+              RowActions({
+                id: `cat-dt-fold-pin-${r.id}`,
+                display: "icons",
+                collapse: { open: "hover" },
+                ariaLabel: `Actions for ${r.name}`,
+                items: foldItems(r.name),
+              }),
+          }),
+        ),
+        c(
+          'row icons starting expanded (collapse: { start: "expanded" }) — the icons show in their own room, the ⋮ folds them in place and nothing moves (#cat-dt-fold-open)',
+          DataTable<Row>({
+            id: "cat-dt-fold-open",
+            columns: [{ key: "name", label: "Name" }, { key: "amount", label: "Amount", numeric: true }],
+            rows,
+            rowKey: (r) => r.id,
+            rowActions: (r) =>
+              RowActions({
+                id: `cat-dt-fold-open-${r.id}`,
+                display: "icons",
+                collapse: { start: "expanded" },
+                ariaLabel: `Actions for ${r.name}`,
+                items: foldItems(r.name),
+              }),
+          }),
         ),
         c(
           "selectable, sortable, pinned/mono/numeric, bulk bar, row actions, footer",

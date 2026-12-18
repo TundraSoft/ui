@@ -29,6 +29,35 @@ export const usage: Record<string, UsageExample[]> = {
         }),
     },
     {
+      title: "Folded behind the ⋮ on a desktop too (collapse), in a data table's rows",
+      render: () =>
+        DataTable({
+          id: "domains",
+          columns: [{ key: "host", label: "Domain" }, { key: "links", label: "Links", numeric: true }],
+          rows: [{ host: "brv.ly", links: 412 }, { host: "go.acme.com", links: 37 }],
+          rowKey: (row) => row.host,
+          rowActions: (row) =>
+            RowActions({
+              id: `domains-${row.host.replaceAll(".", "-")}`,
+              display: "icons",
+              // Starts folded; a pointer resting on the row opens it too.
+              collapse: { start: "collapsed", open: "hover" },
+              ariaLabel: `Actions for ${row.host}`,
+              items: [
+                { label: "Settings", icon: "settings", href: `/domains/${row.host}` },
+                { label: "Verify DNS", icon: "refresh", post: `/domains/${row.host}/verify`, target: "#domains" },
+                {
+                  label: "Remove",
+                  icon: "trash",
+                  danger: true,
+                  post: `/domains/${row.host}/remove`,
+                  confirm: "Its links stop redirecting.",
+                },
+              ],
+            }),
+        }),
+    },
+    {
       title: "In a data table's rows (RowActions display: icons)",
       render: () =>
         DataTable({

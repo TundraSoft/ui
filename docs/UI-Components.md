@@ -1251,15 +1251,17 @@ posts, and under rAPId's runtime each swaps `#<id>` in place and pushes the URL 
 form too, so the server answers every swap with the whole explorer), so a reload shows the same state. With
 `search: true` and no `viewHref` it works on the page instead (the rows it holds; hidden without script for the switch).
 A quick action is an icon button on the row and the first item of its ⋮ menu (a dropdown; with `actionsDisplay: "strip"`
-the in-row strip in a list from 768px, a tile and a phone card keeping the dropdown); right-clicking a row, or Shift+F10
-in it, opens that same menu. An item with `sheet` opens that `Sheet` instead of a page. A row's `label` is plain text
-and names its menu and checkbox; `labelHtml` draws the name instead when it needs markup, such as a short link with a
-`<wbr>` after the host, and `wrap: "word"` keeps a narrow column from breaking a name inside a word. Below 768px the
-folder panel becomes a folder picker: a `<details>` listing every folder as a link, indented by depth, the current one
-marked, badges kept, so it works without script (`tree.phone: "hidden"` leaves the breadcrumb alone), quick actions move
-into the menu and list rows become cards. `ExplorerIcon(icon,
-tone)` draws the tinted icon square elsewhere (a sheet's
-preview); `Tree` nodes take a `badge` for a count or a lock.
+the in-row strip in a list from 768px, a tile and a phone card keeping the dropdown; with `actionsDisplay: "icons"` the
+menu's own items as icon buttons beside the quick actions, which `actionsCollapse` folds behind a ⋮); right-clicking a
+row, or Shift+F10 in it, opens that same menu, or expands the folded strip with focus on its first icon. An item with
+`sheet` opens that `Sheet` instead of a page. A row's `label` is plain text and names its menu and checkbox; `labelHtml`
+draws the name instead when it needs markup, such as a short link with a `<wbr>` after the host, and `wrap: "word"`
+keeps a narrow column from breaking a name inside a word. Below 768px the folder panel becomes a folder picker: a
+`<details>` listing every folder as a link, indented by depth, the current one marked, badges kept, so it works without
+script (`tree.phone: "hidden"` leaves the breadcrumb alone), quick actions move into the menu and list rows become
+cards. `ExplorerIcon(icon,
+tone)` draws the tinted icon square elsewhere (a sheet's preview); `Tree` nodes take a
+`badge` for a count or a lock.
 
 ### [Pagination](./reference/components-pagination.md)
 
@@ -1697,7 +1699,8 @@ CardEdit({ id: "org-acme", action: "/orgs/acme", cancelHref: "/orgs/acme/card", 
   kit's Dropdown, or `"icons"`, an `ActionStrip`), so items link, POST (`post`, swapped with `target`) or are bare
   buttons and any may `confirm` first. A right-click on the card, or Shift+F10 / the menu key while focus is inside it,
   opens that same menu with focus on its first item — one menu, as an Explorer row has (card.js). A card whose icons are
-  all on show leaves the browser its own menu. Needs the card's `id`.
+  all on show leaves the browser its own menu. `collapse` (with `display: "icons"`) folds the icons behind a ⋮ that
+  slides them out over the header (see ActionStrip below); a right-click expands it. Needs the card's `id`.
 - **`status`** (`tone`: neutral / success / warning / danger / info) draws a `--card-status-width` edge at the card's
   start — the right in RTL, a thick system-colour border in forced colours — and says the state in words: a dotted badge
   in the header, or screen-reader text with `badge: false` when the card's own text already says it. Colour is never the
@@ -2196,6 +2199,26 @@ the same actions as rows, so a list of fifty rows holds one sheet, not fifty men
 its POST form, its `data-confirm`), so every behaviour is written once. `always: true` keeps the icons on a phone.
 Without the script the strip shows its icons and wraps. `RowActions({ display: "icons" })` puts one in a `DataTable`
 row; it works the same on a card.
+
+```ts
+RowActions({ id: `links-${row.id}`, display: "icons", collapse: true, ariaLabel: `Actions for ${row.slug}`, items });
+ActionStrip({ id: "org-acme", items, collapse: { start: "expanded", open: "hover" } });
+```
+
+`collapse` folds the icons behind the same kebab from 768px too. With `start: "collapsed"` (the default, and what
+`collapse: true` means) only the ⋮ shows; pressing it slides the icons out from behind it towards the row's or card's
+start, the nearest first, a few milliseconds apart (200ms on `--ease-out`, under 250ms in all), over the content beside
+it on a ground of its own, so no cell moves. Escape, a press outside, running one of its actions, focus leaving it or
+another strip opening folds it back on `--ease-exit`, faster, and focus returns to the ⋮ when it was inside. From the
+keyboard the first icon takes focus; ←/→ (mirrored in RTL), Home and End walk the icons, and Tab does too. With
+`start: "expanded"` the icons show from the first paint (`is-open` and `aria-expanded="true"` are in the markup) in a
+room of their own, and the ⋮ folds and unfolds them in place, keeping that room: since they cover nothing, nothing but
+the ⋮ folds them. `open: "hover"` also expands a folded strip when a fine pointer rests on its row or card (the nearest
+`tr`, `.card` or `[data-action-strip-scope]`) and folds what the hover opened shortly after the pointer leaves; it is
+never the only way in. Below 768px the ⋮ opens the `ActionSheet` exactly as before. Without the script the icons show
+and the ⋮ is hidden; reduced motion fades the strip without sliding it, it slides the other way in RTL, and on paper the
+⋮ and a folded strip are left out. `RowActions({ collapse })`, `Card({ menu: { display: "icons", collapse } })` (and so
+`CardGrid` items) and `Explorer({ actionsDisplay: "icons", actionsCollapse })` pass it through.
 
 ---
 
