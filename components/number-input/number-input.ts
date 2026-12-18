@@ -39,7 +39,19 @@ export type NumberInputFormat = "plain" | "group";
 export type NumberInputProps = {
   id: string;
   name: string;
-  value?: number;
+  /**
+   * The value. A string is rendered as given, so a stored `"19.00"` keeps
+   * its zeros; a number prints the way JavaScript prints it (`19`).
+   */
+  value?: number | string;
+  /**
+   * Always show this many decimal places: the rendered value, every step
+   * and a typed value once the field is left (`decimals: 2` turns 19 into
+   * 19.00 and 19.5 into 19.50) — for money and other fixed-point amounts.
+   * Without it a stepped value keeps the places of the step or the value,
+   * whichever has more.
+   */
+  decimals?: number;
   min?: number;
   max?: number;
   /**
@@ -100,6 +112,22 @@ export type NumberInputProps = {
  * at a bound. Without JS the input is still a number field the browser
  * steps from the keyboard (by its own rule).
  */
+/** A whole number of places between 0 and 20 (what `toFixed` takes), else none. */
+function places(decimals: number | undefined): string | undefined {
+  return decimals !== undefined && Number.isInteger(decimals) && decimals >= 0 && decimals <= 20
+    ? String(decimals)
+    : undefined;
+}
+
+/** The value as the field shows it: padded to `decimals` when it is a number. */
+function shownValue(value: number | string | undefined, decimals: number | undefined): string | undefined {
+  if (value === undefined) return undefined;
+  const fixed = places(decimals);
+  const n = typeof value === "number" ? value : value.trim() === "" ? NaN : Number(value);
+  if (fixed === undefined || !Number.isFinite(n)) return String(value);
+  return n.toFixed(Number(fixed));
+}
+
 export function NumberInput(props: NumberInputProps): Html {
   const size = props.size ?? "md";
   const labels = resolveLabels(NUMBER_INPUT_LABELS, props.labels);
@@ -128,6 +156,7 @@ export function NumberInput(props: NumberInputProps): Html {
       "data-number-group": props.format === "group" ? "" : undefined,
       "data-number-scrub": props.scrub ? String(props.scrub === true ? 4 : props.scrub) : undefined,
       "data-number-snap": props.snap ? "" : undefined,
+      "data-number-decimals": places(props.decimals),
     })}>
       ${stepper("down", labels.decrement, "minus")}<input ${classAttrs(
         cx("input", "number-input__field", size !== "md" && `input--${size}`),
@@ -136,7 +165,7 @@ export function NumberInput(props: NumberInputProps): Html {
           inputmode: props.inputAttrs?.inputmode ?? "decimal",
           id: props.id,
           name: props.name,
-          value: props.value === undefined ? undefined : String(props.value),
+          value: shownValue(props.value, props.decimals),
           min: props.min === undefined ? undefined : String(props.min),
           max: props.max === undefined ? undefined : String(props.max),
           // Without `snap`, number-input.js moves this to data-number-step-by

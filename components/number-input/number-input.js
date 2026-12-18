@@ -13,6 +13,8 @@
  * thousands separators while it is not focused: the native number field
  * cannot hold a formatted string, so it is switched to text for display
  * and back to number on focus — what submits is always the raw value.
+ * With `data-number-decimals` every step, and a typed value once the field
+ * is left, shows exactly that many places (19.5 → 19.50).
  * With `data-number-scrub` a horizontal drag on the field's label or unit
  * changes the value (one step per N pixels, Shift for ten).
  */
@@ -31,6 +33,19 @@
     return Number.isFinite(n) && n > 0 ? n : 1;
   };
   const decimals = (n) => (String(n).split(".")[1] ?? "").length;
+  /** data-number-decimals (NumberInput({ decimals })): the fixed places, else null. */
+  const fixedOf = (field) => {
+    const v = field.closest("[data-number-input]")?.getAttribute("data-number-decimals");
+    const n = v == null ? NaN : Number(v);
+    return Number.isInteger(n) && n >= 0 && n <= 20 ? n : null;
+  };
+  /** Pad a typed value to the fixed places (19.5 → 19.50); quietly, no events. */
+  function pad(field) {
+    const fixed = fixedOf(field);
+    if (fixed === null || field.type !== "number" || field.value === "") return;
+    const n = Number(field.value);
+    if (Number.isFinite(n)) field.value = n.toFixed(fixed);
+  }
 
   function bounds(root) {
     const field = fieldOf(root);
@@ -53,6 +68,8 @@
     if (Number.isNaN(v)) n = dir > 0 ? (Number.isFinite(min) ? min : s) : (Number.isFinite(max) ? max : -s);
     else n = v + dir * s * times;
     n = Math.min(max, Math.max(min, n));
+    const fixed = fixedOf(field);
+    if (fixed !== null) return n.toFixed(fixed);
     return n.toFixed(Math.max(decimals(s), Number.isNaN(v) ? 0 : decimals(v)));
   }
 
@@ -72,6 +89,7 @@
         field.value = next(field, dir === "up" ? 1 : -1, times);
       }
     } else field.value = next(field, dir === "up" ? 1 : -1, times);
+    pad(field);
     if (field.value === before) return;
     field.dispatchEvent(new Event("input", { bubbles: true }));
     field.dispatchEvent(new Event("change", { bubbles: true }));
@@ -170,7 +188,9 @@
 
   document.addEventListener("focusout", (event) => {
     const root = event.target.closest?.("[data-number-input]");
-    if (root && grouped(root) && event.target === fieldOf(root)) {
+    if (!root || event.target !== fieldOf(root)) return;
+    pad(event.target);
+    if (grouped(root)) {
       bounds(root);
       format(event.target);
     }
@@ -228,7 +248,7 @@
     const steps = Math.trunc(dx / per) * (event.shiftKey ? 10 : 1);
     const decimals = (String(s).split(".")[1] ?? "").length;
     const next = Math.min(max, Math.max(min, scrub.start + steps * s));
-    const text = next.toFixed(decimals);
+    const text = next.toFixed(fixedOf(field) ?? decimals);
     if (text === field.value) return;
     field.value = text;
     field.dispatchEvent(new Event("input", { bubbles: true }));
