@@ -65,6 +65,14 @@ export type RatingProps = {
   /** Clicking the picked star again clears the rating (rating.js). */
   clearable?: boolean;
   disabled?: boolean;
+  /** A star must be picked: every radio carries `required`, so the browser or `Form({ validate })` reports none. */
+  required?: boolean;
+  /** Text shown when `required` fails, instead of the browser's wording. */
+  requiredMessage?: string;
+  /** Paint the error state (a server-side `RapidFormError` for this field). */
+  invalid?: boolean;
+  /** Id of the text that describes the group (a `FormField`'s help or error) → `aria-describedby`. */
+  describedBy?: string;
   attrs?: Attrs;
 };
 
@@ -144,6 +152,8 @@ export function Rating(props: RatingProps): Html {
         value: String(n),
         checked: value === n ? "" : undefined,
         disabled: props.disabled ? "" : undefined,
+        required: props.required ? "" : undefined,
+        "data-msg-required": props.required ? props.requiredMessage : undefined,
       })}><label class="rating__label"
         for="${inputId}" title="${name}"><span class="sr-only">${name}</span>${star(
           "rating__star",
@@ -164,9 +174,13 @@ export function Rating(props: RatingProps): Html {
         "data-rating-clearable": props.clearable ? "" : undefined,
         "data-rating-value": String(value),
         disabled: props.disabled ? "" : undefined,
+        "aria-invalid": props.invalid ? "true" : undefined,
+        "aria-describedby": props.describedBy,
+        "aria-required": props.required ? "true" : undefined,
       }),
       ...rootClasses,
       props.disabled && "rating--disabled",
+      props.invalid && "rating--invalid",
     )
   }><legend class="sr-only">${l.name}</legend>${items}</fieldset>`;
 }

@@ -1,5 +1,7 @@
 .choice {
-  --choice-size: 1.125rem;
+  /* Half a control height: 18px beside a 36px field, and density follows. */
+  --choice-size: calc(var(--control-height-md) / 2);
+  --choice-font-size: var(--font-size-base);
 
   display: inline-flex;
   align-items: center;
@@ -109,14 +111,33 @@
   cursor: not-allowed;
 }
 
+/* A disabled choice: the label takes the disabled token (an inactive
+   control), not half opacity, which also faded the hint to 3.3:1. The
+   hint often says why the choice is off, so it stays readable at the
+   lightest legal text colour. */
 .choice__input:disabled ~ .choice__label {
-  opacity: 0.5;
+  color: var(--color-disabled-text);
   cursor: not-allowed;
 }
 
+.choice__input:disabled ~ .choice__hint {
+  color: var(--color-text-subtle);
+}
+
 .choice__label {
-  font-size: var(--font-size-base);
+  font-size: var(--choice-font-size);
   color: var(--color-text);
+}
+
+/* `size`: the box from the control height of that size, the label its type. */
+.choice--sm {
+  --choice-size: calc(var(--control-height-sm) / 2);
+  --choice-font-size: var(--font-size-sm);
+}
+
+.choice--lg {
+  --choice-size: calc(var(--control-height-lg) / 2);
+  --choice-font-size: var(--font-size-lg);
 }
 
 /* With a hint or an error: the text sits under the label, in the label's
@@ -132,7 +153,7 @@
 
 .choice--described > .choice__input {
   /* Centred on the label's first line. */
-  margin-block-start: calc((var(--font-size-base) * var(--line-height-base) - var(--choice-size)) / 2);
+  margin-block-start: calc((var(--choice-font-size) * var(--line-height-base) - var(--choice-size)) / 2);
 }
 
 .choice--described > :not(.choice__input, .choice__mark) {
@@ -146,7 +167,7 @@
 
 .choice--described > .choice__mark {
   margin-inline-start: 0;
-  margin-block-start: calc((var(--font-size-base) * var(--line-height-base) - var(--choice-size)) / 2);
+  margin-block-start: calc((var(--choice-font-size) * var(--line-height-base) - var(--choice-size)) / 2);
 }
 
 .choice__hint {

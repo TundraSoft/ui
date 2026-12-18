@@ -2,7 +2,8 @@ import { type Html, html } from "@tundralibs/rapid/ui";
 import { type Attrs, classAttrs, mergeAttrs, renderAttrs } from "../../shared/attrs.ts";
 import { inline } from "../../shared/inline.ts";
 
-export type ToggleSize = "sm" | "md";
+/** A toggle's height, padding and type: those of `Button({ size })` of the same name. */
+export type ToggleSize = "sm" | "md" | "lg";
 /** `subtle` sits on the sunken ground; `outline` has a border like `btn--outline`. */
 export type ToggleVariant = "subtle" | "outline";
 
@@ -53,6 +54,7 @@ export function Toggle(props: ToggleProps): Html {
         "data-toggle-name": props.name,
       }),
       props.size === "sm" && "toggle--sm",
+      props.size === "lg" && "toggle--lg",
       props.variant === "outline" && "toggle--outline",
       props.iconOnly && "toggle--icon",
     )}>${props.icon && html`<span class="toggle__icon" aria-hidden="true">${props.icon}</span>`}<span${renderAttrs({
@@ -91,6 +93,8 @@ export function ToggleGroup(props: ToggleGroupProps): Html {
         "data-toggle-group": "",
       }),
       outline ? "toggle-group--outline" : "toggle-group--subtle",
+      props.size === "sm" && "toggle-group--sm",
+      props.size === "lg" && "toggle-group--lg",
     )
   }>${props.items.map((item) => Toggle({ size: props.size, variant: props.variant, ...item }))}</div>`;
 }

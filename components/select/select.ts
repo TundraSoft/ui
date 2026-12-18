@@ -122,6 +122,12 @@ export type SelectProps = {
  * `id` or `name` so the list and options get stable ids. The open list
  * caps at `--dropdown-max-height` and scrolls, with a search box on top
  * unless `searchable: false`.
+ *
+ * Select or Combobox? A Select is one value out of options the page
+ * already holds, posted by a native `<select>` (it works without the
+ * script). Reach for a `Combobox` when the server searches the options,
+ * when typed text may become a value (`creatable`), or for several values
+ * (`multi`, tag fields).
  */
 export function Select(props: SelectProps): Html {
   const l = resolveLabels(SELECT_LABELS, props.labels);

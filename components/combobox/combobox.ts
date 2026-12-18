@@ -595,7 +595,12 @@ const ids = (...parts: (string | false | undefined)[]): string | undefined =>
  * or a click. The value travels in a hidden input (single) or one per
  * token (`multi`); the text box itself is never submitted. `action` makes
  * the server filter (it answers with `ComboboxList`), `creatable` lets
- * text that matches nothing become a value.
+ * text that matches nothing become a value, and `multi` + `creatable` +
+ * `tags` is a free-text tag field.
+ *
+ * Combobox or Select? A one-of-these-options field whose options are in
+ * the page is a `Select` (native-backed, works without the script); a
+ * Combobox is for server-searched sets, typed values and several picks.
  */
 export function Combobox(props: ComboboxProps): Html {
   if (props.tags && props.multi && props.creatable) return tagField(props);
