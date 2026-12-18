@@ -23,6 +23,7 @@ import { Command, CommandList } from "../../components/command/command.ts";
 import { CardFields } from "../../components/card-fields/card-fields.ts";
 import { DataTable, type DataTableColumn, type RowAction, RowActions } from "../../components/data-table/data-table.ts";
 import { cases as dataTableCases } from "./catalogue/data-table.ts";
+import type { KanbanColumnData } from "../../components/kanban/kanban.ts";
 import { DatePicker, DatePickerPanel } from "../../components/datepicker/datepicker.ts";
 import { DateTimePicker, dateTimePresets } from "../../components/datetimepicker/datetimepicker.ts";
 import { Dropdown } from "../../components/dropdown/dropdown.ts";
@@ -87,6 +88,7 @@ import { entry as effectsEntry } from "./catalogue/effects.ts";
 import { entry as rollingNumberEntry } from "./catalogue/rolling-number.ts";
 import { entry as resendEntry } from "./catalogue/resend.ts";
 import { entry as uptimeBarEntry } from "./catalogue/uptime-bar.ts";
+import { entry as kanbanEntry } from "./catalogue/kanban.ts";
 import { entry as notificationBellEntry } from "./catalogue/notification-bell.ts";
 import { entry as statusIslandEntry } from "./catalogue/status-island.ts";
 import { entry as streamingTextEntry } from "./catalogue/streaming-text.ts";
@@ -161,6 +163,8 @@ export type CatalogueState = {
   orders?: OrdersState;
   /** The links grid: the names its editable cells saved, by row id. */
   gridNames?: Readonly<Record<string, string>>;
+  /** The server Kanban board's columns after the moves the app has applied. */
+  kanban?: KanbanColumnData[];
 };
 
 export type CatalogueCase = { label: string; html: Html };
@@ -343,6 +347,7 @@ const GROUP_OF: Record<string, CatalogueGroup> = {
   "liquid-gauge": "data",
   "resend": "actions",
   "uptime-bar": "data",
+  kanban: "data",
 };
 
 /**
@@ -376,6 +381,7 @@ const splitEntries: ((routes: DemoRoutes, state: CatalogueState) => CatalogueEnt
   rollingNumberEntry,
   resendEntry,
   uptimeBarEntry,
+  kanbanEntry,
   notificationBellEntry,
   statusIslandEntry,
   streamingTextEntry,

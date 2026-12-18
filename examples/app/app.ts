@@ -28,6 +28,7 @@ import { Navbar } from "../../components/navbar/navbar.ts";
 import { Button } from "../../components/button/button.ts";
 import { Card } from "../../components/card/card.ts";
 import { DataTableCellEditor } from "../../components/data-table/data-table.ts";
+import { Kanban, type KanbanColumnData, kanbanMove } from "../../components/kanban/kanban.ts";
 import { Grid, GridCol } from "../../components/grid/grid.ts";
 import { PageHeader } from "../../components/page-header/page-header.ts";
 import { Stat } from "../../components/stat/stat.ts";
@@ -59,6 +60,7 @@ import {
   gridRowFragment,
 } from "../shared/catalogue/data-grid.ts";
 import { slowFragment } from "../shared/catalogue/loading-bar.ts";
+import { applyKanbanMove, releaseColumns, serverBoard } from "../shared/catalogue/kanban.ts";
 import { acmeCard, acmeForm } from "../shared/catalogue/card.ts";
 import { moreList, moreLists, morePage } from "../shared/catalogue/load-more.ts";
 import { presenceChannels } from "../shared/catalogue/presence.ts";
@@ -199,6 +201,8 @@ type GroupData = {
   period: PeriodState;
   /** The names the links grid's editable cells saved (per process). */
   gridNames?: Record<string, string>;
+  /** The server Kanban board's columns after the moves posted so far (per process). */
+  kanban?: KanbanColumnData[];
   fragment: "projects" | "invoices" | "orders" | "period" | false;
 };
 /** The orders table's state as its query string — what its sort links carry besides the sort. */
@@ -215,6 +219,8 @@ const ordersQuery = (state: OrdersState, sort?: { key: string; dir: Dir }): stri
   for (const id of state.open ?? []) q.append("oopen", id);
   return q.toString();
 };
+/** Where the catalogue's server Kanban board posts its moves. */
+const KANBAN_MOVE = "/fragments/kanban/move";
 const appRoutes = (period: PeriodState): DemoRoutes => {
   const range = `&start=${period.start ?? ""}&end=${period.end ?? ""}`;
   return {
@@ -253,6 +259,7 @@ const appRoutes = (period: PeriodState): DemoRoutes => {
     fail: "/errors/boom",
     deleteFile: (id) => `/fragments/files/delete?id=${encodeURIComponent(id)}`,
     dismissNote: (id) => `/fragments/notes/dismiss?id=${encodeURIComponent(id)}`,
+    kanbanMove: KANBAN_MOVE,
   };
 };
 const GroupPage = template<GroupData>((data) => {
@@ -269,6 +276,7 @@ const GroupPage = template<GroupData>((data) => {
     period: data.period,
     orders: data.orders,
     gridNames: data.gridNames,
+    kanban: data.kanban,
   })
     .filter((e) => e.group === data.group);
   return html`${PageHeader({ title: group.title, subtitle: group.blurb })}${catalogueHtml(entries)}`;
@@ -882,6 +890,8 @@ export async function createApp(options: AppOptions = {}): Promise<Application> 
   const invoiceEdits: Required<InvoiceEdits> = { deleted: [], assigned: [] };
   // The links grid's saved names (DataTableColumn.edit): per process too.
   const gridNames: Record<string, string> = {};
+  // The server Kanban board's columns: per process, every boot starts from the sample.
+  let kanbanColumns = releaseColumns();
   for (const group of catalogueGroups) {
     app.get(`/components/${group.id}`, {
       template: {
@@ -896,7 +906,7 @@ export async function createApp(options: AppOptions = {}): Promise<Application> 
       },
       layout: shell("components"),
     }, (ctx) => ({
-      content: { ...groupData(group.id, ctx.url, ctx.isSwap, invoiceEdits), gridNames },
+      content: { ...groupData(group.id, ctx.url, ctx.isSwap, invoiceEdits), gridNames, kanban: kanbanColumns },
     }));
   }
   // The invoices bulk form: `op` names the button that submitted, `selected`
@@ -1014,6 +1024,15 @@ export async function createApp(options: AppOptions = {}): Promise<Application> 
       (ctx) => ctx.isSwap ? { content: {} } : { content: {}, redirect: `/components/${back}` },
     );
   }
+  // The Kanban board's move (kanbanMove reads card / from / column / index):
+  // applied to the board, which a swap gets back whole; without the
+  // runtime the post comes back to the page (PRG).
+  app.post(KANBAN_MOVE, { template: KanbanFragment }, async (ctx) => {
+    const move = kanbanMove(((await ctx.payload) ?? {}) as Record<string, unknown>);
+    if (move) kanbanColumns = applyKanbanMove(kanbanColumns, move);
+    if (!ctx.isSwap) return { content: { columns: kanbanColumns }, redirect: "/components/data#cat-kanban-server" };
+    return { content: { columns: kanbanColumns } };
+  });
   // The dropzone's upload form: a multipart post the runtime streams over
   // XMLHttpRequest (rapid:progress fills the pending rows); the reply is
   // the re-rendered Dropzone with the server's own rows for what landed.
@@ -1173,6 +1192,10 @@ const MoreFragment = template<{ list: string; page: number; swap: boolean }>((d)
 }, "MoreFragment");
 const FeedItemFragment = template<{ n: string }>((d) => feedItemFragment(d.n), "FeedItemFragment");
 const gridRoutes = appRoutes({ start: "2026-09-14", end: "2026-09-22" });
+const KanbanFragment = template<{ columns: KanbanColumnData[] }>(
+  (d) => Kanban(serverBoard({ kanbanMove: KANBAN_MOVE }, d.columns)),
+  "KanbanFragment",
+);
 const GridCellFragment = template<{ id: string; names: Record<string, string>; error?: string }>((d) => {
   const props = gridEditProps(gridRoutes, d.names);
   const row = props.rows.find((r) => r.id === d.id) ?? gridLinks.find((r) => r.id === d.id)!;

@@ -328,6 +328,11 @@ export const COMPONENTS: Record<string, ComponentInfo> = {
     icon: "send",
     blurb: "A send-again control that rests, counting down, before it works again.",
   },
+  kanban: {
+    label: "Kanban",
+    icon: "columns",
+    blurb: "Columns of cards moved by drag or keyboard, each move a POST.",
+  },
   "uptime-bar": {
     label: "Uptime bar",
     icon: "trendUp",
@@ -459,7 +464,7 @@ export const COMPONENT_TREE: readonly {
     blurb: "Tables, figures and the states between them.",
     sections: [
       { label: "Tables", items: ["data-table", "explorer", "pagination"] },
-      { label: "Editing", items: ["sortable", "inline-edit"] },
+      { label: "Editing", items: ["sortable", "kanban", "inline-edit"] },
       {
         label: "Display",
         items: [
