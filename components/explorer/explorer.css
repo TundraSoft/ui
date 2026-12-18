@@ -300,7 +300,7 @@
   display: contents;
 }
 
-@media (max-width: 767px) {
+@media (max-width: 767.98px) {
   :is(.explorer--strip, .explorer--icons) .explorer__strip {
     display: none;
   }
@@ -444,7 +444,7 @@ a.explorer__pick-link:focus-visible {
 }
 
 /* On a phone the quick actions live in the ⋮ menu, which holds them too. */
-@media (max-width: 767px) {
+@media (max-width: 767.98px) {
   /* A card shows a value under its label; a cell with nothing in it (a
      folder has no clicks) would leave a label alone on its line. */
   .explorer .data-table--cards td.explorer__cell:empty {
@@ -638,7 +638,7 @@ a.explorer__pick-link:focus-visible {
   border-radius: var(--radius-md);
 }
 
-@media (max-width: 767px) {
+@media (max-width: 767.98px) {
   .explorer[data-view="grid"] .data-table .data-table__table tbody {
     grid-template-columns: repeat(auto-fill, minmax(var(--explorer-tile-min-phone), 1fr));
     gap: var(--space-2);

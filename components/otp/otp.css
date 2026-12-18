@@ -105,7 +105,7 @@
 }
 
 /* Eight cells + separators in 320px: shrink, never wrap. */
-@media screen and (max-width: 575px) {
+@media screen and (max-width: 575.98px) {
   .otp__cells {
     gap: var(--space-1);
   }

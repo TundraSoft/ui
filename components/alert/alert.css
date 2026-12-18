@@ -124,7 +124,7 @@ p.alert__text {
    button stays on the first line. Its own rules: a selector list with
    :has() in it is dropped whole by a browser that lacks it (which keeps
    the aside beside the text — the desktop layout). */
-@media screen and (max-width: 575px) {
+@media screen and (max-width: 575.98px) {
   .alert:has(> .alert__aside > :is(a, button, form)) {
     flex-wrap: wrap;
   }

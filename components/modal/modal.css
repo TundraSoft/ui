@@ -138,7 +138,7 @@
  * scrolls past that); the footer clears the home indicator. `phone:
  * "center"` keeps the floating box, `phone: "full"` fills the screen.
  */
-@media screen and (max-width: 575px) {
+@media screen and (max-width: 575.98px) {
   .modal:not(.modal--phone-center, .modal--phone-full) {
     width: 100%;
     max-width: 100%;

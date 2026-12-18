@@ -519,7 +519,7 @@ td.data-table__cell--pinned {
    column, a pinned name, a 62px actions cell). Below 576px the pinned
    column scrolls with the rest (the header still sticks to the top), the
    selection column narrows and the actions cell keeps just the kebab. */
-@media screen and (max-width: 575px) {
+@media screen and (max-width: 575.98px) {
   .data-table:not(.data-table--cards) {
     --data-table-select-width: 2.25rem;
   }
@@ -925,7 +925,7 @@ th[aria-sort] .data-table__sort {
  * bar becomes a plain block above the cards and the row-action strip
  * covers the whole card while open. Nothing here needs a script.
  */
-@media screen and (max-width: 767px) {
+@media screen and (max-width: 767.98px) {
   .data-table--cards .data-table__scroll {
     overflow: visible;
     max-height: none;
@@ -1478,7 +1478,7 @@ th[aria-sort] .data-table__sort {
   }
 }
 
-@media screen and (max-width: 767px) {
+@media screen and (max-width: 767.98px) {
   /* Cards: the toggle sits at the card's top end, before the actions. */
   .data-table--cards.data-table--expandable .data-table__row {
     grid-template-columns: auto minmax(0, 1fr) auto auto;
@@ -1552,7 +1552,7 @@ th[aria-sort] .data-table__sort {
   }
 }
 
-@media (scripting: none) and (max-width: 767px) {
+@media (scripting: none) and (max-width: 767.98px) {
   .data-table--cards .data-table__detail:not([data-open]) {
     display: block;
   }
@@ -1731,7 +1731,7 @@ th[aria-sort] .data-table__sort {
 /* Cards: the header is hidden from sight below 768px, but the filters
    must stay usable, so here only the heading row is hidden and the filter
    row lays its controls out above the cards. */
-@media screen and (max-width: 767px) {
+@media screen and (max-width: 767.98px) {
   .data-table--cards.data-table--filters .data-table__table thead {
     position: static;
     display: block;
@@ -2000,7 +2000,7 @@ th[aria-sort] .data-table__sort {
 /* Phones (cards): a section is a column of its heading, its subtotal and
    its cards — the heading on top, the subtotal under it, both full width
    above the cards they sum up. */
-@media screen and (max-width: 767px) {
+@media screen and (max-width: 767.98px) {
   .data-table--cards .data-table__table .data-table__section {
     display: flex;
     flex-direction: column;

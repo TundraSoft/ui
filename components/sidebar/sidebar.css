@@ -405,7 +405,7 @@
   }
 }
 
-@media screen and (max-width: 991px) {
+@media screen and (max-width: 991.98px) {
   /* The icon-rail collapse is a desktop affordance; in the drawer it
      would only shrink the drawer's own labels away. */
   .sidebar__collapse-toggle {
