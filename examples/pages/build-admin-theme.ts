@@ -184,6 +184,7 @@ const notifications = [
 function adminNavbar() {
   return Navbar({
     id: "admin-navbar",
+    scroll: "shadow",
     brand: html`
       <span class="sidebar__brand-mark">A</span> <span class="hide-sm">Acme Admin</span>
     `,
@@ -241,6 +242,7 @@ function adminSidebar(activeHref: string) {
   return Sidebar({
     id: sidebarId,
     collapsible: true,
+    resizable: true,
     items: withActive(NAV_ITEMS, activeHref),
   });
 }
