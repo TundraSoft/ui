@@ -137,7 +137,9 @@ unnamed and belongs to no form, so it never posts and never stops Enter in a sib
 `searchable: false` drops it and brings back the native-style type-ahead; a number is a threshold (`searchable: 12`
 renders the box only for a list of twelve options or more, so one wrapper suits short and long lists);
 `searchPlaceholder`, `searchLabel` and `emptyText` word it. The list caps at `--dropdown-max-height`
-(`min(20rem, 60vh)`) and scrolls, opening on the picked option.
+(`min(20rem, 60vh)`) and scrolls, opening on the picked option. A Select fills its container's width and holds at least
+`--select-min-width` (12rem). For a narrow grid cell holding two Selects, `fit: true` drops that floor so they share the
+cell instead of overflowing it; setting `--select-min-width` on any ancestor changes the floor for every Select inside.
 
 ### [Combobox](./reference/components-combobox.md)
 
@@ -384,6 +386,14 @@ Otp({ id: "code", name: "code", value: "48213", length: 5, error: "That code has
 Cells auto-advance, a paste or SMS autofill spreads across them, Backspace walks back, `otp:complete` fires when full
 (`autoSubmit` calls `form.requestSubmit()`). One `autocomplete="one-time-code"` input submits; without JS it is the
 control. `resend` puts a [Resend](./reference/components-resend.md) under the cells.
+
+Checking a code has three result states (`data-otp-state`, the `OtpState` union). `checking`: the cells tint and bob in
+turn. `ok`: they close in on the centre and a tick takes their place. `bad`: they shake in the danger colour, then the
+cells and the submitted value clear and focus returns to the first cell. Inside a `form[data-action]` otp.js shows
+`checking` once rAPId's request leaves, then `ok` on a 2xx that leaves the Otp in place or `bad` on an error. A reply
+that swaps the Otp back in can render `state: "bad"` (with `error`) to play the refusal as it arrives. An app can also
+set `data-otp-state` on the root or dispatch `otp:checking`, `otp:ok` or `otp:bad` on it. Each state is announced
+politely (`labels.checking|ok|bad`). Under reduced motion nothing bobs or shakes and a refusal clears at once.
 
 ### [Resend](./reference/components-resend.md)
 

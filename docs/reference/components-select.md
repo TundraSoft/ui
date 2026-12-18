@@ -67,6 +67,7 @@ bar), which it passes on to the `ComboboxList` it renders.
 | `requiredMessage` | `string` |  | The message for a missing required value (`data-msg-required`). Shown on the visible field — by form.js in a `Form({ validate })`, and in a plain form too, where the browser cannot show its own bubble on a hidden native control. @default the browser's text |
 | `invalid` | `boolean` |  |  |
 | `size` | `InputSize` |  | Control height and type size, matching `Input({ size })`. @default "md" |
+| `fit` | `boolean` |  | Drop the 12rem minimum width (`--select-min-width`) so the Select takes whatever its container gives it: two Selects side by side in a narrow grid cell share the cell instead of overflowing it. Setting `--select-min-width` on any ancestor does the same for every Select inside. |
 | `searchable` | `boolean | number` |  | A search box at the top of the open list that filters the options as you type (and typing on the closed field starts a search). It is unnamed and belongs to no form, so it never submits and never stops Enter in a sibling field from submitting. A number is a threshold: the box is rendered only when the list holds at least that many options (`searchable: 12`), so a two-option select stays plain while a long one can be searched, from one call site or one wrapper. @default true |
 | `searchPlaceholder` | `string` |  | Older form of `labels.searchPlaceholder`: still honoured, and wins over it when both are set. **Deprecated.** Use `labels.searchPlaceholder`. |
 | `searchLabel` | `string` |  | Older form of `labels.search`: still honoured, and wins over it when both are set. **Deprecated.** Use `labels.search`. |
@@ -363,7 +364,7 @@ Select({
 
 Classes defined by `components/select/select.css` — structural, token-driven; override from an unlayered stylesheet (see [Theming](../UI-Theming.md)):
 
-`.combobox__field`, `.combobox__hints`, `.combobox__input`, `.input-group`, `.js`, `.select`, `.select--disabled`, `.select--invalid`, `.select--lg`, `.select--sm`, `.select__button`, `.select__lead`, `.select__native`, `.select__text`, `.select__text--placeholder`, `.select__ui`
+`.combobox__field`, `.combobox__hints`, `.combobox__input`, `.input-group`, `.js`, `.select`, `.select--disabled`, `.select--fit`, `.select--invalid`, `.select--lg`, `.select--sm`, `.select__button`, `.select__lead`, `.select__native`, `.select__text`, `.select__text--placeholder`, `.select__ui`
 
 ## Behaviour
 
