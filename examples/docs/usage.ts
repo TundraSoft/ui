@@ -91,6 +91,9 @@ import { usage as effectsUsage } from "./usage/effects.ts";
 import { usage as rollingNumberUsage } from "./usage/rolling-number.ts";
 import { usage as resendUsage } from "./usage/resend.ts";
 import { usage as uptimeBarUsage } from "./usage/uptime-bar.ts";
+import { usage as activityHeatmapUsage } from "./usage/activity-heatmap.ts";
+import { usage as beforeAfterUsage } from "./usage/before-after.ts";
+import { usage as shortcutsUsage } from "./usage/shortcuts.ts";
 import { usage as notificationBellUsage } from "./usage/notification-bell.ts";
 import { usage as statusIslandUsage } from "./usage/status-island.ts";
 import { usage as streamingTextUsage } from "./usage/streaming-text.ts";
@@ -167,6 +170,9 @@ const splitUsage: Record<string, UsageExample[]>[] = [
   rollingNumberUsage,
   resendUsage,
   uptimeBarUsage,
+  activityHeatmapUsage,
+  beforeAfterUsage,
+  shortcutsUsage,
   notificationBellUsage,
   statusIslandUsage,
   streamingTextUsage,

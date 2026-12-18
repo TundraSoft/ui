@@ -144,6 +144,11 @@
 @import "../components/like-button/like-button.css" layer(components);
 @import "../components/liquid-gauge/liquid-gauge.css" layer(components);
 
+/* Round 4 display (2026-12-18) */
+@import "../components/activity-heatmap/activity-heatmap.css" layer(components);
+@import "../components/before-after/before-after.css" layer(components);
+@import "../components/shortcuts/shortcuts.css" layer(components);
+
 /* Motion effects (2026-12-16) — after every component, so a ripple host's
    overflow and a hold fill's clip win over a component's own rules. */
 @import "../components/effects/effects.css" layer(components);

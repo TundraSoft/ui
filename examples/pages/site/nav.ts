@@ -328,6 +328,21 @@ export const COMPONENTS: Record<string, ComponentInfo> = {
     icon: "send",
     blurb: "A send-again control that rests, counting down, before it works again.",
   },
+  "activity-heatmap": {
+    label: "Activity heatmap",
+    icon: "calendar",
+    blurb: "A year of daily counts as a grid of squares, walked with the arrow keys.",
+  },
+  "before-after": {
+    label: "Before / after",
+    icon: "columns",
+    blurb: "Two pictures and a divider to drag between them, on a native range.",
+  },
+  shortcuts: {
+    label: "Keyboard shortcuts",
+    icon: "list",
+    blurb: "Press ? for every shortcut the page declares; declared keys can press their element.",
+  },
   "uptime-bar": {
     label: "Uptime bar",
     icon: "trendUp",
@@ -469,6 +484,7 @@ export const COMPONENT_TREE: readonly {
           "rolling-number",
           "liquid-gauge",
           "uptime-bar",
+          "activity-heatmap",
           "description-list",
           "timeline",
           "calendar",
@@ -507,7 +523,7 @@ export const COMPONENT_TREE: readonly {
     blurb: "Bars, menus and ways to find your place.",
     sections: [
       { label: "Bars & menus", items: ["navbar", "sidebar", "menubar", "menu", "breadcrumb", "list-group", "tree"] },
-      { label: "Wayfinding", items: ["command", "scrollspy", "back-to-top", "load-more"] },
+      { label: "Wayfinding", items: ["command", "shortcuts", "scrollspy", "back-to-top", "load-more"] },
     ],
   },
   {
@@ -551,7 +567,7 @@ export const COMPONENT_TREE: readonly {
           "site-footer",
         ],
       },
-      { label: "Media & motion", items: ["carousel", "lightbox", "reveal"] },
+      { label: "Media & motion", items: ["carousel", "lightbox", "before-after", "reveal"] },
     ],
   },
 ];
