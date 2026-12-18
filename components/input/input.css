@@ -28,8 +28,48 @@
   cursor: not-allowed;
 }
 
-.input--invalid {
+.input--invalid,
+.input[aria-invalid="true"] {
   border-color: var(--color-danger);
+}
+
+/* Submit focuses the first invalid field: it must stay red while focused,
+   the ring included, not turn the focus colour. */
+.input:is(.input--invalid, [aria-invalid="true"]):focus-visible {
+  border-color: var(--color-danger);
+  outline-color: var(--color-danger);
+}
+
+/* Read-only: shown, not editable. A sunken ground and no inset shadow say
+   so; unlike disabled, the text keeps its full contrast. */
+.input[readonly]:not(:disabled) {
+  background: var(--color-surface-sunken);
+  border-color: var(--color-border);
+  box-shadow: none;
+}
+
+/* A validateAction check in flight (form.js sets aria-busy): a bar runs
+   along the field's bottom edge until the server answers. */
+.input[aria-busy="true"] {
+  background-image: linear-gradient(90deg, transparent, var(--color-accent), transparent);
+  background-repeat: no-repeat;
+  background-size: 40% var(--border-width-thick);
+  background-position: -70% 100%;
+  animation: ui-input-checking calc(var(--duration-slow) * 3) var(--ease-in-out) infinite;
+}
+
+@keyframes ui-input-checking {
+  to {
+    background-position: 170% 100%;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .input[aria-busy="true"] {
+    background-size: 100% var(--border-width-thick);
+    background-position: 0 100%;
+    animation: none;
+  }
 }
 
 .input--sm {
@@ -109,10 +149,12 @@
   padding-bottom: 0;
 }
 
+/* Centred on the control's line, not the wrapper's box: a password field's
+   strength bar or a counter below must not pull the label down. */
 .input-float__label {
   position: absolute;
   inset-inline-start: var(--space-3);
-  top: 50%;
+  top: calc(var(--control-height-lg) / 2);
   font-size: var(--font-size-base);
   color: var(--color-text-muted);
   pointer-events: none;
@@ -142,6 +184,48 @@
   color: var(--color-danger);
 }
 
+/* The variants that wrap the control (password, search clear, a suffix,
+   an email's domain, a mask) are not the label's sibling: the float keys
+   off the wrapper instead. The control and a group take the tall height. */
+.input-float:not(.input-float--static):has(.input:is(:focus, :not(:placeholder-shown), :autofill)) .input-float__label {
+  transform: translateY(calc(-50% - var(--input-float-lift))) scale(var(--input-float-scale));
+  color: var(--color-text-subtle);
+}
+
+.input-float:not(.input-float--static):has(.input:focus-visible) .input-float__label {
+  color: var(--ring-color);
+}
+
+.input-float:not(.input-float--static):has(.input:is([aria-invalid="true"], .input--invalid)) .input-float__label {
+  color: var(--color-danger);
+}
+
+.input-float .input-group > .input {
+  height: calc(var(--control-height-lg) - 2 * var(--border-width));
+}
+
+/* A variant with something before the value (a prefix, a scheme, a country
+   code) has no room for a label inside: FloatingInput stacks it above. */
+.input-float--static {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+}
+
+.input-float--static > .input-float__label {
+  position: static;
+  order: -1;
+  font-size: var(--font-size-sm);
+  font-weight: var(--font-weight-medium);
+  color: var(--color-text);
+  transform: none;
+  transition: none;
+}
+
+.input-float.input-float--static .input {
+  padding-top: 0;
+}
+
 /* Prefix/suffix/dropdown-combo mutation. v2 draws one border around the
    whole group instead of per-child borders, so the seams stay hairline. */
 
@@ -169,6 +253,24 @@
 .input-group:has(:focus-visible) {
   @mixin focus-ring 1px;
   border-color: var(--color-primary);
+}
+
+/* The group is the frame, so it is what turns red — from the server (the
+   control's class) or from the validator (aria-invalid) — focused too. */
+.input-group:has(> .input:is(.input--invalid, [aria-invalid="true"])) {
+  border-color: var(--color-danger);
+}
+
+.input-group:has(> .input:is(.input--invalid, [aria-invalid="true"])):has(:focus-visible) {
+  border-color: var(--color-danger);
+  outline-color: var(--color-danger);
+}
+
+/* Read-only: the group shows it, as a plain input does. */
+.input-group:has(> .input[readonly]:not(:disabled)) {
+  background: var(--color-surface-sunken);
+  border-color: var(--color-border);
+  box-shadow: none;
 }
 
 @supports not selector(:has(*)) {
@@ -209,9 +311,19 @@
   width: auto;
 }
 
-/* Inside an addon the select fills the addon's box (cancelling its padding). */
+/* Inside an addon the select fills the addon's box (cancelling its padding),
+   so the whole addon is its target, not a strip in the middle. */
+.input-group__addon:has(> .select) {
+  align-items: stretch;
+}
+
 .input-group__addon > .select {
   margin-inline: calc(var(--space-3) * -1);
+  align-self: stretch;
+}
+
+.input-group__addon > .select :is(.select__ui, .combobox__anchor, .combobox__field) {
+  height: 100%;
 }
 
 .input-group .select .combobox__input {
@@ -283,6 +395,9 @@
   display: flex;
   flex-direction: column;
   gap: var(--space-2);
+  /* Fills a row like the plain input it wraps. */
+  width: 100%;
+  min-width: 0;
 }
 
 .password__field {
@@ -315,7 +430,7 @@ html.js .password__field .password__input {
   cursor: pointer;
 }
 
-.password__reveal:hover {
+.password__reveal:hover:where(:not(:disabled, [aria-disabled="true"])) {
   background: var(--color-surface-alt);
   color: var(--color-text);
 }
@@ -405,6 +520,8 @@ html.js .password__field .password__input {
 .input-clear {
   position: relative;
   display: block;
+  width: 100%;
+  min-width: 0;
 }
 
 .input-clear > input[type="search"]::-webkit-search-cancel-button,
@@ -422,6 +539,8 @@ html.js .input-clear > .input {
   inset-block: 0;
   inset-inline-end: var(--space-2);
   margin-block: auto;
+  display: inline-grid;
+  place-items: center;
   width: 24px;
   height: 24px;
   border: 0;
@@ -434,7 +553,7 @@ html.js .input-clear > .input {
   cursor: pointer;
 }
 
-.input-clear__button:hover {
+.input-clear__button:hover:where(:not(:disabled, [aria-disabled="true"])) {
   background: var(--color-surface-alt);
   color: var(--color-text);
 }
@@ -477,7 +596,7 @@ html.js .input-clear > .input {
   transition: color var(--duration-fast) var(--ease-out), background var(--duration-fast) var(--ease-out);
 }
 
-.input-expand__toggle:hover {
+.input-expand__toggle:hover:where(:not(:disabled, [aria-disabled="true"])) {
   color: var(--color-text);
 }
 
@@ -534,7 +653,7 @@ html.js .input-expand:not(.is-open) .input-expand__toggle {
   background: var(--color-surface);
 }
 
-html.js .input-expand:not(.is-open) .input-expand__toggle:hover {
+html.js .input-expand:not(.is-open) .input-expand__toggle:hover:where(:not(:disabled, [aria-disabled="true"])) {
   background: var(--color-surface-alt);
 }
 
@@ -560,11 +679,26 @@ html.js .input-expand:not(.is-open) .input-expand__toggle:hover {
   padding-inline: var(--space-2);
 }
 
-/* Autosizing textarea: native where supported, scrollHeight via input.js elsewhere. */
+/* Autosizing textarea: native where supported, scrollHeight via input.js
+   elsewhere. Never shorter than a plain input; `maxRows` (input.js) or
+   --textarea-autosize-max caps it, and past the cap it scrolls. */
 .input.textarea--autosize {
   field-sizing: content;
   height: auto;
-  min-height: 0;
+  min-height: var(--control-height-md);
+  max-height: var(--textarea-autosize-max, none);
   resize: none;
   overflow: hidden;
+}
+
+.input.textarea--autosize.input--sm {
+  min-height: var(--control-height-sm);
+}
+
+.input.textarea--autosize.input--lg {
+  min-height: var(--control-height-lg);
+}
+
+.input.textarea--autosize[data-autosize-capped] {
+  overflow-y: auto;
 }

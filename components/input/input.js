@@ -114,14 +114,17 @@
     if (input?.matches?.("[data-password] .password__input")) updateStrength(input);
   }, true);
 
+  // The toggle says what it will do ("Show password" / "Hide password"):
+  // one state, its name. A pressed state as well would read "Hide
+  // password, toggle button, pressed" — two answers to one question.
   function reveal(toggle, input, show) {
     input.type = show ? "text" : "password";
-    toggle.setAttribute("aria-pressed", String(show));
+    toggle.toggleAttribute("data-revealed", show);
     const label = toggle.querySelector("[data-password-reveal-label]");
     if (label) {
       label.textContent = show
-        ? toggle.getAttribute("data-label-hide") || "Hide"
-        : toggle.getAttribute("data-label-show") || "Show";
+        ? toggle.getAttribute("data-label-hide") || "Hide password"
+        : toggle.getAttribute("data-label-show") || "Show password";
     }
     const iconShow = toggle.querySelector("[data-icon-show]");
     const iconHide = toggle.querySelector("[data-icon-hide]");
@@ -143,7 +146,7 @@
   // restores should not show one in the clear. (Bubbling: a submit the
   // validator stopped never gets here, and the field stays as it was.)
   document.addEventListener("submit", (event) => {
-    event.target.querySelectorAll?.("[data-password-reveal][aria-pressed=true]").forEach((toggle) => {
+    event.target.querySelectorAll?.("[data-password-reveal][data-revealed]").forEach((toggle) => {
       const input = document.getElementById(toggle.getAttribute("aria-controls"));
       if (input) reveal(toggle, input, false);
     });
@@ -176,7 +179,10 @@
       /\{(\w+)\}/g,
       (all, key) => (Object.hasOwn(values, key) ? String(values[key]) : all),
     );
-    counter.classList.toggle("input__counter--near", max > 0 && length >= max * 0.9);
+    const near = max > 0 && length >= max * 0.9;
+    counter.classList.toggle("input__counter--near", near);
+    // Polite only near the limit: "250 / 280" matters, "3 / 280" does not.
+    counter.setAttribute("aria-live", near ? "polite" : "off");
   }
   document.addEventListener("input", (event) => {
     if (event.target?.matches?.("[data-counter]")) updateCounter(event.target);
@@ -298,11 +304,26 @@
       }
     })
     : null;
+  // `data-autosize-max` (Textarea({ maxRows })) caps the height at that
+  // many lines, and a CSS max-height (--textarea-autosize-max) caps it too;
+  // past the cap the box scrolls (`data-autosize-capped`), so the rest of
+  // the text is still reachable by wheel and by touch.
   function autosize(control) {
     if (!control.getClientRects().length) return;
     widths.set(control, control.offsetWidth);
     control.style.height = "auto";
-    control.style.height = `${control.scrollHeight}px`;
+    const cs = getComputedStyle(control);
+    const borders = control.offsetHeight - control.clientHeight;
+    const rows = Number(control.dataset.autosizeMax);
+    let cap = parseFloat(cs.maxHeight);
+    if (!Number.isFinite(cap)) cap = Infinity;
+    if (rows > 0) {
+      const line = parseFloat(cs.lineHeight) || parseFloat(cs.fontSize) * 1.5;
+      cap = Math.min(cap, line * rows + parseFloat(cs.paddingTop) + parseFloat(cs.paddingBottom) + borders);
+    }
+    const full = control.scrollHeight + borders;
+    control.style.height = `${Math.ceil(Math.min(full, cap))}px`;
+    control.toggleAttribute("data-autosize-capped", full > cap + 1);
   }
   function watchSize(control) {
     sizer?.observe(control);
@@ -390,9 +411,8 @@
     const pattern = input.getAttribute("data-mask-pattern");
     if (kind === "custom" || kind === "date" || kind === "time") return byPattern(text, pattern || "");
     if (kind === "card") {
-      const d = text.replace(/\D/g, "");
-      const amex = /^3[47]/.test(d);
-      const out = groupDigits(d, amex ? [4, 6, 5] : [4, 4, 4, 4], amex ? 15 : 19);
+      // The grouping CardFields uses too (shared/js/card-number.js).
+      const out = globalThis.uiCard.group(text);
       return { text: out, sig: sigOf(out, DIGIT) };
     }
     if (kind === "phone") {

@@ -2,3 +2,9 @@
   resize: vertical;
   min-height: 6rem;
 }
+
+/* A size is a type size here: the box keeps its rows. */
+.textarea.input--sm,
+.textarea.input--lg {
+  height: auto;
+}

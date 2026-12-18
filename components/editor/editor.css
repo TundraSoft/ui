@@ -27,8 +27,16 @@
   }
 }
 
-.editor--invalid {
+/* Invalid from the server (the class) or the validator (aria-invalid on
+   the surface or the textarea): the frame turns red, focused too. */
+.editor--invalid,
+.editor:has(:is(.editor__surface, .editor__source)[aria-invalid="true"]) {
   border-color: var(--color-danger);
+}
+
+.editor:is(.editor--invalid, :has(:is(.editor__surface, .editor__source)[aria-invalid="true"])):has(:focus-visible) {
+  border-color: var(--color-danger);
+  outline-color: var(--color-danger);
 }
 
 .editor--disabled {
@@ -69,8 +77,8 @@
   cursor: pointer;
 }
 
-.editor__tool:hover,
-.editor__view:hover {
+.editor__tool:hover:where(:not(:disabled, [aria-disabled="true"], [aria-pressed="true"])),
+.editor__view:hover:where(:not(:disabled, [aria-disabled="true"], [aria-pressed="true"])) {
   background: var(--color-surface);
   color: var(--color-text);
 }
@@ -87,8 +95,12 @@
   @mixin focus-ring -2px;
 }
 
-.editor__tool:disabled {
+/* Disabled tools fade: their colour alone (the disabled text token) is the
+   muted colour every live tool already has. */
+.editor__tool:disabled,
+.editor__view:disabled {
   color: var(--color-disabled-text);
+  opacity: 0.45;
   cursor: not-allowed;
 }
 
@@ -593,10 +605,32 @@ html:not(.js) .editor__table-tools {
   min-height: 0;
 }
 
-/* Two columns need room: a phone keeps Write and Preview. */
+/* Two columns need room: a phone keeps Write and Preview. The toolbar
+   is one row that scrolls sideways (it wrapped to four rows and took half
+   the editor), its tools at the 32px touch size. */
 @media (max-width: 575.98px) {
   .editor__view--split {
     display: none;
+  }
+
+  .editor__toolbar {
+    flex-wrap: nowrap;
+    overflow-x: auto;
+    overscroll-behavior-x: contain;
+    scrollbar-width: none;
+  }
+
+  .editor__toolbar::-webkit-scrollbar {
+    display: none;
+  }
+
+  .editor__toolbar > * {
+    flex: none;
+  }
+
+  .editor__toolbar :is(.editor__tool, .editor__view) {
+    min-width: 32px;
+    height: 32px;
   }
 }
 

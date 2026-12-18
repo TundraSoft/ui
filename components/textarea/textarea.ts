@@ -7,6 +7,8 @@ import {
   Counter,
   INPUT_LABELS,
   type InputLabels,
+  type InputSize,
+  joinIds,
   messageAttrs,
   type ValidationMessages,
 } from "../input/input.ts";
@@ -21,6 +23,10 @@ export type TextareaProps = {
   readonly?: boolean;
   required?: boolean;
   invalid?: boolean;
+  /** Ids for the control's `aria-describedby` (a FormField's help or error), joined with the counter's. */
+  describedBy?: string;
+  /** Text size and padding, matching `Input({ size })`. @default "md" */
+  size?: InputSize;
   /** Native constraints; `Form({ validate: true })` shows them inline. */
   minLength?: number;
   maxLength?: number;
@@ -34,6 +40,11 @@ export type TextareaProps = {
   labels?: Partial<Pick<InputLabels, "counter">>;
   /** Grow with the content instead of scrolling (`field-sizing: content`, with a script fallback). */
   autosize?: boolean;
+  /**
+   * With `autosize`: grow up to this many lines, then scroll. Without it
+   * the box grows without limit (or up to `--textarea-autosize-max`).
+   */
+  maxRows?: number;
   extraClass?: string;
   attrs?: Attrs;
 };
@@ -42,6 +53,8 @@ export function Textarea(props: TextareaProps): Html {
   const className = cx(
     "input",
     "textarea",
+    props.size === "sm" && "input--sm",
+    props.size === "lg" && "input--lg",
     props.invalid && "input--invalid",
     props.autosize && "textarea--autosize",
     props.extraClass,
@@ -61,7 +74,13 @@ export function Textarea(props: TextareaProps): Html {
     "data-validate-action": props.validateAction,
     "data-counter": props.counter && props.maxLength ? "" : undefined,
     "data-autosize": props.autosize ? "" : undefined,
+    "data-autosize-max": props.autosize && props.maxRows ? String(props.maxRows) : undefined,
     "aria-invalid": props.invalid ? "true" : undefined,
+    "aria-describedby": joinIds(
+      props.describedBy,
+      props.attrs?.["aria-describedby"],
+      props.counter && props.maxLength && (props.id ?? props.name) ? `${props.id ?? props.name}-counter` : undefined,
+    ),
   });
 
   const control = html`<textarea ${classAttrs(className, attrs)}>${props.value ?? ""}</textarea>`;

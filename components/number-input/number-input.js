@@ -1,9 +1,15 @@
 /*
- * Number input: the two steppers call stepDown()/stepUp() on the native
- * field and announce the change (input + change events, so filters,
- * validators and autosubmit see a normal edit); holding one repeats (after
- * 400 ms, every 60 ms) until the pointer lifts or leaves; a stepper at
- * its bound is aria-disabled. With `data-number-group` the field shows
+ * Number input: the two steppers, and ArrowUp / ArrowDown (PageUp /
+ * PageDown for ten steps) in the field, add or take away the step from the
+ * value that is there, clamped to min/max — with `min: 1, step: 1000`, 600
+ * and + gives 1600, where the browser's stepUp() counts its grid from min
+ * and gives 1001. The step moves to `data-number-step-by` and the native
+ * field takes `step="any"`, so a typed value off that grid is not refused.
+ * `data-number-snap` (NumberInput({ snap })) keeps the browser's grid and
+ * its stepUp()/stepDown(). Every change is announced (input + change
+ * events, so filters, validators and autosubmit see a normal edit);
+ * holding a stepper repeats (after 400 ms, every 60 ms) until the pointer
+ * lifts or leaves; a stepper at its bound is aria-disabled. With `data-number-group` the field shows
  * thousands separators while it is not focused: the native number field
  * cannot hold a formatted string, so it is switched to text for display
  * and back to number on focus — what submits is always the raw value.
@@ -14,37 +20,75 @@
   const fieldOf = (root) => root.querySelector(".number-input__field");
   const stepOf = (root, dir) => root.querySelector(`[data-number-step="${dir}"]`);
 
+  const snaps = (root) => root.hasAttribute("data-number-snap");
+  const limits = (field) => ({
+    min: field.min === "" ? -Infinity : Number(field.min),
+    max: field.max === "" ? Infinity : Number(field.max),
+  });
+  /** The increment: the step the markup gave (moved to data-number-step-by), 1 for "any" or none. */
+  const stepBy = (field) => {
+    const n = Number(field.dataset.numberStepBy ?? field.getAttribute("step"));
+    return Number.isFinite(n) && n > 0 ? n : 1;
+  };
+  const decimals = (n) => (String(n).split(".")[1] ?? "").length;
+
   function bounds(root) {
     const field = fieldOf(root);
     if (!field) return;
     const v = field.value === "" ? NaN : Number(field.value);
-    const min = field.min === "" ? -Infinity : Number(field.min);
-    const max = field.max === "" ? Infinity : Number(field.max);
+    const { min, max } = limits(field);
+    const off = field.disabled || field.readOnly;
     const down = stepOf(root, "down");
     const up = stepOf(root, "up");
-    if (down) down.setAttribute("aria-disabled", String(!Number.isNaN(v) && v <= min));
-    if (up) up.setAttribute("aria-disabled", String(!Number.isNaN(v) && v >= max));
+    if (down) down.setAttribute("aria-disabled", String(off || (!Number.isNaN(v) && v <= min)));
+    if (up) up.setAttribute("aria-disabled", String(off || (!Number.isNaN(v) && v >= max)));
   }
 
-  function step(root, dir) {
+  /** The value `times` steps up (1) or down (-1) from the current one, clamped. */
+  function next(field, dir, times) {
+    const s = stepBy(field);
+    const { min, max } = limits(field);
+    const v = field.value === "" ? NaN : Number(field.value);
+    let n;
+    if (Number.isNaN(v)) n = dir > 0 ? (Number.isFinite(min) ? min : s) : (Number.isFinite(max) ? max : -s);
+    else n = v + dir * s * times;
+    n = Math.min(max, Math.max(min, n));
+    return n.toFixed(Math.max(decimals(s), Number.isNaN(v) ? 0 : decimals(v)));
+  }
+
+  function step(root, dir, times = 1) {
     const field = fieldOf(root);
     if (!field || field.disabled || field.readOnly) return;
     const button = stepOf(root, dir);
     if (button?.getAttribute("aria-disabled") === "true") return;
     unformat(field);
-    try {
-      if (dir === "up") field.stepUp();
-      else field.stepDown();
-    } catch {
-      // A value that is not on the step grid: snap to the nearest bound.
-      const n = Number(field.value) || Number(field.min) || 0;
-      const s = Number(field.step) || 1;
-      field.value = String(dir === "up" ? n + s : n - s);
-    }
+    const before = field.value;
+    if (snaps(root)) {
+      try {
+        if (dir === "up") field.stepUp(times);
+        else field.stepDown(times);
+      } catch {
+        // A value the browser cannot step: move by the step from it.
+        field.value = next(field, dir === "up" ? 1 : -1, times);
+      }
+    } else field.value = next(field, dir === "up" ? 1 : -1, times);
+    if (field.value === before) return;
     field.dispatchEvent(new Event("input", { bubbles: true }));
     field.dispatchEvent(new Event("change", { bubbles: true }));
     bounds(root);
   }
+
+  // The keyboard steps the same way the buttons do (the browser's own
+  // ArrowUp would count from min).
+  const KEYS = { ArrowUp: ["up", 1], ArrowDown: ["down", 1], PageUp: ["up", 10], PageDown: ["down", 10] };
+  document.addEventListener("keydown", (event) => {
+    const root = event.target.closest?.("[data-number-input]");
+    if (!root || event.target !== fieldOf(root) || event.altKey || event.ctrlKey || event.metaKey) return;
+    const key = KEYS[event.key];
+    if (!key || snaps(root) && key[1] === 1) return;
+    event.preventDefault();
+    step(root, key[0], key[1]);
+  });
 
   /* -------------------------------------------------- thousands grouping */
   const grouped = (root) => root.hasAttribute("data-number-group");
@@ -179,9 +223,8 @@
     }
     const { field, root } = scrub;
     const per = Number(root.dataset.numberScrub) || 4;
-    const s = Number(field.step) || 1;
-    const min = field.min === "" ? -Infinity : Number(field.min);
-    const max = field.max === "" ? Infinity : Number(field.max);
+    const s = stepBy(field);
+    const { min, max } = limits(field);
     const steps = Math.trunc(dx / per) * (event.shiftKey ? 10 : 1);
     const decimals = (String(s).split(".")[1] ?? "").length;
     const next = Math.min(max, Math.max(min, scrub.start + steps * s));
@@ -213,6 +256,12 @@
   document.addEventListener("pointercancel", endScrub);
 
   globalThis.uiInit("[data-number-input]", (root) => {
+    const input = fieldOf(root);
+    // The step is the increment, not a grid: any value may be typed.
+    if (input && !snaps(root) && input.dataset.numberStepBy === undefined) {
+      input.dataset.numberStepBy = input.getAttribute("step") ?? "";
+      input.setAttribute("step", "any");
+    }
     if (scrubbable(root)) {
       const field = fieldOf(root);
       for (const h of handles(root)) if (field?.id) h.dataset.numberScrubHandle = field.id;

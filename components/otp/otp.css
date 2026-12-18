@@ -67,10 +67,10 @@
   transition: border-color var(--transition-fast), box-shadow var(--transition-fast);
 }
 
+/* A focus ring is an outline (it survives forced colours; a shadow does not). */
 .otp__cell:focus-visible {
-  outline: none;
+  @mixin focus-ring 1px;
   border-color: var(--color-accent);
-  box-shadow: 0 0 0 var(--ring-width) var(--ring-color);
 }
 
 .otp__cell[data-filled] {
@@ -91,13 +91,17 @@
   background: var(--color-border-strong);
 }
 
+/* Invalid from the server (the class) or the validator (aria-invalid on
+   the first cell, which reports for the code). */
 .otp--invalid .otp__cell,
-.otp--invalid .otp__value {
+.otp--invalid .otp__value,
+.otp:has(.otp__cell[aria-invalid="true"]) .otp__cell {
   border-color: var(--color-danger);
 }
 
-.otp--invalid .otp__cell:focus-visible {
-  box-shadow: 0 0 0 var(--ring-width) var(--color-danger);
+.otp--invalid .otp__cell:focus-visible,
+.otp:has(.otp__cell[aria-invalid="true"]) .otp__cell:focus-visible {
+  outline-color: var(--color-danger);
 }
 
 /* Eight cells + separators in 320px: shrink, never wrap. */

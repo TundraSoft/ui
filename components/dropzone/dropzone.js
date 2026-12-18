@@ -45,6 +45,59 @@
     if (remove) remove.closest(".dropzone__file")?.remove();
   });
 
+  /* ------------------------------------------------ what is accepted */
+  // The picker filters by `accept`; a drop onto the input does not, and
+  // neither does "All files" in the dialog. Every pick is checked against
+  // accept, data-max-size and data-max-files, and the first problem is the
+  // input's custom validity, so the validator (and a plain form's own
+  // check) reports it and the submit waits. The words are the template's
+  // (data-msg-accept / -max-size / -max-files); the server checks again.
+
+  const fill = (pattern, values) => pattern.replace(/\{(\w+)\}/g, (all, key) => values[key] ?? all);
+
+  function accepted(file, accept) {
+    const name = file.name.toLowerCase();
+    const type = (file.type || "").toLowerCase();
+    const rules = accept.split(",").map((rule) => rule.trim().toLowerCase()).filter(Boolean);
+    return !rules.length || rules.some((rule) => {
+      if (rule.startsWith(".")) return name.endsWith(rule);
+      if (rule.endsWith("/*")) return type.startsWith(rule.slice(0, -1));
+      return type === rule;
+    });
+  }
+
+  function check(input) {
+    const zone = input.closest("[data-dropzone]");
+    const files = Array.from(input.files ?? []);
+    const accept = input.getAttribute("accept") || "";
+    const maxSize = Number(input.getAttribute("data-max-size")) || 0;
+    const maxFiles = Number(input.getAttribute("data-max-files")) || 0;
+    const wrong = files.find((file) => !accepted(file, accept));
+    const big = maxSize > 0 && files.find((file) => file.size > maxSize);
+    let message = "";
+    if (wrong) {
+      message = fill(input.getAttribute("data-msg-accept") || "{name} is not an accepted file type.", {
+        name: wrong.name,
+      });
+    } else if (big) {
+      message = fill(input.getAttribute("data-msg-max-size") || "{name} is larger than {max}.", {
+        name: big.name,
+        size: formatSize(zone, big.size),
+        max: formatSize(zone, maxSize),
+      });
+    } else if (maxFiles > 0 && files.length > maxFiles) {
+      message = fill(input.getAttribute("data-msg-max-files") || "Choose at most {max} files.", {
+        max: String(maxFiles),
+      });
+    }
+    input.setCustomValidity(message);
+  }
+
+  // Capture: the validity is current before form.js reads it on the same change.
+  document.addEventListener("change", (event) => {
+    if (event.target.matches?.("[data-dropzone] .dropzone__input")) check(event.target);
+  }, true);
+
   /* ------------------------------------------------ upload progress */
 
   /** A label the template rendered on the dropzone, with its `{key}` placeholders filled. */

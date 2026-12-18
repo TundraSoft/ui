@@ -5,6 +5,10 @@ import { DatePicker, type DatePickerLabels } from "../datepicker/datepicker.ts";
 import { MonthPicker, type MonthPickerLabels } from "../monthpicker/monthpicker.ts";
 import { TimePicker, type TimePickerLabels } from "../timepicker/timepicker.ts";
 import { Select, type SelectLabels } from "../select/select.ts";
+import { NumberInput } from "../number-input/number-input.ts";
+import { FileInput } from "../file-input/file-input.ts";
+import { ColorPicker } from "../color-picker/color-picker.ts";
+import { Slider } from "../slider/slider.ts";
 import { Icon } from "../../shared/icons.ts";
 import { resolveLabels } from "../../shared/labels.ts";
 
@@ -79,11 +83,22 @@ export type InputProps = {
   id?: string;
   name?: string;
   /**
-   * The native `type`. Some render a picker in place of the browser's
-   * own control: `date` the DatePicker, `week` the DatePicker in week
+   * The native `type`. Some render a kit control in place of the
+   * browser's own: `date` the DatePicker, `week` the DatePicker in week
    * mode (the value is `YYYY-Www`), `month` the MonthPicker (`YYYY-MM`),
    * `time` the TimePicker — each over the same native field, which is
-   * what a page without the script shows.
+   * what a page without the script shows; `number` the NumberInput
+   * (steppers; `stepper: false` keeps the bare field), `file` the
+   * FileInput, `color` the ColorPicker, `range` the Slider. A delegated
+   * control takes this field's id, name, value, bounds and state; `attrs`
+   * go on its native input where it has a hook for them (`NumberInput`),
+   * otherwise use the component itself for anything more. The kit
+   * controls need an `id` or a `name` to derive their parts' ids; without
+   * either, `number`, `file`, `color` and `range` stay the native field.
+   *
+   * Dates and times: the pickers are the default. A `mask` ("date",
+   * "time") is the other model — typed entry with no calendar, for a
+   * birth date or a card expiry where a calendar only slows the person.
    */
   type?: string;
   value?: string;
@@ -93,6 +108,17 @@ export type InputProps = {
   readonly?: boolean;
   required?: boolean;
   invalid?: boolean;
+  /**
+   * Ids for the control's `aria-describedby` (a FormField's help or error):
+   * `control: (a) => Input({ ...a })` passes it. Joined with any
+   * `attrs["aria-describedby"]` and the counter's id.
+   */
+  describedBy?: string;
+  /**
+   * `type: "number"`: `false` renders the bare native number field instead
+   * of the NumberInput with its − / + steppers. @default true
+   */
+  stepper?: boolean;
   /** Native constraints — the browser enforces them without JS, `Form({ validate: true })` shows them inline. */
   minLength?: number;
   maxLength?: number;
@@ -203,6 +229,11 @@ export type InputProps = {
    * Format the value as it is typed — see {@link InputMask}. The control
    * stays a plain text input: without the script whatever was typed is
    * submitted as is, so the server must parse leniently (it must anyway).
+   * `mask: "date"` / `"time"` are for typed entry with no calendar or
+   * slot list (a birth date, a card's expiry); `type: "date"` / `"time"`
+   * render the pickers and are the default choice. `mask: "card"` groups
+   * a lone number field the way `CardFields` does (one shared rule); use
+   * CardFields for a payment form.
    */
   mask?: InputMask;
   /**
@@ -248,6 +279,12 @@ export type ValidationMessages = {
   strength?: string;
   /** For a `mask` that refuses an impossible value (a 13th month). */
   mask?: string;
+  /**
+   * With `validateAction`: shown under the field once the server's check
+   * passes (an empty reply) — "Available", "Looks good". Without it a pass
+   * says nothing.
+   */
+  valid?: string;
 };
 
 /** A number or string prop as an attribute value; undefined stays omitted. */
@@ -267,6 +304,7 @@ export function messageAttrs(messages?: ValidationMessages): Attrs {
     "data-msg-step": messages.step,
     "data-msg-match": messages.match,
     "data-msg-mask": messages.mask,
+    "data-msg-valid": messages.valid,
   };
 }
 
@@ -280,9 +318,9 @@ export type PasswordStrength = 1 | 2 | 3 | 4;
 
 /** Text of the password field's toggle, strength levels and Caps Lock notice, for translation (`passwordLabels`). */
 export type PasswordLabels = {
-  /** The reveal toggle's name while the value is hidden. @default "Show" */
+  /** The reveal toggle's name while the value is hidden. @default "Show password" */
   show: string;
-  /** The toggle's name while the value is shown. @default "Hide" */
+  /** The toggle's name while the value is shown. @default "Hide password" */
   hide: string;
   /** What the strength level is announced as the level of. @default "Password strength" */
   strength: string;
@@ -296,8 +334,8 @@ export type PasswordLabels = {
 
 /** English defaults of {@link PasswordLabels}. */
 export const PASSWORD_LABELS: PasswordLabels = {
-  show: "Show",
-  hide: "Hide",
+  show: "Show password",
+  hide: "Hide password",
   strength: "Password strength",
   levels: ["Too weak", "Weak", "Good", "Strong"],
   capsLock: "Caps Lock is on",
@@ -307,6 +345,20 @@ export const PASSWORD_LABELS: PasswordLabels = {
 /** `{name}` placeholders in a label, filled in. Unknown names are left as written. */
 const fill = (text: string, vars: Record<string, string | number>): string =>
   text.replace(/\{(\w+)\}/g, (whole, key: string) => (key in vars ? String(vars[key]) : whole));
+
+/** Space-separated id lists joined, empty parts and repeats dropped; undefined when nothing is left. */
+export function joinIds(...lists: (string | undefined)[]): string | undefined {
+  const ids = [...new Set(lists.flatMap((l) => (l ?? "").split(/\s+/)).filter(Boolean))];
+  return ids.length ? ids.join(" ") : undefined;
+}
+
+/** The control's describedby: the prop, the caller's attribute, and the counter's id. */
+const describedByOf = (p: InputProps): string | undefined =>
+  joinIds(
+    p.describedBy,
+    p.attrs?.["aria-describedby"],
+    p.counter && p.maxLength && (p.id ?? p.name) ? `${p.id ?? p.name}-counter` : undefined,
+  );
 
 /** The `<input>` itself, with every native attribute — what every variant below wraps. */
 function nativeInput(props: InputProps, over: Partial<InputProps> = {}, extraAttrs: Attrs = {}): Html {
@@ -340,6 +392,7 @@ function nativeInput(props: InputProps, over: Partial<InputProps> = {}, extraAtt
     "data-validate-action": p.validateAction,
     "data-counter": p.counter && p.maxLength ? "" : undefined,
     "aria-invalid": p.invalid ? "true" : undefined,
+    "aria-describedby": describedByOf(p),
   };
   const attrs = mergeAttrs(mergeAttrs(mergeAttrs(messageAttrs(p.messages), p.attrs ?? {}), extraAttrs), own);
   return html`<input type="${p.type ?? "text"}" ${classAttrs(className, attrs)}>`;
@@ -349,12 +402,16 @@ function nativeInput(props: InputProps, over: Partial<InputProps> = {}, extraAtt
  * The live counter under a control with `counter` + `maxLength` (input.js
  * keeps it current). `pattern` is `labels.counter` — `{n}` typed, `{max}`
  * allowed — and travels to the script only where it is not the default.
+ * It is `<forId>-counter`, in the control's `aria-describedby` (read with
+ * the field), and announces itself only from 90% of the limit: a polite
+ * region that spoke on every keystroke would talk over the typing.
  */
 export function Counter(forId: string, max: number, length = 0, pattern: string = INPUT_LABELS.counter): Html {
   const attrs = renderAttrs({
     class: "input__counter js-only",
+    id: forId ? `${forId}-counter` : undefined,
     "data-counter-for": forId,
-    "aria-live": "polite",
+    "aria-live": "off",
     "data-label-counter": pattern === INPUT_LABELS.counter ? undefined : pattern,
   });
   return html`<span${attrs}>${fill(pattern, { n: length, max })}</span>`;
@@ -369,7 +426,7 @@ function ClearableField(control: Html, id: string | undefined, label: string): H
     <span class="input-clear"
       data-input-clear>${control}<button type="button" class="input-clear__button js-only" data-input-clear-button${renderAttrs(
         { "aria-controls": id },
-      )} aria-label="${label}" hidden>&times;</button></span>
+      )} aria-label="${label}" hidden>${Icon("x", { size: 14 })}</button></span>
   `;
 }
 
@@ -416,7 +473,7 @@ function PasswordField(props: InputProps): Html {
   });
   const reveal = html`
     <button type="button" class="password__reveal js-only" data-password-reveal aria-controls="${id}"
-      aria-pressed="false" data-label-show="${labels.show}"
+      data-label-show="${labels.show}"
       data-label-hide="${labels.hide}"><span class="password__reveal-icon" data-icon-show>${Icon("eye", {
         size: 16,
       })}</span><span class="password__reveal-icon" data-icon-hide hidden>${Icon("eyeOff", {
@@ -447,8 +504,7 @@ const isoBound = (v: number | string | undefined) => (typeof v === "string" ? v 
 /**
  * `type: "date"` renders the DatePicker (client mode). `min`/`max` are ISO
  * `yyyy-mm-dd` (the props, or `attrs.min` / `attrs.max`); `required`,
- * `invalid`, `messages.required` and `attrs["aria-describedby"]` carry
- * over to it.
+ * `invalid`, `messages.required` and `describedBy` carry over to it.
  */
 function DateInput(props: InputProps): Html {
   const name = props.name ?? props.id ?? "date";
@@ -462,7 +518,7 @@ function DateInput(props: InputProps): Html {
     required: props.required,
     requiredMessage: props.messages?.required,
     invalid: props.invalid,
-    describedBy: props.attrs?.["aria-describedby"],
+    describedBy: joinIds(props.describedBy, props.attrs?.["aria-describedby"]),
     labels: props.pickerLabels as Partial<DatePickerLabels> | undefined,
   });
 }
@@ -470,7 +526,7 @@ function DateInput(props: InputProps): Html {
 /**
  * `type: "month"` renders the MonthPicker: the value and `min`/`max` are
  * ISO `YYYY-MM`, and `required`, `invalid`, `messages.required` and
- * `attrs["aria-describedby"]` carry over as they do for a date.
+ * `describedBy` carry over as they do for a date.
  */
 function MonthInput(props: InputProps): Html {
   const name = props.name ?? props.id ?? "month";
@@ -484,7 +540,7 @@ function MonthInput(props: InputProps): Html {
     required: props.required,
     requiredMessage: props.messages?.required,
     invalid: props.invalid,
-    describedBy: props.attrs?.["aria-describedby"],
+    describedBy: joinIds(props.describedBy, props.attrs?.["aria-describedby"]),
     labels: props.pickerLabels as Partial<MonthPickerLabels> | undefined,
   });
 }
@@ -507,7 +563,7 @@ function WeekInput(props: InputProps): Html {
     required: props.required,
     requiredMessage: props.messages?.required,
     invalid: props.invalid,
-    describedBy: props.attrs?.["aria-describedby"],
+    describedBy: joinIds(props.describedBy, props.attrs?.["aria-describedby"]),
     labels: props.pickerLabels as Partial<DatePickerLabels> | undefined,
   });
 }
@@ -531,11 +587,94 @@ function TimeInput(props: InputProps): Html {
     required: props.required,
     disabled: props.disabled,
     invalid: props.invalid,
-    describedBy: props.attrs?.["aria-describedby"],
+    describedBy: joinIds(props.describedBy, props.attrs?.["aria-describedby"]),
     messages: props.messages
       ? { required: props.messages.required, min: props.messages.min, max: props.messages.max }
       : undefined,
     labels: props.pickerLabels as Partial<TimePickerLabels> | undefined,
+  });
+}
+
+const num = (v: number | string | undefined): number | undefined => {
+  if (v === undefined || v === "") return undefined;
+  const n = Number(v);
+  return Number.isFinite(n) ? n : undefined;
+};
+
+/**
+ * `type: "number"` renders the NumberInput: the field's bounds, step,
+ * state and messages carry over, a string `suffix` becomes its `unit`,
+ * and `attrs` go on the native number input (`inputAttrs`).
+ */
+/** Whether `type: "number"` renders the NumberInput (steppers) rather than the bare field. */
+function delegatesNumber(props: InputProps): boolean {
+  return props.type === "number" && props.stepper !== false && Boolean(props.id ?? props.name) &&
+    props.prefix === undefined && (props.suffix === undefined || typeof props.suffix === "string") && !props.counter;
+}
+
+function NumberField(props: InputProps): Html {
+  const id = props.id ?? props.name ?? "";
+  return NumberInput({
+    id,
+    name: props.name ?? id,
+    value: num(props.value),
+    min: num(props.min),
+    max: num(props.max),
+    step: props.step,
+    placeholder: props.placeholder,
+    disabled: props.disabled,
+    readonly: props.readonly,
+    required: props.required,
+    invalid: props.invalid,
+    size: props.size,
+    unit: typeof props.suffix === "string" ? props.suffix : undefined,
+    describedBy: joinIds(props.describedBy, props.attrs?.["aria-describedby"]),
+    messages: props.messages,
+    autocomplete: props.autocomplete,
+    inputAttrs: props.attrs,
+  });
+}
+
+/** `type: "file"` renders the FileInput (its own face, name, clear and checks). */
+function FileField(props: InputProps): Html {
+  const id = props.id ?? props.name ?? "";
+  return FileInput({
+    id,
+    name: props.name ?? id,
+    accept: props.attrs?.accept,
+    multiple: props.attrs?.multiple !== undefined,
+    disabled: props.disabled,
+    required: props.required,
+    invalid: props.invalid,
+    size: props.size,
+    ariaLabel: props.attrs?.["aria-label"],
+    describedBy: joinIds(props.describedBy, props.attrs?.["aria-describedby"]),
+  });
+}
+
+/** `type: "color"` renders the ColorPicker. */
+function ColorField(props: InputProps): Html {
+  return ColorPicker({
+    id: props.id ?? props.name ?? "",
+    name: props.name ?? props.id,
+    value: props.value,
+    disabled: props.disabled,
+    ariaLabel: props.attrs?.["aria-label"],
+  });
+}
+
+/** `type: "range"` renders the Slider. */
+function RangeField(props: InputProps): Html {
+  const id = props.id ?? props.name ?? "";
+  return Slider({
+    id,
+    name: props.name ?? id,
+    min: num(props.min),
+    max: num(props.max),
+    step: typeof props.step === "number" ? props.step : undefined,
+    value: num(props.value),
+    disabled: props.disabled,
+    ariaLabel: props.attrs?.["aria-label"],
   });
 }
 
@@ -737,6 +876,11 @@ export function Input(props: InputProps): Html {
   if (props.type === "week") return WeekInput(props);
   if (props.type === "time") return TimeInput(props);
   if (props.type === "password" && props.reveal !== false) return PasswordField(props);
+  if (delegatesNumber(props)) return NumberField(props);
+  const named = Boolean(props.id ?? props.name);
+  if (props.type === "file" && named) return FileField(props);
+  if (props.type === "color" && named) return ColorField(props);
+  if (props.type === "range" && named) return RangeField(props);
 
   let control: Html;
   if (props.type === "email" && props.domains?.length) control = EmailDomainsField(props, props.domains);
@@ -773,12 +917,27 @@ export type FloatingInputProps = InputProps & {
   label: string | Html;
 };
 
+/**
+ * An Input whose label sits inside the field and lifts above the value
+ * when the field is focused or filled. It works over the variants that
+ * wrap the control (password, a search's clear button, a suffix, an
+ * email's domain, a mask). A variant with something before the value — a
+ * `prefix`, a url `scheme`, a tel `countries` select, a currency mask, an
+ * expanding search — or a type that renders another control (a picker, a
+ * NumberInput, a FileInput, a ColorPicker, a Slider) has no room for a
+ * label inside, so the label is stacked above it instead.
+ */
 export function FloatingInput(props: FloatingInputProps): Html {
   const inputId = props.id ?? props.name;
   const input = Input({ ...props, id: inputId, placeholder: " " });
-  return html`<div class="input-float">${input}<label class="input-float__label" for="${
-    inputId ?? ""
-  }">${props.label}</label></div>`;
+  const delegated = ["date", "month", "week", "time"].includes(props.type ?? "") ||
+    (["file", "color", "range"].includes(props.type ?? "") && Boolean(inputId)) || delegatesNumber(props);
+  const leading = props.prefix !== undefined || (props.type === "tel" && !!props.countries?.length) ||
+    (props.type === "url" && !!props.scheme) || props.mask === "currency" ||
+    (props.type === "search" && !!props.expand);
+  return html`<div class="${cx("input-float", (delegated || leading) && "input-float--static")}">${input}<label${
+    renderAttrs({ class: "input-float__label", for: inputId || undefined })
+  }>${props.label}</label></div>`;
 }
 
 export type InputGroupProps = {
