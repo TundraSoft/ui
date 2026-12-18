@@ -152,6 +152,24 @@ renders the box only for a list of twelve options or more, so one wrapper suits 
 `--select-min-width` (12rem). For a narrow grid cell holding two Selects, `fit: true` drops that floor so they share the
 cell instead of overflowing it; setting `--select-min-width` on any ancestor changes the floor for every Select inside.
 
+```ts
+Select({
+  id: "status",
+  name: "status",
+  clearable: true,
+  size: "sm",
+  options: [{ value: "live", label: "Live", tone: "success" }, { value: "failed", label: "Failed", tone: "danger" }],
+});
+```
+
+An option's `tone` (`neutral | accent | success | warning | danger | info`, the `ComboboxTone` union) puts a dot before
+its label in the list and beside the closed value, and the option carries `data-tone`. `clearable` adds a × that empties
+the value (shown only while there is one; `labels.clear` names it). `size` is `sm | md | lg`, the field's height from
+`--control-height-<size>`, matching an `Input` of that size. The list opens below the field, or above it when there is
+no room, and shifts sideways to stay on screen; inside a scrolling table or a `[data-dropdown-clip]` box it floats free
+of the clip. **Select or Combobox?** A Select is one value out of options the page already holds and works without the
+script; a `Combobox` is for options the server searches, typed values (`creatable`) and several picks (`multi`).
+
 ### [Combobox](./reference/components-combobox.md)
 
 ```ts
@@ -327,6 +345,29 @@ which is not always the calendar year: 28 December 2026 to 3 January 2027 is `20
 it, `min` / `max` are weeks. Without JS the control is a native `<input type="week">`; Firefox and desktop Safari have
 none and show a text box, so the field carries a `pattern` and a `YYYY-Www` placeholder.
 
+```ts
+DatePicker({
+  id: "visit",
+  name: "visit",
+  weekStart: "sunday", // "monday" by default
+  disabledWeekdays: [0, 6], // 0 = Sunday
+  disabledDates: ["2026-12-25"],
+  clearable: true,
+  size: "sm",
+  ariaLabel: "Visit date", // no visible label: names the trigger
+});
+```
+
+`weekStart` turns the week header and the grid; `disabledDates` (ISO days) and `disabledWeekdays` disable days the way
+`min`/`max` do, and the client script skips them on a pick (the server must refuse them too). `clearable` adds a × that
+empties the value; `size` matches an `Input` of that size; `ariaLabel` / `labelledBy` name a picker with no visible
+label; `attrs` land on the root. The trigger text is the page's base size (15px). The calendar is an APG date grid from
+the keyboard: Enter, Space or ↓ on the trigger opens it with focus on the picked day (else today), the arrows move by
+day and week, Home / End go to the week's ends, PageUp / PageDown by month (with Shift, by year), Enter or Space picks,
+and Escape closes and returns focus to the trigger. A floating panel opens below the trigger or above it when there is
+no room, shifts sideways to stay on screen, and escapes a scrolling table's clip. Hovering the picked day keeps its
+fill.
+
 ### [MonthPicker · YearPicker](./reference/components-monthpicker.md)
 
 ```ts
@@ -339,10 +380,11 @@ Input({ type: "month", name: "billing" }); // renders the MonthPicker
 The DatePicker's trigger and panel around a grid of twelve: a year of months with previous- and next-year buttons
 (`MonthPicker`, posts ISO `YYYY-MM`), or a page of twelve years (`YearPicker`, posts `YYYY`). Same vocabulary as the
 DatePicker — `align`, `inline`, `open`, `disabled`, `min` / `max`, `required` + `requiredMessage`, `invalid`,
-`describedBy` — plus `ariaLabel` for a picker with no visible label, and `labels` for every piece of text. The grid is
-one tab stop: the arrow keys move through it and carry on into the page before or after, Home / End go to the ends of
-the row (with Ctrl, of the page), PageUp / PageDown turn the page, Enter or Space picks, Escape closes and returns focus
-to the trigger. A floating panel closes on a pick; an `inline` one is page content and stays open.
+`describedBy`, `size`, `clearable` — plus `ariaLabel` for a picker with no visible label, and `labels` for every piece
+of text (`labels.clear` names the ×). The grid is one tab stop: the arrow keys move through it and carry on into the
+page before or after, Home / End go to the ends of the row (with Ctrl, of the page), PageUp / PageDown turn the page,
+Enter or Space picks, Escape closes and returns focus to the trigger. A floating panel closes on a pick; an `inline` one
+is page content and stays open.
 
 Month names follow the page's language (`<html lang>`, through `Intl` in the script); the English names in the markup
 are what a page without a declared language shows, and `labels.months` / `labels.monthsShort` fix them yourself. Without
@@ -357,7 +399,8 @@ too.
 
 ```ts
 TimePicker({ id: "pickup", name: "pickup", value: "09:30", min: "08:00", max: "18:00", step: 30, required: true });
-TimePicker({ id: "send-at", name: "send_at", zone: "UTC", label: "Send at" });
+TimePicker({ id: "send-at", name: "send_at", zone: "UTC", ariaLabel: "Send at" });
+TimePicker({ id: "doors", name: "doors", value: "19:30", hour12: true, clearable: true, size: "sm" }); // 07:30 PM
 Input({ type: "time", name: "t" }); // renders the TimePicker
 ```
 
@@ -368,6 +411,11 @@ Posts ISO `HH:MM` under `name`. `zone` is a label chip, nothing more. Without JS
 `<input type="time">` is the control; with it, `required`/`min`/`max` are reported on the hours segment, so
 `Form({ validate: true })` shows them in the field's error slot (`messages` for the wording). The server checks them
 too.
+
+`hour12` shows hours 1–12 and a third AM/PM segment (A or P sets it, ↑/↓ flip it; `labels.am` / `labels.pm` word it),
+and the list reads "7:30 PM"; the posted value is still 24-hour `HH:MM`. `clearable` adds a × (`labels.clear`), `size`
+matches an `Input` of that size. The slot list opens below or above the field, caps at `--dropdown-max-height`, and
+PageUp / PageDown, Home / End move through it. `formatTime12(value, am, pm)` is the same formatting for a server.
 
 ### [DateTimePicker](./reference/components-datetimepicker.md)
 
@@ -390,7 +438,8 @@ the time's bounds follow `min`/`max`; a missing half is reported through the tim
 default the parts are UTC wall time and the chip says so; `local: true` converts the value and bounds into the viewer's
 zone, names it in the chip, and still posts UTC. The parts also post as `<name>-date` / `<name>-time` — all a no-JS page
 can send — and `dateTimeFrom()` (`@tundralibs/ui/shared/compose`) reads whichever arrived. Presets are instants the
-server computes (pass the request's clock) and show only with JS.
+server computes (pass the request's clock) and show only with JS. `size`, `hour12` and `weekStart` pass through to both
+halves.
 
 ### [Otp](./reference/components-otp.md)
 
@@ -480,6 +529,17 @@ resize. Without the script, in forced colours (where the real checked label keep
 reads the form it is the same radiogroup. Every colour is a token, so a theme's dark blocks restyle it. `Slider` keeps a
 live `<output>` and paints its track from a custom property set by the script; its own `label` turns the output on, and
 inside a `FormField` (whose label already names it) `showValue: true` shows the value without a second label.
+
+`Segmented` sizes are `sm | md | lg` (30 / 36 / 44, from `--control-height-*`, so it lines up with a button or field of
+the same size). `required` puts `required` on every radio (form.js or the browser reports "pick one", wording from
+`requiredMessage`), `invalid` paints a server error, and `describedBy` points the group at a `FormField`'s help. When
+the options overflow on a phone, the edge that has more fades out (`data-more-start` / `data-more-end`). **When to
+use:** two to five short single choices; more or longer options are a `Select` or a radio `ChoiceGroup`, options that
+need a description are a `ChoiceCardGroup`.
+
+`Switch` and `Choice` take `size` (`sm | md | lg`): the track and the box follow the control height of that size, the
+label its type. Both take `required` + `requiredMessage` (a switch that must be on, such as a consent), and `Switch`
+takes `invalid` and `describedBy`. A disabled choice's label takes the disabled colour; its hint stays readable.
 
 `Slider({ range: true })` is two native range inputs over one track, so the keyboard, touch and the form post are the
 browser's own: `name` and `<name>_end` (the `DatePicker` range convention), ids `<id>` and `<id>-end`, values `value`
@@ -958,10 +1018,17 @@ Transfer({
   sourceTitle: "Available",
   targetTitle: "In the team",
 });
-ColorPicker({ id: "brand", name: "brand", label: "Brand colour", value: "#2563eb", presets: ["#2563eb", "#16a34a"] });
-ColorPicker({ id: "overlay", name: "overlay", label: "Overlay", alpha: true, format: "rgb" });
-Rating({ id: "stars", name: "stars", label: "Your rating", value: 4, clearable: true });
-Rating({ id: "avg", label: "Average rating", value: 4.5, readOnly: true, size: "sm" });
+ColorPicker({
+  id: "brand",
+  name: "brand",
+  ariaLabel: "Brand colour",
+  value: "#2563eb",
+  presets: ["#2563eb", "#16a34a"],
+});
+ColorPicker({ id: "overlay", name: "overlay", ariaLabel: "Overlay", alpha: true, format: "rgb", size: "sm" });
+Rating({ id: "stars", name: "stars", ariaLabel: "Your rating", value: 4, clearable: true });
+Rating({ id: "stay", name: "stay", ariaLabel: "Rate your stay", required: true, requiredMessage: "Pick a rating." });
+Rating({ id: "avg", ariaLabel: "Average rating", value: 4.5, readOnly: true, size: "sm" });
 ```
 
 A transfer list is a native `<select multiple name>` (what a page without the script shows and posts) enhanced into two
@@ -971,7 +1038,10 @@ saturation square (drag or arrow keys), hue and alpha ranges, a text field in th
 readout against the surface; `alpha` or a non-hex `format` submits the formatted value through a hidden input. A rating
 is a radio group of stars that works without a script (the DOM order is reversed so CSS can fill "every star up to the
 checked one"); `readOnly` renders a half-star display with one accessible label, `clearable` lets a second click on the
-chosen star clear it.
+chosen star clear it. A rating's `required` makes one star a must (every radio carries `required`), `invalid` and
+`describedBy` take a server error; an `sm` rating keeps small stars but each is a 24px target. The colour picker takes
+`size` like an `Input`, and its panel opens through the same picker shell as the date and time pickers (flips above when
+there is no room, Escape closes and returns focus).
 
 ```ts
 Rating({ id: "score", name: "score", ariaLabel: "Your rating", effect: "pop" }); // pop | sweep | spark | liquid
@@ -2532,7 +2602,7 @@ ToggleGroup({
     { label: "Italic", icon: Icon("italic"), iconOnly: true },
   ],
 });
-Toggle({ label: "Bold", icon: Icon("bold"), iconOnly: true, variant: "outline" });
+Toggle({ label: "Bold", icon: Icon("bold"), iconOnly: true, variant: "outline", size: "lg" });
 Fab({ icon: Icon("plus"), label: "New message", href: "/compose", hideOnScroll: true });
 Fab({ icon: Icon("plus"), label: "Compose", extended: true, variant: "accent" });
 ContextMenu({ id: "row-menu", content: Menu({ items: [{ label: "Rename", href: "#" }] }) });
@@ -2542,10 +2612,11 @@ html`<tr data-context-menu="#row-menu">…</tr>`;
 A toggle is a `<button aria-pressed>`; with `name` and `value` a hidden mirror input submits it only while pressed, and
 every press fires `toggle:change`. In a group each toggle is pressed on its own (the arrow keys move between them). One
 choice out of several, such as grid or list view, is a `Segmented`: the group's `exclusive` mode was removed in favour
-of it. The FAB is a fixed round action in a corner (`position`, `extended` for a pill with its label, `hideOnScroll`
-tucks it away while scrolling down). A context menu opens on right-click, Shift+F10 or a long press on any element
-pointing at it, placed at the pointer and flipped to stay on screen, with arrow keys over its items and focus returned
-on close.
+of it. `size` (`sm | md | lg`) matches a `Button` of that size; a subtle group's tray is exactly one control of its size
+tall, and its pressed toggle is a raised tile with a control-strength edge. The FAB is a fixed round action in a corner
+(`position`, `extended` for a pill with its label, `hideOnScroll` tucks it away while scrolling down). A context menu
+opens on right-click, Shift+F10 or a long press on any element pointing at it, placed at the pointer and flipped to stay
+on screen, with arrow keys over its items and focus returned on close.
 
 ### [LikeButton](./reference/components-like-button.md)
 

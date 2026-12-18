@@ -44,6 +44,13 @@ export function entry(_routes: DemoRoutes, _state: CatalogueState): CatalogueEnt
         ),
       ),
       caseOf(
+        "MonthPicker size sm, clearable (#cat-mp-sm); YearPicker size lg, clearable (#cat-yp-lg)",
+        caseRow(
+          MonthPicker({ id: "cat-mp-sm", name: "msm", value: "2026-09", size: "sm", clearable: true, today }),
+          YearPicker({ id: "cat-yp-lg", name: "ylg", value: 2026, size: "lg", clearable: true, today: 2026 }),
+        ),
+      ),
+      caseOf(
         "MonthPicker — range, inline, open (#cat-mp-range): the first pick is the start, the next one the end",
         MonthPicker({
           id: "cat-mp-range",

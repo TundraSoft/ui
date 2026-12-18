@@ -19324,6 +19324,380 @@ async function round4Gaps(group: string): Promise<void> {
   await block("touch pan pull refresh", () => pans("pull-refresh", "#cat-pull-event .pull-refresh__viewport li", 20));
 }
 
+/**
+ * UI review: pickers. One shell for every floating picker (uiPicker: flip,
+ * fit, uiLayer, focus without scrolling), the DatePicker's grid keys, the
+ * hovered selected day, tones, sizes, clearable, hour12, required/invalid
+ * on Segmented/Switch/Rating, the B1 typed-text drop, disabled choice text.
+ */
+async function uiReviewPickers(group: string): Promise<void> {
+  if (group !== "forms") return;
+  const open = async (name: string, width = 1280, height = 800) => {
+    const p = await browser.newPage();
+    await p.emulateMediaFeatures([{ name: "prefers-color-scheme", value: "light" }]);
+    await p.setViewport({ width, height });
+    p.on("pageerror", (e) => fail(`${fileOf(name)} (pickers review): pageerror: ${e}`));
+    await p.goto(`file://${root}/${fileOf(name)}`, { waitUntil: "networkidle0", timeout: 30000 });
+    return p;
+  };
+  const block = async (what: string, run: () => Promise<void>) => {
+    try {
+      await run();
+    } catch (e) {
+      fail(`pickers review — ${what}: threw ${e}`);
+    }
+  };
+  const settle = () => new Promise((r) => setTimeout(r, 350));
+  /** Put an element `fromBottom` px above the viewport's bottom edge. */
+  const nearBottom = (p: Page, selector: string, fromBottom = 60) =>
+    p.evaluate(
+      (sel, gap) => {
+        const el = document.querySelector<HTMLElement>(sel)!;
+        scrollTo({ top: el.getBoundingClientRect().bottom + scrollY - innerHeight + gap, behavior: "instant" });
+      },
+      selector,
+      fromBottom,
+    );
+  const px = (p: Page, cssValue: string) =>
+    p.evaluate((v) => {
+      const probe = document.createElement("div");
+      probe.style.height = v;
+      document.body.append(probe);
+      const h = probe.getBoundingClientRect().height;
+      probe.remove();
+      return h;
+    }, cssValue);
+
+  await block("DatePicker grid keys, Escape back to the trigger", async () => {
+    const p = await open("datepicker");
+    await p.evaluate(() =>
+      document.querySelector("#cat-dp-1-trigger")!.scrollIntoView({ block: "center", behavior: "instant" })
+    );
+    await p.focus("#cat-dp-1-trigger");
+    await p.keyboard.press("Enter");
+    await settle();
+    const day = () => p.evaluate(() => (document.activeElement as HTMLElement | null)?.dataset.day ?? "");
+    const first = await day();
+    if (first !== "2026-09-14") fail(`DatePicker: Enter should open with focus on the picked day (got "${first}")`);
+    await p.keyboard.press("ArrowRight");
+    if (await day() !== "2026-09-15") fail("DatePicker: ArrowRight should move one day");
+    await p.keyboard.press("ArrowDown");
+    if (await day() !== "2026-09-22") fail("DatePicker: ArrowDown should move one week");
+    await p.keyboard.press("PageDown");
+    if (await day() !== "2026-10-22") fail("DatePicker: PageDown should move one month");
+    await p.keyboard.press("Home");
+    const home = await day();
+    await p.keyboard.press("End");
+    const end = await day();
+    if (!home || !end || new Date(end).getTime() - new Date(home).getTime() !== 6 * 86400000) {
+      fail(`DatePicker: Home/End should go to the week's first and last day (${home} → ${end})`);
+    }
+    await p.keyboard.press("Escape");
+    await settle();
+    const back = await p.evaluate(() => document.activeElement?.id);
+    if (back !== "cat-dp-1-trigger") fail(`DatePicker: Escape should return focus to the trigger (got ${back})`);
+    await p.close();
+  });
+
+  await block("DatePicker flips above near the viewport's bottom; a hovered picked day keeps its fill", async () => {
+    const p = await open("datepicker");
+    await nearBottom(p, "#cat-dp-1-trigger");
+    await p.click("#cat-dp-1-trigger");
+    await settle();
+    const r = await p.evaluate(() => {
+      const root = document.getElementById("cat-dp-1")!;
+      const panel = root.querySelector<HTMLElement>("[id$='-panel']")!.getBoundingClientRect();
+      const picked = root.querySelector<HTMLElement>(".datepicker__day--start, .datepicker__day[aria-pressed='true']");
+      return {
+        above: root.classList.contains("datepicker--above"),
+        top: panel.top,
+        bottom: panel.bottom,
+        vh: innerHeight,
+        ground: picked ? getComputedStyle(picked).backgroundColor : "",
+        id: picked?.dataset.day ?? "",
+      };
+    });
+    if (!r.above || r.top < 0 || r.bottom > r.vh + 1) {
+      fail(`DatePicker: a panel with no room below should flip above, inside the viewport (${JSON.stringify(r)})`);
+    }
+    if (r.id) {
+      await p.hover(`#cat-dp-1 [data-day="${r.id}"]`);
+      await settle();
+      const hovered = await p.evaluate(
+        (d) => getComputedStyle(document.querySelector(`#cat-dp-1 [data-day="${d}"]`)!).backgroundColor,
+        r.id,
+      );
+      if (hovered !== r.ground) {
+        fail(`DatePicker: hovering the picked day repainted its fill (${r.ground} → ${hovered})`);
+      }
+    } else fail("DatePicker: no picked day in #cat-dp-1");
+    await p.close();
+  });
+
+  await block("DatePicker weekStart, disabled dates, clear, sizes", async () => {
+    const p = await open("datepicker");
+    const r = await p.evaluate(() => {
+      const root = document.getElementById("cat-dp-sun")!;
+      const head = [...root.querySelectorAll(".datepicker__weekday")].map((w) => w.textContent!.trim()).join("");
+      const off = (d: string) => root.querySelector<HTMLButtonElement>(`[data-day="${d}"]`)?.disabled;
+      return {
+        head,
+        sat: off("2026-09-19"),
+        listed: off("2026-09-17"),
+        open: off("2026-09-16"),
+        heights: ["cat-dp-sm", "cat-dp-md", "cat-dp-lg"].map((id) =>
+          document.getElementById(`${id}-trigger`)!.getBoundingClientRect().height
+        ),
+        font: getComputedStyle(document.getElementById("cat-dp-md-trigger")!).fontSize,
+      };
+    });
+    if (!r.head.startsWith("SM")) fail(`DatePicker weekStart sunday: the header should start S M (${r.head})`);
+    if (!r.sat || !r.listed || r.open) fail(`DatePicker: disabledWeekdays/disabledDates (${JSON.stringify(r)})`);
+    const want = await Promise.all(["sm", "md", "lg"].map((s) => px(p, `var(--control-height-${s})`)));
+    if (r.heights.some((h, i) => Math.abs(h - want[i]) > 1)) {
+      fail(`DatePicker sizes should match the control heights (${r.heights} vs ${want})`);
+    }
+    if (r.font !== "15px") fail(`DatePicker trigger text should be 15px (got ${r.font})`);
+    await p.click("#cat-dp-sun [data-datepicker-clear]");
+    const cleared = await p.evaluate(() =>
+      (document.querySelector("#cat-dp-sun [data-datepicker-start]") as HTMLInputElement | null)?.value
+    );
+    if (cleared) fail(`DatePicker clearable: the clear button should empty the value (got ${cleared})`);
+    await p.close();
+  });
+
+  await block("Select flips above, shows its tone, clears", async () => {
+    const p = await open("select");
+    await nearBottom(p, "#cat-sel-tone");
+    await p.click("#cat-sel-tone");
+    await settle();
+    const r = await p.evaluate(() => {
+      const ui = document.querySelector("#cat-sel-tone")!.closest<HTMLElement>(".combobox")!;
+      const list = ui.querySelector<HTMLElement>(".combobox__list")!.getBoundingClientRect();
+      const z = getComputedStyle(ui).zIndex;
+      return {
+        above: ui.classList.contains("combobox--above"),
+        top: list.top,
+        bottom: list.bottom,
+        vh: innerHeight,
+        z,
+      };
+    });
+    if (!r.above || r.top < 0 || r.bottom > r.vh + 1) fail(`Select: the list should flip above (${JSON.stringify(r)})`);
+    await p.keyboard.press("Escape");
+    await settle();
+    const tone = await p.evaluate(() => {
+      const ui = document.querySelector("#cat-sel-tone")!.closest(".select")!;
+      const dot = ui.querySelector<HTMLElement>("[data-select-tone]")!;
+      return { tone: dot.dataset.tone, shown: !dot.hidden && dot.getBoundingClientRect().width > 0 };
+    });
+    if (tone.tone !== "success" || !tone.shown) {
+      fail(`Select: the closed value should show its tone dot (${JSON.stringify(tone)})`);
+    }
+    await p.click(".select:has(#cat-sel-tone) [data-select-clear]");
+    const after = await p.evaluate(() => {
+      const ui = document.querySelector("#cat-sel-tone")!.closest(".select")!;
+      return {
+        value: ui.querySelector("select")!.value,
+        clear: ui.querySelector<HTMLElement>("[data-select-clear]")!.hidden,
+      };
+    });
+    if (after.value !== "" || !after.clear) {
+      fail(`Select clearable: Clear should empty the value and hide itself (${JSON.stringify(after)})`);
+    }
+    const heights = await p.evaluate(() =>
+      ["sm", "md", "lg"].map((s) => [
+        document.getElementById(`cat-sel-${s}`)!.closest(".combobox__field")!.getBoundingClientRect().height,
+        document.getElementById(`cat-sel-input-${s}`)!.getBoundingClientRect().height,
+      ])
+    );
+    if (heights.some(([a, b]) => Math.abs(a - b) > 1)) {
+      fail(`Select sizes should match Inputs of the same size (${heights})`);
+    }
+    await p.close();
+  });
+
+  await block("Combobox tone tokens, B1 typed text dropped on leaving", async () => {
+    const p = await open("combobox");
+    const tokens = await p.evaluate(() =>
+      [...document.querySelectorAll<HTMLElement>(
+        "#cat-cb-tone ~ * .combobox__token, .combobox:has(#cat-cb-tone) .combobox__token",
+      )]
+        .map((t) => [t.dataset.tone, t.classList.contains("chip"), !!t.querySelector(".combobox__tone")])
+    );
+    if (!tokens.length || tokens.some(([tone, chip, dot]) => !tone || !chip || !dot)) {
+      fail(`Combobox: toned tokens should be chips with a dot and data-tone (${JSON.stringify(tokens)})`);
+    }
+    await p.evaluate(() =>
+      document.querySelector("#cat-cb-create")!.scrollIntoView({ block: "center", behavior: "instant" })
+    );
+    await p.click("#cat-cb-create");
+    await p.keyboard.type("half-typed");
+    await p.keyboard.press("Tab");
+    await p.keyboard.press("Tab");
+    await settle();
+    const left = await p.evaluate(() => (document.getElementById("cat-cb-create") as HTMLInputElement).value);
+    if (left) fail(`Combobox B1: text that never became a token should go when focus leaves (got "${left}")`);
+    await p.close();
+  });
+
+  await block("TimePicker hour12, flip, clear", async () => {
+    const p = await open("timepicker");
+    const carrier = () =>
+      p.evaluate(() =>
+        (document.querySelector("#tp-12")!.closest("[data-timepicker]")!.querySelector(
+          "[data-timepicker-value]",
+        ) as HTMLInputElement)
+          .value
+      );
+    if (await carrier() !== "19:30") fail("TimePicker hour12: the carrier should hold 19:30");
+    await p.focus("#tp-12");
+    await p.keyboard.type("2");
+    await p.keyboard.type("15");
+    await p.keyboard.press("ArrowRight");
+    await p.keyboard.type("a");
+    if (await carrier() !== "02:15") fail(`TimePicker hour12: 2 15 A should post 02:15 (got ${await carrier()})`);
+    await p.keyboard.press("ArrowUp");
+    if (await carrier() !== "14:15") {
+      fail(`TimePicker hour12: ↑ on the meridiem should flip to PM (got ${await carrier()})`);
+    }
+    await p.click("[data-timepicker]:has(#tp-12) [data-timepicker-clear]");
+    if (await carrier() !== "") fail("TimePicker clearable: Clear should empty the time");
+    await nearBottom(p, "#tp-basic");
+    await p.focus("#tp-basic");
+    await p.keyboard.down("Alt");
+    await p.keyboard.press("ArrowDown");
+    await p.keyboard.up("Alt");
+    await settle();
+    const r = await p.evaluate(() => {
+      const root = document.querySelector("#tp-basic")!.closest("[data-timepicker]")!;
+      const l = root.querySelector(".timepicker__list")!.getBoundingClientRect();
+      return { above: root.classList.contains("timepicker--above"), top: l.top, bottom: l.bottom, vh: innerHeight };
+    });
+    if (!r.above || r.top < 0 || r.bottom > r.vh + 1) {
+      fail(`TimePicker: the list should flip above (${JSON.stringify(r)})`);
+    }
+    await p.keyboard.press("Escape");
+    await settle();
+    if (await p.evaluate(() => document.activeElement?.id) !== "tp-basic") {
+      fail("TimePicker: Escape should return focus to the hours");
+    }
+    await p.close();
+  });
+
+  await block("MonthPicker and ColorPicker open through the shell", async () => {
+    const p = await open("monthpicker");
+    await p.click("#cat-mp-sm-trigger");
+    await settle();
+    const opened = await p.evaluate(() => [
+      document.getElementById("cat-mp-sm")!.hasAttribute("data-picker-open"),
+      document.activeElement?.getAttribute("role"),
+    ]);
+    if (!opened[0] || opened[1] !== "gridcell") fail(`MonthPicker: open should move focus into the grid (${opened})`);
+    await p.keyboard.press("Escape");
+    await settle();
+    if (await p.evaluate(() => document.activeElement?.id) !== "cat-mp-sm-trigger") {
+      fail("MonthPicker: Escape should return focus");
+    }
+    await p.click("#cat-mp-sm [data-monthpicker-clear]");
+    const v = await p.evaluate(() =>
+      (document.querySelector("#cat-mp-sm [data-monthpicker-value]") as HTMLInputElement).value
+    );
+    if (v) fail("MonthPicker clearable: Clear should empty the month");
+    await p.close();
+    const c = await open("color-picker");
+    await c.click("#cat-cp-1");
+    await settle();
+    const z = await c.evaluate(() => {
+      const root = document.getElementById("cat-cp-1")!.closest<HTMLElement>("[data-color-picker]")!;
+      return { open: root.classList.contains("color-picker--open"), z: getComputedStyle(root).zIndex };
+    });
+    const want = await c.evaluate(() =>
+      getComputedStyle(document.documentElement).getPropertyValue("--z-popover").trim()
+    );
+    if (!z.open || z.z !== want) {
+      fail(`ColorPicker: an open picker should sit at --z-popover (${JSON.stringify(z)} vs ${want})`);
+    }
+    await c.close();
+  });
+
+  await block("Segmented, Switch, Choice, Toggle, Rating sizes", async () => {
+    const p = await open("segmented", 375);
+    const seg = await p.evaluate(() =>
+      ["cat-seg-sm", "cat-seg-md", "cat-seg-lg"].map((id) =>
+        document.getElementById(id)!.getBoundingClientRect().height
+      )
+    );
+    const want = await Promise.all(["sm", "md", "lg"].map((s) => px(p, `var(--control-height-${s})`)));
+    if (seg.some((h, i) => Math.abs(h - want[i]) > 1)) {
+      fail(`Segmented sizes should match the control heights (${seg} vs ${want})`);
+    }
+    const fades = await p.evaluate(() => {
+      const el = document.getElementById("cat-seg-long");
+      return el && el.scrollWidth > el.clientWidth
+        ? el.hasAttribute("data-more-start") || el.hasAttribute("data-more-end")
+        : true;
+    });
+    if (!fades) fail("Segmented: an overflowing control should mark data-more-start/end for its fades");
+    await p.close();
+    const w = await open("switch");
+    const tracks = await w.evaluate(() =>
+      ["cat-sw-sm", "cat-sw-md", "cat-sw-lg"].map((id) =>
+        document.getElementById(id)!.closest(".switch")!.querySelector(".switch__track")!.getBoundingClientRect().height
+      )
+    );
+    if (!(tracks[0] < tracks[1] && tracks[1] < tracks[2])) fail(`Switch sizes should grow sm < md < lg (${tracks})`);
+    await w.click("#cat-sw-form [type=submit]");
+    await settle();
+    if (await w.evaluate(() => document.getElementById("cat-sw-req")!.getAttribute("aria-invalid")) !== "true") {
+      fail("Switch required: Continue with it off should mark it invalid");
+    }
+    await w.close();
+    const ch = await open("choice");
+    const r = await ch.evaluate(() => {
+      const hint = document.querySelector<HTMLElement>("#cat-ch-off-hint, .choice:has(#cat-ch-off) .choice__hint")!;
+      const s = getComputedStyle(hint);
+      return {
+        opacity: getComputedStyle(hint.closest(".choice")!).opacity,
+        color: s.color,
+        label: getComputedStyle(hint.previousElementSibling ?? hint).opacity,
+      };
+    });
+    const disabled = await ch.evaluate(() => {
+      const probe = document.createElement("span");
+      probe.style.color = "var(--color-text-subtle)";
+      document.body.append(probe);
+      const c = getComputedStyle(probe).color;
+      probe.remove();
+      return c;
+    });
+    if (r.color !== disabled || r.opacity !== "1") {
+      fail(
+        `Choice: a disabled choice's hint should stay readable (--color-text-subtle, full opacity) (${
+          JSON.stringify(r)
+        })`,
+      );
+    }
+    const boxes = await ch.evaluate(() =>
+      ["cat-ch-sm", "cat-ch-md", "cat-ch-lg"].map((id) => document.getElementById(id)!.getBoundingClientRect().height)
+    );
+    if (!(boxes[0] < boxes[1] && boxes[1] < boxes[2])) fail(`Choice sizes should grow sm < md < lg (${boxes})`);
+    await ch.close();
+    const t = await open("toggle");
+    const tray = await t.evaluate(() => document.getElementById("cat-toggle-tray-sm")!.getBoundingClientRect().height);
+    const sm = await px(t, "var(--control-height-sm)");
+    if (Math.abs(tray - sm) > 1) fail(`ToggleGroup sm: the tray should be one sm control tall (${tray} vs ${sm})`);
+    await t.close();
+    const ra = await open("rating");
+    const target = await ra.evaluate(() => {
+      const l = document.querySelector("#cat-rating-sm .rating__label")!.getBoundingClientRect();
+      return Math.min(l.width, l.height);
+    });
+    if (target < 24) fail(`Rating sm: each star should be a 24px target (got ${target})`);
+    await ra.close();
+  });
+}
+
 async function kanbanRound4(group: string): Promise<void> {
   if (group !== "data") return;
   const open = async (width = 1280, js = true) => {
@@ -23086,6 +23460,7 @@ for (const group of catalogueGroups) {
   await displayRound4(group.id).catch((e) => fail(`${group.id}: the round 4 display checks threw: ${e}`));
   await actionCollapseRound4(group.id).catch((e) => fail(`${group.id}: the collapsed action strip checks threw: ${e}`));
   await round4Gaps(group.id).catch((e) => fail(`${group.id}: the round 4 gap checks threw: ${e}`));
+  await uiReviewPickers(group.id).catch((e) => fail(`${group.id}: the pickers review checks threw: ${e}`));
 }
 
 await browser.close();

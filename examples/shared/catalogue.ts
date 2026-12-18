@@ -17,7 +17,7 @@ import { Card, CardBody, CardFooter, CardHeader, CardMedia } from "../../compone
 import { Chart, chartTypes } from "../../components/chart/chart.ts";
 import { Checkbox, Choice, ChoiceGroup, Radio } from "../../components/choice/choice.ts";
 import { Accordion, Collapsible } from "../../components/collapsible/collapsible.ts";
-import { Combobox, ComboboxCreated, ComboboxList } from "../../components/combobox/combobox.ts";
+import { Combobox, ComboboxCreated, ComboboxList, type ComboboxTone } from "../../components/combobox/combobox.ts";
 import { ConsentBanner } from "../../components/consent/consent.ts";
 import { Command, CommandList } from "../../components/command/command.ts";
 import { CardFields } from "../../components/card-fields/card-fields.ts";
@@ -528,6 +528,15 @@ const cities = [
   "Warsaw",
   "Zürich",
 ];
+/** One option per `ComboboxTone`: a status filter's choices. */
+const statusTones: { value: string; label: string; tone: ComboboxTone }[] = [
+  { value: "draft", label: "Draft", tone: "neutral" },
+  { value: "review", label: "In review", tone: "accent" },
+  { value: "live", label: "Live", tone: "success" },
+  { value: "paused", label: "Paused", tone: "warning" },
+  { value: "failed", label: "Failed", tone: "danger" },
+  { value: "scheduled", label: "Scheduled", tone: "info" },
+];
 const cityOptions = cities.map((label) => ({ value: label.toLowerCase().replace(/[^a-z]+/g, "-"), label }));
 
 /** One required-field form: plain (the browser checks) or Form({ validate }). */
@@ -582,7 +591,7 @@ const wizardStatuses = ["pending", "active", "done"] as const;
 const popoverAligns = ["center", "start", "end"] as const;
 const tooltipSides = ["top", "bottom", "start", "end"] as const;
 const dropdownAligns = ["start", "end"] as const;
-const segmentedSizes = ["sm", "md"] as const;
+const segmentedSizes = ["sm", "md", "lg"] as const;
 const otpModes = ["numeric", "alphanumeric"] as const;
 const gridSpans = [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12] as const;
 
@@ -1225,10 +1234,22 @@ function entries(routes: DemoRoutes, state: CatalogueState): Omit<CatalogueEntry
                 label: "I agree to the processing terms",
                 hint: "Needed before we can create the workspace.",
                 required: true,
-                attrs: { "data-msg-required": "Tick the box to go on." },
+                requiredMessage: "Tick the box to go on.",
               })}${FormActions({ content: Button({ label: "Create", type: "submit" }) })}
             `,
           }),
+        ),
+        c(
+          "sizes sm / md / lg — the box is half a control height (#cat-ch-sm, #cat-ch-lg)",
+          row(
+            Checkbox({ id: "cat-ch-sm", label: "Small", size: "sm", checked: true }),
+            Checkbox({ id: "cat-ch-md", label: "Medium", checked: true }),
+            Radio({ id: "cat-ch-lg", name: "cat-ch-size", label: "Large", size: "lg", checked: true }),
+          ),
+        ),
+        c(
+          "disabled with a hint — disabled text at the disabled token, not half opacity (#cat-ch-off)",
+          Checkbox({ id: "cat-ch-off", label: "Archived projects", hint: "Turned off by your admin.", disabled: true }),
         ),
       ],
     },
@@ -1800,6 +1821,36 @@ function entries(routes: DemoRoutes, state: CatalogueState): Omit<CatalogueEntry
               ],
             })}</div>
           `,
+        ),
+        c(
+          "option tones — dot and data-tone on options and tokens (#cat-cb-tone)",
+          Combobox({
+            id: "cat-cb-tone",
+            name: "states",
+            label: "States",
+            multi: true,
+            selected: ["live", "failed"],
+            options: statusTones,
+          }),
+        ),
+        c(
+          "sizes sm / lg (#cat-cb-sm, #cat-cb-lg)",
+          caseRow(
+            Combobox({
+              id: "cat-cb-sm",
+              name: "csm",
+              size: "sm",
+              ariaLabel: "Small",
+              options: cityOptions.slice(0, 4),
+            }),
+            Combobox({
+              id: "cat-cb-lg",
+              name: "clg",
+              size: "lg",
+              ariaLabel: "Large",
+              options: cityOptions.slice(0, 4),
+            }),
+          ),
         ),
       ],
     },
@@ -2523,6 +2574,36 @@ function entries(routes: DemoRoutes, state: CatalogueState): Omit<CatalogueEntry
             `,
           }),
         ),
+        c(
+          "weekStart sunday, weekends and two dates disabled, clearable (#cat-dp-sun)",
+          DatePicker({
+            id: "cat-dp-sun",
+            name: "visit",
+            start: "2026-09-16",
+            today: "2026-09-14",
+            min: "2026-09-01",
+            max: "2026-10-31",
+            weekStart: "sunday",
+            disabledWeekdays: [0, 6],
+            disabledDates: ["2026-09-17", "2026-09-22"],
+            clearable: true,
+          }),
+        ),
+        c(
+          "sizes sm / md / lg, a toolbar filter named by ariaLabel (#cat-dp-sm, #cat-dp-lg)",
+          caseRow(
+            DatePicker({ id: "cat-dp-sm", name: "dsm", size: "sm", today: "2026-09-14", ariaLabel: "From" }),
+            DatePicker({ id: "cat-dp-md", name: "dmd", today: "2026-09-14", ariaLabel: "On" }),
+            DatePicker({
+              id: "cat-dp-lg",
+              name: "dlg",
+              size: "lg",
+              today: "2026-09-14",
+              ariaLabel: "Until",
+              attrs: { "data-print": "hide" },
+            }),
+          ),
+        ),
       ],
     },
     {
@@ -2567,6 +2648,17 @@ function entries(routes: DemoRoutes, state: CatalogueState): Omit<CatalogueEntry
         ),
         c("disabled", TimePicker({ id: "tp-disabled", name: "off", value: "12:00", disabled: true })),
         c('Input({ type: "time" }) renders it', Input({ id: "tp-input", name: "t", type: "time", step: 1800 })),
+        c(
+          "hour12, clearable — posts 24-hour HH:MM (#tp-12)",
+          TimePicker({ id: "tp-12", name: "doors", value: "19:30", hour12: true, clearable: true, ariaLabel: "Doors" }),
+        ),
+        c(
+          "sizes sm / lg (#tp-sm, #tp-lg)",
+          caseRow(
+            TimePicker({ id: "tp-sm", name: "tsm", value: "08:00", size: "sm", ariaLabel: "Small" }),
+            TimePicker({ id: "tp-lg", name: "tlg", value: "08:00", size: "lg", ariaLabel: "Large" }),
+          ),
+        ),
       ],
     },
     {
@@ -2639,6 +2731,18 @@ function entries(routes: DemoRoutes, state: CatalogueState): Omit<CatalogueEntry
               today: "2026-09-14",
             }),
           ),
+        ),
+        c(
+          "size sm, hour12, weekStart sunday — passed to both halves (#dtp-sm)",
+          DateTimePicker({
+            id: "dtp-sm",
+            name: "starts_at",
+            value: "2026-09-14T15:00:00Z",
+            today: "2026-09-14",
+            size: "sm",
+            hour12: true,
+            weekStart: "sunday",
+          }),
         ),
       ],
     },
@@ -4421,6 +4525,36 @@ function entries(routes: DemoRoutes, state: CatalogueState): Omit<CatalogueEntry
             })
           }</div>`,
         ),
+        c(
+          "required in a validated form (#cat-seg-req), and invalid from the server (#cat-seg-invalid)",
+          Form({
+            id: "cat-seg-form",
+            action: "#",
+            validate: true,
+            content: html`
+              ${FormField({
+                id: "cat-seg-req",
+                label: "Plan",
+                required: true,
+                control: ({ describedBy }) =>
+                  Segmented({
+                    id: "cat-seg-req",
+                    name: "plan",
+                    required: true,
+                    requiredMessage: "Pick a plan.",
+                    describedBy,
+                    options: [{ value: "free", label: "Free" }, { value: "pro", label: "Pro" }],
+                  }),
+              })}${Segmented({
+                id: "cat-seg-invalid",
+                name: "period",
+                invalid: true,
+                ariaLabel: "Period",
+                options: [{ value: "m", label: "Monthly" }, { value: "y", label: "Yearly" }],
+              })}${FormActions({ content: Button({ label: "Continue", type: "submit" }) })}
+            `,
+          }),
+        ),
       ],
     },
     {
@@ -4607,6 +4741,42 @@ function entries(routes: DemoRoutes, state: CatalogueState): Omit<CatalogueEntry
               attrs: { "aria-label": "Select with a disabled option" },
             }),
           ),
+        ),
+        c(
+          "option tones — a dot before the label in the list and beside the closed value; clearable (#cat-sel-tone)",
+          Select({
+            id: "cat-sel-tone",
+            name: "status",
+            placeholder: "Any status",
+            value: "live",
+            clearable: true,
+            searchable: false,
+            options: statusTones,
+            attrs: { "aria-label": "Status" },
+          }),
+        ),
+        c(
+          "sizes sm / md / lg beside Inputs of the same size (#cat-sel-sm, #cat-sel-lg)",
+          html`<div class="stack">${
+            (["sm", "md", "lg"] as const).map((size) =>
+              caseRow(
+                Select({
+                  id: `cat-sel-${size}`,
+                  name: `sel-${size}`,
+                  size,
+                  value: "b",
+                  options: [{ value: "a", label: "Alpha" }, { value: "b", label: "Beta" }],
+                  attrs: { "aria-label": `Select ${size}` },
+                }),
+                Input({
+                  id: `cat-sel-input-${size}`,
+                  name: `in-${size}`,
+                  size,
+                  attrs: { "aria-label": `Input ${size}` },
+                }),
+              )
+            )
+          }</div>`,
         ),
       ],
     },
@@ -4873,6 +5043,33 @@ function entries(routes: DemoRoutes, state: CatalogueState): Omit<CatalogueEntry
         c(
           "hint + name/value",
           Switch({ id: "cat-sw", name: "notify", value: "yes", label: "Notify", hint: "Email on every deploy." }),
+        ),
+        c(
+          "sizes sm / md / lg — the track follows the control height (#cat-sw-sm, #cat-sw-lg)",
+          row(
+            Switch({ id: "cat-sw-sm", label: "Small", size: "sm", checked: true }),
+            Switch({ id: "cat-sw-md", label: "Medium", checked: true }),
+            Switch({ id: "cat-sw-lg", label: "Large", size: "lg", checked: true }),
+          ),
+        ),
+        c(
+          "required (a consent) in a validated form (#cat-sw-req), invalid from the server (#cat-sw-invalid)",
+          Form({
+            id: "cat-sw-form",
+            action: "#",
+            validate: true,
+            content: html`
+              ${Switch({
+                id: "cat-sw-req",
+                name: "consent",
+                label: "Share usage data",
+                required: true,
+                requiredMessage: "Switch this on to continue.",
+              })}${Switch({ id: "cat-sw-invalid", name: "terms", label: "Accept terms", invalid: true })}${FormActions({
+                content: Button({ label: "Continue", type: "submit" }),
+              })}
+            `,
+          }),
         ),
       ],
     },

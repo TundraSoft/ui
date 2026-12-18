@@ -17,6 +17,19 @@ export function entry(_routes: DemoRoutes, _state: CatalogueState): CatalogueEnt
         )
       ),
       caseOf(
+        "required (#cat-rating-req) and invalid from the server (#cat-rating-invalid)",
+        caseRow(
+          Rating({
+            id: "cat-rating-req",
+            name: "rating-req",
+            ariaLabel: "Rate your stay",
+            required: true,
+            requiredMessage: "Pick a rating.",
+          }),
+          Rating({ id: "cat-rating-invalid", name: "rating-invalid", ariaLabel: "Rate the room", invalid: true }),
+        ),
+      ),
+      caseOf(
         "clearable · click the picked star again",
         Rating({ id: "cat-rating-clear", name: "rating-clear", ariaLabel: "Your rating", value: 4, clearable: true }),
       ),

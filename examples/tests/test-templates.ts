@@ -982,6 +982,7 @@ function doubledAttributes(markup: string, name: string): string[] {
 
 /* ------------- round 4 effects: clip tabs / segmented, shimmer, beam, dock, clip reveal */
 {
+  const { Segmented } = await import("../../components/segmented/segmented.ts");
   const { Reveal, RevealGroup } = await import("../../components/reveal/reveal.ts");
   const { effectAttrs } = await import("../../components/effects/effects.ts");
   const fnv = (text: string) => {
@@ -3171,7 +3172,9 @@ if (await pathExists("dist/ui.js") && await pathExists("dist/ui.css")) {
       const all = out(
         html`${months.MonthPicker({ id: "a", name: "a", today: "2026-09", labels: l })}${
           months.MonthPicker({ id: "b", name: "b", today: "2026-09", value: "2026-03", labels: l })
-        }${months.MonthPicker({ id: "c", name: "c", today: "2026-09", range: true, required: true, labels: l })}`,
+        }${months.MonthPicker({ id: "c", name: "c", today: "2026-09", range: true, required: true, labels: l })}${
+          months.MonthPicker({ id: "d", name: "d", today: "2026-09", clearable: true, labels: l })
+        }`,
       );
       await translated("MonthPicker", months.MONTH_PICKER_LABELS, all, {
         script: "components/monthpicker/monthpicker.js",
@@ -3180,7 +3183,11 @@ if (await pathExists("dist/ui.js") && await pathExists("dist/ui.css")) {
       await translated(
         "YearPicker",
         months.YEAR_PICKER_LABELS,
-        out(html`${months.YearPicker({ id: "y", name: "y", today: 2026, labels: y })}`),
+        out(
+          html`${months.YearPicker({ id: "y", name: "y", today: 2026, labels: y })}${
+            months.YearPicker({ id: "y2", name: "y2", today: 2026, clearable: true, labels: y })
+          }`,
+        ),
         { script: "components/monthpicker/monthpicker.js" },
       );
       // One list of month names for the whole library (shared/labels.ts), and none in a script.
@@ -4484,7 +4491,7 @@ if (await pathExists("dist/ui.js") && await pathExists("dist/ui.css")) {
     (labels) =>
       html`${time.TimePicker({ id: "t1", name: "t1", labels })}${
         time.TimePicker({ id: "t2", name: "t2", ariaLabel: "№", labels })
-      }`,
+      }${time.TimePicker({ id: "t3", name: "t3", hour12: true, clearable: true, labels })}`,
     { readers: ["components/timepicker/timepicker.js"] },
   );
   labelled("Toast", TOAST_LABELS, (labels) => Toast({ body: "1", labels }));
@@ -5066,6 +5073,277 @@ if (await pathExists("dist/ui.js") && await pathExists("dist/ui.css")) {
     !render(Separator({ orientation: "vertical", beam: true })).includes("beam"),
     "a vertical Separator takes no beam",
   );
+}
+
+// UI review: pickers
+{
+  const { Select } = await import("../../components/select/select.ts");
+  const { TimePicker, formatTime12 } = await import("../../components/timepicker/timepicker.ts");
+  const { DateTimePicker } = await import("../../components/datetimepicker/datetimepicker.ts");
+  const { Segmented } = await import("../../components/segmented/segmented.ts");
+  const { Switch } = await import("../../components/switch/switch.ts");
+  const { Checkbox } = await import("../../components/choice/choice.ts");
+  const { Rating } = await import("../../components/rating/rating.ts");
+  const { ToggleGroup, Toggle } = await import("../../components/toggle/toggle.ts");
+  const { ColorPicker } = await import("../../components/color-picker/color-picker.ts");
+  const comboboxModule = await import("../../components/combobox/combobox.ts");
+  const read = (path: string) => readTextFile(path);
+
+  // Duplicates removed outright (no aliases): TagInput is Combobox({ multi, creatable, tags }).
+  check(
+    !("TagInput" in comboboxModule),
+    "pickers: TagInput is gone; Combobox({ multi, creatable, tags }) is the one way",
+  );
+  check(!(await pathExists("components/tag-input")), "pickers: components/tag-input must not come back");
+  const toggleTs = await read("components/toggle/toggle.ts");
+  check(!toggleTs.includes("exclusive"), "pickers: ToggleGroup has no `exclusive` (Segmented is the single choice)");
+
+  // B2: option tones — a dot and data-tone on the option, the token and the Select's closed value.
+  const toned = render(Select({
+    id: "pk-s",
+    name: "pk-s",
+    value: "b",
+    clearable: true,
+    size: "lg",
+    options: [{ value: "a", label: "A", tone: "danger" }, { value: "b", label: "B", tone: "success" }],
+  }));
+  check(
+    /class="combobox__option"[^>]*data-tone="danger"><span class="combobox__tone" aria-hidden="true"><\/span>/.test(
+      toned,
+    ),
+    "pickers: a toned Select option carries data-tone and a leading dot",
+  );
+  check(/data-select-tone[^>]*data-tone="success"/.test(toned), "pickers: the closed Select shows its value's tone");
+  check(
+    toned.includes('class="select select--lg select--clearable"') &&
+      /<button[^>]*select__clear[^>]*data-select-clear/.test(toned),
+    "pickers: Select size + clearable render the size class and a clear button",
+  );
+  const plainSelect = render(Select({ id: "pk-p", options: [{ value: "a", label: "A" }] }));
+  check(
+    !plainSelect.includes("data-tone") && !plainSelect.includes("combobox__tone"),
+    "pickers: an untoned option has no dot",
+  );
+  const tokens = render(comboboxModule.Combobox({
+    id: "pk-c",
+    name: "pk-c",
+    multi: true,
+    size: "sm",
+    selected: ["a"],
+    options: [{ value: "a", label: "A", tone: "warning" }],
+  }));
+  check(
+    /class="chip chip--removable combobox__token" data-tone="warning"><span class="combobox__tone"/.test(tokens),
+    "pickers: a token is Chip markup with the option's tone",
+  );
+  check(tokens.includes("combobox--sm"), "pickers: Combobox size sm renders combobox--sm");
+
+  // DatePicker: weekStart, disabled dates/weekdays, clearable, size, ariaLabel.
+  const dp = render(DatePicker({
+    id: "pk-d",
+    name: "pk-d",
+    start: "2026-09-16",
+    today: "2026-09-14",
+    weekStart: "sunday",
+    disabledWeekdays: [0, 6],
+    disabledDates: ["2026-09-17"],
+    clearable: true,
+    size: "sm",
+    ariaLabel: "Visit",
+  }));
+  check(
+    dp.includes('data-datepicker-week-start="sunday"') &&
+      /datepicker__weekday">S<\/span>\s*<span class="datepicker__weekday">M/.test(dp),
+    "pickers: weekStart sunday starts the week header on S M",
+  );
+  check(/data-day="2026-09-17"[^>]*disabled=""/.test(dp), "pickers: a disabledDates day is disabled");
+  check(/data-day="2026-09-19"[^>]*disabled=""/.test(dp), "pickers: a disabledWeekdays (Saturday) day is disabled");
+  check(!/data-day="2026-09-16"[^>]*disabled=""/.test(dp), "pickers: an allowed weekday stays enabled");
+  check(
+    dp.includes("datepicker--sm") && dp.includes("data-datepicker-clear"),
+    "pickers: DatePicker size sm + clear button",
+  );
+  check(/aria-haspopup="dialog"/.test(dp), "pickers: the DatePicker trigger opens a dialog");
+  check(/aria-labelledby="pk-d-label pk-d-trigger-text"/.test(dp), "pickers: ariaLabel names the DatePicker trigger");
+
+  // MonthPicker / YearPicker: size and clearable.
+  const mp = render(
+    MonthPicker({ id: "pk-m", name: "pk-m", value: "2026-09", size: "lg", clearable: true, today: "2026-09" }),
+  );
+  check(
+    mp.includes("datepicker--lg") && mp.includes("data-monthpicker-clear"),
+    "pickers: MonthPicker size lg + clear button",
+  );
+  const yp = render(YearPicker({ id: "pk-y", name: "pk-y", size: "sm", clearable: true, today: 2026 }));
+  check(
+    /<button[^>]*data-monthpicker-clear[^>]*hidden/.test(yp),
+    "pickers: an empty YearPicker hides its clear button",
+  );
+
+  // TimePicker: hour12 shows 1–12 + a meridiem segment and still posts 24-hour time.
+  const tp = render(
+    TimePicker({ id: "pk-t", name: "pk-t", value: "19:30", hour12: true, clearable: true, size: "lg" }),
+  );
+  check(
+    /id="pk-t"[^>]*value="07"[^>]*aria-valuemin="1" aria-valuemax="12"/.test(tp),
+    "pickers: hour12 renders hours 1–12 (19:30 → 07)",
+  );
+  check(
+    /id="pk-t-meridiem"[^>]*value="PM"[^>]*data-segment="meridiem" data-validate-skip=""/.test(tp),
+    "pickers: hour12 adds a meridiem spinbutton form.js skips",
+  );
+  check(/value="19:30"/.test(tp), "pickers: hour12 still posts HH:MM in 24-hour time");
+  check(
+    tp.includes("timepicker--lg") && tp.includes("data-timepicker-clear"),
+    "pickers: TimePicker size lg + clear button",
+  );
+  check(
+    formatTime12("00:05", "AM", "PM") === "12:05 AM" && formatTime12("12:00", "AM", "PM") === "12:00 PM",
+    "pickers: formatTime12 midnight/noon",
+  );
+  const tp24 = render(TimePicker({ id: "pk-t2", name: "pk-t2", value: "19:30" }));
+  check(
+    !tp24.includes("meridiem") && !tp24.includes("timepicker__clear"),
+    "pickers: a plain TimePicker has no meridiem or clear button",
+  );
+  const dtp = render(
+    DateTimePicker({
+      id: "pk-dt",
+      name: "pk-dt",
+      value: "2026-09-14T15:00:00Z",
+      today: "2026-09-14",
+      size: "sm",
+      hour12: true,
+      weekStart: "sunday",
+    }),
+  );
+  check(
+    dtp.includes("datetimepicker--sm") && dtp.includes("timepicker--sm") && dtp.includes("datepicker--sm") &&
+      dtp.includes("pk-dt-time-meridiem") && dtp.includes('data-datepicker-week-start="sunday"'),
+    "pickers: DateTimePicker passes size, hour12 and weekStart to both halves",
+  );
+
+  // Segmented / Switch / Rating: required and invalid for form.js.
+  const seg = render(
+    Segmented({
+      id: "pk-g",
+      name: "pk-g",
+      required: true,
+      requiredMessage: "Pick one.",
+      invalid: true,
+      size: "lg",
+      describedBy: "pk-h",
+      options: [{ value: "a", label: "A" }],
+    }),
+  );
+  check(
+    seg.includes("segmented--lg segmented--invalid") &&
+      seg.includes('aria-invalid="true" aria-describedby="pk-h" aria-required="true"') &&
+      seg.includes('required="" data-msg-required="Pick one."'),
+    "pickers: Segmented required/invalid/size render on the group and radios",
+  );
+  const sw = render(
+    Switch({ id: "pk-w", label: "W", size: "sm", required: true, requiredMessage: "On.", invalid: true }),
+  );
+  check(
+    sw.includes("switch switch--sm switch--invalid") &&
+      sw.includes('required="" aria-invalid="true" data-msg-required="On."'),
+    "pickers: Switch size/required/invalid",
+  );
+  check(
+    render(Switch({ label: "W" })).includes('class="switch"><input type="checkbox" class="switch__input">'),
+    "pickers: a plain Switch's markup is unchanged",
+  );
+  const rt = render(
+    Rating({ id: "pk-r", name: "pk-r", ariaLabel: "Stay", required: true, requiredMessage: "Rate it.", invalid: true }),
+  );
+  check(
+    rt.includes("rating--invalid") && rt.includes('aria-required="true"') &&
+      rt.includes('required="" data-msg-required="Rate it."'),
+    "pickers: Rating required/invalid",
+  );
+  const ch = render(Checkbox({ id: "pk-ch", label: "C", size: "lg", required: true, requiredMessage: "Tick it." }));
+  check(
+    ch.includes("choice choice--lg") && ch.includes('data-msg-required="Tick it."'),
+    "pickers: Choice size + requiredMessage",
+  );
+  check(
+    render(ColorPicker({ id: "pk-cp", name: "pk-cp", size: "sm" })).includes("color-picker--sm"),
+    "pickers: ColorPicker size sm",
+  );
+  check(render(Toggle({ label: "B", size: "lg" })).includes("toggle--lg"), "pickers: Toggle size lg");
+  check(
+    render(ToggleGroup({ id: "pk-tg", size: "sm", items: [{ label: "B" }] })).includes("toggle-group--sm"),
+    "pickers: ToggleGroup size sm sizes the tray",
+  );
+
+  // CSS: sizes come from the control-height tokens, never literal px; the
+  // hover guard never repaints a selected ground; disabled choice text is a token, not opacity.
+  const noPx = (path: string, css: string) => {
+    // Shadows keep their blur in px (a shadow is drawn, not sized).
+    const stripped = css.replace(/\/\*[\s\S]*?\*\//g, "").replace(/box-shadow:[^;]*;/g, "");
+    const hits = stripped.match(/[^\w-](?:[2-9]|[1-9]\d)px\b/g) ?? [];
+    check(hits.length === 0, `pickers: ${path} holds literal px sizes (${hits.join(", ")}) — derive them from tokens`);
+  };
+  for (
+    const path of ["components/switch/switch.css", "components/segmented/segmented.css", "components/toggle/toggle.css"]
+  ) {
+    noPx(path, await read(path));
+  }
+  const dpCss = await read("components/datepicker/datepicker.css");
+  check(
+    dpCss.includes(
+      '.datepicker__day:hover:where(:not(:disabled, [aria-disabled="true"], .datepicker__day--start, .datepicker__day--end))',
+    ),
+    "pickers: hovering a selected DatePicker day must not repaint its fill (P1)",
+  );
+  const choiceCss = await read("components/choice/choice.css");
+  check(
+    !/\.choice__input:disabled ~ \.choice__label\s*{[^}]*opacity/.test(choiceCss) &&
+      /\.choice__input:disabled ~ \.choice__hint\s*{[^}]*--color-text-subtle/.test(choiceCss),
+    "pickers: a disabled choice's hint stays readable (--color-text-subtle; opacity 0.5 was 3.3:1)",
+  );
+  const ratingCss = await read("components/rating/rating.css");
+  check(
+    /\.rating--sm \.rating__label\s*{[^}]*min-width: var\(--space-5\)/.test(ratingCss),
+    "pickers: an sm star is a 24px target",
+  );
+  const toggleCss = await read("components/toggle/toggle.css");
+  check(
+    /\.toggle-group--subtle > \.toggle\[aria-pressed="true"\]\s*{[^}]*border-color: var\(--color-border-control\)/.test(
+      toggleCss,
+    ),
+    "pickers: the pressed tile in a subtle ToggleGroup has a 3:1 edge",
+  );
+  for (
+    const path of [
+      "components/timepicker/timepicker.css",
+      "components/color-picker/color-picker.css",
+      "components/datepicker/datepicker.css",
+    ]
+  ) {
+    check(
+      (await read(path)).includes("font-size: var(--font-size-base)"),
+      `pickers: ${path} trigger text is 15px (--font-size-base)`,
+    );
+  }
+
+  // One picker shell: every picker opens through uiPicker.
+  if (await pathExists("dist/ui.js")) {
+    const bundle = await readTextFile("dist/ui.js");
+    check(bundle.includes("uiPicker"), "pickers: dist/ui.js carries the uiPicker shell");
+  }
+  for (
+    const path of [
+      "components/datepicker/datepicker.js",
+      "components/monthpicker/monthpicker.js",
+      "components/timepicker/timepicker.js",
+      "components/color-picker/color-picker.js",
+      "components/combobox/combobox.js",
+    ]
+  ) {
+    check((await read(path)).includes("uiPicker"), `pickers: ${path} opens through uiPicker`);
+  }
 }
 
 console.log(`\n${issues.length} issue(s) in the template and bundle rules.`);

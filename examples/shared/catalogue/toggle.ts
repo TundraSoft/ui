@@ -5,7 +5,7 @@ import { caseOf, caseRow, type CatalogueEntryInput, type CatalogueState } from "
 import type { DemoRoutes } from "../data.ts";
 
 const variants: ToggleVariant[] = ["subtle", "outline"];
-const sizes: ToggleSize[] = ["sm", "md"];
+const sizes: ToggleSize[] = ["sm", "md", "lg"];
 
 export function entry(_routes: DemoRoutes, _state: CatalogueState): CatalogueEntryInput {
   return {
@@ -65,6 +65,24 @@ export function entry(_routes: DemoRoutes, _state: CatalogueState): CatalogueEnt
               name: "show",
               value: "shared",
             },
+          ],
+        }),
+      ),
+      caseOf(
+        "group · subtle, size sm — the tray is one sm control tall (#cat-toggle-tray-sm)",
+        ToggleGroup({
+          id: "cat-toggle-tray-sm",
+          ariaLabel: "Text style",
+          size: "sm",
+          items: [
+            {
+              id: "cat-toggle-tray-sm-b",
+              label: "Bold",
+              icon: Icon("bold", { size: 14 }),
+              iconOnly: true,
+              pressed: true,
+            },
+            { id: "cat-toggle-tray-sm-i", label: "Italic", icon: Icon("italic", { size: 14 }), iconOnly: true },
           ],
         }),
       ),
