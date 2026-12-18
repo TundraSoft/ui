@@ -3583,7 +3583,7 @@ function entries(routes: DemoRoutes, state: CatalogueState): Omit<CatalogueEntry
           }),
         ),
         c(
-          "error summary — fieldLabels / fieldIds: each problem names its field and links to it (#cat-form-summary)",
+          "error summary — fieldLabels / fieldIds: each problem names its field and links to it; without fieldIds a link finds the control by name, a hidden value input (Owner, a Combobox) links to the field a person uses (#cat-form-summary)",
           Form({
             id: "cat-form-summary",
             action: "#",
@@ -3592,6 +3592,7 @@ function entries(routes: DemoRoutes, state: CatalogueState): Omit<CatalogueEntry
               fields: {
                 email: "Enter an email address like name@example.com",
                 password_confirm: "The passwords differ",
+                owner: "Pick an owner",
               },
             },
             fieldLabels: { email: "Email" },
@@ -3617,6 +3618,13 @@ function entries(routes: DemoRoutes, state: CatalogueState): Omit<CatalogueEntry
                     invalid: a.invalid,
                     describedBy: a.describedBy,
                   }),
+              })
+            }${
+              FormField({
+                id: "cat-fs-owner",
+                label: "Owner",
+                error: "Pick an owner",
+                control: (a) => Combobox({ id: a.id, name: "owner", options: panelOptions, invalid: a.invalid }),
               })
             }`,
           }),

@@ -14,13 +14,6 @@ Shown on its demo page (`deno task build:demos`, then `demo/components/number-in
 NumberInput(props: NumberInputProps): Html
 ```
 
-A native `<input type="number">` between a − and a + stepper. The
-browser's own spin buttons are hidden; the steppers (and ArrowUp /
-ArrowDown in the field) add or take away `step` from the current value,
-clamped to `min`/`max` (number-input.js), hold to repeat, and grey out
-at a bound. Without JS the input is still a number field the browser
-steps from the keyboard (by its own rule).
-
 ## Types
 
 ### `NumberInputLabels`
@@ -66,7 +59,8 @@ number, and without JS the field is plain).
 | --- | --- | --- | --- |
 | `id` | `string` | yes |  |
 | `name` | `string` | yes |  |
-| `value` | `number` |  |  |
+| `value` | `number | string` |  | The value. A string is rendered as given, so a stored `"19.00"` keeps its zeros; a number prints the way JavaScript prints it (`19`). |
+| `decimals` | `number` |  | Always show this many decimal places: the rendered value, every step and a typed value once the field is left (`decimals: 2` turns 19 into 19.00 and 19.5 into 19.50) — for money and other fixed-point amounts. Without it a stepped value keeps the places of the step or the value, whichever has more. |
 | `min` | `number` |  |  |
 | `max` | `number` |  |  |
 | `step` | `number | "any"` |  | How far − / + and ArrowDown / ArrowUp move the value: from the value that is there, clamped to `min`/`max` (with `min: 1, step: 1000`, 600 and + gives 1600). PageUp / PageDown move ten steps. Any value can be typed: the native field carries `step="any"`, so a typed 600 is not refused. `snap: true` makes `step` a grid instead (see there). `"any"` steps by 1. @default 1 |
@@ -151,4 +145,4 @@ Classes defined by `components/number-input/number-input.css` — structural, to
 
 `components/number-input/number-input.js` ships in `ui.js` (delegated on `document`, re-initialised after a rAPId swap).
 
-Attributes it reads or writes: `data-number-group`, `data-number-input`, `data-number-scrub`, `data-number-scrub-handle`, `data-number-snap`, `data-number-step`, `data-number-step-by`.
+Attributes it reads or writes: `data-number-decimals`, `data-number-group`, `data-number-input`, `data-number-scrub`, `data-number-scrub-handle`, `data-number-snap`, `data-number-step`, `data-number-step-by`.

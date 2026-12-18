@@ -332,6 +332,6 @@ Classes defined by `components/form/form.css` — structural, token-driven; over
 
 `components/form/form.js` ships in `ui.js` (delegated on `document`, re-initialised after a rAPId swap).
 
-Attributes it reads or writes: `data-action`, `data-combobox`, `data-datepicker`, `data-dirty`, `data-editor`, `data-editor-surface`, `data-field`, `data-for`, `data-form-errors`, `data-form-savebar`, `data-form-savebar-live`, `data-form-savebar-save`, `data-guard`, `data-label-mismatch`, `data-match`, `data-msg`, `data-msg-`, `data-msg-match`, `data-msg-valid`, `data-saving`, `data-target`, `data-validate`, `data-validate-action`, `data-validate-field`, `data-validate-group`, `data-validate-proxy`, `data-validate-skip`.
+Attributes it reads or writes: `data-action`, `data-combobox`, `data-datepicker`, `data-dirty`, `data-editor`, `data-editor-surface`, `data-field`, `data-field-control`, `data-for`, `data-form-errors`, `data-form-savebar`, `data-form-savebar-live`, `data-form-savebar-save`, `data-guard`, `data-label-mismatch`, `data-match`, `data-msg`, `data-msg-`, `data-msg-match`, `data-msg-valid`, `data-saving`, `data-target`, `data-validate`, `data-validate-action`, `data-validate-field`, `data-validate-group`, `data-validate-proxy`, `data-validate-skip`.
 
 Events: `rapid:error`, `rapid:request`, `rapid:swapped`.

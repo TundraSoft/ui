@@ -119,6 +119,8 @@ export type InputProps = {
    * of the NumberInput with its − / + steppers. @default true
    */
   stepper?: boolean;
+  /** `type: "number"`: always show this many decimal places (`NumberInput({ decimals })`). */
+  decimals?: number;
   /** Native constraints — the browser enforces them without JS, `Form({ validate: true })` shows them inline. */
   minLength?: number;
   maxLength?: number;
@@ -617,7 +619,9 @@ function NumberField(props: InputProps): Html {
   return NumberInput({
     id,
     name: props.name ?? id,
-    value: num(props.value),
+    // As given: a stored "19.00" keeps its zeros.
+    value: num(props.value) === undefined ? undefined : props.value,
+    decimals: props.decimals,
     min: num(props.min),
     max: num(props.max),
     step: props.step,

@@ -4743,6 +4743,17 @@ if (await pathExists("dist/ui.js") && await pathExists("dist/ui.css")) {
       steps.includes('aria-label="«up»"') && steps.includes('aria-label="Decrease"'),
       "NumberInput: a partial labels object must keep the other default",
     );
+    // Money fields (Brevily, after 0.39): a stored "19.00" keeps its zeros
+    // through Input's delegation, and decimals pads a number.
+    const money = out(Input({ id: "m", name: "m", type: "number", value: "19.00", step: 0.01 }));
+    check(money.includes('value="19.00"'), `Input type number must keep "19.00" as given (${money})`);
+    const fixed = out(NumberInput({ id: "f", name: "f", value: 19, decimals: 2 }));
+    check(
+      fixed.includes('value="19.00"') && fixed.includes('data-number-decimals="2"'),
+      "NumberInput decimals: 2 renders 19.00 and tells the script",
+    );
+    const plainNum = out(NumberInput({ id: "p", name: "p", value: 19 }));
+    check(!plainNum.includes("data-number-decimals"), "NumberInput without decimals carries no data-number-decimals");
     const tour = out(Tour({ id: "t", steps: [], labels: { done: "«done»" } }));
     check(
       tour.includes('data-done-label="«done»"') && tour.includes('data-next-label="Next"'),

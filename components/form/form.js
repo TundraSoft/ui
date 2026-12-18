@@ -652,8 +652,19 @@
     const found = scope?.querySelector?.(`[name="${CSS.escape(name)}"]`) ??
       document.getElementById(name);
     if (!found) return null;
-    return proxyOf(found) ?? found.closest("[data-editor]")?.querySelector("[data-editor-surface]") ?? found;
+    const own = proxyOf(found) ?? found.closest("[data-editor]")?.querySelector("[data-editor-surface]");
+    if (own) return own;
+    // A name on a hidden input (a single Combobox's value, a picker's
+    // ISO value): the summary links to the control a person uses instead.
+    if (found.type === "hidden" || !shown(found)) {
+      const root = found.closest("[data-validate-group], .combobox, .datepicker, .datetimepicker, .form-field");
+      const stand = root && [...root.querySelectorAll(STAND_IN)].find((el) => el !== found && shown(el));
+      if (stand) return stand;
+    }
+    return found;
   }
+  const STAND_IN =
+    "[data-field-control], [role='combobox'], input:not([type='hidden']), select, textarea, button, [tabindex]:not([tabindex='-1'])";
   /** What a person sees as the field's name. */
   function labelOf(control) {
     const field = control.closest(".form-field, fieldset");

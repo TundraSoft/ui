@@ -179,6 +179,7 @@ control: `DatePickerLabels` for `type: "date"` and `"week"`,
 | `invalid` | `boolean` |  |  |
 | `describedBy` | `string` |  | Ids for the control's `aria-describedby` (a FormField's help or error): `control: (a) => Input({ ...a })` passes it. Joined with any `attrs["aria-describedby"]` and the counter's id. |
 | `stepper` | `boolean` |  | `type: "number"`: `false` renders the bare native number field instead of the NumberInput with its − / + steppers. @default true |
+| `decimals` | `number` |  | `type: "number"`: always show this many decimal places (`NumberInput({ decimals })`). |
 | `minLength` | `number` |  | Native constraints — the browser enforces them without JS, `Form({ validate: true })` shows them inline. |
 | `maxLength` | `number` |  |  |
 | `pattern` | `string` |  | A regular expression the whole value must match (native `pattern`). Browsers compile it with the `v` flag, which is strict inside a character class: escape `-`, `(`, `)`, `/`, `\|`, `[`, `]`, `{`, `}` there (`[a-z0-9\\-]+`, `[0-9 \\(\\)\\-]+`). |

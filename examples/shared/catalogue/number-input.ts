@@ -48,6 +48,25 @@ export function entry(_routes: DemoRoutes, _state: CatalogueState): CatalogueEnt
         ),
       ),
       caseOf(
+        'money: decimals: 2 keeps two places when it shows, steps and is left (#cat-ni-price: 19 → "19.00", + gives "19.50"); a string value keeps its zeros (#cat-ni-string: "19.00")',
+        caseRow(
+          html`
+            <div class="cat-narrow">${FormField({
+              id: "cat-ni-price",
+              label: "Price",
+              control: NumberInput({ id: "cat-ni-price", name: "price", value: 19, step: 0.5, min: 0, decimals: 2 }),
+            })}</div>
+          `,
+          html`
+            <div class="cat-narrow">${FormField({
+              id: "cat-ni-string",
+              label: "Discount",
+              control: NumberInput({ id: "cat-ni-string", name: "discount", value: "19.00", step: 0.01, min: 0 }),
+            })}</div>
+          `,
+        ),
+      ),
+      caseOf(
         "in a FormField; invalid / disabled",
         caseRow(
           html`

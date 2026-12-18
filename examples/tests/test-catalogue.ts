@@ -19755,6 +19755,34 @@ async function uiReviewFields(group: string): Promise<void> {
     }
   };
 
+  await block("NumberInput decimals and string values (Brevily money fields)", async () => {
+    const p = await open("number-input");
+    const r = await p.evaluate(async () => {
+      const price = document.querySelector<HTMLInputElement>("#cat-ni-price")!;
+      const str = document.querySelector<HTMLInputElement>("#cat-ni-string")!;
+      const out: Record<string, unknown> = { priceShown: price.value, stringShown: str.value };
+      const up = (f: HTMLInputElement) =>
+        f.closest("[data-number-input]")!.querySelector<HTMLButtonElement>('[data-number-step="up"]')!.click();
+      up(price);
+      await new Promise((r) => setTimeout(r, 30));
+      out.priceStepped = price.value;
+      up(str);
+      await new Promise((r) => setTimeout(r, 30));
+      out.stringStepped = str.value;
+      price.focus();
+      price.value = "7.5";
+      price.blur();
+      out.pricePadded = price.value;
+      return out;
+    });
+    if (r.priceShown !== "19.00") fail(`NumberInput decimals: 2 should render 19 as "19.00" (got ${r.priceShown})`);
+    if (r.priceStepped !== "19.50") fail(`NumberInput decimals: 2 should step to "19.50" (got ${r.priceStepped})`);
+    if (r.pricePadded !== "7.50") fail(`NumberInput decimals: 2 should pad a typed 7.5 on blur (got ${r.pricePadded})`);
+    if (r.stringShown !== "19.00") fail(`NumberInput: a string value should keep its zeros (got ${r.stringShown})`);
+    if (r.stringStepped !== "19.01") fail(`NumberInput: "19.00" + 0.01 should give "19.01" (got ${r.stringStepped})`);
+    await p.close();
+  });
+
   await block("NumberInput steps from the current value (B3)", async () => {
     const p = await open("number-input");
     const r = await p.evaluate(async () => {
@@ -19967,6 +19995,9 @@ async function uiReviewFields(group: string): Promise<void> {
       summary.querySelectorAll<HTMLAnchorElement>(".form-errors__link")[1]?.click();
       await new Promise((r) => setTimeout(r, 50));
       out.linked = document.activeElement?.id;
+      summary.querySelectorAll<HTMLAnchorElement>(".form-errors__link")[2]?.click();
+      await new Promise((r) => setTimeout(r, 50));
+      out.linkedHidden = document.activeElement?.id;
       return out;
     });
     if (!r.placedOutside) {
@@ -19979,13 +20010,18 @@ async function uiReviewFields(group: string): Promise<void> {
     if ((r.writes as number) > 0) fail(`form.js: the error slot was rewritten ${r.writes} times with the same text`);
     const names = r.names as string[];
     const hrefs = r.hrefs as string[];
-    if (names[0] !== "Email" || names[1] !== "Confirm password") {
+    if (names[0] !== "Email" || names[1] !== "Confirm password" || names[2] !== "Owner") {
       fail(`FormErrorAlert: the items should name their fields by label (${JSON.stringify(names)})`);
     }
-    if (hrefs[0] !== "#cat-fs-email" || hrefs[1] !== "#cat-fs-confirm") {
+    if (hrefs[0] !== "#cat-fs-email" || hrefs[1] !== "#cat-fs-confirm" || hrefs[2] !== "#cat-fs-owner") {
       fail(`FormErrorAlert: the items should link to their fields (${JSON.stringify(hrefs)})`);
     }
     if (r.linked !== "cat-fs-confirm") fail(`FormErrorAlert: a link should focus its field (focus on ${r.linked})`);
+    if (r.linkedHidden !== "cat-fs-owner") {
+      fail(
+        `FormErrorAlert: a field named on a hidden input should link to its visible control (focus on ${r.linkedHidden})`,
+      );
+    }
     await p.close();
   });
 
