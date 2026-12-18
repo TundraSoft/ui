@@ -15340,10 +15340,14 @@ async function inputGroupLists(group: string): Promise<void> {
     if (!m.open) continue;
     if (g.atEnd) {
       ends++;
-      if (m.listRight > m.groupRight + 1.5) fail(`input: an end select's list hangs past the group (${JSON.stringify(m)})`);
+      if (m.listRight > m.groupRight + 1.5) {
+        fail(`input: an end select's list hangs past the group (${JSON.stringify(m)})`);
+      }
     } else {
       starts++;
-      if (m.listLeft < m.groupLeft - 1.5) fail(`input: a start select's list hangs before the group (${JSON.stringify(m)})`);
+      if (m.listLeft < m.groupLeft - 1.5) {
+        fail(`input: a start select's list hangs before the group (${JSON.stringify(m)})`);
+      }
     }
   }
   if (!ends || !starts) fail(`input: expected input groups with a select at each end (ends ${ends}, starts ${starts})`);
