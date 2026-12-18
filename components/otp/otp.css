@@ -27,7 +27,10 @@
 }
 
 .otp__cells {
+  position: relative;
   display: none;
+  align-self: flex-start;
+  max-width: 100%;
   align-items: center;
   gap: var(--space-2);
 }
@@ -112,4 +115,95 @@
 /* Otp({ resend }): its own row under the cells, the button at its own width. */
 .otp__resend {
   display: flex;
+}
+
+/*
+ * Result states (data-otp-state, written by otp.js or rendered by the
+ * server). --i is each cell's index and --otp-shift its distance to the
+ * group's centre, both written by otp.js through the CSSOM.
+ */
+.otp__done {
+  position: absolute;
+  inset: 0;
+  display: none;
+  place-items: center;
+  color: var(--color-success);
+  opacity: 0;
+  transform: scale(0.6);
+  pointer-events: none;
+}
+
+.js .otp__done {
+  display: grid;
+}
+
+/* Checking: the cells tint and bob in turn while the request runs. */
+[data-otp-state="checking"] .otp__cell {
+  border-color: var(--color-accent);
+  background: var(--color-surface-sunken);
+  @supports (color: color-mix(in oklab, red, blue)) {
+    background: color-mix(in oklab, var(--color-accent) 10%, var(--color-surface));
+  }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  [data-otp-state="checking"] .otp__cell {
+    animation: otp-bob calc(var(--duration-slow) * 3) var(--ease-in-out) infinite;
+    animation-delay: calc(var(--i, 0) * 70ms);
+  }
+}
+
+@keyframes otp-bob {
+  0%,
+  60%,
+  100% {
+    translate: 0 0;
+  }
+
+  30% {
+    translate: 0 calc(var(--space-1) * -1);
+  }
+}
+
+/* Accepted: the cells close in on the centre and a tick takes their place. */
+[data-otp-state="ok"] .otp__cell,
+[data-otp-state="ok"] .otp__sep {
+  border-color: var(--color-success);
+  opacity: 0;
+  transform: translateX(var(--otp-shift, 0)) scale(0.4);
+  transition: transform var(--duration-enter) var(--ease-out), opacity var(--duration-base) var(--ease-out),
+    border-color var(--duration-fast) var(--ease-out);
+}
+
+[data-otp-state="ok"] .otp__done {
+  opacity: 1;
+  transform: none;
+  transition: opacity var(--duration-base) var(--ease-out) var(--duration-fast),
+    transform var(--duration-enter) var(--ease-spring) var(--duration-fast);
+}
+
+/* Refused: the danger colour and one shake; otp.js then clears the cells. */
+[data-otp-state="bad"] .otp__cell {
+  border-color: var(--color-danger);
+  color: var(--color-danger);
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  [data-otp-state="bad"] .otp__cells {
+    animation: ui-shake calc(var(--duration-slow) * 1.4) var(--ease-out);
+  }
+}
+
+@media (forced-colors: active) {
+  [data-otp-state="checking"] .otp__cell {
+    border-color: Highlight;
+  }
+
+  [data-otp-state="bad"] .otp__cell {
+    border-style: dashed;
+  }
+
+  .otp__done {
+    color: CanvasText;
+  }
 }
