@@ -91,6 +91,8 @@ import { usage as effectsUsage } from "./usage/effects.ts";
 import { usage as rollingNumberUsage } from "./usage/rolling-number.ts";
 import { usage as resendUsage } from "./usage/resend.ts";
 import { usage as uptimeBarUsage } from "./usage/uptime-bar.ts";
+import { usage as pullRefreshUsage } from "./usage/pull-refresh.ts";
+import { usage as cardStackUsage } from "./usage/card-stack.ts";
 import { usage as notificationBellUsage } from "./usage/notification-bell.ts";
 import { usage as statusIslandUsage } from "./usage/status-island.ts";
 import { usage as streamingTextUsage } from "./usage/streaming-text.ts";
@@ -167,6 +169,8 @@ const splitUsage: Record<string, UsageExample[]>[] = [
   rollingNumberUsage,
   resendUsage,
   uptimeBarUsage,
+  pullRefreshUsage,
+  cardStackUsage,
   notificationBellUsage,
   statusIslandUsage,
   streamingTextUsage,

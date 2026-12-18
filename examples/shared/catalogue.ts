@@ -87,6 +87,8 @@ import { entry as effectsEntry } from "./catalogue/effects.ts";
 import { entry as rollingNumberEntry } from "./catalogue/rolling-number.ts";
 import { entry as resendEntry } from "./catalogue/resend.ts";
 import { entry as uptimeBarEntry } from "./catalogue/uptime-bar.ts";
+import { entry as pullRefreshEntry } from "./catalogue/pull-refresh.ts";
+import { entry as cardStackEntry } from "./catalogue/card-stack.ts";
 import { entry as notificationBellEntry } from "./catalogue/notification-bell.ts";
 import { entry as statusIslandEntry } from "./catalogue/status-island.ts";
 import { entry as streamingTextEntry } from "./catalogue/streaming-text.ts";
@@ -343,6 +345,8 @@ const GROUP_OF: Record<string, CatalogueGroup> = {
   "liquid-gauge": "data",
   "resend": "actions",
   "uptime-bar": "data",
+  "pull-refresh": "data",
+  "card-stack": "data",
 };
 
 /**
@@ -376,6 +380,8 @@ const splitEntries: ((routes: DemoRoutes, state: CatalogueState) => CatalogueEnt
   rollingNumberEntry,
   resendEntry,
   uptimeBarEntry,
+  pullRefreshEntry,
+  cardStackEntry,
   notificationBellEntry,
   statusIslandEntry,
   streamingTextEntry,

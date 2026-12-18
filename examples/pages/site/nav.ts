@@ -328,6 +328,16 @@ export const COMPONENTS: Record<string, ComponentInfo> = {
     icon: "send",
     blurb: "A send-again control that rests, counting down, before it works again.",
   },
+  "pull-refresh": {
+    label: "Pull to refresh",
+    icon: "refresh",
+    blurb: "Drag a list down at its top to fetch it fresh, with a Refresh button for everyone else.",
+  },
+  "card-stack": {
+    label: "Card stack",
+    icon: "copy",
+    blurb: "A deck to decide one card at a time: swipe, press Keep or Skip, or use the arrow keys.",
+  },
   "uptime-bar": {
     label: "Uptime bar",
     icon: "trendUp",
@@ -459,7 +469,7 @@ export const COMPONENT_TREE: readonly {
     blurb: "Tables, figures and the states between them.",
     sections: [
       { label: "Tables", items: ["data-table", "explorer", "pagination"] },
-      { label: "Editing", items: ["sortable", "inline-edit"] },
+      { label: "Editing", items: ["sortable", "inline-edit", "card-stack"] },
       {
         label: "Display",
         items: [
@@ -476,7 +486,7 @@ export const COMPONENT_TREE: readonly {
         ],
       },
       { label: "Loading & empty", items: ["empty", "skeleton", "progress"] },
-      { label: "Realtime", items: ["live-feed", "presence"] },
+      { label: "Realtime", items: ["live-feed", "presence", "pull-refresh"] },
     ],
   },
   {
