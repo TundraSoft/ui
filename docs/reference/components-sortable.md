@@ -120,6 +120,7 @@ Every piece of text the sortable speaks or shows, for translation.
 | `orientation` | `SortableOrientation` |  | How the items flow — see {@link SortableOrientation}. @default "vertical" |
 | `autosubmit` | `boolean` |  | After a drop that changed the order, submit the form the order inputs belong to (`requestSubmit()`). |
 | `disabled` | `boolean` |  | Nothing drags and no key lifts. |
+| `lift` | `boolean` |  | Drag lift: the picked-up item grows a little from where it is held, its shadow eases in, and it hangs from the pointer — the held end leads a move and tips up towards you, the far end trails at a slight angle and settles level when the pointer slows, like a card lifted off a table by one end. Off under reduced motion. |
 | `labels` | `Partial` |  | Wording of the announcements and instructions, any subset replaced (see {@link SortableLabels}). |
 
 ### `SortableHandleProps`
@@ -157,6 +158,7 @@ Every piece of text the sortable speaks or shows, for translation.
 | `fallback` | `boolean` |  | Move up / Move down submit buttons per item for a page without the script, named `<name>-up` / `<name>-down` with the item's id as value ({@link sortableOrder} applies them). Hidden once the script runs. |
 | `autosubmit` | `boolean` |  | After a drop that changed the order, submit the form (`requestSubmit()`). |
 | `disabled` | `boolean` |  | Nothing drags; the handles are disabled. The order still posts. |
+| `lift` | `boolean` |  | Drag lift: the picked-up item grows and hangs from where it is held (see {@link SortableOptions.lift}). |
 | `ariaLabel` | `string` |  | Names the list when no visible heading does. |
 | `labelledBy` | `string` |  | Id of the element that labels the list. |
 | `labels` | `Partial` |  | Wording of handles, announcements and the fallback buttons, any subset replaced (see {@link SortableLabels}). |
@@ -234,6 +236,50 @@ SortableList({
         <svg width="14" height="14" width="2" …>…</svg>
       </button>
     </span>
+  </li>
+</ol>
+```
+
+### A list whose items lift when picked up
+
+`lift` grows the dragged item a little from where it is held and hangs it from the pointer: the held end leads, the far end trails at a slight angle and settles level when the pointer stops, and the held end tips up towards you. Reduced motion keeps the plain drag.
+
+```ts
+SortableList({
+  id: "release",
+  ariaLabel: "Release checklist",
+  name: "step",
+  lift: true,
+  items: [
+    { id: "freeze", label: "Freeze the branch" },
+    { id: "suites", label: "Run the suites" },
+    { id: "notes", label: "Write the notes" },
+  ],
+})
+```
+
+```html
+<ol class="sortable sortable--vertical" id="release" data-sortable="" data-sortable-orientation="vertical" data-sortable-lift="" data-label-instructions="Press Space or Enter to lift, the arrow keys to move, Space or Enter to drop, Escape to cancel." data-label-lifted="{item} lifted. Position {position} of {total}." data-label-moved="{item} moved to position {position} of {total}." data-label-dropped="{item} dropped at position {position} of {total}." data-label-cancelled="Reorder cancelled. {item} is back at position {position} of {total}." aria-label="Release checklist">
+  <li class="sortable__item" data-sortable-item="freeze" data-sortable-label="Freeze the branch">
+    <button type="button" class="sortable__handle js-only" id="release-handle-freeze" data-sortable-handle="" aria-label="Reorder Freeze the branch">
+      <svg width="16" height="16" width="2" …>…</svg>
+    </button>
+    <span class="sortable__content">Freeze the branch</span>
+    <input type="hidden" name="step" value="freeze" data-sortable-value="">
+  </li>
+  <li class="sortable__item" data-sortable-item="suites" data-sortable-label="Run the suites">
+    <button type="button" class="sortable__handle js-only" id="release-handle-suites" data-sortable-handle="" aria-label="Reorder Run the suites">
+      <svg width="16" height="16" width="2" …>…</svg>
+    </button>
+    <span class="sortable__content">Run the suites</span>
+    <input type="hidden" name="step" value="suites" data-sortable-value="">
+  </li>
+  <li class="sortable__item" data-sortable-item="notes" data-sortable-label="Write the notes">
+    <button type="button" class="sortable__handle js-only" id="release-handle-notes" data-sortable-handle="" aria-label="Reorder Write the notes">
+      <svg width="16" height="16" width="2" …>…</svg>
+    </button>
+    <span class="sortable__content">Write the notes</span>
+    <input type="hidden" name="step" value="notes" data-sortable-value="">
   </li>
 </ol>
 ```
@@ -379,6 +425,6 @@ Classes defined by `components/sortable/sortable.css` — structural, token-driv
 
 `components/sortable/sortable.js` ships in `ui.js` (delegated on `document`, re-initialised after a rAPId swap).
 
-Attributes it reads or writes: `data-label-cancelled`, `data-label-dropped`, `data-label-instructions`, `data-label-lifted`, `data-label-moved`, `data-sortable`, `data-sortable-active`, `data-sortable-autosubmit`, `data-sortable-disabled`, `data-sortable-dragging`, `data-sortable-grab`, `data-sortable-handle`, `data-sortable-help`, `data-sortable-ignore`, `data-sortable-item`, `data-sortable-label`, `data-sortable-lifted`, `data-sortable-live`, `data-sortable-orientation`, `data-sortable-ready`, `data-sortable-settling`, `data-sortable-status`, `data-sortable-value`.
+Attributes it reads or writes: `data-label-cancelled`, `data-label-dropped`, `data-label-instructions`, `data-label-lifted`, `data-label-moved`, `data-sortable`, `data-sortable-active`, `data-sortable-autosubmit`, `data-sortable-disabled`, `data-sortable-dragging`, `data-sortable-grab`, `data-sortable-handle`, `data-sortable-help`, `data-sortable-ignore`, `data-sortable-item`, `data-sortable-label`, `data-sortable-lift`, `data-sortable-lifted`, `data-sortable-live`, `data-sortable-orientation`, `data-sortable-ready`, `data-sortable-settling`, `data-sortable-status`, `data-sortable-value`.
 
 Events: `rapid:swapped`, `sortable:change`.

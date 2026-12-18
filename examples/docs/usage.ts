@@ -93,6 +93,7 @@ import { usage as resendUsage } from "./usage/resend.ts";
 import { usage as uptimeBarUsage } from "./usage/uptime-bar.ts";
 import { usage as notificationBellUsage } from "./usage/notification-bell.ts";
 import { usage as statusIslandUsage } from "./usage/status-island.ts";
+import { usage as statusMarkUsage } from "./usage/status-mark.ts";
 import { usage as streamingTextUsage } from "./usage/streaming-text.ts";
 import { usage as likeButtonUsage } from "./usage/like-button.ts";
 import { usage as actionStripUsage } from "./usage/action-strip.ts";
@@ -169,6 +170,7 @@ const splitUsage: Record<string, UsageExample[]>[] = [
   uptimeBarUsage,
   notificationBellUsage,
   statusIslandUsage,
+  statusMarkUsage,
   streamingTextUsage,
   likeButtonUsage,
   actionStripUsage,
@@ -246,6 +248,18 @@ const ownUsage: Record<string, UsageExample[]> = {
       title: "Who is on the project",
       render: () =>
         AvatarGroup({ avatars: [Avatar({ initials: "AL" }), Avatar({ initials: "GH" }), Avatar({ initials: "+3" })] }),
+    },
+    {
+      title: "A stack that fans out and names its people",
+      note:
+        "`fanout` spreads the avatars one after another on hover, keyboard focus or a tap, with each `names` entry under its face; the group is named for assistive technology by `ariaLabel` or the names joined.",
+      render: () =>
+        AvatarGroup({
+          fanout: true,
+          names: ["Ada Lovelace", "Grace Hopper"],
+          avatars: [Avatar({ initials: "AL" }), Avatar({ initials: "GH" }), Avatar({ initials: "+3" })],
+          ariaLabel: "Editing now: Ada, Grace and 3 more",
+        }),
     },
   ],
   "components/badge": [

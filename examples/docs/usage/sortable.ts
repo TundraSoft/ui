@@ -35,6 +35,23 @@ export const usage: Record<string, UsageExample[]> = {
         }),
     },
     {
+      title: "A list whose items lift when picked up",
+      note:
+        "`lift` grows the dragged item a little from where it is held and hangs it from the pointer: the held end leads, the far end trails at a slight angle and settles level when the pointer stops, and the held end tips up towards you. Reduced motion keeps the plain drag.",
+      render: () =>
+        SortableList({
+          id: "release",
+          ariaLabel: "Release checklist",
+          name: "step",
+          lift: true,
+          items: [
+            { id: "freeze", label: "Freeze the branch" },
+            { id: "suites", label: "Run the suites" },
+            { id: "notes", label: "Write the notes" },
+          ],
+        }),
+    },
+    {
       title: "Dashboard tiles that save as they are dropped",
       note:
         "`autosubmit` calls `requestSubmit()` on the form after a drop that changed the order; with `data-action` on that form rAPId swaps the reply in. `sortable:change` (`detail: { ids, id, from, to }`) fires either way.",

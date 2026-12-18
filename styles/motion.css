@@ -273,6 +273,18 @@ html.theme-changing :is(body, .layout__header, .layout__sidebar, .layout__conten
     box-shadow var(--duration-base) var(--ease-in-out) !important;
 }
 
+/* The theme wipe (theme-toggle.js, data-theme-transition="wipe"): a View
+   Transition whose new snapshot grows as a circle from the toggle (the
+   script animates its clip-path). The default cross-fade between the two
+   snapshots is turned off so only the circle moves. Scoped to the class
+   the script adds for that one transition, so a rAPId swap's own View
+   Transition keeps its cross-fade. */
+html.theme-wiping::view-transition-old(root),
+html.theme-wiping::view-transition-new(root) {
+  animation: none;
+  mix-blend-mode: normal;
+}
+
 /* ----------------------------------------------------------------- liquid
    The liquid fill (shared/liquid.ts) Rating, LikeButton and LiquidGauge
    draw. The level group sits at the translate its `transform` attribute

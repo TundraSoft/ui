@@ -1826,6 +1826,37 @@ with a `phoneStart` caption. The entrance runs only for a list that starts off-s
 CSSOM, `.is-in` from an IntersectionObserver): a scaleY rise from 0.2, never 0, then incident rings. A list that is
 already visible stays put. `asks038()` and the 0.38 block in `test-templates.ts` pin all five.
 
+**Motion round 3 (2026-12-17, branch `feat/motion-round3`): nine mocked effects made library surface.** Each is an
+option on an existing component except one. **Dark mode wipe**: `data-theme-transition="wipe"` on a toggle or `<html>`;
+theme-toggle.js runs `apply()` inside `document.startViewTransition` and animates `::view-transition-new(root)`'s
+`clip-path` circle from the toggle (`html.theme-wiping` turns off the default cross-fade), and falls back to the old
+cross-fade without View Transitions, under reduced motion or during a swap's transition
+(`document.activeViewTransition`). **Odometer**: `RollingNumber({ effect: "odometer" })` — 90-digit strips (`MID` 40 +
+digit), each place travels `floor(b/place) − floor(a/place)` steps, capped at four laps _while keeping the last digit_
+(a plain clamp landed the ones wheel on 0 and snapped), then every strip snaps back to `MID + digit` with no transition.
+**Decode** and **fold** are `effectAttrs` options: decode swaps the children for a visually hidden copy plus an
+`aria-hidden` scramble and puts the original nodes back; fold uses `uiRequests.watch` (start → `uiMotion.fold`, error →
+`unfold` + `beat("is-shaking")` 260ms later, not `uiMotion.shake`, which shakes a control's frame). **Drag lift**:
+`Sortable({ lift })` — the item hangs from where it is held: `transform-origin` is the grip (`--sortable-origin`), the
+lean is `(vy·nx − vx·ny)·5` clamped to 3° (nx/ny = the grip's place on the item, −1…1), so the held end leads and the
+far end trails, and a static 3D pitch of up to 2° tips the held end towards the viewer (`--sortable-pitch-x/-y`, on
+`transform`, which composes after the individual `translate`/`rotate`/`scale`). **Avatar fanout**:
+`AvatarGroup({ fanout, names, ariaLabel })` (now a props type; plain markup unchanged), CSS spread on
+hover/focus/`.is-open`, avatar.js toggles on a tap. **Swipe actions**:
+`SwipeRow({ actions: { start, end }, fullSwipe })` → `shared/js/swipe-actions.js` (axis lock, resistance, flick by
+`uiSwipe`, full swipe past half the row — the outer action runs a tick after release, because the click that ends the
+drag is swallowed). **Checkmark draw**: the new `StatusMark` component (`tone: success | danger | warning`,
+`pathLength="1"` strokes, drawn on first view, `uiMarks.draw`). **Coverflow**: `Carousel({ effect: "coverflow" })`
+renders `carousel--depth carousel--coverflow` (same layout and script; the script reaches ±3 slides and adds
+`--carousel-a`, up to 2) and pulls each neighbour in by 50% of its width per step, turns and blurs it — blur, not
+opacity, so the middle slide keeps its contrast (axe flagged the faded depth, whose dim is now opt-in). **Carousel
+depth**: `Carousel({ effect: "depth" })` — slides `flex: 0 0 var(--carousel-depth-width)`, the track padded by
+`(100% − width)/2` so the first and last can centre; the width is `min(18rem, 72cqi)` on a `container-type: inline-size`
+root, because a `%` resolved against the track for the slide and the carousel for the padding, and the first slide sat
+off centre. carousel.js writes `--carousel-p` per slide and picks the active slide itself (the IntersectionObserver
+stands aside). The static demo harness gained `[data-demo-call="<global>.<fn>"]` + `data-demo-target` (+
+`data-demo-add`). `motionRound3()` in `test-catalogue.ts` and the round-3 block in `test-templates.ts` pin it.
+
 **LogoCloud links and a grayscale tone (2026-12-17, asked by Brevily).** `LogoCloudLogo.rel` goes on the logo's `<a>`
 (`"nofollow"`, `"sponsored"`), `referrerPolicy` (`LogoCloudReferrerPolicy`) on its `<img>`; both can be set on the cloud
 for every logo, and a logo's own wins. `tone: "grayscale"` (`--logo-cloud-grayscale-filter` / `-opacity`, 0.7) drops the

@@ -87,10 +87,13 @@ for await (const dir of readDir("components", { includeFiles: false })) {
   const { RollingNumber } = await import("../../components/rolling-number/rolling-number.ts");
   const { NotificationBell } = await import("../../components/notification-bell/notification-bell.ts");
   const { LikeButton } = await import("../../components/like-button/like-button.ts");
+  const { StatusMark } = await import("../../components/status-mark/status-mark.ts");
   const { Icon } = await import("../../shared/icons.ts");
   const inlines = {
     Avatar: Avatar({ initials: "AB" }),
     AvatarGroup: AvatarGroup({ avatars: [] }),
+    AvatarGroupFanout: AvatarGroup({ avatars: [], fanout: true, names: ["x"] }),
+    StatusMark: StatusMark({ tone: "success", caption: "x" }),
     Badge: Badge({ label: "x" }),
     Chip: Chip({ label: "x" }),
     Button: Button({ label: "x" }),
@@ -15344,6 +15347,351 @@ async function cardMocks(group: string): Promise<void> {
 }
 
 /**
+ * Motion round 3: the odometer lands every wheel on its digit, a fanout
+ * spreads and names, a drag lift grows and leans, swipe actions open by a
+ * mouse drag / keys / Tab and run on a long swipe, fold folds a deleted row
+ * (and brings a failed one back), decode settles to the same markup,
+ * StatusMarks draw to completion, carousel depth centres the active slide,
+ * and the theme wipe flips the theme through a View Transition.
+ */
+async function motionRound3(group: string): Promise<void> {
+  const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
+  const open = async (name: string, width = 1280) => {
+    const p = await browser.newPage();
+    await p.emulateMediaFeatures([{ name: "prefers-color-scheme", value: "light" }]);
+    await p.setViewport({ width, height: 900 });
+    p.on("pageerror", (e) => fail(`${fileOf(name)} (round 3): pageerror: ${e}`));
+    await p.goto(`file://${root}/${fileOf(name)}`, { waitUntil: "networkidle0", timeout: 30000 });
+    return p;
+  };
+  const centre = (p: Page, sel: string) =>
+    p.evaluate((s) => {
+      const el = document.querySelector(s)!;
+      el.scrollIntoView({ block: "center", behavior: "instant" });
+      const r = el.getBoundingClientRect();
+      return { x: r.left + r.width / 2, y: r.top + r.height / 2, w: r.width };
+    }, sel);
+  const drag = async (p: Page, sel: string, dx: number, steps = 10) => {
+    const r = await centre(p, sel);
+    await p.mouse.move(r.x, r.y);
+    await p.mouse.down();
+    for (let i = 1; i <= steps; i++) {
+      await p.mouse.move(r.x + (dx * i) / steps, r.y);
+      await sleep(16);
+    }
+    await sleep(150); // not a flick
+    await p.mouse.up();
+    await sleep(600);
+  };
+
+  if (group === "data") {
+    let p = await open("rolling-number");
+    await centre(p, "#cat-odometer");
+    await p.click('[data-demo-add="57"]');
+    await sleep(80);
+    const moving = await p.evaluate(() => document.querySelector("#cat-odometer")!.classList.contains("is-spinning"));
+    await sleep(1800);
+    const rest = await p.evaluate(() => {
+      const el = document.querySelector("#cat-odometer")!;
+      return {
+        text: el.querySelector(".rolling-number__text")!.textContent,
+        digits: [...el.querySelectorAll<HTMLElement>(".rolling-number__strip")].map((s) =>
+          s.style.getPropertyValue("--digit")
+        ).join(),
+        spinning: el.classList.contains("is-spinning"),
+      };
+    });
+    if (!moving || rest.text !== "1,337" || rest.digits !== "41,43,43,47" || rest.spinning) {
+      fail(`rolling-number: the odometer did not turn and land on 1,337 (${JSON.stringify({ moving, rest })})`);
+    }
+    await p.close();
+
+    p = await open("avatar");
+    const before = await centre(p, "#cat-avatar-fan");
+    const spread = () =>
+      p.evaluate(() => ({
+        w: document.querySelector("#cat-avatar-fan")!.getBoundingClientRect().width,
+        names: [...document.querySelectorAll("#cat-avatar-fan .avatar-group__name")].map((n) =>
+          getComputedStyle(n).opacity
+        ),
+      }));
+    const spreadOk = (r: { w: number; names: string[] }) => r.w > before.w + 30 && r.names.every((o) => o === "1");
+    // Keyboard focus opens it on every device.
+    await p.keyboard.press("Shift");
+    await p.evaluate(() => document.querySelector<HTMLElement>("#cat-avatar-fan")!.focus());
+    await sleep(700);
+    const focused = await spread();
+    if (!spreadOk(focused)) {
+      fail(`avatar: the fanout did not spread and name on focus (${JSON.stringify({ before: before.w, focused })})`);
+    }
+    await p.evaluate(() => (document.activeElement as HTMLElement).blur());
+    await sleep(700);
+    // Hover opens it only where the pointer can hover (not CI's headless Linux, nor a phone).
+    if (await p.evaluate(() => matchMedia("(hover: hover) and (pointer: fine)").matches)) {
+      await p.mouse.move(before.x, before.y);
+      await sleep(700);
+      const hovered = await spread();
+      if (!spreadOk(hovered)) {
+        fail(`avatar: the fanout did not spread and name on hover (${JSON.stringify({ before: before.w, hovered })})`);
+      }
+    }
+    await p.close();
+
+    p = await open("sortable");
+    const h = await centre(p, "#cat-sortable-lift [data-sortable-handle]");
+    await p.mouse.move(h.x, h.y);
+    await p.mouse.down();
+    for (let i = 1; i <= 8; i++) {
+      await p.mouse.move(h.x + i * 6, h.y + i * 12);
+      await sleep(16);
+    }
+    await sleep(150);
+    const lifted = await p.evaluate(() => {
+      const it = document.querySelector<HTMLElement>("#cat-sortable-lift [data-sortable-dragging]");
+      if (!it) return null;
+      const cs = getComputedStyle(it);
+      return {
+        scale: cs.scale,
+        tilt: it.style.getPropertyValue("--sortable-tilt"),
+        origin: cs.transformOrigin,
+        pitch: it.style.getPropertyValue("--sortable-pitch-y"),
+        pitched: cs.transform.startsWith("matrix3d"),
+        width: it.offsetWidth,
+      };
+    });
+    await sleep(500);
+    const level = await p.evaluate(() =>
+      document.querySelector<HTMLElement>("#cat-sortable-lift [data-sortable-dragging]")?.style.getPropertyValue(
+        "--sortable-tilt",
+      )
+    );
+    await p.mouse.up();
+    await sleep(500);
+    const dropped = await p.evaluate(() =>
+      [...document.querySelectorAll("#cat-sortable-lift [data-sortable-item]")].map((e) => getComputedStyle(e).scale)
+    );
+    // Held near its start and pulled down: it pivots on the pointer, the far end trails up (a negative
+    // tilt) and the held end tips towards the viewer.
+    if (
+      !lifted || lifted.scale !== "1.03" || !(parseFloat(lifted.tilt) < 0) ||
+      !(parseFloat(lifted.origin) < lifted.width / 4) || !(parseFloat(lifted.pitch) > 0) || !lifted.pitched
+    ) {
+      fail(`sortable: the drag lift did not grow and hang from where it is held (${JSON.stringify(lifted)})`);
+    }
+    if (level !== "0.00deg") fail(`sortable: the lean did not settle level when the pointer stopped (${level})`);
+    if (dropped.some((v) => v !== "none")) fail(`sortable: an item kept its lift after the drop (${dropped})`);
+    await p.close();
+  }
+
+  if (group === "actions") {
+    const p = await open("effects");
+    // Swipe actions: a mouse drag opens the end side, a click outside closes it.
+    await drag(p, "#cat-fx-act-0 [data-swipe-open]", -120);
+    const opened = await p.evaluate(() => {
+      const row = document.querySelector("#cat-fx-act-0")!;
+      return {
+        side: row.getAttribute("data-swipe-opened"),
+        x: Number(row.getAttribute("data-swipe-x")),
+        w: row.querySelector<HTMLElement>("[data-swipe-actions-side=end]")!.offsetWidth,
+      };
+    });
+    if (opened.side !== "end" || opened.x !== -opened.w) {
+      fail(`effects: a mouse drag did not open the swipe actions (${JSON.stringify(opened)})`);
+    }
+    await p.mouse.click(5, 5);
+    await sleep(600);
+    if (await p.evaluate(() => document.querySelector("#cat-fx-act-0")!.getAttribute("data-swipe-x")) !== "0") {
+      fail("effects: a click outside did not close the open swipe row");
+    }
+    await drag(p, "#cat-fx-act-0 [data-swipe-open]", 70, 6);
+    if (
+      await p.evaluate(() => document.querySelector("#cat-fx-act-0")!.getAttribute("data-swipe-opened")) !== "start"
+    ) {
+      fail("effects: dragging the other way did not open the start side");
+    }
+    // Keys: ←/→ on the focused row, one row open at a time, Escape closes.
+    await p.focus("#cat-fx-act-1 [data-swipe-open]");
+    await p.keyboard.press("ArrowLeft");
+    await sleep(600);
+    const keyed = await p.evaluate(() => [
+      document.querySelector("#cat-fx-act-0")!.getAttribute("data-swipe-x"),
+      document.querySelector("#cat-fx-act-1")!.getAttribute("data-swipe-opened"),
+    ]);
+    if (keyed[0] !== "0" || keyed[1] !== "end") fail(`effects: ArrowLeft / one-open-row failed (${keyed})`);
+    await p.keyboard.press("Escape");
+    await sleep(600);
+    // Tab into an action opens its side.
+    await p.focus("#cat-fx-act-1 [data-swipe-open]");
+    await p.keyboard.press("Tab");
+    await sleep(600);
+    const tabbed = await p.evaluate(() => ({
+      side: document.querySelector("#cat-fx-act-1")!.getAttribute("data-swipe-opened"),
+      focus: document.activeElement?.textContent?.trim(),
+    }));
+    if (tabbed.side !== "start" || tabbed.focus !== "Pin") {
+      fail(`effects: Tab into an action did not open its side (${JSON.stringify(tabbed)})`);
+    }
+    await p.keyboard.press("Escape");
+    await sleep(600);
+    // A long swipe runs the outer action (a delete that folds the row away).
+    const r = await centre(p, "#cat-fx-act-2 [data-swipe-open]");
+    await p.mouse.move(r.x, r.y);
+    await p.mouse.down();
+    for (let i = 1; i <= 30; i++) {
+      await p.mouse.move(r.x - i * 25, r.y);
+      await sleep(16);
+    }
+    const armed = await p.evaluate(() => document.querySelector("#cat-fx-act-2")!.classList.contains("is-swipe-full"));
+    await p.mouse.up();
+    await sleep(1600);
+    if (!armed || (await p.evaluate(() => !!document.querySelector("#cat-fx-act-2")))) {
+      fail(`effects: a long swipe did not arm and run the outer action (armed ${armed})`);
+    }
+
+    // Fold: the delete folds its row; a failed one comes back.
+    await centre(p, "#cat-fx-fold-0");
+    await p.click("#cat-fx-fold-0 button");
+    await sleep(150);
+    const folding = await p.evaluate(() => document.querySelector("#cat-fx-fold-0")?.classList.contains("is-folding"));
+    await sleep(900);
+    if (!folding || (await p.evaluate(() => !!document.querySelector("#cat-fx-fold-0")))) {
+      fail(`effects: fold did not fold the deleted row away (folding ${folding})`);
+    }
+    await p.click("#cat-fx-fold-2 button");
+    await sleep(1400);
+    const back = await p.evaluate(() => {
+      const el = document.querySelector<HTMLElement>("#cat-fx-fold-2")!;
+      return { hidden: el.hidden, height: el.offsetHeight };
+    });
+    if (back.hidden || back.height < 20) {
+      fail(`effects: a failed delete did not bring its row back (${JSON.stringify(back)})`);
+    }
+
+    // Decode: a visually hidden copy reads the text while it plays; the markup comes back.
+    await centre(p, "#cat-fx-decode");
+    const markup = await p.evaluate(() => document.querySelector("#cat-fx-decode h3")!.innerHTML);
+    await p.click("#cat-fx-decode .btn");
+    await sleep(120);
+    const mid = await p.evaluate(() => {
+      const h = document.querySelector("#cat-fx-decode h3")!;
+      return {
+        decoding: h.classList.contains("is-decoding"),
+        reading: h.querySelector(".effect-decode__text")?.textContent,
+        hidden: h.querySelector(".effect-decode__show")?.getAttribute("aria-hidden"),
+      };
+    });
+    await sleep(1600);
+    const settled = await p.evaluate(() => document.querySelector("#cat-fx-decode h3")!.innerHTML);
+    if (
+      !mid.decoding || mid.reading !== "Ship faster with fewer meetings" || mid.hidden !== "true" || settled !== markup
+    ) {
+      fail(`effects: decode (${JSON.stringify({ mid, settled, markup })})`);
+    }
+
+    // Theme wipe: a View Transition flips the theme and tidies up.
+    await centre(p, "#cat-fx-wipe");
+    const was = await p.evaluate(() => document.documentElement.dataset.theme ?? "");
+    await p.click("#cat-fx-wipe");
+    await sleep(60);
+    const during = await p.evaluate(() => document.documentElement.classList.contains("theme-wiping"));
+    await sleep(800);
+    const now = await p.evaluate(() => ({
+      theme: document.documentElement.dataset.theme,
+      wiping: document.documentElement.classList.contains("theme-wiping"),
+    }));
+    if (!during || now.wiping || now.theme === was || !now.theme) {
+      fail(`effects: the theme wipe (${JSON.stringify({ was, during, now })})`);
+    }
+    await p.close();
+  }
+
+  if (group === "feedback") {
+    const p = await open("status-mark");
+    await centre(p, "#cat-marks");
+    await sleep(100);
+    const drawing = await p.evaluate(() =>
+      [...document.querySelectorAll("#cat-marks .status-mark")].every((m) => m.classList.contains("is-drawing"))
+    );
+    await sleep(1300);
+    const done = await p.evaluate(() =>
+      [...document.querySelectorAll("#cat-marks :is(.status-mark__ring, .status-mark__glyph)")].map((el) =>
+        getComputedStyle(el).strokeDashoffset
+      )
+    );
+    if (!drawing || done.some((o) => o !== "0px")) {
+      fail(`status-mark: the marks did not draw to completion (${JSON.stringify({ drawing, done })})`);
+    }
+    const still = await p.evaluate(() => {
+      const m = document.querySelector("#cat-marks-sizes .status-mark:last-of-type")!;
+      return {
+        attr: m.hasAttribute("data-status-mark"),
+        off: getComputedStyle(m.querySelector(".status-mark__glyph")!).strokeDashoffset,
+      };
+    });
+    if (still.attr || still.off !== "0px") {
+      fail(`status-mark: draw: false is not simply drawn (${JSON.stringify(still)})`);
+    }
+    await p.close();
+  }
+
+  if (group === "marketing") {
+    for (const width of [1280, 375]) {
+      const p = await open("carousel", width);
+      await centre(p, "#cat-carousel-depth");
+      await sleep(200);
+      const read = () =>
+        p.evaluate(() => {
+          const root = document.querySelector("#cat-carousel-depth")!;
+          const ps = [...root.querySelectorAll<HTMLElement>("[data-carousel-slide]")].map((s) =>
+            Number(s.style.getPropertyValue("--carousel-p"))
+          );
+          return {
+            ps,
+            active: Number(root.querySelector("[data-carousel-to][aria-current]")?.getAttribute("data-carousel-to")),
+          };
+        });
+      const first = await read();
+      await p.click("#cat-carousel-depth [data-carousel-next]");
+      await sleep(800);
+      const second = await read();
+      const overflow = await p.evaluate(() => document.documentElement.scrollWidth > innerWidth);
+      if (Math.abs(first.ps[0]) > 0.05 || first.active !== 0) {
+        fail(`carousel (${width}): depth's first slide is not centred (${JSON.stringify(first)})`);
+      }
+      if (Math.abs(second.ps[1]) > 0.05 || second.active !== 1 || !(second.ps[0] < -0.9)) {
+        fail(`carousel (${width}): Next did not centre the second slide (${JSON.stringify(second)})`);
+      }
+      if (overflow) fail(`carousel (${width}): the depth case widens the page`);
+      // Coverflow: the middle slide sharp and in front, its neighbours blurred; "tilt" and "overlap" pull them
+      // in behind it (and "tilt" turns them), "side" leaves them side by side.
+      for (const look of ["tilt", "overlap", "side"]) {
+        const flow = await p.evaluate((id) => {
+          const root = document.querySelector(id)!;
+          root.scrollIntoView({ block: "center", behavior: "instant" });
+          const slides = [...root.querySelectorAll<HTMLElement>("[data-carousel-slide]")];
+          const look = (s: HTMLElement) => {
+            const cs = getComputedStyle(s.firstElementChild!);
+            return { filter: cs.filter, transform: cs.transform, z: Number(getComputedStyle(s).zIndex) };
+          };
+          const gap = slides[1].offsetLeft - slides[0].offsetLeft;
+          const box0 = slides[0].firstElementChild!.getBoundingClientRect();
+          const box1 = slides[1].firstElementChild!.getBoundingClientRect();
+          return { a: look(slides[0]), b: look(slides[1]), c: look(slides[2]), gap, shown: box1.left - box0.left };
+        }, `#cat-carousel-cover-${look}`);
+        await sleep(100);
+        const tucked = flow.shown < flow.gap * 0.8;
+        const turned = flow.b.transform.startsWith("matrix3d");
+        const ok = /blur\(0px\)/.test(flow.a.filter) && /blur\([1-9]/.test(flow.b.filter) &&
+          flow.a.z > flow.b.z && flow.b.z > flow.c.z &&
+          tucked === (look !== "side") && turned === (look === "tilt");
+        if (!ok) fail(`carousel (${width}): coverflow "${look}" (${JSON.stringify(flow)})`);
+      }
+      await p.close();
+    }
+  }
+}
+
+/**
  * 0.38 (asked by the Brevily theme): a narrow card's header actions wrap
  * under the title instead of squeezing it, and Form({ saveBar }) shows its
  * bar while unsaved without moving anything, hides it again on Discard.
@@ -19304,6 +19652,7 @@ for (const group of catalogueGroups) {
   await editorMocksA(group.id).catch((e) => fail(`${group.id}: the editor ideas checks threw: ${e}`));
   await brevilyAsks(group.id).catch((e) => fail(`${group.id}: the Brevily asks checks threw: ${e}`));
   await asks038(group.id).catch((e) => fail(`${group.id}: the 0.38 checks threw: ${e}`));
+  await motionRound3(group.id).catch((e) => fail(`${group.id}: the motion round 3 checks threw: ${e}`));
   await otpStates(group.id).catch((e) => fail(`${group.id}: the Otp state checks threw: ${e}`));
   await staticDemoResults(group.id).catch((e) => fail(`${group.id}: the static demo checks threw: ${e}`));
   await pricingMocks(group.id).catch((e) => fail(`${group.id}: the pricing mock checks threw: ${e}`));

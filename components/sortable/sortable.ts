@@ -65,6 +65,14 @@ export type SortableOptions = {
   autosubmit?: boolean;
   /** Nothing drags and no key lifts. */
   disabled?: boolean;
+  /**
+   * Drag lift: the picked-up item grows a little from where it is held,
+   * its shadow eases in, and it hangs from the pointer — the held end
+   * leads a move and tips up towards you, the far end trails at a slight
+   * angle and settles level when the pointer slows, like a card lifted
+   * off a table by one end. Off under reduced motion.
+   */
+  lift?: boolean;
   /** Wording of the announcements and instructions, any subset replaced (see {@link SortableLabels}). */
   labels?: Partial<SortableLabels>;
 };
@@ -83,6 +91,7 @@ export function sortableAttrs(options: SortableOptions = {}): Attrs {
     "data-sortable-orientation": options.orientation ?? "vertical",
     "data-sortable-autosubmit": options.autosubmit ? "" : undefined,
     "data-sortable-disabled": options.disabled ? "" : undefined,
+    "data-sortable-lift": options.lift ? "" : undefined,
     ...labelAttrs({
       instructions: labels.instructions,
       lifted: labels.lifted,
@@ -197,6 +206,8 @@ export type SortableListProps = {
   autosubmit?: boolean;
   /** Nothing drags; the handles are disabled. The order still posts. */
   disabled?: boolean;
+  /** Drag lift: the picked-up item grows and hangs from where it is held (see {@link SortableOptions.lift}). */
+  lift?: boolean;
   /** Names the list when no visible heading does. */
   ariaLabel?: string;
   /** Id of the element that labels the list. */
@@ -281,7 +292,13 @@ export function SortableList(props: SortableListProps): Html {
       "sortable",
       mergeAttrs(props.attrs, {
         id: props.id,
-        ...sortableAttrs({ orientation, autosubmit: props.autosubmit, disabled: props.disabled, labels }),
+        ...sortableAttrs({
+          orientation,
+          autosubmit: props.autosubmit,
+          disabled: props.disabled,
+          lift: props.lift,
+          labels,
+        }),
         "aria-label": props.ariaLabel,
         "aria-labelledby": props.labelledBy,
       }),

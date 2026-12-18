@@ -54,6 +54,26 @@ export type EffectOptions = {
    * Browsers without View Transitions just swap.
    */
   morph?: string;
+  /**
+   * The text scrambles through random characters and settles left to
+   * right, when it first scrolls into view (so also when a swap brings it
+   * in). `"hover"`: again each time a pointer comes onto it. For short
+   * text — a heading, a figure's caption, a status word: links and
+   * emphasis inside are set aside while it plays. Screen readers read the
+   * plain text throughout. Scripts call `uiEffects.decode(el)`.
+   */
+  decode?: boolean | "hover";
+  /**
+   * Delete collapse: on a delete trigger — a `[data-action]` button, a
+   * `form[data-action]` or its submit button — the row the delete removes
+   * folds away as soon as the request leaves (its height closes while it
+   * fades), so the reply has nothing left to jump; a failed request opens
+   * it again and shakes it. `true`: the row is the request's swap target
+   * (`data-target`), else the closest `[data-fold-row]`, `<tr>` or `<li>`;
+   * a string names it as a selector. Without the runtime the delete is a
+   * plain post. For a delete that can be undone, use `undoAttrs` instead.
+   */
+  fold?: boolean | string;
 };
 
 const num = (value: boolean | number | undefined): string | undefined =>
@@ -73,6 +93,8 @@ export function effectAttrs(options: EffectOptions): Attrs {
     "data-burst": options.burst ? (options.burst === "click" ? "click" : "swap") : undefined,
     "data-focus-glide": options.focusGlide ? "" : undefined,
     "data-morph": options.morph || undefined,
+    "data-decode": options.decode ? (options.decode === "hover" ? "hover" : "") : undefined,
+    "data-fold": options.fold ? (options.fold === true ? "" : options.fold) : undefined,
   };
 }
 
@@ -91,6 +113,33 @@ export const SWIPE_LABELS: SwipeLabels = {
   dismiss: "Dismiss",
   dismissItem: "Dismiss {item}",
   release: "Release to dismiss",
+};
+
+/** The colour of a swipe action. */
+export type SwipeActionTone = "neutral" | "accent" | "success" | "warning" | "danger";
+
+/** One button a swipe uncovers (`SwipeRow({ actions })`). */
+export type SwipeAction = {
+  /** The visible word, under the icon. */
+  label: string;
+  icon?: Html;
+  /** @default "neutral" */
+  tone?: SwipeActionTone;
+  /** A link: the action navigates. */
+  href?: string;
+  /**
+   * Where the action posts: the button is a submit in a small
+   * `<form method="post" data-action>` of its own (with the row's CSRF
+   * field and `fields`), whose reply replaces `#<row id>` (`outer`).
+   * Add `effectAttrs({ fold: true })` to its `attrs` and a delete folds
+   * the row away as it leaves. Without `href` or `action` it is a plain
+   * button: listen for `swipe:action` (`detail: { action }`, the button).
+   */
+  action?: string;
+  /** Hidden fields posted with `action`. */
+  fields?: Readonly<Record<string, string>>;
+  /** Attributes on the button or link. */
+  attrs?: Attrs;
 };
 
 export type SwipeRowProps = {
@@ -124,6 +173,20 @@ export type SwipeRowProps = {
   csrfField?: string;
   /** Built-in text, any subset replaced (see {@link SwipeLabels}). */
   labels?: Partial<SwipeLabels>;
+  /**
+   * Swipe actions instead of dismissal: the buttons a sideways drag (a
+   * finger or a mouse) uncovers under the row — `start` on the inline-start
+   * side, revealed by dragging towards the end, `end` on the other. The
+   * row stays open on its buttons; a tap elsewhere, Escape or dragging back
+   * closes it. Without the script the buttons sit in the row, visible.
+   */
+  actions?: { start?: SwipeAction[]; end?: SwipeAction[] };
+  /**
+   * With `actions`: dragging past half the row runs the outermost action
+   * of that side (the edge one: `start[0]`, the last of `end`), the way a
+   * mail list archives or deletes on a long swipe.
+   */
+  fullSwipe?: boolean;
   /** Attributes on the row (the element that folds away). */
   attrs?: Attrs;
 };
@@ -142,8 +205,21 @@ export type SwipeRowProps = {
  * row that folds), a `.swipe-row__under` layer holding `[data-swipe-hint]`,
  * and the moving part `[data-swipe-dismiss="row"]` carrying the
  * `data-label-dismiss|release` words and a `[data-swipe-close]` button.
+ *
+ * With `actions` it is a row of swipe actions instead (shared/js/
+ * swipe-actions.js): dragged sideways — by a finger, or by a mouse — the
+ * row slides to uncover the buttons on that side, resisting past them, and
+ * stays open on them when let go past a third of their width (or flicked);
+ * otherwise it springs back. ←/→ on the focused row open and close it,
+ * Tab into a button opens its side, Escape or a tap elsewhere closes it,
+ * and one row is open at a time. `fullSwipe` lets a long drag run the
+ * outermost action. Hand-written: `[data-swipe-actions]` on the row, the
+ * moving part `[data-swipe-open]`, the buttons `.swipe-row__action` inside
+ * `[data-swipe-actions-side="start|end"]` boxes, `data-swipe-full` for the
+ * long swipe.
  */
 export function SwipeRow(props: SwipeRowProps): Html {
+  if (props.actions) return swipeActionsRow(props);
   const l = resolveLabels(SWIPE_LABELS, props.labels);
   const name = props.item ? l.dismissItem.replace("{item}", props.item) : l.dismiss;
   const close = (type: "button" | "submit") =>
@@ -177,5 +253,59 @@ export function SwipeRow(props: SwipeRowProps): Html {
         .dismiss}</span></span></div>
     <div${renderAttrs(card)}><div class="swipe-row__content">${props.content}</div>${dismiss}</div>
   `;
+  return props.tag === "div" ? html`<div${row}>${inner}</div>` : html`<li${row}>${inner}</li>`;
+}
+
+function swipeAction(a: SwipeAction, props: SwipeRowProps): Html {
+  const cls = `swipe-row__action swipe-row__action--${a.tone ?? "neutral"}`;
+  const inner = html`${a.icon ?? ""}<span class="swipe-row__action-label">${a.label}</span>`;
+  if (a.href) return html`<a ${classAttrs(cls, mergeAttrs(a.attrs, { href: a.href }))}>${inner}</a>`;
+  if (a.action) {
+    const fields = Object.entries(a.fields ?? {}).map(([name, value]) =>
+      html`<input type="hidden" name="${name}" value="${value}">`
+    );
+    return html`
+      <form method="post" class="swipe-row__form"
+        ${renderAttrs({
+          action: a.action,
+          "data-action": a.action,
+          "data-target": props.id ? `#${props.id}` : undefined,
+          "data-swap": props.id ? "outer" : undefined,
+        })}>${CsrfField({ token: props.csrfToken, name: props.csrfField })}${fields}<button ${classAttrs(
+          cls,
+          mergeAttrs(a.attrs, { type: "submit" }),
+        )}>${inner}</button></form>
+    `;
+  }
+  return html`<button ${
+    classAttrs(cls, mergeAttrs(a.attrs, { type: "button", "data-swipe-act": "" }))
+  }>${inner}</button>`;
+}
+
+function swipeActionsRow(props: SwipeRowProps): Html {
+  const side = (name: "start" | "end", list: SwipeAction[] | undefined) =>
+    list?.length
+      ? html`<div class="swipe-row__actions swipe-row__actions--${name}" data-swipe-actions-side="${name}">${
+        list.map((a) => swipeAction(a, props))
+      }</div>`
+      : "";
+  const card: Attrs = {
+    class: "swipe-row__card",
+    "data-swipe-open": "",
+    tabindex: props.focusable === false ? undefined : "0",
+    "aria-keyshortcuts": "ArrowLeft ArrowRight",
+  };
+  const row = classAttrs(
+    "swipe-row swipe-row--actions",
+    mergeAttrs(props.attrs, {
+      id: props.id,
+      "data-swipe-row": "",
+      "data-swipe-actions": "",
+      "data-swipe-full": props.fullSwipe ? "" : undefined,
+    }),
+  );
+  const inner = html`<div${renderAttrs(card)}><div class="swipe-row__content">${props.content}</div></div>${
+    side("start", props.actions?.start)
+  }${side("end", props.actions?.end)}`;
   return props.tag === "div" ? html`<div${row}>${inner}</div>` : html`<li${row}>${inner}</li>`;
 }

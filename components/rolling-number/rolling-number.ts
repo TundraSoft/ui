@@ -2,6 +2,14 @@ import { type Html, html } from "@tundralibs/rapid/ui";
 import { type Attrs, classAttrs, mergeAttrs } from "../../shared/attrs.ts";
 import { inline } from "../../shared/inline.ts";
 
+/**
+ * How a changed number moves. `"roll"`: each changed digit turns to its
+ * new value. `"odometer"`: every column turns as far as the number
+ * really travelled, like a meter's wheels — the ones spin laps while
+ * the thousands tick once.
+ */
+export type RollingNumberEffect = "roll" | "odometer";
+
 export type RollingNumberProps = {
   id?: string;
   /** The number. What the markup prints is this, formatted. */
@@ -20,6 +28,8 @@ export type RollingNumberProps = {
   channel?: string;
   /** With `channel`: the field of the push's data that holds the number. @default "value" */
   key?: string;
+  /** @default "roll" */
+  effect?: RollingNumberEffect;
   attrs?: Attrs;
 };
 
@@ -32,14 +42,16 @@ export type RollingNumberProps = {
  * from the value the old one showed). Screen readers read the plain
  * number; the columns are decoration. Without the script, or under
  * reduced motion, the number simply changes. Put one inside a `Badge` to
- * roll a count.
+ * roll a count. `effect: "odometer"` turns every column by the distance
+ * the number travelled instead (1,280 → 1,337: the ones spin laps, the
+ * tens five steps, the hundreds one).
  */
 export function RollingNumber(props: RollingNumberProps): Html {
   const text = new Intl.NumberFormat(props.locale ?? "en", props.format ?? { maximumFractionDigits: 0 })
     .format(props.value);
   return inline(html`
     <span ${classAttrs(
-      "rolling-number",
+      props.effect === "odometer" ? "rolling-number rolling-number--odometer" : "rolling-number",
       mergeAttrs(props.attrs, {
         id: props.id,
         "data-rolling-number": "",
@@ -47,6 +59,7 @@ export function RollingNumber(props: RollingNumberProps): Html {
         "data-format": props.format ? JSON.stringify(props.format) : undefined,
         "data-live-channel": props.channel,
         "data-live-key": props.channel ? props.key ?? "value" : undefined,
+        "data-rolling-effect": props.effect === "odometer" ? "odometer" : undefined,
       }),
     )}>${text}</span>
   `);

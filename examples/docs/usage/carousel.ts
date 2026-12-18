@@ -26,6 +26,31 @@ export const usage: Record<string, UsageExample[]> = {
         }),
     },
     {
+      title: "Plans in depth",
+      note:
+        '`effect: "depth"` centres one slide and turns its neighbours away, smaller as they leave the middle. Width, angle, shrink and an opt-in dim (for pictures: faded text fails contrast) are `--carousel-depth-*` knobs; reduced motion keeps a flat row.',
+      render: () =>
+        Carousel({
+          id: "plans",
+          label: "Plans",
+          effect: "depth",
+          items: ["Starter", "Team", "Business", "Enterprise"].map((name) => Card({ title: name, body: "Per seat" })),
+        }),
+    },
+    {
+      title: "Screens in a coverflow",
+      note:
+        '`effect: "coverflow"` snaps like `"depth"` but tucks the neighbours in behind the middle slide, turned and blurred by their distance. Blur, not fading, shows the distance, so the middle slide keeps full contrast. `coverflow` picks the look: `"tilt"` (overlapping and turned, the default), `"overlap"` (overlapping, flat) or `"side"` (side by side). Knobs: `--carousel-coverflow-pull`, `-turn`, `-shrink`, `-blur`, `-darken`.',
+      render: () =>
+        Carousel({
+          id: "screens",
+          label: "Screens",
+          effect: "coverflow",
+          coverflow: "overlap",
+          items: ["Overview", "Links", "Analytics", "Domains"].map((name) => Card({ title: name, body: "A screen" })),
+        }),
+    },
+    {
       title: "Screenshots that advance on their own",
       render: () =>
         Carousel({

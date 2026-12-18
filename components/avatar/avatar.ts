@@ -1,6 +1,6 @@
 import { type Html, html } from "@tundralibs/rapid/ui";
 import { inline } from "../../shared/inline.ts";
-import { type Attrs, classAttrs } from "../../shared/attrs.ts";
+import { type Attrs, classAttrs, mergeAttrs } from "../../shared/attrs.ts";
 import { cx } from "../../shared/classnames.ts";
 import { resolveLabels } from "../../shared/labels.ts";
 
@@ -72,8 +72,55 @@ export function Avatar(props: AvatarProps): Html {
   `);
 }
 
-export function AvatarGroup(props: { avatars: Html[]; attrs?: Attrs }): Html {
+export type AvatarGroupProps = {
+  avatars: Html[];
+  /**
+   * Avatar fanout: on hover, keyboard focus or a tap the overlapped
+   * avatars spread apart one after another, each showing its name from
+   * `names` underneath. The group then takes focus (`tabindex="0"`).
+   */
+  fanout?: boolean;
+  /**
+   * The people's names, in the order of `avatars` (a "+3" counter can be
+   * left without one). With `fanout` they show under the spread avatars;
+   * joined, they name the group for a screen reader unless `ariaLabel` does.
+   */
+  names?: string[];
+  /** The group's accessible name ("Editing now: Ada, Grace and Linus"). */
+  ariaLabel?: string;
+  attrs?: Attrs;
+};
+
+/**
+ * Overlapping avatars. With `fanout` they spread apart on hover, focus or
+ * a tap (avatar.js toggles it on touch), and with `names` each shows its
+ * name — no layout below them moves, the room for the names is kept.
+ */
+export function AvatarGroup(props: AvatarGroupProps): Html {
+  const names = props.names ?? [];
+  const label = props.ariaLabel ?? (names.length ? names.filter(Boolean).join(", ") : undefined);
+  if (!props.fanout) {
+    return inline(html`
+      <div ${classAttrs(
+        "avatar-group",
+        mergeAttrs(props.attrs, { role: label ? "group" : undefined, "aria-label": label }),
+      )}>${props.avatars}</div>
+    `);
+  }
+  const items = props.avatars.map((avatar, i) =>
+    html`<span class="avatar-group__item">${avatar}${
+      names[i] ? html`<span class="avatar-group__name" aria-hidden="true">${names[i]}</span>` : ""
+    }</span>`
+  );
   return inline(html`
-    <div ${classAttrs("avatar-group", props.attrs ?? {})}>${props.avatars}</div>
+    <div ${classAttrs(
+      cx("avatar-group", "avatar-group--fanout", names.some(Boolean) && "avatar-group--named"),
+      mergeAttrs(props.attrs, {
+        role: "group",
+        "aria-label": label,
+        tabindex: "0",
+        "data-avatar-fanout": "",
+      }),
+    )}>${items}</div>
   `);
 }

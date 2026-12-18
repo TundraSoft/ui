@@ -35,6 +35,23 @@ export function entry(_routes: DemoRoutes, _state: CatalogueState): CatalogueEnt
         }</div>`,
       ),
       caseOf(
+        "effect: odometer — every wheel turns as far as its place travelled: +57 spins the ones for laps while the tens step and the hundreds tick once (#cat-odometer)",
+        html`<div class="stack stack--sm"><span class="text-semibold">${
+          RollingNumber({ id: "cat-odometer", value: 1280, effect: "odometer" })
+        }</span>${
+          caseRow(
+            ...[["+57", "57"], ["+1,000", "1000"], ["−38", "-38"]].map(([label, add]) =>
+              Button({
+                label,
+                size: "sm",
+                variant: "outline",
+                attrs: { "data-demo-call": "uiRolling.set", "data-demo-target": "#cat-odometer", "data-demo-add": add },
+              })
+            ),
+          )
+        }</div>`,
+      ),
+      caseOf(
         "formats — currency, percent, in a badge",
         caseRow(
           RollingNumber({ value: 4210.5, format: { style: "currency", currency: "USD" } }),

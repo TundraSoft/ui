@@ -228,6 +228,8 @@
   --duration-enter: 220ms;
   --duration-exit: 150ms;
   --duration-settle: 400ms;
+  /* The theme wipe (data-theme-transition="wipe"): rare, page-wide, so longer than a panel. */
+  --theme-wipe-duration: 450ms;
   --ease-out: cubic-bezier(0.22, 1, 0.36, 1);
   --ease-in: cubic-bezier(0.4, 0, 1, 1);
   --ease-exit: var(--ease-out);

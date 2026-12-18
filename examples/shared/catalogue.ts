@@ -89,6 +89,7 @@ import { entry as resendEntry } from "./catalogue/resend.ts";
 import { entry as uptimeBarEntry } from "./catalogue/uptime-bar.ts";
 import { entry as notificationBellEntry } from "./catalogue/notification-bell.ts";
 import { entry as statusIslandEntry } from "./catalogue/status-island.ts";
+import { entry as statusMarkEntry } from "./catalogue/status-mark.ts";
 import { entry as streamingTextEntry } from "./catalogue/streaming-text.ts";
 import { entry as likeButtonEntry } from "./catalogue/like-button.ts";
 import { entry as actionStripEntry } from "./catalogue/action-strip.ts";
@@ -337,6 +338,7 @@ const GROUP_OF: Record<string, CatalogueGroup> = {
   "rolling-number": "data",
   "notification-bell": "feedback",
   "status-island": "feedback",
+  "status-mark": "feedback",
   "streaming-text": "feedback",
   "like-button": "actions",
   "action-strip": "actions",
@@ -378,6 +380,7 @@ const splitEntries: ((routes: DemoRoutes, state: CatalogueState) => CatalogueEnt
   uptimeBarEntry,
   notificationBellEntry,
   statusIslandEntry,
+  statusMarkEntry,
   streamingTextEntry,
   likeButtonEntry,
   actionStripEntry,
@@ -778,6 +781,22 @@ function entries(routes: DemoRoutes, state: CatalogueState): Omit<CatalogueEntry
               Avatar({ initials: "EF", status: "busy" }),
               Avatar({ initials: "+3" }),
             ],
+          }),
+        ),
+        c(
+          "AvatarGroup fanout — hover, focus (Tab) or tap: the avatars spread one after another and show their names (#cat-avatar-fan)",
+          AvatarGroup({
+            fanout: true,
+            names: ["Ada Lovelace", "Grace Hopper", "Linus Torvalds", "Margaret Hamilton"],
+            ariaLabel: "Editing now: Ada, Grace, Linus, Margaret and 3 more",
+            avatars: [
+              Avatar({ initials: "AL", status: "online" }),
+              Avatar({ initials: "GH" }),
+              Avatar({ initials: "LT", status: "busy" }),
+              Avatar({ initials: "MH" }),
+              Avatar({ initials: "+3" }),
+            ],
+            attrs: { id: "cat-avatar-fan" },
           }),
         ),
       ],
@@ -5197,6 +5216,7 @@ export const catalogueCss =
 .cat-listbox { position: relative; max-width: 24rem; border: var(--border-width) solid var(--color-border); border-radius: var(--radius-md); background: var(--color-surface); overflow: hidden; }
 .cat-own-icon { font-weight: var(--font-weight-semibold); }
 .cat-row-muted { color: var(--color-text-muted); }
+.cat-fold-row { display: flex; align-items: center; justify-content: space-between; gap: var(--space-3); padding: var(--space-2) var(--space-3); border: var(--border-width) solid var(--color-border); border-radius: var(--radius-md); background: var(--color-surface); }
 .cat-alert-before-icon { --alert-aside-indent: calc(var(--alert-icon-size) + var(--space-3)); }
 .cat-alert-before-icon::before { content: ""; flex: 0 0 var(--alert-icon-size); height: var(--alert-icon-size); border-radius: var(--radius-full); background: currentColor; opacity: 0.6; }
 .cat-tip-edge { display: flex; justify-content: flex-end; }
