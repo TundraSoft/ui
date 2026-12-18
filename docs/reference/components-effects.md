@@ -38,6 +38,18 @@ row that folds), a `.swipe-row__under` layer holding `[data-swipe-hint]`,
 and the moving part `[data-swipe-dismiss="row"]` carrying the
 `data-label-dismiss|release` words and a `[data-swipe-close]` button.
 
+With `actions` it is a row of swipe actions instead (shared/js/
+swipe-actions.js): dragged sideways — by a finger, or by a mouse — the
+row slides to uncover the buttons on that side, resisting past them, and
+stays open on them when let go past a third of their width (or flicked);
+otherwise it springs back. ←/→ on the focused row open and close it,
+Tab into a button opens its side, Escape or a tap elsewhere closes it,
+and one row is open at a time. `fullSwipe` lets a long drag run the
+outermost action. Hand-written: `[data-swipe-actions]` on the row, the
+moving part `[data-swipe-open]`, the buttons `.swipe-row__action` inside
+`[data-swipe-actions-side="start|end"]` boxes, `data-swipe-full` for the
+long swipe.
+
 ## Types
 
 ### `EffectOptions`
@@ -57,6 +69,8 @@ every one of them stands still) and in forced colours.
 | `burst` | `boolean | "click"` |  | Confetti from the element. `true` (`"swap"`): when the request it started — a `[data-action]` click, or the submit of a `form[data-action]` it belongs to — comes back with a 2xx and is swapped in. `"click"`: on every click (a like, a done tick). Scripts call `uiEffects.burst(el)`. |
 | `focusGlide` | `boolean` |  | On a container (or `<body>`): one focus ring travels from control to control instead of each control drawing its own, reshaping to each. It takes the danger colour on an `aria-invalid` control. Forced colours keep the controls' own rings. |
 | `morph` | `string` |  | A shared-element name: when a rAPId swap (which rides a View Transition) replaces an element carrying it with another carrying the same name — a card in a list and the hero of its detail — the one grows into the other instead of cross-fading. Names are made safe for CSS; give each element on a page its own (`card-42`, `card-42-title`). Browsers without View Transitions just swap. |
+| `decode` | `boolean | "hover"` |  | The text scrambles through random characters and settles left to right, when it first scrolls into view (so also when a swap brings it in). `"hover"`: again each time a pointer comes onto it. For short text — a heading, a figure's caption, a status word: links and emphasis inside are set aside while it plays. Screen readers read the plain text throughout. Scripts call `uiEffects.decode(el)`. |
+| `fold` | `boolean | string` |  | Delete collapse: on a delete trigger — a `[data-action]` button, a `form[data-action]` or its submit button — the row the delete removes folds away as soon as the request leaves (its height closes while it fades), so the reply has nothing left to jump; a failed request opens it again and shakes it. `true`: the row is the request's swap target (`data-target`), else the closest `[data-fold-row]`, `<tr>` or `<li>`; a string names it as a selector. Without the runtime the delete is a plain post. For a delete that can be undone, use `undoAttrs` instead. |
 
 ### `SwipeLabels`
 
@@ -67,6 +81,30 @@ The words a `SwipeRow` shows or names of its own.
 | `dismiss` | `string` | yes | The hint on the layer behind a row while it is dragged, and the × button's name without `item`. @default "Dismiss" |
 | `dismissItem` | `string` | yes | The × button's accessible name when the row names its `item`. @default "Dismiss {item}" |
 | `release` | `string` | yes | The hint once letting go would dismiss the row. @default "Release to dismiss" |
+
+### `SwipeActionTone`
+
+The colour of a swipe action.
+
+- `"neutral"`
+- `"accent"`
+- `"success"`
+- `"warning"`
+- `"danger"`
+
+### `SwipeAction`
+
+One button a swipe uncovers (`SwipeRow({ actions })`).
+
+| Prop | Type | Required | Description |
+| --- | --- | --- | --- |
+| `label` | `string` | yes | The visible word, under the icon. |
+| `icon` | `Html` |  |  |
+| `tone` | `SwipeActionTone` |  | Default: "neutral". |
+| `href` | `string` |  | A link: the action navigates. |
+| `action` | `string` |  | Where the action posts: the button is a submit in a small `<form method="post" data-action>` of its own (with the row's CSRF field and `fields`), whose reply replaces `#<row id>` (`outer`). Add `effectAttrs({ fold: true })` to its `attrs` and a delete folds the row away as it leaves. Without `href` or `action` it is a plain button: listen for `swipe:action` (`detail: { action }`, the button). |
+| `fields` | `Readonly` |  | Hidden fields posted with `action`. |
+| `attrs` | `Attrs` |  | Attributes on the button or link. |
 
 ### `SwipeRowProps`
 
@@ -81,6 +119,8 @@ The words a `SwipeRow` shows or names of its own.
 | `csrfToken` | `string` |  | The CSRF token for the `action` form. |
 | `csrfField` | `string` |  | Default: "_csrf". |
 | `labels` | `Partial` |  | Built-in text, any subset replaced (see {@link SwipeLabels}). |
+| `actions` | `{ start?: SwipeAction[]; end?: SwipeAction[] }` |  | Swipe actions instead of dismissal: the buttons a sideways drag (a finger or a mouse) uncovers under the row — `start` on the inline-start side, revealed by dragging towards the end, `end` on the other. The row stays open on its buttons; a tap elsewhere, Escape or dragging back closes it. Without the script the buttons sit in the row, visible. |
+| `fullSwipe` | `boolean` |  | With `actions`: dragging past half the row runs the outermost action of that side (the edge one: `start[0]`, the last of `end`), the way a mail list archives or deletes on a long swipe. |
 | `attrs` | `Attrs` |  | Attributes on the row (the element that folds away). |
 
 ## Constants
@@ -134,6 +174,117 @@ Card({ title: "Pro", body: "$24 / month", attrs: effectAttrs({ tilt: 8 }) })
 </div>
 ```
 
+### A heading that decodes into place
+
+`decode` scrambles the text and settles it left to right when it scrolls into view (`"hover"` plays it again on pointer entry). Screen readers read the real text throughout; reduced motion skips it.
+
+```ts
+html`<h2 ${renderAttrs(effectAttrs({ decode: true }))}>Ship faster with fewer meetings</h2>`
+```
+
+```html
+<h2 data-decode="">Ship faster with fewer meetings</h2>
+```
+
+### A delete that folds its row away
+
+`fold` collapses the row as soon as the request leaves (the `data-target`, else the nearest row or list item, or the selector given) and brings it back with a shake when the server answers with an error.
+
+```ts
+html`<li id="key-4">Old API key <form method="post" action="/keys/4/delete" ${
+  renderAttrs({
+    "data-action": "/keys/4/delete",
+    "data-target": "#key-4",
+    "data-swap": "outer",
+    ...effectAttrs({ fold: true }),
+  })
+}>${Button({ label: "Delete", size: "sm", variant: "ghost", type: "submit" })}</form></li>`
+```
+
+```html
+<li id="key-4">
+  Old API key
+  <form method="post" action="/keys/4/delete" data-action="/keys/4/delete" data-target="#key-4" data-swap="outer" data-fold="">
+    <button type="submit" class="btn btn--ghost btn--sm">Delete</button>
+  </form>
+</li>
+```
+
+### Swipe actions on a list row
+
+A drag (finger or mouse) uncovers the buttons; past half the row a `fullSwipe` runs the outer one. ←/→ on the focused row and Tab into a button open it too, so nothing needs a gesture. An action with `action` posts its own form and swaps the row; one with neither `href` nor `action` fires `swipe:action`.
+
+```ts
+html`<ul class="stack">${
+  SwipeRow({
+    id: "mail-12",
+    content: Card({ title: "Invoice from Northwind", body: "Due on the 30th" }),
+    fullSwipe: true,
+    actions: {
+      start: [{ label: "Pin", tone: "accent" }],
+      end: [
+        { label: "Archive", tone: "warning", action: "/mail/12/archive" },
+        { label: "Delete", tone: "danger", action: "/mail/12/delete", attrs: effectAttrs({ fold: true }) },
+      ],
+    },
+  })
+}</ul>`
+```
+
+```html
+<ul class="stack">
+  <li class="swipe-row swipe-row--actions" id="mail-12" data-swipe-row="" data-swipe-actions="" data-swipe-full="">
+    <div class="swipe-row__card" data-swipe-open="" tabindex="0" aria-keyshortcuts="ArrowLeft ArrowRight">
+      <div class="swipe-row__content">
+        <div class="card">
+          <div class="card__content">
+            <div class="card__header">
+              <div class="card__heading">
+                <div class="card__title">Invoice from Northwind</div>
+              </div>
+            </div>
+            <div class="card__body">Due on the 30th</div>
+          </div>
+        </div>
+      </div>
+    </div>
+    <div class="swipe-row__actions swipe-row__actions--start" data-swipe-actions-side="start">
+      <button class="swipe-row__action swipe-row__action--accent" type="button" data-swipe-act="">
+        <span class="swipe-row__action-label">Pin</span>
+      </button>
+    </div>
+    <div class="swipe-row__actions swipe-row__actions--end" data-swipe-actions-side="end">
+      <form method="post" class="swipe-row__form" action="/mail/12/archive" data-action="/mail/12/archive" data-target="#mail-12" data-swap="outer">
+        <button class="swipe-row__action swipe-row__action--warning" type="submit">
+          <span class="swipe-row__action-label">Archive</span>
+        </button>
+      </form>
+      <form method="post" class="swipe-row__form" action="/mail/12/delete" data-action="/mail/12/delete" data-target="#mail-12" data-swap="outer">
+        <button class="swipe-row__action swipe-row__action--danger" data-fold="" type="submit">
+          <span class="swipe-row__action-label">Delete</span>
+        </button>
+      </form>
+    </div>
+  </li>
+</ul>
+```
+
+### A theme toggle that wipes
+
+`data-theme-transition="wipe"` on the toggle (or on `<html>` for every toggle) grows the new palette as a circle from the button through a View Transition. Without View Transitions or under reduced motion it cross-fades as before.
+
+```ts
+Button({
+  label: "Dark mode",
+  variant: "ghost",
+  attrs: { "data-theme-toggle": "", "data-theme-transition": "wipe" },
+})
+```
+
+```html
+<button type="button" class="btn btn--ghost" data-theme-toggle="" data-theme-transition="wipe">Dark mode</button>
+```
+
 ### Any row that swipes away
 
 `swipe:dismiss` bubbles from the row whichever way it went: a drag, its ×, or Delete.
@@ -178,10 +329,10 @@ html`<ul class="stack">${
 
 Classes defined by `components/effects/effects.css` — structural, token-driven; override from an unlayered stylesheet (see [Theming](../UI-Theming.md)):
 
-`.btn--ghost`, `.btn--outline`, `.btn--subtle`, `.effect-burst`, `.effect-burst__bit`, `.effect-glide`, `.effect-positioned`, `.effect-ripple`, `.effect-shine`, `.effect-spotlight`, `.has-ripple`, `.input`, `.input--invalid`, `.is-gliding`, `.is-swipe-armed`, `.is-swipe-settling`, `.is-swiping`, `.swipe-row`, `.swipe-row__card`, `.swipe-row__close`, `.swipe-row__content`, `.swipe-row__form`, `.swipe-row__hint`, `.swipe-row__under`, `.toast`
+`.btn--ghost`, `.btn--outline`, `.btn--subtle`, `.effect-burst`, `.effect-burst__bit`, `.effect-decode__glyphs`, `.effect-decode__rest`, `.effect-decode__text`, `.effect-glide`, `.effect-positioned`, `.effect-ripple`, `.effect-shine`, `.effect-spotlight`, `.has-ripple`, `.input`, `.input--invalid`, `.is-decoding`, `.is-gliding`, `.is-swipe-armed`, `.is-swipe-settling`, `.is-swiping`, `.swipe-row`, `.swipe-row--actions`, `.swipe-row__action`, `.swipe-row__action--accent`, `.swipe-row__action--danger`, `.swipe-row__action--success`, `.swipe-row__action--warning`, `.swipe-row__actions`, `.swipe-row__actions--end`, `.swipe-row__actions--start`, `.swipe-row__card`, `.swipe-row__close`, `.swipe-row__content`, `.swipe-row__form`, `.swipe-row__hint`, `.swipe-row__under`, `.toast`
 
 ## Behaviour
 
 `components/effects/effects.js` ships in `ui.js` (delegated on `document`, re-initialised after a rAPId swap).
 
-Attributes it reads or writes: `data-action`, `data-burst`, `data-focus-glide`, `data-magnetic`, `data-morph`, `data-ripple`, `data-spotlight`, `data-spotlight-item`, `data-tilt`.
+Attributes it reads or writes: `data-action`, `data-burst`, `data-decode`, `data-focus-glide`, `data-fold`, `data-fold-row`, `data-magnetic`, `data-morph`, `data-ripple`, `data-spotlight`, `data-spotlight-item`, `data-target`, `data-tilt`.

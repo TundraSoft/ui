@@ -9,6 +9,14 @@
  * `uiRolling.set(el, n)`, a `rapid:push` on `data-live-channel` (the field
  * `data-live-key`), or a swap that brings in a RollingNumber with the same
  * id — it starts from the value the old one showed.
+ *
+ * `data-rolling-effect="odometer"`: a digit's strip holds 0–9 nine times
+ * over and rests in the middle lap, so each column can turn as far as its
+ * place really travelled — the change in "how many tens", "how many
+ * hundreds" — at most four laps either way, a longer turn taking longer
+ * (--rolling-ms). After the turn every strip snaps back to the middle lap
+ * on the same digit, unseen. A change of shape (a digit more or fewer)
+ * rolls the plain way.
  */
 (() => {
   const last = new Map(); // id → value the element showed when it left
@@ -27,7 +35,12 @@
     return f;
   }
 
-  const column = (char) => {
+  const LAPS = 9; // an odometer strip holds 0–9 this many times
+  const MID = 40; // …and rests at the start of the fifth lap
+  const odometer = (el) => el.dataset.rollingEffect === "odometer";
+  const at = (el, digit) => (odometer(el) ? MID + Number(digit) : Number(digit));
+
+  const column = (char, el) => {
     const col = document.createElement("span");
     col.className = "rolling-number__column";
     if (!/\d/.test(char)) {
@@ -36,14 +49,15 @@
     }
     const strip = document.createElement("span");
     strip.className = "rolling-number__strip";
-    for (let d = 0; d < 10; d++) {
+    const count = odometer(el) ? 10 * LAPS : 10;
+    for (let d = 0; d < count; d++) {
       const s = document.createElement("span");
-      s.textContent = String(d);
+      s.textContent = String(d % 10);
       strip.append(s);
     }
     col.append(strip);
     col.dataset.digit = char;
-    strip.style.setProperty("--digit", char);
+    strip.style.setProperty("--digit", String(at(el, char)));
     return col;
   };
 
@@ -67,7 +81,7 @@
     old.slice(0, Math.max(0, old.length - chars.length)).forEach((c) => c.remove());
     const missing = chars.length - keep.length;
     for (let i = missing - 1; i >= 0; i--) {
-      const col = column(roll ? "0" : chars[i]);
+      const col = column(roll ? "0" : chars[i], el);
       if (roll) col.classList.add("is-new");
       row.prepend(col);
     }
@@ -76,17 +90,17 @@
       const digit = /\d/.test(char);
       const wasDigit = col.dataset.digit !== undefined;
       if (digit !== wasDigit || (!digit && col.textContent !== char)) {
-        const fresh = column(char);
+        const fresh = column(char, el);
         col.replaceWith(fresh);
         return;
       }
       if (digit && col.dataset.digit !== char) {
         col.dataset.digit = char;
         const strip = col.firstElementChild;
-        if (roll) strip.style.setProperty("--digit", char);
+        if (roll) strip.style.setProperty("--digit", String(at(el, char)));
         else {
           strip.style.transition = "none";
-          strip.style.setProperty("--digit", char);
+          strip.style.setProperty("--digit", String(at(el, char)));
           void strip.offsetWidth;
           strip.style.removeProperty("transition");
         }
@@ -99,11 +113,62 @@
           const strip = col.firstElementChild;
           if (strip && /\d/.test(chars[i])) {
             col.dataset.digit = chars[i];
-            strip.style.setProperty("--digit", chars[i]);
+            strip.style.setProperty("--digit", String(at(el, chars[i])));
           }
         });
       });
     }
+  }
+
+  /** The same characters in the same places, digits aside: the wheels can turn in place. */
+  const sameShape = (a, b) =>
+    a.length === b.length && [...a].every((c, i) => /\d/.test(c) === /\d/.test(b[i]) && (/\d/.test(c) || c === b[i]));
+
+  /** Odometer: every digit column turns as far as its place travelled from `from` to `to`. */
+  function spin(el, from, to) {
+    const row = el.querySelector(":scope > .rolling-number__digits");
+    const reading = el.querySelector(":scope > .rolling-number__text");
+    if (!row || !reading) return false;
+    const a = Number(from.replace(/\D/g, ""));
+    const b = Number(to.replace(/\D/g, ""));
+    reading.textContent = to;
+    const cols = [...row.children].filter((col) => col.dataset.digit !== undefined);
+    const chars = [...to].filter((c) => /\d/.test(c));
+    let longest = 0;
+    cols.forEach((col, i) => {
+      const place = 10 ** (cols.length - 1 - i);
+      const real = Math.floor(b / place) - Math.floor(a / place);
+      // At most four laps, still landing on the right digit: a longer
+      // turn keeps its last digit and drops whole laps.
+      const travel = Math.abs(real) > MID ? Math.sign(real) * (MID - 10 + (Math.abs(real) % 10)) : real;
+      col.dataset.digit = chars[i];
+      if (!travel) return;
+      const strip = col.firstElementChild;
+      const start = MID + (Math.floor(a / place) % 10);
+      const ms = 600 + Math.min(Math.abs(travel), 30) * 22;
+      longest = Math.max(longest, ms);
+      strip.style.transition = "none";
+      strip.style.setProperty("--digit", String(start));
+      void strip.offsetWidth;
+      strip.style.removeProperty("transition");
+      strip.style.setProperty("--rolling-ms", `${ms}ms`);
+      strip.style.setProperty("--digit", String(start + travel));
+    });
+    el.classList.add("is-spinning");
+    clearTimeout(el._spin);
+    // Back to the middle lap on the same digit, with no transition: unseen.
+    el._spin = setTimeout(() => {
+      el.classList.remove("is-spinning");
+      cols.forEach((col) => {
+        const strip = col.firstElementChild;
+        strip.style.transition = "none";
+        strip.style.setProperty("--digit", String(MID + Number(col.dataset.digit)));
+        strip.style.removeProperty("--rolling-ms");
+        void strip.offsetWidth;
+        strip.style.removeProperty("transition");
+      });
+    }, longest + 60);
+    return true;
   }
 
   function set(el, value) {
@@ -117,7 +182,9 @@
       delete el.dataset.syncing;
     }
     const roll = Number.isFinite(before) && before !== n && !globalThis.uiMotion?.reduced();
-    paint(el, formatter(el).format(n), { roll });
+    const text = formatter(el).format(n);
+    const was = el.querySelector(":scope > .rolling-number__text")?.textContent ?? "";
+    if (!(roll && odometer(el) && sameShape(was, text) && spin(el, was, text))) paint(el, text, { roll });
     if (roll) globalThis.uiMotion?.beat(el.closest(".badge") ?? el, "is-popping");
     if (el.id) last.set(el.id, n);
   }

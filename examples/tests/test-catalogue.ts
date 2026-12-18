@@ -89,10 +89,13 @@ for await (const dir of readDir("components", { includeFiles: false })) {
   const { LikeButton } = await import("../../components/like-button/like-button.ts");
   const { PullRefreshButton } = await import("../../components/pull-refresh/pull-refresh.ts");
   const { ShortcutKeys } = await import("../../components/shortcuts/shortcuts.ts");
+  const { StatusMark } = await import("../../components/status-mark/status-mark.ts");
   const { Icon } = await import("../../shared/icons.ts");
   const inlines = {
     Avatar: Avatar({ initials: "AB" }),
     AvatarGroup: AvatarGroup({ avatars: [] }),
+    AvatarGroupFanout: AvatarGroup({ avatars: [], fanout: true, names: ["x"] }),
+    StatusMark: StatusMark({ tone: "success", caption: "x" }),
     Badge: Badge({ label: "x" }),
     Chip: Chip({ label: "x" }),
     Button: Button({ label: "x" }),
@@ -7291,6 +7294,48 @@ async function sectionCompareLogoChat(group: string): Promise<void> {
       await pause(350);
       const lit = await p.$eval("#cat-logos-muted img", (img) => getComputedStyle(img).filter);
       check(lit === "none", `logo-cloud (${mode}): a hovered muted logo keeps its filter (${lit})`);
+      // Grayscale keeps a badge's knocked-out word readable; muted flattens it to one grey.
+      const shades = (sel: string) =>
+        p.$eval(sel, async (img) => {
+          const image = img as HTMLImageElement;
+          await image.decode();
+          const style = getComputedStyle(image);
+          const canvas = document.createElement("canvas");
+          canvas.width = image.naturalWidth;
+          canvas.height = image.naturalHeight;
+          const ctx = canvas.getContext("2d")!;
+          ctx.filter = style.filter;
+          ctx.drawImage(image, 0, 0);
+          const data = ctx.getImageData(0, 0, canvas.width, canvas.height).data;
+          let lo = 255, hi = 0, tint = 0;
+          for (let i = 0; i < data.length; i += 4) {
+            if (data[i + 3] < 255) continue;
+            const l = (data[i] + data[i + 1] + data[i + 2]) / 3;
+            lo = Math.min(lo, l);
+            hi = Math.max(hi, l);
+            tint = Math.max(tint, Math.abs(data[i] - data[i + 1]), Math.abs(data[i + 1] - data[i + 2]));
+          }
+          return { filter: style.filter, opacity: style.opacity, spread: Math.round(hi - lo), tint };
+        });
+      const gray = await shades("#cat-logos-badges img");
+      const flat = await shades("#cat-logos-badges-muted img");
+      check(
+        gray.filter.includes("grayscale") && Number(gray.opacity) < 1 && gray.tint <= 2 && gray.spread >= 80 &&
+          flat.spread <= 8,
+        `logo-cloud (${mode}): grayscale does not keep a badge's word apart from its ground, or muted no longer flattens it (${
+          JSON.stringify({ gray, flat })
+        })`,
+      );
+      await p.hover("#cat-logos-badges .logo-cloud__item");
+      await pause(350);
+      const shown = await p.$eval("#cat-logos-badges img", (img) => {
+        const style = getComputedStyle(img);
+        return { filter: style.filter, opacity: style.opacity };
+      });
+      check(
+        shown.filter === "none" && shown.opacity === "1",
+        `logo-cloud (${mode}): a hovered grayscale logo stays grey or faded (${JSON.stringify(shown)})`,
+      );
       await p.close();
     }
     for (const width of [1280, 375]) {
@@ -15823,6 +15868,351 @@ async function cardMocks(group: string): Promise<void> {
 }
 
 /**
+ * Motion round 3: the odometer lands every wheel on its digit, a fanout
+ * spreads and names, a drag lift grows and leans, swipe actions open by a
+ * mouse drag / keys / Tab and run on a long swipe, fold folds a deleted row
+ * (and brings a failed one back), decode settles to the same markup,
+ * StatusMarks draw to completion, carousel depth centres the active slide,
+ * and the theme wipe flips the theme through a View Transition.
+ */
+async function motionRound3(group: string): Promise<void> {
+  const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
+  const open = async (name: string, width = 1280) => {
+    const p = await browser.newPage();
+    await p.emulateMediaFeatures([{ name: "prefers-color-scheme", value: "light" }]);
+    await p.setViewport({ width, height: 900 });
+    p.on("pageerror", (e) => fail(`${fileOf(name)} (round 3): pageerror: ${e}`));
+    await p.goto(`file://${root}/${fileOf(name)}`, { waitUntil: "networkidle0", timeout: 30000 });
+    return p;
+  };
+  const centre = (p: Page, sel: string) =>
+    p.evaluate((s) => {
+      const el = document.querySelector(s)!;
+      el.scrollIntoView({ block: "center", behavior: "instant" });
+      const r = el.getBoundingClientRect();
+      return { x: r.left + r.width / 2, y: r.top + r.height / 2, w: r.width };
+    }, sel);
+  const drag = async (p: Page, sel: string, dx: number, steps = 10) => {
+    const r = await centre(p, sel);
+    await p.mouse.move(r.x, r.y);
+    await p.mouse.down();
+    for (let i = 1; i <= steps; i++) {
+      await p.mouse.move(r.x + (dx * i) / steps, r.y);
+      await sleep(16);
+    }
+    await sleep(150); // not a flick
+    await p.mouse.up();
+    await sleep(600);
+  };
+
+  if (group === "data") {
+    let p = await open("rolling-number");
+    await centre(p, "#cat-odometer");
+    await p.click('[data-demo-add="57"]');
+    await sleep(80);
+    const moving = await p.evaluate(() => document.querySelector("#cat-odometer")!.classList.contains("is-spinning"));
+    await sleep(1800);
+    const rest = await p.evaluate(() => {
+      const el = document.querySelector("#cat-odometer")!;
+      return {
+        text: el.querySelector(".rolling-number__text")!.textContent,
+        digits: [...el.querySelectorAll<HTMLElement>(".rolling-number__strip")].map((s) =>
+          s.style.getPropertyValue("--digit")
+        ).join(),
+        spinning: el.classList.contains("is-spinning"),
+      };
+    });
+    if (!moving || rest.text !== "1,337" || rest.digits !== "41,43,43,47" || rest.spinning) {
+      fail(`rolling-number: the odometer did not turn and land on 1,337 (${JSON.stringify({ moving, rest })})`);
+    }
+    await p.close();
+
+    p = await open("avatar");
+    const before = await centre(p, "#cat-avatar-fan");
+    const spread = () =>
+      p.evaluate(() => ({
+        w: document.querySelector("#cat-avatar-fan")!.getBoundingClientRect().width,
+        names: [...document.querySelectorAll("#cat-avatar-fan .avatar-group__name")].map((n) =>
+          getComputedStyle(n).opacity
+        ),
+      }));
+    const spreadOk = (r: { w: number; names: string[] }) => r.w > before.w + 30 && r.names.every((o) => o === "1");
+    // Keyboard focus opens it on every device.
+    await p.keyboard.press("Shift");
+    await p.evaluate(() => document.querySelector<HTMLElement>("#cat-avatar-fan")!.focus());
+    await sleep(700);
+    const focused = await spread();
+    if (!spreadOk(focused)) {
+      fail(`avatar: the fanout did not spread and name on focus (${JSON.stringify({ before: before.w, focused })})`);
+    }
+    await p.evaluate(() => (document.activeElement as HTMLElement).blur());
+    await sleep(700);
+    // Hover opens it only where the pointer can hover (not CI's headless Linux, nor a phone).
+    if (await p.evaluate(() => matchMedia("(hover: hover) and (pointer: fine)").matches)) {
+      await p.mouse.move(before.x, before.y);
+      await sleep(700);
+      const hovered = await spread();
+      if (!spreadOk(hovered)) {
+        fail(`avatar: the fanout did not spread and name on hover (${JSON.stringify({ before: before.w, hovered })})`);
+      }
+    }
+    await p.close();
+
+    p = await open("sortable");
+    const h = await centre(p, "#cat-sortable-lift [data-sortable-handle]");
+    await p.mouse.move(h.x, h.y);
+    await p.mouse.down();
+    for (let i = 1; i <= 8; i++) {
+      await p.mouse.move(h.x + i * 6, h.y + i * 12);
+      await sleep(16);
+    }
+    await sleep(150);
+    const lifted = await p.evaluate(() => {
+      const it = document.querySelector<HTMLElement>("#cat-sortable-lift [data-sortable-dragging]");
+      if (!it) return null;
+      const cs = getComputedStyle(it);
+      return {
+        scale: cs.scale,
+        tilt: it.style.getPropertyValue("--sortable-tilt"),
+        origin: cs.transformOrigin,
+        pitch: it.style.getPropertyValue("--sortable-pitch-y"),
+        pitched: cs.transform.startsWith("matrix3d"),
+        width: it.offsetWidth,
+      };
+    });
+    await sleep(500);
+    const level = await p.evaluate(() =>
+      document.querySelector<HTMLElement>("#cat-sortable-lift [data-sortable-dragging]")?.style.getPropertyValue(
+        "--sortable-tilt",
+      )
+    );
+    await p.mouse.up();
+    await sleep(500);
+    const dropped = await p.evaluate(() =>
+      [...document.querySelectorAll("#cat-sortable-lift [data-sortable-item]")].map((e) => getComputedStyle(e).scale)
+    );
+    // Held near its start and pulled down: it pivots on the pointer, the far end trails up (a negative
+    // tilt) and the held end tips towards the viewer.
+    if (
+      !lifted || lifted.scale !== "1.03" || !(parseFloat(lifted.tilt) < 0) ||
+      !(parseFloat(lifted.origin) < lifted.width / 4) || !(parseFloat(lifted.pitch) > 0) || !lifted.pitched
+    ) {
+      fail(`sortable: the drag lift did not grow and hang from where it is held (${JSON.stringify(lifted)})`);
+    }
+    if (level !== "0.00deg") fail(`sortable: the lean did not settle level when the pointer stopped (${level})`);
+    if (dropped.some((v) => v !== "none")) fail(`sortable: an item kept its lift after the drop (${dropped})`);
+    await p.close();
+  }
+
+  if (group === "actions") {
+    const p = await open("effects");
+    // Swipe actions: a mouse drag opens the end side, a click outside closes it.
+    await drag(p, "#cat-fx-act-0 [data-swipe-open]", -120);
+    const opened = await p.evaluate(() => {
+      const row = document.querySelector("#cat-fx-act-0")!;
+      return {
+        side: row.getAttribute("data-swipe-opened"),
+        x: Number(row.getAttribute("data-swipe-x")),
+        w: row.querySelector<HTMLElement>("[data-swipe-actions-side=end]")!.offsetWidth,
+      };
+    });
+    if (opened.side !== "end" || opened.x !== -opened.w) {
+      fail(`effects: a mouse drag did not open the swipe actions (${JSON.stringify(opened)})`);
+    }
+    await p.mouse.click(5, 5);
+    await sleep(600);
+    if (await p.evaluate(() => document.querySelector("#cat-fx-act-0")!.getAttribute("data-swipe-x")) !== "0") {
+      fail("effects: a click outside did not close the open swipe row");
+    }
+    await drag(p, "#cat-fx-act-0 [data-swipe-open]", 70, 6);
+    if (
+      await p.evaluate(() => document.querySelector("#cat-fx-act-0")!.getAttribute("data-swipe-opened")) !== "start"
+    ) {
+      fail("effects: dragging the other way did not open the start side");
+    }
+    // Keys: ←/→ on the focused row, one row open at a time, Escape closes.
+    await p.focus("#cat-fx-act-1 [data-swipe-open]");
+    await p.keyboard.press("ArrowLeft");
+    await sleep(600);
+    const keyed = await p.evaluate(() => [
+      document.querySelector("#cat-fx-act-0")!.getAttribute("data-swipe-x"),
+      document.querySelector("#cat-fx-act-1")!.getAttribute("data-swipe-opened"),
+    ]);
+    if (keyed[0] !== "0" || keyed[1] !== "end") fail(`effects: ArrowLeft / one-open-row failed (${keyed})`);
+    await p.keyboard.press("Escape");
+    await sleep(600);
+    // Tab into an action opens its side.
+    await p.focus("#cat-fx-act-1 [data-swipe-open]");
+    await p.keyboard.press("Tab");
+    await sleep(600);
+    const tabbed = await p.evaluate(() => ({
+      side: document.querySelector("#cat-fx-act-1")!.getAttribute("data-swipe-opened"),
+      focus: document.activeElement?.textContent?.trim(),
+    }));
+    if (tabbed.side !== "start" || tabbed.focus !== "Pin") {
+      fail(`effects: Tab into an action did not open its side (${JSON.stringify(tabbed)})`);
+    }
+    await p.keyboard.press("Escape");
+    await sleep(600);
+    // A long swipe runs the outer action (a delete that folds the row away).
+    const r = await centre(p, "#cat-fx-act-2 [data-swipe-open]");
+    await p.mouse.move(r.x, r.y);
+    await p.mouse.down();
+    for (let i = 1; i <= 30; i++) {
+      await p.mouse.move(r.x - i * 25, r.y);
+      await sleep(16);
+    }
+    const armed = await p.evaluate(() => document.querySelector("#cat-fx-act-2")!.classList.contains("is-swipe-full"));
+    await p.mouse.up();
+    await sleep(1600);
+    if (!armed || (await p.evaluate(() => !!document.querySelector("#cat-fx-act-2")))) {
+      fail(`effects: a long swipe did not arm and run the outer action (armed ${armed})`);
+    }
+
+    // Fold: the delete folds its row; a failed one comes back.
+    await centre(p, "#cat-fx-fold-0");
+    await p.click("#cat-fx-fold-0 button");
+    await sleep(150);
+    const folding = await p.evaluate(() => document.querySelector("#cat-fx-fold-0")?.classList.contains("is-folding"));
+    await sleep(900);
+    if (!folding || (await p.evaluate(() => !!document.querySelector("#cat-fx-fold-0")))) {
+      fail(`effects: fold did not fold the deleted row away (folding ${folding})`);
+    }
+    await p.click("#cat-fx-fold-2 button");
+    await sleep(1400);
+    const back = await p.evaluate(() => {
+      const el = document.querySelector<HTMLElement>("#cat-fx-fold-2")!;
+      return { hidden: el.hidden, height: el.offsetHeight };
+    });
+    if (back.hidden || back.height < 20) {
+      fail(`effects: a failed delete did not bring its row back (${JSON.stringify(back)})`);
+    }
+
+    // Decode: a visually hidden copy reads the text while it plays; the markup comes back.
+    await centre(p, "#cat-fx-decode");
+    const markup = await p.evaluate(() => document.querySelector("#cat-fx-decode h3")!.innerHTML);
+    await p.click("#cat-fx-decode .btn");
+    await sleep(120);
+    const mid = await p.evaluate(() => {
+      const h = document.querySelector("#cat-fx-decode h3")!;
+      return {
+        decoding: h.classList.contains("is-decoding"),
+        reading: h.querySelector(".effect-decode__text")?.textContent,
+        hidden: h.querySelector(".effect-decode__show")?.getAttribute("aria-hidden"),
+      };
+    });
+    await sleep(1600);
+    const settled = await p.evaluate(() => document.querySelector("#cat-fx-decode h3")!.innerHTML);
+    if (
+      !mid.decoding || mid.reading !== "Ship faster with fewer meetings" || mid.hidden !== "true" || settled !== markup
+    ) {
+      fail(`effects: decode (${JSON.stringify({ mid, settled, markup })})`);
+    }
+
+    // Theme wipe: a View Transition flips the theme and tidies up.
+    await centre(p, "#cat-fx-wipe");
+    const was = await p.evaluate(() => document.documentElement.dataset.theme ?? "");
+    await p.click("#cat-fx-wipe");
+    await sleep(60);
+    const during = await p.evaluate(() => document.documentElement.classList.contains("theme-wiping"));
+    await sleep(800);
+    const now = await p.evaluate(() => ({
+      theme: document.documentElement.dataset.theme,
+      wiping: document.documentElement.classList.contains("theme-wiping"),
+    }));
+    if (!during || now.wiping || now.theme === was || !now.theme) {
+      fail(`effects: the theme wipe (${JSON.stringify({ was, during, now })})`);
+    }
+    await p.close();
+  }
+
+  if (group === "feedback") {
+    const p = await open("status-mark");
+    await centre(p, "#cat-marks");
+    await sleep(100);
+    const drawing = await p.evaluate(() =>
+      [...document.querySelectorAll("#cat-marks .status-mark")].every((m) => m.classList.contains("is-drawing"))
+    );
+    await sleep(1300);
+    const done = await p.evaluate(() =>
+      [...document.querySelectorAll("#cat-marks :is(.status-mark__ring, .status-mark__glyph)")].map((el) =>
+        getComputedStyle(el).strokeDashoffset
+      )
+    );
+    if (!drawing || done.some((o) => o !== "0px")) {
+      fail(`status-mark: the marks did not draw to completion (${JSON.stringify({ drawing, done })})`);
+    }
+    const still = await p.evaluate(() => {
+      const m = document.querySelector("#cat-marks-sizes .status-mark:last-of-type")!;
+      return {
+        attr: m.hasAttribute("data-status-mark"),
+        off: getComputedStyle(m.querySelector(".status-mark__glyph")!).strokeDashoffset,
+      };
+    });
+    if (still.attr || still.off !== "0px") {
+      fail(`status-mark: draw: false is not simply drawn (${JSON.stringify(still)})`);
+    }
+    await p.close();
+  }
+
+  if (group === "marketing") {
+    for (const width of [1280, 375]) {
+      const p = await open("carousel", width);
+      await centre(p, "#cat-carousel-depth");
+      await sleep(200);
+      const read = () =>
+        p.evaluate(() => {
+          const root = document.querySelector("#cat-carousel-depth")!;
+          const ps = [...root.querySelectorAll<HTMLElement>("[data-carousel-slide]")].map((s) =>
+            Number(s.style.getPropertyValue("--carousel-p"))
+          );
+          return {
+            ps,
+            active: Number(root.querySelector("[data-carousel-to][aria-current]")?.getAttribute("data-carousel-to")),
+          };
+        });
+      const first = await read();
+      await p.click("#cat-carousel-depth [data-carousel-next]");
+      await sleep(800);
+      const second = await read();
+      const overflow = await p.evaluate(() => document.documentElement.scrollWidth > innerWidth);
+      if (Math.abs(first.ps[0]) > 0.05 || first.active !== 0) {
+        fail(`carousel (${width}): depth's first slide is not centred (${JSON.stringify(first)})`);
+      }
+      if (Math.abs(second.ps[1]) > 0.05 || second.active !== 1 || !(second.ps[0] < -0.9)) {
+        fail(`carousel (${width}): Next did not centre the second slide (${JSON.stringify(second)})`);
+      }
+      if (overflow) fail(`carousel (${width}): the depth case widens the page`);
+      // Coverflow: the middle slide sharp and in front, its neighbours blurred; "tilt" and "overlap" pull them
+      // in behind it (and "tilt" turns them), "side" leaves them side by side.
+      for (const look of ["tilt", "overlap", "side"]) {
+        const flow = await p.evaluate((id) => {
+          const root = document.querySelector(id)!;
+          root.scrollIntoView({ block: "center", behavior: "instant" });
+          const slides = [...root.querySelectorAll<HTMLElement>("[data-carousel-slide]")];
+          const look = (s: HTMLElement) => {
+            const cs = getComputedStyle(s.firstElementChild!);
+            return { filter: cs.filter, transform: cs.transform, z: Number(getComputedStyle(s).zIndex) };
+          };
+          const gap = slides[1].offsetLeft - slides[0].offsetLeft;
+          const box0 = slides[0].firstElementChild!.getBoundingClientRect();
+          const box1 = slides[1].firstElementChild!.getBoundingClientRect();
+          return { a: look(slides[0]), b: look(slides[1]), c: look(slides[2]), gap, shown: box1.left - box0.left };
+        }, `#cat-carousel-cover-${look}`);
+        await sleep(100);
+        const tucked = flow.shown < flow.gap * 0.8;
+        const turned = flow.b.transform.startsWith("matrix3d");
+        const ok = /blur\(0px\)/.test(flow.a.filter) && /blur\([1-9]/.test(flow.b.filter) &&
+          flow.a.z > flow.b.z && flow.b.z > flow.c.z &&
+          tucked === (look !== "side") && turned === (look === "tilt");
+        if (!ok) fail(`carousel (${width}): coverflow "${look}" (${JSON.stringify(flow)})`);
+      }
+      await p.close();
+    }
+  }
+}
+
+/**
  * 0.38 (asked by the Brevily theme): a narrow card's header actions wrap
  * under the title instead of squeezing it, and Form({ saveBar }) shows its
  * bar while unsaved without moving anything, hides it again on Discard.
@@ -16808,6 +17198,142 @@ async function effectsRound4(group: string): Promise<void> {
     );
     await r.close();
   }
+}
+
+/** Otp result states (checking / ok / bad) and a Select that fits a narrow cell. */
+async function otpStates(group: string): Promise<void> {
+  if (group !== "forms") return;
+  const open = async (name: string, reduced = false) => {
+    const p = await browser.newPage();
+    await p.emulateMediaFeatures([
+      { name: "prefers-color-scheme", value: "light" },
+      { name: "prefers-reduced-motion", value: reduced ? "reduce" : "no-preference" },
+    ]);
+    await p.setViewport({ width: 1280, height: 900 });
+    p.on("pageerror", (e) => fail(`${fileOf(name)} (otp states): pageerror: ${e}`));
+    await p.goto(`file://${root}/${fileOf(name)}`, { waitUntil: "networkidle0", timeout: 30000 });
+    return p;
+  };
+  const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
+
+  const p = await open("otp");
+  const fire = (state: string) =>
+    p.evaluate((s) =>
+      document.getElementById("cat-otp-states-1")!.closest("[data-otp]")!.dispatchEvent(
+        new CustomEvent(`otp:${s}`, { bubbles: true }),
+      ), state);
+  const read = () =>
+    p.evaluate(() => {
+      const root = document.getElementById("cat-otp-states-1")!.closest<HTMLElement>("[data-otp]")!;
+      const cells = [...root.querySelectorAll<HTMLInputElement>(".otp__cell")];
+      return {
+        state: root.getAttribute("data-otp-state"),
+        live: root.querySelector("[data-otp-live]")!.textContent,
+        readOnly: cells.every((c) => c.readOnly),
+        values: cells.map((c) => c.value).join(""),
+        carrier: root.querySelector<HTMLInputElement>(".otp__value")!.value,
+        shift: cells[0].style.getPropertyValue("--otp-shift"),
+        tick: getComputedStyle(root.querySelector(".otp__done")!).opacity,
+        focused: document.activeElement === cells[0],
+      };
+    });
+  await fire("checking");
+  await sleep(150);
+  let r = await read();
+  if (r.state !== "checking" || !r.readOnly || r.live !== "Checking the code") {
+    fail(`otp: otp:checking did not set the state, lock the cells and announce (${JSON.stringify(r)})`);
+  }
+  await fire("ok");
+  await sleep(700);
+  r = await read();
+  if (r.state !== "ok" || !r.shift || parseFloat(r.shift) <= 0 || r.tick !== "1" || r.live !== "Code accepted") {
+    fail(`otp: otp:ok did not close the cells in and show the tick (${JSON.stringify(r)})`);
+  }
+  await fire("bad");
+  await sleep(120);
+  r = await read();
+  if (r.state !== "bad" || r.values !== "482913" || r.live !== "That code did not work. Try again.") {
+    fail(`otp: otp:bad cleared before its shake, or was not announced (${JSON.stringify(r)})`);
+  }
+  await sleep(900);
+  r = await read();
+  if (r.state !== null || r.values !== "" || r.carrier !== "" || r.readOnly || !r.focused) {
+    fail(
+      `otp: after the shake the cells and carrier were not cleared with focus on the first cell (${JSON.stringify(r)})`,
+    );
+  }
+  const rendered = await p.evaluate(() => {
+    const root = document.getElementById("cat-otp-bad-1")!.closest("[data-otp]")!;
+    return {
+      state: root.getAttribute("data-otp-state"),
+      values: [...root.querySelectorAll<HTMLInputElement>(".otp__cell")].map((c) => c.value).join(""),
+    };
+  });
+  if (rendered.state !== null || rendered.values !== "") {
+    fail(`otp: a rendered state: "bad" did not play and clear (${JSON.stringify(rendered)})`);
+  }
+  await p.close();
+
+  const q = await open("otp", true);
+  await q.evaluate(() =>
+    document.getElementById("cat-otp-states-1")!.closest("[data-otp]")!.dispatchEvent(
+      new CustomEvent("otp:bad", { bubbles: true }),
+    )
+  );
+  await sleep(80);
+  const quick = await q.evaluate(() => {
+    const root = document.getElementById("cat-otp-states-1")!.closest("[data-otp]")!;
+    return {
+      state: root.getAttribute("data-otp-state"),
+      values: [...root.querySelectorAll<HTMLInputElement>(".otp__cell")].map((c) => c.value).join(""),
+    };
+  });
+  if (quick.state !== null || quick.values !== "") {
+    fail(`otp: under reduced motion a refusal did not clear at once (${JSON.stringify(quick)})`);
+  }
+  await q.close();
+
+  const s = await open("select");
+  const fit = await s.evaluate(() => {
+    const cell = document.getElementById("cat-sel-narrow")!;
+    const box = cell.getBoundingClientRect();
+    const sels = [...cell.querySelectorAll<HTMLElement>(".select")].map((e) => e.getBoundingClientRect());
+    return {
+      cell: box.width,
+      inside: sels.every((r) => r.left >= box.left - 0.5 && r.right <= box.right + 0.5),
+      apart: sels[0].right <= sels[1].left,
+      overflow: cell.scrollWidth > cell.clientWidth + 1,
+    };
+  });
+  if (!fit.inside || !fit.apart || fit.overflow || fit.cell > 321) {
+    fail(`select: two Selects in a narrow cell overflow or overlap (${JSON.stringify(fit)})`);
+  }
+  await s.close();
+
+  // A checkbox whose label wraps keeps its drawn tick the box's size: the mark is a flex item
+  // beside a long label and shrank to about 10px of an 18px box (found by Brevily at 390px).
+  const c = await open("choice");
+  const mark = await c.evaluate(() => {
+    const first = document.querySelector<HTMLElement>(".choice:has(.choice__mark)")!;
+    const probe = first.cloneNode(true) as HTMLElement;
+    probe.querySelectorAll("[id]").forEach((e) => e.removeAttribute("id"));
+    probe.querySelector<HTMLInputElement>(".choice__input")!.checked = true;
+    const text = [...probe.children].find((e) => !e.matches(".choice__input, .choice__mark"))!;
+    text.textContent = "I agree to the Terms of service and the Data processing terms of this account";
+    const box = document.createElement("div");
+    box.style.setProperty("width", "200px");
+    box.append(probe);
+    document.body.append(box);
+    const input = probe.querySelector(".choice__input")!.getBoundingClientRect();
+    const m = probe.querySelector(".choice__mark")!.getBoundingClientRect();
+    const out = { input: input.width, mark: m.width, left: m.left - input.left, lines: text.getClientRects().length };
+    box.remove();
+    return out;
+  });
+  if (Math.abs(mark.mark - mark.input) > 0.5 || Math.abs(mark.left) > 0.5) {
+    fail(`choice: a wrapping label shrank or moved the drawn tick (${JSON.stringify(mark)})`);
+  }
+  await c.close();
 }
 
 async function asks038(group: string): Promise<void> {
@@ -21759,6 +22285,8 @@ for (const group of catalogueGroups) {
   await inputGroupLists(group.id).catch((e) => fail(`${group.id}: the input-group list checks threw: ${e}`));
   await selectRefill(group.id).catch((e) => fail(`${group.id}: the select refill checks threw: ${e}`));
   await navSidebarRound4(group.id).catch((e) => fail(`${group.id}: the round 4 nav/sidebar checks threw: ${e}`));
+  await motionRound3(group.id).catch((e) => fail(`${group.id}: the motion round 3 checks threw: ${e}`));
+  await otpStates(group.id).catch((e) => fail(`${group.id}: the Otp state checks threw: ${e}`));
   await staticDemoResults(group.id).catch((e) => fail(`${group.id}: the static demo checks threw: ${e}`));
   await pricingMocks(group.id).catch((e) => fail(`${group.id}: the pricing mock checks threw: ${e}`));
   await cardMocks(group.id).catch((e) => fail(`${group.id}: the card checks threw: ${e}`));

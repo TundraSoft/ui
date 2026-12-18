@@ -1,6 +1,7 @@
 import { type Html, html } from "@tundralibs/rapid/ui";
 import { type Attrs, classAttrs, renderAttrs } from "../../shared/attrs.ts";
-import { resolveLabels } from "../../shared/labels.ts";
+import { Icon } from "../../shared/icons.ts";
+import { labelAttrs, resolveLabels } from "../../shared/labels.ts";
 import { Resend, type ResendProps } from "../resend/resend.ts";
 
 /** The text `Otp` prints of its own. */
@@ -9,10 +10,29 @@ export type OtpLabels = {
   cell: string;
   /** The cell group's accessible name when neither `ariaLabel` nor a text `label` gives one. Default "One-time code". */
   name: string;
+  /** Announced while the code is being checked. Default "Checking the code". */
+  checking: string;
+  /** Announced when the code was accepted. Default "Code accepted". */
+  ok: string;
+  /** Announced when the code was refused, before the cells clear. Default "That code did not work. Try again." */
+  bad: string;
 };
 
 /** English defaults of `OtpLabels`. */
-export const OTP_LABELS: OtpLabels = { cell: "Digit {n} of {total}", name: "One-time code" };
+export const OTP_LABELS: OtpLabels = {
+  cell: "Digit {n} of {total}",
+  name: "One-time code",
+  checking: "Checking the code",
+  ok: "Code accepted",
+  bad: "That code did not work. Try again.",
+};
+
+/**
+ * The result of checking a code: `checking` (the cells tint and bob while
+ * the request runs), `ok` (they close in to a tick), `bad` (they shake,
+ * turn the danger colour, then clear and focus goes back to the first).
+ */
+export type OtpState = "checking" | "ok" | "bad";
 
 /** Fill the `{name}` placeholders of a label. */
 const fill = (text: string, values: Record<string, string | number>): string =>
@@ -44,6 +64,16 @@ export type OtpProps = {
   disabled?: boolean;
   /** Submit the surrounding form as soon as every cell is filled. */
   autoSubmit?: boolean;
+  /**
+   * Render in a result state: a reply that swaps the Otp back in with
+   * `state: "bad"` plays the refusal (shake, clear, focus the first cell)
+   * as it arrives, `"ok"` shows the tick. Without it, otp.js still plays
+   * `checking` while the surrounding `form[data-action]` request runs and
+   * `ok` / `bad` when it answers in place; an app can also set
+   * `data-otp-state` on the root itself, or dispatch `otp:checking`,
+   * `otp:ok`, `otp:bad` on it.
+   */
+  state?: OtpState;
   /**
    * "Send a new code" under the cells, resting `seconds` (30) with the
    * count in its label before it works again; see `Resend`. Give it
@@ -102,6 +132,8 @@ export function Otp(props: OtpProps): Html {
       data-otp${renderAttrs({
         "data-otp-mode": numeric ? "numeric" : "alphanumeric",
         "data-otp-submit": props.autoSubmit ? "" : undefined,
+        "data-otp-state": props.state,
+        ...labelAttrs({ checking: l.checking, ok: l.ok, bad: l.bad }),
       })}>${props.label &&
         html`<label class="form-field__label" for="${props.id}-value">${props.label}</label>`}<input class="otp__value" id="${props
         .id}-value" name="${props
@@ -113,7 +145,12 @@ export function Otp(props: OtpProps): Html {
             "aria-invalid": props.error ? "true" : undefined,
             "aria-describedby": describedBy,
           },
-        )}><div class="otp__cells" role="group" aria-label="${l.name}">${cells}</div>${props.error
+        )}><div class="otp__cells" role="group" aria-label="${l
+        .name}">${cells}<span class="otp__done" aria-hidden="true">${Icon("check", {
+          size: 22,
+        })}</span></div><span class="sr-only" aria-live="polite" data-otp-live>${props.state
+        ? l[props.state]
+        : ""}</span>${props.error
         ? html`<p class="form-field__error" id="${props.id}-error" role="alert">${props.error}</p>`
         : props.hint && html`<p class="form-field__help" id="${props.id}-hint">${props.hint}</p>`}${props.resend &&
         html`<div class="otp__resend">${Resend(props.resend)}</div>`}</div>

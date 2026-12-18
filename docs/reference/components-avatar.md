@@ -17,8 +17,12 @@ Avatar(props: AvatarProps): Html
 ### `AvatarGroup`
 
 ```ts
-AvatarGroup(props: { avatars: Html[]; attrs?: Attrs }): Html
+AvatarGroup(props: AvatarGroupProps): Html
 ```
+
+Overlapping avatars. With `fanout` they spread apart on hover, focus or
+a tap (avatar.js toggles it on touch), and with `names` each shows its
+name — no layout below them moves, the room for the names is kept.
 
 ## Types
 
@@ -60,6 +64,16 @@ The words an `Avatar` prints of its own: what a screen reader hears for each pre
 | `away` | `string` | yes | Default: "Away". |
 | `busy` | `string` | yes | Default: "Busy". |
 | `offline` | `string` | yes | Default: "Offline". |
+
+### `AvatarGroupProps`
+
+| Prop | Type | Required | Description |
+| --- | --- | --- | --- |
+| `avatars` | `Html[]` | yes |  |
+| `fanout` | `boolean` |  | Avatar fanout: on hover, keyboard focus or a tap the overlapped avatars spread apart one after another, each showing its name from `names` underneath. The group then takes focus (`tabindex="0"`). |
+| `names` | `string[]` |  | The people's names, in the order of `avatars` (a "+3" counter can be left without one). With `fanout` they show under the spread avatars; joined, they name the group for a screen reader unless `ariaLabel` does. |
+| `ariaLabel` | `string` |  | The group's accessible name ("Editing now: Ada, Grace and Linus"). |
+| `attrs` | `Attrs` |  |  |
 
 ## Constants
 
@@ -112,8 +126,43 @@ AvatarGroup({ avatars: [Avatar({ initials: "AL" }), Avatar({ initials: "GH" }), 
 </div>
 ```
 
+### A stack that fans out and names its people
+
+`fanout` spreads the avatars one after another on hover, keyboard focus or a tap, with each `names` entry under its face; the group is named for assistive technology by `ariaLabel` or the names joined.
+
+```ts
+AvatarGroup({
+  fanout: true,
+  names: ["Ada Lovelace", "Grace Hopper"],
+  avatars: [Avatar({ initials: "AL" }), Avatar({ initials: "GH" }), Avatar({ initials: "+3" })],
+  ariaLabel: "Editing now: Ada, Grace and 3 more",
+})
+```
+
+```html
+<div class="avatar-group avatar-group--fanout avatar-group--named" role="group" aria-label="Editing now: Ada, Grace and 3 more" tabindex="0" data-avatar-fanout="">
+  <span class="avatar-group__item">
+    <span class="avatar">AL</span>
+    <span class="avatar-group__name" aria-hidden="true">Ada Lovelace</span>
+  </span>
+  <span class="avatar-group__item">
+    <span class="avatar">GH</span>
+    <span class="avatar-group__name" aria-hidden="true">Grace Hopper</span>
+  </span>
+  <span class="avatar-group__item">
+    <span class="avatar">+3</span>
+  </span>
+</div>
+```
+
 ## CSS hooks
 
 Classes defined by `components/avatar/avatar.css` — structural, token-driven; override from an unlayered stylesheet (see [Theming](../UI-Theming.md)):
 
-`.avatar`, `.avatar--lg`, `.avatar--sm`, `.avatar--status`, `.avatar-group`, `.avatar__status`, `.avatar__status--away`, `.avatar__status--busy`, `.avatar__status--online`
+`.avatar`, `.avatar--lg`, `.avatar--sm`, `.avatar--status`, `.avatar-group`, `.avatar-group--fanout`, `.avatar-group--named`, `.avatar-group__item`, `.avatar-group__name`, `.avatar__status`, `.avatar__status--away`, `.avatar__status--busy`, `.avatar__status--online`, `.is-open`
+
+## Behaviour
+
+`components/avatar/avatar.js` ships in `ui.js` (delegated on `document`, re-initialised after a rAPId swap).
+
+Attributes it reads or writes: `data-avatar-fanout`.

@@ -31,6 +31,19 @@ The text `Otp` prints of its own.
 | --- | --- | --- | --- |
 | `cell` | `string` | yes | Accessible name of each cell; `{n}` and `{total}` are filled. Default "Digit {n} of {total}". |
 | `name` | `string` | yes | The cell group's accessible name when neither `ariaLabel` nor a text `label` gives one. Default "One-time code". |
+| `checking` | `string` | yes | Announced while the code is being checked. Default "Checking the code". |
+| `ok` | `string` | yes | Announced when the code was accepted. Default "Code accepted". |
+| `bad` | `string` | yes | Announced when the code was refused, before the cells clear. Default "That code did not work. Try again." |
+
+### `OtpState`
+
+The result of checking a code: `checking` (the cells tint and bob while
+the request runs), `ok` (they close in to a tick), `bad` (they shake,
+turn the danger colour, then clear and focus goes back to the first).
+
+- `"checking"`
+- `"ok"`
+- `"bad"`
 
 ### `OtpProps`
 
@@ -49,6 +62,7 @@ The text `Otp` prints of its own.
 | `autofocus` | `boolean` |  |  |
 | `disabled` | `boolean` |  |  |
 | `autoSubmit` | `boolean` |  | Submit the surrounding form as soon as every cell is filled. |
+| `state` | `OtpState` |  | Render in a result state: a reply that swaps the Otp back in with `state: "bad"` plays the refusal (shake, clear, focus the first cell) as it arrives, `"ok"` shows the tick. Without it, otp.js still plays `checking` while the surrounding `form[data-action]` request runs and `ok` / `bad` when it answers in place; an app can also set `data-otp-state` on the root itself, or dispatch `otp:checking`, `otp:ok`, `otp:bad` on it. |
 | `resend` | `ResendProps` |  | "Send a new code" under the cells, resting `seconds` (30) with the count in its label before it works again; see `Resend`. Give it `action` (a POST the surrounding form's fields go to) or `href`. |
 | `labels` | `Partial` |  | Built-in text; see `OtpLabels`. |
 | `attrs` | `Attrs` |  |  |
@@ -70,7 +84,7 @@ Otp({ id: "sms-code", name: "code", label: "Enter the code we texted you", group
 ```
 
 ```html
-<div class="otp" data-otp data-otp-mode="numeric" data-otp-submit="">
+<div class="otp" data-otp data-otp-mode="numeric" data-otp-submit="" data-label-checking="Checking the code" data-label-ok="Code accepted" data-label-bad="That code did not work. Try again.">
   <label class="form-field__label" for="sms-code-value">Enter the code we texted you</label>
   <input class="otp__value" id="sms-code-value" name="code" type="text" value="" maxlength="6" autocomplete="one-time-code" autocapitalize="off" spellcheck="false" inputmode="numeric" pattern="[0-9]{6}">
   <div class="otp__cells" role="group" aria-label="Enter the code we texted you">
@@ -81,7 +95,46 @@ Otp({ id: "sms-code", name: "code", label: "Enter the code we texted you", group
     <input class="otp__cell" id="sms-code-4" type="text" value="" aria-label="Digit 4 of 6" autocapitalize="off" autocorrect="off" spellcheck="false" tabindex="-1" inputmode="numeric" pattern="[0-9]*" autocomplete="off">
     <input class="otp__cell" id="sms-code-5" type="text" value="" aria-label="Digit 5 of 6" autocapitalize="off" autocorrect="off" spellcheck="false" tabindex="-1" inputmode="numeric" pattern="[0-9]*" autocomplete="off">
     <input class="otp__cell" id="sms-code-6" type="text" value="" aria-label="Digit 6 of 6" autocapitalize="off" autocorrect="off" spellcheck="false" tabindex="-1" inputmode="numeric" pattern="[0-9]*" autocomplete="off">
+    <span class="otp__done" aria-hidden="true">
+      <svg width="22" height="22" width="2" …>…</svg>
+    </span>
   </div>
+  <span class="sr-only" aria-live="polite" data-otp-live></span>
+</div>
+```
+
+### The reply after a wrong code
+
+Inside a `form[data-action]` the cells already show `checking` while the request runs. A reply that swaps the Otp back in with `state: "bad"` shakes it once, clears the cells and focuses the first. `ok` shows a tick. An app can also dispatch `otp:ok` / `otp:bad` on the root.
+
+```ts
+Otp({
+  id: "sms-code",
+  name: "code",
+  label: "Enter the code we texted you",
+  state: "bad",
+  error: "That code did not work. Try again.",
+  autoSubmit: true,
+})
+```
+
+```html
+<div class="otp otp--invalid" data-otp data-otp-mode="numeric" data-otp-submit="" data-otp-state="bad" data-label-checking="Checking the code" data-label-ok="Code accepted" data-label-bad="That code did not work. Try again.">
+  <label class="form-field__label" for="sms-code-value">Enter the code we texted you</label>
+  <input class="otp__value" id="sms-code-value" name="code" type="text" value="" maxlength="6" autocomplete="one-time-code" autocapitalize="off" spellcheck="false" inputmode="numeric" pattern="[0-9]{6}" aria-invalid="true" aria-describedby="sms-code-error">
+  <div class="otp__cells" role="group" aria-label="Enter the code we texted you">
+    <input class="otp__cell" id="sms-code-1" type="text" value="" aria-label="Digit 1 of 6" autocapitalize="off" autocorrect="off" spellcheck="false" tabindex="-1" inputmode="numeric" pattern="[0-9]*" autocomplete="one-time-code" aria-invalid="true" aria-describedby="sms-code-error">
+    <input class="otp__cell" id="sms-code-2" type="text" value="" aria-label="Digit 2 of 6" autocapitalize="off" autocorrect="off" spellcheck="false" tabindex="-1" inputmode="numeric" pattern="[0-9]*" autocomplete="off" aria-invalid="true" aria-describedby="sms-code-error">
+    <input class="otp__cell" id="sms-code-3" type="text" value="" aria-label="Digit 3 of 6" autocapitalize="off" autocorrect="off" spellcheck="false" tabindex="-1" inputmode="numeric" pattern="[0-9]*" autocomplete="off" aria-invalid="true" aria-describedby="sms-code-error">
+    <input class="otp__cell" id="sms-code-4" type="text" value="" aria-label="Digit 4 of 6" autocapitalize="off" autocorrect="off" spellcheck="false" tabindex="-1" inputmode="numeric" pattern="[0-9]*" autocomplete="off" aria-invalid="true" aria-describedby="sms-code-error">
+    <input class="otp__cell" id="sms-code-5" type="text" value="" aria-label="Digit 5 of 6" autocapitalize="off" autocorrect="off" spellcheck="false" tabindex="-1" inputmode="numeric" pattern="[0-9]*" autocomplete="off" aria-invalid="true" aria-describedby="sms-code-error">
+    <input class="otp__cell" id="sms-code-6" type="text" value="" aria-label="Digit 6 of 6" autocapitalize="off" autocorrect="off" spellcheck="false" tabindex="-1" inputmode="numeric" pattern="[0-9]*" autocomplete="off" aria-invalid="true" aria-describedby="sms-code-error">
+    <span class="otp__done" aria-hidden="true">
+      <svg width="22" height="22" width="2" …>…</svg>
+    </span>
+  </div>
+  <span class="sr-only" aria-live="polite" data-otp-live>That code did not work. Try again.</span>
+  <p class="form-field__error" id="sms-code-error" role="alert">That code did not work. Try again.</p>
 </div>
 ```
 
@@ -89,12 +142,12 @@ Otp({ id: "sms-code", name: "code", label: "Enter the code we texted you", group
 
 Classes defined by `components/otp/otp.css` — structural, token-driven; override from an unlayered stylesheet (see [Theming](../UI-Theming.md)):
 
-`.js`, `.otp`, `.otp--invalid`, `.otp__cell`, `.otp__cells`, `.otp__resend`, `.otp__sep`, `.otp__value`
+`.js`, `.otp`, `.otp--invalid`, `.otp__cell`, `.otp__cells`, `.otp__done`, `.otp__resend`, `.otp__sep`, `.otp__value`
 
 ## Behaviour
 
 `components/otp/otp.js` ships in `ui.js` (delegated on `document`, re-initialised after a rAPId swap).
 
-Attributes it reads or writes: `data-filled`, `data-otp`, `data-otp-completed`, `data-otp-mode`, `data-otp-ready`, `data-otp-submit`.
+Attributes it reads or writes: `data-action`, `data-filled`, `data-label-bad`, `data-label-checking`, `data-label-ok`, `data-otp`, `data-otp-completed`, `data-otp-live`, `data-otp-mode`, `data-otp-ready`, `data-otp-state`, `data-otp-submit`.
 
 Events: `otp:complete`.

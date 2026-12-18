@@ -30,7 +30,14 @@
  * (`requestSubmit()`). The script builds no request of its own: the hidden
  * inputs travel with their items, so DOM order is the submitted order.
  * `data-sortable-orientation`: vertical (default) | horizontal | grid.
- * `data-sortable-disabled` turns it all off. Marks a theme can style:
+ * `data-sortable-disabled` turns it all off. `data-sortable-lift`: the
+ * dragged item hangs from where it is held — it pivots on the pointer
+ * (`--sortable-origin`), so the held end leads a move and the far end
+ * trails at a slight angle (`--sortable-tilt`, at most 3°, from the
+ * pointer's velocity and how far from the middle it holds the item,
+ * eased every frame and decaying to level), and the held end tips up
+ * towards the viewer (`--sortable-pitch-x` / `-y`, at most 2°);
+ * sortable.css grows it and eases the shadow. Marks a theme can style:
  * `data-sortable-dragging` / `data-sortable-lifted` on the item,
  * `data-sortable-active` on the container while a pointer drags,
  * `data-sortable-grab` on a handle-less item; `[data-sortable-ignore]`
@@ -326,7 +333,19 @@
       boxes,
       clip: boxes.find((box) => box !== document.scrollingElement) ?? null,
       frame: 0,
+      lift: root.hasAttribute("data-sortable-lift") && !reduced(),
+      seen: { x: p.x, y: p.y, t: performance.now() },
+      aim: 0,
+      tilt: 0,
+      // Where it is held, from -1 (start / top edge) to 1 (end / bottom).
+      nx: clamp(((p.x - rect.left) / (rect.width || 1)) * 2 - 1, -1, 1),
+      ny: clamp(((p.y - rect.top) / (rect.height || 1)) * 2 - 1, -1, 1),
     };
+    if (drag.lift) {
+      item.style.setProperty("--sortable-origin", `${(p.x - rect.left).toFixed(1)}px ${(p.y - rect.top).toFixed(1)}px`);
+      item.style.setProperty("--sortable-pitch-x", `${(drag.ny * 2).toFixed(2)}deg`);
+      item.style.setProperty("--sortable-pitch-y", `${(-drag.nx * 2).toFixed(2)}deg`);
+    }
     try {
       grip.setPointerCapture(p.id);
     } catch {
@@ -438,9 +457,19 @@
     return box.scrollLeft !== was[0] || box.scrollTop !== was[1];
   }
 
+  /** Drag lift: the lean eases towards the pointer's pull and decays to level. */
+  function lean(d) {
+    if (!d.lift) return;
+    d.tilt += (d.aim - d.tilt) * 0.3;
+    d.aim *= 0.85;
+    if (Math.abs(d.tilt) < 0.01 && Math.abs(d.aim) < 0.01) d.tilt = 0;
+    d.item.style.setProperty("--sortable-tilt", `${d.tilt.toFixed(2)}deg`);
+  }
+
   function tick() {
     const d = drag;
     if (!d) return;
+    lean(d);
     let scrolled = false;
     for (const box of d.boxes) scrolled = nudge(box, d) || scrolled;
     if (scrolled) follow();
@@ -465,6 +494,11 @@
       d.item.removeAttribute("data-sortable-dragging");
       d.item.style.removeProperty("--sortable-x");
       d.item.style.removeProperty("--sortable-y");
+      d.item.style.removeProperty("--sortable-tilt");
+      d.item.style.removeProperty("--sortable-pitch-x");
+      d.item.style.removeProperty("--sortable-pitch-y");
+      // The origin stays until the settle is over, so the item scales back
+      // down towards the place it was held; the next lift writes its own.
     };
     if (!d.item.isConnected) return rest(); // the list was swapped out mid-drag
     const items = itemsOf(d.item);
@@ -483,6 +517,17 @@
       start(press);
     }
     if (drag && event.pointerId === drag.id) {
+      if (drag.lift) {
+        // The item hangs from the pointer: the far end trails the move, so
+        // a pull down held near the start tips the end up, and a pull
+        // sideways held near the top swings the bottom back.
+        const now = performance.now();
+        const dt = Math.max(1, now - drag.seen.t);
+        const vx = (event.clientX - drag.seen.x) / dt;
+        const vy = (event.clientY - drag.seen.y) / dt;
+        drag.aim = clamp((vy * drag.nx - vx * drag.ny) * 5, -3, 3);
+        drag.seen = { x: event.clientX, y: event.clientY, t: now };
+      }
       drag.px = event.clientX;
       drag.py = event.clientY;
       follow();

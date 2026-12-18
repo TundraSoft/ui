@@ -97,6 +97,7 @@ import { entry as shortcutsEntry } from "./catalogue/shortcuts.ts";
 import { entry as notificationBellEntry } from "./catalogue/notification-bell.ts";
 import { entry as inboxEntry } from "./catalogue/inbox.ts";
 import { entry as statusIslandEntry } from "./catalogue/status-island.ts";
+import { entry as statusMarkEntry } from "./catalogue/status-mark.ts";
 import { entry as streamingTextEntry } from "./catalogue/streaming-text.ts";
 import { entry as likeButtonEntry } from "./catalogue/like-button.ts";
 import { entry as actionStripEntry } from "./catalogue/action-strip.ts";
@@ -348,6 +349,7 @@ const GROUP_OF: Record<string, CatalogueGroup> = {
   "notification-bell": "feedback",
   "inbox": "feedback",
   "status-island": "feedback",
+  "status-mark": "feedback",
   "streaming-text": "feedback",
   "like-button": "actions",
   "action-strip": "actions",
@@ -402,6 +404,7 @@ const splitEntries: ((routes: DemoRoutes, state: CatalogueState) => CatalogueEnt
   shortcutsEntry,
   notificationBellEntry,
   statusIslandEntry,
+  statusMarkEntry,
   streamingTextEntry,
   likeButtonEntry,
   actionStripEntry,
@@ -802,6 +805,22 @@ function entries(routes: DemoRoutes, state: CatalogueState): Omit<CatalogueEntry
               Avatar({ initials: "EF", status: "busy" }),
               Avatar({ initials: "+3" }),
             ],
+          }),
+        ),
+        c(
+          "AvatarGroup fanout — hover, focus (Tab) or tap: the avatars spread one after another and show their names (#cat-avatar-fan)",
+          AvatarGroup({
+            fanout: true,
+            names: ["Ada Lovelace", "Grace Hopper", "Linus Torvalds", "Margaret Hamilton"],
+            ariaLabel: "Editing now: Ada, Grace, Linus, Margaret and 3 more",
+            avatars: [
+              Avatar({ initials: "AL", status: "online" }),
+              Avatar({ initials: "GH" }),
+              Avatar({ initials: "LT", status: "busy" }),
+              Avatar({ initials: "MH" }),
+              Avatar({ initials: "+3" }),
+            ],
+            attrs: { id: "cat-avatar-fan" },
           }),
         ),
       ],
@@ -3883,6 +3902,53 @@ function entries(routes: DemoRoutes, state: CatalogueState): Omit<CatalogueEntry
       name: "otp",
       cases: [
         c(
+          "result states, live — otp:checking / otp:ok / otp:bad on the root (or data-otp-state); bad shakes, clears and refocuses (#cat-otp-states)",
+          html`<div class="stack stack--sm">${
+            Otp({ id: "cat-otp-states", name: "code-states", length: 6, value: "482913", label: "Verification code" })
+          }${
+            row(
+              ...(["checking", "ok", "bad"] as const).map((state) =>
+                Button({
+                  label: `otp:${state}`,
+                  size: "sm",
+                  variant: "outline",
+                  attrs: {
+                    id: `cat-otp-states-${state}`,
+                    "data-demo-event": `otp:${state}`,
+                    "data-demo-target": "#cat-otp-states-1",
+                  },
+                })
+              ),
+            )
+          }</div>`,
+        ),
+        c(
+          "state: rendered by the server — checking (#cat-otp-checking), ok (#cat-otp-ok)",
+          row(
+            Otp({
+              id: "cat-otp-checking",
+              name: "code-c",
+              length: 4,
+              value: "1234",
+              state: "checking",
+              ariaLabel: "Checking",
+            }),
+            Otp({ id: "cat-otp-ok", name: "code-o", length: 4, value: "1234", state: "ok", ariaLabel: "Accepted" }),
+          ),
+        ),
+        c(
+          'state: "bad" with error — a reply after a wrong code: it shakes once, then the cells clear (#cat-otp-bad)',
+          Otp({
+            id: "cat-otp-bad",
+            name: "code-b",
+            length: 4,
+            value: "9999",
+            state: "bad",
+            error: "That code has expired.",
+            ariaLabel: "Refused",
+          }),
+        ),
+        c(
           "SMS code, 3 groups (#otp-sms)",
           Otp({
             id: "otp-sms",
@@ -4255,6 +4321,29 @@ function entries(routes: DemoRoutes, state: CatalogueState): Omit<CatalogueEntry
     {
       name: "select",
       cases: [
+        c(
+          "fit: true — two Selects side by side in a 300px cell share it instead of each holding 12rem (#cat-sel-narrow)",
+          html`
+            <div class="cat-narrow">
+              <div id="cat-sel-narrow" class="grid grid--gap-sm">
+                <div class="col-xs-6">${Select({
+                  id: "cat-sel-narrow-a",
+                  fit: true,
+                  searchable: false,
+                  attrs: { "aria-label": "Status" },
+                  options: ["Active", "Paused"].map((label) => ({ value: label.toLowerCase(), label })),
+                })}</div>
+                <div class="col-xs-6">${Select({
+                  id: "cat-sel-narrow-b",
+                  fit: true,
+                  searchable: false,
+                  attrs: { "aria-label": "Owner" },
+                  options: ["Anyone", "Me"].map((label) => ({ value: label.toLowerCase(), label })),
+                })}</div>
+              </div>
+            </div>
+          `,
+        ),
         c(
           "searchable: 5 — a threshold: three options stay a plain list (#cat-sel-few), eight get the search box (#cat-sel-many)",
           row(
@@ -5229,6 +5318,7 @@ export const catalogueCss =
 .cat-listbox { position: relative; max-width: 24rem; border: var(--border-width) solid var(--color-border); border-radius: var(--radius-md); background: var(--color-surface); overflow: hidden; }
 .cat-own-icon { font-weight: var(--font-weight-semibold); }
 .cat-row-muted { color: var(--color-text-muted); }
+.cat-fold-row { display: flex; align-items: center; justify-content: space-between; gap: var(--space-3); padding: var(--space-2) var(--space-3); border: var(--border-width) solid var(--color-border); border-radius: var(--radius-md); background: var(--color-surface); }
 .cat-alert-before-icon { --alert-aside-indent: calc(var(--alert-icon-size) + var(--space-3)); }
 .cat-alert-before-icon::before { content: ""; flex: 0 0 var(--alert-icon-size); height: var(--alert-icon-size); border-radius: var(--radius-full); background: currentColor; opacity: 0.6; }
 .cat-tip-edge { display: flex; justify-content: flex-end; }

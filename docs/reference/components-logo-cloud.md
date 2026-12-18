@@ -33,10 +33,26 @@ Logos per row from 992px up (two below 576, three between).
 
 ### `LogoCloudTone`
 
-As supplied, or one quiet grey until a logo is hovered or focused.
+As supplied; `muted`, one flat grey until a logo is hovered or focused;
+`grayscale`, the logo's own shapes and shading without colour, a little
+faded, until hovered or focused.
 
 - `"default"`
 - `"muted"`
+- `"grayscale"`
+
+### `LogoCloudReferrerPolicy`
+
+The values of an image's `referrerpolicy`.
+
+- `"no-referrer"`
+- `"no-referrer-when-downgrade"`
+- `"origin"`
+- `"origin-when-cross-origin"`
+- `"same-origin"`
+- `"strict-origin"`
+- `"strict-origin-when-cross-origin"`
+- `"unsafe-url"`
 
 ### `LogoCloudAlign`
 
@@ -55,6 +71,8 @@ Where the title sits (and a short last row of the grid).
 | `width` | `number` | yes | The artwork's own width, in px: with `height` it reserves the logo's box before it loads. |
 | `height` | `number` | yes | The artwork's own height, in px. |
 | `href` | `string` |  | Makes the logo a link — a customer story, the customer's site. |
+| `rel` | `string` |  | The link's `rel` (with `href`): `"nofollow"`, `"sponsored"`, `"noopener"`… Wins over the cloud's `rel`. |
+| `referrerPolicy` | `LogoCloudReferrerPolicy` |  | The image's `referrerpolicy` (with `src`): `"no-referrer"` keeps the page's address from the host serving a third-party logo. Wins over the cloud's `referrerPolicy`. |
 
 ### `LogoCloudProps`
 
@@ -66,7 +84,9 @@ Where the title sits (and a short last row of the grid).
 | `logos` | `LogoCloudLogo[]` | yes |  |
 | `columns` | `LogoCloudColumns` |  | The grid's columns from 992px up. Not used by a marquee. @default "5" |
 | `marquee` | `boolean` |  | One row that scrolls sideways without end, in CSS alone. The list is rendered with a copy either side of it (each hidden from assistive technology, its images without `alt`, its links out of the tab order); the edges fade; it holds still while the pointer is over it or focus is inside it, and the browser brings a focused logo into view. Under reduced motion it is a static wrapped row. |
-| `tone` | `LogoCloudTone` |  | `muted` paints every logo one mid grey (`--logo-cloud-muted-filter`), legible on the light and the dark ground alike, until it is hovered or focused. @default "default" |
+| `tone` | `LogoCloudTone` |  | `muted` paints every logo one mid grey (`--logo-cloud-muted-filter`), legible on the light and the dark ground alike, until it is hovered or focused. It flattens everything, so a logo drawn as a filled badge (a word knocked out of a shape) becomes a grey block: use `grayscale` for those, which drops the colour but keeps the light and dark parts apart (`--logo-cloud-grayscale-filter`, `--logo-cloud-grayscale-opacity`). @default "default" |
+| `rel` | `string` |  | `rel` for every linked logo that does not set its own. |
+| `referrerPolicy` | `LogoCloudReferrerPolicy` |  | `referrerpolicy` for every image logo that does not set its own. |
 | `align` | `LogoCloudAlign` |  | Default: "center". |
 | `loading` | `"lazy" | "eager"` |  | `eager` for a cloud in the first screen. @default "lazy" |
 | `attrs` | `Attrs` |  |  |
@@ -176,8 +196,58 @@ LogoCloud({
 </div>
 ```
 
+### Press badges, linked without endorsing them
+
+`grayscale` drops the colour but keeps light and dark apart, so a word knocked out of a filled badge stays readable (`muted` would flatten it into one grey block). `rel` and `referrerPolicy` on the cloud apply to every logo; one set on a logo wins.
+
+```ts
+LogoCloud({
+  id: "press",
+  title: "Featured in",
+  columns: "4",
+  tone: "grayscale",
+  rel: "nofollow",
+  referrerPolicy: "no-referrer",
+  logos: [
+    {
+      alt: "Woodgrove",
+      src: "https://cdn.example.com/woodgrove.svg",
+      width: 150,
+      height: 40,
+      href: "https://woodgrove.example",
+    },
+    {
+      alt: "Proseware",
+      src: "https://cdn.example.com/proseware.svg",
+      width: 144,
+      height: 40,
+      href: "https://proseware.example",
+      rel: "sponsored nofollow",
+    },
+  ],
+})
+```
+
+```html
+<div class="logo-cloud logo-cloud--4 logo-cloud--grayscale" id="press">
+  <p class="logo-cloud__title" id="press-title">Featured in</p>
+  <ul class="logo-cloud__list" aria-labelledby="press-title">
+    <li class="logo-cloud__item">
+      <a class="logo-cloud__link" href="https://woodgrove.example" rel="nofollow">
+        <img class="logo-cloud__image" src="https://cdn.example.com/woodgrove.svg" alt="Woodgrove" width="150" height="40" loading="lazy" decoding="async" referrerpolicy="no-referrer">
+      </a>
+    </li>
+    <li class="logo-cloud__item">
+      <a class="logo-cloud__link" href="https://proseware.example" rel="sponsored nofollow">
+        <img class="logo-cloud__image" src="https://cdn.example.com/proseware.svg" alt="Proseware" width="144" height="40" loading="lazy" decoding="async" referrerpolicy="no-referrer">
+      </a>
+    </li>
+  </ul>
+</div>
+```
+
 ## CSS hooks
 
 Classes defined by `components/logo-cloud/logo-cloud.css` — structural, token-driven; override from an unlayered stylesheet (see [Theming](../UI-Theming.md)):
 
-`.logo-cloud`, `.logo-cloud--4`, `.logo-cloud--5`, `.logo-cloud--6`, `.logo-cloud--marquee`, `.logo-cloud--muted`, `.logo-cloud--start`, `.logo-cloud__image`, `.logo-cloud__image--svg`, `.logo-cloud__item`, `.logo-cloud__link`, `.logo-cloud__list`, `.logo-cloud__list--copy`, `.logo-cloud__title`, `.logo-cloud__track`, `.logo-cloud__viewport`
+`.logo-cloud`, `.logo-cloud--4`, `.logo-cloud--5`, `.logo-cloud--6`, `.logo-cloud--grayscale`, `.logo-cloud--marquee`, `.logo-cloud--muted`, `.logo-cloud--start`, `.logo-cloud__image`, `.logo-cloud__image--svg`, `.logo-cloud__item`, `.logo-cloud__link`, `.logo-cloud__list`, `.logo-cloud__list--copy`, `.logo-cloud__title`, `.logo-cloud__track`, `.logo-cloud__viewport`

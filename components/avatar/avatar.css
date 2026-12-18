@@ -83,6 +83,123 @@
   margin-inline-start: 0;
 }
 
+/* Avatar fanout (AvatarGroup({ fanout })): each avatar sits in an item that
+   carries the overlap; on hover (a fine pointer), keyboard focus or
+   .is-open (a tap, avatar.js) the items spread one after another and the
+   names under them fade in. Closing runs the stagger the other way. The
+   room for the names is kept while closed, so nothing below moves. */
+.avatar-group--fanout {
+  --avatar-group-overlap: -0.5rem;
+  --avatar-group-spread: var(--space-2);
+  --avatar-group-step: 22ms;
+  display: inline-flex;
+  align-items: flex-start;
+  border-radius: var(--radius-md);
+}
+
+.avatar-group--named {
+  padding-block-end: calc(var(--font-size-2xs) * var(--line-height-tight) + var(--space-1));
+}
+
+.avatar-group--fanout:focus-visible {
+  @mixin focus-ring var(--ring-offset);
+}
+
+.avatar-group--fanout .avatar,
+.avatar-group--fanout .avatar:first-child {
+  margin-inline-start: 0;
+}
+
+.avatar-group__item {
+  --i: 0;
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  margin-inline-start: var(--avatar-group-overlap);
+  transition: margin-inline-start var(--duration-base) var(--ease-out);
+  transition-delay: calc((8 - var(--i)) * var(--avatar-group-step));
+}
+
+.avatar-group__item:first-child {
+  margin-inline-start: 0;
+}
+
+.avatar-group__item:nth-child(2) {
+  --i: 1;
+}
+.avatar-group__item:nth-child(3) {
+  --i: 2;
+}
+.avatar-group__item:nth-child(4) {
+  --i: 3;
+}
+.avatar-group__item:nth-child(5) {
+  --i: 4;
+}
+.avatar-group__item:nth-child(6) {
+  --i: 5;
+}
+.avatar-group__item:nth-child(7) {
+  --i: 6;
+}
+.avatar-group__item:nth-child(n + 8) {
+  --i: 7;
+}
+
+.avatar-group__name {
+  position: absolute;
+  inset-block-start: 100%;
+  margin-block-start: var(--space-1);
+  font-size: var(--font-size-2xs);
+  line-height: var(--line-height-tight);
+  color: var(--color-text-muted);
+  white-space: nowrap;
+  opacity: 0;
+  translate: 0 calc(-1 * var(--space-1));
+  pointer-events: none;
+  transition:
+    opacity var(--duration-fast) var(--ease-out),
+    translate var(--duration-fast) var(--ease-out);
+}
+
+.avatar-group--fanout:is(:focus-visible, .is-open) .avatar-group__item:not(:first-child) {
+  margin-inline-start: var(--avatar-group-spread);
+}
+
+.avatar-group--fanout:is(:focus-visible, .is-open) .avatar-group__item {
+  transition-delay: calc(var(--i) * var(--avatar-group-step));
+}
+
+.avatar-group--fanout:is(:focus-visible, .is-open) .avatar-group__name {
+  opacity: 1;
+  translate: 0 0;
+  transition-delay: calc(80ms + var(--i) * var(--avatar-group-step));
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .avatar-group--fanout:hover .avatar-group__item:not(:first-child) {
+    margin-inline-start: var(--avatar-group-spread);
+  }
+
+  .avatar-group--fanout:hover .avatar-group__item {
+    transition-delay: calc(var(--i) * var(--avatar-group-step));
+  }
+
+  .avatar-group--fanout:hover .avatar-group__name {
+    opacity: 1;
+    translate: 0 0;
+    transition-delay: calc(80ms + var(--i) * var(--avatar-group-step));
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .avatar-group__item,
+  .avatar-group__name {
+    transition: none;
+  }
+}
+
 /* Forced colours replace the presence dot's colour with Canvas and drop its
    ring, so every status vanished. The colours are the meaning (as an icon's
    would be): the dot opts out and keeps them, ringed in Canvas; offline is

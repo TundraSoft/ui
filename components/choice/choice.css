@@ -62,6 +62,7 @@
 /* The mark sits over the box: pulled back by the box's width and the gap. */
 .choice__mark {
   display: grid;
+  flex: none; /* beside a label that wraps, a shrinking mark drew the tick into a strip */
   width: var(--choice-size);
   height: var(--choice-size);
   margin-inline-start: calc(-1 * (var(--choice-size) + var(--space-2)));

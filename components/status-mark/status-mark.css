@@ -1,0 +1,125 @@
+/* StatusMark: a ring and a glyph drawn in strokes. Every stroke has
+   pathLength="1", so one dash of length 1 covers it whatever its real
+   length: the drawing is the dash offset running from 1 to 0
+   (status-mark.js adds .is-waiting — undrawn — then .is-drawing when the
+   mark comes into view). The ring starts at the top. The colour is the
+   tone's, through --status-mark-color. */
+.status-mark {
+  --status-mark-size: 3rem;
+  --status-mark-color: var(--color-success);
+  --status-mark-stroke: 3.5;
+  /* The ring draws, the glyph starts as it closes, the mark settles last. */
+  --status-mark-ring-duration: var(--duration-settle);
+  --status-mark-glyph-duration: var(--duration-enter);
+  display: inline-flex;
+  flex-direction: column;
+  align-items: center;
+  gap: var(--space-2);
+  vertical-align: middle;
+}
+
+.status-mark--sm {
+  --status-mark-size: 1.5rem;
+  --status-mark-stroke: 4.5;
+}
+
+.status-mark--lg {
+  --status-mark-size: 4.5rem;
+  --status-mark-stroke: 3;
+}
+
+.status-mark--danger {
+  --status-mark-color: var(--color-danger);
+}
+
+.status-mark--warning {
+  --status-mark-color: var(--color-warning);
+}
+
+.status-mark__svg {
+  width: var(--status-mark-size);
+  height: var(--status-mark-size);
+  overflow: visible;
+  fill: none;
+  stroke: var(--status-mark-color);
+  stroke-width: var(--status-mark-stroke);
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.status-mark__ring {
+  transform: rotate(-90deg);
+  transform-box: fill-box;
+  transform-origin: center;
+}
+
+.status-mark__caption {
+  font-size: var(--font-size-sm);
+  color: var(--color-text);
+}
+
+.status-mark :is(.status-mark__ring, .status-mark__glyph) {
+  stroke-dasharray: 1;
+  stroke-dashoffset: 0;
+}
+
+.status-mark.is-waiting :is(.status-mark__ring, .status-mark__glyph) {
+  stroke-dashoffset: 1;
+}
+
+.status-mark.is-drawing :is(.status-mark__ring, .status-mark__glyph) {
+  stroke-dashoffset: 1;
+  animation: status-mark-draw var(--status-mark-ring-duration) var(--ease-out) forwards;
+}
+
+.status-mark.is-drawing .status-mark__glyph {
+  animation-duration: var(--status-mark-glyph-duration);
+  animation-delay: calc(var(--status-mark-ring-duration) * 0.8);
+}
+
+.status-mark.is-drawing .status-mark__glyph--2 {
+  animation-delay: calc(var(--status-mark-ring-duration) * 0.8 + var(--status-mark-glyph-duration) * 0.6);
+}
+
+.status-mark.is-drawing .status-mark__svg {
+  animation: status-mark-settle var(--duration-base) var(--ease-out)
+    calc(var(--status-mark-ring-duration) * 0.8 + var(--status-mark-glyph-duration) * 1.4);
+}
+
+@keyframes status-mark-draw {
+  to {
+    stroke-dashoffset: 0;
+  }
+}
+
+@keyframes status-mark-settle {
+  40% {
+    scale: 1.08;
+  }
+}
+
+/* Reduced motion: the script never hides a mark; nothing to draw. */
+@media (prefers-reduced-motion: reduce) {
+  .status-mark :is(.status-mark__ring, .status-mark__glyph) {
+    stroke-dashoffset: 0;
+    animation: none;
+  }
+
+  .status-mark .status-mark__svg {
+    animation: none;
+  }
+}
+
+@media print {
+  .status-mark :is(.status-mark__ring, .status-mark__glyph) {
+    stroke-dashoffset: 0;
+    animation: none;
+  }
+}
+
+/* One colour for all three: the glyph's shape is the meaning. */
+@media (forced-colors: active) {
+  .status-mark__svg {
+    stroke: CanvasText;
+  }
+}

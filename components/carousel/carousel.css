@@ -138,6 +138,122 @@ html:not(.js) .carousel__bar {
   }
 }
 
+/* ------------------------------------------------------------ depth */
+/* `effect: "depth"`: one slide wide, snapping to the middle (the track's
+   padding lets the first and last reach it). carousel.js writes each
+   slide's offset from the middle (--carousel-p, signed; --carousel-d, its
+   size up to 1; --carousel-z) and the slide's content turns away by it,
+   shrinks and dims; the slide itself is never transformed, because it is
+   what the track snaps to. */
+.carousel--depth {
+  /* One length for the slide and for the track's padding around it: a
+     percentage would resolve against the track's content box in one and
+     the carousel in the other. Container units name the carousel in
+     both; before them, a fixed width. */
+  --carousel-depth-width: 18rem;
+  container-type: inline-size;
+  --carousel-depth-turn: 28deg;
+  --carousel-depth-shrink: 0.16;
+  /* Fading the side slides drops their text below 4.5:1, and they are
+     still content a person can read and reach; the turn and the shrink
+     carry the depth. A theme may set a dim (0.45 reads well) where the
+     side slides are pictures rather than text. */
+  --carousel-depth-dim: 0;
+
+  @supports (width: 1cqi) {
+    --carousel-depth-width: min(18rem, 72cqi);
+  }
+}
+
+.carousel--depth .carousel__track {
+  padding-inline: calc((100% - var(--carousel-depth-width)) / 2);
+  padding-block: var(--space-6);
+  scroll-padding-inline: 0;
+}
+
+.carousel--depth .carousel__slide {
+  flex: 0 0 var(--carousel-depth-width);
+  scroll-snap-align: center;
+  perspective: 56rem;
+  z-index: var(--carousel-z, auto);
+}
+
+.carousel--depth .carousel__slide > * {
+  transform:
+    rotateY(calc(var(--carousel-p, 0) * -1 * var(--carousel-depth-turn)))
+    scale(calc(1 - var(--carousel-d, 0) * var(--carousel-depth-shrink)));
+  opacity: calc(1 - var(--carousel-d, 0) * var(--carousel-depth-dim));
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .carousel--depth .carousel__slide > * {
+    transform: none;
+  }
+}
+
+/* --------------------------------------------------------- coverflow */
+/* `effect: "coverflow"` (rendered with .carousel--depth, so the layout
+   and the script are the same): each neighbour is pulled towards the
+   middle by --carousel-coverflow-pull of its own width per step, so it
+   tucks in behind the middle slide, turned by --carousel-coverflow-turn,
+   shrunk and out of focus by its distance (--carousel-a, up to 2). Blur, not fading, carries the
+   distance; the middle slide is never filtered, so its text keeps its
+   contrast. */
+.carousel--coverflow {
+  --carousel-coverflow-blur: 3px;
+  --carousel-coverflow-darken: 0.12;
+}
+
+/* The three looks are knob values on the one transform below, so a theme
+   can tune any of them (or make a fourth) the same way. */
+.carousel--coverflow-tilt {
+  --carousel-coverflow-pull: 50%;
+  --carousel-coverflow-turn: 38deg;
+  --carousel-coverflow-shrink: 0.1;
+}
+
+.carousel--coverflow-overlap {
+  --carousel-coverflow-pull: 45%;
+  --carousel-coverflow-turn: 0deg;
+  --carousel-coverflow-shrink: 0.14;
+}
+
+.carousel--coverflow-side {
+  --carousel-coverflow-pull: 0%;
+  --carousel-coverflow-turn: 0deg;
+  --carousel-coverflow-shrink: 0.12;
+}
+
+.carousel--coverflow-side .carousel__track {
+  gap: var(--space-1);
+}
+
+.carousel--coverflow .carousel__slide {
+  perspective: 62rem;
+}
+
+.carousel--coverflow .carousel__slide > * {
+  transform:
+    translateX(calc(var(--carousel-p, 0) * -1 * var(--carousel-coverflow-pull)))
+    rotateY(calc(clamp(-1, var(--carousel-p, 0), 1) * -1 * var(--carousel-coverflow-turn)))
+    scale(calc(1 - var(--carousel-a, 0) * var(--carousel-coverflow-shrink)));
+  filter:
+    blur(calc(var(--carousel-a, 0) * var(--carousel-coverflow-blur)))
+    brightness(calc(1 - var(--carousel-a, 0) * var(--carousel-coverflow-darken)));
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .carousel--coverflow .carousel__slide > * {
+    transform: none;
+  }
+}
+
+@media print {
+  .carousel--coverflow .carousel__slide > * {
+    filter: none;
+  }
+}
+
 /* ------------------------------------------------- side buttons */
 /* `controls: "sides"`: one round button at each middle edge of the
    frame around the track. Outside the slides when the page has room

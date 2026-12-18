@@ -48,6 +48,19 @@
   text-align: center;
 }
 
+/* Odometer: a strip turns for --rolling-ms (rolling-number.js: longer for
+   a longer turn) and eases out, no overshoot — a meter's wheels do not
+   bounce. While the wheels turn, their top and bottom fade so the digits
+   passing through read as motion, not as a stack of numbers (a mask
+   reads only alpha: the gradient's colour is not a colour on screen). */
+.rolling-number--odometer .rolling-number__strip {
+  transition: translate var(--rolling-ms, var(--duration-slow)) var(--ease-out);
+}
+
+.rolling-number--odometer.is-spinning .rolling-number__column {
+  mask-image: linear-gradient(transparent, black 20%, black 80%, transparent);
+}
+
 /* A column arriving (the number grew a digit) drops in. */
 .rolling-number__column.is-new {
   animation: ui-fade-in var(--duration-slow) var(--ease-out);

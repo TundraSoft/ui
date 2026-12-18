@@ -100,6 +100,7 @@ import { usage as shortcutsUsage } from "./usage/shortcuts.ts";
 import { usage as notificationBellUsage } from "./usage/notification-bell.ts";
 import { usage as inboxUsage } from "./usage/inbox.ts";
 import { usage as statusIslandUsage } from "./usage/status-island.ts";
+import { usage as statusMarkUsage } from "./usage/status-mark.ts";
 import { usage as streamingTextUsage } from "./usage/streaming-text.ts";
 import { usage as likeButtonUsage } from "./usage/like-button.ts";
 import { usage as actionStripUsage } from "./usage/action-strip.ts";
@@ -183,6 +184,7 @@ const splitUsage: Record<string, UsageExample[]>[] = [
   notificationBellUsage,
   inboxUsage,
   statusIslandUsage,
+  statusMarkUsage,
   streamingTextUsage,
   likeButtonUsage,
   actionStripUsage,
@@ -260,6 +262,18 @@ const ownUsage: Record<string, UsageExample[]> = {
       title: "Who is on the project",
       render: () =>
         AvatarGroup({ avatars: [Avatar({ initials: "AL" }), Avatar({ initials: "GH" }), Avatar({ initials: "+3" })] }),
+    },
+    {
+      title: "A stack that fans out and names its people",
+      note:
+        "`fanout` spreads the avatars one after another on hover, keyboard focus or a tap, with each `names` entry under its face; the group is named for assistive technology by `ariaLabel` or the names joined.",
+      render: () =>
+        AvatarGroup({
+          fanout: true,
+          names: ["Ada Lovelace", "Grace Hopper"],
+          avatars: [Avatar({ initials: "AL" }), Avatar({ initials: "GH" }), Avatar({ initials: "+3" })],
+          ariaLabel: "Editing now: Ada, Grace and 3 more",
+        }),
     },
   ],
   "components/badge": [
@@ -1832,6 +1846,20 @@ const ownUsage: Record<string, UsageExample[]> = {
         'One `autocomplete="one-time-code"` input submits under `name`; the cells are an enhancement. `autoSubmit` submits the form when the last cell fills.',
       render: () =>
         Otp({ id: "sms-code", name: "code", label: "Enter the code we texted you", groups: 3, autoSubmit: true }),
+    },
+    {
+      title: "The reply after a wrong code",
+      note:
+        'Inside a `form[data-action]` the cells already show `checking` while the request runs. A reply that swaps the Otp back in with `state: "bad"` shakes it once, clears the cells and focuses the first. `ok` shows a tick. An app can also dispatch `otp:ok` / `otp:bad` on the root.',
+      render: () =>
+        Otp({
+          id: "sms-code",
+          name: "code",
+          label: "Enter the code we texted you",
+          state: "bad",
+          error: "That code did not work. Try again.",
+          autoSubmit: true,
+        }),
     },
   ],
   "components/page-header": [

@@ -146,6 +146,12 @@ export const siteCss = `/* Harness-only layout for the demo site — not part of
  * would: after 300 ms, `done()` with the value `<field value>:<text>` and
  * the lead cloned from `<template data-demo-lead="<field value>">`.
  *
+ * `[data-demo-call="<global>.<fn>"]` calls that script API on click, once
+ * per element `data-demo-target` matches (all of them), with the element
+ * as its argument — `uiMarks.draw`, `uiEffects.decode` replay a case. With
+ * `data-demo-add="<n>"` the element's `data-value` plus n goes along as a
+ * second argument (`uiRolling.set` steps a number).
+ *
  * A template with `data-demo-progress` (optionally a byte total, default
  * 100) also reports an upload while it waits: `rapid:progress { url,
  * loaded, total }` on the target in eight even steps, the last one full,
@@ -178,6 +184,18 @@ export const demoHarnessJs = `/* Demo harness: rAPId stand-ins (examples/pages/s
     const selector = button.getAttribute("data-demo-target");
     const target = (selector && document.querySelector(selector)) || document;
     target.dispatchEvent(new CustomEvent(button.getAttribute("data-demo-event"), { bubbles: true, detail }));
+  });
+  document.addEventListener("click", (event) => {
+    const button = event.target.closest?.("[data-demo-call]");
+    if (!button) return;
+    const [api, name] = button.getAttribute("data-demo-call").split(".");
+    const fn = window[api]?.[name];
+    if (typeof fn !== "function") return;
+    const add = button.getAttribute("data-demo-add");
+    document.querySelectorAll(button.getAttribute("data-demo-target") || "[data-none]").forEach((el) => {
+      if (add === null) fn(el);
+      else fn(el, Math.max(0, Number(el.dataset.value || 0) + Number(add)));
+    });
   });
 
   if (window.rapid || !document.querySelector("[data-demo-runtime]")) return;

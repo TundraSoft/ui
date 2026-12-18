@@ -378,6 +378,11 @@ export const COMPONENTS: Record<string, ComponentInfo> = {
     icon: "mail",
     blurb: "Notifications under a bell: unread tabs, mark read, live arrivals.",
   },
+  "status-mark": {
+    label: "Status mark",
+    icon: "checkCircle",
+    blurb: "A tick, a cross or a warning that draws itself in strokes.",
+  },
   "status-island": {
     label: "Status island",
     icon: "clock",
@@ -565,7 +570,7 @@ export const COMPONENT_TREE: readonly {
     sections: [
       {
         label: "Messages",
-        items: ["alert", "toast", "banner", "consent", "notification-bell", "inbox", "status-island"],
+        items: ["alert", "toast", "banner", "consent", "notification-bell", "inbox", "status-island", "status-mark"],
       },
       { label: "Dialogs & guides", items: ["modal", "sheet", "tour"] },
       { label: "Connection & loading", items: ["live-status", "loading-bar", "streaming-text"] },

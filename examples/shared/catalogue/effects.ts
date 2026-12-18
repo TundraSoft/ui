@@ -9,6 +9,7 @@ import { Toast } from "../../../components/toast/toast.ts";
 import { Badge } from "../../../components/badge/badge.ts";
 import { tipAttrs } from "../../../components/tooltip/tooltip.ts";
 import { Icon, type IconName } from "../../../shared/icons.ts";
+import { Icon } from "../../../shared/icons.ts";
 import { caseOf, caseRow, type CatalogueEntryInput, type CatalogueState } from "../catalogue.ts";
 import type { DemoRoutes } from "../data.ts";
 
@@ -179,6 +180,76 @@ export function entry(routes: DemoRoutes, _state: CatalogueState): CatalogueEntr
             )}</ul>
           </div>
         `,
+      ),
+      caseOf(
+        "SwipeRow actions — drag a row sideways (finger or mouse) to uncover its buttons: Pin on the start side, Archive and Delete on the end; a long swipe past half the row runs the outer one (fullSwipe); ←/→ on a focused row, Tab into a button, Escape or a click elsewhere closes it (#cat-fx-actions)",
+        html`<div data-demo-runtime><ul class="stack stack--sm" id="cat-fx-actions">${
+          ["Invoice from Northwind", "Your export is ready", "Weekly digest"].map((title, i) =>
+            SwipeRow({
+              id: `cat-fx-act-${i}`,
+              content: Card({ title, body: "Swipe either way.", attrs: { class: "card--flat" } }),
+              fullSwipe: true,
+              actions: {
+                start: [{ label: "Pin", icon: Icon("star", { size: 16 }), tone: "accent" }],
+                end: [
+                  { label: "Archive", icon: Icon("download", { size: 16 }), tone: "warning" },
+                  {
+                    label: "Delete",
+                    icon: Icon("trash", { size: 16 }),
+                    tone: "danger",
+                    action: inert ? "?fx-delete" : `${routes.toast}/missing`,
+                    attrs: effectAttrs({ fold: true }),
+                  },
+                ],
+              },
+            })
+          )
+        }</ul>${inert ? html`<template data-demo-fragment="?fx-delete" data-demo-delay="400"></template>` : ""}</div>`,
+      ),
+      caseOf(
+        "fold — delete collapse: the row folds away as soon as its delete leaves, and comes back (with a shake) when the delete fails (#cat-fx-fold)",
+        html`<div data-demo-runtime><ul class="stack stack--sm" id="cat-fx-fold">${
+          [["Draft — Q3 plan", "?fx-delete"], ["Old API key", "?fx-delete"], [
+            "Locked file (delete fails)",
+            "?fx-delete-fails",
+          ]]
+            .map(([label, action], i) =>
+              html`
+                <li id="cat-fx-fold-${String(i)}"
+                  class="cat-fold-row"><span>${label}</span><form method="post" ${renderAttrs({
+                    action: inert ? action : `${routes.toast}/missing`,
+                    "data-action": inert ? action : `${routes.toast}/missing`,
+                    "data-target": `#cat-fx-fold-${i}`,
+                    "data-swap": "outer",
+                    ...effectAttrs({ fold: true }),
+                  })}>${Button({ label: "Delete", size: "sm", variant: "ghost", type: "submit" })}</form></li>
+              `
+            )
+        }</ul>${inert ? html`<template data-demo-fragment="?fx-delete" data-demo-delay="400"></template>` : ""}</div>`,
+      ),
+      caseOf(
+        'decode — the heading scrambles and settles left to right when it scrolls into view; "hover" plays it again on pointer entry (#cat-fx-decode)',
+        html`
+          <div class="stack stack--sm"
+            id="cat-fx-decode"><h3 class="m-0" ${renderAttrs(
+              effectAttrs({ decode: "hover" }),
+            )}>Ship faster with fewer meetings</h3><p class="m-0 text-muted" ${renderAttrs(
+              effectAttrs({ decode: true }),
+            )}>Status: all systems operational</p>${Button({
+              label: "Replay",
+              size: "sm",
+              variant: "outline",
+              attrs: { "data-demo-call": "uiEffects.decode", "data-demo-target": "#cat-fx-decode [data-decode]" },
+            })}</div>
+        `,
+      ),
+      caseOf(
+        'theme wipe — data-theme-transition="wipe" on a theme toggle: the new palette grows as a circle from the button (#cat-fx-wipe)',
+        Button({
+          label: "Switch theme",
+          variant: "outline",
+          attrs: { id: "cat-fx-wipe", "data-theme-toggle": "", "data-theme-transition": "wipe" },
+        }),
       ),
       caseOf(
         "morph — a shared name lets a swap grow one element into the next (#cat-fx-morph)",

@@ -194,7 +194,74 @@
     let i = index;
     if (loop) i = (i + slides.length) % slides.length;
     else i = Math.max(0, Math.min(slides.length - 1, i));
-    track.scrollTo({ left: targetOf(track, slides[i]), behavior: smooth && !reduced() ? "smooth" : "instant" });
+    const behavior = smooth && !reduced() ? "smooth" : "instant";
+    if (depthy(root)) {
+      // Depth: slides snap to the middle, so the target is the slide's
+      // centre on the track's (measured, right to left included).
+      const t = track.getBoundingClientRect();
+      const r = slides[i].getBoundingClientRect();
+      track.scrollTo({ left: track.scrollLeft + (r.left + r.width / 2) - (t.left + t.width / 2), behavior });
+      return;
+    }
+    track.scrollTo({ left: targetOf(track, slides[i]), behavior });
+  }
+
+  /* ------------------------------------------------------------ depth */
+  // `.carousel--depth`: every slide's offset from the track's middle, in
+  // slides (--carousel-p, signed, at most ±1.5; --carousel-d its size up
+  // to 1; --carousel-a the same up to 2, for coverflow, which reaches ±3;
+  // --carousel-z the stacking), written per scroll frame; CSS turns
+  // the slide's content away and shrinks and dims it. The slide itself
+  // stays untransformed — it is the snap target, and snapping measures
+  // transformed boxes. The slide nearest the middle is the active one.
+  const depthy = (root) => root.classList.contains("carousel--depth");
+  function depth(root) {
+    const track = trackOf(root);
+    const slides = slidesOf(root);
+    if (!track) return;
+    let frame = 0;
+    const paint = () => {
+      frame = 0;
+      if (stacked(root)) {
+        slides.forEach((slide) => {
+          slide.style.removeProperty("--carousel-p");
+          slide.style.removeProperty("--carousel-d");
+          slide.style.removeProperty("--carousel-a");
+          slide.style.removeProperty("--carousel-z");
+        });
+        return;
+      }
+      const t = track.getBoundingClientRect();
+      const middle = t.left + t.width / 2;
+      const gap = parseFloat(getComputedStyle(track).columnGap) || 0;
+      let best = 0;
+      let nearest = Infinity;
+      // Coverflow pulls the further slides in, so they need their real
+      // distance (up to three away) and a stacking order per step.
+      const flow = root.classList.contains("carousel--coverflow");
+      const reach = flow ? 3 : 1.5;
+      slides.forEach((slide, i) => {
+        const r = slide.getBoundingClientRect();
+        const off = (r.left + r.width / 2 - middle) / ((r.width + gap) || 1);
+        const p = Math.max(-reach, Math.min(reach, off));
+        const d = Math.min(1, Math.abs(p));
+        slide.style.setProperty("--carousel-p", p.toFixed(3));
+        slide.style.setProperty("--carousel-d", d.toFixed(3));
+        slide.style.setProperty("--carousel-a", Math.min(2, Math.abs(p)).toFixed(3));
+        slide.style.setProperty("--carousel-z", String(10 - Math.round((flow ? Math.abs(p) : d) * 3)));
+        if (Math.abs(off) < nearest) {
+          nearest = Math.abs(off);
+          best = i;
+        }
+      });
+      setActive(root, best);
+    };
+    const schedule = () => {
+      if (!frame) frame = requestAnimationFrame(paint);
+    };
+    track.addEventListener("scroll", schedule, { passive: true });
+    addEventListener("resize", schedule);
+    paint();
   }
 
   function current(root) {
@@ -254,8 +321,9 @@
       const ratios = new Map();
       const io = new IntersectionObserver((entries) => {
         for (const e of entries) ratios.set(e.target, e.intersectionRatio);
-        // A pinned carousel's active slide follows the page (followPage).
-        if (pinned(root)) return;
+        // A pinned carousel's active slide follows the page (followPage),
+        // a depth one's the middle (depth).
+        if (pinned(root) || depthy(root)) return;
         let best = 0;
         let bestRatio = -1;
         slides.forEach((slide, i) => {
@@ -308,6 +376,7 @@
       paged.add(root);
       layoutPage(root);
     }
+    if (depthy(root)) depth(root);
     schedule(root);
   }
 

@@ -115,6 +115,7 @@
     "./split-pane": "./components/split-pane/split-pane.ts",
     "./stat": "./components/stat/stat.ts",
     "./status-island": "./components/status-island/status-island.ts",
+    "./status-mark": "./components/status-mark/status-mark.ts",
     "./streaming-text": "./components/streaming-text/streaming-text.ts",
     "./switch": "./components/switch/switch.ts",
     "./tabs": "./components/tabs/tabs.ts",

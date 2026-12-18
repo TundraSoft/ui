@@ -794,6 +794,38 @@ function doubledAttributes(markup: string, name: string): string[] {
   );
 }
 
+/* ------------------------------------- Otp result states, Select width */
+{
+  const { Otp } = await import("../../components/otp/otp.ts");
+  const plain = out(Otp({ id: "o", name: "code" }));
+  check(
+    !plain.includes("data-otp-state") && plain.includes('data-label-bad="That code did not work. Try again."') &&
+      /<span class="otp__done" aria-hidden="true"><svg/.test(plain) &&
+      /<span class="sr-only" aria-live="polite" data-otp-live><\/span>/.test(plain),
+    `Otp: the tick, the live region and the state words are in the markup, no state by default (${plain})`,
+  );
+  const bad = out(Otp({ id: "b", name: "code", state: "bad", error: "Expired" }));
+  check(
+    bad.includes('data-otp-state="bad"') &&
+      /data-otp-live>That code did not work\. Try again\.<\/span>/.test(bad),
+    `Otp({ state: "bad" }): the state and its words render (${bad})`,
+  );
+  const { Select } = await import("../../components/select/select.ts");
+  const selOpts = [{ value: "a", label: "A" }];
+  const fitted = render(Select({ id: "f", fit: true, options: selOpts }));
+  const plainSel = render(Select({ id: "p", options: selOpts }));
+  check(
+    /class="select select--fit"/.test(fitted) && !plainSel.includes("select--fit"),
+    `Select({ fit }) does not mark the root .select--fit (${fitted.slice(0, 200)})`,
+  );
+  const css = await readTextFile("components/select/select.css");
+  check(
+    /min-width: var\(--select-min-width, 12rem\)/.test(css) && !/--select-min-width:\s*12rem/.test(css) &&
+      /\.select--fit \{\s*min-width: 0;/.test(css),
+    "Select: the 12rem floor must stay a knob ancestors can set, and .select--fit must drop it",
+  );
+}
+
 /* --------------------- 0.38: pricing spotlight, resend, uptime, toast markup */
 {
   const { PricingTable } = await import("../../components/pricing/pricing.ts");
@@ -1069,6 +1101,38 @@ function doubledAttributes(markup: string, name: string): string[] {
   );
 }
 
+/* ----------------------- LogoCloud: rel, referrerPolicy, grayscale tone */
+{
+  const { LogoCloud } = await import("../../components/logo-cloud/logo-cloud.ts");
+  const logo = (alt: string, extra: Record<string, string> = {}) => ({
+    alt,
+    src: `/${alt}.svg`,
+    width: 100,
+    height: 40,
+    href: `/${alt}`,
+    ...extra,
+  });
+  const cloud = out(LogoCloud({
+    ariaLabel: "Press",
+    rel: "nofollow",
+    referrerPolicy: "no-referrer",
+    tone: "grayscale",
+    logos: [logo("a"), logo("b", { rel: "sponsored", referrerPolicy: "origin" })],
+  }));
+  check(
+    /<a class="logo-cloud__link" href="\/a"\s+rel="nofollow">/.test(cloud) &&
+      /<a class="logo-cloud__link" href="\/b"\s+rel="sponsored">/.test(cloud) &&
+      /src="\/a\.svg"[^>]*referrerpolicy="no-referrer"/.test(cloud) &&
+      /src="\/b\.svg"[^>]*referrerpolicy="origin"/.test(cloud) && cloud.includes("logo-cloud--grayscale"),
+    `LogoCloud: rel / referrerPolicy (cloud default, logo wins) or the grayscale tone did not render (${cloud})`,
+  );
+  const plainCloud = out(LogoCloud({ ariaLabel: "Press", logos: [logo("a")] }));
+  check(
+    !/\srel=|referrerpolicy=|logo-cloud--grayscale/.test(plainCloud),
+    `LogoCloud: rel, referrerpolicy or the grayscale class rendered when not asked for (${plainCloud})`,
+  );
+}
+
 /* ----------------------------------------------------- one class per tag */
 {
   const sw = out(Switch({ label: "x", attrs: { class: "own" } }));
@@ -1118,6 +1182,105 @@ function doubledAttributes(markup: string, name: string): string[] {
   const ids = [...sidebar.matchAll(/\sid="([^"]+)"/g)].map((m) => m[1]);
   const repeated = ids.filter((id, i) => ids.indexOf(id) !== i);
   check(repeated.length === 0, `Sidebar without an id repeats ids across sections (${repeated.join(", ")})`);
+}
+
+/* ------------- motion round 3: odometer, fanout, swipe actions, marks, depth */
+{
+  const { RollingNumber } = await import("../../components/rolling-number/rolling-number.ts");
+  const { Avatar, AvatarGroup } = await import("../../components/avatar/avatar.ts");
+  const { effectAttrs, SwipeRow } = await import("../../components/effects/effects.ts");
+  const { StatusMark } = await import("../../components/status-mark/status-mark.ts");
+  const { Carousel } = await import("../../components/carousel/carousel.ts");
+  const { sortableAttrs, SortableList } = await import("../../components/sortable/sortable.ts");
+
+  const odo = out(RollingNumber({ value: 5, effect: "odometer" }));
+  check(
+    odo.includes('class="rolling-number rolling-number--odometer"') && odo.includes('data-rolling-effect="odometer"'),
+    `RollingNumber({ effect: "odometer" }) (${odo})`,
+  );
+  check(
+    !out(RollingNumber({ value: 5 })).includes("data-rolling-effect"),
+    "RollingNumber: an effect attribute by default",
+  );
+
+  const plain = out(AvatarGroup({ avatars: [Avatar({ initials: "A" })] }));
+  check(/^<div\s+class="avatar-group">/.test(plain), `AvatarGroup: plain markup changed (${plain})`);
+  const fan = out(
+    AvatarGroup({ fanout: true, names: ["Ada", ""], avatars: [Avatar({ initials: "A" }), Avatar({ initials: "+1" })] }),
+  );
+  check(
+    fan.includes("avatar-group--fanout avatar-group--named") && fan.includes('role="group"') &&
+      fan.includes('aria-label="Ada"') && fan.includes('tabindex="0"') && fan.includes("data-avatar-fanout") &&
+      (fan.match(/avatar-group__item/g) ?? []).length === 2 && (fan.match(/avatar-group__name/g) ?? []).length === 1,
+    `AvatarGroup({ fanout, names }) (${fan})`,
+  );
+
+  const fx = effectAttrs({ decode: "hover", fold: "#row" });
+  check(
+    fx["data-decode"] === "hover" && fx["data-fold"] === "#row",
+    `effectAttrs({ decode, fold }) (${JSON.stringify(fx)})`,
+  );
+  const fx2 = effectAttrs({ decode: true, fold: true });
+  check(fx2["data-decode"] === "" && fx2["data-fold"] === "", `effectAttrs({ decode: true, fold: true })`);
+
+  const row = out(SwipeRow({
+    id: "r1",
+    content: html`x`,
+    fullSwipe: true,
+    csrfToken: "tok",
+    actions: {
+      start: [{ label: "Pin", tone: "accent" }],
+      end: [{ label: "Open", href: "/o" }, { label: "Delete", tone: "danger", action: "/d", fields: { id: "7" } }],
+    },
+  }));
+  check(
+    row.includes("swipe-row swipe-row--actions") && row.includes("data-swipe-actions") &&
+      row.includes("data-swipe-full") && row.includes("data-swipe-open") &&
+      !row.includes("data-swipe-dismiss") && !row.includes("swipe-row__under") &&
+      /data-swipe-actions-side="start"[\s\S]*data-swipe-act[\s\S]*Pin/.test(row) &&
+      /<a\s+class="swipe-row__action swipe-row__action--neutral" href="\/o">/.test(row) &&
+      /<form method="post" class="swipe-row__form"[^>]*action="\/d"[^>]*data-action="\/d"[^>]*data-target="#r1"[^>]*data-swap="outer"/
+        .test(row) &&
+      row.includes('name="id" value="7"') && row.includes('value="tok"'),
+    `SwipeRow({ actions }) (${row})`,
+  );
+  check(
+    (row.match(/<form/g) ?? []).length === 1,
+    `SwipeRow({ actions }): one form per posting action, none around the row (${row})`,
+  );
+
+  for (const tone of ["success", "danger", "warning"] as const) {
+    const mark = out(StatusMark({ tone }));
+    check(
+      mark.includes(`status-mark--${tone}`) && mark.includes("data-status-mark") && mark.includes('role="img"') &&
+        (mark.match(/pathLength="1"/g) ?? []).length === (tone === "success" ? 2 : 3),
+      `StatusMark({ tone: "${tone}" }) (${mark})`,
+    );
+  }
+  const still = out(StatusMark({ tone: "success", draw: false, caption: "Sent" }));
+  check(
+    !still.includes("data-status-mark") && still.includes('<span class="status-mark__caption">Sent</span>'),
+    `StatusMark({ draw: false, caption }) (${still})`,
+  );
+
+  const depth = out(Carousel({ ariaLabel: "x", items: [html`a`], effect: "depth" }));
+  check(depth.includes("carousel--depth"), `Carousel({ effect: "depth" }) (${depth.slice(0, 120)})`);
+  check(!out(Carousel({ ariaLabel: "x", items: [html`a`] })).includes("carousel--depth"), "Carousel: depth by default");
+  const flow = out(Carousel({ ariaLabel: "x", items: [html`a`], effect: "coverflow" }));
+  check(
+    flow.includes("carousel--depth") && flow.includes("carousel--coverflow carousel--coverflow-tilt") &&
+      !depth.includes("carousel--coverflow") &&
+      out(Carousel({ ariaLabel: "x", items: [html`a`], effect: "coverflow", coverflow: "side" })).includes(
+        "carousel--coverflow-side",
+      ),
+    `Carousel({ effect: "coverflow" }) rides on the depth layout (${flow.slice(0, 160)})`,
+  );
+
+  check(sortableAttrs({ lift: true })["data-sortable-lift"] === "", "sortableAttrs({ lift })");
+  check(
+    out(SortableList({ id: "s", items: [{ id: "a", label: "A" }], lift: true })).includes("data-sortable-lift"),
+    "SortableList({ lift })",
+  );
 }
 
 /* ------------------------------------------------- no form inside a form */
@@ -4046,6 +4209,7 @@ if (await pathExists("dist/ui.js") && await pathExists("dist/ui.css")) {
     "../../components/notification-bell/notification-bell.ts"
   );
   const { STATUS_ISLAND_LABELS, StatusIsland } = await import("../../components/status-island/status-island.ts");
+  const { STATUS_MARK_LABELS, StatusMark } = await import("../../components/status-mark/status-mark.ts");
   const { ToggleGroup } = await import("../../components/toggle/toggle.ts");
   const { Tour, TOUR_LABELS } = await import("../../components/tour/tour.ts");
   const { Transfer, TRANSFER_LABELS } = await import("../../components/transfer/transfer.ts");
@@ -4110,7 +4274,9 @@ if (await pathExists("dist/ui.js") && await pathExists("dist/ui.css")) {
     NUMBER_INPUT_LABELS,
     (labels) => NumberInput({ id: "n", name: "n", labels }),
   );
-  labelled("Otp", OTP_LABELS, (labels) => Otp({ id: "o", name: "o", length: 2, labels }));
+  labelled("Otp", OTP_LABELS, (labels) => Otp({ id: "o", name: "o", length: 2, labels }), {
+    readers: ["components/otp/otp.js"],
+  });
   labelled(
     "Pagination",
     PAGINATION_LABELS,
@@ -4263,6 +4429,14 @@ if (await pathExists("dist/ui.js") && await pathExists("dist/ui.css")) {
     STATUS_ISLAND_LABELS,
     (labels) => StatusIsland({ state: "busy", text: "1", detail: html`2`, labels }),
     { readers: ["components/status-island/status-island.js"] },
+  );
+  labelled(
+    "StatusMark",
+    STATUS_MARK_LABELS,
+    (labels) =>
+      html`${StatusMark({ tone: "success", labels })}${StatusMark({ tone: "danger", labels })}${
+        StatusMark({ tone: "warning", labels })
+      }`,
   );
   labelled("Tour", TOUR_LABELS, (labels) => Tour({ id: "tr", steps: [{ title: "1", body: "2" }], labels }));
   labelled(

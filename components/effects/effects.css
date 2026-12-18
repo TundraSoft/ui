@@ -693,3 +693,168 @@
     color: HighlightText;
   }
 }
+
+/* ---------------------------------------------------------------- decode */
+/* effects.js: while the text decodes, a visually hidden copy is what a
+   screen reader reads and the shown part is aria-hidden; the characters
+   still scrambling take the accent, the rest keeps its place unseen. */
+.effect-decode__text {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+.effect-decode__glyphs {
+  color: var(--effect-decode-color, var(--color-accent));
+}
+
+.effect-decode__rest {
+  opacity: 0;
+}
+
+.is-decoding {
+  position: relative;
+}
+
+/* --------------------------------------------------------- swipe actions */
+/* SwipeRow({ actions }) (shared/js/swipe-actions.js): the row's card slides
+   by --swipe-x (CSSOM) to uncover the action boxes pinned to each side
+   under it. Settling back or open eases on the drawer curve. A long swipe
+   (data-swipe-full) past half the row stretches the outermost action
+   across what is uncovered (--swipe-open) and fades the others.
+   Without the script the buttons sit in the row, in flow. */
+.swipe-row--actions {
+  background: var(--color-surface-sunken);
+}
+
+.swipe-row--actions .swipe-row__card {
+  z-index: 1;
+  translate: var(--swipe-x, 0px) 0;
+  touch-action: pan-y;
+  -webkit-user-select: none;
+  user-select: none;
+}
+
+.swipe-row--actions.is-swipe-dragging .swipe-row__card {
+  cursor: grabbing;
+}
+
+.swipe-row--actions.is-swipe-settling .swipe-row__card {
+  transition: translate var(--duration-settle) var(--ease-drawer);
+}
+
+.swipe-row__actions {
+  position: absolute;
+  inset-block: 0;
+  display: flex;
+  width: max-content;
+}
+
+.swipe-row__actions--start {
+  inset-inline-start: 0;
+}
+
+.swipe-row__actions--end {
+  inset-inline-end: 0;
+}
+
+.swipe-row__action {
+  display: inline-flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: var(--space-1);
+  min-width: var(--swipe-action-width, 4.5rem);
+  padding-inline: var(--space-3);
+  border: 0;
+  font: inherit;
+  font-size: var(--font-size-xs);
+  font-weight: var(--font-weight-semibold);
+  text-decoration: none;
+  cursor: pointer;
+  background: var(--color-surface-sunken);
+  color: var(--color-text);
+  transition:
+    flex-grow var(--duration-base) var(--ease-out),
+    opacity var(--duration-fast) var(--ease-out);
+}
+
+.swipe-row__action:focus-visible {
+  @mixin focus-ring calc(var(--ring-width) * -1);
+}
+
+.swipe-row__action--accent {
+  background: var(--color-accent);
+  color: var(--color-accent-contrast);
+}
+
+.swipe-row__action--success {
+  background: var(--color-success);
+  color: var(--color-success-contrast);
+}
+
+.swipe-row__action--warning {
+  background: var(--color-warning);
+  color: var(--color-warning-contrast);
+}
+
+.swipe-row__action--danger {
+  background: var(--color-danger);
+  color: var(--color-danger-contrast);
+}
+
+.swipe-row--actions .swipe-row__form {
+  display: flex;
+}
+
+.swipe-row.is-swipe-full .swipe-row__actions {
+  width: var(--swipe-open, max-content);
+}
+
+.swipe-row.is-swipe-full [data-swipe-outer] {
+  flex-grow: 1;
+}
+
+.swipe-row.is-swipe-full .swipe-row__action:not([data-swipe-outer]) {
+  opacity: 0;
+}
+
+/* The outermost action's form stretches with it. */
+.swipe-row.is-swipe-full .swipe-row__form:has([data-swipe-outer]) {
+  flex-grow: 1;
+}
+
+@media (scripting: none) {
+  .swipe-row--actions {
+    display: flex;
+    align-items: stretch;
+  }
+
+  .swipe-row--actions .swipe-row__card {
+    flex: 1;
+    min-width: 0;
+  }
+
+  .swipe-row__actions {
+    position: static;
+  }
+
+  .swipe-row__actions--start {
+    order: -1;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .swipe-row--actions.is-swipe-settling .swipe-row__card {
+    transition: none;
+  }
+}
+
+@media (forced-colors: active) {
+  .swipe-row__action {
+    border: var(--border-width) solid ButtonText;
+  }
+}
