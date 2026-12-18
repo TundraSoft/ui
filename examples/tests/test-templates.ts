@@ -6253,6 +6253,29 @@ if (await pathExists("dist/ui.js") && await pathExists("dist/ui.css")) {
   check(rcss.includes(":root:has(.layout--rail)"), "rail.css: --layout-tabbar-height published on :root");
 }
 
+// Brevily: a rolling price keeps the page's locale in the browser (an en-IN
+// browser turned "$19" into "US$19"), and currencyDisplay reaches the format.
+{
+  const { RollingNumber } = await import("../../components/rolling-number/rolling-number.ts");
+  const { PricingTable } = await import("../../components/pricing/pricing.ts");
+  const rn = out(RollingNumber({ value: 19, locale: "en-US", format: { style: "currency", currency: "USD" } }));
+  check(rn.includes('data-locale="en-US"'), `RollingNumber: data-locale carries the locale (${rn})`);
+  check(!out(RollingNumber({ value: 1 })).includes("data-locale"), "RollingNumber: no data-locale without a locale");
+  const pt = out(
+    PricingTable({
+      currency: "USD",
+      locale: "en-US",
+      currencyDisplay: "narrowSymbol",
+      toggle: { monthly: "M", yearly: "Y" },
+      plans: [{ name: "Pro", amount: 19, amountYearly: 190, features: [], action: html`` }],
+    }),
+  );
+  check(
+    pt.includes('data-locale="en-US"') && pt.includes("narrowSymbol") && pt.includes("$19"),
+    `PricingTable: locale and currencyDisplay reach the rolling price (${pt.slice(0, 400)})`,
+  );
+}
+
 // UI review: marketing
 {
   const { Hero } = await import("../../components/hero/hero.ts");

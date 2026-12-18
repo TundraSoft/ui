@@ -190,8 +190,14 @@ export type PricingTableProps = {
   toggle?: PricingToggle;
   /** ISO 4217 code every `amount` is in. @default "USD" */
   currency?: string;
-  /** The locale the server formats amounts in (pricing.js uses `<html lang>`). @default "en" */
+  /** The locale amounts are formatted in, on the server and when they roll in the browser. @default "en" */
   locale?: string;
+  /**
+   * How the currency is written (`Intl.NumberFormat`'s `currencyDisplay`):
+   * `"narrowSymbol"` always prints a plain "$", where `"symbol"` prints
+   * "US$" in a locale whose own dollar differs. @default "symbol"
+   */
+  currencyDisplay?: "symbol" | "narrowSymbol" | "code" | "name";
   /** Built-in text; see `PricingLabels`. */
   labels?: Partial<PricingLabels>;
   /** Built-in text of a `control: "number"` seat field's steppers. */
@@ -199,14 +205,20 @@ export type PricingTableProps = {
   attrs?: Attrs;
 };
 
-type Money = { currency: string; locale: string };
+type Money = { currency: string; locale: string; display?: Intl.NumberFormatOptions["currencyDisplay"] };
 
 /** `Intl.NumberFormat` options for a plan's amounts: whole numbers lose the fraction digits. */
 function moneyFormat(p: PricingPlan, m: Money): Intl.NumberFormatOptions {
   const whole = [p.amount, p.amountYearly].every((n) => n === undefined || Number.isInteger(n));
   return whole
-    ? { style: "currency", currency: m.currency, minimumFractionDigits: 0, maximumFractionDigits: 0 }
-    : { style: "currency", currency: m.currency };
+    ? {
+      style: "currency",
+      currency: m.currency,
+      currencyDisplay: m.display,
+      minimumFractionDigits: 0,
+      maximumFractionDigits: 0,
+    }
+    : { style: "currency", currency: m.currency, currencyDisplay: m.display };
 }
 
 const money = (n: number, format: Intl.NumberFormatOptions, m: Money): string =>
@@ -379,7 +391,11 @@ export function PricingTable(props: PricingTableProps): Html {
   const l = resolveLabels(PRICING_LABELS, props.labels);
   const period: PricingPeriod | undefined = props.toggle ? props.toggle.value ?? "monthly" : undefined;
   const name = props.toggle?.name ?? "billing";
-  const m: Money = { currency: props.currency ?? "USD", locale: props.locale ?? "en" };
+  const m: Money = {
+    currency: props.currency ?? "USD",
+    locale: props.locale ?? "en",
+    display: props.currencyDisplay,
+  };
   const attrs = mergeAttrs(props.attrs, {
     "data-pricing": "",
     "data-billing": period,
