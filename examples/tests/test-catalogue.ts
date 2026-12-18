@@ -15306,6 +15306,66 @@ async function cardMocks(group: string): Promise<void> {
  * under the title instead of squeezing it, and Form({ saveBar }) shows its
  * bar while unsaved without moving anything, hides it again on Discard.
  */
+/** `select:refresh` after a script refills the native options rebuilds the list; `disabled` follows. */
+async function selectRefill(group: string): Promise<void> {
+  if (group !== "forms") return;
+  const p = await browser.newPage();
+  await p.setViewport({ width: 1280, height: 900 });
+  p.on("pageerror", (e) => fail(`${fileOf("select")} (refill): pageerror: ${e}`));
+  await p.goto(`file://${root}/${fileOf("select")}`, { waitUntil: "networkidle0", timeout: 30000 });
+  const sel = await p.$eval("[data-select]:has(.select__native:not([disabled]))", (el) => {
+    el.setAttribute("data-probe-refill", "");
+    return "[data-probe-refill]";
+  });
+  await p.$eval(`${sel} .select__native`, (n) => {
+    const native = n as HTMLSelectElement;
+    native.replaceChildren(
+      new Option("Random", "random"),
+      new Option("Words", "words"),
+      Object.assign(new Option("Custom (Pro)", "custom"), { disabled: true }),
+    );
+    native.value = "words";
+    native.dispatchEvent(new Event("select:refresh", { bubbles: true }));
+  });
+  const after = await p.$eval(sel, (el) => ({
+    labels: [...el.querySelectorAll(".combobox__option:not(.combobox__option--create)")].map((o) =>
+      (o.querySelector(".combobox__option-label")?.textContent ?? "").trim()
+    ),
+    disabled: [...el.querySelectorAll(".combobox__option[aria-disabled='true']")].map((o) =>
+      o.getAttribute("data-value")
+    ),
+    text: el.querySelector("[data-select-text]")?.textContent?.trim(),
+    selected: el.querySelector(".combobox__option[aria-selected='true']")?.getAttribute("data-value"),
+  }));
+  if (after.labels.join("|") !== "Random|Words|Custom (Pro)") {
+    fail(`select: refill did not rebuild the list (${after.labels})`);
+  }
+  if (after.disabled.join() !== "custom") fail(`select: refill lost a disabled option (${after.disabled})`);
+  if (after.text !== "Words" || after.selected !== "words") {
+    fail(`select: refill did not show the value (${JSON.stringify(after)})`);
+  }
+  // A pick from the rebuilt list reaches the native control.
+  await p.$eval(sel, (el) => el.scrollIntoView({ block: "center", behavior: "instant" }));
+  await p.click(`${sel} [role=combobox]`);
+  await new Promise((r) => setTimeout(r, 300));
+  await p.click(`${sel} .combobox__option[data-value="random"]`);
+  await new Promise((r) => setTimeout(r, 300));
+  const picked = await p.$eval(`${sel} .select__native`, (n) => (n as HTMLSelectElement).value);
+  if (picked !== "random") fail(`select: a pick from the rebuilt list set the native value to "${picked}"`);
+  // disabled follows the native control.
+  const dis = await p.$eval(sel, (el) => {
+    const native = el.querySelector<HTMLSelectElement>(".select__native")!;
+    native.disabled = true;
+    native.dispatchEvent(new Event("select:refresh", { bubbles: true }));
+    const off = (el.querySelector("[role=combobox]") as HTMLButtonElement).disabled;
+    native.disabled = false;
+    native.dispatchEvent(new Event("select:refresh", { bubbles: true }));
+    return { off, on: !(el.querySelector("[role=combobox]") as HTMLButtonElement).disabled };
+  });
+  if (!dis.off || !dis.on) fail(`select: the button did not follow the native disabled (${JSON.stringify(dis)})`);
+  await p.close();
+}
+
 /** A Select at an input group's end opens its list from that end; one at the start, from the start. */
 async function inputGroupLists(group: string): Promise<void> {
   if (group !== "forms") return;
@@ -19425,6 +19485,7 @@ for (const group of catalogueGroups) {
   await brevilyAsks(group.id).catch((e) => fail(`${group.id}: the Brevily asks checks threw: ${e}`));
   await asks038(group.id).catch((e) => fail(`${group.id}: the 0.38 checks threw: ${e}`));
   await inputGroupLists(group.id).catch((e) => fail(`${group.id}: the input-group list checks threw: ${e}`));
+  await selectRefill(group.id).catch((e) => fail(`${group.id}: the select refill checks threw: ${e}`));
   await staticDemoResults(group.id).catch((e) => fail(`${group.id}: the static demo checks threw: ${e}`));
   await pricingMocks(group.id).catch((e) => fail(`${group.id}: the pricing mock checks threw: ${e}`));
   await cardMocks(group.id).catch((e) => fail(`${group.id}: the card checks threw: ${e}`));

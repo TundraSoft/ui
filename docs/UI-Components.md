@@ -131,6 +131,17 @@ Select({
 Looks and behaves like the combobox (field, caret, list, arrow keys) minus free typing. A native `<select>` carries the
 name and is what submits — and what a no-JS page shows. Give it an `id` or `name`.
 
+A page script that changes the native control itself — sets its `value` or `disabled`, or **refills its `<option>`s** (a
+list that depends on another field) — dispatches `select:refresh` on it afterwards. The closed field shows the label for
+the value and follows `disabled`; when the options differ from the list's, the list is rebuilt from them (value, label,
+`disabled`, `<optgroup>` headings), an option that keeps its value keeps its lead, and an open list closes first.
+
+```js
+native.replaceChildren(new Option("Random", "random"), new Option("Words", "words"));
+native.value = "words";
+native.dispatchEvent(new Event("select:refresh", { bubbles: true }));
+```
+
 Every Select is **searchable by default**: the open list has a search box on top that filters the options as you type
 (focus moves into it on open, Enter takes the first match, and typing on the closed field starts a search). The box is
 unnamed and belongs to no form, so it never posts and never stops Enter in a sibling field from submitting.
