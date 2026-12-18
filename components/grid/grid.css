@@ -16,23 +16,27 @@
 }
 
 /* A card placed in a cell fills it, so a row of tiles with different
-   content (one with a sparkline, one without) keeps one bottom edge. */
+   content (one with a sparkline, one without) keeps one bottom edge.
+   Grid is for composing a page (a main column and an aside, a row of stat
+   tiles); a collection of cards a person browses, selects or reorders is
+   a CardGrid. */
 .grid > .card,
 .grid > * > .card {
   height: 100%;
 }
 
 /* Every cell: full width (one column) until a col-* class says otherwise.
-   col-N applies from 768px (md); col-xs-N at every width; col-sm/md/lg/xl-N
-   from their breakpoint upward, mobile first — a larger breakpoint's class
-   wins because it comes later in the sheet. */
+   col-N applies from 768px (md); col-xs-N at every width; col-sm/md/lg/
+   xl/xxl-N from their breakpoint upward (576/768/992/1200/1400), mobile
+   first — a larger breakpoint's class wins because it comes later in the
+   sheet. */
 .grid > * {
   grid-column: span 12;
 }
 
 /* Grid({ phoneColumns: "2" }): two-up below md — a row of stat tiles
    stays a row on a phone instead of four tall tiles down the page. */
-@media screen and (max-width: 767px) {
+@media screen and (max-width: 767.98px) {
   .grid--phone-2 > * {
     grid-column: span 6;
   }
@@ -255,7 +259,7 @@
   }
 }
 
-@media screen and (min-width: 1400px) {
+@media screen and (min-width: 1200px) {
   .grid > .col-xl-1 {
     grid-column: span 1;
   }
@@ -303,4 +307,80 @@
   .grid > .col-xl-12 {
     grid-column: span 12;
   }
+}
+
+@media screen and (min-width: 1400px) {
+  .grid > .col-xxl-1 {
+    grid-column: span 1;
+  }
+
+  .grid > .col-xxl-2 {
+    grid-column: span 2;
+  }
+
+  .grid > .col-xxl-3 {
+    grid-column: span 3;
+  }
+
+  .grid > .col-xxl-4 {
+    grid-column: span 4;
+  }
+
+  .grid > .col-xxl-5 {
+    grid-column: span 5;
+  }
+
+  .grid > .col-xxl-6 {
+    grid-column: span 6;
+  }
+
+  .grid > .col-xxl-7 {
+    grid-column: span 7;
+  }
+
+  .grid > .col-xxl-8 {
+    grid-column: span 8;
+  }
+
+  .grid > .col-xxl-9 {
+    grid-column: span 9;
+  }
+
+  .grid > .col-xxl-10 {
+    grid-column: span 10;
+  }
+
+  .grid > .col-xxl-11 {
+    grid-column: span 11;
+  }
+
+  .grid > .col-xxl-12 {
+    grid-column: span 12;
+  }
+}
+
+/* Grid({ minItem }): as many equal columns as fit, each at least
+   --grid-min-item wide (never wider than the grid, so one item still fits
+   a phone). The col-* spans do not apply: every item takes one track
+   (this block is last in the file so it outranks every col-* rule). The
+   empty tracks of a short last row stay (auto-fill), so a row of two
+   keeps the size of a row of four. */
+.grid--fit {
+  grid-template-columns: repeat(auto-fill, minmax(min(var(--grid-min-item), 100%), 1fr));
+}
+
+.grid.grid--fit > * {
+  grid-column: auto;
+}
+
+.grid--fit-sm {
+  --grid-min-item: 12rem;
+}
+
+.grid--fit-md {
+  --grid-min-item: 16rem;
+}
+
+.grid--fit-lg {
+  --grid-min-item: 20rem;
 }

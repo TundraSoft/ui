@@ -64,3 +64,73 @@
 
   @mixin press 0.9;
 }
+
+/*
+ * An inverse ground: the palette turned over for a region on the inverse
+ * surface (the AuthLayout's narrative, a Section with `ground: "inverse"`,
+ * a dark hero). Two parts, on two elements, because a custom property
+ * resolves its var()s where it is declared — re-mapping `--color-text` to
+ * `--color-text-inverse` on one element would read its own new value:
+ *
+ *   .outer { @mixin inverse-capture; }   keeps the page's values under
+ *                                        private names, paints the ground;
+ *   .inner { @mixin inverse-remap; }     re-maps every token a component
+ *                                        reads (text, surfaces, borders,
+ *                                        primary and accent, the ring) to
+ *                                        its counterpart, and the
+ *                                        -inverse tokens back.
+ *
+ * A Button, a Card, an Input, a link or a heading inside needs no rule of
+ * its own. Status colours are not re-mapped: a status tone keeps its own
+ * soft ground and text. Without color-mix() the quieter steps fall back to
+ * the nearest solid token.
+ */
+@define-mixin inverse-capture {
+  --inverse-ground: var(--color-surface-inverse);
+  --inverse-ink: var(--color-text-inverse);
+  --inverse-accent: var(--color-accent-inverse);
+  --inverse-flip-ground: var(--color-surface);
+  --inverse-flip-ink: var(--color-text);
+  --inverse-flip-accent: var(--color-accent);
+  background: var(--inverse-ground);
+  color: var(--inverse-ink);
+}
+
+@define-mixin inverse-remap {
+  --color-canvas: var(--inverse-ground);
+  --color-surface: var(--inverse-ground);
+  --color-surface-alt: var(--inverse-ground);
+  --color-surface-sunken: var(--inverse-ground);
+  --color-surface-inverse: var(--inverse-flip-ground);
+  --color-text: var(--inverse-ink);
+  --color-text-muted: var(--inverse-ink);
+  --color-text-subtle: var(--inverse-ink);
+  --color-text-inverse: var(--inverse-flip-ink);
+  --color-border-subtle: var(--color-secondary);
+  --color-border: var(--color-secondary);
+  --color-border-strong: var(--color-secondary);
+  --color-border-control: var(--inverse-ink);
+  --color-primary: var(--inverse-ink);
+  --color-primary-strong: var(--inverse-ink);
+  --color-primary-contrast: var(--inverse-ground);
+  --color-accent: var(--inverse-accent);
+  --color-accent-strong: var(--inverse-accent);
+  --color-accent-contrast: var(--inverse-ground);
+  --color-accent-inverse: var(--inverse-flip-accent);
+  --ring-color: var(--inverse-accent);
+  --focus-ring-color: var(--inverse-accent);
+  color: var(--color-text);
+
+  @supports (color: color-mix(in oklab, red, blue)) {
+    --color-surface-alt: color-mix(in oklab, var(--inverse-ink) 5%, var(--inverse-ground));
+    --color-surface-sunken: color-mix(in oklab, var(--inverse-ink) 5%, var(--inverse-ground));
+    --color-text-muted: color-mix(in oklab, var(--inverse-ink) 74%, var(--inverse-ground));
+    --color-text-subtle: color-mix(in oklab, var(--inverse-ink) 68%, var(--inverse-ground));
+    --color-border-subtle: color-mix(in oklab, var(--inverse-ink) 10%, var(--inverse-ground));
+    --color-border: color-mix(in oklab, var(--inverse-ink) 18%, var(--inverse-ground));
+    --color-border-strong: color-mix(in oklab, var(--inverse-ink) 28%, var(--inverse-ground));
+    --color-border-control: color-mix(in oklab, var(--inverse-ink) 55%, var(--inverse-ground));
+    --color-primary-strong: color-mix(in oklab, var(--inverse-ink) 86%, var(--inverse-ground));
+    --color-accent-strong: color-mix(in oklab, var(--inverse-accent) 86%, var(--inverse-ink));
+  }
+}

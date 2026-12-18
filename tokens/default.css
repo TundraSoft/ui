@@ -4,12 +4,20 @@
  * Breakpoints are NOT tokens — custom properties cannot be read inside an
  * `@media` condition, so every component hardcodes these same literal
  * values in its own media queries. Keep this comment as the one source of
- * truth for what they are: sm 576px, md 768px, lg 992px, xl 1200px,
- * xxl 1400px.
+ * truth for what they are, mobile first:
  *
- * v2 changes primary from a hue to ink and adds a single accent. A theme
- * that overrides only the v1 token set still works: everything new is
- * consumed through a var() fallback chain (see MIGRATION.md).
+ *   sm 576px · md 768px · lg 992px · xl 1200px · xxl 1400px
+ *
+ * `min-width: 768px` starts a band; the band below it ends at
+ * `max-width: 767.98px` (never 767px: a fractional viewport, at a zoom
+ * level, would match neither). Width queries say `screen`, so paper gets
+ * the print layer's layout, not a phone's. The grid (`col-xl-*`), the
+ * utilities (`d-xl-*`) and the layouts (Docs's TOC column, the Sidebar
+ * layout's aside) all switch on these same values.
+ *
+ * v2 changes primary from a hue to ink and adds a single accent. Every
+ * theme sets the full v2 set: the base declares every token, so a theme
+ * that leaves one out gets the base's value, not a fallback.
  */
 :root {
   /* Brand */
@@ -70,7 +78,8 @@
   --color-on-media: #ffffff;
 
   /* Text. --color-text-subtle is the only legal colour for <=11px labels;
-     it is the lightest value that still clears 4.5:1 on surface. */
+     it is the lightest value that still clears 4.5:1 on surface and on
+     surface-sunken (a hovered row, a header strip). */
   --color-text: #1a1917;
   --color-text-muted: #6e6a64;
   --color-text-subtle: #736e68;
@@ -98,6 +107,10 @@
   /* Two-layer, warm-tinted, negative-spread. A single flat rgba(0,0,0,…)
      blur reads grey and muddy over warm neutrals. */
   --shadow-color: 26 25 23;
+  /* The edge cue of a scroll box that has more to show (ScrollArea): a dark
+     shade on a light page; the dark palettes set a light one, because a
+     black shade vanishes on a near-black surface. */
+  --scroll-shadow-color: rgb(var(--shadow-color) / 0.16);
   --shadow-sm: 0 1px 2px rgb(var(--shadow-color) / 0.05);
   --shadow-md: 0 1px 2px rgb(var(--shadow-color) / 0.04), 0 6px 16px -4px rgb(var(--shadow-color) / 0.1);
   --shadow-lg: 0 2px 4px rgb(var(--shadow-color) / 0.04), 0 16px 32px -8px rgb(var(--shadow-color) / 0.14);
@@ -187,6 +200,11 @@
   /* The tallest an open list gets (Select, Combobox, Dropdown) before it
      scrolls inside itself; a short viewport caps it further. */
   --dropdown-max-height: min(20rem, 60vh);
+  /* One height cap for every box that takes `maxHeight: "sm" | "md" | "lg"`
+     (ScrollArea, CodeBlock, DiffView) before it scrolls inside itself. */
+  --max-height-sm: 15rem;
+  --max-height-md: 24rem;
+  --max-height-lg: 36rem;
   /* The consent banner's card at the foot of the viewport. */
   --consent-max-width: 56rem;
   /* Card({ status }): the width of the coloured start edge. */
@@ -329,6 +347,7 @@
 
     --shadow-color: 0 0 0;
     --shadow-inset-top: inset 0 1px 0 rgb(255 255 255 / 0.08);
+    --scroll-shadow-color: rgb(255 255 255 / 0.1);
   }
 }
 
@@ -386,5 +405,6 @@
 
     --shadow-color: 0 0 0;
     --shadow-inset-top: inset 0 1px 0 rgb(255 255 255 / 0.08);
+    --scroll-shadow-color: rgb(255 255 255 / 0.1);
   }
 }

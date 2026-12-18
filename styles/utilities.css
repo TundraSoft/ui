@@ -6,8 +6,9 @@
    `components`, so a utility always wins over a component's own rule
    while a theme's unlayered CSS still wins over the utility.
 
-   Breakpoints, mobile first: sm 576, md 768, lg 992, xl 1400 — the same
-   bands the grid and the layouts use. `d-md-none` is "hidden from 768px";
+   Breakpoints, mobile first: sm 576, md 768, lg 992, xl 1200, xxl 1400
+   — the same bands the grid and the layouts use (tokens/default.css
+   holds the list). `d-md-none` is "hidden from 768px";
    `hide-md` (below) is the older "hidden below 768px" pair.
 
    The scale is --space-0 … --space-6 plus --space-8 (3rem). */
@@ -107,7 +108,7 @@
   }
 }
 
-@media screen and (min-width: 1400px) {
+@media screen and (min-width: 1200px) {
   .d-xl-none {
     display: none;
   }
@@ -125,6 +126,28 @@
   }
 
   .d-xl-grid {
+    display: grid;
+  }
+}
+
+@media screen and (min-width: 1400px) {
+  .d-xxl-none {
+    display: none;
+  }
+
+  .d-xxl-block {
+    display: block;
+  }
+
+  .d-xxl-flex {
+    display: flex;
+  }
+
+  .d-xxl-inline-flex {
+    display: inline-flex;
+  }
+
+  .d-xxl-grid {
     display: grid;
   }
 }
@@ -857,6 +880,9 @@
   overflow: hidden;
 }
 
+/* A quick scroll for something no one has to read through. A box a person
+   must scroll (a list, a log, a transcript) is a ScrollArea: it takes a
+   name and a tab stop when it overflows, and shows edge cues. */
 .overflow-auto {
   overflow: auto;
 }
@@ -940,19 +966,19 @@
    next to an avatar that a phone has no room for. hide-md-up /
    hide-lg-up: hidden FROM 768 / 992 — the phone-only twin of a control
    a Navbar's menuActions shows there instead. */
-@media screen and (max-width: 575px) {
+@media screen and (max-width: 575.98px) {
   .hide-sm {
     display: none !important;
   }
 }
 
-@media screen and (max-width: 767px) {
+@media screen and (max-width: 767.98px) {
   .hide-md {
     display: none !important;
   }
 }
 
-@media screen and (max-width: 991px) {
+@media screen and (max-width: 991.98px) {
   .hide-lg {
     display: none !important;
   }
