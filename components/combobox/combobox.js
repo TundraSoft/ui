@@ -310,7 +310,9 @@
   function open(root, on, { focusSearch = true } = {}) {
     const list = root.querySelector(".combobox__list");
     if (!list) return; // a tag field without suggestions has nothing to open
-    const was = isOpen(root);
+    // A list hidden while the root still says open (markup that drifted)
+    // is shut: opening it must show it, not only re-place it.
+    const was = isOpen(root) && !list.hidden;
     const input = inputOf(root);
     const search = searchOf(root);
     // The picker shell (shared/js/picker.js) places the list: under the
