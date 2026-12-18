@@ -17,7 +17,7 @@ export const BANNER_LABELS: BannerLabels = { dismiss: "Dismiss" };
 
 /**
  * Whether a `Banner({ storageKey })` was dismissed in the browser that sent
- * this `Cookie` header (banner.js sets `ui-banner-<key>=1` on dismiss):
+ * this `Cookie` header (shared/js/dismiss.js sets `ui-banner-<key>=1` on dismiss):
  * render nothing when it was, and the page never jumps.
  */
 export function bannerDismissed(cookieHeader: string | null | undefined, storageKey: string): boolean {
@@ -43,7 +43,7 @@ export type BannerProps = {
   dismissible?: boolean;
   /**
    * Remember a dismissal in this browser under this key: localStorage
-   * (banner.js removes the strip on later visits) and a cookie
+   * (shared/js/dismiss.js removes the strip on later visits) and a cookie
    * `ui-banner-<key>=1` that a server reads with {@link bannerDismissed} to
    * leave it out — which also spares the jump of a removal after load. The
    * strip renders visible either way, so a page without the script shows

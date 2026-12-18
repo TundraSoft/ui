@@ -94,7 +94,7 @@
   tab-size: 2;
 }
 
-/* A block that overflows is a tab stop (scroll-area.js) so the keyboard can scroll it. */
+/* A block that overflows is a tab stop (shared/js/scroll.js) so the keyboard can scroll it. */
 .code__pre:focus-visible {
   @mixin focus-ring calc(-1 * var(--ring-width));
 }

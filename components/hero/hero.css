@@ -137,10 +137,9 @@
   justify-content: center;
 }
 
-/* Grounds — a Section's vocabulary and, for the inverse one, the same
-   token re-map (styles/mixins.css `inverse-band` / `inverse-remap`): a
-   Button, a link, a Card or an Input inside follows with no rule of its
-   own. The containers carry the re-map; the band paints the ground. */
+/* Grounds — a Section's vocabulary. The inverse one is the shared token
+   re-map (styles/mixins.css): the band paints the ground, the containers
+   carry data-ground="inverse". */
 .hero--sunken {
   --hero-ground: var(--color-surface-sunken);
 }
@@ -155,11 +154,6 @@
   --inverse-ground: var(--hero-ground);
 
   @mixin inverse-band;
-}
-
-.hero--inverse > .hero__inner,
-.hero--inverse > .hero__footer {
-  @mixin inverse-remap;
 }
 
 .hero--accent {

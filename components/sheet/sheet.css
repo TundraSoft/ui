@@ -156,7 +156,7 @@
 
 /* The phone rules match the side rules' specificity (and the RTL ones')
    and come later, so they win over `.sheet--end .sheet__panel` & co. */
-@media screen and (max-width: 767px) {
+@media screen and (max-width: 767.98px) {
   .sheet .sheet__panel {
     inset: auto 0 0 0;
     width: auto;
@@ -167,6 +167,11 @@
     @supports (height: 100svh) {
       max-height: 85svh;
     }
+  }
+
+  /* On a phone every sheet is a bottom sheet: its last row clears the home indicator. */
+  .sheet :is(.sheet__footer, .sheet__body:last-child) {
+    padding-bottom: max(var(--space-4), env(safe-area-inset-bottom, 0px));
   }
 
   .sheet--bottom .sheet__panel {
@@ -249,16 +254,10 @@
   padding-bottom: max(var(--space-4), env(safe-area-inset-bottom, 0px));
 }
 
-@media screen and (max-width: 767px) {
-  .sheet :is(.sheet__footer, .sheet__body:last-child) {
-    padding-bottom: max(var(--space-4), env(safe-area-inset-bottom, 0px));
-  }
-}
-
 /* The body carries data-dropdown-clip: a select's list, a date or time
    picker opened in it is lifted out as a fixed panel (float.js). One that
    cannot lift itself out spills past the body instead of being clipped. */
-.sheet__body:has(:is(.combobox--open, .datepicker--open, .timepicker--open, .color-picker--open, .combobox--creating)):not(:has(.float-escaped)) {
+.sheet__body:has([data-picker-open], .combobox--creating):not(:has(.float-escaped)) {
   overflow: visible;
 }
 

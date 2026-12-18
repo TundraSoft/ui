@@ -53,20 +53,13 @@
   @mixin focus-ring -2px;
 }
 
-/* The selected item: the navigation components' current look (menu.css). */
+/* The selected item: the navigation components' current look (styles/mixins.css). */
 .tree__item--selected > .tree__row {
-  background: var(--nav-current-bg, var(--color-surface-sunken));
-  color: var(--nav-current-color, var(--color-text));
-  font-weight: var(--font-weight-medium);
-  box-shadow: inset var(--border-width-thick) 0 0 0 var(--nav-current-indicator, var(--color-accent));
-
-  @supports (color: color-mix(in oklab, red, blue)) {
-    background: var(--nav-current-bg, color-mix(in oklab, var(--color-accent) 10%, var(--color-surface)));
-  }
+  @mixin nav-current;
 }
 
 [dir="rtl"] .tree__item--selected > .tree__row {
-  box-shadow: inset calc(-1 * var(--border-width-thick)) 0 0 0 var(--nav-current-indicator, var(--color-accent));
+  @mixin nav-current-rtl;
 }
 
 .tree__toggle,

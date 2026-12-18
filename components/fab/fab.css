@@ -8,16 +8,8 @@
  */
 .fab,
 .fab-dial {
-  position: fixed;
-  inset-block-end: calc(var(--space-4) + var(--layout-tabbar-height, 0px) + env(safe-area-inset-bottom, 0px));
-  inset-inline-end: calc(var(--space-4) + env(safe-area-inset-right, 0px));
-  z-index: var(--z-sticky);
+  @mixin fixed-corner;
   transition: transform var(--transition-base), opacity var(--transition-base);
-}
-
-/* The inline end is the left edge right to left: its safe area is the left one. */
-[dir="rtl"] :is(.fab, .fab-dial) {
-  inset-inline-end: calc(var(--space-4) + env(safe-area-inset-left, 0px));
 }
 
 .fab {
@@ -91,13 +83,7 @@
 }
 
 .fab--start {
-  inset-inline-end: auto;
-  inset-inline-start: calc(var(--space-4) + env(safe-area-inset-left, 0px));
-}
-
-[dir="rtl"] .fab--start {
-  inset-inline-end: auto;
-  inset-inline-start: calc(var(--space-4) + env(safe-area-inset-right, 0px));
+  @mixin fixed-corner-start;
 }
 
 /* Centred with physical `left` + `translate`, which mean the same in either
@@ -115,8 +101,10 @@
   transition: rotate var(--transition-base);
 }
 
-/* fab.js: out of the way while the page scrolls down. Keyboard focus brings
-   it back, so a Tab never lands on something invisible. */
+/* fab.js: out of the way while the page scrolls down (a speed dial's
+   wrapper too, which declares no --fab-size: hence the fallback).
+   Keyboard focus brings it back, so a Tab never lands on something
+   invisible. */
 .fab--hidden {
   transform: translateY(calc(var(--fab-size, 56px) + var(--space-8)));
   opacity: 0;
@@ -171,9 +159,9 @@
   list-style: none;
 }
 
-.fab-dial__menu > li {
+.fab-dial__menu > * {
   display: flex;
-  animation: fab-dial-in var(--duration-enter) var(--ease-out) both;
+  animation: ui-rise-in var(--duration-enter) var(--ease-out) both;
 }
 
 .fab-dial__menu > li:nth-child(2) {
@@ -189,26 +177,7 @@
 }
 
 .fab-dial__menu.is-closing {
-  animation: fab-dial-out var(--duration-exit) var(--ease-exit) forwards;
-}
-
-@keyframes fab-dial-in {
-  from {
-    opacity: 0;
-    transform: translateY(var(--space-2)) scale(0.9);
-  }
-}
-
-@keyframes fab-dial-fade {
-  from {
-    opacity: 0;
-  }
-}
-
-@keyframes fab-dial-out {
-  to {
-    opacity: 0;
-  }
+  animation: ui-fade-out var(--duration-exit) var(--ease-exit) forwards;
 }
 
 .fab-dial__item {
@@ -274,13 +243,6 @@
   .fab-dial__label,
   .fab-dial__icon {
     color: var(--color-disabled-text);
-  }
-}
-
-@media (prefers-reduced-motion: reduce) {
-  .fab-dial__menu > li {
-    animation-name: fab-dial-fade;
-    animation-delay: 0ms;
   }
 }
 

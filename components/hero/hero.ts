@@ -102,15 +102,23 @@ export function Hero(props: HeroProps): Html {
         ? html`<div class="${mediaCls} parallax" data-parallax="0.15" data-parallax-min="992">${props.media}</div>`
         : html`<div class="${mediaCls} parallax" data-parallax="0.15" data-parallax-dir="down">${props.media}</div>`
       : html`<div class="${mediaCls}">${props.media}</div>`);
+  // The inverse ground's token re-map hangs off data-ground (styles/base.css).
+  const inverse = ground === "inverse"
+    ? html`
+      data-ground="inverse"
+    `
+    : "";
   return html`
     <section${classAttrs(cls, props.attrs)}>
-      <div class="container hero__inner">
+      <div class="container hero__inner"${inverse}>
         <div class="hero__body">${props.eyebrow && html`<p class="hero__eyebrow">${props.eyebrow}</p>`}${title(
           props.headingLevel ?? 1,
           props.title,
         )}${props.text && html`<p class="hero__text">${props.text}</p>`}${props
           .actions && html`<div class="hero__actions">${props.actions}</div>`}</div>${media}
-      </div>${props.footer && html`<div class="container hero__footer">${props.footer}</div>`}
+      </div>${props.footer && html`
+        <div class="container hero__footer" ${inverse}>${props.footer}</div>
+      `}
       </section>
   `;
 }

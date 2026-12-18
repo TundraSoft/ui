@@ -236,36 +236,26 @@
   position: relative;
   overflow: auto;
   max-height: var(--data-table-max-height, none);
-  /* Scroll-edge fades: a wide table on a phone shows a soft shadow at
-     whichever side has more. Two covers in the surface colour scroll with
-     the content (background-attachment: local) and hide two fixed shadows
-     at the box's edges; as the content moves, the cover at the far side
-     slides away and the shadow shows. Plain cells are transparent below so
-     the fade is visible; the sticky cells keep an opaque ground. */
+  /* Scroll-edge shadows (styles/mixins.css): a wide table on a phone
+     shows a soft shadow at whichever side has more. Plain cells are
+     transparent below so the shadow is visible; the sticky cells keep an
+     opaque ground. */
   background-color: var(--color-surface);
-  background-image:
-    linear-gradient(to right, var(--color-surface) 40%, transparent),
-    linear-gradient(to left, var(--color-surface) 40%, transparent),
-    radial-gradient(farthest-side at 0 50%, rgb(var(--shadow-color) / 0.16), transparent),
-    radial-gradient(farthest-side at 100% 50%, rgb(var(--shadow-color) / 0.16), transparent);
-  background-position: 0 0, 100% 0, 0 0, 100% 0;
-  background-size: 48px 100%, 48px 100%, 16px 100%, 16px 100%;
-  background-repeat: no-repeat;
-  background-attachment: local, local, scroll, scroll;
+  @mixin scroll-shadow-x var(--color-surface);
 }
 
 /* Height steps — the template picks one instead of emitting an inline
    custom property (CSP). Themes retune by overriding the variable. */
 .data-table__scroll--sm {
-  --data-table-max-height: 15rem;
+  --data-table-max-height: var(--max-height-sm);
 }
 
 .data-table__scroll--md {
-  --data-table-max-height: 24rem;
+  --data-table-max-height: var(--max-height-md);
 }
 
 .data-table__scroll--lg {
-  --data-table-max-height: 36rem;
+  --data-table-max-height: var(--max-height-lg);
 }
 
 /* A capped box is a named, focusable group (the keyboard can scroll it). */
@@ -408,12 +398,7 @@ th.data-table__cell--pinned {
 /* The select-all checkbox's words: for sight only on a phone's cards
    (below); the input is named by its own aria-label. */
 .data-table__select-all-text {
-  position: absolute;
-  width: 1px;
-  height: 1px;
-  overflow: hidden;
-  clip: rect(0, 0, 0, 0);
-  white-space: nowrap;
+  @mixin visually-hidden;
 }
 
 .data-table__select input:focus-visible {
@@ -514,12 +499,12 @@ td.data-table__cell--pinned {
   box-shadow: calc(-1 * var(--space-3)) 0 var(--space-3) calc(-1 * var(--space-2)) rgb(var(--shadow-color) / 0.3);
 }
 
-/* A phone in scroll mode: the sticky columns used to leave a window about
-   a hundred pixels wide to read the rest through (a 48px selection
-   column, a pinned name, a 62px actions cell). Below 576px the pinned
-   column scrolls with the rest (the header still sticks to the top), the
+/* A phone in scroll mode: the sticky columns (a 48px selection column, a
+   pinned name, a 62px actions cell) would leave a window about a hundred
+   pixels wide to read the rest through. Below 576px the pinned column
+   scrolls with the rest (the header still sticks to the top), the
    selection column narrows and the actions cell keeps just the kebab. */
-@media screen and (max-width: 575px) {
+@media screen and (max-width: 575.98px) {
   .data-table:not(.data-table--cards) {
     --data-table-select-width: 2.25rem;
   }
@@ -925,7 +910,7 @@ th[aria-sort] .data-table__sort {
  * bar becomes a plain block above the cards and the row-action strip
  * covers the whole card while open. Nothing here needs a script.
  */
-@media screen and (max-width: 767px) {
+@media screen and (max-width: 767.98px) {
   .data-table--cards .data-table__scroll {
     overflow: visible;
     max-height: none;
@@ -1091,15 +1076,7 @@ th[aria-sort] .data-table__sort {
   }
 
   .data-table--cards.data-table--selectable .data-table__table thead > tr:first-child > th:not(.data-table__select) {
-    position: absolute;
-    width: 1px;
-    height: 1px;
-    padding: 0;
-    margin: -1px;
-    overflow: hidden;
-    clip: rect(0, 0, 0, 0);
-    white-space: nowrap;
-    border: 0;
+    @mixin visually-hidden;
   }
 
   .data-table--cards.data-table--selectable .data-table__table thead th.data-table__select {
@@ -1478,7 +1455,7 @@ th[aria-sort] .data-table__sort {
   }
 }
 
-@media screen and (max-width: 767px) {
+@media screen and (max-width: 767.98px) {
   /* Cards: the toggle sits at the card's top end, before the actions. */
   .data-table--cards.data-table--expandable .data-table__row {
     grid-template-columns: auto minmax(0, 1fr) auto auto;
@@ -1552,7 +1529,7 @@ th[aria-sort] .data-table__sort {
   }
 }
 
-@media (scripting: none) and (max-width: 767px) {
+@media (scripting: none) and (max-width: 767.98px) {
   .data-table--cards .data-table__detail:not([data-open]) {
     display: block;
   }
@@ -1731,7 +1708,7 @@ th[aria-sort] .data-table__sort {
 /* Cards: the header is hidden from sight below 768px, but the filters
    must stay usable, so here only the heading row is hidden and the filter
    row lays its controls out above the cards. */
-@media screen and (max-width: 767px) {
+@media screen and (max-width: 767.98px) {
   .data-table--cards.data-table--filters .data-table__table thead {
     position: static;
     display: block;
@@ -2000,7 +1977,7 @@ th[aria-sort] .data-table__sort {
 /* Phones (cards): a section is a column of its heading, its subtotal and
    its cards — the heading on top, the subtotal under it, both full width
    above the cards they sum up. */
-@media screen and (max-width: 767px) {
+@media screen and (max-width: 767.98px) {
   .data-table--cards .data-table__table .data-table__section {
     display: flex;
     flex-direction: column;
@@ -2049,7 +2026,7 @@ th[aria-sort] .data-table__sort {
     display: none;
   }
 
-  /* A sticky heading sticks to the page now (the box no longer scrolls),
+  /* A sticky heading sticks to the page here (cards do not scroll in a box),
      under its sticky header, for as long as its own section is on screen. */
   .data-table--cards.data-table--sticky-groups .data-table__section > .data-table__group {
     position: sticky;

@@ -1047,7 +1047,7 @@ function doubledAttributes(markup: string, name: string): string[] {
   // the constants only with a deliberate change to that markup).
   const fresh = { tabs: fnv(tabs()), seg: fnv(seg()), reveals: fnv(reveals), fx: fnv(fx) };
   check(
-    fresh.tabs === "28ac5e46" && fresh.seg === "5e69550a" && fresh.reveals === "d2a34cb5" && fresh.fx === "fa249c06",
+    fresh.tabs === "db2a9413" && fresh.seg === "85a75b61" && fresh.reveals === "d2a34cb5" && fresh.fx === "fa249c06",
     `Tabs / Segmented / Reveal / effectAttrs without the round-4 options changed their markup (${
       JSON.stringify(fresh)
     })`,
@@ -2596,6 +2596,12 @@ if (await pathExists("dist/ui.js") && await pathExists("dist/ui.css")) {
     else if (!stack.includes(true)) outside++;
   }
   check(outside === 0, `dist/ui.css: ${outside} color-mix()/svh use(s) outside an @supports block`);
+
+  // A breakpoint maximum sits just under the next minimum (767.98px, never
+  // 767px): an integer maximum leaves a fractional-width gap where neither
+  // the phone nor the tablet rule applies.
+  const integerMax = [...css.matchAll(/@media[^{]*max-width:\s*(\d+)px\)/g)].map((m) => m[1]);
+  check(integerMax.length === 0, `dist/ui.css: @media max-width written as an integer (${integerMax.join(", ")}px)`);
 
   // Reduced motion keeps the fade of what appears and disappears: reset.css
   // names the surfaces that get a short animation back. A rule playing a
@@ -5778,7 +5784,7 @@ if (await pathExists("dist/ui.js") && await pathExists("dist/ui.css")) {
   const top = out(NavTop({}));
   check(top.includes('data-tip="Back to top"') && !top.includes("title="), `BackToTop uses the kit tip (${top})`);
   check(
-    (await cssOf("components/back-to-top/back-to-top.css")).includes("var(--layout-tabbar-height, 0px)"),
+    /\.back-to-top\{[^}]*var\(--layout-tabbar-height, ?0px\)/.test(await cssOf("dist/ui.css")),
     "BackToTop must sit above a phone tab bar",
   );
   const side = out(NavSide({ id: "s", items: [], collapsible: { shortcut: "[" } }));
@@ -5986,6 +5992,7 @@ if (await pathExists("dist/ui.js") && await pathExists("dist/ui.css")) {
   const { SidebarLayout } = await import("../../layouts/sidebar/sidebar.ts");
   const { DocsLayout } = await import("../../layouts/docs/docs.ts");
   const { RailLayout } = await import("../../layouts/rail/rail.ts");
+  const { AuthLayout } = await import("../../layouts/auth/auth.ts");
   const read = (path: string) => readTextFile(path);
   const links = [{ label: "1", href: "#1" }];
 
@@ -6099,7 +6106,7 @@ if (await pathExists("dist/ui.js") && await pathExists("dist/ui.css")) {
       'data-label-region="«region»"',
     ) &&
       PROSE_LABELS.region === "Code",
-    "Prose: labels.region travels as data-label-region (scroll-area.js names its <pre>s)",
+    "Prose: labels.region travels as data-label-region (shared/js/scroll.js names its <pre>s)",
   );
   const sa = out(ScrollArea({ content: html`<p></p>`, maxHeight: "md" }));
   check(
@@ -6107,11 +6114,11 @@ if (await pathExists("dist/ui.js") && await pathExists("dist/ui.css")) {
       sa.includes("data-scroll-named"),
     `ScrollArea: capped → tab stop, named by labels.region, marked for the script (${sa})`,
   );
-  const sjs = await read("components/scroll-area/scroll-area.js");
+  const sjs = await read("shared/js/scroll.js");
   check(
     sjs.includes("[data-scroll-focus]") && sjs.includes("data-label-region") &&
       sjs.includes('removeAttribute("tabindex")'),
-    "scroll-area.js: one rule for every scroll box (adds and drops the tab stop, names from data-label-region)",
+    "shared/js/scroll.js: one rule for every scroll box (adds and drops the tab stop, names from data-label-region)",
   );
   for (
     const [path, from, to] of [
@@ -6234,12 +6241,19 @@ if (await pathExists("dist/ui.js") && await pathExists("dist/ui.css")) {
   );
   const auth = await read("layouts/auth/auth.css");
   check(
-    auth.includes("@mixin inverse-capture") && auth.includes("@mixin inverse-remap"),
-    "auth.css: the split narrative re-maps the palette (inverse-capture + inverse-remap)",
+    auth.includes("@mixin inverse-band"),
+    "auth.css: the split narrative captures the inverse ground (inverse-band)",
+  );
+  check(
+    /class="layout__auth-narrative" data-ground="inverse"/.test(
+      render(AuthLayout({ content: one, narrative: one, split: true })),
+    ),
+    'AuthLayout split: the narrative is a data-ground="inverse" region (the shared re-map)',
   );
   const mixins = await read("styles/mixins.css");
   check(
-    mixins.includes("@define-mixin inverse-capture") && mixins.includes("@define-mixin inverse-remap"),
+    mixins.includes("@define-mixin inverse-band") && mixins.includes("@define-mixin inverse-remap") &&
+      !mixins.includes("inverse-capture"),
     "mixins.css: the inverse ground mixins",
   );
   const bundle = await read("dist/ui.css");
@@ -6302,9 +6316,12 @@ if (await pathExists("dist/ui.js") && await pathExists("dist/ui.css")) {
     "Hero mediaFrame: false does not drop the frame",
   );
   check(
-    /\.hero--inverse>\.hero__inner[^{]*\{[^}]*--color-text:/.test(ui) &&
-      /\.section--inverse>\.section__inner[^{]*\{[^}]*--color-text:/.test(ui),
-    "Hero / Section inverse: the token re-map (styles/mixins.css inverse-tokens) is not in the bundle for both",
+    /\[data-ground=inverse\][^{]*\{[^}]*--color-text:/.test(ui) &&
+      /class="[^"]*\bhero__inner" data-ground="inverse"/.test(inverse) &&
+      /class="section__inner" data-ground="inverse"/.test(
+        m("section", Section({ ground: "inverse", content: html`C` })),
+      ),
+    "Hero / Section inverse: the token re-map ([data-ground=inverse], styles/base.css) or its attribute is missing",
   );
   check(!/\.hero--inverse \.btn--outline/.test(ui), "Hero inverse still patches buttons one by one");
   const parallax = m("hero", Hero({ title: "T", layout: "split", media: html`<img alt="">`, parallax: true }));

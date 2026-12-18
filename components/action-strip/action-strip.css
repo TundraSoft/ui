@@ -118,33 +118,8 @@
       display: none;
     }
 
-    /* The edge that holds more fades out (an alpha mask, not a colour). */
-    &[data-more-left] {
-      -webkit-mask-image: linear-gradient(to right, transparent, #000 var(--space-6));
-      mask-image: linear-gradient(to right, transparent, #000 var(--space-6));
-    }
-
-    &[data-more-right] {
-      -webkit-mask-image: linear-gradient(to left, transparent, #000 var(--space-6));
-      mask-image: linear-gradient(to left, transparent, #000 var(--space-6));
-    }
-
-    &[data-more-left][data-more-right] {
-      -webkit-mask-image: linear-gradient(
-        to right,
-        transparent,
-        #000 var(--space-6),
-        #000 calc(100% - var(--space-6)),
-        transparent
-      );
-      mask-image: linear-gradient(
-        to right,
-        transparent,
-        #000 var(--space-6),
-        #000 calc(100% - var(--space-6)),
-        transparent
-      );
-    }
+    /* The edge that holds more fades out. */
+    @mixin edge-fade var(--space-6);
   }
 }
 
@@ -289,9 +264,7 @@
     background: var(--color-surface-sunken);
   }
 
-  &:active:where(:not(:disabled, [aria-disabled="true"])) {
-    scale: 0.99;
-  }
+  @mixin press 0.99;
 
   &:focus-visible {
     @mixin focus-ring calc(var(--ring-offset) * -1);

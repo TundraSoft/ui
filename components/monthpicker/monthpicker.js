@@ -254,7 +254,7 @@
     const { panel, trigger } = parts(root);
     if (!panel) return;
     const picker = globalThis.uiPicker;
-    if (floating(root) && picker) {
+    if (floating(root)) {
       const o = {
         panel,
         trigger,

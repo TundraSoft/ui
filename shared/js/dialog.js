@@ -54,24 +54,13 @@
 
   const entry = (el) => el instanceof HTMLDialogElement ? managed.find((m) => el.matches(m.selector)) : undefined;
   const isManaged = (el) => !!entry(el);
-  const isModal = (dialog) => {
-    try {
-      return dialog.matches(":modal");
-    } catch {
-      return dialog.open;
-    }
-  };
-
   function top() {
     for (let i = stack.length - 1; i >= 0; i--) {
       const dialog = stack[i];
-      if (dialog.isConnected && dialog.open && isModal(dialog)) return dialog;
+      if (dialog.isConnected && dialog.open && dialog.matches(":modal")) return dialog;
     }
-    let last = null;
-    try {
-      document.querySelectorAll("dialog:modal").forEach((d) => (last = d));
-    } catch { /* no :modal: only the dialogs opened here are known */ }
-    return last;
+    const all = document.querySelectorAll("dialog:modal");
+    return all[all.length - 1] ?? null;
   }
 
   function emit(dialog, what, detail) {
@@ -191,9 +180,7 @@
   // Unsaved input in a guarded dialog.
   const mark = (event) => {
     const dialog = event.target.closest?.("dialog[data-dialog-guard]");
-    if (dialog?.open && !event.target.closest("[data-ui-dialog-announcer]")) {
-      dialog.setAttribute("data-dialog-dirty", "");
-    }
+    if (dialog?.open) dialog.setAttribute("data-dialog-dirty", "");
   };
   document.addEventListener("input", mark);
   document.addEventListener("change", mark);

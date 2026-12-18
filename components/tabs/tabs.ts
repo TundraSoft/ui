@@ -1,6 +1,7 @@
 import { type Html, html } from "@tundralibs/rapid/ui";
 import { type Attrs, classAttrs, mergeAttrs, renderAttrs } from "../../shared/attrs.ts";
 import { resolveLabels } from "../../shared/labels.ts";
+import { Count } from "../badge/badge.ts";
 
 /**
  * Where the tab list sits. `"vertical"` puts it beside the panels from
@@ -43,9 +44,11 @@ type TabExtras = {
 const tabContent = (item: TabExtras & { label: string | Html }): Html =>
   html`${item.icon ? html`<span class="tabs__icon">${item.icon}</span>` : ""}${item.label}${
     item.count === undefined ? "" : html`
-      <span class="tabs__count" ${renderAttrs({ title: item.countTitle })}>${typeof item.count === "number"
-        ? String(item.count)
-        : item.count}</span>
+      ${Count({
+        value: typeof item.count === "number" ? String(item.count) : item.count,
+        title: item.countTitle,
+        attrs: { class: "tabs__count" },
+      })}
     `
   }${item.badge ?? ""}`;
 

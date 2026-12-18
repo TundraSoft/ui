@@ -101,7 +101,7 @@
   border: none;
 }
 
-@media screen and (max-width: 575px) {
+@media screen and (max-width: 575.98px) {
   /* A phone has no room for a term column: fall back to stacked. */
   .description-list--inline .description-list__item {
     flex-direction: column;

@@ -30,12 +30,10 @@
   }
 
   // Submit the way a click on the submit button would (validation, the
-  // submit event rAPId listens to). requestSubmit() is missing before
-  // Safari 16: there the form's own submit button is clicked instead.
+  // submit event rAPId listens to).
   function submit(form) {
     if (!form) return;
-    if (typeof form.requestSubmit === "function") form.requestSubmit();
-    else form.querySelector("button[type=submit], input[type=submit], button:not([type])")?.click();
+    form.requestSubmit();
   }
 
   function sync(root, { fromCarrier = false, quiet = false } = {}) {

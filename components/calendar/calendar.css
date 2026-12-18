@@ -235,7 +235,7 @@ a.calendar__event:focus-visible {
 }
 
 /* Phone: the days with events, as a list. */
-@media screen and (max-width: 767px) {
+@media screen and (max-width: 767.98px) {
   .calendar__weekdays {
     display: none;
   }

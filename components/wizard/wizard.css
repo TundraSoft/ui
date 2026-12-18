@@ -119,15 +119,7 @@
 
 /* "Step n of N": read by screen readers everywhere, shown where the strip is narrow. */
 .wizard__progress {
-  position: absolute;
-  width: 1px;
-  height: 1px;
-  margin: -1px;
-  padding: 0;
-  overflow: hidden;
-  clip: rect(0 0 0 0);
-  white-space: nowrap;
-  border: 0;
+  @mixin visually-hidden;
 }
 
 /* Vertical: the steps run down, the connector between the marks. */
@@ -175,13 +167,7 @@
   }
 
   .wizard:not(.wizard--vertical) .wizard__step:not(.wizard__step--active) .wizard__step-text {
-    position: absolute;
-    width: 1px;
-    height: 1px;
-    margin: -1px;
-    overflow: hidden;
-    clip: rect(0 0 0 0);
-    white-space: nowrap;
+    @mixin visually-hidden;
   }
 
   /* The current step's label takes the room the others gave up. */

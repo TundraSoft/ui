@@ -197,7 +197,7 @@
     border: var(--border-width-thick) solid var(--btn-loading-color, var(--color-primary-contrast));
     border-inline-end-color: transparent;
     border-radius: var(--radius-full);
-    animation: btn-spin 600ms linear infinite;
+    animation: ui-spin 600ms linear infinite;
   }
 }
 
@@ -324,12 +324,6 @@
    > .dropdown:last-child > .btn {
     border-end-start-radius: var(--radius-md);
     border-end-end-radius: var(--radius-md);
-  }
-}
-
-@keyframes btn-spin {
-  to {
-    transform: rotate(360deg);
   }
 }
 

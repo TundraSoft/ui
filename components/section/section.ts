@@ -115,9 +115,15 @@ export function Section(props: SectionProps): Html {
       props.actions && html`<div class="section__actions">${props.actions}</div>`
     }</header>`;
   const attrs = mergeAttrs(props.attrs, { id: props.id, "aria-labelledby": titleId });
+  // The inverse ground's token re-map hangs off data-ground (styles/base.css).
+  const ground = props.ground === "inverse"
+    ? html`
+      data-ground="inverse"
+    `
+    : "";
   return html`
     <section${classAttrs(cls, attrs)}>
-      <div class="section__inner">${header}${props.content !== undefined &&
+      <div class="section__inner" ${ground}>${header}${props.content !== undefined &&
         html`<div class="section__content">${props.content}</div>`}</div>
       </section>
   `;

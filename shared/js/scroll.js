@@ -1,8 +1,22 @@
 /*
- * Scroll boxes: one tab-stop rule for every box a person may have to
- * scroll — ScrollArea, a CodeBlock's <pre>, a DiffView's scroll box, a
- * Prose code block (`[data-scroll-focus]`, plus `.prose pre`, which comes
- * from a Markdown renderer and carries nothing).
+ * Scroll boxes, two things every component shares.
+ *
+ *   uiScroll.edges(box, host = box)
+ *     Marks on `host` which inline ends of `box` hold more than shows:
+ *     `data-more-start` / `data-more-end` (logical — RTL's scrollLeft runs
+ *     negative, hence abs). The `edge-fade` mixin (styles/mixins.css)
+ *     fades those edges; a table's sticky cells cast a shadow there.
+ *   uiScroll.track(selector, { host, min })
+ *     Calls edges() whenever a box matching `selector` scrolls (one
+ *     capture-phase listener for all of them). `host(box)` picks the
+ *     element marked; a box narrower than `min` pixels is a passing state
+ *     (Chrome shrinks the page to 1×1 for a full-page screenshot) and is
+ *     left as it was.
+ *
+ * And one tab-stop rule for every box a person may have to scroll —
+ * ScrollArea, a CodeBlock's <pre>, a DiffView's scroll box, a Prose code
+ * block (`[data-scroll-focus]`, plus `.prose pre`, which comes from a
+ * Markdown renderer and carries nothing).
  *
  * A box that overflows is a tab stop (`tabindex="0"`), so a keyboard user
  * can scroll it with the arrow keys even when it holds nothing focusable
@@ -22,6 +36,27 @@
  * passing state, not a size to act on.
  */
 (() => {
+  function edges(box, host = box) {
+    const room = box.scrollWidth - box.clientWidth;
+    const at = Math.abs(box.scrollLeft);
+    host.toggleAttribute("data-more-start", room > 1 && at > 1);
+    host.toggleAttribute("data-more-end", room > 1 && room - at > 1);
+  }
+
+  const tracked = [];
+  document.addEventListener("scroll", (event) => {
+    const box = event.target;
+    if (!(box instanceof Element)) return;
+    for (const { selector, host, min } of tracked) {
+      if (box.matches(selector) && box.clientWidth >= min) edges(box, host(box));
+    }
+  }, true);
+
+  globalThis.uiScroll = {
+    edges,
+    track: (selector, { host = (box) => box, min = 0 } = {}) => tracked.push({ selector, host, min }),
+  };
+
   const BOXES = "[data-scroll-focus], .prose pre";
   const MIN = 64;
   const SLACK = 1;
@@ -52,18 +87,16 @@
     }
   }
 
-  const observer = typeof ResizeObserver === "function"
-    ? new ResizeObserver((records) => {
-      const seen = new Set();
-      for (const record of records) {
-        const box = record.target.matches(BOXES) ? record.target : record.target.parentElement?.closest(BOXES);
-        if (box && !seen.has(box)) {
-          seen.add(box);
-          fit(box);
-        }
+  const observer = new ResizeObserver((records) => {
+    const seen = new Set();
+    for (const record of records) {
+      const box = record.target.matches(BOXES) ? record.target : record.target.parentElement?.closest(BOXES);
+      if (box && !seen.has(box)) {
+        seen.add(box);
+        fit(box);
       }
-    })
-    : null;
+    }
+  });
 
   // A box that lost its tab stop while focused gets it reconsidered on blur.
   document.addEventListener("focusout", (event) => {
@@ -72,7 +105,6 @@
 
   globalThis.uiInit(BOXES, (el) => {
     fit(el);
-    if (!observer) return;
     observer.observe(el);
     for (const child of el.children) observer.observe(child);
   });

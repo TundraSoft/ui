@@ -23,11 +23,7 @@
     return panel?.hasAttribute("data-context-menu-panel") ? panel : null;
   };
 
-  const items = (panel) =>
-    globalThis.uiMenu?.items(panel) ??
-      Array.from(panel.querySelectorAll("a[href], button:not([disabled])")).filter((el) =>
-        el.getClientRects().length > 0
-      );
+  const items = (panel) => globalThis.uiMenu.items(panel);
 
   function close(restoreFocus) {
     const panel = openPanel;
@@ -138,20 +134,7 @@
       return;
     }
     // The kit's menu keys (menu.js): ↑ ↓ wrap, Home / End, type-ahead, → / ← submenus.
-    if (globalThis.uiMenu) {
-      globalThis.uiMenu.key(event, openPanel, { wrap: true });
-      return;
-    }
-    const list = items(openPanel);
-    const i = list.indexOf(event.target);
-    let next;
-    if (event.key === "ArrowDown") next = list[(i + 1) % list.length];
-    else if (event.key === "ArrowUp") next = list[(i - 1 + list.length) % list.length];
-    else if (event.key === "Home") next = list[0];
-    else if (event.key === "End") next = list[list.length - 1];
-    if (!next) return;
-    event.preventDefault();
-    next.focus({ preventScroll: true });
+    globalThis.uiMenu.key(event, openPanel, { wrap: true });
   });
 
   document.addEventListener("click", (event) => {

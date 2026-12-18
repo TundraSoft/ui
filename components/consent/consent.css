@@ -65,7 +65,7 @@
 }
 
 /* Phone: text above, the two buttons sharing the row half and half. */
-@media screen and (max-width: 575px) {
+@media screen and (max-width: 575.98px) {
   .consent {
     padding: var(--space-2);
     padding-bottom: max(var(--space-2), env(safe-area-inset-bottom));

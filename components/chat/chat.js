@@ -118,11 +118,9 @@
     state.set(list, s);
     toBottom(list);
     new MutationObserver((records) => arrived(list, records)).observe(list, { childList: true });
-    if (typeof ResizeObserver === "function") {
-      new ResizeObserver(() => {
-        if (s.pinned) toBottom(list);
-      }).observe(list);
-    }
+    new ResizeObserver(() => {
+      if (s.pinned) toBottom(list);
+    }).observe(list);
   }
 
   // `scroll` and `load` do not bubble: caught on their way down.
@@ -187,8 +185,7 @@
 
   function submit(form) {
     const send = form.querySelector("[data-chat-send]");
-    if (typeof form.requestSubmit === "function") form.requestSubmit(send?.type === "submit" ? send : undefined);
-    else send?.click();
+    form.requestSubmit(send?.type === "submit" ? send : undefined);
   }
 
   /** The reader's message, cloned from the template the server rendered. */

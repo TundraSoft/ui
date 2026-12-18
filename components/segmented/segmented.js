@@ -20,7 +20,7 @@
  * clip together.
  *
  * A control wider than its box marks the sides that hold more options
- * (data-more-start / data-more-end) and segmented.css fades that edge. */
+ * (uiScroll.edges) and segmented.css fades that edge. */
 (() => {
   function place(root) {
     const checked = root.querySelector(".segmented__input:checked");
@@ -28,7 +28,7 @@
     if (!label) {
       root.style.setProperty("--segmented-w", "0px");
       clip(root, null);
-      edges(root);
+      globalThis.uiScroll.edges(root);
       return;
     }
     const r = root.getBoundingClientRect();
@@ -46,19 +46,7 @@
     root.style.setProperty("--segmented-w", `${l.width}px`);
     root.setAttribute("data-segmented-ready", "");
     clip(root, label);
-    edges(root);
-  }
-
-  /**
-   * Mark the sides that hold more options than show (data-more-start /
-   * data-more-end, logical: RTL's scrollLeft runs negative), so the CSS
-   * fades that edge and a phone shows there is something to swipe to.
-   */
-  function edges(root) {
-    const left = Math.abs(root.scrollLeft);
-    const over = root.scrollWidth - root.clientWidth;
-    root.toggleAttribute("data-more-start", over > 1 && left > 1);
-    root.toggleAttribute("data-more-end", over > 1 && left < over - 1);
+    globalThis.uiScroll.edges(root);
   }
 
   const labelsOf = (root) => [...root.querySelectorAll(":scope > .segmented__item > .segmented__label")];
@@ -86,22 +74,20 @@
   }
 
   const watched = new WeakSet();
-  const observer = typeof ResizeObserver === "function"
-    ? new ResizeObserver((entries) =>
-      // A frame later (a write inside the delivery is WebKit's "loop"
-      // error), and still: a resize is no gesture.
-      requestAnimationFrame(() =>
-        entries.forEach((e) => {
-          globalThis.uiClip?.instant(e.target);
-          place(e.target);
-        })
-      )
+  const observer = new ResizeObserver((entries) =>
+    // A frame later (a write inside the delivery is WebKit's "loop"
+    // error), and still: a resize is no gesture.
+    requestAnimationFrame(() =>
+      entries.forEach((e) => {
+        globalThis.uiClip?.instant(e.target);
+        place(e.target);
+      })
     )
-    : null;
+  );
   globalThis.uiInit("[data-segmented]", (root) => {
     reveal(root);
     place(root);
-    if (observer && !watched.has(root)) {
+    if (!watched.has(root)) {
       watched.add(root);
       observer.observe(root);
     }
@@ -120,9 +106,7 @@
     if (root && event.target.matches(".segmented__input")) globalThis.uiClip?.instant(root);
   }, true);
   // Scrolling the control (a swipe, a scrolled-in checked option) moves the fades.
-  document.addEventListener("scroll", (event) => {
-    if (event.target?.matches?.("[data-segmented]")) edges(event.target);
-  }, true);
+  globalThis.uiScroll.track("[data-segmented]");
   addEventListener("load", placeAll);
   addEventListener("resize", placeAll);
   document.addEventListener("rapid:swapped", placeAll);

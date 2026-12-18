@@ -346,7 +346,7 @@
     // first half second after focus, while the layout settles.
     region.addEventListener("transitionend", follow, true);
     region.addEventListener("animationend", follow, true);
-    const sizes = typeof ResizeObserver === "function" ? new ResizeObserver(follow) : null;
+    const sizes = new ResizeObserver(follow);
     sizes?.observe(region);
     let watched = null;
     let until = 0;

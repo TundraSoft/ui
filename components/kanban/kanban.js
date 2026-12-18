@@ -214,8 +214,7 @@
     set("column", detail.to);
     set("index", String(detail.index));
     refocus = document.activeElement === card && card.id ? card.id : null;
-    if (typeof form.requestSubmit === "function") form.requestSubmit();
-    else form.submit();
+    form.requestSubmit();
   }
 
   /* -------------------------------------------------------------- FLIP */

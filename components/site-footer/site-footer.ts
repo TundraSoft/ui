@@ -102,8 +102,15 @@ export function SiteFooter(props: SiteFooterProps): Html {
   const columns = props.columns.length
     ? html`<nav class="site-footer__columns" aria-label="${l.nav}">${props.columns.map(column)}</nav>`
     : "";
+  const ground = props.ground ?? "default";
+  // The inverse ground's token re-map hangs off data-ground (styles/base.css).
+  const inverse = ground === "inverse"
+    ? html`
+      data-ground="inverse"
+    `
+    : "";
   const inner = html`
-    <div class="container site-footer__inner">
+    <div class="container site-footer__inner" ${inverse}>
         <div class="site-footer__top">${hasBrand &&
           html`<div class="site-footer__brand-column">${
             props.brand &&
@@ -127,7 +134,6 @@ export function SiteFooter(props: SiteFooterProps): Html {
           }</div>`}
       </div>
   `;
-  const ground = props.ground ?? "default";
   const attrs = classAttrs(
     cx("site-footer", ground !== "default" && `site-footer--${ground}`),
     mergeAttrs(props.attrs, { id: props.id }),

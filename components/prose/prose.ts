@@ -32,7 +32,7 @@ export type ProseProps = {
  * quotes, code, tables, images, rules. Everything under `.prose` is
  * styled by element, so the content needs no classes of its own. A code
  * block whose lines run past the edge becomes a named tab stop
- * (scroll-area.js), so the keyboard can scroll it.
+ * (shared/js/scroll.js), so the keyboard can scroll it.
  */
 export function Prose(props: ProseProps): Html {
   const l = resolveLabels(PROSE_LABELS, props.labels);

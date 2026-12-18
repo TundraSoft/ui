@@ -2311,7 +2311,7 @@ SplitPane({ id: "editor", start: source, end: preview, initial: 40, min: 25, sto
 
 A scroll area is a scroll box with themed thin scrollbars and edge shadows (`--scroll-shadow-color`, light on a dark
 page). `maxHeight` is the kit's one height scale, `sm` / `md` / `lg` = 15 / 24 / 36rem (`--max-height-*`), shared with
-CodeBlock and DiffView. Every scroll box follows one tab-stop rule (scroll-area.js): while it overflows it is a tab
+CodeBlock and DiffView. Every scroll box follows one tab-stop rule (shared/js/scroll.js): while it overflows it is a tab
 stop, so the keyboard can scroll content with no focusable children, and it has a name — `ariaLabel` (which also makes
 it a `region`), else `labels.region`; while it fits it is no stop at all. A split pane is two panes and a
 `role="separator"` grip: pointer drag, arrow keys (Shift for bigger steps), Home/End, double-click or Enter to reset,
@@ -3111,8 +3111,8 @@ Modal({
 Alert({ variant: "info", body: "Exports now include tags.", dismissible: true, storageKey: "exports-tags" });
 ```
 
-A dismissible alert with `storageKey` stays dismissed in that browser: alert.js records it in localStorage and in a
-`ui-alert-<key>=1` cookie, and removes the alert when it arrives again. Read the cookie on the server with
+A dismissible alert with `storageKey` stays dismissed in that browser: shared/js/dismiss.js records it in localStorage
+and in a `ui-alert-<key>=1` cookie, and removes the alert when it arrives again. Read the cookie on the server with
 `alertDismissed(cookieHeader, key)` and leave the alert out, so the page never jumps. `Banner({ storageKey })` works the
 same way (`bannerDismissed`). The alert's role follows its variant: `alert` (interrupts) for warning and danger,
 `status` for the rest.
@@ -3268,9 +3268,9 @@ its footer for the home indicator and caps a bottom sheet at 85% of the small vi
 
 A banner is the page-level strip an alert is not: full width, centred text, one action, an optional close that
 `storageKey` remembers across visits; `sticky` keeps it at the top. It renders visible, so a page without the script
-shows it; banner.js removes it when the browser dismissed it before, and the `ui-banner-<key>=1` cookie lets the server
-leave it out instead (`bannerDismissed(cookieHeader, key)`), which spares the jump. Its role follows its variant like an
-alert's.
+shows it; shared/js/dismiss.js removes it when the browser dismissed it before, and the `ui-banner-<key>=1` cookie lets
+the server leave it out instead (`bannerDismissed(cookieHeader, key)`), which spares the jump. Its role follows its
+variant like an alert's.
 
 ### [Tour](./reference/components-tour.md)
 

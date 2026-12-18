@@ -238,13 +238,7 @@
     });
     // Flip above, fit the viewport, escape a clipping box, join the open
     // layers, focus the list without scrolling the page.
-    if (globalThis.uiPicker) globalThis.uiPicker.open(root, { ...shell(root), focus: list });
-    else {
-      list.hidden = false;
-      root.classList.add("timepicker--open");
-      toggle?.setAttribute("aria-expanded", "true");
-      list.focus({ preventScroll: true });
-    }
+    globalThis.uiPicker.open(root, { ...shell(root), focus: list });
     // The selected slot, else the first one at or after the typed time.
     const all = slots(root);
     const t = current(root);
@@ -256,15 +250,9 @@
   }
 
   function close(root, restoreFocus) {
-    const { list, toggle, hour } = parts(root);
+    const { list, hour } = parts(root);
     if (!list) return;
-    if (globalThis.uiPicker) {
-      if (isOpen(root) || !list.hidden) globalThis.uiPicker.close(root, shell(root));
-    } else {
-      list.hidden = true;
-      root.classList.remove("timepicker--open");
-      toggle?.setAttribute("aria-expanded", "false");
-    }
+    if (isOpen(root) || !list.hidden) globalThis.uiPicker.close(root, shell(root));
     setActive(root, null);
     if (restoreFocus) focusSegment(hour);
   }

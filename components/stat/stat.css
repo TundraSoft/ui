@@ -232,7 +232,7 @@
 
 /* A narrow tile (two-up on a phone) drops the value a size so four
    digits and a badge still fit on one line. */
-@media screen and (max-width: 575px) {
+@media screen and (max-width: 575.98px) {
   .stat__value {
     font-size: var(--font-size-2xl);
   }

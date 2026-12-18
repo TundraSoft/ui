@@ -60,7 +60,7 @@
   white-space: nowrap;
 }
 
-@media screen and (max-width: 575px) {
+@media screen and (max-width: 575.98px) {
   .pagination__item--page,
   .pagination__item--ellipsis {
     display: none;

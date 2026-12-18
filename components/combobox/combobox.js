@@ -328,15 +328,9 @@
       layer: false,
       close: () => open(root, false),
     };
-    if (globalThis.uiPicker) {
-      if (on && !was) globalThis.uiPicker.open(root, shell);
-      else if (on) globalThis.uiPicker.place(root, shell);
-      else globalThis.uiPicker.close(root, shell);
-    } else {
-      list.hidden = !on;
-      root.classList.toggle("combobox--open", !!on);
-      if (input) input.setAttribute("aria-expanded", on ? "true" : "false");
-    }
+    if (on && !was) globalThis.uiPicker.open(root, shell);
+    else if (on) globalThis.uiPicker.place(root, shell);
+    else globalThis.uiPicker.close(root, shell);
     if (!on) {
       clearActive(root);
       // Focus was in the popup's search box: hand it back to the field.

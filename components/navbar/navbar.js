@@ -427,9 +427,9 @@
     aim(nav, was && shown(was) ? was : currentOf(nav), true);
   };
 
-  const navObserver = typeof ResizeObserver === "function"
-    ? new ResizeObserver((entries) => entries.forEach((entry) => requestAnimationFrame(() => reaim(entry.target))))
-    : null;
+  const navObserver = new ResizeObserver((entries) =>
+    entries.forEach((entry) => requestAnimationFrame(() => reaim(entry.target)))
+  );
 
   globalThis.uiInit?.("[data-navbar-indicator]", (bar) => {
     const nav = bar.querySelector(":scope > .navbar__nav");
@@ -512,9 +512,9 @@
     if (folded !== wasFolded && bar.hasAttribute("data-navbar-indicator")) reaim(nav);
   }
 
-  const foldObserver = typeof ResizeObserver === "function"
-    ? new ResizeObserver((entries) => entries.forEach((entry) => requestAnimationFrame(() => fold(entry.target))))
-    : null;
+  const foldObserver = new ResizeObserver((entries) =>
+    entries.forEach((entry) => requestAnimationFrame(() => fold(entry.target)))
+  );
 
   globalThis.uiInit?.("[data-navbar-overflow]", (bar) => {
     fold(bar);

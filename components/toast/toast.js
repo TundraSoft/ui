@@ -254,7 +254,7 @@
     const reach = region.getAttribute("data-label-reach");
     const key = region.getAttribute("data-toast-hotkey");
     if (reach && key && toast.querySelector(ACTIONS)) text = `${text} ${reach.replace("{key}", key)}`;
-    globalThis.uiLive.announce(text, { assertive: toast.matches(".toast--danger, [data-toast-assertive]") });
+    globalThis.uiLive.announce(text, { assertive: toast.matches(".toast--danger") });
   }
 
   // Regions speak through uiLive from here on; toasts on the page at load
@@ -393,8 +393,7 @@
       }
       passing.add(form);
       try {
-        if (typeof form.requestSubmit === "function") form.requestSubmit(submitter ?? undefined);
-        else (submitter ?? form).click?.();
+        form.requestSubmit(submitter ?? undefined);
       } finally {
         passing.delete(form);
       }

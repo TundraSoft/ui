@@ -297,27 +297,13 @@
     const o = shell(root);
     if (!o.panel || !o.trigger) return;
     const focus = root.querySelector("[data-color-picker-area]");
-    if (globalThis.uiPicker) {
-      globalThis.uiPicker.open(root, { ...o, focus });
-      return;
-    }
-    o.panel.hidden = false;
-    o.trigger.setAttribute("aria-expanded", "true");
-    root.classList.add("color-picker--open");
-    focus?.focus({ preventScroll: true });
+    globalThis.uiPicker.open(root, { ...o, focus });
   }
 
   function close(root, { refocus = true } = {}) {
     const o = shell(root);
     if (!o.panel || o.panel.hidden || !o.trigger) return;
-    if (globalThis.uiPicker) {
-      globalThis.uiPicker.close(root, { ...o, refocus: refocus && o.trigger.isConnected });
-      return;
-    }
-    o.panel.hidden = true;
-    o.trigger.setAttribute("aria-expanded", "false");
-    root.classList.remove("color-picker--open");
-    if (refocus && o.trigger.isConnected) o.trigger.focus({ preventScroll: true });
+    globalThis.uiPicker.close(root, { ...o, refocus: refocus && o.trigger.isConnected });
   }
 
   document.addEventListener("click", (event) => {

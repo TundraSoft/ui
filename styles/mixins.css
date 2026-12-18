@@ -35,18 +35,19 @@
   box-shadow: var(--shadow-inset-top), var(--shadow-lg);
 }
 
-/* An icon-only close button: a 24px target (WCAG 2.5.8) around a smaller
-   glyph, the negative margin keeping the visual footprint compact. */
 /* Press feedback for a small control: it gives a little under the finger.
    `scale` (not transform) so it composes with a translate or a mirrored
    icon the control already has. The element still declares the transition
-   (`scale var(--duration-fast) var(--ease-out)`) beside its own. */
+   (`scale var(--duration-fast) var(--ease-out)`) beside its own. The guard
+   is in :where() so it adds no specificity, as every disabled guard does. */
 @define-mixin press $scale {
-  &:active:not(:disabled, [aria-disabled="true"]) {
+  &:active:where(:not(:disabled, [aria-disabled="true"])) {
     scale: $scale;
   }
 }
 
+/* An icon-only close button: a 24px target (WCAG 2.5.8) around a smaller
+   glyph, the negative margin keeping the visual footprint compact. */
 @define-mixin close-button {
   flex: 0 0 auto;
   display: inline-flex;
@@ -65,34 +66,202 @@
   @mixin press 0.9;
 }
 
+/* A field's clear × (Select, DatePicker and MonthPicker, TimePicker): a
+   quiet icon button that answers the pointer only when enabled. Each
+   component sets its own size, place and focus ring. */
+@define-mixin field-clear {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  padding: 0;
+  border: 0;
+  border-radius: var(--radius-sm);
+  background: none;
+  color: var(--color-text-muted);
+  cursor: pointer;
+
+  &:hover:where(:not(:disabled, [aria-disabled="true"])) {
+    background: var(--color-surface-sunken);
+    color: var(--color-text);
+  }
+}
+
+/* Hidden from sight, read by screen readers (`.sr-only` and every
+   component's own visually hidden text). */
+@define-mixin visually-hidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  margin: -1px;
+  overflow: hidden;
+  clip: rect(0, 0, 0, 0);
+  white-space: nowrap;
+  border: 0;
+}
+
+/* The current page in a navigation list (Menu, Tree, ListGroup): an
+   accent tint, the text and a bar on the inline-start edge, from the
+   `--nav-current-*` knobs a theme retunes on :root or on any region. A
+   shadow has no logical form, so right to left the bar is drawn from the
+   right edge. */
+@define-mixin nav-current {
+  background: var(--nav-current-bg, var(--color-surface-sunken));
+  color: var(--nav-current-color, var(--color-text));
+  font-weight: var(--font-weight-medium);
+  box-shadow: inset var(--border-width-thick) 0 0 0 var(--nav-current-indicator, var(--color-accent));
+
+  @supports (color: color-mix(in oklab, red, blue)) {
+    background: var(--nav-current-bg, color-mix(in oklab, var(--color-accent) 10%, var(--color-surface)));
+  }
+}
+
+@define-mixin nav-current-rtl {
+  box-shadow: inset calc(-1 * var(--border-width-thick)) 0 0 0 var(--nav-current-indicator, var(--color-accent));
+}
+
+/* Scroll shadows, CSS alone: two covers in the ground colour scroll with
+   the content (background-attachment: local) and hide two shades fixed to
+   the box's edges; as the content moves, the cover at the far side slides
+   away and the shade shows. `$cover` is how far the cover reaches, `$edge`
+   how deep the shade is, `$stop` where the cover starts to fade. The box
+   paints its own background-color. */
+@define-mixin scroll-shadow-y $ground, $shade: var(--scroll-shadow-color), $cover: 48px, $edge: 16px, $stop: 40% {
+  background-image:
+    linear-gradient(to bottom, $ground $stop, transparent),
+    linear-gradient(to top, $ground $stop, transparent),
+    radial-gradient(farthest-side at 50% 0, $shade, transparent),
+    radial-gradient(farthest-side at 50% 100%, $shade, transparent);
+  background-position: 0 0, 0 100%, 0 0, 0 100%;
+  background-size: 100% $cover, 100% $cover, 100% $edge, 100% $edge;
+  background-repeat: no-repeat;
+  background-attachment: local, local, scroll, scroll;
+}
+
+@define-mixin scroll-shadow-x $ground, $shade: var(--scroll-shadow-color), $cover: 48px, $edge: 16px, $stop: 40% {
+  background-image:
+    linear-gradient(to right, $ground $stop, transparent),
+    linear-gradient(to left, $ground $stop, transparent),
+    radial-gradient(farthest-side at 0 50%, $shade, transparent),
+    radial-gradient(farthest-side at 100% 50%, $shade, transparent);
+  background-position: 0 0, 100% 0, 0 0, 100% 0;
+  background-size: $cover 100%, $cover 100%, $edge 100%, $edge 100%;
+  background-repeat: no-repeat;
+  background-attachment: local, local, scroll, scroll;
+}
+
+@define-mixin scroll-shadow-both $ground, $shade: var(--scroll-shadow-color), $cover: 48px, $edge: 16px, $stop: 40% {
+  background-image:
+    linear-gradient(to bottom, $ground $stop, transparent),
+    linear-gradient(to top, $ground $stop, transparent),
+    linear-gradient(to right, $ground $stop, transparent),
+    linear-gradient(to left, $ground $stop, transparent),
+    radial-gradient(farthest-side at 50% 0, $shade, transparent),
+    radial-gradient(farthest-side at 50% 100%, $shade, transparent),
+    radial-gradient(farthest-side at 0 50%, $shade, transparent),
+    radial-gradient(farthest-side at 100% 50%, $shade, transparent);
+  background-position: 0 0, 0 100%, 0 0, 100% 0, 0 0, 0 100%, 0 0, 100% 0;
+  background-size: 100% $cover, 100% $cover, $cover 100%, $cover 100%, 100% $edge, 100% $edge, $edge 100%, $edge 100%;
+  background-repeat: no-repeat;
+  background-attachment: local, local, local, local, scroll, scroll, scroll, scroll;
+}
+
+/* A box that scrolls sideways fades the inline end that holds more:
+   `data-more-start` / `data-more-end`, written by uiScroll.edges
+   (shared/js/scroll.js). An alpha mask, so it works on any ground. */
+@define-mixin edge-fade $size {
+  &[data-more-end] {
+    mask-image: linear-gradient(to right, #000 calc(100% - $size), transparent);
+  }
+
+  &[data-more-start] {
+    mask-image: linear-gradient(to left, #000 calc(100% - $size), transparent);
+  }
+
+  [dir="rtl"] &[data-more-end] {
+    mask-image: linear-gradient(to left, #000 calc(100% - $size), transparent);
+  }
+
+  [dir="rtl"] &[data-more-start] {
+    mask-image: linear-gradient(to right, #000 calc(100% - $size), transparent);
+  }
+
+  /* Last, so it also wins over the right-to-left pair. */
+  &[data-more-start][data-more-end] {
+    mask-image: linear-gradient(to right, transparent, #000 $size, #000 calc(100% - $size), transparent);
+  }
+}
+
+/* A picker's floating panel opened upwards (uiPicker gave the root its
+   `--above` class: no room below the field, more above). */
+@define-mixin panel-above $gap {
+  top: auto;
+  bottom: calc(100% + $gap);
+  transform-origin: bottom left;
+  animation-name: ui-float-up-in;
+
+  &.is-closing {
+    animation-name: ui-float-up-out;
+  }
+}
+
+/* A control fixed to a bottom corner (FAB, BackToTop): above a phone tab
+   bar (RailLayout publishes --layout-tabbar-height) and clear of the home
+   indicator. `max()`, so a safe area replaces the gap instead of adding
+   to it. The inline end is the left edge right to left, so its safe area
+   is the left one. `fixed-corner-start` moves it to the other corner. */
+@define-mixin fixed-corner {
+  position: fixed;
+  inset-block-end: calc(var(--layout-tabbar-height, 0px) + max(var(--space-4), env(safe-area-inset-bottom, 0px)));
+  inset-inline-end: max(var(--space-4), env(safe-area-inset-right, 0px));
+  z-index: var(--z-sticky);
+
+  [dir="rtl"] & {
+    inset-inline-end: max(var(--space-4), env(safe-area-inset-left, 0px));
+  }
+}
+
+@define-mixin fixed-corner-start {
+  inset-inline-end: auto;
+  inset-inline-start: max(var(--space-4), env(safe-area-inset-left, 0px));
+
+  [dir="rtl"] & {
+    inset-inline-end: auto;
+    inset-inline-start: max(var(--space-4), env(safe-area-inset-right, 0px));
+  }
+}
+
 /*
  * An inverse ground: the palette turned over for a region on the inverse
- * surface (the AuthLayout's narrative, a Section with `ground: "inverse"`,
- * a dark hero). Two parts, on two elements, because a custom property
- * resolves its var()s where it is declared — re-mapping `--color-text` to
- * `--color-text-inverse` on one element would read its own new value:
+ * surface (a Section, Hero or SiteFooter with `ground: "inverse"`, the
+ * AuthLayout's split narrative). Two parts, on two elements, because a
+ * custom property resolves its var()s where it is declared — re-mapping
+ * `--color-text` to `--color-text-inverse` on one element would read its
+ * own new value:
  *
- *   .outer { @mixin inverse-capture; }   keeps the page's values under
- *                                        private names, paints the ground;
- *   .inner { @mixin inverse-remap; }     re-maps every token a component
- *                                        reads (text, surfaces, borders,
- *                                        primary and accent, the ring) to
- *                                        its counterpart, and the
- *                                        -inverse tokens back.
+ *   .band { --inverse-ground: …; @mixin inverse-band; }
+ *       keeps the page's values under private names and sets the band's
+ *       text colour; the band also sets `--inverse-ground`, the colour it
+ *       paints.
+ *   [data-ground="inverse"]  (styles/base.css, the one place it expands)
+ *       one level down, on the container(s) the templates mark: re-maps
+ *       every token a component reads (text, surfaces, borders, primary
+ *       and accent, the ring) to its counterpart, and the -inverse tokens
+ *       back to the page's plain ones, so a tooltip or an ink toast inside
+ *       still stands off its ground.
  *
  * A Button, a Card, an Input, a link or a heading inside needs no rule of
  * its own. Status colours are not re-mapped: a status tone keeps its own
  * soft ground and text. Without color-mix() the quieter steps fall back to
- * the nearest solid token.
+ * the nearest solid token. `--focus-ring-color` is re-declared for themes
+ * that still read the read-only `--focus-ring-*` aliases; no kit rule does.
  */
-@define-mixin inverse-capture {
-  --inverse-ground: var(--color-surface-inverse);
+@define-mixin inverse-band {
   --inverse-ink: var(--color-text-inverse);
   --inverse-accent: var(--color-accent-inverse);
   --inverse-flip-ground: var(--color-surface);
   --inverse-flip-ink: var(--color-text);
   --inverse-flip-accent: var(--color-accent);
-  background: var(--inverse-ground);
   color: var(--inverse-ink);
 }
 
@@ -133,30 +302,4 @@
     --color-primary-strong: color-mix(in oklab, var(--inverse-ink) 86%, var(--inverse-ground));
     --color-accent-strong: color-mix(in oklab, var(--inverse-accent) 86%, var(--inverse-ink));
   }
-}
-
-/*
- * The inverse ground, shared by Section and Hero so the two can never
- * drift apart. `inverse-band` goes on the band (it keeps the page's
- * values under private names and sets the band's text colour); the band
- * also sets `--inverse-ground`, the colour it paints (where
- * `inverse-capture` paints `--color-surface-inverse` itself). `inverse-remap`
- * (above) goes one level down, on the container(s): it re-maps every token a
- * component reads for text, surfaces, borders, the primary and accent
- * buttons, links and the focus ring to its counterpart — and the
- * `-inverse` tokens back to the page's plain ones, so a tooltip or an ink
- * toast inside still stands off its ground. (One level down because a
- * custom property that referred to a token while re-declaring it on the
- * same element would be a cycle.) `--ring-color` is re-declared because a
- * custom property resolves its var()s where it is declared. Status
- * colours are not re-mapped. Without color-mix() the quieter steps fall
- * back to the nearest solid token.
- */
-@define-mixin inverse-band {
-  --inverse-ink: var(--color-text-inverse);
-  --inverse-accent: var(--color-accent-inverse);
-  --inverse-flip-ground: var(--color-surface);
-  --inverse-flip-ink: var(--color-text);
-  --inverse-flip-accent: var(--color-accent);
-  color: var(--inverse-ink);
 }

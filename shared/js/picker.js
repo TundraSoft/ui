@@ -1,11 +1,8 @@
 /*
  * The picker shell: what every field with a floating panel shares — the
  * Select and Combobox lists, the date, month, time and colour pickers, and
- * through them the DateTimePicker. Each used to open and close its panel
- * its own way, and they disagreed: some flipped above the field when there
- * was no room below and some did not, some nudged the panel back inside
- * the viewport, some escaped a scroll box, some sat under a sticky bar,
- * one scrolled the page when it moved focus in.
+ * through them the DateTimePicker — so each one flips, fits the viewport,
+ * escapes a clipping box, stacks and takes focus the same way.
  *
  *   uiPicker.open(root, {
  *     panel, trigger?, anchor?, focus?, close?, openClass?, aboveClass?,
@@ -13,7 +10,7 @@
  *   })
  *     Shows `panel` (cancelling an exit still running), marks the root
  *     open — `data-picker-open`, the one hook a container keys off (the
- *     modal's and the sheet's "let an open panel spill out" rules), plus
+ *     Modal's and the Sheet's "let an open panel spill out" rules), plus
  *     the component's own `openClass` — and sets `aria-expanded` on the
  *     trigger. Then it places the panel:
  *       1. in a table's scroll box or `[data-dropdown-clip]` it escapes
@@ -43,9 +40,6 @@
  *   uiPicker.step(index, count, key, page = 10)
  *     The list keys every picker shares: ↑/↓ one, Home/End the ends,
  *     PageUp/PageDown `page` rows — clamped. undefined for any other key.
- *   uiPicker.opens(event)
- *     Does this key open a closed picker from its button? Enter, Space,
- *     ↓, ↑ and Alt+↓ (the APG's button-and-popup keys).
  *
  * The z-index every open panel and its root take is `--z-popover`, above
  * a sticky header, a save bar or a phone tab bar (`--z-sticky`); each
@@ -53,8 +47,6 @@
  */
 (() => {
   const OPEN = "data-picker-open";
-  // Scroll boxes uiFloat.escape already knows: it escapes them by itself.
-  const KNOWN = ".data-table__scroll, [data-dropdown-clip]";
 
   /** The boxes around `el` that clip what overflows them, nearest first (not the page itself). */
   function* clippers(el) {
@@ -73,7 +65,7 @@
    * hang below it); its padding box, a pixel of slack.
    */
   function cutBy(panel, box) {
-    const r = globalThis.uiFloat?.rect(panel) ?? panel.getBoundingClientRect();
+    const r = globalThis.uiFloat.rect(panel);
     const b = box.getBoundingClientRect();
     const style = getComputedStyle(box);
     const left = b.left + box.clientLeft;
@@ -89,17 +81,15 @@
     const float = globalThis.uiFloat;
     const { panel, aboveClass } = o;
     const anchor = o.anchor ?? o.trigger ?? root;
-    if (!panel || !float) return;
+    if (!panel) return;
     float.restore(panel);
     float.clear(panel);
     if (aboveClass) root.classList.remove(aboveClass);
     const leave = () => o.close?.("leave");
     const escape = (within) =>
       float.escape(anchor, panel, { align: o.align ?? "start", offset: o.offset ?? 4, onLeave: leave, within });
-    if (anchor.closest(KNOWN)) {
-      escape(null);
-      return;
-    }
+    // In a table's scroll box or [data-dropdown-clip], uiFloat escapes on its own.
+    if (escape(null)) return;
     const fit = float.fit(panel, { anchor, flip: true });
     if (!fit.below && aboveClass) {
       root.classList.add(aboveClass);
@@ -177,16 +167,11 @@
     }
   }
 
-  const opens = (event) =>
-    !event.ctrlKey && !event.metaKey &&
-    (event.key === "Enter" || event.key === " " || event.key === "ArrowDown" || event.key === "ArrowUp");
-
   globalThis.uiPicker = {
     open,
     close,
     place: (root, o) => place(root, o ?? placed.get(root) ?? {}),
     isOpen: (root) => !!root?.hasAttribute(OPEN),
     step,
-    opens,
   };
 })();

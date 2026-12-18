@@ -46,7 +46,7 @@ export type ScrollAreaProps = {
  * every engine) and edge shadows that appear only where there is more to
  * scroll — pure CSS (`background-attachment: local`); the shadow is
  * `--scroll-shadow-color`, light in dark mode. While its content
- * overflows it is a tab stop with a name (scroll-area.js), so the
+ * overflows it is a tab stop with a name (shared/js/scroll.js), so the
  * keyboard can reach and scroll it even when it holds nothing focusable;
  * an area that fits is no stop. The kit's other scroll boxes (CodeBlock,
  * DiffView, Prose code) follow the same rule. For a box a person must

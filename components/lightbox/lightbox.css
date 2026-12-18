@@ -69,13 +69,7 @@
   border: var(--border-width-thick) solid var(--color-on-media);
   border-inline-end-color: transparent;
   border-radius: var(--radius-full);
-  animation: lightbox-spin 0.8s linear infinite;
-}
-
-@keyframes lightbox-spin {
-  to {
-    rotate: 1turn;
-  }
+  animation: ui-spin 0.8s linear infinite;
 }
 
 /* Failed: the message stands in for the picture. */
@@ -222,7 +216,7 @@
   @mixin focus-ring var(--ring-offset);
 }
 
-@media screen and (max-width: 767px) {
+@media screen and (max-width: 767.98px) {
   .lightbox__nav {
     top: auto;
     bottom: var(--space-4);

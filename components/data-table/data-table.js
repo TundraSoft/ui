@@ -96,8 +96,9 @@
  * with its submitter), remembered per table as it happens.
  *
  * Phones in scroll mode: the scroll box carries `data-more-start` /
- * `data-more-end` while there is more to that side, so the sticky cells
- * draw the edge shadow the box's own fade cannot show under them.
+ * `data-more-end` (uiScroll.edges) while there is more to that side, so
+ * the sticky cells draw the edge shadow the box's own fade cannot show
+ * under them.
  */
 (() => {
   /** table id → Set of checked row keys, as of the last change. */
@@ -293,17 +294,9 @@
   const openerOf = (strip) => document.querySelector(`[data-row-actions="#${CSS.escape(strip.id)}"]`);
 
   /* Long strips: the items scroll inside the view, and the view says which
-     ends hold more (RTL's scrollLeft runs negative, hence abs). */
-  function markStrip(items) {
-    const view = items.parentElement;
-    const room = items.scrollWidth - items.clientWidth;
-    const at = Math.abs(items.scrollLeft);
-    view.toggleAttribute("data-more-start", at > 1);
-    view.toggleAttribute("data-more-end", room - at > 1);
-  }
-  document.addEventListener("scroll", (event) => {
-    if (event.target.matches?.(".data-table__row-actions-items")) markStrip(event.target);
-  }, true);
+     ends hold more. */
+  const markStrip = (items) => globalThis.uiScroll.edges(items, items.parentElement);
+  globalThis.uiScroll.track(".data-table__row-actions-items", { host: (items) => items.parentElement });
   addEventListener("resize", () => {
     strips().forEach((strip) => {
       const items = strip.querySelector(".data-table__row-actions-items");
@@ -610,18 +603,16 @@
   }
   const DETAIL_BOX = ".data-table--expandable .data-table__scroll";
   const detailWatched = new WeakSet();
-  const detailObserver = "ResizeObserver" in window
-    ? new ResizeObserver((entries) =>
-      entries.forEach((entry) => {
-        const box = entry.target.closest(DETAIL_BOX);
-        if (box) fitDetails(box);
-      })
-    )
-    : null;
+  const detailObserver = new ResizeObserver((entries) =>
+    entries.forEach((entry) => {
+      const box = entry.target.closest(DETAIL_BOX);
+      if (box) fitDetails(box);
+    })
+  );
   function watchDetails() {
     document.querySelectorAll(DETAIL_BOX).forEach((box) => {
       fitDetails(box);
-      if (!detailObserver || detailWatched.has(box)) return;
+      if (detailWatched.has(box)) return;
       detailWatched.add(box);
       detailObserver.observe(box);
       const grid = box.querySelector("table");
@@ -729,8 +720,7 @@
 
   /* ------------------------------------------- column filters, server mode */
   function submitForm(form) {
-    if (typeof form.requestSubmit === "function") form.requestSubmit();
-    else form.submit();
+    form.requestSubmit();
   }
   const filterForm = (control) => (control.hasAttribute("form") ? control.form : null);
 
@@ -773,18 +763,16 @@
   }
   const PIN_BOX = ".data-table--pin-end .data-table__scroll";
   const watched = new WeakSet();
-  const pinObserver = "ResizeObserver" in window
-    ? new ResizeObserver((entries) =>
-      entries.forEach((entry) => {
-        const box = entry.target.closest(PIN_BOX);
-        if (box) fitPinned(box);
-      })
-    )
-    : null;
+  const pinObserver = new ResizeObserver((entries) =>
+    entries.forEach((entry) => {
+      const box = entry.target.closest(PIN_BOX);
+      if (box) fitPinned(box);
+    })
+  );
   function watchPinned() {
     document.querySelectorAll(PIN_BOX).forEach((box) => {
       fitPinned(box);
-      if (!pinObserver || watched.has(box)) return;
+      if (watched.has(box)) return;
       watched.add(box);
       pinObserver.observe(box);
       const table = box.querySelector("table");
@@ -1103,8 +1091,7 @@
     if (!trigger?.el?.isConnected) return;
     if (trigger.el.matches("form")) {
       const submitter = trigger.submitter?.isConnected ? trigger.submitter : undefined;
-      if (typeof trigger.el.requestSubmit === "function") trigger.el.requestSubmit(submitter);
-      else trigger.el.submit();
+      trigger.el.requestSubmit(submitter);
     } else trigger.el.click();
   });
   // A swap that worked: any message left from an earlier failure goes.
@@ -1117,36 +1104,23 @@
   /* ---------------------------------------------------------- scroll edges */
   /* Which ends of a scroll box hold more: the sticky cells (selection,
      pinned, actions) are opaque, so they draw the edge shadow themselves.
-     RTL's scrollLeft runs negative, hence abs. */
+     A squeezed box (a full-page screenshot) is a passing state. */
   function markEdges(box) {
-    if (box.clientWidth < MIN_DETAIL_WIDTH) return;
-    const room = box.scrollWidth - box.clientWidth;
-    const at = Math.abs(box.scrollLeft);
-    box.toggleAttribute("data-more-start", room > 1 && at > 1);
-    box.toggleAttribute("data-more-end", room > 1 && room - at > 1);
+    if (box.clientWidth >= MIN_DETAIL_WIDTH) globalThis.uiScroll.edges(box);
   }
-  document.addEventListener("scroll", (event) => {
-    if (event.target.matches?.(".data-table__scroll")) markEdges(event.target);
-  }, true);
-  const edgeWatched = new WeakSet();
-  const edgeObserver = "ResizeObserver" in window
-    ? new ResizeObserver((entries) =>
-      entries.forEach((entry) => {
-        const box = entry.target.closest(".data-table__scroll");
-        if (box) requestAnimationFrame(() => markEdges(box));
-      })
-    )
-    : null;
-  function watchEdges() {
-    document.querySelectorAll(".data-table__scroll").forEach((box) => {
-      markEdges(box);
-      if (!edgeObserver || edgeWatched.has(box)) return;
-      edgeWatched.add(box);
-      edgeObserver.observe(box);
-      const grid = box.querySelector("table");
-      if (grid) edgeObserver.observe(grid);
-    });
-  }
+  globalThis.uiScroll.track(".data-table__scroll", { min: MIN_DETAIL_WIDTH });
+  const edgeObserver = new ResizeObserver((entries) =>
+    entries.forEach((entry) => {
+      const box = entry.target.closest(".data-table__scroll");
+      if (box) requestAnimationFrame(() => markEdges(box));
+    })
+  );
+  globalThis.uiInit(".data-table__scroll", (box) => {
+    markEdges(box);
+    edgeObserver.observe(box);
+    const grid = box.querySelector("table");
+    if (grid) edgeObserver.observe(grid);
+  });
 
   /* ------------------------------------------------- strip arrow keys
      A row's action strip is a toolbar: ←/→ walk its controls (Home/End the
@@ -1176,7 +1150,6 @@
     initColumns();
     watchPinned();
     watchDetails();
-    watchEdges();
     fitHeads();
     document.querySelectorAll(".data-table").forEach(nameRows);
     document.querySelectorAll(".data-table").forEach((table) => {

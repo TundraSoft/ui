@@ -153,14 +153,7 @@
 }
 
 .color-picker--above .color-picker__panel {
-  top: auto;
-  bottom: calc(100% + var(--space-2));
-  transform-origin: bottom left;
-  animation-name: ui-float-up-in;
-}
-
-.color-picker--above .color-picker__panel.is-closing {
-  animation-name: ui-float-up-out;
+  @mixin panel-above var(--space-2);
 }
 
 .color-picker--inline .color-picker__panel {

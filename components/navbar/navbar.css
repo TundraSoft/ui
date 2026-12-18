@@ -347,7 +347,7 @@
   }
 }
 
-@media screen and (max-width: 767px) {
+@media screen and (max-width: 767.98px) {
   .navbar__nav {
     position: absolute;
     top: 100%;
@@ -495,7 +495,7 @@
   }
 }
 
-@media screen and (max-width: 767px) {
+@media screen and (max-width: 767.98px) {
   /* A phone menu holding whole sections scrolls inside itself rather than
      running off the bottom of the screen with the sticky bar. Only for a
      bar that has panels: a menu of plain links keeps its overflow, so a
