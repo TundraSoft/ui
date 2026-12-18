@@ -454,7 +454,6 @@
   }
   globalThis.uiInit("[data-dock]", dock);
 
-
   /* --------------------------------------------------------------- decode */
   // The text runs through random characters and settles left to right, a
   // short wave of scramble ahead of the settled part. A screen reader gets

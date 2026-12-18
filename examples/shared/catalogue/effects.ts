@@ -9,7 +9,6 @@ import { Toast } from "../../../components/toast/toast.ts";
 import { Badge } from "../../../components/badge/badge.ts";
 import { tipAttrs } from "../../../components/tooltip/tooltip.ts";
 import { Icon, type IconName } from "../../../shared/icons.ts";
-import { Icon } from "../../../shared/icons.ts";
 import { caseOf, caseRow, type CatalogueEntryInput, type CatalogueState } from "../catalogue.ts";
 import type { DemoRoutes } from "../data.ts";
 
