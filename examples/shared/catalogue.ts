@@ -4172,6 +4172,60 @@ function entries(routes: DemoRoutes, state: CatalogueState): Omit<CatalogueEntry
             }],
           }),
         ),
+        c(
+          'indicator "clip" — the checked text changes colour exactly at the thumb\'s edge: a copy of the labels is clipped to the thumb and slides with it on a click, jumps on the arrow keys; the radios still submit (#cat-seg-clip) · sm with counts (#cat-seg-clip-sm) · right to left (#cat-seg-clip-rtl) · "glide" spelled out',
+          html`<div class="stack">${
+            Segmented({
+              id: "cat-seg-clip",
+              name: "seg-clip",
+              indicator: "clip",
+              value: "week",
+              ariaLabel: "Period",
+              options: [
+                { value: "day", label: "Day" },
+                { value: "week", label: "Week" },
+                { value: "month", label: "Month" },
+                { value: "year", label: "Year" },
+              ],
+            })
+          }${
+            Segmented({
+              id: "cat-seg-clip-sm",
+              name: "seg-clip-sm",
+              indicator: "clip",
+              size: "sm",
+              value: "open",
+              ariaLabel: "Status",
+              options: [
+                { value: "all", label: "All", count: 48 },
+                { value: "open", label: "Open", count: 12 },
+                { value: "flagged", label: "Flagged", count: 3, alert: true },
+              ],
+            })
+          }${
+            Segmented({
+              id: "cat-seg-clip-rtl",
+              name: "seg-clip-rtl",
+              indicator: "clip",
+              value: "b",
+              ariaLabel: "Period, right to left",
+              attrs: { dir: "rtl" },
+              options: [{ value: "a", label: "Daily" }, { value: "b", label: "Weekly" }, {
+                value: "c",
+                label: "Monthly",
+              }],
+            })
+          }${
+            Segmented({
+              id: "cat-seg-glide",
+              name: "seg-glide",
+              indicator: "glide",
+              value: "b",
+              ariaLabel: "Period, gliding",
+              options: [{ value: "a", label: "Daily" }, { value: "b", label: "Weekly" }],
+            })
+          }</div>`,
+        ),
       ],
     },
     {
@@ -5142,4 +5196,10 @@ export const catalogueCss =
 .cat-case .navbar:focus-within { z-index: calc(var(--z-sticky) + 1); } /* several bars on one page: the one in use, and its open menu, above the next case's */
 .cat-case .navbar:has([aria-expanded="true"]) { z-index: calc(var(--z-sticky) + 1); }
 .cat-swatch { background: var(--color-surface-alt); border: var(--border-width) dashed var(--color-border-strong); border-radius: var(--radius-md); padding: var(--space-2); text-align: center; font-size: var(--font-size-xs); }
+/* A launcher bar for the dock effect: the bar is the caller's, the effect only magnifies. */
+.cat-dock-stage { display: flex; justify-content: center; padding-top: 5rem; }
+.cat-dock { display: flex; align-items: flex-end; gap: var(--space-2); margin: 0; padding: var(--space-2); list-style: none; border: var(--border-width) solid var(--color-border); border-radius: var(--radius-lg); background: var(--color-surface); box-shadow: var(--shadow-lg); }
+.cat-dock__item { display: grid; place-items: center; width: var(--control-height-lg); height: var(--control-height-lg); border-radius: var(--radius-md); background: var(--color-surface-sunken); color: var(--color-text); }
+.cat-dock__item:focus-visible { outline: var(--ring-width) solid var(--ring-color); outline-offset: var(--ring-offset); }
+.cat-plan { display: flex; flex-direction: column; gap: var(--space-1); padding: var(--space-4); border: var(--border-width) solid var(--color-border); border-radius: var(--radius-lg); background: var(--color-surface); }
 `;

@@ -178,3 +178,119 @@
     color: GrayText;
   }
 }
+
+/*
+ * indicator: "clip" (`.segmented--clip`). segmented.js (with
+ * shared/js/clip.js) clones the labels into `.segmented__clip`, painted as
+ * the checked option — the thumb's ground and the checked text colour —
+ * and clips it to the checked label (--clip-*, CSSOM). The clip and the
+ * thumb move on the same duration and curve, so the text changes colour
+ * exactly at the thumb's edge; both jump on a key or a resize
+ * (`[data-clip-instant]`). The thumb stays underneath for its shadow. The
+ * copy is aria-hidden, inert and takes no pointer, and sits inside the
+ * scroll box, so it scrolls with the options. Every colour is a token, so
+ * a theme's dark blocks restyle it with nothing else.
+ */
+.segmented--clip {
+  --segmented-clip-duration: var(--duration-base);
+}
+
+.segmented__clip {
+  position: absolute;
+  top: 0;
+  inset-inline-start: 0;
+  z-index: 2; /* over the options (z-index 1) */
+  display: flex;
+  gap: inherit;
+  min-width: 100%;
+  width: max-content;
+  height: 100%;
+  padding: inherit;
+  background: var(--color-surface);
+  pointer-events: none;
+  visibility: hidden;
+  clip-path: inset(
+    var(--clip-top, 0) var(--clip-right, 100%) var(--clip-bottom, 0) var(--clip-left, 0) round var(--radius-sm)
+  );
+}
+
+.segmented__clip[data-clip-ready] {
+  visibility: visible;
+  transition: clip-path var(--segmented-clip-duration) var(--ease-out);
+}
+
+.js .segmented--clip::before {
+  transition:
+    transform var(--segmented-clip-duration) var(--ease-out),
+    width var(--segmented-clip-duration) var(--ease-out);
+}
+
+.segmented--clip[data-clip-instant]::before,
+.segmented--clip[data-clip-instant] > .segmented__clip {
+  transition: none;
+}
+
+/* The label's own box, without the input beside it. */
+.segmented__clip-label {
+  display: inline-flex;
+  flex: 0 0 auto;
+  align-items: center;
+  justify-content: center;
+  gap: var(--space-2);
+  height: 28px;
+  padding-inline: var(--space-4);
+  font-size: var(--font-size-sm);
+  font-weight: var(--font-weight-medium);
+  color: var(--color-text);
+  white-space: nowrap;
+}
+
+.segmented__clip .segmented__count {
+  background: var(--color-surface-alt);
+  color: var(--color-text);
+}
+
+.segmented__clip .segmented__count--alert {
+  background: var(--color-danger-soft);
+  color: var(--color-danger-soft-text);
+}
+
+.segmented--sm .segmented__clip-label {
+  height: 24px;
+  padding-inline: var(--space-3);
+  font-size: var(--font-size-2xs);
+}
+
+.segmented--icon .segmented__clip-label {
+  width: 28px;
+  padding-inline: 0;
+}
+
+.segmented--block > .segmented__clip {
+  width: 100%;
+}
+
+.segmented--block .segmented__clip-label {
+  flex: 1 1 0;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .segmented__clip[data-clip-ready] {
+    transition: none;
+  }
+}
+
+/* Placed (`data-segmented-clip`), the copy carries the checked colour: the
+   real checked label rests muted under it. Forced colours hide the copy and
+   keep the real highlight, hence `forced-colors: none`. */
+@media (forced-colors: none) {
+  .js .segmented--clip[data-segmented-clip] .segmented__input:checked + .segmented__label {
+    color: var(--color-text-muted);
+  }
+}
+
+@media (forced-colors: active) {
+  .segmented__clip {
+    display: none;
+  }
+}

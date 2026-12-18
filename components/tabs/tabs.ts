@@ -14,6 +14,15 @@ export type TabsOrientation = "horizontal" | "vertical";
  */
 export type TabsVariant = "underline" | "pills";
 
+/**
+ * How the selected tab is shown changing. `"glide"`: the bar or the thumb
+ * glides to it, its text changing colour on its own. `"clip"`: a copy of
+ * the strip painted in the selected style is clipped to the selected tab
+ * and the clip slides, so the text changes colour exactly at the
+ * indicator's edge (tabs.js; without the script both look the same).
+ */
+export type TabsIndicator = "glide" | "clip";
+
 export type TabItem = {
   /** Page-unique: becomes `tab-<id>` / `panel-<id>`, and the `#tab-<id>`
    * deep link tabs.js honours. Two Tabs on one page must not share ids. */
@@ -40,6 +49,8 @@ export type TabsProps = {
   orientation?: TabsOrientation;
   /** @default "underline" */
   variant?: TabsVariant;
+  /** @default "glide" */
+  indicator?: TabsIndicator;
   /** The tab list's accessible name, when no heading beside it names it. */
   ariaLabel?: string;
   /** Extra attributes on the root; a `class` merges. */
@@ -47,9 +58,12 @@ export type TabsProps = {
 };
 
 /** The modifier classes an orientation and a variant add to the root: none for the defaults. */
-const tabsClasses = (props: { orientation?: TabsOrientation; variant?: TabsVariant }): (string | false)[] => [
+const tabsClasses = (
+  props: { orientation?: TabsOrientation; variant?: TabsVariant; indicator?: TabsIndicator },
+): (string | false)[] => [
   props.orientation === "vertical" && "tabs--vertical",
   props.variant === "pills" && "tabs--pills",
+  props.indicator === "clip" && "tabs--clip",
 ];
 
 /**
@@ -143,6 +157,8 @@ export type TabLinksProps = {
   orientation?: TabsOrientation;
   /** @default "underline" */
   variant?: TabsVariant;
+  /** @default "glide" */
+  indicator?: TabsIndicator;
   /** Attributes on the strip (`.tabs__list`) itself — a class merges (a scroll fade, a sticky strip). */
   listAttrs?: Attrs;
   /** Extra attributes on the `<nav>`; a `class` merges. */

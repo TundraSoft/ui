@@ -7,6 +7,7 @@ import {
   LazySection,
   Parallax,
   Reveal,
+  type RevealFrom,
   RevealGroup,
   ScrollProgress,
   ScrollSteps,
@@ -14,6 +15,14 @@ import {
 import { SkeletonCard } from "../../../components/skeleton/skeleton.ts";
 import { caseCopy, caseOf, caseRow, type CatalogueEntryInput, type CatalogueState } from "../catalogue.ts";
 import type { DemoRoutes } from "../data.ts";
+
+const froms: RevealFrom[] = ["bottom", "top", "left", "right", "center"];
+
+const photo = (seed: string) =>
+  html`
+    <img src="https://picsum.photos/seed/${seed}/800/450" width="800" height="450" alt="A placeholder photograph"
+      loading="lazy" decoding="async">
+  `;
 
 const card = (title: string) => Card({ title, body: caseCopy });
 
@@ -44,6 +53,26 @@ export function entry(_routes: DemoRoutes, _state: CatalogueState): CatalogueEnt
           }),
           Reveal({ content: card("blur"), effect: "blur", attrs: { class: "cat-narrow" } }),
         ),
+      ),
+      caseOf(
+        'effect "clip" — the block uncovers from an edge as it scrolls in, once, the image inside settling from a slight zoom; from bottom (default) / top / left / right / center (#cat-reveal-clip-<from>)',
+        html`<div class="stack">${
+          froms.map((from) =>
+            Reveal({
+              content: photo(`reveal-${from}`),
+              effect: "clip",
+              from,
+              attrs: { id: `cat-reveal-clip-${from}`, class: "cat-narrow" },
+            })
+          )
+        }${
+          RevealGroup({
+            items: ["One", "Two", "Three"].map(card),
+            effect: "clip",
+            from: "left",
+            attrs: { id: "cat-reveal-clip-group" },
+          })
+        }</div>`,
       ),
       caseOf(
         "delay 0 / 1 / 2 / 3 · tag span / li / section / div",

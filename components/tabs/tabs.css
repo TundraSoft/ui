@@ -340,3 +340,141 @@ a.tabs__tab {
     border-inline-end-color: Highlight;
   }
 }
+
+/*
+ * indicator: "clip" (`.tabs--clip`). tabs.js (with shared/js/clip.js)
+ * clones the strip into `.tabs__clip`, painted in the selected style —
+ * the underline's bar and colour, or the pill — and clips it to the
+ * selected tab (--clip-top/right/bottom/left, CSSOM). The clip slides on a
+ * click and jumps on a key or a resize (`[data-clip-instant]`), so the
+ * text changes colour exactly at the indicator's edge. The copy is
+ * aria-hidden, inert and takes no pointer; it sits inside the list, so a
+ * strip that scrolls carries it along. Until it is placed (and without the
+ * script) the ordinary indicator shows.
+ */
+.tabs--clip > .tabs__list {
+  --tabs-clip-radius: 0;
+  --tabs-clip-duration: var(--duration-enter);
+}
+
+.tabs__clip {
+  position: absolute;
+  top: 0;
+  inset-inline-start: 0;
+  display: flex;
+  flex-direction: inherit;
+  gap: inherit;
+  min-width: 100%;
+  width: max-content;
+  height: 100%;
+  padding: inherit;
+  pointer-events: none;
+  visibility: hidden;
+  clip-path: inset(
+    var(--clip-top, 0) var(--clip-right, 100%) var(--clip-bottom, 0) var(--clip-left, 0) round
+    var(--tabs-clip-radius)
+  );
+}
+
+.tabs__clip[data-clip-ready] {
+  visibility: visible;
+  transition: clip-path var(--tabs-clip-duration) var(--ease-out);
+}
+
+.tabs__list[data-clip-instant] > .tabs__clip {
+  transition: none;
+}
+
+/* The underline's bar runs the whole copy, so a clip between two tabs
+   carries it across the gap too. */
+.tabs__clip::after {
+  content: "";
+  position: absolute;
+  inset-inline: 0;
+  bottom: 0;
+  height: var(--border-width-thick);
+  background: var(--color-primary);
+}
+
+.tabs__clip-tab {
+  padding: var(--space-2) var(--space-4);
+  border-bottom: var(--border-width-thick) solid transparent;
+  color: var(--color-primary);
+  font-weight: var(--font-weight-medium);
+  white-space: nowrap;
+}
+
+.tabs--links .tabs__clip-tab {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+}
+
+.tabs--clip.tabs--pills > .tabs__list {
+  --tabs-clip-radius: var(--tabs-pill-radius);
+}
+
+.tabs--pills .tabs__clip {
+  background: var(--tabs-pill-bg);
+}
+
+.tabs--pills .tabs__clip::after {
+  display: none;
+}
+
+.tabs--pills .tabs__clip-tab {
+  border-bottom-width: 0;
+  color: var(--tabs-pill-color);
+}
+
+@media screen and (min-width: 768px) {
+  .tabs--vertical > .tabs__list > .tabs__clip {
+    width: 100%;
+  }
+
+  .tabs--vertical .tabs__clip-tab {
+    text-align: start;
+    white-space: normal;
+  }
+
+  .tabs--vertical:not(.tabs--pills) .tabs__clip-tab {
+    border-bottom-width: 0;
+    border-inline-end: var(--border-width-thick) solid transparent;
+  }
+
+  .tabs--vertical:not(.tabs--pills) .tabs__clip::after {
+    inset-block: 0;
+    inset-inline: auto 0;
+    width: var(--border-width-thick);
+    height: auto;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .tabs__clip[data-clip-ready] {
+    transition: none;
+  }
+}
+
+/* Once the copy is placed (`data-tabs-clip`) it is the indicator: the bar
+   or thumb stands down and the real selected tab wears the resting colour
+   under it. Forced colours keep the real state (the copy is hidden there),
+   so this lives in a `forced-colors: none` block — a browser that does not
+   know the feature keeps the real state too, which only doubles it. */
+@media (forced-colors: none) {
+  .js .tabs--clip > .tabs__list[data-tabs-clip]::after,
+  .js .tabs--clip.tabs--pills > .tabs__list[data-tabs-clip]::before {
+    display: none;
+  }
+
+  .js .tabs--clip > .tabs__list[data-tabs-clip] > .tabs__tab[aria-selected="true"],
+  .js .tabs--clip > .tabs__list[data-tabs-clip] > .tabs__tab[aria-current="page"] {
+    color: var(--color-text-muted);
+  }
+}
+
+@media (forced-colors: active) {
+  .tabs__clip {
+    display: none;
+  }
+}

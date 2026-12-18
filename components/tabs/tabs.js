@@ -7,6 +7,11 @@
  * Home / End either way. A tab with `aria-disabled="true"` is skipped by
  * the keys and ignored by clicks and deep links. Choosing a tab dispatches
  * `tabs:change` on it (`detail: { tab, panel }`).
+ *
+ * `.tabs--clip` (`indicator: "clip"`): instead of the bar or the thumb, a
+ * copy of the strip painted in the selected style (shared/js/clip.js) is
+ * clipped to the selected tab. The clip slides on a click and jumps on the
+ * arrow keys, Home / End and a resize.
  */
 (() => {
   const disabled = (tab) => tab.getAttribute("aria-disabled") === "true";
@@ -26,7 +31,7 @@
     if (!tab || tab.tagName === "A") return;
     const [back, forward] = vertical(tab.parentElement) ? ["ArrowUp", "ArrowDown"] : ["ArrowLeft", "ArrowRight"];
     if (![back, forward, "Home", "End"].includes(event.key)) return;
-    const all = [...tab.parentElement.querySelectorAll(".tabs__tab")];
+    const all = [...tab.parentElement.querySelectorAll(":scope > .tabs__tab")];
     const usable = all.filter((candidate) => !disabled(candidate));
     if (!usable.length) return;
     let next;
@@ -43,6 +48,8 @@
       next = all[index];
     }
     event.preventDefault();
+    // A keyboard action never animates: the clip copy jumps.
+    if (next.getAttribute("aria-selected") !== "true") globalThis.uiClip?.instant(next.parentElement);
     // preventScroll: activate() scrolls the strip itself; the page stays put.
     next.focus({ preventScroll: true });
     // Arrow keys walk the tabs fast and often: the panel swaps at once.
@@ -122,6 +129,7 @@
     if (!tab) {
       list.style.setProperty("--tabs-w", "0px");
       list.style.setProperty("--tabs-h", "0px");
+      clip(list, null);
       return;
     }
     const l = list.getBoundingClientRect();
@@ -133,6 +141,18 @@
     list.style.setProperty("--tabs-y", `${t.top - l.top + list.scrollTop}px`);
     list.style.setProperty("--tabs-h", `${t.height}px`);
     list.setAttribute("data-tabs-ready", "");
+    clip(list, tab);
+  }
+
+  /** The clip copy (`.tabs--clip`): built from the real tabs, clipped to the selected one. */
+  function clip(list, tab) {
+    if (!list.parentElement?.classList.contains("tabs--clip") || !globalThis.uiClip) return;
+    const tabs = [...list.querySelectorAll(":scope > .tabs__tab")];
+    const copy = globalThis.uiClip.sync(list, tabs, {
+      copyClass: "tabs__clip",
+      itemClass: "tabs__clip-tab",
+    });
+    list.toggleAttribute("data-tabs-clip", globalThis.uiClip.place(copy, tabs.indexOf(tab)));
   }
 
   /** Scroll a strip longer than its box — the strip only, never the page — so the selected tab shows. */
@@ -149,7 +169,16 @@
 
   const watched = new WeakSet();
   const observer = typeof ResizeObserver === "function"
-    ? new ResizeObserver((entries) => entries.forEach((e) => place(e.target)))
+    ? new ResizeObserver((entries) =>
+      // A frame later, never inside the observer's own delivery (WebKit
+      // reports a write there as a loop); and still — a resize is no gesture.
+      requestAnimationFrame(() =>
+        entries.forEach((e) => {
+          globalThis.uiClip?.instant(e.target);
+          place(e.target);
+        })
+      )
+    )
     : null;
   // A strip that arrives is scrolled to its selected tab; after a swap
   // every strip is measured again (the layout may have moved), but one the
@@ -168,6 +197,7 @@
   const placeAll = (within) =>
     document.querySelectorAll(".tabs__list").forEach((list) => {
       if (within === true || (within instanceof Element && within.contains(list))) reveal(list);
+      globalThis.uiClip?.instant(list);
       place(list);
     });
   addEventListener("load", () => placeAll(true));

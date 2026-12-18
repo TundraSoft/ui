@@ -6,6 +6,9 @@
  * the CSSOM (no style attribute in markup, so a strict CSP holds).
  *
  * [data-morph] names an element for the runtime's View Transitions.
+ * [data-beam] gets its turning light (or keeps the accent border where an
+ * angle cannot be registered), [data-dock] magnifies its items by the
+ * pointer's distance. [data-shimmer] is CSS alone.
  * A ripple on <body data-ripple> covers every .btn, .card--clickable and
  * .list-group__item on the page. Scripts can call
  * uiEffects.ripple(el, x, y) and uiEffects.burst(el).
@@ -330,6 +333,123 @@
     el.style.setProperty("view-transition-name", name);
     el.style.setProperty("view-transition-class", "morph");
   });
+
+  /* ----------------------------------------------------------------- beam */
+  // The light turns on a registered <angle>: an unregistered custom
+  // property animates in one jump, so where CSS.registerProperty (the same
+  // support as @property) or mask-composite is missing nothing is added
+  // and the border stays accent-coloured ([data-beam]:not(.has-beam)).
+  const beamable = (() => {
+    if (typeof CSS === "undefined" || typeof CSS.registerProperty !== "function") return false;
+    if (!CSS.supports("mask-composite", "exclude") && !CSS.supports("-webkit-mask-composite", "xor")) return false;
+    try {
+      CSS.registerProperty({ name: "--beam-angle", syntax: "<angle>", inherits: false, initialValue: "0deg" });
+    } catch {
+      // Registered already (a second copy of the bundle): that is fine.
+    }
+    return true;
+  })();
+  globalThis.uiInit("[data-beam]", (host) => {
+    if (!beamable || host.querySelector(":scope > .effect-beam")) return;
+    if (getComputedStyle(host).position === "static") host.classList.add("effect-positioned");
+    host.append(span("effect-beam"));
+    host.classList.add("has-beam");
+  });
+
+  /* ----------------------------------------------------------------- dock */
+  // Items grow by a Gaussian of their resting centre's distance from the
+  // pointer, and are laid out again side by side from the row's middle —
+  // as transforms: `scale` from the bottom edge, `translate` along the row.
+  // Measured at rest (offsetLeft ignores transforms), so the growth never
+  // feeds back into itself.
+  const fine = typeof matchMedia === "function" ? matchMedia("(hover: hover) and (pointer: fine)") : null;
+  const DOCK_MAX = 1.75;
+  function dock(host) {
+    const max = Math.max(1, parseFloat(host.getAttribute("data-dock")) || DOCK_MAX);
+    if (getComputedStyle(host).position === "static") host.classList.add("effect-positioned");
+    host.classList.add("effect-dock");
+    const items = () => {
+      const marked = [...host.querySelectorAll("[data-dock-item]")];
+      return marked.length ? marked : [...host.children];
+    };
+    let rest = null;
+    let x = 0;
+    let frame = 0;
+    let timer = 0;
+    const can = (event) => event.pointerType === "mouse" && (fine?.matches ?? false) && !still();
+    const phase = (name, ms) => {
+      host.classList.remove("is-dock-entering", "is-dock-settling");
+      clearTimeout(timer);
+      if (!name) return;
+      host.classList.add(name);
+      timer = setTimeout(() => {
+        host.classList.remove(name);
+        if (name === "is-dock-settling") host.classList.remove("is-docking");
+      }, ms);
+    };
+    const retip = () => {
+      const tip = document.getElementById("ui-tip");
+      const item = rest?.find((r) => r.el.matches(":hover"))?.el;
+      const anchor = item?.matches("[data-tip]") ? item : item?.querySelector("[data-tip]");
+      if (!tip?.classList.contains("is-open") || !anchor) return;
+      globalThis.uiFloat?.place(anchor, tip, { side: "top", align: "center", offset: 6 });
+    };
+    const apply = () => {
+      frame = 0;
+      if (!rest?.length) return;
+      const sigma = rest[0].width * 1.25;
+      const scales = rest.map((r) => {
+        const d = x - (r.left + r.width / 2);
+        return 1 + (max - 1) * Math.exp(-(d * d) / (2 * sigma * sigma));
+      });
+      const extra = rest.reduce((sum, r, i) => sum + r.width * (scales[i] - 1), 0);
+      let start = rest[0].left - extra / 2;
+      rest.forEach((r, i) => {
+        const width = r.width * scales[i];
+        const shift = start + width / 2 - (r.left + r.width / 2);
+        r.el.style.scale = scales[i].toFixed(3);
+        r.el.style.translate = `${shift.toFixed(2)}px 0`;
+        const next = rest[i + 1];
+        start += width + (next ? next.left - r.left - r.width : 0);
+      });
+      host.style.setProperty("--dock-spread", `${(extra / 2).toFixed(2)}px`);
+      retip();
+    };
+    const settle = () => {
+      cancelAnimationFrame(frame);
+      frame = 0;
+      if (!rest) return;
+      phase("is-dock-settling", 240);
+      rest.forEach((r) => {
+        r.el.style.scale = "1";
+        r.el.style.translate = "0px 0";
+      });
+      host.style.setProperty("--dock-spread", "0px");
+      rest = null;
+    };
+    host.addEventListener("pointerenter", (event) => {
+      if (!can(event)) return;
+      rest = items().map((el) => {
+        el.classList.add("effect-dock-item");
+        return { el, left: el.offsetLeft, width: el.offsetWidth };
+      }).sort((a, b) => a.left - b.left);
+      host.style.setProperty("--dock-edge-x", `${host.clientLeft}px`);
+      host.style.setProperty("--dock-edge-y", `${host.clientTop}px`);
+      host.classList.add("is-docking");
+      phase("is-dock-entering", 160);
+    });
+    host.addEventListener("pointermove", (event) => {
+      if (!rest || !can(event)) return;
+      x = event.clientX - host.getBoundingClientRect().left - host.clientLeft;
+      if (!frame) frame = requestAnimationFrame(apply);
+    });
+    host.addEventListener("pointerleave", settle);
+    // A press or a key is work, not browsing: the row settles back.
+    host.addEventListener("pointerdown", (event) => {
+      if (event.pointerType !== "mouse") settle();
+    });
+  }
+  globalThis.uiInit("[data-dock]", dock);
 
   globalThis.uiEffects = { ripple, burst };
 })();
