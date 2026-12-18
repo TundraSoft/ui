@@ -87,6 +87,7 @@ for await (const dir of readDir("components", { includeFiles: false })) {
   const { RollingNumber } = await import("../../components/rolling-number/rolling-number.ts");
   const { NotificationBell } = await import("../../components/notification-bell/notification-bell.ts");
   const { LikeButton } = await import("../../components/like-button/like-button.ts");
+  const { ShortcutKeys } = await import("../../components/shortcuts/shortcuts.ts");
   const { Icon } = await import("../../shared/icons.ts");
   const inlines = {
     Avatar: Avatar({ initials: "AB" }),
@@ -114,6 +115,7 @@ for await (const dir of readDir("components", { includeFiles: false })) {
     LiveStatus: LiveStatus({ variant: "inline" }),
     LiveStatusBar: LiveStatus(),
     Icon: Icon("x"),
+    ShortcutKeys: ShortcutKeys({ keys: "g b / ⌘+K" }),
   };
   for (const [name, markup] of Object.entries(inlines)) {
     const text = render(markup);
@@ -17793,6 +17795,338 @@ await forcedColours(entries.filter((entry) => wanted(entry.group)));
 const page = await openPage();
 // Each block moves the one tab to the page that holds what it drives
 // (`go`); consecutive steps on the same page keep its state.
+/**
+ * Round 4 display components (2026-12-18): BeforeAfter (marketing),
+ * ActivityHeatmap (data) and the keyboard-shortcut dialog (navigation),
+ * each driven for real: keys, a pointer drag, the words a screen reader
+ * hears, the no-script layout, forced colours, a phone width.
+ */
+async function displayRound4(group: string): Promise<void> {
+  const open = async (name: string, width = 1280, js = true) => {
+    const p = await browser.newPage();
+    await p.emulateMediaFeatures([{ name: "prefers-color-scheme", value: "light" }]);
+    await p.setViewport({ width, height: 900 });
+    await p.setJavaScriptEnabled(js);
+    p.on("pageerror", (e) => fail(`${fileOf(name)} (round 4): pageerror: ${e}`));
+    await p.goto(`file://${root}/${fileOf(name)}`, { waitUntil: "networkidle0", timeout: 30000 });
+    return p;
+  };
+  const toView = (p: Page, sel: string) =>
+    p.evaluate((sel) => document.querySelector(sel)!.scrollIntoView({ block: "center", behavior: "instant" }), sel);
+
+  if (group === "marketing") {
+    const p = await open("before-after");
+    const read = (id: string) =>
+      p.evaluate((id) => {
+        const root = document.getElementById(id)!;
+        const range = root.querySelector<HTMLInputElement>(".before-after__range")!;
+        const box = root.getBoundingClientRect();
+        const handle = root.querySelector(".before-after__handle")!.getBoundingClientRect();
+        return {
+          value: Number(range.value),
+          text: range.getAttribute("aria-valuetext"),
+          name: range.getAttribute("aria-label"),
+          clip: getComputedStyle(root.querySelector(".before-after__layer--after")!).clipPath,
+          handleAt: Math.round(((handle.left + handle.width / 2 - box.left) / box.width) * 100),
+          handleTop: Math.round(((handle.top + handle.height / 2 - box.top) / box.height) * 100),
+          pressed: root.classList.contains("is-pressed"),
+          grip: getComputedStyle(root.querySelector(".before-after__grip")!).scale,
+          touch: getComputedStyle(root).touchAction,
+        };
+      }, id);
+    await toView(p, "#cat-ba-scene");
+    const first = await read("cat-ba-scene");
+    await p.focus("#cat-ba-scene-range");
+    for (let i = 0; i < 5; i++) await p.keyboard.press("ArrowRight");
+    const keyed = await read("cat-ba-scene");
+    await p.keyboard.press("End");
+    const end = await read("cat-ba-scene");
+    await p.keyboard.press("Home");
+    const home = await read("cat-ba-scene");
+    if (first.value !== 50 || first.text !== "50% after" || first.name !== "Comparison" || first.handleAt !== 50) {
+      fail(`before-after: the first paint is not at 50% with "50% after" (${JSON.stringify(first)})`);
+    }
+    if (
+      keyed.value !== 55 || keyed.text !== "45% after" || keyed.clip !== "inset(0px 0px 0px 55%)" ||
+      keyed.handleAt !== 55 || end.value !== 100 || end.text !== "0% after" || home.value !== 0 ||
+      home.text !== "100% after"
+    ) {
+      fail(`before-after: the keys did not move the divider, clip and words (${JSON.stringify({ keyed, end, home })})`);
+    }
+    // A drag from a quarter of the way across to three quarters.
+    const box = (await (await p.$("#cat-ba-scene"))!.boundingBox())!;
+    const y = box.y + box.height / 2;
+    await p.mouse.move(box.x + box.width * 0.25, y);
+    await p.mouse.down();
+    await p.mouse.move(box.x + box.width * 0.5, y, { steps: 4 });
+    await pause(180);
+    const mid = await read("cat-ba-scene");
+    await p.mouse.move(box.x + box.width * 0.75, y, { steps: 4 });
+    await p.mouse.up();
+    const dropped = await read("cat-ba-scene");
+    if (!mid.pressed || mid.grip !== "0.92" || Math.abs(mid.value - 50) > 1 || Math.abs(dropped.value - 75) > 1) {
+      fail(
+        `before-after: a pointer drag did not follow, or the grip did not press (${JSON.stringify({ mid, dropped })})`,
+      );
+    }
+    if (dropped.pressed || dropped.text !== `${100 - dropped.value}% after` || first.touch !== "pan-y pinch-zoom") {
+      fail(`before-after: after the drag (${JSON.stringify({ dropped, touch: first.touch })})`);
+    }
+    // Vertical: ↓ moves the divider down.
+    await toView(p, "#cat-ba-vertical");
+    await p.focus("#cat-ba-vertical-range");
+    await p.keyboard.press("ArrowDown");
+    await p.keyboard.press("PageDown");
+    const vertical = await read("cat-ba-vertical");
+    if (vertical.value !== 76 || vertical.clip !== "inset(76% 0px 0px)" || vertical.handleTop !== 76) {
+      fail(`before-after: vertical ↓ / Page Down did not move the divider down (${JSON.stringify(vertical)})`);
+    }
+    // Right to left: the before picture is at the right, the clip from the right.
+    await p.evaluate(() => document.documentElement.setAttribute("dir", "rtl"));
+    await toView(p, "#cat-ba-photo");
+    const rtl = await read("cat-ba-photo");
+    if (rtl.clip !== "inset(0px 30% 0px 0px)" || rtl.handleAt !== 70) {
+      fail(`before-after: in RTL the divider does not start from the right (${JSON.stringify(rtl)})`);
+    }
+    await p.close();
+
+    const plain = await open("before-after", 1280, false);
+    const nojs = await plain.evaluate(() => {
+      const root = document.getElementById("cat-ba-scene")!;
+      const [before, after] = [...root.querySelectorAll(".before-after__layer")].map((l) => l.getBoundingClientRect());
+      return {
+        side: before.right <= after.left + 1 && Math.abs(before.top - after.top) < 1 && after.width > 100,
+        range: getComputedStyle(root.querySelector(".before-after__range")!).display,
+        tags: [...root.querySelectorAll(".before-after__tag")].map((t) => t.getBoundingClientRect().width > 0),
+        clip: getComputedStyle(root.querySelector(".before-after__layer--after")!).clipPath,
+      };
+    });
+    if (!nojs.side || nojs.range !== "none" || nojs.tags.includes(false) || nojs.clip !== "none") {
+      fail(
+        `before-after: without script the two pictures are not side by side, whole, tagged (${JSON.stringify(nojs)})`,
+      );
+    }
+    await plain.close();
+  }
+
+  if (group === "data") {
+    const p = await open("activity-heatmap");
+    await toView(p, "#cat-heatmap-year");
+    const shape = await p.evaluate(() => {
+      const days = [...document.querySelectorAll<HTMLElement>("#cat-heatmap-year .heatmap__day")];
+      return {
+        count: days.length,
+        stops: days.filter((d) => d.tabIndex === 0).map((d) => days.indexOf(d)),
+        last: days.at(-1)!.textContent!.trim(),
+        first: days[0].textContent!.trim(),
+        levels: [0, 1, 2, 3, 4].map((k) => days.some((d) => d.classList.contains(`heatmap__day--l${k}`))),
+        name: document.querySelector("#cat-heatmap-year .heatmap__grid")!.getAttribute("aria-labelledby"),
+        rows: getComputedStyle(document.querySelector("#cat-heatmap-year .heatmap__grid")!).gridTemplateRows
+          .split(" ").length,
+      };
+    });
+    if (
+      shape.count !== 370 || shape.stops.join() !== "369" ||
+      !/^\d+ contributions? on 18 December 2026$|^No contributions on 18 December 2026$/
+        .test(shape.last) ||
+      !shape.first.endsWith("on 14 December 2025") || shape.levels.includes(false) ||
+      shape.name !== "cat-heatmap-year-label" || shape.rows !== 7
+    ) {
+      fail(`activity-heatmap: grid shape, names or levels (${JSON.stringify(shape)})`);
+    }
+    const state = () =>
+      p.evaluate(() => {
+        const days = [...document.querySelectorAll<HTMLElement>("#cat-heatmap-year .heatmap__day")];
+        const at = days.indexOf(document.activeElement as HTMLElement);
+        return {
+          at,
+          stops: days.filter((d) => d.tabIndex === 0).length,
+          detail: document.getElementById("cat-heatmap-year-detail")!.textContent,
+          text: days[at]?.textContent?.trim(),
+        };
+      });
+    await p.focus("#cat-heatmap-year .heatmap__day[tabindex='0']");
+    await p.keyboard.press("ArrowLeft");
+    const week = await state();
+    await p.keyboard.press("ArrowUp");
+    const day = await state();
+    await p.keyboard.press("Home");
+    const home = await state();
+    await p.keyboard.press("End");
+    const end = await state();
+    if (
+      week.at !== 362 || day.at !== 361 || home.at !== 0 || end.at !== 369 ||
+      [week, day, home, end].some((s) => s.stops !== 1 || s.detail !== s.text)
+    ) {
+      fail(`activity-heatmap: the roving keys or the detail line (${JSON.stringify({ week, day, home, end })})`);
+    }
+    const cell = (await p.$$("#cat-heatmap-year .heatmap__day"))[100];
+    await cell.hover();
+    const hovered = await p.evaluate((el) => [
+      el.textContent!.trim(),
+      document.getElementById("cat-heatmap-year-detail")!.textContent,
+    ], cell);
+    await p.mouse.move(5, 5);
+    const back = await state();
+    if (hovered[0] !== hovered[1] || back.detail !== back.text) {
+      fail(
+        `activity-heatmap: the detail line did not follow hover and return to focus (${
+          JSON.stringify({ hovered, back })
+        })`,
+      );
+    }
+    // Levels follow the given thresholds [1, 3, 6, 10].
+    const wrong = await p.evaluate(() =>
+      [...document.querySelectorAll("#cat-heatmap-deploys .heatmap__day")].map((d) => {
+        const n = Number(/^(\d+)/.exec(d.textContent!.trim())?.[1] ?? 0);
+        const want = n >= 10 ? 4 : n >= 6 ? 3 : n >= 3 ? 2 : n >= 1 ? 1 : 0;
+        return d.classList.contains(`heatmap__day--l${want}`) ? "" : `${n}:${d.className}`;
+      }).filter(Boolean)
+    );
+    if (wrong.length) fail(`activity-heatmap: counts on the wrong level (${wrong.slice(0, 5).join(", ")})`);
+    // Forced colours: the five levels must still look different.
+    await p.emulateMediaFeatures([{ name: "forced-colors", value: "active" }]);
+    const forced = await p.evaluate(() =>
+      [0, 1, 2, 3, 4].map((k) => {
+        const s = getComputedStyle(document.querySelector(`#cat-heatmap-year .heatmap__day--l${k}`)!);
+        return `${s.backgroundColor}|${s.backgroundImage}|${s.backgroundSize}|${s.borderTopColor}`;
+      })
+    );
+    if (new Set(forced).size !== 5) {
+      fail(`activity-heatmap: levels look alike in forced colours (${JSON.stringify(forced)})`);
+    }
+    await p.close();
+
+    const phone = await open("activity-heatmap", 375);
+    await toView(phone, "#cat-heatmap-year");
+    const narrow = await phone.evaluate(() => {
+      const scroll = document.querySelector<HTMLElement>("#cat-heatmap-year .heatmap__scroll")!;
+      const box = scroll.getBoundingClientRect();
+      const newest = [...scroll.querySelectorAll(".heatmap__day")].at(-1)!.getBoundingClientRect();
+      return {
+        page: document.documentElement.scrollWidth - innerWidth,
+        scrolls: scroll.scrollWidth > scroll.clientWidth,
+        newestShown: newest.left >= box.left - 1 && newest.right <= box.right + 1,
+      };
+    });
+    if (narrow.page > 0 || !narrow.scrolls || !narrow.newestShown) {
+      fail(
+        `activity-heatmap: at 375 the page overflows or the grid does not start at the newest week (${
+          JSON.stringify(narrow)
+        })`,
+      );
+    }
+    await phone.close();
+  }
+
+  if (group === "navigation") {
+    const p = await open("shortcuts");
+    const dialog = () =>
+      p.evaluate(() => {
+        const d = document.querySelector<HTMLDialogElement>("#cat-shortcuts-dialog")!;
+        return {
+          open: d.open,
+          focus: document.activeElement?.id || document.activeElement?.className,
+          groups: [...d.querySelectorAll<HTMLElement>(".shortcuts__group:not([hidden]) .shortcuts__heading")]
+            .map((h) => h.textContent),
+          rows: [...d.querySelectorAll<HTMLElement>(".shortcuts__row:not([hidden])")].map((r) =>
+            `${r.querySelector(".shortcuts__label")!.textContent}=${
+              [...r.querySelectorAll(".shortcut-keys > *")].map((k) => k.textContent).join(" ")
+            }`
+          ),
+          empty: !d.querySelector<HTMLElement>("[data-shortcuts-empty]")!.hidden,
+        };
+      });
+    await toView(p, "#cat-shortcuts-demo");
+    await p.focus("#cat-shortcuts-open");
+    await p.keyboard.type("?");
+    const listed = await dialog();
+    const wantGroups = ["Navigation", "Actions", "Lists", "Other", "Help"];
+    if (
+      !listed.open || !String(listed.focus).includes("shortcuts__filter") ||
+      listed.groups.join() !== wantGroups.join() || !listed.rows.includes("Go to the board=g then b") ||
+      !listed.rows.includes("Open the palette=⌘ + K") || !listed.rows.includes("Next / previous card=j or k") ||
+      listed.rows.filter((r) => r.startsWith("Show keyboard shortcuts")).length !== 1
+    ) {
+      fail(`shortcuts: ? did not open the grouped list with keys drawn (${JSON.stringify(listed)})`);
+    }
+    await p.keyboard.type("go to");
+    const filtered = await dialog();
+    await p.keyboard.type("zzz");
+    const none = await dialog();
+    for (let i = 0; i < 9; i++) await p.keyboard.press("Backspace");
+    await p.keyboard.press("Escape");
+    await pause();
+    const closed = await dialog();
+    if (filtered.rows.length !== 1 || filtered.groups.join() !== "Navigation" || !none.empty || none.rows.length) {
+      fail(`shortcuts: the filter did not narrow the list (${JSON.stringify({ filtered, none })})`);
+    }
+    if (closed.open || closed.focus !== "cat-shortcuts-open") {
+      fail(`shortcuts: Escape did not close the list and return focus (${JSON.stringify(closed)})`);
+    }
+
+    const toasts = () => p.evaluate(() => document.querySelector("#toast-region")!.textContent ?? "");
+    const checked = () => p.$eval("#cat-shortcuts-done", (el) => (el as HTMLInputElement).checked);
+    // Typing in a field: nothing fires.
+    await p.click("#cat-shortcuts-field");
+    await p.keyboard.type("xc?gb");
+    const typed = {
+      value: await p.$eval("#cat-shortcuts-field", (el) => (el as HTMLInputElement).value),
+      checked: await checked(),
+      open: (await dialog()).open,
+      toasts: await toasts(),
+      hash: await p.evaluate(() => location.hash),
+    };
+    if (typed.value !== "xc?gb" || typed.checked || typed.open || typed.toasts.includes("New card") || typed.hash) {
+      fail(`shortcuts: keys fired while typing in a field (${JSON.stringify(typed)})`);
+    }
+    await p.evaluate(() => (document.activeElement as HTMLElement).blur());
+    await p.keyboard.down("Control");
+    await p.keyboard.press("c");
+    await p.keyboard.up("Control");
+    const withCtrl = await toasts();
+    await p.keyboard.press("c");
+    await pause(400);
+    const pressed = await toasts();
+    await p.keyboard.press("x");
+    const ticked = await checked();
+    await p.keyboard.press("g");
+    await pause(1200);
+    await p.keyboard.press("b");
+    const late = await p.evaluate(() => location.hash);
+    await p.keyboard.press("g");
+    await p.keyboard.press("b");
+    await pause(100);
+    const went = await p.evaluate(() => location.hash);
+    const aria = await p.$eval("#cat-shortcuts-new", (el) => el.getAttribute("aria-keyshortcuts"));
+    if (withCtrl.includes("New card")) fail("shortcuts: Ctrl+C pressed the c shortcut");
+    if (!pressed.includes("New card") || !ticked) {
+      fail(`shortcuts: c / x did not press their elements (${JSON.stringify({ pressed, ticked })})`);
+    }
+    if (late || went !== "#cat-shortcuts-board") {
+      fail(`shortcuts: g then b (late: "${late}", in time: "${went}") — a late b must not count`);
+    }
+    if (aria !== "c") fail(`shortcuts: no aria-keyshortcuts on an activating shortcut (${aria})`);
+
+    await p.click('[data-shortcuts-open="#cat-shortcuts-plain"]');
+    const plain = await p.evaluate(() => {
+      const d = document.querySelector<HTMLDialogElement>("#cat-shortcuts-plain")!;
+      return {
+        open: d.open,
+        filter: !!d.querySelector("[data-shortcuts-filter]"),
+        help: [...d.querySelectorAll(".shortcuts__label")].filter((l) => l.textContent === "Show keyboard shortcuts")
+          .length,
+      };
+    });
+    await p.keyboard.press("Escape");
+    await pause();
+    if (!plain.open || plain.filter || plain.help !== 1) {
+      fail(`shortcuts: the filterless dialog (${JSON.stringify(plain)})`);
+    }
+    await p.close();
+  }
+}
+
 for (const group of catalogueGroups) {
   if (!wanted(group.id)) continue;
   await page.goto("about:blank");
@@ -19132,6 +19466,7 @@ for (const group of catalogueGroups) {
   await editorMocksB(group.id).catch((e) => fail(`${group.id}: the editor suggestion checks threw: ${e}`));
   await dataGridMocks(group.id).catch((e) => fail(`${group.id}: the data grid checks threw: ${e}`));
   await effectPartials(group.id).catch((e) => fail(`${group.id}: the effect partials checks threw: ${e}`));
+  await displayRound4(group.id).catch((e) => fail(`${group.id}: the round 4 display checks threw: ${e}`));
 }
 
 await browser.close();

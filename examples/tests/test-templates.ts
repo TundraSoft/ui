@@ -508,6 +508,104 @@ function doubledAttributes(markup: string, name: string): string[] {
   check(!auto.includes("form-savebar") && !auto.includes("data-guard"), "Form({ saveBar, autosubmit }) rendered a bar");
 }
 
+/* --------------------- round 4: before/after, activity heatmap, shortcuts */
+{
+  const { BeforeAfter } = await import("../../components/before-after/before-after.ts");
+  const { ActivityHeatmap } = await import("../../components/activity-heatmap/activity-heatmap.ts");
+  const { parseShortcut, shortcutAttrs, ShortcutKeys, ShortcutsDialog } = await import(
+    "../../components/shortcuts/shortcuts.ts"
+  );
+  const ba = out(
+    BeforeAfter({ id: "b", before: html`<i>1</i>`, after: html`<i>2</i>`, value: 33, attrs: { class: "own" } }),
+  );
+  check(
+    /<div class="before-after before-after--horizontal before-after--at-35 own" id="b" data-before-after="">/.test(
+      ba,
+    ) &&
+      /<input class="before-after__range" type="range" id="b-range" min="0" max="100" step="1" value="33" aria-label="Comparison" aria-valuetext="67% after" data-label-value="\{after\}% after">/
+        .test(ba) &&
+      !ba.includes("style=") && ba.includes('class="before-after__handle" aria-hidden="true"'),
+    `BeforeAfter: root, step class, range with its words (${ba})`,
+  );
+  const v = out(BeforeAfter({ before: html``, after: html``, orientation: "vertical", ratio: "4x3", value: 140 }));
+  check(
+    v.includes("before-after--vertical before-after--4x3 before-after--at-100") && v.includes('value="100"') &&
+      v.includes('aria-orientation="vertical"') && !v.includes(' id="'),
+    `BeforeAfter vertical: clamped, ratio, orientation, no invented id (${v})`,
+  );
+
+  const days = [{ date: "2026-03-04", count: 12 }, { date: "2026-03-05", count: 1 }, { date: "2026-03-05", count: 2 }];
+  const hm = out(
+    ActivityHeatmap({ id: "h", label: "Activity", days, end: "2026-03-07", weeks: 2, levels: [1, 3, 10] }),
+  );
+  const cells = hm.match(/<li class="heatmap__day [^"]*"[^>]*>/g) ?? [];
+  check(
+    cells.length === 14 && (hm.match(/tabindex="0"/g) ?? []).length === 1 &&
+      /tabindex="0" data-date="2026-03-07"><span class="sr-only">No contributions on 7 March 2026</.test(hm) &&
+      /heatmap__day--l4" tabindex="-1" data-date="2026-03-04"><span class="sr-only">12 contributions on 4 March 2026</
+        .test(hm) &&
+      /heatmap__day--l3" tabindex="-1" data-date="2026-03-05"><span class="sr-only">3 contributions on 5 March 2026</
+        .test(hm) &&
+      hm.includes('<span class="heatmap__total">15 contributions</span>') &&
+      hm.includes('aria-labelledby="h-label"') && hm.includes('id="h-detail" aria-hidden="true" data-heatmap-detail') &&
+      (hm.match(/heatmap__swatch/g) ?? []).length === 4 && !hm.includes("style="),
+    `ActivityHeatmap: 14 days from a Sunday, one Tab stop on the end, names, levels, total, legend (${hm})`,
+  );
+  const mon = out(ActivityHeatmap({ id: "m", label: "x", days: [], end: "2026-03-07", weeks: 1, weekStart: 1 }));
+  check(
+    (mon.match(/<li /g) ?? []).length === 6 && mon.includes("heatmap heatmap--monday") &&
+      mon.includes("<span>Mon</span><span>Tue</span>") && mon.includes("0 contributions"),
+    `ActivityHeatmap weekStart 1: the week starts on Monday (${mon})`,
+  );
+  check(
+    out(ActivityHeatmap({ id: "a", label: "x", days, end: "2026-03-07", weeks: 2 })) ===
+      out(ActivityHeatmap({ id: "a", label: "x", days: [...days].reverse(), end: "2026-03-07", weeks: 2 })),
+    "ActivityHeatmap: the order of days changes the markup",
+  );
+
+  check(
+    JSON.stringify(parseShortcut("g b")) === '[[["g"],["b"]]]' &&
+      JSON.stringify(parseShortcut("j / k")) === '[[["j"]],[["k"]]]' &&
+      JSON.stringify(parseShortcut("/")) === '[[["/"]]]' &&
+      JSON.stringify(parseShortcut("⌘+K")) === '[[["⌘","K"]]]' &&
+      JSON.stringify(parseShortcut("Ctrl++")) === '[[["Ctrl","+"]]]',
+    "parseShortcut: sequences, alternatives, chords, a lone / and a + key",
+  );
+  const sa = shortcutAttrs({ keys: "⌘+K / c", label: "Open", group: "Nav", activate: true });
+  check(
+    sa["data-shortcut"] === "⌘+K / c" && sa["data-shortcut-activate"] === "" &&
+      sa["aria-keyshortcuts"] === "Meta+K c" &&
+      shortcutAttrs({ keys: "g b", label: "x", activate: true })["aria-keyshortcuts"] === undefined &&
+      shortcutAttrs({ keys: "c", label: "x" })["data-shortcut-activate"] === undefined,
+    `shortcutAttrs: data attributes, aria-keyshortcuts only for single-step activating keys (${JSON.stringify(sa)})`,
+  );
+  const sk = out(ShortcutKeys({ keys: "g b / ⌘+K" }));
+  check(
+    sk ===
+      '<span class="kbd shortcut-keys"><kbd class="kbd__key">g</kbd><span class="kbd__plus shortcut-keys__word">then</span><kbd class="kbd__key">b</kbd><span class="kbd__plus shortcut-keys__word">or</span><kbd class="kbd__key">⌘</kbd><span class="kbd__plus" aria-hidden="true">+</span><kbd class="kbd__key">K</kbd></span>',
+    `ShortcutKeys: the Kbd markup with the joining words (${sk})`,
+  );
+  const sd = out(ShortcutsDialog());
+  check(
+    /<dialog class="modal shortcuts" data-shortcuts-dialog="" data-label-other="Other" id="shortcuts"/.test(sd) &&
+      sd.includes("data-shortcuts-filter") && sd.includes('data-shortcut="?"') &&
+      ["group", "row", "key", "plus", "then", "or"].every((t) =>
+        new RegExp(`<template\\s+data-shortcuts-${t}>`).test(sd)
+      ),
+    `ShortcutsDialog: a kit Modal with the filter, its own ? entry and the row templates (${sd})`,
+  );
+  check(
+    !out(ShortcutsDialog({ filter: false })).includes("data-shortcuts-filter"),
+    "ShortcutsDialog({ filter: false }) kept the box",
+  );
+  const js = await readTextFile("components/shortcuts/shortcuts.js");
+  check(
+    js.includes("template[data-shortcuts-${name}]") &&
+      js.includes("cloneNode(true)"),
+    "shortcuts.js does not clone the dialog's templates",
+  );
+}
+
 /* --------------------- 0.38: pricing spotlight, resend, uptime, toast markup */
 {
   const { PricingTable } = await import("../../components/pricing/pricing.ts");
@@ -2703,6 +2801,52 @@ if (await pathExists("dist/ui.js") && await pathExists("dist/ui.css")) {
       );
     }
     await translated("Spinner", SPINNER_LABELS, out(Spinner({ labels: marked(SPINNER_LABELS) })));
+
+    // Round 4 display: BeforeAfter, ActivityHeatmap, the shortcut dialog and its keys.
+    {
+      const { BEFORE_AFTER_LABELS, BeforeAfter } = await import("../../components/before-after/before-after.ts");
+      const { ACTIVITY_HEATMAP_LABELS, ActivityHeatmap } = await import(
+        "../../components/activity-heatmap/activity-heatmap.ts"
+      );
+      const keys = await import("../../components/shortcuts/shortcuts.ts");
+      await translated(
+        "BeforeAfter",
+        BEFORE_AFTER_LABELS,
+        out(BeforeAfter({ before: html`1`, after: html`2`, labels: marked(BEFORE_AFTER_LABELS) })),
+        { script: "components/before-after/before-after.js" },
+      );
+      // A year and a bit, so every month and weekday name shows; counts 0, 1 and more for every day wording.
+      const year = Array.from({ length: 400 }, (_, i) => ({
+        date: new Date(Date.UTC(2025, 10, 1) + i * 86_400_000).toISOString().slice(0, 10),
+        count: i % 3,
+      }));
+      const hl = marked(ACTIVITY_HEATMAP_LABELS);
+      await translated(
+        "ActivityHeatmap",
+        ACTIVITY_HEATMAP_LABELS,
+        out(
+          html`${ActivityHeatmap({ id: "h", label: "1", days: year, weeks: 60, labels: hl })}${
+            ActivityHeatmap({ id: "h1", label: "1", days: [{ date: "2026-01-01", count: 1 }], weeks: 1, labels: hl })
+          }`,
+        ),
+      );
+      const sl = marked(keys.SHORTCUTS_LABELS);
+      await translated(
+        "ShortcutsDialog",
+        keys.SHORTCUTS_LABELS,
+        out(html`${keys.ShortcutsDialog({ labels: sl })}${keys.ShortcutKeys({ keys: "g b / k", labels: sl })}`),
+        { script: "components/shortcuts/shortcuts.js" },
+      );
+      const shellView = { requestId: "1", runtimePath: "/x.js", path: "/", asset: (p: string) => p, query: {} };
+      const page = (options: Parameters<typeof createCoreTemplate>[0]) =>
+        out(createCoreTemplate(options).render({ body: html`1`, title: "2" }, shellView) as Html);
+      check(
+        page({}).includes("data-shortcuts-dialog") === false &&
+          page({ shortcutsDialog: { id: "keys" } }).includes('id="keys"') &&
+          page({ shortcutsDialog: true }).includes("data-shortcuts-dialog"),
+        "createCoreTemplate({ shortcutsDialog }): off by default, on with true or props",
+      );
+    }
 
     const view = { requestId: "1", runtimePath: "/__rapid/ui.js", path: "/", asset: (p: string) => p, query: {} };
     const page = (options: Parameters<typeof createCoreTemplate>[0]) =>
