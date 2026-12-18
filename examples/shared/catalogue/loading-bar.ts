@@ -41,8 +41,27 @@ export function entry(routes: DemoRoutes, _state: CatalogueState): CatalogueEntr
         "overlapping requests — it stays until the last one settles; an error settles one too (rapid:request / rapid:swapped / rapid:error on two regions)",
         html`${
           caseRow(
-            html`<span id="cat-lb-a" class="cat-swatch">Region A</span>`,
-            html`<span id="cat-lb-b" class="cat-swatch">Region B</span>`,
+            html`<span id="cat-lb-a" class="cat-swatch" data-demo-states="${
+              JSON.stringify({
+                "rapid:request": "Region A: loading…",
+                "rapid:swapped": "Region A: done",
+                "rapid:error": "Region A: failed",
+              })
+            }">Region A: idle</span>`,
+            html`<span id="cat-lb-b" class="cat-swatch" data-demo-states="${
+              JSON.stringify({
+                "rapid:request": "Region B: loading…",
+                "rapid:swapped": "Region B: done",
+                "rapid:error": "Region B: failed",
+              })
+            }">Region B: idle</span>`,
+            html`
+              <span class="text-muted" id="cat-lb-state" data-demo-states-any
+                data-demo-states="${JSON.stringify({
+                  "loading-bar:start": "↑ The bar at the top of the window is running",
+                  "loading-bar:done": "The bar finished: nothing is pending",
+                })}">The bar at the top of the window is idle</span>
+            `,
           )
         }${
           caseRow(
