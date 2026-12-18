@@ -14,7 +14,8 @@
  * wins over the stored choice and is stored — the same pattern as a
  * server-set `data-theme` in theme-toggle.js: an app keeps the choice in a
  * cookie from the event and renders it, so nothing snaps after the first
- * paint. `data-collapse-key` on the toggle is a keyboard shortcut for it.
+ * paint. A keyboard shortcut for it is the toggle's `shortcutAttrs`
+ * (shortcuts.js presses it).
  *
  * Rail labels: in the collapsed rail the labels are visually hidden (they
  * still name their links), and each link — and each head control whose
@@ -138,7 +139,7 @@
       const label = link.querySelector(".menu__link-label")?.textContent?.trim();
       if (!label || (link.hasAttribute("data-tip") && !link.hasAttribute(TIP))) return;
       // A parent opens its flyout instead; a child lives in one.
-      const parent = link.nextElementSibling?.classList.contains("menu__sublist");
+      const parent = link.nextElementSibling?.matches(".menu__sublist, .menu__disclosure");
       if (rail && !parent && !link.closest(".menu__sublist")) setTip(link, label);
       else clearTip(link);
     });
@@ -213,24 +214,6 @@
     setCollapsed(target, !isCollapsed(target), { store: true, emit: true });
   });
 
-  // `data-collapse-key`: the shortcut, when focus is not in a text field,
-  // no modifier is held, and the toggle is on show (desktop).
-  const typing = (el) =>
-    el instanceof Element &&
-    (el.closest("textarea, select, [contenteditable]:not([contenteditable='false'])") !== null ||
-      (el.matches("input") &&
-        !/^(checkbox|radio|button|submit|reset|range|color|file|image)$/.test(el.getAttribute("type") ?? "")));
-  document.addEventListener("keydown", (event) => {
-    if (event.defaultPrevented || event.repeat || event.ctrlKey || event.metaKey || event.altKey) return;
-    if (typing(event.target) || document.querySelector("dialog:modal")) return;
-    const toggle = Array.from(document.querySelectorAll("[data-collapse-key]")).find((t) =>
-      t.getAttribute("data-collapse-key") === event.key && t.getClientRects().length > 0
-    );
-    if (!toggle) return;
-    event.preventDefault();
-    toggle.click();
-  });
-
   /* ------------------------------------------------------------- flyouts */
   // Hover or focus on a parent in the rail shows its children; leaving
   // both the parent and the flyout closes it after a short grace period.
@@ -238,7 +221,9 @@
   const parentOf = (target) => {
     const link = target.closest?.(".sidebar--collapsed .menu__link");
     if (!link || link.closest(`.${FLYOUT}`)) return null;
-    const sublist = link.nextElementSibling;
+    // A parent that is also a link has its disclosure between the two.
+    let sublist = link.nextElementSibling;
+    if (sublist?.classList.contains("menu__disclosure")) sublist = sublist.nextElementSibling;
     return sublist?.classList.contains("menu__sublist") ? { link, sublist } : null;
   };
   function hoverOpen(target) {

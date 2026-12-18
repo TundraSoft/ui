@@ -22,6 +22,10 @@
  * phone keyboard would cover the menu); ↓ moves into the items, ↑/↓ walk
  * the visible ones, ↑ from the first returns to the box, and Enter in the
  * box takes the first match. Closing clears the search.
+ *
+ * Keyboard (APG menu button): ↓ / ↑ on the trigger open with focus on the
+ * first / last item; Home / End, type-ahead and → / ← for a submenu come
+ * from uiMenu (menu.js); focus leaving the dropdown closes the panel.
  */
 (() => {
   const openPanels = () => document.querySelectorAll(".dropdown__panel.is-open");
@@ -68,7 +72,7 @@
   /** The focusable controls of the visible items, in order. */
   const controlsOf = (panel) =>
     Array.from(panel.querySelectorAll(".dropdown__body a[href], .dropdown__body button:not([disabled])"))
-      .filter(visible);
+      .filter((el) => visible(el) && el.getAttribute("aria-disabled") !== "true");
 
   function filter(panel, text) {
     const query = text.trim().toLowerCase();
@@ -207,14 +211,16 @@
 
   // Arrows between the search box and the visible items; Enter in the box
   // takes the first match (and never submits a form around the dropdown).
+  // The items share the kit's menu keyboard (uiMenu, menu.js): Home / End,
+  // type-ahead, → / ← for a submenu. A letter typed on an item goes to the
+  // search box when there is one.
   document.addEventListener("keydown", (event) => {
-    if (event.key !== "ArrowDown" && event.key !== "ArrowUp" && event.key !== "Enter") return;
     const panel = event.target.closest?.(".dropdown__panel.is-open");
     if (!panel) return;
     const box = searchOf(panel);
     const controls = controlsOf(panel);
     if (event.target === box) {
-      if (event.key === "ArrowUp") return;
+      if (event.key !== "ArrowDown" && event.key !== "Enter") return;
       event.preventDefault();
       if (event.key === "Enter") {
         // The first match that is an item, not a parent's sublist toggle.
@@ -222,13 +228,55 @@
       } else controls[0]?.focus();
       return;
     }
-    if (event.key === "Enter") return; // a focused link or button does its own thing
-    const i = controls.indexOf(event.target);
+    if (event.key === "Enter" || event.key === "Tab") return; // a focused link or button does its own thing
+    const i = controls.indexOf(event.target.closest?.("a, button"));
     if (i < 0) return;
+    const boxShown = box && visible(box);
+    const printable = event.key.length === 1 && /\S/.test(event.key) && !event.ctrlKey && !event.metaKey &&
+      !event.altKey;
+    if (boxShown && printable) {
+      box.focus(); // the key's character lands in the box
+      return;
+    }
+    if (event.key === "ArrowUp" && i === 0) {
+      event.preventDefault();
+      (boxShown ? box : controls[controls.length - 1]).focus();
+      return;
+    }
+    const body = panel.querySelector(".dropdown__body") ?? panel;
+    if (globalThis.uiMenu?.key(event, body, { wrap: true })) return;
+    if (event.key !== "ArrowDown" && event.key !== "ArrowUp") return;
     event.preventDefault();
     const next = i + (event.key === "ArrowDown" ? 1 : -1);
-    if (next < 0) (box && visible(box) ? box : controls[controls.length - 1]).focus();
-    else controls[next % controls.length].focus();
+    controls[(next + controls.length) % controls.length].focus();
+  });
+
+  // The menu-button keys on a trigger: ↓ opens with focus on the first
+  // item, ↑ on the last (already open: just moves into it).
+  document.addEventListener("keydown", (event) => {
+    if (event.key !== "ArrowDown" && event.key !== "ArrowUp") return;
+    if (event.altKey || event.ctrlKey || event.metaKey || event.defaultPrevented) return;
+    const trigger = event.target.closest?.(".dropdown__trigger[data-toggle]");
+    const panel = trigger && globalThis.uiFind(trigger.getAttribute("data-toggle"));
+    if (!panel?.classList.contains("dropdown__panel")) return;
+    event.preventDefault();
+    if (!panel.classList.contains("is-open")) trigger.click();
+    const controls = controlsOf(panel);
+    (event.key === "ArrowDown" ? controls[0] : controls[controls.length - 1])?.focus({ preventScroll: true });
+  });
+
+  // Focus moving out of the dropdown (Tab past its last item, a click on
+  // another control) closes the panel: it would cover what now has focus.
+  // Focus going nowhere is left to uiLayer's outside press (a press on a
+  // non-focusable item moves focus to nothing in Safari).
+  document.addEventListener("focusout", (event) => {
+    const root = event.target.closest?.(".dropdown");
+    const to = event.relatedTarget;
+    if (!root || !(to instanceof Node) || root.contains(to)) return;
+    root.querySelectorAll(":scope > .dropdown__panel.is-open").forEach((panel) => {
+      if (globalThis.uiLayer && !globalThis.uiLayer.isOpen(panel)) return;
+      close(panel, triggerFor(panel));
+    });
   });
 
   // Still inside its container's box (the viewport does not matter: a

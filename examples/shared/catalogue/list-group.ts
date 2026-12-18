@@ -7,7 +7,7 @@ import { caseOf, type CatalogueEntryInput, type CatalogueState } from "../catalo
 import type { DemoRoutes } from "../data.ts";
 
 const variants: ListGroupVariant[] = ["default", "flush"];
-const sizes: ListGroupSize[] = ["sm", "md"];
+const sizes: ListGroupSize[] = ["sm", "md", "lg"];
 
 const links = (active = 1) => [
   { label: "Inbox", href: "#", icon: Icon("mail", { size: 16 }), badge: Badge({ label: "12", variant: "accent" }) },

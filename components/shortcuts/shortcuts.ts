@@ -67,9 +67,14 @@ const cap = (key: string) => html`<kbd class="kbd__key">${key}</kbd>`;
 const plus = html`<span class="kbd__plus" aria-hidden="true">+</span>`;
 const word = (text: string) => html`<span class="kbd__plus shortcut-keys__word">${text}</span>`;
 
+/** Keycap size: `sm` for a menu row or a tooltip. */
+export type ShortcutKeysSize = "sm" | "md";
+
 export type ShortcutKeysProps = {
   /** A key spec: `"?"`, `"⌘+K"`, `"g b"` (g then b), `"j / k"` (j or k). */
   keys: string;
+  /** @default "md" */
+  size?: ShortcutKeysSize;
   /** Built-in text (`then`, `or`); see `ShortcutsLabels`. */
   labels?: Partial<ShortcutsLabels>;
   attrs?: Attrs;
@@ -79,7 +84,8 @@ export type ShortcutKeysProps = {
  * A key spec drawn as keycaps, the `Kbd` component's markup: chords joined
  * by `+`, the steps of a sequence by "then", alternatives by "or". The
  * keyboard-shortcut dialog draws every entry this way; use it in a menu
- * item, a tooltip or a help page so they read the same.
+ * item, a tooltip or a help page so they read the same. It is the kit's
+ * one key renderer: `Kbd` and the command palette's chips draw through it.
  */
 export function ShortcutKeys(props: ShortcutKeysProps): Html {
   const l = resolveLabels(SHORTCUTS_LABELS, props.labels);
@@ -87,7 +93,7 @@ export function ShortcutKeys(props: ShortcutKeysProps): Html {
     steps.map((keys, i) => html`${i > 0 ? word(l.then) : ""}${keys.map((k, j) => html`${j > 0 ? plus : ""}${cap(k)}`)}`)
   );
   return inline(
-    html`<span${classAttrs("kbd shortcut-keys", props.attrs)}>${
+    html`<span${classAttrs("kbd shortcut-keys", props.attrs, props.size === "sm" && "kbd--sm")}>${
       alternatives.map((steps, i) => html`${i > 0 ? word(l.or) : ""}${steps}`)
     }</span>`,
   );
@@ -109,6 +115,13 @@ export type ShortcutAttrsOptions = {
    * the click, for an element whose script handles the keys itself.
    */
   activate?: boolean;
+  /**
+   * With `activate`: also press the element while it is not rendered — a
+   * menu item in a closed Dropdown, a command in the closed palette. A
+   * disabled element, or one in an inert region or a closed dialog, still
+   * never fires.
+   */
+  whenHidden?: boolean;
 };
 
 const ARIA_KEYS: Record<string, string> = {
@@ -140,7 +153,7 @@ export function shortcutAttrs(options: ShortcutAttrsOptions): Attrs {
     "data-shortcut": options.keys,
     "data-shortcut-group": options.group,
     "data-shortcut-label": options.label,
-    "data-shortcut-activate": options.activate ? "" : undefined,
+    "data-shortcut-activate": options.activate ? (options.whenHidden ? "hidden" : "") : undefined,
     "aria-keyshortcuts": simple
       ? alternatives.map((steps) => steps[0].map((k) => ARIA_KEYS[k.toLowerCase()] ?? ARIA_KEYS[k] ?? k).join("+"))
         .join(" ")

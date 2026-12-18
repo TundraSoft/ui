@@ -17,8 +17,10 @@
  *   next key must come within a second. A cancelable `shortcut:activate`
  *   (detail.keys: the alternative typed) goes to the element first; if it
  *   is not prevented the element is clicked. Only elements that are shown
- *   and enabled count, and nothing fires while typing, while a modal
- *   dialog is open, or for a key another script already took.
+ *   and enabled count (`data-shortcut-activate="hidden"`: enabled is
+ *   enough, for a menu item in a closed panel), and nothing fires while
+ *   typing, while a modal dialog is open, or for a key another script
+ *   already took.
  */
 (() => {
   const TIMEOUT = 1000;
@@ -214,8 +216,12 @@
     clearTimeout(timer);
   };
 
+  // `data-shortcut-activate="hidden"` (shortcutAttrs({ whenHidden })): a
+  // menu item or a command counts while its closed panel hides it.
   const usable = (el) =>
-    el.isConnected && el.getClientRects().length > 0 && !el.matches(":disabled, [aria-disabled='true']") &&
+    el.isConnected &&
+    (el.getAttribute("data-shortcut-activate") === "hidden" || el.getClientRects().length > 0) &&
+    !el.matches(":disabled, [aria-disabled='true']") &&
     !el.closest("[inert], dialog:not([open])");
 
   function press(el, alternative) {

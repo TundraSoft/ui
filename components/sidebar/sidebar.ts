@@ -3,7 +3,8 @@ import { type Attrs, classAttrs, mergeAttrs, renderAttrs } from "../../shared/at
 import { cx } from "../../shared/classnames.ts";
 import { Icon } from "../../shared/icons.ts";
 import { labelAttrs, resolveLabels } from "../../shared/labels.ts";
-import { Menu, type MenuItem } from "../menu/menu.ts";
+import { Menu, type MenuItem, type MenuSize } from "../menu/menu.ts";
+import { shortcutAttrs } from "../shortcuts/shortcuts.ts";
 
 /** The text `Sidebar` prints of its own. */
 export type SidebarLabels = {
@@ -62,11 +63,6 @@ export type SidebarProps = {
    */
   foot?: Html;
   /**
-   * Older form of `labels.nav`: still honoured, and wins over it when both are set.
-   * @deprecated Use `labels.nav`.
-   */
-  navLabel?: string;
-  /**
    * Adds a desktop-only "collapse to icons" toggle (§ mini sidebar). Needs
    * `id` set — the toggle targets it by selector. `true` puts it at the
    * foot; `{ position: "edge" }` makes it a small round button straddling
@@ -77,8 +73,9 @@ export type SidebarProps = {
     position?: SidebarTogglePosition;
     /**
      * A key that collapses and expands the sidebar ("[" is the usual one),
-     * when focus is not in a text field and no modifier is held. The
-     * toggle carries it as `aria-keyshortcuts`.
+     * when focus is not in a text field and no modifier is held: bound
+     * through `shortcutAttrs` on the toggle, so the page's `?` dialog lists
+     * it (as `labels.collapse`) and it carries `aria-keyshortcuts`.
      */
     shortcut?: string;
   };
@@ -98,9 +95,13 @@ export type SidebarProps = {
    * Home and End; a double-click goes back to the theme's width). The
    * width is `--layout-sidebar-width` on the sidebar, kept in localStorage
    * per sidebar id; `sidebar:resize` (`detail.width`, px) fires on a
-   * change. Not while collapsed. Needs `id`.
+   * change. Not while collapsed. Needs `id`. A pointer can only drag it
+   * (the keys and collapsing to the rail are the single-press ways), so
+   * keep it an enhancement over a width that already works.
    */
   resizable?: boolean;
+  /** Row height of the links (`Menu`'s size; `data-density` retunes it). @default "md" */
+  size?: MenuSize;
   /**
    * A close (×) button at the top of the off-canvas drawer (below 992px,
    * with script), after the brand: a `[data-toggle-close]` that closes the
@@ -108,18 +109,13 @@ export type SidebarProps = {
    * Never shown on desktop. @default true
    */
   closeButton?: boolean;
-  /**
-   * Older form of `labels.close`: still honoured, and wins over it when both are set.
-   * @deprecated Use `labels.close`.
-   */
-  closeLabel?: string;
   /** Built-in text; see `SidebarLabels`. */
   labels?: Partial<SidebarLabels>;
   attrs?: Attrs;
 };
 
 export function Sidebar(props: SidebarProps): Html {
-  const l = resolveLabels(SIDEBAR_LABELS, props.labels, { nav: props.navLabel, close: props.closeLabel });
+  const l = resolveLabels(SIDEBAR_LABELS, props.labels);
   const options = typeof props.collapsible === "object" ? props.collapsible : {};
   const position: SidebarTogglePosition = options.position ?? "foot";
   const collapsed = props.collapsible && props.id ? props.collapsed : undefined;
@@ -135,8 +131,7 @@ export function Sidebar(props: SidebarProps): Html {
         aria-controls="${props.id}"
         aria-label="${collapsed ? l.expand : l.collapse}" ${renderAttrs({
           ...labelAttrs({ collapse: l.collapse, expand: l.expand }),
-          "data-collapse-key": options.shortcut,
-          "aria-keyshortcuts": options.shortcut,
+          ...(options.shortcut ? shortcutAttrs({ keys: options.shortcut, label: l.collapse, activate: true }) : {}),
         })}
       ><span class="sidebar__collapse-icon" aria-hidden="true">${Icon("chevronLeft", {
         size: 16,
@@ -176,7 +171,11 @@ export function Sidebar(props: SidebarProps): Html {
     }${
       // Without a sidebar id each section still needs a base of its own, or
       // every section's submenus would share the default "menu" ids.
-      Menu({ items: section.items, id: props.id ? `${props.id}-menu-${index + 1}` : `menu-${index + 1}` })}</div>`;
+      Menu({
+        items: section.items,
+        id: props.id ? `${props.id}-menu-${index + 1}` : `menu-${index + 1}`,
+        size: props.size,
+      })}</div>`;
   });
 
   return html`<aside${
@@ -194,7 +193,7 @@ export function Sidebar(props: SidebarProps): Html {
   }>${props.brand && html`<div class="sidebar__brand">${props.brand}</div>`}${close}${edge && collapseToggle}${
     props.head && html`<div class="sidebar__head" data-dropdown-clip>${props.head}</div>`
   }<nav class="sidebar__nav" aria-label="${l.nav}">${
-    props.items && Menu({ items: props.items, id: props.id ? `${props.id}-menu` : undefined })
+    props.items && Menu({ items: props.items, id: props.id ? `${props.id}-menu` : undefined, size: props.size })
   }${sections}</nav>${props.foot && html`<div class="sidebar__foot" data-dropdown-clip>${props.foot}</div>`}${
     !edge && collapseToggle
   }${resize}</aside>`;

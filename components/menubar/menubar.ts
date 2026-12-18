@@ -6,7 +6,11 @@ import { Menu, type MenuItem } from "../menu/menu.ts";
 /** One top-level menu of the bar: a button and the panel it opens. */
 export type MenubarItem = {
   label: string | Html;
-  /** The panel's entries — rendered with `Menu({ items })`. */
+  /**
+   * The panel's entries, in the kit's shared item model (links, buttons
+   * with `attrs`, POSTs, `danger`, `disabled`, choices, separators,
+   * `shortcut` hints, submenus) — rendered with `Menu({ items, menu: true })`.
+   */
   items: MenuItem[];
   disabled?: boolean;
   /** Attributes on the button. */
@@ -27,12 +31,11 @@ export type MenubarProps = {
   id: string;
   /** Accessible name of the bar. @default `labels.name` ("Application") */
   ariaLabel?: string;
-  /**
-   * Older name of `ariaLabel`: still honoured, and `ariaLabel` wins when both are set.
-   * @deprecated Use `ariaLabel`.
-   */
-  label?: string;
   items: MenubarItem[];
+  /** `view.csrfToken`, for items that `post`. */
+  csrfToken?: string;
+  /** The form field rAPId's `csrf()` middleware reads. @default "_csrf" */
+  csrfField?: string;
   /** Built-in text; see `MenubarLabels`. */
   labels?: Partial<MenubarLabels>;
   attrs?: Attrs;
@@ -43,13 +46,14 @@ export type MenubarProps = {
  * buttons, each opening a `Menu` panel beneath it. menubar.js opens on
  * click, switches on hover while one is open, moves between menus with
  * ← →, opens with ↓ / Enter / Space, walks a panel's items with ↑ ↓,
+ * Home / End and type-ahead, opens a submenu with → (← comes back),
  * closes on Escape (focus back on the button), an outside press or a pick,
  * and shifts a panel sideways to stay on screen. Below 768px the bar
  * scrolls sideways. Without the script every panel is open in flow, so
  * its links still work.
  */
 export function Menubar(props: MenubarProps): Html {
-  const l = resolveLabels(MENUBAR_LABELS, props.labels, { name: props.ariaLabel ?? props.label });
+  const l = resolveLabels(MENUBAR_LABELS, props.labels, { name: props.ariaLabel });
   return html`<div${classAttrs("menubar", mergeAttrs(props.attrs, { id: props.id, "aria-label": l.name }))}${
     renderAttrs({ role: "menubar", "data-menubar": "" })
   }>${
@@ -74,6 +78,9 @@ export function Menubar(props: MenubarProps): Html {
               {
                 items: item.items,
                 id: `${panelId}-list`,
+                menu: true,
+                csrfToken: props.csrfToken,
+                csrfField: props.csrfField,
               },
             )}</div></div>
       `;

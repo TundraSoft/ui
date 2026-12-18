@@ -336,7 +336,7 @@ export const ReviewersFragment = template<{ q: string; options: { value: string;
 const palette = Command({
   id: "palette",
   action: "/fragments/commands",
-  placeholder: "Jump to…",
+  labels: { placeholder: "Jump to…" },
   items: [
     { label: "New invoice", group: "Actions", icon: "plus", shortcut: "N" },
     { label: "Contoso Ltd", group: "Clients", badge: "CL", href: "/clients/contoso" },

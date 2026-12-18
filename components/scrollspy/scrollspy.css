@@ -42,10 +42,19 @@
 /* The current section, and the parent of a current sub-section. */
 .scrollspy__link.is-active {
   color: var(--color-accent);
-  border-inline-start-color: var(--color-accent);
+  border-inline-start-color: var(--nav-current-indicator, var(--color-accent));
   font-weight: var(--font-weight-medium);
 }
 
 .scrollspy__link.is-active-parent {
   color: var(--color-text);
+}
+
+@media (forced-colors: active) {
+  .scrollspy__link.is-active {
+    forced-color-adjust: none;
+    border-inline-start-color: Highlight;
+    color: LinkText;
+    text-decoration: underline;
+  }
 }

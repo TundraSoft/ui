@@ -11,7 +11,7 @@ export function entry(_routes: DemoRoutes, _state: CatalogueState): CatalogueEnt
         "File · Edit · View · Help — click opens, hover switches while open, ← → ↓ Escape from the keyboard (#cat-menubar-1)",
         Menubar({
           id: "cat-menubar-1",
-          label: "Editor",
+          ariaLabel: "Editor",
           items: [
             {
               label: "File",
@@ -42,7 +42,7 @@ export function entry(_routes: DemoRoutes, _state: CatalogueState): CatalogueEnt
         "many menus — the bar scrolls sideways below 768px instead of wrapping (#cat-menubar-wide)",
         Menubar({
           id: "cat-menubar-wide",
-          label: "Workspace",
+          ariaLabel: "Workspace",
           items: ["File", "Edit", "Selection", "View", "Go", "Run", "Terminal", "Window", "Help"].map((label) => ({
             label,
             items: [{ label: `${label} action one`, href: "#" }, { label: `${label} action two`, href: "#" }],

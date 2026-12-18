@@ -51,7 +51,7 @@ export function entry(_routes: DemoRoutes, _state: CatalogueState): CatalogueEnt
         "offset: 0 and a custom label — any element with data-scrollspy around hash links gets the same behaviour",
         ScrollSpy({
           id: "cat-spy-2",
-          label: "Sections of this group",
+          ariaLabel: "Sections of this group",
           offset: 0,
           items: [{ label: "Scroll spy", href: "#cat-scrollspy" }, { label: "Back to top", href: "#cat-back-to-top" }, {
             label: "Menubar",

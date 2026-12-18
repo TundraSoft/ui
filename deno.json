@@ -54,7 +54,6 @@
     "./inline-edit": "./components/inline-edit/inline-edit.ts",
     "./input": "./components/input/input.ts",
     "./kanban": "./components/kanban/kanban.ts",
-    "./kbd": "./components/kbd/kbd.ts",
     "./layouts": "./layouts/mod.ts",
     "./layouts/article": "./layouts/article/article.ts",
     "./layouts/auth": "./layouts/auth/auth.ts",

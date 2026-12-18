@@ -636,7 +636,7 @@ export function Explorer<T extends ExplorerItem>(props: ExplorerProps<T>): Html 
         storageKey: tree.storageKey,
         labels: { separator: l.resize },
         start: html`<div class="explorer__nav">${
-          Tree({ id: `${props.id}-tree`, label: l.folders, items: tree.nodes })
+          Tree({ id: `${props.id}-tree`, ariaLabel: l.folders, items: tree.nodes })
         }${tree.footer ? html`<div class="explorer__nav-footer">${tree.footer}</div>` : ""}</div>`,
         end: listing,
       })

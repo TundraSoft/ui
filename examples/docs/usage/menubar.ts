@@ -10,7 +10,7 @@ export const usage: Record<string, UsageExample[]> = {
       render: () =>
         Menubar({
           id: "editor-menu",
-          label: "Editor",
+          ariaLabel: "Editor",
           items: [
             {
               label: "File",

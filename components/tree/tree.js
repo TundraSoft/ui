@@ -7,7 +7,9 @@
  * → opens a closed parent or moves into its first child, ← closes an
  * open parent or moves to the parent, Home/End, Enter/Space activates
  * (follows the link, else toggles), and typing a letter jumps to the
- * next item starting with it.
+ * next item starting with it. A lazy parent (`data-tree-action`) fetches
+ * its children through `rapid.swap()` the first time it opens; a failure
+ * shows the root's `data-label-failed` in its place.
  */
 (() => {
   const ITEM = '[role="treeitem"]';
@@ -21,6 +23,30 @@
     item.setAttribute("aria-expanded", on ? "true" : "false");
     group.hidden = !on;
     item.toggleAttribute("data-tree-expanded", on);
+    if (on) load(item, group);
+  }
+
+  // A lazy branch (data-tree-action): its children come from the server on
+  // the first expand, swapped into the group (TreeBranch on the route).
+  function load(item, group) {
+    const url = item.getAttribute("data-tree-action");
+    if (!url || item.hasAttribute("data-tree-loading")) return;
+    item.setAttribute("data-tree-loading", "");
+    const fail = () => {
+      item.removeAttribute("data-tree-loading");
+      group.removeAttribute("aria-busy");
+      const status = group.querySelector(".tree__status");
+      if (status) status.textContent = treeOf(item)?.getAttribute("data-label-failed") || "Could not load this folder.";
+    };
+    if (!globalThis.rapid?.swap || !group.id) return fail();
+    Promise.resolve(globalThis.rapid.swap(url, `#${CSS.escape(group.id)}`)).then((ok) => {
+      if (ok === false) return fail();
+      item.removeAttribute("data-tree-loading");
+      item.removeAttribute("data-tree-action");
+      group.removeAttribute("aria-busy");
+      group.classList.remove("tree__group--lazy");
+      if (!group.querySelector(ITEM)) fail();
+    }, fail);
   }
 
   /** Every item that is on screen (no collapsed ancestor), in order. */

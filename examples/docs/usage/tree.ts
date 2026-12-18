@@ -10,7 +10,7 @@ export const usage: Record<string, UsageExample[]> = {
       render: () =>
         Tree({
           id: "files",
-          label: "Files",
+          ariaLabel: "Files",
           items: [
             {
               label: "src",

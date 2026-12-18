@@ -20161,6 +20161,278 @@ async function uiReviewFields(group: string): Promise<void> {
   });
 }
 
+/** UI review, navigation group: the shared menu model, menu-button keys, the palette, lazy trees, the breadcrumb fold, modal drawers. */
+async function uiReviewNavigation(group: string): Promise<void> {
+  if (group !== "navigation") return;
+  const sleep = (ms: number) => new Promise((done) => setTimeout(done, ms));
+  const open = async (path: string, width = 1280) => {
+    const p = await browser.newPage();
+    await p.emulateMediaFeatures([{ name: "prefers-color-scheme", value: "light" }]);
+    await p.setViewport({ width, height: 800 });
+    p.on("pageerror", (e) => fail(`${path} (ui review navigation): pageerror: ${e}`));
+    await p.goto(`file://${root}/${path}`, { waitUntil: "networkidle0", timeout: 30000 });
+    return p;
+  };
+  const block = async (what: string, run: () => Promise<void>) => {
+    try {
+      await run();
+    } catch (e) {
+      fail(`ui review navigation — ${what}: threw ${e}`);
+    }
+  };
+  const focused = (p: Page) => p.evaluate(() => document.activeElement?.textContent?.trim() ?? "");
+
+  await block("menu item model", async () => {
+    const p = await open(fileOf("menu"));
+    const r = await p.evaluate(() => {
+      const root = document.querySelector("#cat-menu-model")!;
+      const check = root.querySelector<HTMLElement>("[data-menu-check='checkbox']")!;
+      const radios = [...root.querySelectorAll<HTMLElement>("[data-menu-check='radio']")];
+      const events: unknown[] = [];
+      document.addEventListener("menu:check", (e) => events.push((e as CustomEvent).detail));
+      check.click();
+      radios[1].click();
+      const disabled = root.querySelector<HTMLElement>("[aria-disabled='true']")!;
+      let followed = false;
+      disabled.addEventListener("click", () => (followed = true));
+      disabled.click();
+      return {
+        pressed: check.getAttribute("aria-pressed"),
+        radio: radios.map((r) => r.getAttribute("aria-pressed")),
+        events: events.length,
+        followed,
+        href: disabled.hasAttribute("href"),
+      };
+    });
+    if (r.pressed !== "false" || r.radio.join() !== "false,true" || r.events !== 2) {
+      fail(`menu: a checkbox / radio item does not toggle and fire menu:check (${JSON.stringify(r)})`);
+    }
+    if (r.followed || r.href) fail(`menu: a disabled item still acts (${JSON.stringify(r)})`);
+    // The current link follows a pushed URL (a rAPId push, back, forward).
+    const synced = await p.evaluate(() => {
+      history.pushState(null, "", location.pathname + "#monthly");
+      dispatchEvent(new PopStateEvent("popstate"));
+      return document.querySelector("#cat-menu-split a[href='#monthly']")?.getAttribute("aria-current");
+    });
+    if (synced !== "page") fail(`menu: the current link does not follow popstate (${synced})`);
+    await p.close();
+  });
+
+  await block("dropdown menu button", async () => {
+    const p = await open(fileOf("dropdown"));
+    const trigger = "#cat-dd-items .dropdown__trigger";
+    await p.$eval(trigger, (el) => (el as HTMLElement).scrollIntoView({ block: "center", behavior: "instant" }));
+    await p.focus(trigger);
+    await p.keyboard.press("ArrowDown");
+    await sleep(250);
+    const first = await p.evaluate(() => document.activeElement?.getAttribute("role"));
+    const firstText = await focused(p);
+    await p.keyboard.press("End");
+    const last = await focused(p);
+    await p.keyboard.press("Home");
+    const home = await focused(p);
+    if (
+      first !== "menuitem" || !firstText.startsWith("New file") || !last.startsWith("Close all") ||
+      !home.startsWith("New file")
+    ) {
+      fail(`dropdown: ↓ / End / Home on a menu button (${first} ${firstText} / ${last} / ${home})`);
+    }
+    await p.keyboard.press("Escape");
+    await sleep(300);
+    await p.focus(trigger);
+    await p.keyboard.press("ArrowUp");
+    await sleep(250);
+    const up = await focused(p);
+    if (!up.startsWith("Close all")) fail(`dropdown: ↑ on the trigger must open on the last item (${up})`);
+    await p.keyboard.press("Tab");
+    await sleep(400);
+    const shut = await p.$eval("#cat-dd-items .dropdown__panel", (el) => (el as HTMLElement).hidden);
+    if (!shut) fail("dropdown: Tab out of an open menu must close it");
+    await p.close();
+  });
+
+  await block("context menu items", async () => {
+    const p = await open(fileOf("context-menu"));
+    // Scroll first and let the scroll event pass: a scroll closes an open context menu.
+    await p.$eval(
+      "#cat-ctx-model-card",
+      (el) => (el as HTMLElement).scrollIntoView({ block: "center", behavior: "instant" }),
+    );
+    await sleep(150);
+    await p.evaluate(() => {
+      const card = document.querySelector<HTMLElement>("#cat-ctx-model-card")!;
+      card.focus({ preventScroll: true });
+      card.dispatchEvent(new KeyboardEvent("keydown", { key: "F10", shiftKey: true, bubbles: true, cancelable: true }));
+    });
+    await sleep(300);
+    const r = await p.evaluate(() => ({
+      open: !document.querySelector<HTMLElement>("#cat-ctx-model")!.hidden,
+      roles: [...document.querySelectorAll("#cat-ctx-model [role^='menuitem']")].map((e) => e.getAttribute("role")),
+      post: !!document.querySelector("#cat-ctx-model form[method='post']"),
+    }));
+    if (!r.open || !r.roles.includes("menuitemcheckbox") || !r.post) {
+      fail(`context menu: items render the shared model in menu roles (${JSON.stringify(r)})`);
+    }
+    await p.close();
+  });
+
+  await block("command palette", async () => {
+    const p = await open(fileOf("command"));
+    const r = await p.evaluate(async () => {
+      const root = document.querySelector<HTMLElement>("#cat-cmd-run")!;
+      const input = root.querySelector<HTMLInputElement>(".command__input")!;
+      input.value = "night";
+      input.dispatchEvent(new Event("input", { bubbles: true }));
+      await new Promise((r) => setTimeout(r, 50));
+      const visible = [...root.querySelectorAll<HTMLElement>("[role='option']")].filter((o) => !o.hidden).map((o) =>
+        o.textContent!.trim()
+      );
+      input.value = "";
+      input.dispatchEvent(new Event("input", { bubbles: true }));
+      let detail: unknown = null;
+      const take = (e: Event) => {
+        detail = (e as CustomEvent).detail;
+        e.preventDefault();
+      };
+      document.addEventListener("command:run", take, { once: true });
+      const hello = [...root.querySelectorAll<HTMLElement>("[role='option']")].find((o) =>
+        o.textContent!.includes("Say hello")
+      )!;
+      hello.click();
+      const toasts = document.querySelectorAll("#toast-region .toast").length;
+      const count = root.querySelector(".command__count");
+      return { visible, detail, toasts, role: count?.getAttribute("role"), live: count?.getAttribute("aria-live") };
+    });
+    if (r.visible.length !== 1 || !String(r.visible[0]).includes("Toggle dark mode")) {
+      fail(`command: keywords must match ("night" → Toggle dark mode) (${JSON.stringify(r.visible)})`);
+    }
+    const d = r.detail as { value?: string } | null;
+    if (d?.value !== "hello" || r.toasts !== 0) {
+      fail(`command: command:run must fire first and be cancelable (${JSON.stringify(r)})`);
+    }
+    if (r.role !== "status" || r.live !== "polite") fail(`command: the count is not announced (${JSON.stringify(r)})`);
+    // A floating palette: the first result is active on open; the close button is at least 24px.
+    const f = await p.evaluate(async () => {
+      const opener = document.createElement("button");
+      opener.setAttribute("data-command-open", "#cat-cmd-3");
+      document.body.append(opener);
+      opener.click();
+      await new Promise((r) => setTimeout(r, 100));
+      const root = document.querySelector<HTMLElement>("#cat-cmd-3")!;
+      const esc = root.querySelector<HTMLElement>(".command__esc")!.getBoundingClientRect();
+      const active = root.querySelector("[role='option'][data-active]")?.textContent?.trim();
+      return {
+        active,
+        w: esc.width,
+        h: esc.height,
+        name: root.querySelector(".command__esc")!.getAttribute("aria-label"),
+      };
+    });
+    if (!f.active?.includes("Only in the palette")) fail(`command: no active result on open (${JSON.stringify(f)})`);
+    if (f.w < 24 || f.h < 24 || f.name !== "Close") fail(`command: the close button (${JSON.stringify(f)})`);
+    await p.close();
+  });
+
+  await block("lazy tree branch", async () => {
+    const p = await open(fileOf("tree"));
+    await p.evaluate(() => {
+      const item = document.querySelector<HTMLElement>("#cat-tree-lazy-1")!;
+      item.scrollIntoView({ block: "center", behavior: "instant" });
+      item.querySelector<HTMLElement>("[data-tree-toggle]")!.click();
+    });
+    await sleep(900);
+    const r = await p.evaluate(() => {
+      const group = document.querySelector<HTMLElement>("#cat-tree-lazy-1-group")!;
+      return {
+        hidden: group.hidden,
+        items: [...group.querySelectorAll("[role='treeitem']")].map((e) => e.textContent!.trim()),
+        busy: group.getAttribute("aria-busy"),
+        level: group.querySelector("[role='treeitem']")?.getAttribute("aria-level"),
+      };
+    });
+    if (r.hidden || r.items.length !== 2 || r.busy || r.level !== "2") {
+      fail(`tree: a lazy branch did not load on first expand (${JSON.stringify(r)})`);
+    }
+    await p.close();
+  });
+
+  await block("breadcrumb fold dismiss", async () => {
+    const p = await open(fileOf("breadcrumb"), 375);
+    const summary = "#cat-bc-fold .breadcrumb__more-button";
+    await p.$eval(summary, (el) => (el as HTMLElement).scrollIntoView({ block: "center", behavior: "instant" }));
+    const shown = await p.$eval(summary, (el) => (el as HTMLElement).getClientRects().length > 0);
+    if (!shown) return; // wide enough that nothing folds
+    await p.click(summary);
+    await sleep(150); // the details' toggle event (a task) joins it to uiLayer
+    await p.evaluate(() => document.querySelector<HTMLElement>("#main-content h1, main h1, h1")!.click());
+    await sleep(200);
+    const outside = await p.$eval("#cat-bc-fold details", (el) => (el as HTMLDetailsElement).open);
+    await p.click(summary);
+    await sleep(150);
+    await p.keyboard.press("Escape");
+    await sleep(200);
+    const esc = await p.evaluate(() => ({
+      open: document.querySelector<HTMLDetailsElement>("#cat-bc-fold details")!.open,
+      focus: document.activeElement?.classList.contains("breadcrumb__more-button"),
+    }));
+    if (outside || esc.open || !esc.focus) {
+      fail(`breadcrumb: the … menu must close outside / on Escape (${outside} ${JSON.stringify(esc)})`);
+    }
+    await p.close();
+  });
+
+  await block("menubar submenu", async () => {
+    const p = await open(fileOf("menubar"));
+    await p.focus("#cat-menubar-1 [role='menubar'] > li:first-child > button, #cat-menubar-1 button");
+    await p.keyboard.press("ArrowDown");
+    await sleep(250);
+    for (let i = 0; i < 3; i++) await p.keyboard.press("ArrowDown");
+    const parent = await focused(p);
+    await p.keyboard.press("ArrowRight");
+    await sleep(250);
+    const child = await focused(p);
+    await p.keyboard.press("ArrowLeft");
+    const back = await focused(p);
+    if (!parent.startsWith("Export") || child !== "PDF" || !back.startsWith("Export")) {
+      fail(`menubar: → opens a submenu and ← comes back (${parent} → ${child} → ${back})`);
+    }
+    await p.close();
+  });
+
+  await block("sidebar drawer is modal", async () => {
+    const p = await open("frames/sidebar.html", 375);
+    const toggle = ".navbar__toggle--sidebar";
+    await p.click(toggle);
+    await sleep(500);
+    const r = await p.evaluate(() => {
+      const side = document.querySelector<HTMLElement>(".sidebar")!;
+      const main = document.querySelector<HTMLElement>("#main-content")!;
+      return {
+        role: side.getAttribute("role"),
+        modal: side.getAttribute("aria-modal"),
+        inside: side.contains(document.activeElement),
+        inert: !!main.closest("[inert]"),
+        locked: document.documentElement.classList.contains("has-drawer"),
+      };
+    });
+    if (r.role !== "dialog" || r.modal !== "true" || !r.inside || !r.inert || !r.locked) {
+      fail(`sidebar drawer: not modal while open (${JSON.stringify(r)})`);
+    }
+    await p.keyboard.press("Escape");
+    await sleep(500);
+    const after = await p.evaluate(() => ({
+      inert: !!document.querySelector("#main-content")!.closest("[inert]"),
+      locked: document.documentElement.classList.contains("has-drawer"),
+      focus: document.activeElement?.matches("[data-toggle-class]"),
+      role: document.querySelector(".sidebar")!.getAttribute("role"),
+    }));
+    if (after.inert || after.locked || !after.focus || after.role) {
+      fail(`sidebar drawer: closing must release the page and return focus (${JSON.stringify(after)})`);
+    }
+    await p.close();
+  });
+}
+
 async function round4Gaps(group: string): Promise<void> {
   if (group !== "data") return;
   const open = async (name: string, width = 1280, touch = false) => {
@@ -24199,6 +24471,7 @@ for (const group of catalogueGroups) {
   await uiReviewActions(group.id).catch((e) => fail(`${group.id}: the UI review (actions) checks threw: ${e}`));
   await uiReviewFeedback(group.id).catch((e) => fail(`${group.id}: the UI review feedback checks threw: ${e}`));
   await uiReviewFields(group.id).catch((e) => fail(`${group.id}: the UI review fields checks threw: ${e}`));
+  await uiReviewNavigation(group.id).catch((e) => fail(`${group.id}: the UI review navigation checks threw: ${e}`));
 }
 
 await browser.close();
