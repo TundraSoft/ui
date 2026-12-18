@@ -28,7 +28,7 @@ export const usage: Record<string, UsageExample[]> = {
               period: "per seat / month",
               features: ["Unlimited invoices", "Reminders", "Card payments"],
               action: Button({ label: "Start trial", href: "/signup?plan=team" }),
-              featured: true,
+              recommended: true,
               badge: "Most popular",
             },
             {
@@ -60,7 +60,7 @@ export const usage: Record<string, UsageExample[]> = {
                 seats: { id: "team-seats", name: "seats", min: 1, max: 50, value: 8 },
                 features: ["Unlimited invoices", "Reminders"],
                 action: Button({ label: "Choose Team", type: "submit", attrs: { name: "plan", value: "team" } }),
-                featured: true,
+                recommended: true,
               },
               {
                 name: "Business",
