@@ -12,7 +12,8 @@
  * sideways than down — otherwise it is left to the page, which keeps
  * scrolling (the deck is touch-action: pan-y). The card follows the
  * pointer (a little of the vertical movement too), turns with the
- * distance — at most 15° — and the KEEP (right) or SKIP (left) stamp
+ * distance — at most 15° — and the KEEP (towards the line's end: right
+ * on an LTR page, left on an RTL one) or SKIP stamp
  * fades in until a third of the card's width. Let go past that third, or
  * on a flick (faster than uiSwipe.FLICK over the last 100ms, towards the
  * side it is on), and the card flies off that side; short of it, it
@@ -38,6 +39,8 @@
  * is instead of flying.
  */
 (() => {
+  /** +1 when the line runs left to right, -1 on an RTL page: the side a keep leaves by. */
+  const fwd = (root) => (getComputedStyle(root).direction === "rtl" ? -1 : 1);
   const LOCK = 5;
   const MAX_TURN = 15;
   const SKIP = "button, input, select, textarea, label, [contenteditable], [role=button]";
@@ -142,7 +145,7 @@
     card.style.setProperty("--card-stack-x", `${dir * width * 1.4}px`);
     card.style.setProperty("--card-stack-y", `${parseFloat(card.style.getPropertyValue("--card-stack-y")) || 0}px`);
     card.style.setProperty("--card-stack-rotate", `${dir * 20}deg`);
-    card.style.setProperty(dir > 0 ? "--card-stack-keep" : "--card-stack-skip", "1");
+    card.style.setProperty(dir === fwd(root) ? "--card-stack-keep" : "--card-stack-skip", "1");
     layout(root);
     setTimeout(gone, 320);
   }
@@ -170,7 +173,7 @@
       programmatic.delete(button);
     }
     const go = () => {
-      leave(root, card, choice === "keep" ? 1 : -1, how);
+      leave(root, card, choice === "keep" ? fwd(root) : -fwd(root), how);
       const next = topOf(root);
       const said = fill(
         word(
@@ -242,8 +245,9 @@
         "--card-stack-rotate",
         `${reduced() ? 0 : Math.max(-MAX_TURN, Math.min(MAX_TURN, dx * 0.06))}deg`,
       );
-      card.style.setProperty("--card-stack-keep", String(dx > 0 ? progress : 0));
-      card.style.setProperty("--card-stack-skip", String(dx < 0 ? progress : 0));
+      const toward = dx * fwd(root);
+      card.style.setProperty("--card-stack-keep", String(toward > 0 ? progress : 0));
+      card.style.setProperty("--card-stack-skip", String(toward < 0 ? progress : 0));
       event.preventDefault();
     });
 
@@ -260,7 +264,7 @@
       const swipe = globalThis.uiSwipe;
       const v = swipe ? swipe.speed(d.samples) : 0;
       const flick = swipe && Math.abs(v) > swipe.FLICK && Math.sign(v) === Math.sign(dx);
-      if (Math.abs(dx) > third || flick) choose(root, d.card, dx > 0 ? "keep" : "skip", "drag");
+      if (Math.abs(dx) > third || flick) choose(root, d.card, dx * fwd(root) > 0 ? "keep" : "skip", "drag");
       else springBack(d.card);
     };
     deck.addEventListener("pointerup", release);
@@ -282,7 +286,8 @@
       const card = topOf(root);
       if (!card) return;
       event.preventDefault();
-      choose(root, card, event.key === "ArrowRight" ? "keep" : "skip", "key");
+      // The arrow towards the line's end keeps (→ on an LTR page, ← on RTL).
+      choose(root, card, (event.key === "ArrowRight") === (fwd(root) > 0) ? "keep" : "skip", "key");
     });
 
     root.addEventListener("click", (event) => {

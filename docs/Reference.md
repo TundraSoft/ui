@@ -7,17 +7,20 @@ Every exported function, type and constant, one page per module. Guides: [Gettin
 ## components
 
 - [action-strip](reference/components-action-strip.md) — `confirmAttrs`, `ActionStrip`, `ActionSheet`
+- [activity-heatmap](reference/components-activity-heatmap.md) — `ActivityHeatmap`
 - [alert](reference/components-alert.md) — `Alert`, `FormErrorAlert`
 - [avatar](reference/components-avatar.md) — `Avatar`, `AvatarGroup`
 - [back-to-top](reference/components-back-to-top.md) — `BackToTop`
 - [badge](reference/components-badge.md) — `Badge`, `Chip`
 - [banner](reference/components-banner.md) — `Banner`
+- [before-after](reference/components-before-after.md) — `BeforeAfter`
 - [breadcrumb](reference/components-breadcrumb.md) — `Breadcrumb`
 - [button](reference/components-button.md) — `Button`, `ButtonGroup`, `CopyButton`
 - [calendar](reference/components-calendar.md) — `Calendar`
 - [card](reference/components-card.md) — `CardMedia`, `CardHeader`, `CardBody`, `CardFooter`, `Card`, `CardEdit`
 - [card-fields](reference/components-card-fields.md) — `CardFields`
 - [card-grid](reference/components-card-grid.md) — `CardGrid`
+- [card-stack](reference/components-card-stack.md) — `CardStack`
 - [carousel](reference/components-carousel.md) — `Carousel`
 - [chart](reference/components-chart.md) — `ChartScript`, `chartOptions`, `Chart`
 - [chat](reference/components-chat.md) — `ChatMessage`, `ChatDay`, `ChatNote`, `ChatList`, `ChatTyping`, `ChatComposer`, `Chat`
@@ -50,8 +53,10 @@ Every exported function, type and constant, one page per module. Guides: [Gettin
 - [form-field](reference/components-form-field.md) — `FormField`, `FormGrid`, `FormActions`
 - [grid](reference/components-grid.md) — `Grid`, `gridColClasses`, `GridCol`
 - [hero](reference/components-hero.md) — `Hero`
+- [inbox](reference/components-inbox.md) — `InboxItem`, `Inbox`
 - [inline-edit](reference/components-inline-edit.md) — `InlineEdit`
 - [input](reference/components-input.md) — `attr`, `messageAttrs`, `Counter`, `Input`, `FloatingInput`, `InputIcon`, `InputGroup`
+- [kanban](reference/components-kanban.md) — `KanbanCard`, `KanbanColumn`, `Kanban`, `kanbanMove`
 - [kbd](reference/components-kbd.md) — `Kbd`
 - [lightbox](reference/components-lightbox.md) — `Lightbox`, `LightboxLink`
 - [like-button](reference/components-like-button.md) — `LikeButton`
@@ -77,6 +82,7 @@ Every exported function, type and constant, one page per module. Guides: [Gettin
 - [pricing](reference/components-pricing.md) — `PricingTable`
 - [progress](reference/components-progress.md) — `Progress`, `ProgressRing`, `Meter`, `Spinner`
 - [prose](reference/components-prose.md) — `Prose`, `proseHtml`
+- [pull-refresh](reference/components-pull-refresh.md) — `PullRefresh`, `PullRefreshButton`
 - [rating](reference/components-rating.md) — `Rating`
 - [ratio](reference/components-ratio.md) — `Ratio`
 - [repeater](reference/components-repeater.md) — `RepeaterNumber`, `Repeater`
@@ -90,6 +96,7 @@ Every exported function, type and constant, one page per module. Guides: [Gettin
 - [select](reference/components-select.md) — `Select`
 - [separator](reference/components-separator.md) — `Separator`
 - [sheet](reference/components-sheet.md) — `Sheet`
+- [shortcuts](reference/components-shortcuts.md) — `parseShortcut`, `ShortcutKeys`, `shortcutAttrs`, `ShortcutsDialog`
 - [sidebar](reference/components-sidebar.md) — `Sidebar`, `SidebarToggle`
 - [site-footer](reference/components-site-footer.md) — `SiteFooter`
 - [skeleton](reference/components-skeleton.md) — `Skeleton`, `SkeletonTable`, `SkeletonCard`

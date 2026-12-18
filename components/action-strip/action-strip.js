@@ -133,6 +133,40 @@
     });
   });
 
+  /* A folded overlay grows from the kebab towards the row's start. When the
+     icons need more room than there is before the edge of what clips the
+     row (a table's scroll box, a card, the viewport), it is capped to that
+     room and scrolls sideways, and data-more-left / data-more-right fade
+     the edge that holds more (physical sides: the script knows which way
+     it scrolled). Focus moving to a hidden icon scrolls it into view. */
+  const CLIP = ".data-table__scroll, [data-dropdown-clip], .card";
+  function edges(panel) {
+    const max = panel.scrollWidth - panel.clientWidth;
+    const x = Math.abs(panel.scrollLeft);
+    const rtl = getComputedStyle(panel).direction === "rtl";
+    const atStart = x <= 1;
+    const atEnd = x >= max - 1;
+    // In LTR the start is the left; in RTL scrolling runs the other way.
+    panel.toggleAttribute("data-more-left", max > 1 && (rtl ? !atEnd : !atStart));
+    panel.toggleAttribute("data-more-right", max > 1 && (rtl ? !atStart : !atEnd));
+  }
+  function fitPanel(strip, panel) {
+    if (strip.classList.contains("action-strip--start-expanded")) return;
+    panel.style.removeProperty("--action-strip-max");
+    const rtl = getComputedStyle(strip).direction === "rtl";
+    const box = strip.getBoundingClientRect();
+    const clip = strip.parentElement?.closest(CLIP)?.getBoundingClientRect() ??
+      { left: 0, right: document.documentElement.clientWidth };
+    const gap = 8;
+    const room = Math.floor(rtl ? clip.right - box.right - gap : box.left - clip.left - gap);
+    if (room > 0 && panel.scrollWidth > room) panel.style.setProperty("--action-strip-max", `${Math.max(room, 96)}px`);
+    edges(panel);
+    if (!panel.hasAttribute("data-edges-ready")) {
+      panel.setAttribute("data-edges-ready", "");
+      panel.addEventListener("scroll", () => edges(panel), { passive: true });
+    }
+  }
+
   function unfold(strip, { focus = false, hover = false } = {}) {
     const more = kebabOf(strip);
     const panel = panelOf(strip);
@@ -148,6 +182,7 @@
       more.setAttribute("aria-expanded", "true");
       if (transient(strip)) {
         globalThis.uiLayer?.open(panel, { close: () => fold(strip, false), trigger: more, inside: [strip] });
+        fitPanel(strip, panel);
       }
     }
     if (hover) hovered.set(strip, performance.now());

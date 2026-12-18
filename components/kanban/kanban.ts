@@ -13,7 +13,7 @@ import { CsrfField } from "../form/form.ts";
 export type KanbanLabels = {
   /**
    * How the keyboard moves a card: the description of every card (kanban.js).
-   * @default "Press Space or Enter to lift the card, the arrow keys to move it (left and right between columns, up and down within one), Space or Enter to drop it, Escape to cancel."
+   * @default "Press Space or Enter to lift the card, the arrow keys to move it (left and right between columns, up and down within one, Home and End to its top and bottom), Space or Enter to drop it, Escape to cancel."
    */
   instructions: string;
   /** Announced when Space or Enter lifts a card. @default "{card} lifted. {column}, position {position} of {total}." */
@@ -147,6 +147,14 @@ export type KanbanProps = {
   csrfField?: string;
   /** More hidden fields every move posts (the board's own id on the server, a filter). */
   fields?: Readonly<Record<string, string>>;
+  /**
+   * Live updates (§5): a `rapid:push` on `channel` re-fetches the board from
+   * `action` (a GET route answering `Kanban(props)`) and swaps it `outer`,
+   * so moves other people make show up. A push that lands while a card is
+   * being dragged or is lifted waits until it is put down. Needs rAPId's
+   * live module (`ui.live: true`); the board never opens a socket itself.
+   */
+  live?: { channel: string; action: string };
   /** Wording of the announcements, counts and the no-script menu, any subset replaced (see {@link KanbanLabels}). */
   labels?: Partial<KanbanLabels>;
   /** Extra attributes on the board's `<section>`. */
@@ -311,6 +319,8 @@ export function Kanban(props: KanbanProps): Html {
       mergeAttrs(props.attrs, {
         id: props.id,
         "data-kanban": "",
+        "data-kanban-live": props.live?.channel,
+        "data-kanban-live-action": props.live?.action,
         "aria-labelledby": props.label ? labelId : undefined,
         "aria-label": props.label ? undefined : props.ariaLabel,
         ...labelAttrs({

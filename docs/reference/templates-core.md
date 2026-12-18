@@ -85,6 +85,7 @@ nothing. Build it with `html` like any template (values stay escaped).
 | `bodyAttrs` | `DocumentAttrs` |  | Attributes on `<body>`, see {@link DocumentAttrs}. |
 | `confirmDialog` | `boolean | ConfirmModalProps` |  | Render the page's `ConfirmModal`, which every `data-confirm` trigger asks in (without it modal.js uses the browser's `confirm()`). Its props instead of `true` word it: `{ labels: { title, confirm, cancel, close } }`. @default true |
 | `actionSheet` | `boolean | ActionSheetProps` |  | Render the page's `ActionSheet`, which every `ActionStrip`'s phone kebab opens (without it the kebab shows the icons in place). Its props instead of `true` word it. @default false |
+| `shortcutsDialog` | `boolean | ShortcutsDialogProps` |  | Render the page's `ShortcutsDialog`, which `?` opens to list every `data-shortcut` the page declares (`shortcutAttrs()`). Its props instead of `true` word it. @default false |
 | `consent` | `ConsentBannerProps` |  | Render a `ConsentBanner` on every page (hidden until consent.js finds no stored choice) — the analytics loaders run only after Accept. |
 | `loadingBar` | `boolean | LoadingBarProps` |  | Render a `LoadingBar`: a thin bar across the top of the page while a rAPId swap has been in flight for more than a moment. Its props instead of `true` set its name and delay. @default false |
 | `labels` | `Partial` |  | Built-in text of the shell itself, any subset replaced — see {@link CoreLabels}. |

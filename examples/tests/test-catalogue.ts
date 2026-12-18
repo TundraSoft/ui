@@ -19034,6 +19034,261 @@ async function editorMocksA(group: string): Promise<void> {
  * move menus (present, hidden with the script, shown without it) and the
  * phone layout.
  */
+/**
+ * Round 4 gaps: the builders' open ends, closed. Heatmap weekday labels stay
+ * put while the weeks scroll, before/after prints both pictures, the card
+ * stack follows the writing direction, Kanban Home/End and live refresh, an
+ * Inbox count-only push, the folded action strip's capped overlay and edge
+ * fades, and real touch scrolling (CDP synthesizeScrollGesture, a genuine
+ * touch pan, not dispatched events) over the kanban board, the card stack and
+ * pull to refresh.
+ */
+async function round4Gaps(group: string): Promise<void> {
+  if (group !== "data") return;
+  const open = async (name: string, width = 1280, touch = false) => {
+    const p = await browser.newPage();
+    await p.emulateMediaFeatures([{ name: "prefers-color-scheme", value: "light" }]);
+    await p.setViewport({ width, height: 800, hasTouch: touch, isMobile: touch });
+    p.on("pageerror", (e) => fail(`${fileOf(name)} (round 4 gaps): pageerror: ${e}`));
+    await p.goto(`file://${root}/${fileOf(name)}`, { waitUntil: "networkidle0", timeout: 30000 });
+    return p;
+  };
+  const block = async (what: string, run: () => Promise<void>) => {
+    try {
+      await run();
+    } catch (e) {
+      fail(`round 4 gaps — ${what}: threw ${e}`);
+    }
+  };
+
+  await block("heatmap weekdays", async () => {
+    const p = await open("activity-heatmap", 375);
+    const r = await p.evaluate(() => {
+      const scroll = document.querySelector<HTMLElement>("#cat-heatmap-year .heatmap__scroll")!;
+      scroll.scrollIntoView({ block: "center", behavior: "instant" });
+      const days = scroll.querySelector<HTMLElement>(".heatmap__weekdays")!;
+      const max = scroll.scrollWidth - scroll.clientWidth;
+      const at = (x: number) => {
+        scroll.scrollLeft = x;
+        return Math.round(days.getBoundingClientRect().left - scroll.getBoundingClientRect().left);
+      };
+      // A reversed row: 0 is the newest end, the oldest is at -max.
+      return { max, newest: at(0), middle: at(-max / 2), oldest: at(-max) };
+    });
+    if (r.max < 50) fail(`heatmap: the year should scroll sideways at 375 (overflow ${r.max}px)`);
+    for (const [k, v] of Object.entries({ newest: r.newest, middle: r.middle, oldest: r.oldest })) {
+      if (Math.abs(v) > 1) {
+        fail(`heatmap: weekday labels should stay at the scroll box's start edge (${k}: ${v}px off)`);
+      }
+    }
+    await p.close();
+  });
+
+  await block("before/after print", async () => {
+    const p = await open("before-after");
+    await p.emulateMediaType("print");
+    const r = await p.evaluate(() => {
+      const root = document.querySelector<HTMLElement>("#cat-ba-photo")!;
+      const layers = [...root.querySelectorAll<HTMLElement>(".before-after__layer")].map((el) => {
+        const b = el.getBoundingClientRect();
+        return { left: Math.round(b.left), width: Math.round(b.width), clip: getComputedStyle(el).clipPath };
+      });
+      return { display: getComputedStyle(root).display, layers };
+    });
+    if (r.display !== "grid") {
+      fail(`before/after: in print the two pictures should sit in a grid (display ${r.display})`);
+    }
+    if (r.layers.length !== 2 || r.layers[0].left === r.layers[1].left || r.layers.some((l) => l.clip !== "none")) {
+      fail(`before/after: in print both pictures should show whole, side by side (${JSON.stringify(r.layers)})`);
+    }
+    await p.close();
+  });
+
+  await block("card stack RTL", async () => {
+    const p = await open("card-stack");
+    const r = await p.evaluate(() => {
+      document.documentElement.dir = "rtl";
+      const root = document.getElementById("cat-stack-event")!;
+      const deck = root.querySelector<HTMLElement>("[data-card-stack-deck], [tabindex='0']")!;
+      const picks: string[] = [];
+      root.addEventListener("cardstack:choose", (e) => {
+        picks.push((e as CustomEvent).detail.choice);
+        e.preventDefault();
+      });
+      deck.focus();
+      for (const key of ["ArrowLeft", "ArrowRight"]) {
+        deck.dispatchEvent(new KeyboardEvent("keydown", { key, bubbles: true }));
+      }
+      const keep = root.querySelector<HTMLElement>(".card-stack__stamp--keep")!.getBoundingClientRect();
+      const skip = root.querySelector<HTMLElement>(".card-stack__stamp--skip")!.getBoundingClientRect();
+      return { picks, keepRight: keep.left > skip.left };
+    });
+    if (r.picks.join() !== "keep,skip") fail(`card stack: on an RTL page ← should keep and → skip (got ${r.picks})`);
+    if (!r.keepRight) fail("card stack: on an RTL page the KEEP stamp should sit at the right (start) edge");
+    await p.close();
+  });
+
+  await block("kanban Home/End and live", async () => {
+    const p = await open("kanban");
+    const order = () =>
+      p.evaluate(() =>
+        [
+          ...document.querySelectorAll("#cat-kanban-client [data-kanban-column]")[0].querySelectorAll<HTMLElement>(
+            "[data-kanban-card]",
+          ),
+        ].map((c) => c.id)
+      );
+    const before = await order();
+    const first = before[0];
+    await p.evaluate((id) => document.getElementById(id)!.focus(), first);
+    await p.keyboard.press("Space");
+    await p.keyboard.press("End");
+    const atEnd = await order();
+    await p.keyboard.press("Home");
+    const atHome = await order();
+    await p.keyboard.press("End");
+    await p.keyboard.press("Escape");
+    const back = await order();
+    if (atEnd[atEnd.length - 1] !== first) {
+      fail(`kanban: End should move the lifted card to the column's bottom (${atEnd})`);
+    }
+    if (atHome[0] !== first) fail(`kanban: Home should move the lifted card to the column's top (${atHome})`);
+    if (back.join() !== before.join()) fail(`kanban: Escape after Home/End should put the card back (${back})`);
+
+    const live = await p.evaluate(async (id) => {
+      const board = document.getElementById("cat-kanban-client")!;
+      board.setAttribute("data-kanban-live", "cat-kanban-test");
+      board.setAttribute("data-kanban-live-action", "/kanban/board");
+      const calls: string[] = [];
+      const w = window as unknown as { rapid?: Record<string, unknown> };
+      w.rapid = {
+        ...(w.rapid ?? {}),
+        swap: (url: string, target: string, opts: { swap?: string }) => {
+          calls.push(`${url} ${target} ${opts?.swap}`);
+          return Promise.resolve(true);
+        },
+      };
+      const push = (channel: string) =>
+        document.dispatchEvent(new CustomEvent("rapid:push", { detail: { channel, data: {} } }));
+      push("other");
+      push("cat-kanban-test");
+      const free = calls.length;
+      // Lifted: the refresh waits.
+      const card = document.getElementById(id)!;
+      card.focus();
+      card.dispatchEvent(new KeyboardEvent("keydown", { key: " ", bubbles: true }));
+      push("cat-kanban-test");
+      const held = calls.length;
+      card.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true }));
+      document.dispatchEvent(new KeyboardEvent("keyup", { key: "Escape", bubbles: true }));
+      await new Promise((r) => setTimeout(r, 20));
+      return { free, held, after: calls.length, call: calls[0] };
+    }, first);
+    if (live.free !== 1 || live.call !== "/kanban/board #cat-kanban-client outer") {
+      fail(
+        `kanban: a push on the board's channel should swap the board outer from its live action (${
+          JSON.stringify(live)
+        })`,
+      );
+    }
+    if (live.held !== 1) fail("kanban: a push while a card is lifted should wait");
+    if (live.after !== 2) fail("kanban: the held refresh should go once the card is put down");
+    await p.close();
+  });
+
+  await block("inbox count-only push", async () => {
+    const p = await open("inbox");
+    const r = await p.evaluate(async () => {
+      const root = document.getElementById("cat-inbox-live")!;
+      const rows = () => root.querySelectorAll("[data-inbox-item]").length;
+      const before = rows();
+      document.dispatchEvent(
+        new CustomEvent("rapid:push", { detail: { channel: "cat-inbox-live", data: { unread: 7 } } }),
+      );
+      await new Promise((r) => setTimeout(r, 400));
+      return { before, after: rows(), unread: root.dataset.unread };
+    });
+    if (r.unread !== "7") fail(`inbox: a push carrying unread: 7 should set the count (data-unread ${r.unread})`);
+    if (r.after !== r.before) fail(`inbox: a count-only push should add no row (${r.before} → ${r.after})`);
+    await p.close();
+  });
+
+  await block("folded strip edges", async () => {
+    const p = await open("action-strip");
+    const r = await p.evaluate(async () => {
+      const strip = document.querySelector<HTMLElement>("#cat-as-fold")!;
+      const host = document.createElement("div");
+      host.setAttribute("data-dropdown-clip", "");
+      host.style.cssText =
+        "display:flex;justify-content:flex-start;padding-inline-start:120px;width:400px;margin:200px 0";
+      strip.before(host);
+      host.append(strip);
+      strip.scrollIntoView({ block: "center", behavior: "instant" });
+      strip.querySelector<HTMLElement>("[data-action-strip-more]")!.click();
+      await new Promise((r) => setTimeout(r, 400));
+      const panel = strip.querySelector<HTMLElement>(".action-strip__items")!;
+      const first = {
+        max: panel.style.getPropertyValue("--action-strip-max"),
+        scrolls: panel.scrollWidth > panel.clientWidth + 1,
+        left: panel.hasAttribute("data-more-left"),
+        right: panel.hasAttribute("data-more-right"),
+        inside: panel.getBoundingClientRect().left >= host.getBoundingClientRect().left - 1,
+      };
+      panel.scrollLeft = panel.scrollWidth;
+      await new Promise((r) => setTimeout(r, 50));
+      return { first, endLeft: panel.hasAttribute("data-more-left"), endRight: panel.hasAttribute("data-more-right") };
+    });
+    if (!r.first.max || !r.first.scrolls) {
+      fail(`action strip: an overlay with too little room should be capped and scroll (${JSON.stringify(r.first)})`);
+    }
+    if (!r.first.inside) fail("action strip: the capped overlay should stay inside the clipping box");
+    if (r.first.left || !r.first.right) {
+      fail(`action strip: at the start only the right edge should fade (${JSON.stringify(r.first)})`);
+    }
+    if (!r.endLeft || r.endRight) fail("action strip: scrolled to the end only the left edge should fade");
+    await p.close();
+  });
+
+  // A real touch pan: Chrome synthesises the touch gesture, so touch-action,
+  // passive listeners and pointercancel all play as on a phone.
+  // `min` is how far the page or a scroll box around the target must move: a
+  // pull-to-refresh viewport keeps the swipe (overscroll contained on purpose,
+  // the pull is its own), so there it only has to scroll its own content.
+  const pans = async (name: string, selector: string, min = 50) => {
+    const p = await open(name, 390, true);
+    const at = await p.evaluate((s) => {
+      const el = document.querySelector<HTMLElement>(s)!;
+      el.scrollIntoView({ block: "center", behavior: "instant" });
+      const b = el.getBoundingClientRect();
+      return { x: Math.round(b.left + b.width / 2), y: Math.round(b.top + Math.min(b.height / 2, 120)) };
+    }, selector);
+    const where = () =>
+      p.evaluate((s) => {
+        let sum = globalThis.scrollY;
+        for (let el: Element | null = document.querySelector(s); el; el = el.parentElement) sum += el.scrollTop;
+        return sum;
+      }, selector);
+    const before = await where();
+    const cdp = await p.createCDPSession();
+    await cdp.send("Input.synthesizeScrollGesture", {
+      x: at.x,
+      y: at.y,
+      yDistance: -200,
+      gestureSourceType: "touch",
+      speed: 800,
+    });
+    await new Promise((r) => setTimeout(r, 300));
+    const after = await where();
+    if (after - before < min) {
+      fail(`${name}: a vertical touch pan over ${selector} should scroll (moved ${after - before}px)`);
+    }
+    await p.close();
+  };
+  await block("touch pan kanban", () => pans("kanban", "#cat-kanban-client [data-kanban-card]"));
+  await block("touch pan card stack", () => pans("card-stack", "#cat-stack-review .card-stack__card"));
+  await block("touch pan pull refresh", () => pans("pull-refresh", "#cat-pull-event .pull-refresh__viewport li", 20));
+}
+
 async function kanbanRound4(group: string): Promise<void> {
   if (group !== "data") return;
   const open = async (width = 1280, js = true) => {
@@ -22795,6 +23050,7 @@ for (const group of catalogueGroups) {
   await effectsRound4(group.id).catch((e) => fail(`${group.id}: the round 4 effects checks threw: ${e}`));
   await displayRound4(group.id).catch((e) => fail(`${group.id}: the round 4 display checks threw: ${e}`));
   await actionCollapseRound4(group.id).catch((e) => fail(`${group.id}: the collapsed action strip checks threw: ${e}`));
+  await round4Gaps(group.id).catch((e) => fail(`${group.id}: the round 4 gap checks threw: ${e}`));
 }
 
 await browser.close();

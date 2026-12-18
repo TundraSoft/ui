@@ -188,7 +188,11 @@ export type InboxProps = {
   items: InboxEntry[];
   /** How many are unread in all (beyond the rows shown). @default the unread rows in `items` */
   unread?: number;
-  /** A rAPId channel: a push on it becomes a row at the top (through `LiveFeed`), the bell rings and the counts go up. */
+  /**
+   * A rAPId channel: a push on it becomes a row at the top (through `LiveFeed`), the bell rings and the counts go up.
+   * A push whose data carries `unread: n` sets the count to `n`; one with `unread` and no `id` only sets the count
+   * (read on another device, or counted on the server) and adds no row.
+   */
   channel?: string;
   /**
    * With `channel`: the route that renders one pushed notification as an

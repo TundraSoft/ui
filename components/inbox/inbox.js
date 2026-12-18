@@ -17,7 +17,9 @@
  *    posts and the page reloads; without an action (buttons, not forms) the
  *    event is the whole contract and the rows turn read unless cancelled;
  *  - a row a push brought (`LiveFeed`, `live-feed:add`) unfolds at the top
- *    with a tint, and each unread one raises the count;
+ *    with a tint, and each unread one raises the count; a push carrying
+ *    `unread: n` sets the count instead (with no `id` it adds no row — a
+ *    count read elsewhere, or a notification the server only counted);
  *  - every change of the count goes to `data-unread`, the bell (it rolls,
  *    rings when the count rises, and re-words its name — notification-bell.js)
  *    and the Unread tab's RollingNumber, and fires `inbox:count`.
@@ -202,6 +204,25 @@
     setTimeout(end, 3000);
   }
 
+  /* A push that carries the count itself (`{ unread: n }`) sets it: with no
+     row in it (no `id`), the feed is told not to add anything; with a row,
+     the server's number wins over counting the arrival. */
+  const pushedCount = (data) =>
+    data && typeof data === "object" && typeof data.unread === "number" && Number.isFinite(data.unread)
+      ? data.unread
+      : null;
+  const settle = new WeakMap();
+  document.addEventListener("live-feed:push", (event) => {
+    const root = event.target.closest?.(ROOT);
+    const n = root && pushedCount(event.detail?.data);
+    if (n === null || n === undefined) return;
+    const data = event.detail.data;
+    if (data.id === undefined || data.id === null || data.id === "") {
+      event.preventDefault();
+      setCount(root, n);
+    } else settle.set(root, n);
+  });
+
   /* A pushed row: unfold it at the top, count it. */
   document.addEventListener("live-feed:add", (event) => {
     const root = event.target.closest?.(ROOT);
@@ -221,7 +242,10 @@
       // Drawn (the panel is open): it opens its place at the top, then glows.
       if (shown(root, row) && row.getClientRects().length) arrive(row);
     }
-    if (added) setCount(root, count(root) + added);
+    const told = settle.get(root);
+    settle.delete(root);
+    if (told !== undefined) setCount(root, told);
+    else if (added) setCount(root, count(root) + added);
     syncEmpty(root);
   });
 

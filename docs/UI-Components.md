@@ -1388,9 +1388,9 @@ other cards slide out of its way, the column under the pointer is outlined, a co
 scroll when the pointer nears their edge, and the card settles into its place on release.
 
 From the keyboard: focus a card, Space or Enter lifts it, ←/→ move it to the next column (mirrored under `dir="rtl"`),
-↑/↓ within its column, Space or Enter drops it, Escape or leaving the card puts it back. Nothing slides for a key. Each
-step is announced in a polite live region ("Moved Write the guide to In progress, position 2 of 3."); the wording is
-`labels` (`{card}`, `{column}`, `{position}`, `{total}`).
+↑/↓ within its column, Home/End to its top and bottom, Space or Enter drops it, Escape or leaving the card puts it back.
+Nothing slides for a key. Each step is announced in a polite live region ("Moved Write the guide to In progress,
+position 2 of 3."); the wording is `labels` (`{card}`, `{column}`, `{position}`, `{total}`).
 
 A move that changed something updates the column counts (a column over its `limit` gets `data-over`: an edge, the count
 in the danger tone and the words "Over limit"), then fires a cancelable `kanban:move` on the card
@@ -1404,7 +1404,12 @@ runs. Without an action the board is client-only and `kanban:move` is the app's 
 (`<id>-col-<column>`, `<id>-card-<card>`), focus returns to a moved card after the swap, and `KanbanColumn` /
 `KanbanCard` render one column or one card as a self-contained fragment. A card's `content` replaces its body for an
 app's own layout (`title` still names it); `locked` cards do not move. On a phone the board scrolls sideways a column at
-a time (scroll snap).
+a time (scroll snap), and a quick swipe over a card scrolls the page; only a 300ms press lifts it.
+
+`live: { channel, action }` keeps the board current with other people's moves (§5): a `rapid:push` on `channel`
+re-fetches `action` (a GET route answering `Kanban(props)`) and swaps the board `outer`. A push that lands while a card
+is dragged or lifted waits until it is put down. It needs rAPId's live module (`ui.live: true`); the board never opens a
+socket of its own.
 
 `lift: true` (on `SortableList` or `sortableAttrs`) is the drag lift: the picked-up item grows a little
 (`--sortable-lift-scale`, 1.03) from where it is held, its shadow eases in, and it hangs from the pointer: the held end
@@ -1560,8 +1565,9 @@ three quarters of the highest count. Month captions sit over the columns, every 
 above and a "Less … More" legend below. Each day is a list item named in words ("12 contributions on 4 March 2026",
 through `labels`, month names from the shared list). The grid is one Tab stop: ←/→ move a week, ↑/↓ a day, Home/End jump
 to the first and last day, and the hovered or focused day's words show in the detail line. On a narrow screen the grid
-scrolls sideways and starts at the newest week, with or without script. In forced colours the levels become a square of
-the highlight colour growing from the middle of each box.
+scrolls sideways and starts at the newest week, with or without script, and the weekday labels stay at the start edge
+while the weeks pass under them (on `--heatmap-ground`, the card colour by default). In forced colours the levels become
+a square of the highlight colour growing from the middle of each box.
 
 ### [Timeline](./reference/components-timeline.md), [Empty](./reference/components-empty.md), [Skeleton](./reference/components-skeleton.md), [Progress](./reference/components-progress.md)
 
@@ -1785,7 +1791,8 @@ matching button, so the post is identical however the choice was made: with rAPI
 posts in place and the reply replaces `target` (by default a polite line under the deck, `#<id>-result`). A cancelable
 `cardstack:choose` (`detail: { card, choice, element }`) fires first; cancelling it keeps the card. Without an `action`
 the buttons are plain buttons and the page answers that event. A `CardStack` holds forms, so it must not sit inside
-another form. The gesture is physical in both writing directions: right keeps, left skips. Under reduced motion a card
+another form. The gesture follows the writing direction: towards the line's end keeps and towards its start skips (right
+keeps on an LTR page, left on an RTL one), and the arrow keys and the stamps mirror with it. Under reduced motion a card
 does not turn, and a decided card fades where it is.
 
 ### [LiveFeed](./reference/components-live-feed.md), [Presence](./reference/components-presence.md)
@@ -2499,7 +2506,9 @@ the ⋮ folds them. `open: "hover"` also expands a folded strip when a fine poin
 never the only way in. Below 768px the ⋮ opens the `ActionSheet` exactly as before. Without the script the icons show
 and the ⋮ is hidden; reduced motion fades the strip without sliding it, it slides the other way in RTL, and on paper the
 ⋮ and a folded strip are left out. `RowActions({ collapse })`, `Card({ menu: { display: "icons", collapse } })` (and so
-`CardGrid` items) and `Explorer({ actionsDisplay: "icons", actionsCollapse })` pass it through.
+`CardGrid` items) and `Explorer({ actionsDisplay: "icons", actionsCollapse })` pass it through. When the icons need more
+room than there is before the edge of what clips the row (a table's scroll box, a card, the viewport), the overlay is
+capped to that room and scrolls sideways, and the edge that holds more fades out.
 
 ---
 
@@ -2928,9 +2937,11 @@ list. Without `action` / `markAllAction` the buttons need the script, and `inbox
 
 With `channel`, the rows sit in a `LiveFeed`. A push names a notification, rAPId fetches `itemAction` (one `InboxItem`
 the server renders, so nothing in the push reaches the page as markup), the row opens its place at the top and glows,
-the bell rings and every count rolls up. `inbox:count` (`detail: { unread }`) follows each change. Escape or a click
-outside closes the floating panel and focus goes back to the bell. Under reduced motion rows fade instead of folding.
-Never put an Inbox inside a form: its rows carry forms of their own.
+the bell rings and every count rolls up. A push whose data carries `unread: n` sets the count to the server's number;
+with `unread` and no `id` it only sets the count and adds no row (read on another device, or a notification the server
+only counted). `inbox:count` (`detail: { unread }`) follows each change. Escape or a click outside closes the floating
+panel and focus goes back to the bell. Under reduced motion rows fade instead of folding. Never put an Inbox inside a
+form: its rows carry forms of their own.
 
 ### [StatusMark](./reference/components-status-mark.md)
 
@@ -3213,7 +3224,8 @@ name ("Comparison") and "50% after" (`labels.value`). The after picture is uncov
 once it moves along the divider, so a scroll across the picture still scrolls the page. `orientation: "vertical"` puts
 the before picture on top; `ratio` fixes the shape (otherwise the before picture's own size sets it); `beforeLabel` /
 `afterLabel` word the tags. Without script the two pictures show side by side (stacked when vertical or on a phone),
-each with its tag. In a right-to-left page the before picture is on the right, where the range starts.
+each with its tag, and paper gets the same layout. In a right-to-left page the before picture is on the right, where the
+range starts.
 
 ### [Reveal, RevealGroup, Parallax, LazySection](./reference/components-reveal.md)
 

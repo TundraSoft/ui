@@ -78,7 +78,12 @@ SidebarLayout({
 ```html
 <div class="layout layout--sidebar">
   <header class="layout__header">
-    <button type="button" class="navbar__toggle navbar__toggle--sidebar js-only layout__drawer-toggle" data-toggle="#nav" data-toggle-class="" aria-expanded="false" aria-controls="nav" aria-label="Open navigation">&#9776;</button>
+    <button type="button" class="navbar__toggle navbar__toggle--sidebar js-only layout__drawer-toggle" data-toggle="#nav" data-toggle-class="" aria-expanded="false" aria-controls="nav" aria-label="Open navigation">
+      <span class="navbar__toggle-icon" aria-hidden="true">
+        <svg width="20" height="20" width="2" …>…</svg>
+        <svg width="20" height="20" width="2" …>…</svg>
+      </span>
+    </button>
     <nav class="navbar">
       <div class="navbar__brand">Acme</div>
       <div class="navbar__spacer"></div>
@@ -106,7 +111,7 @@ SidebarLayout({
           </li>
         </ul>
       </nav>
-      <button type="button" class="sidebar__collapse-toggle js-only" data-collapse="#nav" aria-expanded="true" aria-controls="nav" aria-label="Collapse sidebar">
+      <button type="button" class="sidebar__collapse-toggle js-only" data-collapse="#nav" aria-expanded="true" aria-controls="nav" aria-label="Collapse sidebar" data-label-collapse="Collapse sidebar" data-label-expand="Expand sidebar">
         <span class="sidebar__collapse-icon" aria-hidden="true">
           <svg width="16" height="16" width="2" …>…</svg>
         </span>

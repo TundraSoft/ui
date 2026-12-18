@@ -36,6 +36,7 @@ Convenience trigger; any element with data-popover-trigger works.
 | `loadFrom` | `string` |  | Lazy-load the panel body on mount (rAPId `data-action` + `data-load`, GET only). |
 | `ariaLabel` | `string` |  | Accessible name for the dialog panel. |
 | `label` | `string` |  | Older name of `ariaLabel`: still honoured, and `ariaLabel` wins when both are set. **Deprecated.** Use `ariaLabel`. |
+| `panelAttrs` | `Attrs` |  | Extra attributes on the panel, after its own (which they cannot replace: `id`, `role`, `hidden`, the lazy-load pair); a `class` merges. |
 
 ### `PopoverTriggerProps`
 

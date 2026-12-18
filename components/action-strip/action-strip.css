@@ -19,6 +19,12 @@
   align-items: center;
   gap: var(--space-1);
   flex-wrap: nowrap;
+
+  /* A capped, scrolling overlay keeps every icon whole. */
+  > *,
+   > .action-strip__form > * {
+    flex-shrink: 0;
+  }
 }
 
 .action-strip__form {
@@ -102,6 +108,43 @@
     border: var(--border-width) solid var(--color-border);
     border-radius: var(--radius-md);
     background: var(--color-surface);
+    /* Capped by action-strip.js to the room before the clipping edge; then it scrolls. */
+    max-width: var(--action-strip-max, none);
+    overflow-x: auto;
+    overscroll-behavior-x: contain;
+    scrollbar-width: none;
+
+    &::-webkit-scrollbar {
+      display: none;
+    }
+
+    /* The edge that holds more fades out (an alpha mask, not a colour). */
+    &[data-more-left] {
+      -webkit-mask-image: linear-gradient(to right, transparent, #000 var(--space-6));
+      mask-image: linear-gradient(to right, transparent, #000 var(--space-6));
+    }
+
+    &[data-more-right] {
+      -webkit-mask-image: linear-gradient(to left, transparent, #000 var(--space-6));
+      mask-image: linear-gradient(to left, transparent, #000 var(--space-6));
+    }
+
+    &[data-more-left][data-more-right] {
+      -webkit-mask-image: linear-gradient(
+        to right,
+        transparent,
+        #000 var(--space-6),
+        #000 calc(100% - var(--space-6)),
+        transparent
+      );
+      mask-image: linear-gradient(
+        to right,
+        transparent,
+        #000 var(--space-6),
+        #000 calc(100% - var(--space-6)),
+        transparent
+      );
+    }
   }
 }
 

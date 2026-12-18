@@ -72,7 +72,12 @@ DocsLayout({
 ```html
 <div class="layout layout--docs">
   <header class="layout__header">
-    <button type="button" class="navbar__toggle navbar__toggle--sidebar js-only layout__drawer-toggle" data-toggle="#docs-nav" data-toggle-class="" aria-expanded="false" aria-controls="docs-nav" aria-label="Open navigation">&#9776;</button>
+    <button type="button" class="navbar__toggle navbar__toggle--sidebar js-only layout__drawer-toggle" data-toggle="#docs-nav" data-toggle-class="" aria-expanded="false" aria-controls="docs-nav" aria-label="Open navigation">
+      <span class="navbar__toggle-icon" aria-hidden="true">
+        <svg width="20" height="20" width="2" …>…</svg>
+        <svg width="20" height="20" width="2" …>…</svg>
+      </span>
+    </button>
     <nav class="navbar">
       <div class="navbar__brand">Acme Docs</div>
       <div class="navbar__spacer"></div>

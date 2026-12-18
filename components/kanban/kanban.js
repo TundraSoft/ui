@@ -635,6 +635,9 @@
     if (key === "ArrowUp" || key === "ArrowDown") {
       at = clamp(index + (key === "ArrowUp" ? -1 : 1), 0, cardsIn(list).length - 1);
       to = list;
+    } else if (key === "Home" || key === "End") {
+      at = key === "Home" ? 0 : cardsIn(list).length - 1;
+      to = list;
     } else if (key === "ArrowLeft" || key === "ArrowRight") {
       const columns = columnsOf(board);
       const rtl = getComputedStyle(board).direction === "rtl";
@@ -709,5 +712,41 @@
     }
   });
 
+  /* Live updates: a push on the board's channel re-fetches it (outer swap
+     of the board itself). A push while a card is in hand waits until it is
+     put down, so nobody's move is pulled out from under them. */
+  const stale = new Set();
+  function refreshBoard(board) {
+    const action = board.getAttribute("data-kanban-live-action");
+    if (!action || !board.id || !globalThis.rapid?.swap) return;
+    if ((drag && board.contains(drag.card)) || (lift && board.contains(lift.card))) {
+      stale.add(board);
+      return;
+    }
+    stale.delete(board);
+    globalThis.rapid.swap(action, `#${CSS.escape(board.id)}`, { swap: "outer" });
+  }
+  function flushStale() {
+    for (const board of [...stale]) {
+      if (!board.isConnected) stale.delete(board);
+      else refreshBoard(board);
+    }
+  }
+  document.addEventListener("rapid:push", (event) => {
+    const channel = event.detail?.channel;
+    if (!channel) return;
+    for (const board of document.querySelectorAll("[data-kanban-live]")) {
+      if (board.getAttribute("data-kanban-live") === channel) refreshBoard(board);
+    }
+  });
+  // A card put down (dropped, cancelled, or the move posted) lets a held refresh go.
+  document.addEventListener("pointerup", () => setTimeout(flushStale, 0), true);
+  document.addEventListener("keyup", () => setTimeout(flushStale, 0), true);
+  document.addEventListener("focusout", () => setTimeout(flushStale, 0));
+
+  globalThis.uiInit(
+    "[data-kanban-live]",
+    (board) => globalThis.uiLive?.connect(board.getAttribute("data-kanban-live")),
+  );
   globalThis.uiInit(CARD, setupCard);
 })();

@@ -188,9 +188,9 @@
   display: flex;
 }
 
-/* The stamps are physical, like the gesture: right keeps, left skips —
-   so KEEP sits at the left edge the card leaves from, SKIP at the right,
-   in either writing direction. */
+/* The gesture follows the writing direction: towards the line's end keeps,
+   towards its start skips (right keeps on an LTR page, left on an RTL one).
+   KEEP sits at the start edge the card leaves from, SKIP at the end. */
 .card-stack__stamp {
   position: absolute;
   inset-block-start: var(--space-4);
@@ -207,17 +207,25 @@
 }
 
 .card-stack__stamp--keep {
-  left: var(--space-4);
+  inset-inline-start: var(--space-4);
   color: var(--color-success);
   rotate: -8deg;
   opacity: var(--card-stack-keep, 0);
 }
 
 .card-stack__stamp--skip {
-  right: var(--space-4);
+  inset-inline-end: var(--space-4);
   color: var(--color-danger);
   rotate: 8deg;
   opacity: var(--card-stack-skip, 0);
+}
+
+[dir="rtl"] .card-stack__stamp--keep {
+  rotate: 8deg;
+}
+
+[dir="rtl"] .card-stack__stamp--skip {
+  rotate: -8deg;
 }
 
 .card-stack__done {

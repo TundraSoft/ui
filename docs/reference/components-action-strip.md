@@ -36,6 +36,10 @@ confirmation, a swap or a script hooked on that item runs exactly as it
 would from the icon. Without the script the strip shows its items at
 every width and the kebab is hidden.
 
+`collapse` folds the icons behind the same ⋮ from 768px too (see
+{@link ActionStripCollapse}): one button that expands the strip in place
+on a desktop and opens the sheet on a phone.
+
 ### `ActionSheet`
 
 ```ts
@@ -86,6 +90,30 @@ The text `ActionStrip` and `ActionSheet` print of their own.
 | --- | --- | --- | --- |
 | `actions` | `string` | yes | The group's and the phone kebab's name when `ariaLabel` is not given. @default "Actions" |
 
+### `ActionStripCollapseStart`
+
+Where a collapsible strip starts: folded behind its ⋮, or with its icons showing.
+
+- `"collapsed"`
+- `"expanded"`
+
+### `ActionStripCollapseOpen`
+
+What expands a folded strip: its ⋮ alone, or also a pointer resting on the row or card.
+
+- `"click"`
+- `"hover"`
+
+### `ActionStripCollapse`
+
+`ActionStrip({ collapse })` spelled out. `true` is `{ start: "collapsed",
+open: "click" }`.
+
+| Prop | Type | Required | Description |
+| --- | --- | --- | --- |
+| `start` | `ActionStripCollapseStart` |  | `"collapsed"`: from 768px only the ⋮ shows; pressing it slides the icons out over the row's or card's content towards its start (an overlay with its own ground, so nothing beside it moves), and Escape, a press outside, running an action, focus leaving or another strip opening fold them back. `"expanded"`: the icons show in their own room from the first paint (`is-open` and `aria-expanded="true"` are in the markup) and the ⋮ folds and unfolds them in place — their room is kept, so nothing moves either way, and since they cover nothing only the ⋮ folds them. @default "collapsed" |
+| `open` | `ActionStripCollapseOpen` |  | `"hover"`: a fine pointer resting on the row or card (the nearest `tr`, `.card` or `[data-action-strip-scope]`) also expands a folded strip, after a short intent delay, and leaving folds what the hover opened after a grace period. Never the only way in: the ⋮ and the keyboard work the same. @default "click" |
+
 ### `ActionStripProps`
 
 | Prop | Type | Required | Description |
@@ -96,7 +124,8 @@ The text `ActionStrip` and `ActionSheet` print of their own.
 | `sheet` | `string` |  | The shared sheet the phone kebab opens. @default "#action-sheet" ({@link ActionSheet}) |
 | `csrfToken` | `string` |  | `view.csrfToken`, for the items that `post`. |
 | `csrfField` | `string` |  | Default: "_csrf". |
-| `always` | `boolean` |  | Show the icons at every width, never the kebab (a toolbar with room for them). |
+| `always` | `boolean` |  | Show the icons at every width, never the kebab (a toolbar with room for them). No effect with `collapse`. |
+| `collapse` | `boolean | ActionStripCollapse` |  | From 768px, fold the icons behind one ⋮ that expands them in place — see {@link ActionStripCollapse}. Below 768 nothing changes: the same ⋮ opens the page's ActionSheet. Without the script the icons show and the ⋮ is hidden, as for a plain strip. |
 | `labels` | `Partial` |  | Built-in text, any subset replaced — see {@link ActionStripLabels}. |
 | `attrs` | `Attrs` |  |  |
 
@@ -176,6 +205,118 @@ ActionStrip({
 </div>
 ```
 
+### Folded behind the ⋮ on a desktop too (collapse), in a data table's rows
+
+```ts
+DataTable({
+  id: "domains",
+  columns: [{ key: "host", label: "Domain" }, { key: "links", label: "Links", numeric: true }],
+  rows: [{ host: "brv.ly", links: 412 }, { host: "go.acme.com", links: 37 }],
+  rowKey: (row) => row.host,
+  rowActions: (row) =>
+    RowActions({
+      id: `domains-${row.host.replaceAll(".", "-")}`,
+      display: "icons",
+      // Starts folded; a pointer resting on the row opens it too.
+      collapse: { start: "collapsed", open: "hover" },
+      ariaLabel: `Actions for ${row.host}`,
+      items: [
+        { label: "Settings", icon: "settings", href: `/domains/${row.host}` },
+        { label: "Verify DNS", icon: "refresh", post: `/domains/${row.host}/verify`, target: "#domains" },
+        {
+          label: "Remove",
+          icon: "trash",
+          danger: true,
+          post: `/domains/${row.host}/remove`,
+          confirm: "Its links stop redirecting.",
+        },
+      ],
+    }),
+})
+```
+
+```html
+<div class="data-table" id="domains">
+  <div class="data-table__scroll">
+    <table class="data-table__table">
+      <thead>
+        <tr>
+          <th class="">DOMAIN</th>
+          <th class="data-table__num">LINKS</th>
+          <th class="data-table__actions">
+            <span class="sr-only">Actions</span>
+          </th>
+        </tr>
+      </thead>
+      <tbody>
+        <tr class="data-table__row" data-row-key="brv.ly">
+          <td class="">brv.ly</td>
+          <td class="data-table__num">412</td>
+          <td class="data-table__actions">
+            <div class="action-strip action-strip--collapse" id="domains-brv-ly-icons" role="group" aria-label="Actions for brv.ly" data-action-strip="#action-sheet" data-action-strip-collapse="hover">
+              <div class="action-strip__items" id="domains-brv-ly-icons-items">
+                <a class="btn btn--ghost btn--sm action-strip__item btn--icon" data-tip="Settings" data-action-strip-item="" href="/domains/brv.ly">
+                  <svg width="16" height="16" width="2" …>…</svg>
+                  <span class="sr-only" data-action-strip-label>Settings</span>
+                </a>
+                <form class="action-strip__form" method="post" action="/domains/brv.ly/verify" data-action="/domains/brv.ly/verify" data-target="#domains" data-swap="outer">
+                  <button type="submit" class="btn btn--ghost btn--sm action-strip__item btn--icon" data-tip="Verify DNS" data-action-strip-item="">
+                    <svg width="16" height="16" width="2" …>…</svg>
+                    <span class="sr-only" data-action-strip-label>Verify DNS</span>
+                  </button>
+                </form>
+                <span class="action-strip__sep" aria-hidden="true"></span>
+                <form class="action-strip__form" method="post" action="/domains/brv.ly/remove">
+                  <button type="submit" class="btn btn--ghost btn--sm action-strip__item btn--icon action-strip__item--danger" data-confirm="Its links stop redirecting." data-confirm-tone="danger" data-tip="Remove" data-action-strip-item="">
+                    <svg width="16" height="16" width="2" width="14" height="15" …>…</svg>
+                    <span class="sr-only" data-action-strip-label>Remove</span>
+                  </button>
+                </form>
+              </div>
+              <button type="button" class="btn btn--ghost btn--sm btn--icon action-strip__more" aria-expanded="false" aria-controls="domains-brv-ly-icons-items" data-action-strip-more>
+                <svg width="16" height="16" width="2" …>…</svg>
+                <span class="sr-only">Actions for brv.ly</span>
+              </button>
+            </div>
+          </td>
+        </tr>
+        <tr class="data-table__row" data-row-key="go.acme.com">
+          <td class="">go.acme.com</td>
+          <td class="data-table__num">37</td>
+          <td class="data-table__actions">
+            <div class="action-strip action-strip--collapse" id="domains-go-acme-com-icons" role="group" aria-label="Actions for go.acme.com" data-action-strip="#action-sheet" data-action-strip-collapse="hover">
+              <div class="action-strip__items" id="domains-go-acme-com-icons-items">
+                <a class="btn btn--ghost btn--sm action-strip__item btn--icon" data-tip="Settings" data-action-strip-item="" href="/domains/go.acme.com">
+                  <svg width="16" height="16" width="2" …>…</svg>
+                  <span class="sr-only" data-action-strip-label>Settings</span>
+                </a>
+                <form class="action-strip__form" method="post" action="/domains/go.acme.com/verify" data-action="/domains/go.acme.com/verify" data-target="#domains" data-swap="outer">
+                  <button type="submit" class="btn btn--ghost btn--sm action-strip__item btn--icon" data-tip="Verify DNS" data-action-strip-item="">
+                    <svg width="16" height="16" width="2" …>…</svg>
+                    <span class="sr-only" data-action-strip-label>Verify DNS</span>
+                  </button>
+                </form>
+                <span class="action-strip__sep" aria-hidden="true"></span>
+                <form class="action-strip__form" method="post" action="/domains/go.acme.com/remove">
+                  <button type="submit" class="btn btn--ghost btn--sm action-strip__item btn--icon action-strip__item--danger" data-confirm="Its links stop redirecting." data-confirm-tone="danger" data-tip="Remove" data-action-strip-item="">
+                    <svg width="16" height="16" width="2" width="14" height="15" …>…</svg>
+                    <span class="sr-only" data-action-strip-label>Remove</span>
+                  </button>
+                </form>
+              </div>
+              <button type="button" class="btn btn--ghost btn--sm btn--icon action-strip__more" aria-expanded="false" aria-controls="domains-go-acme-com-icons-items" data-action-strip-more>
+                <svg width="16" height="16" width="2" …>…</svg>
+                <span class="sr-only">Actions for go.acme.com</span>
+              </button>
+            </div>
+          </td>
+        </tr>
+      </tbody>
+    </table>
+  </div>
+</div>
+```
+
 ### In a data table's rows (RowActions display: icons)
 
 ```ts
@@ -246,10 +387,12 @@ DataTable({
 
 Classes defined by `components/action-strip/action-strip.css` — structural, token-driven; override from an unlayered stylesheet (see [Theming](../UI-Theming.md)):
 
-`.action-sheet__icon`, `.action-sheet__item`, `.action-sheet__item--danger`, `.action-sheet__list`, `.action-sheet__sep`, `.action-strip`, `.action-strip--always`, `.action-strip--expanded`, `.action-strip__form`, `.action-strip__item--danger`, `.action-strip__items`, `.action-strip__more`, `.action-strip__sep`, `.js`
+`.action-sheet__icon`, `.action-sheet__item`, `.action-sheet__item--danger`, `.action-sheet__list`, `.action-sheet__sep`, `.action-strip`, `.action-strip--always`, `.action-strip--collapse`, `.action-strip--expanded`, `.action-strip--start-expanded`, `.action-strip__form`, `.action-strip__item`, `.action-strip__item--danger`, `.action-strip__items`, `.action-strip__more`, `.action-strip__sep`, `.is-closing`, `.is-opening`, `.js`
 
 ## Behaviour
 
 `components/action-strip/action-strip.js` ships in `ui.js` (delegated on `document`, re-initialised after a rAPId swap).
 
-Attributes it reads or writes: `data-action-sheet`, `data-action-sheet-index`, `data-action-sheet-item`, `data-action-sheet-list`, `data-action-strip`, `data-action-strip-item`, `data-action-strip-label`, `data-action-strip-more`, `data-confirm`, `data-label-title`.
+Attributes it reads or writes: `data-action-sheet`, `data-action-sheet-index`, `data-action-sheet-item`, `data-action-sheet-list`, `data-action-strip`, `data-action-strip-collapse`, `data-action-strip-item`, `data-action-strip-label`, `data-action-strip-more`, `data-action-strip-scope`, `data-confirm`, `data-dropdown-clip`, `data-edges-ready`, `data-label-title`, `data-more-left`, `data-more-right`, `data-table`.
+
+Events: `dialog:modal`.

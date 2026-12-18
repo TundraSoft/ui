@@ -156,6 +156,7 @@ Explorer row does: one menu, not a second context menu to keep in step.
 | --- | --- | --- | --- |
 | `items` | `RowAction[]` | yes |  |
 | `display` | `CardMenuDisplay` |  | Default: "menu" — see {@link CardMenuDisplay}.. |
+| `collapse` | `boolean | ActionStripCollapse` |  | `display: "icons"`: fold the icons behind one ⋮ from 768px that slides them out over the header — see `ActionStripCollapse` (start collapsed or expanded, open on click or also on hover). |
 | `id` | `string` |  | Base id of the menu (the Dropdown is `<id>-menu`). @default the card's `id` (required when this is not set) |
 | `ariaLabel` | `string` |  | Name of the kebab and the group. @default `labels.actions` with the card's title |
 | `csrfToken` | `string` |  | `view.csrfToken`, for the items that `post`. |

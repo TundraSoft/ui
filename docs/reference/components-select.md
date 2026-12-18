@@ -144,6 +144,12 @@ html`
         </div>
       </div>
     </div>
+    <template data-select-option>
+      <div class="combobox__option" role="option" aria-selected="false" data-value="">
+        <span class="combobox__option-label"></span>
+        <span class="combobox__check" aria-hidden="true"></span>
+      </div>
+    </template>
   </div>
 </div>
 ```
@@ -224,6 +230,12 @@ Select({
       </div>
     </div>
   </div>
+  <template data-select-option>
+    <div class="combobox__option" role="option" aria-selected="false" data-value="">
+      <span class="combobox__option-label"></span>
+      <span class="combobox__check" aria-hidden="true"></span>
+    </div>
+  </template>
 </div>
 ```
 
@@ -293,6 +305,12 @@ Select({
       </div>
     </div>
   </div>
+  <template data-select-option>
+    <div class="combobox__option" role="option" aria-selected="false" data-value="">
+      <span class="combobox__option-label"></span>
+      <span class="combobox__check" aria-hidden="true"></span>
+    </div>
+  </template>
 </div>
 ```
 
@@ -357,6 +375,12 @@ Select({
       </div>
     </div>
   </div>
+  <template data-select-option>
+    <div class="combobox__option" role="option" aria-selected="false" data-value="">
+      <span class="combobox__option-label"></span>
+      <span class="combobox__check" aria-hidden="true"></span>
+    </div>
+  </template>
 </div>
 ```
 
@@ -370,6 +394,6 @@ Classes defined by `components/select/select.css` — structural, token-driven; 
 
 `components/select/select.js` ships in `ui.js` (delegated on `document`, re-initialised after a rAPId swap).
 
-Attributes it reads or writes: `data-combobox-search`, `data-combobox-value`, `data-placeholder`, `data-select`, `data-select-lead`, `data-select-text`, `data-select-ui`, `data-value`.
+Attributes it reads or writes: `data-combobox-empty`, `data-combobox-note`, `data-combobox-search`, `data-combobox-total`, `data-combobox-value`, `data-label-match-one`, `data-label-match-other`, `data-placeholder`, `data-select`, `data-select-lead`, `data-select-option`, `data-select-text`, `data-select-ui`, `data-value`.
 
 Events: `combobox:pick`, `select:refresh`.

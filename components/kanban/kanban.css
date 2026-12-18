@@ -149,7 +149,10 @@
   /* Room inside the scroll box for a card's focus ring. */
   padding: var(--space-1);
   overflow-y: auto;
-  overscroll-behavior-y: contain;
+  /* No overscroll-behavior: contain here. On a phone a swipe over a short
+     column (one that cannot scroll) must reach the page, and a long one
+     hands the swipe on once it hits its end. A lifted card's finger never
+     pans anything (kanban.js cancels touchmove while dragging). */
   border-radius: var(--radius-md);
   list-style: none;
   transition: background-color var(--duration-fast) var(--ease-out);
