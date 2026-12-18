@@ -873,18 +873,23 @@ Leave `data-combobox-action` / `data-command-action` out and the same markup fil
       <span class="command__search-icon"><svg …>…</svg></span>
       <input class="command__input" type="text" role="combobox" autocomplete="off" aria-label="Run a command"
         aria-controls="palette-list" aria-expanded="true" value="" placeholder="Jump to…">
-      <button type="button" class="command__kbd command__esc" data-command-dismiss>esc</button>
+      <button type="button" class="command__esc" data-command-dismiss aria-label="Close"><span class="command__esc-key"
+        aria-hidden="true"><span class="kbd shortcut-keys kbd--sm"><kbd class="kbd__key">esc</kbd></span></span><span class="command__esc-icon" aria-hidden="true"><svg …>…</svg></span></button>
     </div>
     <div class="command__list" id="palette-list" role="listbox">
       <div class="command__group" role="presentation">Actions</div>
-      <button type="button" class="command__item" id="palette-item-0" role="option">
-        <span class="command__item-icon"><svg …>…</svg></span><span class="command__item-label">New invoice</span><span class="command__kbd">N</span></button>
+      <button class="command__item" id="palette-item-0" role="option" type="button" data-shortcut="N"
+        data-shortcut-label="New invoice" data-shortcut-group="Actions" data-shortcut-activate="hidden"
+        aria-keyshortcuts="N">
+        <span class="command__item-icon"><svg …>…</svg></span><span class="command__item-label">New invoice</span><span
+          class="command__shortcut"><span class="kbd shortcut-keys kbd--sm"><kbd class="kbd__key">N</kbd></span></span></button>
       <div class="command__group" role="presentation">Clients</div>
       <a class="command__item" id="palette-item-1" href="/clients/contoso" role="option">
         <span class="command__item-badge">CL</span><span class="command__item-label">Contoso Ltd</span></a>
     </div>
     <div
-      class="command__footer"><span>&uarr;&darr; move</span><span>&crarr; run</span><span class="command__count">2 results</span></div>
+      class="command__footer"><span class="command__hint">&uarr;&darr; move</span><span class="command__hint">&crarr; run</span><span
+        class="command__count" role="status" aria-live="polite" aria-atomic="true">2 results</span></div>
   </div>
 </div>
 ```

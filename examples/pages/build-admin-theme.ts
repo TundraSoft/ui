@@ -41,6 +41,7 @@ import { FormErrorAlert } from "../../components/alert/alert.ts";
 import { Combobox } from "../../components/combobox/combobox.ts";
 import { DatePicker } from "../../components/datepicker/datepicker.ts";
 import { Command } from "../../components/command/command.ts";
+import { ShortcutKeys, ShortcutsDialog } from "../../components/shortcuts/shortcuts.ts";
 import { Dropzone } from "../../components/dropzone/dropzone.ts";
 import { Slider } from "../../components/slider/slider.ts";
 import { Otp } from "../../components/otp/otp.ts";
@@ -157,20 +158,59 @@ const sidebarId = "admin-sidebar";
 
 /** ⌘K palette: pages + actions + a recent record. No `action` here, so
  *  command.js filters the rendered list client-side; a rAPId app would set
- *  `action` and let the server return matches per keystroke. */
+ *  `action` and let the server return matches per keystroke. Every entry
+ *  does something: pages are links, actions carry the attributes of the
+ *  buttons they stand for (a modal opener, the theme toggle, a toast), and
+ *  each shortcut also works with the palette closed and is listed by the
+ *  `?` dialog. */
 const globalCommand = Command({
   id: "global-command",
-  placeholder: "Jump to a page or run an action…",
+  labels: { placeholder: "Jump to a page or run an action…" },
   items: [
-    { label: "Dashboard", group: "Pages", icon: "dashboard", href: "dashboard.html" },
-    { label: "Projects", group: "Pages", icon: "folder", href: "projects.html" },
-    { label: "Files", group: "Pages", icon: "file", href: "files.html" },
-    { label: "Team", group: "Pages", icon: "users", href: "team.html" },
-    { label: "Tables", group: "Pages", icon: "table", href: "tables.html" },
-    { label: "Settings", group: "Pages", icon: "settings", href: "settings.html" },
-    { label: "New project", group: "Actions", icon: "plus", shortcut: "⌘N" },
-    { label: "Invite teammate", group: "Actions", icon: "mail", shortcut: "⌘I" },
-    { label: "Toggle dark mode", group: "Actions", icon: "moon", shortcut: "⌘D" },
+    { label: "Dashboard", group: "Pages", icon: "dashboard", href: "dashboard.html", shortcut: "g d" },
+    { label: "Projects", group: "Pages", icon: "folder", href: "projects.html", shortcut: "g p" },
+    { label: "Files", group: "Pages", icon: "file", href: "files.html", shortcut: "g f" },
+    { label: "Team", group: "Pages", icon: "users", href: "team.html", shortcut: "g t" },
+    { label: "Tables", group: "Pages", icon: "table", href: "tables.html", keywords: ["orders", "data"] },
+    { label: "Settings", group: "Pages", icon: "settings", href: "settings.html", shortcut: "g s" },
+    {
+      label: "New project",
+      group: "Actions",
+      icon: "plus",
+      shortcut: "c p",
+      keywords: ["create"],
+      attrs: { "data-modal-open": "#create-project-modal" },
+    },
+    {
+      label: "Invite teammate",
+      group: "Actions",
+      icon: "mail",
+      shortcut: "c i",
+      keywords: ["add", "member", "user"],
+      attrs: { "data-modal-open": "#invite-modal" },
+    },
+    {
+      label: "Toggle dark mode",
+      group: "Actions",
+      icon: "moon",
+      shortcut: "t d",
+      keywords: ["theme", "light", "night"],
+      attrs: { "data-theme-toggle": "" },
+    },
+    {
+      label: "Show notifications",
+      group: "Actions",
+      icon: "bell",
+      keywords: ["toast"],
+      attrs: { "data-toast-open": "#page-toasts" },
+    },
+    {
+      label: "Keyboard shortcuts",
+      group: "Actions",
+      icon: "help",
+      keywords: ["keys", "help"],
+      attrs: { "data-shortcuts-open": "" },
+    },
     { label: "INV-1042 · Blue Bottle Co.", group: "Recent", badge: "IN", meta: "$2,106", href: "invoice.html" },
   ],
 });
@@ -196,7 +236,7 @@ function adminNavbar() {
         // Icon-only below sm: the label and shortcut hint hide, the
         // aria-label keeps the accessible name.
         label: html`
-          <span class="hide-sm">Search…</span><span class="command__kbd hide-sm">⌘K</span>
+          <span class="hide-sm">Search…</span><span class="hide-sm">${ShortcutKeys({ keys: "⌘+K", size: "sm" })}</span>
         `,
         attrs: { "data-command-open": "#global-command", "aria-label": "Search (⌘K)", class: "command__trigger" },
       })}${Dropdown({
@@ -292,7 +332,7 @@ function adminPage(opts: PageOpts) {
             })}${opts.content}
           `,
           contentId: "main-content",
-        })} ${globalCommand} ${ToastRegion()}
+        })} ${globalCommand} ${createProjectModal}${inviteModal}${ShortcutsDialog()} ${ToastRegion()}
         <template id="page-toasts">${toasts}</template>
         <script src="../../dist/ui.js"></script>
       </body>
@@ -634,7 +674,7 @@ const dashboardContent = html`
     id: "recent-orders",
     filterable: false,
     selectable: false,
-  })}${createProjectModal}${inviteModal}
+  })}
 `;
 
 /* -------------------------------------------------------------- Profile */
@@ -1523,7 +1563,7 @@ const projectsContent = html`
         text: "Finished projects you archive will show up here.",
       }),
     })}
-  </div>${createProjectModal}
+  </div>
 `;
 
 /* ---------------------------------------------------------------- Files */
@@ -1912,7 +1952,7 @@ const teamContent = html`
         }),
       })
     ),
-  })}${filterEmpty("team members")}</div>${inviteModal}
+  })}${filterEmpty("team members")}</div>
 `;
 
 /* ------------------------------------------------------------- Settings */
@@ -2207,7 +2247,7 @@ const notFoundPage = html`
       <link rel="stylesheet" href="../../examples/themes/admin.css">
     </head>
     <body>
-      ${adminNavbar()} ${notFoundBody} ${globalCommand}
+      ${adminNavbar()} ${notFoundBody} ${globalCommand}${createProjectModal}${inviteModal}${ShortcutsDialog()}
       <script src="../../dist/ui.js"></script>
     </body>
   </html>

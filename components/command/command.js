@@ -4,16 +4,45 @@
  * (non-inline) palette, overlay click closes it. Focus returns to
  * whatever opened it, and Tab is kept inside the floating sheet.
  *
+ * Running: a picked option (Enter, a click, or its `shortcut` typed while
+ * the palette is closed) dispatches the cancelable `command:run` (`detail:
+ * { label, value, href }`) first, then acts — follows its link, or runs
+ * whatever its attributes ask for — and a floating palette closes. On open
+ * the first result is active, so Enter runs it.
+ *
  * Filtering: with `data-command-action` on the input and rAPId's runtime
  * present, each (debounced) keystroke swaps the server's CommandList
  * fragment into the list. Otherwise the rendered items are filtered
- * client-side — non-matches and empty groups hidden, count updated, the
+ * client-side on each label and its `data-command-keywords` — non-matches
+ * and empty groups hidden, the count (a polite status) updated, the
  * first hit made active. The count and the "nothing matches" note are
  * worded by the root's data-label-results-one, data-label-results-other
  * and data-label-empty (Command({ labels })); the English here is for
  * hand-written markup.
  */
 (() => {
+  // Before anything acts on a picked command (a link following, a
+  // data-theme-toggle, a data-action swap): `command:run` on the option,
+  // cancelable — preventing it keeps the click from doing anything else
+  // and the app runs the command itself. The palette closes either way.
+  document.addEventListener("click", (event) => {
+    const item = event.target.closest?.("[data-command] [role='option']:not(.command__empty)");
+    if (!item) return;
+    const label = item.querySelector(".command__item-label")?.textContent.trim() ?? item.textContent.trim();
+    const go = item.dispatchEvent(
+      new CustomEvent("command:run", {
+        bubbles: true,
+        cancelable: true,
+        detail: { label, value: item.getAttribute("data-command-value") ?? label, href: item.getAttribute("href") },
+      }),
+    );
+    if (go) return;
+    event.preventDefault();
+    event.stopImmediatePropagation();
+    const root = item.closest("[data-command]");
+    if (root && !root.hidden) close(root);
+  }, true);
+
   const OPTION = '[role="option"]:not(.command__empty)'; // the empty note is a disabled option
   const openers = new WeakMap();
 
@@ -38,7 +67,8 @@
     let visible = 0;
     root.querySelectorAll(OPTION).forEach((o) => {
       const label = o.querySelector(".command__item-label")?.textContent ?? o.textContent;
-      const hit = !q || label.toLowerCase().includes(q);
+      const words = `${label} ${o.getAttribute("data-command-keywords") ?? ""}`.toLowerCase();
+      const hit = !q || words.includes(q);
       o.hidden = !hit;
       if (hit) visible++;
     });
@@ -121,6 +151,8 @@
     globalThis.uiMotion?.cancelExit(palette);
     palette.hidden = false;
     inputOf(palette)?.focus();
+    // Enter runs the first command straight away.
+    if (activeIndex(palette) < 0 && options(palette).length) setActive(palette, 0);
   }
 
   document.addEventListener("keydown", (event) => {
