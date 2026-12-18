@@ -94,6 +94,9 @@ import { usage as uptimeBarUsage } from "./usage/uptime-bar.ts";
 import { usage as kanbanUsage } from "./usage/kanban.ts";
 import { usage as pullRefreshUsage } from "./usage/pull-refresh.ts";
 import { usage as cardStackUsage } from "./usage/card-stack.ts";
+import { usage as activityHeatmapUsage } from "./usage/activity-heatmap.ts";
+import { usage as beforeAfterUsage } from "./usage/before-after.ts";
+import { usage as shortcutsUsage } from "./usage/shortcuts.ts";
 import { usage as notificationBellUsage } from "./usage/notification-bell.ts";
 import { usage as inboxUsage } from "./usage/inbox.ts";
 import { usage as statusIslandUsage } from "./usage/status-island.ts";
@@ -174,6 +177,9 @@ const splitUsage: Record<string, UsageExample[]>[] = [
   kanbanUsage,
   pullRefreshUsage,
   cardStackUsage,
+  activityHeatmapUsage,
+  beforeAfterUsage,
+  shortcutsUsage,
   notificationBellUsage,
   inboxUsage,
   statusIslandUsage,

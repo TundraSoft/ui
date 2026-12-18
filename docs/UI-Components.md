@@ -1511,6 +1511,28 @@ that start below the fold rise left to right the first time they come into view,
 already on screen at load stay put, and nothing moves under reduced motion. On a phone only the newest half shows, so
 give `phoneStart` as that caption.
 
+### [ActivityHeatmap](./reference/components-activity-heatmap.md)
+
+```ts
+ActivityHeatmap({
+  id: "contributions",
+  label: "Contributions in the last year",
+  end: "2026-12-18", // from the request, never the template's clock
+  days, // { date: "2026-12-15", count: 9 }, any order; missing days are zero
+  idle: "Hover or focus a day for its count",
+});
+```
+
+A year of daily counts as a grid of squares, one column per week (`weeks`, default 53; `weekStart: 1` starts them on
+Monday), rendered by the server with no chart engine. Five levels are painted from `--color-accent` (`--heatmap-color`
+retunes them); `levels` gives the lowest count of each coloured level, otherwise they are 1 and a quarter, half and
+three quarters of the highest count. Month captions sit over the columns, every other weekday down the side, the total
+above and a "Less … More" legend below. Each day is a list item named in words ("12 contributions on 4 March 2026",
+through `labels`, month names from the shared list). The grid is one Tab stop: ←/→ move a week, ↑/↓ a day, Home/End jump
+to the first and last day, and the hovered or focused day's words show in the detail line. On a narrow screen the grid
+scrolls sideways and starts at the newest week, with or without script. In forced colours the levels become a square of
+the highlight colour growing from the middle of each box.
+
 ### [Timeline](./reference/components-timeline.md), [Empty](./reference/components-empty.md), [Skeleton](./reference/components-skeleton.md), [Progress](./reference/components-progress.md)
 
 ```ts
@@ -2188,6 +2210,32 @@ Button({ label: "Search…", attrs: { "data-command-open": "#palette" } });
 
 A floating palette (⌘K or any `[data-command-open]` opens it; overlay click or Escape closes; focus returns) or
 `inline: true` for an in-page one. With `action` the server answers `?q=` with `CommandList({ id, items, query })`.
+
+---
+
+### [ShortcutsDialog, ShortcutKeys](./reference/components-shortcuts.md)
+
+```ts
+createCoreTemplate({ shortcutsDialog: true }); // or ShortcutsDialog() once on the page
+html`<a ${
+  renderAttrs({
+    href: "/board",
+    ...shortcutAttrs({ keys: "g b", group: "Navigation", label: "Go to the board", activate: true }),
+  })
+}>Board</a>`;
+ShortcutKeys({ keys: "⌘+K" });
+```
+
+`?` (not while typing in a field, no Ctrl, Meta or Alt) or any `[data-shortcuts-open]` button opens the page's list of
+keyboard shortcuts: every element carrying `data-shortcut` (`shortcutAttrs()`), grouped by `data-shortcut-group` in the
+order the page declares them, with a filter box (`filter: false` drops it). A key spec is alternatives (`j / k`) of
+sequences (`g b`, "g then b") of chords (`⌘+K`); a lone `/` is the slash key. The keys are drawn with the `Kbd` markup,
+and `ShortcutKeys` draws a spec the same way anywhere else. With `activate: true` typing the keys presses the element (a
+link follows, a button runs) after a cancelable `shortcut:activate` event (`detail.keys`); never while typing, never
+with a modifier the spec does not name, and a sequence's next key must come within a second. A single-step activating
+shortcut also gets `aria-keyshortcuts`. The dialog is a kit `Modal` that opens and closes without animation, like the
+command palette; Escape closes it and focus goes back. Keys another script already handled (the palette's ⌘K) are left
+alone.
 
 ---
 
@@ -3030,6 +3078,25 @@ frame, in a band of that screen plus one per later slide; each slide holds for `
 the outgoing one fades through the brief move; buttons, dots and keys scroll the page. A slide taller than the frame
 stacks the carousel instead of being clipped. The lightbox is a `<dialog>` opened by any `LightboxLink` (a plain link to
 the full image without the script): keys, swipe, counter, caption, backdrop click, and focus back on the thumbnail.
+
+### [BeforeAfter](./reference/components-before-after.md)
+
+```ts
+BeforeAfter({
+  before: html`<img src="/img/before.jpg" width="1200" height="800" alt="The kitchen before" loading="lazy">`,
+  after: html`<img src="/img/after.jpg" width="1200" height="800" alt="The kitchen after" loading="lazy">`,
+  value: 50, // the divider's place from the start edge, 0–100
+});
+```
+
+Two pictures of the same thing with a divider to drag between them. The control is a native range stretched invisibly
+over both pictures: Tab reaches it, the arrow keys, Page Up/Down and Home/End move it, and a screen reader hears its
+name ("Comparison") and "50% after" (`labels.value`). The after picture is uncovered with `clip-path` from
+`--before-after-pos`. Pressing anywhere on the pictures moves the divider there and a drag follows; a finger starts only
+once it moves along the divider, so a scroll across the picture still scrolls the page. `orientation: "vertical"` puts
+the before picture on top; `ratio` fixes the shape (otherwise the before picture's own size sets it); `beforeLabel` /
+`afterLabel` word the tags. Without script the two pictures show side by side (stacked when vertical or on a phone),
+each with its tag. In a right-to-left page the before picture is on the right, where the range starts.
 
 ### [Reveal, RevealGroup, Parallax, LazySection](./reference/components-reveal.md)
 

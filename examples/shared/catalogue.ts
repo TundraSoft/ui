@@ -91,6 +91,9 @@ import { entry as uptimeBarEntry } from "./catalogue/uptime-bar.ts";
 import { entry as kanbanEntry } from "./catalogue/kanban.ts";
 import { entry as pullRefreshEntry } from "./catalogue/pull-refresh.ts";
 import { entry as cardStackEntry } from "./catalogue/card-stack.ts";
+import { entry as activityHeatmapEntry } from "./catalogue/activity-heatmap.ts";
+import { entry as beforeAfterEntry } from "./catalogue/before-after.ts";
+import { entry as shortcutsEntry } from "./catalogue/shortcuts.ts";
 import { entry as notificationBellEntry } from "./catalogue/notification-bell.ts";
 import { entry as inboxEntry } from "./catalogue/inbox.ts";
 import { entry as statusIslandEntry } from "./catalogue/status-island.ts";
@@ -354,6 +357,9 @@ const GROUP_OF: Record<string, CatalogueGroup> = {
   kanban: "data",
   "pull-refresh": "data",
   "card-stack": "data",
+  "activity-heatmap": "data",
+  "before-after": "marketing",
+  "shortcuts": "navigation",
 };
 
 /**
@@ -391,6 +397,9 @@ const splitEntries: ((routes: DemoRoutes, state: CatalogueState) => CatalogueEnt
   inboxEntry,
   pullRefreshEntry,
   cardStackEntry,
+  activityHeatmapEntry,
+  beforeAfterEntry,
+  shortcutsEntry,
   notificationBellEntry,
   statusIslandEntry,
   streamingTextEntry,
