@@ -36,7 +36,7 @@ export const usage: Record<string, UsageExample[]> = {
           title: "One place for every invoice",
           text: "A calmer month end.",
           align: "center",
-          tone: "inverse",
+          ground: "inverse",
           size: "md",
         }),
     },
