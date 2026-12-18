@@ -5124,7 +5124,7 @@ if (await pathExists("dist/ui.js") && await pathExists("dist/ui.css")) {
   // SwipeRow: a visible ⋮ opens the actions without a swipe.
   const swipe = out(SwipeRow({ content: html`x`, item: "Row 1", actions: { end: [{ label: "Archive" }] } }));
   check(
-    swipe.includes("data-swipe-toggle") && swipe.includes('aria-expanded="false"') &&
+    swipe.includes("data-swipe-toggle") && swipe.includes('aria-expanded="false"') && swipe.includes('tabindex="-1"') &&
       swipe.includes('aria-label="Actions for Row 1"'),
     `SwipeRow actions: a ⋮ toggle (${swipe})`,
   );
