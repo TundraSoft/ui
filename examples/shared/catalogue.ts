@@ -90,6 +90,7 @@ import { entry as resendEntry } from "./catalogue/resend.ts";
 import { entry as uptimeBarEntry } from "./catalogue/uptime-bar.ts";
 import { entry as kanbanEntry } from "./catalogue/kanban.ts";
 import { entry as notificationBellEntry } from "./catalogue/notification-bell.ts";
+import { entry as inboxEntry } from "./catalogue/inbox.ts";
 import { entry as statusIslandEntry } from "./catalogue/status-island.ts";
 import { entry as streamingTextEntry } from "./catalogue/streaming-text.ts";
 import { entry as likeButtonEntry } from "./catalogue/like-button.ts";
@@ -340,6 +341,7 @@ const GROUP_OF: Record<string, CatalogueGroup> = {
   "effects": "actions",
   "rolling-number": "data",
   "notification-bell": "feedback",
+  "inbox": "feedback",
   "status-island": "feedback",
   "streaming-text": "feedback",
   "like-button": "actions",
@@ -382,6 +384,7 @@ const splitEntries: ((routes: DemoRoutes, state: CatalogueState) => CatalogueEnt
   resendEntry,
   uptimeBarEntry,
   kanbanEntry,
+  inboxEntry,
   notificationBellEntry,
   statusIslandEntry,
   streamingTextEntry,
@@ -5149,6 +5152,9 @@ export const catalogueCss =
 .cat-sidebar-frame { display: flex; height: 34rem; padding-inline-end: var(--space-6); }
 .cat-room { padding-bottom: 9rem; }
 .cat-mockup { display: block; width: 10rem; aspect-ratio: 9 / 16; border-radius: var(--radius-xl); border: 10px solid var(--color-border-strong, var(--color-border)); background: var(--color-surface); }
+.cat-room--inbox { padding-bottom: 30rem; } /* an open inbox panel under its bell */
+.cat-inbox-width { max-width: 32rem; }
+.cat-inbox-bar > .cat-row { justify-content: flex-end; } /* the bell where a navbar keeps it */
 .cat-room--lg { padding-bottom: 18rem; } /* an open list of five rows plus its notes */
 .cat-col { flex: 1 1 16rem; min-width: 0; max-width: 420px; }
 .cat-listbox { position: relative; max-width: 24rem; border: var(--border-width) solid var(--color-border); border-radius: var(--radius-md); background: var(--color-surface); overflow: hidden; }

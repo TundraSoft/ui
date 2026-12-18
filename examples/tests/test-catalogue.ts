@@ -15931,6 +15931,293 @@ async function inputGroupLists(group: string): Promise<void> {
   await p.close();
 }
 
+/**
+ * Round 4: the notification Inbox (components/inbox). Open and close the
+ * floating panel (Escape, outside), filter by tab, mark one row read (the
+ * count everywhere, the fold, focus), mark all, a push arriving (row,
+ * count, bell name, ring), the markup without the script, and 375.
+ */
+async function inboxRound4(group: string): Promise<void> {
+  if (group !== "feedback") return;
+  const sleep = (ms: number) => new Promise((done) => setTimeout(done, ms));
+  const open = async (width = 1280, js = true) => {
+    const p = await browser.newPage();
+    await p.emulateMediaFeatures([{ name: "prefers-color-scheme", value: "light" }]);
+    await p.setViewport({ width, height: 900 });
+    await p.setJavaScriptEnabled(js);
+    p.on("pageerror", (e) => fail(`${fileOf("inbox")} (round 4): pageerror: ${e}`));
+    await p.goto(`file://${root}/${fileOf("inbox")}`, { waitUntil: "networkidle0", timeout: 30000 });
+    return p;
+  };
+  const toView = (p: Page, sel: string) =>
+    p.evaluate((s) => document.querySelector(s)!.scrollIntoView({ block: "start", behavior: "instant" }), sel);
+  /** Counts and names of one inbox, as the page shows them. */
+  const state = (p: Page, id: string) =>
+    p.evaluate((id) => {
+      const root = document.getElementById(id)!;
+      const rows = [...root.querySelectorAll<HTMLElement>("[data-inbox-item]")];
+      const drawn = rows.filter((r) => r.getClientRects().length > 0);
+      const panel = root.querySelector<HTMLElement>(".inbox__panel");
+      return {
+        view: root.dataset.view,
+        unread: root.dataset.unread,
+        bellName: root.querySelector("[data-bell-name]")?.textContent?.trim() ?? null,
+        bellCount: root.querySelector<HTMLElement>(".bell__badge")?.hidden === false
+          ? root.querySelector(".bell__badge [data-rolling-number]")?.getAttribute("data-value")
+          : "hidden",
+        tabCount: root.querySelector("[data-inbox-count] [data-rolling-number]")?.getAttribute("data-value") ?? null,
+        tabCountShown: (root.querySelector<HTMLElement>(".tabs__count")?.getClientRects().length ?? 0) > 0,
+        drawn: drawn.map((r) => r.dataset.inboxItem),
+        unreadDrawn: drawn.filter((r) => r.classList.contains("is-unread")).map((r) => r.dataset.inboxItem),
+        panelOpen: panel ? !panel.hidden : null,
+        expanded: root.querySelector(".inbox__trigger")?.getAttribute("aria-expanded") ?? null,
+        focus: document.activeElement?.id || document.activeElement?.className || null,
+        emptyShown: [...root.querySelectorAll<HTMLElement>("[data-inbox-none]")]
+          .filter((e) => !e.hidden).map((e) => e.dataset.inboxNone),
+      };
+    }, id);
+
+  // ---- the floating panel: open, Escape, outside click
+  {
+    const p = await open();
+    const id = "cat-inbox-float";
+    await toView(p, `#${id}`);
+    await p.click(`#${id} .inbox__trigger`);
+    await sleep(300);
+    const opened = await state(p, id);
+    if (!opened.panelOpen || opened.expanded !== "true") {
+      fail(`inbox: the bell did not open the panel (${JSON.stringify(opened)})`);
+    }
+    if (opened.view !== "unread" || opened.drawn.join() !== "n1,n2,n3") {
+      fail(`inbox: the Unread tab does not show exactly the unread rows (${JSON.stringify(opened)})`);
+    }
+    if (opened.bellName !== "Notifications, 3 unread" || opened.bellCount !== "3" || opened.tabCount !== "3") {
+      fail(`inbox: the counts are not in step on load (${JSON.stringify(opened)})`);
+    }
+    await p.focus(`#${id}-item-n1-link`);
+    await p.keyboard.press("Escape");
+    await sleep(400);
+    const escaped = await state(p, id);
+    if (escaped.panelOpen || escaped.expanded !== "false" || !String(escaped.focus).includes("inbox__trigger")) {
+      fail(`inbox: Escape did not close the panel with focus back on the bell (${JSON.stringify(escaped)})`);
+    }
+    await p.click(`#${id} .inbox__trigger`);
+    await sleep(300);
+    await p.mouse.click(400, 880);
+    await sleep(400);
+    const outside = await state(p, id);
+    if (outside.panelOpen) fail(`inbox: a click outside did not close the panel (${JSON.stringify(outside)})`);
+
+    // ---- tabs filter in place
+    await p.click(`#${id} .inbox__trigger`);
+    await sleep(300);
+    const href = await p.evaluate(() => location.href);
+    await p.click(`#${id} [data-inbox-tab="all"]`);
+    await sleep(150);
+    const all = await state(p, id);
+    const current = await p.$eval(`#${id} [data-inbox-tab="all"]`, (a) => a.getAttribute("aria-current"));
+    if (
+      all.view !== "all" || all.drawn.length !== 5 || current !== "page" ||
+      (await p.evaluate(() => location.href)) !== href
+    ) {
+      fail(`inbox: the All tab did not filter in place (${JSON.stringify({ ...all, current })})`);
+    }
+    await p.click(`#${id} [data-inbox-tab="unread"]`);
+    await sleep(150);
+    const back = await state(p, id);
+    if (back.view !== "unread" || back.drawn.join() !== "n1,n2,n3") {
+      fail(`inbox: the Unread tab did not filter back (${JSON.stringify(back)})`);
+    }
+
+    // ---- mark one read: the row folds, focus moves on, every count follows
+    const events: unknown[] = [];
+    await p.exposeFunction("inboxReadSeen", (d: unknown) => events.push(d));
+    await p.evaluate(() =>
+      document.addEventListener("inbox:read", (e) =>
+        (globalThis as unknown as { inboxReadSeen: (d: unknown) => void })
+          .inboxReadSeen((e as CustomEvent).detail))
+    );
+    await p.focus(`#${id}-item-n1 .inbox__read-button`);
+    await p.keyboard.press("Enter");
+    await sleep(40);
+    const folding = await p.$eval(`#${id}-item-n1`, (r) => r.classList.contains("is-folding"));
+    const marked = await state(p, id);
+    if (!folding) fail("inbox: a row marked read in the Unread tab did not fold away");
+    if (
+      marked.unread !== "2" || marked.bellName !== "Notifications, 2 unread" || marked.tabCount !== "2" ||
+      marked.focus !== `${id}-item-n2-link`
+    ) fail(`inbox: marking a row read did not move the counts and focus (${JSON.stringify(marked)})`);
+    await sleep(700);
+    const settled = await state(p, id);
+    const replaced = await p.$eval(
+      `#${id}-item-n1`,
+      (r) => !r.classList.contains("is-unread") && !r.querySelector("form"),
+    );
+    if (settled.drawn.join() !== "n2,n3" || !replaced) {
+      fail(
+        `inbox: the read row did not leave the Unread tab, or the server's read row did not replace it (${
+          JSON.stringify({ ...settled, replaced })
+        })`,
+      );
+    }
+    if (JSON.stringify(events[0]) !== JSON.stringify({ ids: ["n1"], all: false })) {
+      fail(`inbox: inbox:read did not carry the row (${JSON.stringify(events)})`);
+    }
+    await p.close();
+  }
+
+  // ---- mark all (inline, the All tab): rows read, counts gone, the button stays focused
+  {
+    const p = await open();
+    const id = "cat-inbox-inline";
+    await toView(p, `#${id}`);
+    await p.focus(`#${id} .inbox__all-button`);
+    await p.keyboard.press("Enter");
+    await sleep(60);
+    const at = await state(p, id);
+    await sleep(700);
+    const after = await state(p, id);
+    const button = await p.$eval(`#${id} .inbox__all-button`, (b) => ({
+      disabled: b.getAttribute("aria-disabled"),
+      focused: document.activeElement === b,
+    }));
+    if (at.unread !== "0" || at.unreadDrawn.length !== 0) {
+      fail(`inbox: Mark all read did not turn every row read (${JSON.stringify(at)})`);
+    }
+    if (after.drawn.length !== 5 || after.unreadDrawn.length || after.tabCountShown) {
+      fail(`inbox: after Mark all read the rows or the tab count are wrong (${JSON.stringify(after)})`);
+    }
+    if (button.disabled !== "true" || !button.focused) {
+      fail(`inbox: Mark all read lost focus or stayed on (${JSON.stringify(button)})`);
+    }
+    await p.click(`#${id} [data-inbox-tab="unread"]`);
+    await sleep(150);
+    const empty = await state(p, id);
+    if (empty.emptyShown.join() !== "unread") {
+      fail(`inbox: the Unread tab with nothing in it shows no empty state (${JSON.stringify(empty)})`);
+    }
+    await p.close();
+  }
+
+  // ---- a push: lands with the panel closed, rings the bell, rolls every count; event mode marks read
+  {
+    const p = await open();
+    const id = "cat-inbox-live";
+    await toView(p, `#${id}`);
+    const before = await state(p, id);
+    await p.click(`#${id}-push`);
+    // The stand-in runtime answers the item route after 250 ms; the ring follows the row.
+    await sleep(450);
+    const ringing = await p.$eval(`#${id} [data-bell]`, (b) => b.classList.contains("is-ringing"));
+    await sleep(200);
+    const after = await state(p, id);
+    if (before.unread !== "2") fail(`inbox: the live case does not start at 2 unread (${JSON.stringify(before)})`);
+    if (
+      after.unread !== "3" || after.bellName !== "Notifications, 3 unread" || after.bellCount !== "3" ||
+      after.tabCount !== "3"
+    ) fail(`inbox: a push did not raise every count (${JSON.stringify(after)})`);
+    if (!ringing) fail("inbox: a push did not ring the bell");
+    await p.click(`#${id} .inbox__trigger`);
+    await sleep(300);
+    const opened = await state(p, id);
+    if (opened.drawn[0] !== "p1") fail(`inbox: the pushed row is not at the top (${JSON.stringify(opened)})`);
+    // A second push while the panel is open: the row opens its place and glows.
+    await p.evaluate(
+      (id) => document.dispatchEvent(new CustomEvent("rapid:push", { detail: { channel: id, data: { id: "p2" } } })),
+      id,
+    );
+    await sleep(320);
+    const arriving = await p.$eval(`#${id}-item-p2`, (r) => ({
+      newClass: r.classList.contains("is-new"),
+      top: r.parentElement!.firstElementChild === r,
+    }));
+    if (!arriving.newClass || !arriving.top) {
+      fail(`inbox: a row pushed into the open panel did not arrive at the top (${JSON.stringify(arriving)})`);
+    }
+    // No routes: the button fires inbox:read and the row turns read.
+    let fired = false;
+    await p.exposeFunction("inboxLiveRead", () => (fired = true));
+    await p.evaluate(() =>
+      document.addEventListener(
+        "inbox:read",
+        () => (globalThis as unknown as { inboxLiveRead: () => void }).inboxLiveRead(),
+      )
+    );
+    await p.click(`#${id}-item-p2 .inbox__read-button`);
+    await sleep(400);
+    const read = await state(p, id);
+    if (!fired || read.unread !== "3" || read.drawn.includes("p2")) {
+      fail(
+        `inbox: an inbox without routes did not mark the row read through inbox:read (${
+          JSON.stringify({ fired, ...read })
+        })`,
+      );
+    }
+    await p.close();
+  }
+
+  // ---- without the script: links, forms, the panel in the flow, CSS filtering
+  {
+    const p = await open(1280, false);
+    const r = await p.evaluate(() => {
+      const shown = (el: Element | null) => !!el && el.getClientRects().length > 0;
+      const float = document.getElementById("cat-inbox-float")!;
+      const inline = document.getElementById("cat-inbox-inline")!;
+      const live = document.getElementById("cat-inbox-live")!;
+      const caught = document.getElementById("cat-inbox-caught-up")!;
+      const form = inline.querySelector<HTMLFormElement>("#cat-inbox-inline-item-n1 form.inbox__read");
+      return {
+        fallback: shown(float.querySelector("a.inbox__fallback[href]")),
+        trigger: shown(float.querySelector(".inbox__trigger")),
+        formPost: form?.method === "post" && form.getAttribute("action")!.includes("read=n1") &&
+          form.querySelector<HTMLInputElement>("input[name=id]")?.value === "n1",
+        formShown: shown(form?.querySelector("button") ?? null),
+        nested: document.querySelectorAll("form form").length,
+        allForm: shown(inline.querySelector("form.inbox__all button[type=submit]")),
+        tabs: [...inline.querySelectorAll<HTMLAnchorElement>("a[data-inbox-tab]")].map((a) => a.getAttribute("href")),
+        livePanel: shown(live.querySelector(".inbox__panel")),
+        liveScriptButtons: shown(live.querySelector("[data-inbox-script]")),
+        caughtRows: [...caught.querySelectorAll("[data-inbox-item]")].filter(shown).length,
+        caughtEmpty: shown(caught.querySelector('[data-inbox-none="unread"]')),
+        overflow: document.documentElement.scrollWidth - innerWidth,
+      };
+    });
+    if (!r.fallback || r.trigger) fail(`inbox: without the script the bell is not a link (${JSON.stringify(r)})`);
+    if (!r.formPost || !r.formShown || !r.allForm || r.nested) {
+      fail(`inbox: without the script the forms are missing or nested (${JSON.stringify(r)})`);
+    }
+    if (r.tabs.join() !== "?inbox=unread,?inbox=all") fail(`inbox: the tabs are not links (${JSON.stringify(r)})`);
+    if (!r.livePanel || r.liveScriptButtons) {
+      fail(`inbox: without href or the script the panel is not in the flow (${JSON.stringify(r)})`);
+    }
+    if (r.caughtRows !== 0 || !r.caughtEmpty) {
+      fail(`inbox: CSS does not filter the Unread tab without the script (${JSON.stringify(r)})`);
+    }
+    await toView(p, "#cat-inbox-inline");
+    await p.click('#cat-inbox-inline [data-inbox-tab="all"]');
+    await sleep(500);
+    const search = await p.evaluate(() => location.search);
+    if (search !== "?inbox=all") fail(`inbox: without the script the All tab is not a working link (${search})`);
+    await p.close();
+  }
+
+  // ---- 375: no sideways overflow, the open panel inside the viewport
+  {
+    const p = await open(375);
+    await toView(p, "#cat-inbox-float");
+    await p.click("#cat-inbox-float .inbox__trigger");
+    await sleep(350);
+    const r = await p.evaluate(() => {
+      const panel = document.querySelector("#cat-inbox-float .inbox__panel")!.getBoundingClientRect();
+      return { overflow: document.documentElement.scrollWidth - innerWidth, left: panel.left, right: panel.right };
+    });
+    if (r.overflow > 0 || r.left < 0 || r.right > 375) {
+      fail(`inbox: at 375 the page or the panel overflows (${JSON.stringify(r)})`);
+    }
+    await p.close();
+  }
+}
+
 async function asks038(group: string): Promise<void> {
   const open = async (name: string, width = 1280) => {
     const p = await browser.newPage();
@@ -20011,6 +20298,7 @@ for (const group of catalogueGroups) {
   await dataGridMocks(group.id).catch((e) => fail(`${group.id}: the data grid checks threw: ${e}`));
   await effectPartials(group.id).catch((e) => fail(`${group.id}: the effect partials checks threw: ${e}`));
   await kanbanRound4(group.id).catch((e) => fail(`${group.id}: the kanban checks threw: ${e}`));
+  await inboxRound4(group.id).catch((e) => fail(`${group.id}: the inbox checks threw: ${e}`));
 }
 
 await browser.close();

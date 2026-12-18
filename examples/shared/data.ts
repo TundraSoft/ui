@@ -113,6 +113,12 @@ export type DemoRoutes = {
    * fields. Unset in the app (the board itself).
    */
   kanbanTarget?: string;
+  /** Inbox `itemAction` of the inbox `inbox`: one pushed notification, for the `{id}` a push carries. */
+  inboxItem: (inbox: string) => string;
+  /** Inbox `action` (POST): marks the row `{id}` read and answers with it, read. */
+  inboxRead: (inbox: string) => string;
+  /** Inbox `markAllAction` (POST): answers with every row of that inbox, read. */
+  inboxReadAll: (inbox: string) => string;
 };
 
 /**
@@ -158,6 +164,9 @@ export const staticRoutes: DemoRoutes = {
   dismissNote: () => "?dismiss-note",
   kanbanMove: "?kanban-move",
   kanbanTarget: "#cat-kanban-posted",
+  inboxItem: (inbox) => `?inbox=${inbox}&item={id}`,
+  inboxRead: (inbox) => `?inbox=${inbox}&read={id}`,
+  inboxReadAll: (inbox) => `?inbox=${inbox}&read-all`,
 };
 
 /**

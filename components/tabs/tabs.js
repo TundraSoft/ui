@@ -6,7 +6,9 @@
  * with `orientation: "vertical"`; `aria-orientation` is kept in step),
  * Home / End either way. A tab with `aria-disabled="true"` is skipped by
  * the keys and ignored by clicks and deep links. Choosing a tab dispatches
- * `tabs:change` on it (`detail: { tab, panel }`).
+ * `tabs:change` on it (`detail: { tab, panel }`). `tabs:refresh` on (or
+ * inside) a strip re-measures its indicator after a script moved the
+ * current tab itself.
  */
 (() => {
   const disabled = (tab) => tab.getAttribute("aria-disabled") === "true";
@@ -173,4 +175,10 @@
   addEventListener("load", () => placeAll(true));
   addEventListener("resize", () => placeAll(true), { passive: true });
   document.addEventListener("rapid:swapped", (event) => placeAll(event.target));
+  // A script that moved the current tab itself (TabLinks filtering in
+  // place, the Inbox's Unread / All) asks for the indicator to follow.
+  document.addEventListener("tabs:refresh", (event) => {
+    const list = event.target.closest?.(".tabs")?.querySelector(".tabs__list");
+    if (list) place(list);
+  });
 })();

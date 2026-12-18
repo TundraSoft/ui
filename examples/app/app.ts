@@ -52,6 +52,7 @@ import { APEXCHARTS } from "../../components/chart/chart.ts";
 import { layoutIndex, type LayoutName, layoutNames, layoutSamples } from "../shared/layout-samples.ts";
 import { catalogue, catalogueCss, type CatalogueGroup, catalogueGroups, catalogueHtml } from "../shared/catalogue.ts";
 import { feedChannels, feedItemFragment } from "../shared/catalogue/live-feed.ts";
+import { inboxChannels, inboxPushedItem, inboxReadItem, inboxReadRows } from "../shared/catalogue/inbox.ts";
 import {
   gridChannels,
   gridEditProps,
@@ -260,6 +261,9 @@ const appRoutes = (period: PeriodState): DemoRoutes => {
     deleteFile: (id) => `/fragments/files/delete?id=${encodeURIComponent(id)}`,
     dismissNote: (id) => `/fragments/notes/dismiss?id=${encodeURIComponent(id)}`,
     kanbanMove: KANBAN_MOVE,
+    inboxItem: (inbox) => `/fragments/inbox/item?inbox=${encodeURIComponent(inbox)}&id={id}`,
+    inboxRead: (inbox) => `/fragments/inbox/read?inbox=${encodeURIComponent(inbox)}&id={id}`,
+    inboxReadAll: (inbox) => `/fragments/inbox/read-all?inbox=${encodeURIComponent(inbox)}`,
   };
 };
 const GroupPage = template<GroupData>((data) => {
@@ -844,7 +848,9 @@ export async function createApp(options: AppOptions = {}): Promise<Application> 
   // The channels the catalogue's LiveFeed and Presence cases subscribe to. Pushes are
   // one-way: `app.publish(channel, data)` (the suite does exactly that) reaches every
   // page that asked for the channel through `rapid.live.connect`.
-  for (const channel of [...feedChannels, ...presenceChannels, ...gridChannels]) app.channel(channel);
+  for (const channel of [...feedChannels, ...presenceChannels, ...gridChannels, ...inboxChannels]) {
+    app.channel(channel);
+  }
 
   app.get("/app.css", () => ({ content: css, headers: { "content-type": "text/css; charset=utf-8" } }));
   app.get("/demo-harness.js", () => ({
@@ -1014,6 +1020,27 @@ export async function createApp(options: AppOptions = {}): Promise<Application> 
     await wait(900);
     return { content: {} };
   });
+  // Inbox: a pushed notification rendered by the server, and the two
+  // mark-read posts — a swap gets the row (or every row) read, a post
+  // without the runtime comes back to the page. Stateless: a demo.
+  const inboxQuery = (ctx: { url: string }) => {
+    const q = new URL(ctx.url).searchParams;
+    return { inbox: (q.get("inbox") ?? "").slice(0, 40), id: (q.get("id") ?? "").slice(0, 12) };
+  };
+  app.get("/fragments/inbox/item", { template: InboxPushedFragment }, (ctx) => ({ content: inboxQuery(ctx) }));
+  app.post(
+    "/fragments/inbox/read",
+    { template: { render: InboxReadFragment, prefer: "html" as const } },
+    (ctx) => ctx.isSwap ? { content: inboxQuery(ctx) } : { content: inboxQuery(ctx), redirect: "/components/feedback" },
+  );
+  app.post(
+    "/fragments/inbox/read-all",
+    { template: { render: InboxReadAllFragment, prefer: "html" as const } },
+    (ctx) =>
+      ctx.isSwap
+        ? { content: { inbox: inboxQuery(ctx).inbox } }
+        : { content: { inbox: inboxQuery(ctx).inbox }, redirect: "/components/feedback" },
+  );
   // An undoable delete (Toast undoAttrs) and a dismissed row (SwipeRow
   // action): the swap's reply is nothing, so the row's outer swap removes
   // it; without the runtime the post comes back to the page.
@@ -1191,6 +1218,15 @@ const MoreFragment = template<{ list: string; page: number; swap: boolean }>((d)
   return d.swap ? morePage(routes, d.list, d.page) : moreList(routes, d.list, d.page);
 }, "MoreFragment");
 const FeedItemFragment = template<{ n: string }>((d) => feedItemFragment(d.n), "FeedItemFragment");
+const InboxPushedFragment = template<{ inbox: string; id: string }>(
+  (d) => inboxPushedItem(d.inbox, d.id),
+  "InboxPushedFragment",
+);
+const InboxReadFragment = template<{ inbox: string; id: string }>(
+  (d) => inboxReadItem(d.inbox, d.id),
+  "InboxReadFragment",
+);
+const InboxReadAllFragment = template<{ inbox: string }>((d) => inboxReadRows(d.inbox), "InboxReadAllFragment");
 const gridRoutes = appRoutes({ start: "2026-09-14", end: "2026-09-22" });
 const KanbanFragment = template<{ columns: KanbanColumnData[] }>(
   (d) => Kanban(serverBoard({ kanbanMove: KANBAN_MOVE }, d.columns)),

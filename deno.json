@@ -48,6 +48,7 @@
     "./form-field": "./components/form-field/form-field.ts",
     "./grid": "./components/grid/grid.ts",
     "./hero": "./components/hero/hero.ts",
+    "./inbox": "./components/inbox/inbox.ts",
     "./inline-edit": "./components/inline-edit/inline-edit.ts",
     "./input": "./components/input/input.ts",
     "./kanban": "./components/kanban/kanban.ts",

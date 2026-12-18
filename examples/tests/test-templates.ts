@@ -583,6 +583,119 @@ function doubledAttributes(markup: string, name: string): string[] {
   );
 }
 
+/* ------------------------------------------- round 4: the notification Inbox */
+{
+  const { Inbox, InboxItem } = await import("../../components/inbox/inbox.ts");
+  const { Popover } = await import("../../components/popover/popover.ts");
+  // Popover gained panelAttrs: without it the markup is byte-identical to 0.38.
+  check(
+    out(
+      Popover({
+        id: "p",
+        trigger: html`<b>t</b>`,
+        content: html`c`,
+        ariaLabel: "L",
+        open: true,
+        loadFrom: "/x",
+        align: "end",
+      }),
+    ) ===
+      '\n    <div class="popover popover--end" data-popover>\n      <b>t</b><div class="popover__panel" id="p" role="dialog"  aria-label="L" data-action="/x" data-load="">\n        <span class="popover__arrow"></span>c\n      </div>\n    </div>\n  ',
+    "Popover: the default markup changed",
+  );
+  const panel = out(Popover({ id: "q", content: html``, panelAttrs: { class: "mine", id: "no", "data-x": "1" } }));
+  check(
+    panel.includes('class="popover__panel mine" id="q"') && panel.includes(' data-x="1"') && !panel.includes('id="no"'),
+    `Popover({ panelAttrs }): class merges, its own id stays (${panel})`,
+  );
+
+  const items = [
+    { id: "a/1", href: "/n/1", text: html`<b>Mina</b> mentioned you`, time: "2 min", unread: true },
+    { id: "b", href: "/n/2", text: "<i>read</i>", time: "Mon" },
+  ];
+  const box = out(
+    Inbox({
+      id: "ib",
+      items,
+      action: "/n/{id}/read",
+      markAllAction: "/n/read-all",
+      csrfToken: "tok",
+      href: "/notifications",
+    }),
+  );
+  const forms = box.match(/<form\b[^>]*>/g) ?? [];
+  check(
+    forms.length === 2 && !/<form\b(?:(?!<\/form>)[\s\S])*<form\b/.test(box),
+    `Inbox: one form per unread row plus mark all, none inside another (${box})`,
+  );
+  check(
+    /<form class="inbox__read" method="post" action="\/n\/a%2F1\/read" data-action="\/n\/a%2F1\/read" data-target="#ib-item-a\\\/1" data-swap="outer" data-inbox-read=""><input type="hidden" name="_csrf" value="tok"><input type="hidden" name="id" value="a\/1">/
+      .test(box),
+    `Inbox: the row's form posts its id to the action with {id} filled, swapping the row (${box})`,
+  );
+  check(
+    /<a class="inbox__link" id="ib-item-a\/1-link" href="\/n\/1"><span class="inbox__dot" aria-hidden="true"><\/span><span class="sr-only" data-inbox-unread>Unread<\/span>/
+      .test(box) && /<\/a><form class="inbox__read"/.test(box),
+    `Inbox: an unread row is a link that says Unread first, with its form beside the link (${box})`,
+  );
+  check(box.includes("&lt;i&gt;read&lt;/i&gt;"), "Inbox: a string text was not escaped");
+  check(
+    box.includes('data-action="/n/read-all" data-target="#ib-feed-list"') && box.includes('id="ib-feed-list"'),
+    `Inbox: mark all does not target the list (${box})`,
+  );
+  check(
+    box.includes('href="?inbox=unread"') && box.includes('href="?inbox=all"') &&
+      /data-inbox-tab="unread"[^>]*aria-current="page"|aria-current="page"[^>]*data-inbox-tab="unread"/.test(box),
+    `Inbox: the tabs are links, Unread current (${box})`,
+  );
+  check(
+    box.includes('class="bell btn btn--ghost btn--icon inbox__fallback" data-bell="" data-count="1"') ||
+      (box.includes("inbox__fallback") && box.includes('href="/notifications"')),
+    `Inbox({ href }): no link bell for a page without the script (${box})`,
+  );
+  check(!box.includes("data-noscript-open"), "Inbox({ href }): the panel still shows in the flow without the script");
+  check(
+    box.includes('data-unread="1"') && box.includes(">Notifications, 1 unread<") &&
+      box.includes('aria-controls="ib-panel"'),
+    `Inbox: the counts and the bell's name on the server (${box})`,
+  );
+  const bare = out(Inbox({ id: "x", items: [] }));
+  check(
+    bare.includes("data-noscript-open"),
+    "Inbox without href: the panel does not show in the flow without the script",
+  );
+  check(
+    (bare.match(/data-inbox-script/g) ?? []).length === 1 && bare.includes("data-inbox-all") &&
+      /<button type="button" class="btn btn--ghost btn--sm inbox__all-button" disabled="" data-inbox-all="">/.test(
+        bare,
+      ),
+    `Inbox without routes: mark all is a script-only button, off with nothing unread (${bare})`,
+  );
+  check(
+    /data-inbox-none="unread" tabindex="-1">/.test(bare) && /data-inbox-none="all" tabindex="-1" hidden="">/.test(bare),
+    `Inbox: with nothing unread the Unread tab's empty state shows (${bare})`,
+  );
+  const inline = out(Inbox({ id: "y", panel: "inline", tabs: false, view: "unread", items }));
+  check(
+    /^<section class="inbox inbox--inline" id="y" data-inbox="" data-view="all"/.test(inline.trim()) &&
+      inline.includes('aria-label="Notifications"') && inline.includes('<p class="inbox__title">Notifications</p>') &&
+      !inline.includes("data-inbox-tab") && !inline.includes('data-inbox-none="unread"'),
+    `Inbox({ panel: "inline", tabs: false }): a named section, a title, every row (${inline})`,
+  );
+  const live = out(Inbox({ id: "z", items, channel: "inbox", itemAction: "/n/{id}" }));
+  check(
+    live.includes('id="z-feed"') && live.includes('data-live-feed-channel="inbox"') &&
+      live.includes('data-live-feed-action="/n/{id}"') && live.includes('id="z-feed-list" role="log"'),
+    `Inbox({ channel }): the rows sit in a LiveFeed (${live})`,
+  );
+  const item = out(InboxItem({ id: "7", href: "/7", text: "x", time: "now", icon: html`<svg></svg>`, inbox: "q" }));
+  check(
+    item.startsWith('<div class="inbox__item" id="q-item-7" data-inbox-item="7">') && !item.includes("<form") &&
+      !item.includes("inbox__dot") && item.includes('class="inbox__lead inbox__lead--icon" aria-hidden="true"'),
+    `InboxItem: a read row has no marks or form (${item})`,
+  );
+}
+
 /* --------------------- 0.38: pricing spotlight, resend, uptime, toast markup */
 {
   const { PricingTable } = await import("../../components/pricing/pricing.ts");
@@ -3561,6 +3674,7 @@ if (await pathExists("dist/ui.js") && await pathExists("dist/ui.css")) {
   const { Sheet, SHEET_LABELS } = await import("../../components/sheet/sheet.ts");
   const { Resend, RESEND_LABELS } = await import("../../components/resend/resend.ts");
   const { UptimeBar, UPTIME_BAR_LABELS } = await import("../../components/uptime-bar/uptime-bar.ts");
+  const { Inbox, InboxItem, INBOX_LABELS, INBOX_ITEM_LABELS } = await import("../../components/inbox/inbox.ts");
   const side = await import("../../components/sidebar/sidebar.ts");
   const { SPLIT_PANE_LABELS, SplitPane } = await import("../../components/split-pane/split-pane.ts");
   const { Stat, STAT_LABELS } = await import("../../components/stat/stat.ts");
@@ -3704,6 +3818,18 @@ if (await pathExists("dist/ui.js") && await pathExists("dist/ui.css")) {
         labels,
       }), { readers: ["components/kanban/kanban.js"] });
   }
+  labelled("Inbox", INBOX_LABELS, (labels) =>
+    Inbox({
+      id: "ib",
+      items: [{ id: "1", href: "#1", text: "1", time: "1", unread: true }],
+      action: "/r/{id}",
+      labels,
+    }), { readers: ["components/notification-bell/notification-bell.js"] });
+  labelled(
+    "InboxItem",
+    INBOX_ITEM_LABELS,
+    (labels) => InboxItem({ id: "1", href: "#1", text: "1", time: "1", unread: true, labels }),
+  );
   labelled(
     "Sidebar",
     side.SIDEBAR_LABELS,

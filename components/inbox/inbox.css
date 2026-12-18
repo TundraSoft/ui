@@ -1,0 +1,341 @@
+/*
+ * Inbox: a head (Unread / All tabs, Mark all read), the rows and an
+ * optional footer, in a Popover panel under the bell or in the page.
+ * A row is a link the full width of the row; an unread row adds a dot at
+ * the start edge and a mark-as-read button over the end of the link
+ * (beside it in the markup, never inside it). `data-view="unread"` on the
+ * root hides the read rows — CSS does the filtering, so the server-rendered
+ * tab works without a script.
+ */
+.inbox {
+  --inbox-width: 24rem;
+  --inbox-max-height: min(28rem, 70vh);
+  --inbox-dot-size: 0.5rem;
+  --inbox-action-size: var(--control-height-sm);
+  --inbox-lead-size: 2rem;
+  /* The ground a pushed row glows with as it lands. */
+  --inbox-new-ground: var(--color-surface-sunken);
+  /* LiveFeed's "Show N new" hangs just under the panel's own top edge. */
+  --live-feed-sticky-offset: var(--space-2);
+  position: relative;
+  min-width: 0;
+
+  @supports (color: color-mix(in oklab, red, blue)) {
+    --inbox-new-ground: color-mix(in oklab, var(--color-accent) 12%, var(--color-surface));
+  }
+}
+
+.inbox--popover {
+  display: inline-block;
+}
+
+.inbox__panel {
+  display: flex;
+  flex-direction: column;
+  width: var(--inbox-width);
+  max-width: min(var(--inbox-width), calc(100vw - 2 * var(--space-4)));
+  padding: 0;
+  text-align: start;
+}
+
+.inbox--inline {
+  display: flex;
+  flex-direction: column;
+  border: var(--border-width) solid var(--color-border);
+  border-radius: var(--radius-lg);
+  background: var(--color-surface);
+  box-shadow: var(--shadow-inset-top), var(--shadow-sm);
+}
+
+/* The bell's count sits on the trigger's shoulder, not on the 18px icon. */
+.inbox__trigger {
+  position: relative;
+}
+
+.inbox__trigger > .bell--bare {
+  position: static;
+}
+
+/* The bell as a link: only for a page without the script. */
+.inbox > .inbox__fallback {
+  display: none;
+}
+
+.inbox__head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2);
+  padding: var(--space-2) var(--space-3);
+  border-block-end: var(--border-width) solid var(--color-border-subtle);
+}
+
+.inbox__tabs {
+  min-width: 0;
+}
+
+.inbox__title {
+  margin: 0;
+  font-size: var(--font-size-sm);
+  font-weight: var(--font-weight-semibold);
+}
+
+.inbox__all {
+  display: flex;
+  margin: 0;
+  margin-inline-start: auto;
+}
+
+/* Nothing left to mark: quiet text, not a pressed-looking button. */
+.inbox__all-button:is([disabled], [aria-disabled="true"]) {
+  border-color: transparent;
+  background: transparent;
+  color: var(--color-text-subtle);
+  cursor: default;
+}
+
+.inbox__count {
+  display: inline-flex;
+  align-items: center;
+}
+
+.inbox__count [hidden] {
+  display: none;
+}
+
+/* No count with nothing unread (data-unread is the server's figure, then inbox.js's). */
+.inbox[data-unread="0"] .inbox__tabs .tabs__count {
+  display: none;
+}
+
+/* The rows. The list sits one border-width up, so the first row's top
+   border is clipped under the head's own. */
+.inbox__scroll {
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+  overflow: clip;
+  border-end-start-radius: inherit;
+  border-end-end-radius: inherit;
+}
+
+.inbox--popover .inbox__scroll {
+  max-height: var(--inbox-max-height);
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+
+.inbox__scroll > .live-feed,
+.inbox__list {
+  margin-block-start: calc(var(--border-width) * -1);
+}
+
+.inbox__panel > :last-child,
+.inbox--inline > :last-child {
+  border-end-start-radius: inherit;
+  border-end-end-radius: inherit;
+}
+
+.inbox__item {
+  position: relative;
+  border-block-start: var(--border-width) solid var(--color-border-subtle);
+}
+
+.inbox[data-view="unread"] .inbox__item:not(.is-unread, .is-folding) {
+  display: none;
+}
+
+.inbox__link {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--space-3);
+  min-width: 0;
+  padding: var(--space-3);
+  padding-inline-start: calc(var(--space-3) + var(--inbox-dot-size) + var(--space-2));
+  padding-inline-end: calc(var(--space-3) + var(--inbox-action-size) + var(--space-2));
+  color: inherit;
+  text-decoration: none;
+  transition: background-color var(--duration-fast) var(--ease-out);
+}
+
+.inbox__link:focus-visible {
+  @mixin focus-ring calc(var(--ring-offset) * -1);
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .inbox__link:hover {
+    background: var(--color-surface-sunken);
+  }
+}
+
+.inbox__lead {
+  display: inline-grid;
+  flex: 0 0 auto;
+  place-items: center;
+}
+
+.inbox__lead--icon {
+  width: var(--inbox-lead-size);
+  height: var(--inbox-lead-size);
+  border: var(--border-width) solid var(--color-border-subtle);
+  border-radius: var(--radius-full);
+  background: var(--color-surface);
+  color: var(--color-text-muted);
+}
+
+.inbox__content {
+  display: flex;
+  flex: 1 1 auto;
+  flex-direction: column;
+  gap: var(--space-1);
+  min-width: 0;
+}
+
+.inbox__text {
+  color: var(--color-text-muted);
+  font-size: var(--font-size-sm);
+  line-height: var(--line-height-tight);
+  overflow-wrap: break-word;
+}
+
+.inbox__text :is(b, strong) {
+  color: var(--color-text);
+  font-weight: var(--font-weight-medium);
+}
+
+.inbox__item.is-unread .inbox__text {
+  color: var(--color-text);
+  font-weight: var(--font-weight-medium);
+}
+
+.inbox__item.is-unread .inbox__text :is(b, strong) {
+  font-weight: var(--font-weight-bold);
+}
+
+.inbox__time {
+  color: var(--color-text-subtle);
+  font-size: var(--font-size-xs);
+  font-variant-numeric: tabular-nums;
+}
+
+.inbox__dot {
+  position: absolute;
+  inset-block-start: 50%;
+  inset-inline-start: var(--space-3);
+  width: var(--inbox-dot-size);
+  height: var(--inbox-dot-size);
+  border-radius: var(--radius-full);
+  background: var(--color-accent);
+  translate: 0 -50%;
+  pointer-events: none;
+}
+
+/* The mark-as-read button rides over the end of the row's link. */
+.inbox__read {
+  position: absolute;
+  inset-block-start: 50%;
+  inset-inline-end: var(--space-3);
+  display: flex;
+  margin: 0;
+  translate: 0 -50%;
+}
+
+.inbox__read-button {
+  border-radius: var(--radius-full);
+  transition:
+    opacity var(--duration-fast) var(--ease-out),
+    background-color var(--duration-fast) var(--ease-out),
+    scale var(--duration-fast) var(--ease-out);
+  @mixin press 0.9;
+}
+
+/* A row inbox.js turned read keeps its marks in the markup (a failed
+   request puts them back), hidden. */
+.inbox__item:not(.is-unread) :is(.inbox__dot, .inbox__read, [data-inbox-unread]) {
+  display: none;
+}
+
+/* With a fine pointer the button waits for the row to be hovered or
+   focused; on touch it is always there. */
+@media (hover: hover) and (pointer: fine) {
+  .inbox__read {
+    opacity: 0;
+    transition: opacity var(--duration-fast) var(--ease-out);
+  }
+
+  .inbox__item:hover .inbox__read,
+  .inbox__item:focus-within .inbox__read {
+    opacity: 1;
+  }
+}
+
+/* A pushed row glows as it lands (inbox.js adds .is-new for one beat). */
+.inbox__item.is-new .inbox__link {
+  animation: inbox-arrive calc(var(--duration-slow) * 5) var(--ease-out);
+}
+
+@keyframes inbox-arrive {
+  from,
+  30% {
+    background-color: var(--inbox-new-ground);
+  }
+}
+
+.inbox__empty {
+  padding: var(--space-3);
+}
+
+.inbox__empty:focus-visible {
+  @mixin focus-ring calc(var(--ring-offset) * -1);
+}
+
+.inbox__empty > .empty--inline {
+  border: 0;
+  padding: var(--space-2) 0;
+  background: transparent;
+}
+
+.inbox__footer {
+  display: flex;
+  justify-content: center;
+  padding: var(--space-2) var(--space-3);
+  border-block-start: var(--border-width) solid var(--color-border-subtle);
+  font-size: var(--font-size-sm);
+}
+
+/* No script: the bell is a link (with `href`), or the panel shows in the
+   flow (`data-noscript-open`, styles/reset.css); the script-only buttons
+   of an inbox with no routes go. */
+@media (scripting: none) {
+  .inbox > .inbox__fallback {
+    display: inline-flex;
+  }
+
+  .inbox__trigger,
+  .inbox [data-inbox-script] {
+    display: none;
+  }
+
+  .inbox--popover .inbox__panel {
+    position: static;
+    max-width: none;
+    translate: none;
+    animation: none;
+  }
+
+  .inbox--popover .popover__arrow {
+    display: none;
+  }
+}
+
+@media (forced-colors: active) {
+  .inbox__dot {
+    background: Highlight;
+    forced-color-adjust: none;
+  }
+
+  .inbox__link:focus-visible {
+    outline-color: Highlight;
+  }
+}

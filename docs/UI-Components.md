@@ -2639,6 +2639,55 @@ button opens it into a card. A page renders one; the server sets it by swapping 
 script calls `uiIsland.show(el, { state, text })`. Pushed text is always set as text, never markup. It is a polite
 `role="status"`, so each new line is announced once.
 
+### [Inbox](./reference/components-inbox.md)
+
+```ts
+Inbox({
+  id: "notifications",
+  items, // InboxEntry[]: { id, href, text, time, unread?, avatar?, icon? }, newest first
+  channel: "notifications",
+  itemAction: "/notifications/{id}", // renders one InboxItem for a push
+  action: "/notifications/{id}/read", // POST, answers with the row, read
+  markAllAction: "/notifications/read-all", // POST, answers with every row, read
+  csrfToken,
+  href: "/notifications",
+});
+Inbox({ id: "inbox-page", panel: "inline", view: "all", items, action, markAllAction });
+InboxItem({
+  inbox: "notifications",
+  id: "42",
+  href: "/reviews/42",
+  text: html`<b>Linus</b> wants a review`,
+  time: "now",
+  unread: true,
+  action,
+});
+```
+
+An `Inbox` puts the notification pieces together: a `NotificationBell` that opens a floating `Popover` panel
+(`panel: "inline"` puts the panel in the page instead), Unread / All tabs, the rows and an optional `footer`. Each row
+(`InboxItem`) is one link the width of the row. An unread row is bold, has a dot at the start edge and the visually
+hidden word "Unread", and a mark-as-read button that sits beside the link, not inside it. On desktop the button shows
+when the row is hovered or focused, on touch screens it is always there. "Mark all read" sits in the head. The counts
+stay in step: the bell's badge and its accessible name ("Notifications, 3 unread"), the Unread tab's count, and
+`data-unread` on the root.
+
+It works without the script. The tabs are links to `?inbox=unread` / `?inbox=all` (`viewHrefs`; build them with
+`withQuery` to keep the page's other query keys). The server renders the chosen tab as `view`, and CSS hides the read
+rows in the Unread view. The mark-as-read and mark-all buttons are POST forms with the CSRF field, and the server
+redirects back. The bell is a link to `href`; without `href` a page with no script shows the panel in the flow. With the
+script the tabs filter in place. A mark-as-read form fires `inbox:read` (cancelable, `detail: { ids, all }`). With
+rAPId's runtime the row turns read as soon as the request leaves: in the Unread view it folds away and focus moves to
+the next row (or to the empty state), and if the request fails it comes back. The route answers with the row, read
+(`data-target` is the row, `data-swap="outer"`). The mark-all route answers with every row, read; the reply replaces the
+list. Without `action` / `markAllAction` the buttons need the script, and `inbox:read` is the whole contract.
+
+With `channel`, the rows sit in a `LiveFeed`. A push names a notification, rAPId fetches `itemAction` (one `InboxItem`
+the server renders, so nothing in the push reaches the page as markup), the row opens its place at the top and glows,
+the bell rings and every count rolls up. `inbox:count` (`detail: { unread }`) follows each change. Escape or a click
+outside closes the floating panel and focus goes back to the bell. Under reduced motion rows fade instead of folding.
+Never put an Inbox inside a form: its rows carry forms of their own.
+
 ### [StreamingText](./reference/components-streaming-text.md)
 
 ```ts
