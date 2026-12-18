@@ -164,7 +164,9 @@
    * request does (checking once it leaves, ok on a 2xx that leaves the Otp
    * in place, bad on an error). Each state is announced in the root's
    * polite live region; `bad` holds the danger colour for one shake, then
-   * clears the cells and the carrier and puts focus back on the first cell.
+   * clears the cells and the carrier and puts focus back on the first cell
+   * (for a state the Otp was rendered with, only if focus has not moved
+   * elsewhere on the page meanwhile).
    */
   const ENGLISH = { checking: "Checking the code", ok: "Code accepted", bad: "That code did not work. Try again." };
   const LABEL = { checking: "data-label-checking", ok: "data-label-ok", bad: "data-label-bad" };
@@ -190,7 +192,7 @@
     }
   }
 
-  function clearBad(root) {
+  function clearBad(root, rendered) {
     const cells = cellsOf(root);
     cells.forEach((c) => (c.value = ""));
     const carrier = carrierOf(root);
@@ -198,10 +200,18 @@
     root.removeAttribute("data-otp-completed");
     root.removeAttribute("data-otp-state");
     sync(root, { quiet: true });
-    cells[0]?.focus({ preventScroll: true });
+    // Back to the first cell. A state the Otp was rendered with (a page or
+    // a reply that arrived refused) does not take focus the person has
+    // already put somewhere else on the page while the shake played.
+    const active = document.activeElement;
+    const elsewhere = active && active !== document.body && !root.contains(active) &&
+      !root.closest("form")?.contains(active);
+    if (!(rendered && elsewhere)) {
+      cells[0]?.focus({ preventScroll: true });
+    }
   }
 
-  function apply(root) {
+  function apply(root, rendered = false) {
     const state = root.getAttribute("data-otp-state");
     clearTimeout(timers.get(root));
     const cells = cellsOf(root);
@@ -219,7 +229,7 @@
         ),
         0,
       );
-      timers.set(root, setTimeout(() => root.getAttribute("data-otp-state") === "bad" && clearBad(root), ms));
+      timers.set(root, setTimeout(() => root.getAttribute("data-otp-state") === "bad" && clearBad(root, rendered), ms));
     }
   }
 
@@ -258,6 +268,6 @@
     sync(root, { fromCarrier: true, quiet: true });
     cellsOf(root).forEach((cell, i) => cell.style.setProperty("--i", String(i)));
     new MutationObserver(() => apply(root)).observe(root, { attributes: true, attributeFilter: ["data-otp-state"] });
-    if (root.hasAttribute("data-otp-state")) apply(root);
+    if (root.hasAttribute("data-otp-state")) apply(root, true);
   });
 })();
