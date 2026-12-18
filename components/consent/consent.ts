@@ -35,16 +35,6 @@ export type ConsentBannerProps = {
   title: string | Html;
   /** What is collected, by whom, and where to read more. */
   body: string | Html;
-  /**
-   * The Accept button's text. Deprecated: use `labels.accept`.
-   * @deprecated Use `labels.accept`.
-   */
-  accept?: string;
-  /**
-   * The Reject button's text. Deprecated: use `labels.reject`.
-   * @deprecated Use `labels.reject`.
-   */
-  reject?: string;
   /** Built-in text, any subset replaced (see {@link ConsentBannerLabels}). */
   labels?: Partial<ConsentBannerLabels>;
   /**
@@ -84,7 +74,7 @@ export type ConsentBannerProps = {
 export function ConsentBanner(props: ConsentBannerProps): Html {
   const id = props.id ?? "consent";
   const variant = props.variant ?? "primary";
-  const l = resolveLabels(CONSENT_BANNER_LABELS, props.labels, { accept: props.accept, reject: props.reject });
+  const l = resolveLabels(CONSENT_BANNER_LABELS, props.labels);
   const attrs = mergeAttrs(props.attrs, {
     id,
     role: "region",

@@ -15,7 +15,7 @@ export const usage: Record<string, UsageExample[]> = {
           id: "first-run",
           startOn: "load",
           storageKey: "tour:first-run",
-          label: "Welcome tour",
+          ariaLabel: "Welcome tour",
           steps: [
             { target: "#new-project", title: "Create a project", body: "Everything starts here." },
             { target: "#search", placement: "end", title: "Find anything", body: "Or press ⌘K anywhere." },

@@ -78,11 +78,11 @@ export function entry(_routes: DemoRoutes, _state: CatalogueState): CatalogueEnt
         `,
       ),
       caseOf(
-        "label only, not closable from the header (closable: false) — the footer's button closes it",
+        "ariaLabel only, closable: false — a flow that must finish: no ×, the backdrop and Escape do nothing, the footer's button closes it (#cat-sheet-bare)",
         html`
           ${opener("cat-sheet-bare", "Open bare sheet")}${Sheet({
             id: "cat-sheet-bare",
-            label: "Filters",
+            ariaLabel: "Filters",
             closable: false,
             body: caseCopy,
             footer: Button({ label: "Done", attrs: { "data-sheet-close": "" } }),

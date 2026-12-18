@@ -7,10 +7,34 @@ import { labelAttrs, resolveLabels } from "../../shared/labels.ts";
 export type ModalLabels = {
   /** Accessible name of the × button in the header. Default "Close". */
   close: string;
+  /** With `guard`: the heading of the question asked before unsaved input is thrown away. Default "Discard changes?" */
+  guardTitle: string;
+  /** With `guard`: the question's text. Default "What you entered here will be lost." */
+  guardText: string;
+  /** With `guard`: the button that closes anyway. Default "Discard" */
+  guardConfirm: string;
 };
 
 /** English defaults of `ModalLabels`. */
-export const MODAL_LABELS: ModalLabels = { close: "Close" };
+export const MODAL_LABELS: ModalLabels = {
+  close: "Close",
+  guardTitle: "Discard changes?",
+  guardText: "What you entered here will be lost.",
+  guardConfirm: "Discard",
+};
+
+/** Width of a `Modal`: sm 24rem, md 32rem, lg 48rem, full the whole viewport (less a margin). */
+export type ModalSize = "sm" | "md" | "lg" | "full";
+
+/**
+ * A `Modal` below 576px: `sheet` docks it to the bottom edge, full width,
+ * growing with its content up to nearly the full height (the body scrolls
+ * beyond that); `center` keeps the floating box; `full` fills the screen.
+ */
+export type ModalPhone = "sheet" | "center" | "full";
+
+/** The heading level of a dialog's title. */
+export type DialogHeadingLevel = 2 | 3 | 4 | 5 | 6;
 
 export type ModalProps = {
   id: string;
@@ -20,10 +44,31 @@ export type ModalProps = {
   /** Accessible name when there is no visible title. */
   ariaLabel?: string;
   /**
-   * Older name of `ariaLabel`: still honoured, and `ariaLabel` wins when both are set.
-   * @deprecated Use `ariaLabel`.
+   * Ids (space-separated) of what describes the dialog — read after its
+   * name when it opens (`aria-describedby`). Give the intro paragraph of a
+   * body an id and name it here.
    */
-  label?: string;
+  describedBy?: string;
+  /** The title's heading level. @default 2 */
+  headingLevel?: DialogHeadingLevel;
+  /** @default "md" */
+  size?: ModalSize;
+  /** How it sits on a phone (below 576px). @default "sheet" */
+  phone?: ModalPhone;
+  /**
+   * `false`: only its own buttons close it — the ×, `[data-modal-close]`,
+   * a submit's reply. The backdrop and Escape do nothing, so a misclick
+   * never throws away a half-filled form. Make sure it has a way out.
+   * @default true
+   */
+  dismissible?: boolean;
+  /**
+   * Ask before closing it while it holds unsaved input: typing in it marks
+   * it dirty, and the backdrop, Escape, the × or Cancel then ask in the
+   * page's `ConfirmModal` ("Discard changes?", `labels.guard*`) first. A
+   * valid submit or a reset clears the mark.
+   */
+  guard?: boolean;
   /** Built-in text; see `ModalLabels`. */
   labels?: Partial<ModalLabels>;
   /**
@@ -43,6 +88,27 @@ export type ModalProps = {
   attrs?: Attrs;
 };
 
+/** A dialog's title at its heading level (no `raw()`: one literal tag per level). */
+export function dialogHeading(
+  level: DialogHeadingLevel | undefined,
+  className: string,
+  id: string,
+  title: string | Html,
+): Html {
+  switch (level) {
+    case 3:
+      return html`<h3 class="${className}" id="${id}">${title}</h3>`;
+    case 4:
+      return html`<h4 class="${className}" id="${id}">${title}</h4>`;
+    case 5:
+      return html`<h5 class="${className}" id="${id}">${title}</h5>`;
+    case 6:
+      return html`<h6 class="${className}" id="${id}">${title}</h6>`;
+    default:
+      return html`<h2 class="${className}" id="${id}">${title}</h2>`;
+  }
+}
+
 /**
  * A native `<dialog>` — open it with any trigger carrying
  * `attrs: { "data-modal-open": "#<id>" }` (see modal.js), never by
@@ -52,29 +118,48 @@ export type ModalProps = {
 export function Modal(props: ModalProps): Html {
   const l = resolveLabels(MODAL_LABELS, props.labels);
   const titleId = `${props.id}-title`;
-  return html`<dialog${classAttrs("modal", mergeAttrs(props.attrs, { id: props.id }))}${
+  const size = props.size ?? "md";
+  const phone = props.phone ?? "sheet";
+  return html`<dialog${
+    classAttrs(
+      "modal",
+      mergeAttrs(props.attrs, { id: props.id }),
+      size !== "md" && `modal--${size}`,
+      phone !== "sheet" && `modal--phone-${phone}`,
+    )
+  }${
     renderAttrs({
       "aria-labelledby": props.title ? titleId : undefined,
-      "aria-label": props.title ? undefined : props.ariaLabel ?? props.label,
+      "aria-label": props.title ? undefined : props.ariaLabel,
+      "aria-describedby": props.describedBy,
       "data-modal-autoopen": props.open ? "" : undefined,
       "data-modal-reset-on-close": props.resetOnClose ? "" : undefined,
+      "data-dialog-dismiss": props.dismissible === false ? "button" : undefined,
+      "data-dialog-guard": props.guard ? "" : undefined,
+      ...(props.guard
+        ? labelAttrs({ guardTitle: l.guardTitle, guardText: l.guardText, guardConfirm: l.guardConfirm })
+        : {}),
     })
   }>${
     props.title &&
     html`
       <div
-        class="modal__header"><h2 class="modal__title" id="${titleId}">${props
-          .title}</h2><button type="button" class="modal__close" data-modal-close aria-label="${l.close}">${Icon("x", {
-            size: 16,
-          })}</button></div>
+        class="modal__header">${dialogHeading(
+          props.headingLevel,
+          "modal__title",
+          titleId,
+          props.title,
+        )}<button type="button" class="modal__close" data-modal-close aria-label="${l.close}">${Icon("x", {
+          size: 16,
+        })}</button></div>
     `
-  }<div class="modal__body">${props.body}</div>${
+  }<div class="modal__body" data-dropdown-clip>${props.body}</div>${
     props.footer && html`<div class="modal__footer">${props.footer}</div>`
   }</dialog>`;
 }
 
 /** The text `ConfirmModal` prints of its own. */
-export type ConfirmModalLabels = ModalLabels & {
+export type ConfirmModalLabels = Pick<ModalLabels, "close"> & {
   /** The dialog's heading, when `title` is not given. Default "Are you sure?". */
   title: string;
   /**
@@ -97,7 +182,7 @@ export type ConfirmModalLabels = ModalLabels & {
 
 /** English defaults of `ConfirmModalLabels`. */
 export const CONFIRM_MODAL_LABELS: ConfirmModalLabels = {
-  ...MODAL_LABELS,
+  close: MODAL_LABELS.close,
   title: "Are you sure?",
   confirm: "Confirm",
   cancel: "Cancel",
@@ -110,16 +195,6 @@ export type ConfirmModalProps = {
   id?: string;
   /** The dialog's heading. @default `labels.title` ("Are you sure?") */
   title?: string;
-  /**
-   * Older form of `labels.confirm`: still honoured, and wins over it when both are set.
-   * @deprecated Use `labels.confirm`.
-   */
-  confirmLabel?: string;
-  /**
-   * Older form of `labels.cancel`: still honoured, and wins over it when both are set.
-   * @deprecated Use `labels.cancel`.
-   */
-  cancelLabel?: string;
   /** Built-in text; see `ConfirmModalLabels`. */
   labels?: Partial<ConfirmModalLabels>;
 };
@@ -135,6 +210,11 @@ export type ConfirmModalProps = {
  * falls back to the browser's `confirm()`, whose only words are the
  * trigger's own question and the browser's buttons.
  *
+ * It is an `alertdialog` described by its question, so a screen reader
+ * reads what is being confirmed as it opens. Focus starts on OK, or on
+ * Cancel when the action is destructive (a danger tone), so a stray Enter
+ * never deletes.
+ *
  * More on the trigger: `data-confirm-title` (the heading), an empty
  * `data-confirm=""` (a heading alone, no text), `data-confirm-label` (the
  * OK button, else the trigger's own text), `data-confirm-type="<word>"`
@@ -142,24 +222,26 @@ export type ConfirmModalProps = {
  * `data-confirm-hold="<ms>"` (OK must be held that long, Button({ hold })).
  */
 export function ConfirmModal(props: ConfirmModalProps = {}): Html {
-  const l = resolveLabels(CONFIRM_MODAL_LABELS, props.labels, {
-    title: props.title,
-    confirm: props.confirmLabel,
-    cancel: props.cancelLabel,
-  });
+  const l = resolveLabels(CONFIRM_MODAL_LABELS, props.labels, { title: props.title });
+  const id = props.id ?? "confirm-dialog";
   return Modal({
-    id: props.id ?? "confirm-dialog",
+    id,
     title: l.title,
     labels: { close: l.close },
+    phone: "center",
+    describedBy: `${id}-text`,
     attrs: {
       class: "modal--confirm",
+      role: "alertdialog",
       "data-confirm-dialog": "",
-      "data-confirm-default": props.confirmLabel,
       ...labelAttrs({ confirm: l.confirm }),
     },
-    body:
-      html`<p class="modal__text" data-confirm-text></p><label class="modal__type" data-confirm-type-field hidden><span
-        class="modal__type-label" data-confirm-type-label data-label-type="${l.type}"></span><input class="input" type="text" autocomplete="off" spellcheck="false" data-confirm-type-input></label>`,
+    body: html`
+      <p class="modal__text" id="${id}-text" data-confirm-text></p><label class="modal__type" data-confirm-type-field
+        hidden><span
+              class="modal__type-label" data-confirm-type-label data-label-type="${l
+                .type}"></span><input class="input" type="text" autocomplete="off" spellcheck="false" data-confirm-type-input></label>
+    `,
     footer: html`
       <button type="button" class="btn btn--ghost" data-modal-close>${l
         .cancel}</button><button type="button" class="btn"

@@ -17,7 +17,7 @@
  */
 (() => {
   const { open, close, manage } = globalThis.uiDialog;
-  manage("dialog[data-sheet]");
+  manage("dialog[data-sheet]", { name: "sheet" });
 
   document.addEventListener("click", (event) => {
     const opener = event.target.closest?.("[data-sheet-open]");
