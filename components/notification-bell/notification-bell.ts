@@ -39,6 +39,12 @@ export type NotificationBellProps = {
    * (a number) sets the count — the bell rings when it goes up.
    */
   channel?: string;
+  /**
+   * Say a rise out loud (`uiLive.announce`, politely: "Notifications, 3
+   * unread"). `false` for a busy feed that would be chatty; the name still
+   * carries the count. @default true
+   */
+  announce?: boolean;
   /** Built-in text; see `NotificationBellLabels`. */
   labels?: Partial<NotificationBellLabels>;
   attrs?: Attrs;
@@ -48,7 +54,9 @@ export type NotificationBellProps = {
  * A bell with an unread count. When the count goes up (a new `count` in a
  * swap that keeps its `id`, a push on `channel`, `uiBell.set(el, n)`) the
  * bell rings and the count rolls to the new number; going down it only
- * rolls. The accessible name says how many are unread. Without the script
+ * rolls. The accessible name says how many are unread (the visible badge
+ * is hidden from it, so the count is said once), and a rise is announced
+ * unless `announce: false`. Without the script
  * it is a bell with a number on it.
  */
 export function NotificationBell(props: NotificationBellProps): Html {
@@ -62,10 +70,11 @@ export function NotificationBell(props: NotificationBellProps): Html {
     "data-count": String(count),
     "data-max": String(max),
     "data-live-channel": props.channel,
+    "data-bell-announce": props.announce === false ? "false" : undefined,
     ...labelAttrs({ name: l.name, unread: l.unread }),
   });
   const badge = html`
-    <span class="bell__badge" ${count ? "" : html`
+    <span class="bell__badge" aria-hidden="true" ${count ? "" : html`
       hidden
     `}>${RollingNumber({
       id: props.id ? `${props.id}-count` : undefined,

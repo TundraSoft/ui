@@ -5,7 +5,7 @@ import { resolveLabels } from "../../shared/labels.ts";
 import { Empty } from "../empty/empty.ts";
 import { CsrfField } from "../form/form.ts";
 import { LiveFeed } from "../live-feed/live-feed.ts";
-import { NotificationBell } from "../notification-bell/notification-bell.ts";
+import { NotificationBell, type NotificationBellLabels } from "../notification-bell/notification-bell.ts";
 import { Popover } from "../popover/popover.ts";
 import { RollingNumber } from "../rolling-number/rolling-number.ts";
 import { TabLinks } from "../tabs/tabs.ts";
@@ -35,8 +35,6 @@ export const INBOX_ITEM_LABELS: InboxItemLabels = {
 export type InboxLabels = InboxItemLabels & {
   /** The panel's name, the bell's name with nothing unread, and the title when there are no tabs. @default "Notifications" */
   name: string;
-  /** The bell's name with `{n}` unread. @default "Notifications, {n} unread" */
-  nameUnread: string;
   /** The name of the tab strip. @default "Show" */
   tabs: string;
   /** The Unread tab. @default "Unread" */
@@ -59,7 +57,6 @@ export type InboxLabels = InboxItemLabels & {
 export const INBOX_LABELS: InboxLabels = {
   ...INBOX_ITEM_LABELS,
   name: "Notifications",
-  nameUnread: "Notifications, {n} unread",
   tabs: "Show",
   unreadTab: "Unread",
   allTab: "All",
@@ -243,6 +240,8 @@ export type InboxProps = {
   footer?: Html;
   /** Built-in text, any subset replaced (see {@link InboxLabels}). */
   labels?: Partial<InboxLabels>;
+  /** The bell's words (its `unread` name, "Notifications, {n} unread"); its `name` defaults to `labels.name`. */
+  bellLabels?: Partial<NotificationBellLabels>;
   /** Extra attributes on the root; a `class` merges. */
   attrs?: Attrs;
 };
@@ -374,7 +373,7 @@ export function Inbox(props: InboxProps): Html {
     }>${body}</section>`;
   }
 
-  const bellLabels = { name: l.name, unread: l.nameUnread };
+  const bellLabels = { name: l.name, ...props.bellLabels };
   const trigger = html`<button${
     renderAttrs({
       type: "button",

@@ -54,18 +54,22 @@
   opacity: 0.85;
 }
 
+/* The × in the alert's own text colour (each variant's *-soft-text, which
+   clears 4.5:1 on its ground): a faded one fell under 3:1. Hover lays a
+   tint of that colour behind it. */
 .alert__close {
   @mixin close-button;
   color: inherit;
-  opacity: 0.55;
 
-  &:hover {
-    opacity: 1;
+  &:hover:where(:not(:disabled, [aria-disabled="true"])) {
+    background: var(--color-surface-alt);
+    @supports (color: color-mix(in oklab, red, blue)) {
+      background: color-mix(in oklab, currentColor 12%, transparent);
+    }
   }
 
   &:focus-visible {
-    outline: var(--ring-width) solid currentColor;
-    outline-offset: var(--ring-offset);
+    @mixin focus-ring var(--ring-offset);
   }
 }
 
