@@ -447,9 +447,13 @@ Slider({
 never wider than its container: on a phone a long set scrolls sideways inside the control, the thumb with it (`block`
 fills the row instead). To submit on change through rAPId, wrap it in a `<form
 data-action data-target method="get">`.
-`Slider` keeps a live `<output>` and paints its track from a custom property set by the script; its own `label` turns
-the output on, and inside a `FormField` (whose label already names it) `showValue: true` shows the value without a
-second label.
+`indicator: "clip"` makes the checked text change colour exactly at the thumb's edge: segmented.js clones the labels
+into an `aria-hidden`, inert copy painted in the checked style (the thumb's ground and the checked text colour) and
+clips it to the checked label; the clip and the thumb move together on a click and jump on the arrow keys, Space or a
+resize. Without the script, in forced colours (where the real checked label keeps its highlight) and to anything that
+reads the form it is the same radiogroup. Every colour is a token, so a theme's dark blocks restyle it. `Slider` keeps a
+live `<output>` and paints its track from a custom property set by the script; its own `label` turns the output on, and
+inside a `FormField` (whose label already names it) `showValue: true` shows the value without a second label.
 
 `Slider({ range: true })` is two native range inputs over one track, so the keyboard, touch and the form post are the
 browser's own: `name` and `<name>_end` (the `DatePicker` range convention), ids `<id>` and `<id>-end`, values `value`
@@ -1806,6 +1810,15 @@ A newly picked panel slides in from the side of the tab that was picked: from th
 strip, from the start when it is before the old one. It plays only when the selection changes, and never under reduced
 motion.
 
+`indicator: "clip"` (on `Tabs` and `TabLinks`; `"glide"` is the default) replaces the gliding bar or thumb with a copy
+of the strip painted in the selected style — the underline's bar and colour, or the filled pill — clipped to the
+selected tab with `clip-path: inset(…)`. The clip slides on a click (`--tabs-clip-duration`, `--ease-out`) and jumps on
+the arrow keys, Home, End and a resize, so the text changes colour exactly at the indicator's edge instead of two
+colours fading. The copy is cloned from the real tabs by tabs.js (shared/js/clip.js, which Segmented shares),
+`aria-hidden`, inert and out of the pointer's way; it sits inside the strip, so a strip that scrolls carries it.
+Vertical lists and right-to-left pages measure the same way. Forced colours hide the copy and keep the real selected
+state; without the script the ordinary indicator shows.
+
 ### [Prose](./reference/components-prose.md)
 
 ```ts
@@ -2254,6 +2267,9 @@ Card({ title: "Pro", body: "$24 / month", attrs: effectAttrs({ tilt: 8 }) });
 html`<div class="grid grid--3" ${renderAttrs(effectAttrs({ spotlight: true }))}>${planCards}</div>`;
 Form({ attrs: effectAttrs({ focusGlide: true }), content: signupFields });
 Card({ title: "Pro", href: "/plans/pro", interactive: true, attrs: effectAttrs({ morph: "plan-pro" }) });
+html`<div aria-busy="true"><span ${renderAttrs(effectAttrs({ shimmer: "busy" }))}>Reading 14 documents…</span></div>`;
+Card({ title: "Team", body: "$24 per seat", attrs: effectAttrs({ beam: { speed: "slow" } }) });
+html`<ul class="launcher" ${renderAttrs(effectAttrs({ dock: true }))}>${launcherItems}</ul>`;
 ```
 
 `effectAttrs()` (from `@tundralibs/ui/effects`) returns `data-*` attributes to spread into any component's `attrs`, or
@@ -2277,6 +2293,27 @@ script, and under reduced motion and in forced colours each one stands still.
 - `morph` names an element for a shared-element transition: when a rAPId swap (which rides a View Transition) replaces
   it with an element carrying the same name, a card in a list and the hero of its page, the one grows into the other.
   Give each element on a page its own name. Browsers without View Transitions just swap.
+
+- `shimmer` sends a narrow soft band of light across muted text, then pauses: "working", without a spinner and without
+  hiding the words. It is CSS only (`background-clip: text`); the resting text is `--color-text-muted`, which clears
+  4.5:1 on surface and canvas in both palettes, and the band is `--color-text` (`--shimmer-rest`, `--shimmer-light`,
+  `--shimmer-duration` retune it). `"busy"` shimmers only while the element, or a region around it, is
+  `aria-busy="true"`, so it follows the work with no script of its own. Reduced motion leaves the muted text still;
+  forced colours show plain text. An effect attribute rather than a class so it merges into any component's `attrs`
+  beside the others.
+- `beam` sends a short light round the element's border, following its radius: a conic gradient on a registered
+  `--beam-angle`, masked to the border ring. `speed` is `"fast"` (3 s a lap), `"calm"` (6 s, the default) or `"slow"`
+  (10 s); `--beam-color`, `--beam-glint`, `--beam-width` and `--beam-duration` retune it. It only paints. An
+  unregistered custom property animates in one jump, so effects.js adds the light only where `CSS.registerProperty` and
+  `mask-composite` exist (the same support as `@property`); elsewhere, and without the script, the border is simply
+  accent-coloured. The light holds still under reduced motion; forced colours keep the plain border. One per screen.
+- `dock`, on a flex row of items, grows each item by how close a mouse pointer is (a Gaussian of its distance, up to
+  1.75× or the number given) from the row's bottom edge while its neighbours move aside — `scale` and `translate` only,
+  measured at rest so the growth never feeds back — and widens the row's ground by `--dock-spread` each side (its
+  `::before`, inheriting the row's background, border, radius and shadow). Items are the row's children, or the
+  `[data-dock-item]`s inside it. Only with a hovering fine pointer and a mouse, never under reduced motion; it settles
+  back in 200ms when the pointer leaves. Keyboard focus magnifies nothing: give each item a name and `tipAttrs(label)`
+  and focus shows the tip. Decoration for a launcher, not a working toolbar.
 
 Scripts reach two of them directly: `uiEffects.ripple(el, x?, y?)` and `uiEffects.burst(el)`.
 
@@ -2759,6 +2796,7 @@ the full image without the script): keys, swipe, counter, caption, backdrop clic
 Reveal({ content: html`<h2>Why teams switch</h2>`, effect: "rise", tag: "section" });
 RevealGroup({ items: cards, stagger: true }); // one after another
 Parallax({ content: html`<img src="/img/texture.png" alt="">`, speed: "slow" });
+Reveal({ content: html`<img src="/img/harbour.jpg" alt="The harbour at dawn">`, effect: "clip", from: "left" });
 LazySection({ id: "customers", action: "/fragments/customers", placeholder: SkeletonCard() });
 ```
 
@@ -2768,6 +2806,14 @@ IntersectionObserver. `rise` and `scale` never make it transparent, so a heading
 on load; `once: false` replays); the stagger is a `--reveal-index` set through the CSSOM; parallax is a rAF-throttled
 transform, off under reduced motion and on coarse pointers. A lazy section calls `window.rapid.swap()` as it nears the
 viewport when the runtime is present — on a plain page it simply shows what it carries.
+
+`effect: "clip"` uncovers the block from an edge as it enters the viewport, once: a `clip-path: inset(…)` animation from
+`from` — `"bottom"` (the default), `"top"`, `"left"`, `"right"` or `"center"`, physical sides — to the whole box, with
+an image directly inside (or anything marked `data-reveal-media`) settling from a slight zoom over the same time
+(`--reveal-clip-duration`, `--reveal-clip-zoom`, `--reveal-clip-radius`). The fill is `backwards` only, so nothing stays
+clipped once it has played. While it waits the block is transparent rather than clipped (an element's own clip-path
+hides it from the observer that reveals it), and a block the page jumps past is revealed like any other. Under reduced
+motion and on paper it is simply there.
 
 ### [ScrollProgress, CountUp, ScrollSteps](./reference/components-reveal.md)
 

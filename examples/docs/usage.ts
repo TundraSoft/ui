@@ -1909,6 +1909,23 @@ const ownUsage: Record<string, UsageExample[]> = {
           inputAttrs: { "data-table-filter": "" },
         }),
     },
+    {
+      title: "A period switch whose text turns at the thumb's edge",
+      note:
+        '`indicator: "clip"` paints a copy of the labels in the checked style, clipped to the thumb: it slides with a click and jumps with the arrow keys.',
+      render: () =>
+        Segmented({
+          id: "period",
+          name: "period",
+          ariaLabel: "Period",
+          value: "week",
+          indicator: "clip",
+          options: [{ value: "day", label: "Day" }, { value: "week", label: "Week" }, {
+            value: "month",
+            label: "Month",
+          }],
+        }),
+    },
   ],
   "components/select": [
     {
@@ -2155,6 +2172,34 @@ const ownUsage: Record<string, UsageExample[]> = {
     },
   ],
   "components/tabs": [
+    {
+      title: "Pills whose text changes colour at the pill's edge",
+      note:
+        '`indicator: "clip"`: a copy of the strip in the selected style is clipped to the selected tab and the clip slides on a click (the arrow keys jump). `TabLinks` takes it too.',
+      render: () =>
+        Tabs({
+          id: "range",
+          variant: "pills",
+          indicator: "clip",
+          ariaLabel: "Range",
+          items: [
+            {
+              id: "range-7d",
+              label: "7 days",
+              content: html`
+                <p>Last week.</p>
+              `,
+            },
+            {
+              id: "range-30d",
+              label: "30 days",
+              content: html`
+                <p>Last month.</p>
+              `,
+            },
+          ],
+        }),
+    },
     {
       title: "Tabs that are pages",
       note:

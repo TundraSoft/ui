@@ -79,8 +79,16 @@
   --reveal-clip-from: inset(50% 50% 50% 50% round var(--reveal-clip-radius, 0));
 }
 
+/* Waiting, the block is transparent rather than clipped: an element's own
+   clip-path counts against its intersection, so a fully clipped block
+   would never be seen by the IntersectionObserver that reveals it. The
+   animation's `backwards` fill holds the clip from the frame it starts. */
+.js .reveal[data-reveal="clip"] {
+  transition: none;
+}
+
 .js .reveal[data-reveal="clip"]:not(.is-revealed) {
-  clip-path: var(--reveal-clip-from);
+  opacity: 0;
 }
 
 .js .reveal[data-reveal="clip"]:not(.is-revealed) > :is(img, video, picture),
@@ -118,6 +126,7 @@
 @media (prefers-reduced-motion: reduce) {
   .js .reveal[data-reveal="clip"]:not(.is-revealed),
   .js .reveal[data-reveal="clip"].is-revealed {
+    opacity: 1;
     clip-path: none;
     animation: none;
   }

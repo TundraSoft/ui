@@ -5201,5 +5201,6 @@ export const catalogueCss =
 .cat-dock { display: flex; align-items: flex-end; gap: var(--space-2); margin: 0; padding: var(--space-2); list-style: none; border: var(--border-width) solid var(--color-border); border-radius: var(--radius-lg); background: var(--color-surface); box-shadow: var(--shadow-lg); }
 .cat-dock__item { display: grid; place-items: center; width: var(--control-height-lg); height: var(--control-height-lg); border-radius: var(--radius-md); background: var(--color-surface-sunken); color: var(--color-text); }
 .cat-dock__item:focus-visible { outline: var(--ring-width) solid var(--ring-color); outline-offset: var(--ring-offset); }
+.cat-plan > .badge { align-self: flex-start; }
 .cat-plan { display: flex; flex-direction: column; gap: var(--space-1); padding: var(--space-4); border: var(--border-width) solid var(--color-border); border-radius: var(--radius-lg); background: var(--color-surface); }
 `;

@@ -145,7 +145,7 @@ export function entry(routes: DemoRoutes, _state: CatalogueState): CatalogueEntr
           Card({
             title: "Fast",
             body: "3 s a lap.",
-            attrs: { class: "cat-narrow", ...effectAttrs({ beam: { speed: "fast" } }) },
+            attrs: { id: "cat-fx-beam-fast", class: "cat-narrow", ...effectAttrs({ beam: { speed: "fast" } }) },
           }),
           Card({
             title: "Slow",

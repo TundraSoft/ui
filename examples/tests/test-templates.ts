@@ -572,6 +572,128 @@ function doubledAttributes(markup: string, name: string): string[] {
   );
 }
 
+/* ------------- round 4 effects: clip tabs / segmented, shimmer, beam, dock, clip reveal */
+{
+  const { Segmented } = await import("../../components/segmented/segmented.ts");
+  const { Reveal, RevealGroup } = await import("../../components/reveal/reveal.ts");
+  const { effectAttrs } = await import("../../components/effects/effects.ts");
+  const fnv = (text: string) => {
+    let h = 0x811c9dc5;
+    for (let i = 0; i < text.length; i++) h = Math.imul(h ^ text.charCodeAt(i), 0x01000193) >>> 0;
+    return h.toString(16);
+  };
+  const items = [
+    { id: "a", label: "A", content: html`<p>a</p>` },
+    { id: "b", label: "B", content: html`<p>b</p>`, disabled: true },
+  ];
+  const tabs = (extra: Record<string, unknown> = {}) =>
+    out(
+      html`${Tabs({ id: "t", items, ariaLabel: "x", ...extra })}${
+        Tabs({ items, variant: "pills", orientation: "vertical", active: "a", ...extra })
+      }${
+        TabLinks({
+          items: [{ label: "A", href: "/a", current: true, count: 3 }],
+          variant: "pills",
+          orientation: "vertical",
+          ...extra,
+        })
+      }`,
+    );
+  const seg = (extra: Record<string, unknown> = {}) =>
+    out(Segmented({
+      id: "s",
+      name: "s",
+      value: "a",
+      size: "sm",
+      block: true,
+      ariaLabel: "S",
+      options: [{ value: "a", label: "A", count: 2, alert: true }, { value: "b", label: "B", disabled: true }],
+      ...extra,
+    }));
+  const reveals = out(
+    html`${
+      (["fade", "rise", "scale", "blur"] as const).map((effect) =>
+        Reveal({ content: html`x`, effect, delay: "2", hide: true, once: false, from: "left" })
+      )
+    }${RevealGroup({ items: [html`a`], effect: "fade", tag: "ul" })}`,
+  );
+  const fx = JSON.stringify(
+    effectAttrs({
+      ripple: true,
+      magnetic: 0.2,
+      tilt: true,
+      spotlight: true,
+      burst: "click",
+      focusGlide: true,
+      morph: "m",
+    }),
+  );
+  // Without the new options every one renders what it always did, to the
+  // byte (FNV-1a of the render, taken against 0.38.0's templates; change
+  // the constants only with a deliberate change to that markup).
+  const fresh = { tabs: fnv(tabs()), seg: fnv(seg()), reveals: fnv(reveals), fx: fnv(fx) };
+  check(
+    fresh.tabs === "e8b133e6" && fresh.seg === "5e69550a" && fresh.reveals === "d2a34cb5" && fresh.fx === "fa249c06",
+    `Tabs / Segmented / Reveal / effectAttrs without the round-4 options changed their markup (${
+      JSON.stringify(fresh)
+    })`,
+  );
+  check(tabs({ indicator: "glide" }) === tabs(), 'Tabs({ indicator: "glide" }) is not the default');
+  check(seg({ indicator: "glide" }) === seg(), 'Segmented({ indicator: "glide" }) is not the default');
+  const clipTabs = tabs({ indicator: "clip" });
+  check(
+    (clipTabs.match(/class="tabs[^"]*\btabs--clip\b/g) ?? []).length === 3 && !clipTabs.includes("tabs__clip"),
+    `Tabs / TabLinks({ indicator: "clip" }): a class on the root and no copy in the markup (the script clones it) (${clipTabs})`,
+  );
+  const clipSeg = seg({ indicator: "clip" });
+  check(
+    /class="segmented [^"]*segmented--clip"/.test(clipSeg) && !clipSeg.includes("segmented__clip") &&
+      clipSeg.replace(" segmented--clip", "") === seg(),
+    `Segmented({ indicator: "clip" }) adds more than its class (${clipSeg})`,
+  );
+
+  const clip = (from?: "bottom" | "top" | "left" | "right" | "center") =>
+    out(Reveal({ content: html`<img src="a.jpg" alt="">`, effect: "clip", from }));
+  check(
+    clip().includes('data-reveal="clip"') && !clip().includes("data-reveal-from") &&
+      !clip("bottom").includes("data-reveal-from") && clip("center").includes('data-reveal-from="center"'),
+    `Reveal({ effect: "clip" }): bottom is the unmarked default, other edges are named (${clip("center")})`,
+  );
+  const group = out(RevealGroup({ items: [html`a`, html`b`], effect: "clip", from: "right" }));
+  check(
+    (group.match(/data-reveal="clip" data-reveal-from="right"/g) ?? []).length === 2,
+    `RevealGroup({ effect: "clip", from }) does not pass the edge to each item (${group})`,
+  );
+
+  const attrs = effectAttrs({ shimmer: true, beam: true, dock: true });
+  check(
+    attrs["data-shimmer"] === "" && attrs["data-beam"] === "" && attrs["data-dock"] === "",
+    `effectAttrs({ shimmer, beam, dock }) (${JSON.stringify(attrs)})`,
+  );
+  const tuned = effectAttrs({ shimmer: "busy", beam: { speed: "fast" }, dock: 1.5 });
+  const calm = effectAttrs({ beam: { speed: "calm" } });
+  check(
+    tuned["data-shimmer"] === "busy" && tuned["data-beam"] === "fast" && tuned["data-dock"] === "1.5" &&
+      calm["data-beam"] === "",
+    `effectAttrs: shimmer "busy", beam speed, dock scale (${JSON.stringify({ tuned, calm })})`,
+  );
+  const off = effectAttrs({ shimmer: false, beam: false, dock: false });
+  check(
+    off["data-shimmer"] === undefined && off["data-beam"] === undefined && off["data-dock"] === undefined,
+    "effectAttrs: a false shimmer / beam / dock still adds an attribute",
+  );
+
+  // The clip copy is cloned from the real items by one shared helper.
+  const clipJs = await readTextFile("shared/js/clip.js");
+  const tabsJs = await readTextFile("components/tabs/tabs.js");
+  const segJs = await readTextFile("components/segmented/segmented.js");
+  check(
+    /globalThis\.uiClip = \{ sync, place, instant \}/.test(clipJs) && tabsJs.includes("uiClip.sync") &&
+      segJs.includes("uiClip.sync") && !/createElement\("span"\)/.test(tabsJs + segJs),
+    "Tabs and Segmented must build the clip copy through shared/js/clip.js",
+  );
+}
+
 /* ----------------------------------------------------- one class per tag */
 {
   const sw = out(Switch({ label: "x", attrs: { class: "own" } }));
