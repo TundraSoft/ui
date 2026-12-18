@@ -1,13 +1,13 @@
 .sr-only {
-  position: absolute;
-  width: 1px;
-  height: 1px;
-  padding: 0;
-  margin: -1px;
-  overflow: hidden;
-  clip: rect(0, 0, 0, 0);
-  white-space: nowrap;
-  border: 0;
+  @mixin visually-hidden;
+}
+
+/* An inverse ground's container: the one place the token re-map expands
+   (styles/mixins.css). The band around it keeps the page's values under
+   private names (`inverse-band`); Section, Hero, SiteFooter and the
+   AuthLayout's narrative render the attribute. */
+[data-ground="inverse"] {
+  @mixin inverse-remap;
 }
 
 .container {

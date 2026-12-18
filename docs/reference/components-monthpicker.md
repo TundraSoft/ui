@@ -83,6 +83,7 @@ Every piece of text a `MonthPicker` renders.
 | `months` | `string[]` | yes | Twelve month names, January first (the `DatePicker`'s by default): the cells' accessible names and the trigger's text. Set them (or `monthsShort`) and the script keeps them; left alone, it takes the names from `Intl` when the page declares a language other than English, and these are what an English page, or one without `Intl`, shows. |
 | `monthsShort` | `string[]` | yes | Twelve short names, January first: the cells' text, and a range's trigger. |
 | `month` | `string` | yes | A month with its year — a cell's accessible name, the trigger's text. @default "{month} {year}" |
+| `clear` | `string` | yes | Accessible name of the × that empties the field (`clearable`). @default "Clear month" |
 
 ### `YearPickerLabels`
 
@@ -96,6 +97,7 @@ Every piece of text a `YearPicker` renders.
 | `previous` | `string` | yes | The button that pages twelve years back. @default "Previous 12 years" |
 | `next` | `string` | yes | The button that pages twelve years on. @default "Next 12 years" |
 | `format` | `string` | yes | The hint inside the no-script field. @default "YYYY" |
+| `clear` | `string` | yes | Accessible name of the × that empties the field (`clearable`). @default "Clear year" |
 
 ### `PeriodPickerProps`
 
@@ -109,6 +111,8 @@ The props `MonthPicker` and `YearPicker` share.
 | `align` | `"start" | "end"` |  | Which edge of the trigger the floating panel aligns to. |
 | `inline` | `boolean` |  | Render the panel in normal flow instead of floating below the trigger. An inline panel is page content: a pick, Escape or a click elsewhere leaves it open (the trigger still toggles it). |
 | `disabled` | `boolean` |  | Disable the trigger, the field and every cell. |
+| `size` | `InputSize` |  | The trigger's height and type, as `Input({ size })`. @default "md" |
+| `clearable` | `boolean` |  | A × beside the value while there is one: it empties the field (and a range's end), fires `change` and returns focus to the trigger. Hidden without the script (the native field is the control then). @default false |
 | `required` | `boolean` |  | A value must be picked. The native field carries `required`, so a page without the script enforces it; enhanced, the field stays in the page (hidden by CSS) and reports through the trigger — `Form({ validate: true })` shows the message in the field's error slot, a plain form blocks the submit and shows it the same way. The server must check it either way. |
 | `requiredMessage` | `string` |  | Text shown when `required` fails, instead of the browser's wording. |
 | `invalid` | `boolean` |  | Paint the error state on the trigger (a server-side `RapidFormError` for this field). |
@@ -354,6 +358,6 @@ Classes defined by `components/monthpicker/monthpicker.css` — structural, toke
 
 `components/monthpicker/monthpicker.js` ships in `ui.js` (delegated on `document`, re-initialised after a rAPId swap).
 
-Attributes it reads or writes: `data-initial`, `data-label-end`, `data-label-month`, `data-label-placeholder`, `data-label-start`, `data-monthpicker`, `data-monthpicker-end`, `data-monthpicker-fixed-names`, `data-monthpicker-heading`, `data-monthpicker-inline`, `data-monthpicker-label`, `data-monthpicker-max`, `data-monthpicker-min`, `data-monthpicker-nav`, `data-monthpicker-panel`, `data-monthpicker-range`, `data-monthpicker-today`, `data-monthpicker-trigger`, `data-monthpicker-value`, `data-monthpicker-view`, `data-msg-incomplete`, `data-validate-proxy`, `data-value`.
+Attributes it reads or writes: `data-initial`, `data-label-end`, `data-label-month`, `data-label-placeholder`, `data-label-start`, `data-monthpicker`, `data-monthpicker-clear`, `data-monthpicker-end`, `data-monthpicker-fixed-names`, `data-monthpicker-heading`, `data-monthpicker-inline`, `data-monthpicker-label`, `data-monthpicker-max`, `data-monthpicker-min`, `data-monthpicker-nav`, `data-monthpicker-panel`, `data-monthpicker-range`, `data-monthpicker-today`, `data-monthpicker-trigger`, `data-monthpicker-value`, `data-monthpicker-view`, `data-msg-incomplete`, `data-validate-proxy`, `data-value`.
 
 Events: `monthpicker:change`, `monthpicker:refresh`.

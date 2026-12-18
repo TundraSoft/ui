@@ -7,6 +7,19 @@
 import { type Html, html } from "@tundralibs/rapid/ui";
 
 /**
+ * How wide a frame's content column runs: `fluid` fills the frame (from
+ * 1400px capped at `--layout-max-width`), `boxed` caps and centres it.
+ */
+export type LayoutWidth = "fluid" | "boxed";
+
+/**
+ * How wide the header's contents run: `full` spans the viewport (the
+ * default); `boxed` keeps the header's ground full width but lines its
+ * contents up with a boxed content column (`--layout-max-width`).
+ */
+export type LayoutHeaderWidth = "full" | "boxed";
+
+/**
  * `<header class="layout__header">`, or nothing when there is neither a
  * row nor a subheader. With a subheader the header wraps
  * (`.layout__header--sub`) and the strip takes a line of its own; it never

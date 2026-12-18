@@ -9,6 +9,12 @@
  * grid's `data-label-count-one`, `data-label-count-other` and
  * `data-label-select-all` (`{n}` = the number); English only for
  * hand-written markup. Set up on load and for every grid a swap brings.
+ *
+ * Range: a checkbox toggled with Shift held (a Shift+click on it or on the
+ * card that is its label, or Shift+Space on it) gives every enabled box
+ * between it and the box toggled last the same state, as a table's rows
+ * do. The `change` event carries no modifier keys, so the Shift of the
+ * click or key that caused it is remembered for the one task.
  */
 (() => {
   const boxesOf = (grid) =>
@@ -42,10 +48,38 @@
     }
   }
 
+  /** The box each grid toggled last: the other end of a Shift range. */
+  const anchors = new WeakMap();
+  /** Shift was held on the click or key that is about to toggle a box. */
+  let shifted = false;
+  const remember = (event) => {
+    if (!event.target.closest?.("[data-card-grid]")) return;
+    // A label's click forwards a second click to its box, which may not
+    // carry the modifiers: keep what the first one said.
+    shifted ||= event.shiftKey;
+    // Only for the change this click or key causes, which comes in the same task.
+    setTimeout(() => (shifted = false));
+  };
+  document.addEventListener("click", remember, true);
+  // Space toggles a checkbox on keyup, through a click that may not carry Shift.
+  document.addEventListener("keyup", (event) => {
+    if (event.key === " " && event.target.matches?.("[data-card-select]")) remember(event);
+  }, true);
+
   document.addEventListener("change", (event) => {
-    if (!event.target.matches?.("[data-card-select]")) return;
-    const grid = event.target.closest("[data-card-grid]");
-    if (grid) refresh(grid);
+    const box = event.target;
+    if (!box.matches?.("[data-card-select]")) return;
+    const grid = box.closest("[data-card-grid]");
+    if (!grid) return;
+    const anchor = anchors.get(grid);
+    if (shifted && anchor && anchor !== box && anchor.isConnected) {
+      const boxes = boxesOf(grid);
+      const [a, b] = [boxes.indexOf(anchor), boxes.indexOf(box)].sort((x, y) => x - y);
+      if (a >= 0) boxes.slice(a, b + 1).forEach((other) => setBox(other, box.checked));
+    }
+    shifted = false;
+    anchors.set(grid, box);
+    refresh(grid);
   });
 
   document.addEventListener("click", (event) => {

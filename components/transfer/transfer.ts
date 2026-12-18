@@ -77,27 +77,12 @@ export type TransferProps = {
   targetTitle?: string;
   /** A search box above each list that filters its items. @default true */
   searchable?: boolean;
-  /**
-   * Older form of `labels.searchPlaceholder`: still honoured, and wins over it when both are set.
-   * @deprecated Use `labels.searchPlaceholder`.
-   */
-  searchPlaceholder?: string;
   /** @default "md" */
   size?: TransferSize;
   /** At least one item must be chosen. */
   required?: boolean;
   /** Text for `required` (→ `data-msg-required` on the native select). */
   requiredMessage?: string;
-  /**
-   * Older form of `labels.empty`: still honoured, and wins over it when both are set.
-   * @deprecated Use `labels.empty`.
-   */
-  emptyText?: string;
-  /**
-   * Older form of `labels.noMatch`: still honoured, and wins over it when both are set.
-   * @deprecated Use `labels.noMatch`.
-   */
-  noMatchText?: string;
   disabled?: boolean;
   /** Built-in text; see `TransferLabels`. */
   labels?: Partial<TransferLabels>;
@@ -127,9 +112,6 @@ export function Transfer(props: TransferProps): Html {
   const l = resolveLabels(TRANSFER_LABELS, props.labels, {
     sourceTitle: props.sourceTitle,
     targetTitle: props.targetTitle,
-    searchPlaceholder: props.searchPlaceholder,
-    empty: props.emptyText,
-    noMatch: props.noMatchText,
   });
   const id = props.id;
   const size = props.size ?? "md";

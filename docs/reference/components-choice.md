@@ -42,6 +42,11 @@ ChoiceGroup(props: ChoiceGroupProps): Html
 
 Several choices stacked, or in a row with `inline`.
 
+When to use: a plain list of checkboxes, or radios when the options are
+many or long. Two to five short single choices read better as a
+`Segmented`; options that each need a description or a price are a
+`ChoiceCardGroup`.
+
 ## Types
 
 ### `ChoiceType`
@@ -66,6 +71,8 @@ Several choices stacked, or in a row with `inline`.
 | `invalid` | `boolean` |  | The invalid state without a message of its own. |
 | `indeterminate` | `boolean` |  | Checkbox only: the "some, not all" state. HTML has no attribute for it, so the box carries `data-indeterminate` and choice.js sets the property on load and after a swap; the mark goes once the box is changed. Without the script the box shows as the server rendered it, unchecked or checked: CSS could not tell when to stop drawing a dash, and assistive technology would hear "not checked" either way. |
 | `selectAll` | `string` |  | Checkbox only: makes this the "select all" box of the checkboxes named `selectAll` in the same form (choice.js). Checking it checks them all, clearing it clears them, and it shows checked, unchecked or indeterminate as they change. Do not give it that same `name`. Without the script it is a plain checkbox. |
+| `size` | `InputSize` |  | The box's size and the label's type, from `--control-height-<size>` (half of it). @default "md" |
+| `requiredMessage` | `string` |  | Text shown when `required` fails, instead of the browser's wording. |
 | `attrs` | `Attrs` |  | Extra attributes on the `<input>`; a `class` merges. |
 
 ### `ChoiceGroupProps`
@@ -207,7 +214,7 @@ ChoiceGroup({
 
 Classes defined by `components/choice/choice.css` — structural, token-driven; override from an unlayered stylesheet (see [Theming](../UI-Theming.md)):
 
-`.choice`, `.choice--described`, `.choice-group`, `.choice-group--inline`, `.choice__dash`, `.choice__error`, `.choice__hint`, `.choice__input`, `.choice__input--invalid`, `.choice__label`, `.choice__mark`, `.choice__tick`
+`.choice`, `.choice--described`, `.choice--lg`, `.choice--sm`, `.choice-group`, `.choice-group--inline`, `.choice__dash`, `.choice__error`, `.choice__hint`, `.choice__input`, `.choice__input--invalid`, `.choice__label`, `.choice__mark`, `.choice__tick`
 
 ## Behaviour
 

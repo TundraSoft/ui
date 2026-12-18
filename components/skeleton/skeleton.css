@@ -164,14 +164,35 @@
    wears a translucent veil with the same shimmer, and ignores pointer
    events, so a double click can't fire a second request. Set only by the
    script (`data-busy`); the rAPId runtime sets `aria-busy` itself. */
-[data-busy] {
+/* `:where()`: a component's own `position` (sticky, absolute) wins. */
+:where([data-busy]) {
   position: relative;
-  /* The shimmer band starts a region's width to the left (translateX(-100%)):
-     unclipped, it swept over whatever sat beside the region (the sidebar).
-     `clip`, not `hidden`: no scroll box, so sticky children and the region's
-     own scroll position are untouched. */
-  overflow: clip;
+}
+
+[data-busy] {
   pointer-events: none;
+}
+
+/* The shimmer band starts a region's width to the left (translateX(-100%)):
+   unclipped, it swept over whatever sat beside the region (the sidebar).
+   `clip`, not `hidden`: no scroll box, so sticky children are untouched. */
+[data-busy]:not([data-busy-scroll]) {
+  overflow: clip;
+}
+
+/* A region that is its own scroll box (a chat pane, a capped table, a
+   split layout's detail; busy.js marks it `data-busy-scroll`) keeps its
+   overflow: clipping it would throw it back to the top for the length of
+   the request. A veil inside a scroll box scrolls away with the content,
+   so the region dims as a whole instead. */
+[data-busy][data-busy-scroll] {
+  opacity: 0.55;
+  transition: opacity var(--duration-fast) var(--ease-out);
+}
+
+[data-busy][data-busy-scroll]::before,
+[data-busy][data-busy-scroll]::after {
+  display: none;
 }
 
 [data-busy]::after {

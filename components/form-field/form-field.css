@@ -25,17 +25,118 @@
   color: var(--color-danger);
 }
 
+/* The other convention: the fields that may stay empty say so. */
+.form-field__optional {
+  margin-inline-start: var(--space-1);
+  color: var(--color-text-muted);
+  font-weight: var(--font-weight-normal);
+}
+
+/* A validateAction check that passed (form.js, data-msg-valid). */
+.form-field__valid {
+  font-size: var(--font-size-xs);
+  color: var(--color-success);
+}
+
+/*
+ * Horizontal field: the label beside the control from 768px, centred on
+ * the control's first line; help, error and counter sit under the control.
+ */
+@media screen and (min-width: 768px) {
+  .form-field--horizontal {
+    display: grid;
+    grid-template-columns: var(--form-field-label-width, 12rem) minmax(0, 1fr);
+    column-gap: var(--space-4);
+    row-gap: var(--space-1);
+    align-items: start;
+  }
+
+  .form-field--horizontal > * {
+    grid-column: 2;
+  }
+
+  .form-field--horizontal > .form-field__label {
+    grid-column: 1;
+    grid-row: 1 / span 4;
+    display: flex;
+    align-items: center;
+    min-height: var(--control-height-md);
+  }
+}
+
+/* A group of fields: a native fieldset, framed by nothing but its legend. */
+.form-fieldset {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+
+/* Floated, the legend is an ordinary flex item (not drawn into the
+   border), so the fieldset's gap spaces it like everything else. */
+.form-fieldset__legend {
+  float: inline-start;
+  width: 100%;
+  margin-block-end: var(--space-1);
+  padding: 0;
+  font-size: var(--font-size-sm);
+  font-weight: var(--font-weight-medium);
+  color: var(--color-text);
+}
+
+.form-fieldset__description {
+  margin: 0;
+  font-size: var(--font-size-xs);
+  color: var(--color-text-muted);
+}
+
+.form-fieldset__content {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+}
+
+@media screen and (min-width: 768px) {
+  .form-fieldset--horizontal {
+    display: grid;
+    grid-template-columns: var(--form-field-label-width, 12rem) minmax(0, 1fr);
+    column-gap: var(--space-4);
+    row-gap: var(--space-2);
+  }
+
+  .form-fieldset--horizontal > .form-fieldset__legend {
+    grid-column: 1;
+    grid-row: 1 / span 3;
+    float: none;
+  }
+
+  .form-fieldset--horizontal > :not(legend) {
+    grid-column: 2;
+  }
+}
+
+/*
+ * The grid sizes its columns from its own width (a container query), so a
+ * narrow card, modal or panel stacks its fields on any screen. Tracks are
+ * minmax(0, 1fr): a bare 1fr is minmax(auto, 1fr) and never shrinks below
+ * a field's content, which pushed composite fields past the grid.
+ */
 .form-grid {
   display: grid;
-  grid-template-columns: repeat(12, 1fr);
+  grid-template-columns: repeat(12, minmax(0, 1fr));
   gap: var(--space-4);
+  container-type: inline-size;
 }
 
 .form-grid > * {
   grid-column: span 12;
+  min-width: 0;
 }
 
-@media screen and (min-width: 768px) {
+@container (min-width: 36rem) {
   .form-grid > .form-grid__col-6 {
     grid-column: span 6;
   }
@@ -49,8 +150,27 @@
   }
 }
 
+/* No container queries (Firefox before 110): the viewport decides, as before. */
+@supports not (container-type: inline-size) {
+  @media screen and (min-width: 768px) {
+    .form-grid > .form-grid__col-6 {
+      grid-column: span 6;
+    }
+
+    .form-grid > .form-grid__col-4 {
+      grid-column: span 4;
+    }
+
+    .form-grid > .form-grid__col-3 {
+      grid-column: span 3;
+    }
+  }
+}
+
+/* Buttons at the row's end, wrapping onto a second line rather than off-screen. */
 .form-actions {
   display: flex;
+  flex-wrap: wrap;
   justify-content: flex-end;
   gap: var(--space-2);
   margin-top: var(--space-2);

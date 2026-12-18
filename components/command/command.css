@@ -170,18 +170,14 @@
   background: transparent;
 }
 
-.command__kbd {
+/* A command's shortcut: ShortcutKeys keycaps at the row's end. */
+.command__shortcut {
+  flex: 0 0 auto;
   display: inline-flex;
-  align-items: center;
-  padding: 1px var(--space-2);
-  border-radius: var(--radius-sm);
-  background: var(--color-surface-sunken);
-  font-family: var(--font-family-mono);
-  font-size: var(--font-size-2xs);
-  color: var(--color-text-muted);
 }
 
-.command__item[data-active] .command__kbd {
+.command__item[data-active] .command__shortcut .kbd__key {
+  border-color: transparent;
   background: rgb(128 128 128 / 0.3);
   @supports (color: color-mix(in oklab, red, blue)) {
     background: color-mix(in oklab, var(--color-primary-contrast) 16%, transparent);
@@ -189,15 +185,45 @@
   color: var(--color-primary-contrast);
 }
 
+.command__item[data-active] .command__shortcut .kbd__plus {
+  color: var(--color-primary-contrast);
+}
+
+/* Dismiss: the esc keycap where there is a keyboard, an × on a touch
+   screen; named "Close" either way, never smaller than 24px. */
 .command__esc {
-  flex: 0 0 auto;
+  @mixin close-button;
+  margin: 0;
   border: var(--border-width) solid transparent;
-  cursor: pointer;
+  color: var(--color-text-muted);
+  @mixin press 0.96;
 }
 
 .command__esc:hover {
   border-color: var(--color-border-strong);
   color: var(--color-text);
+}
+
+.command__esc-icon {
+  display: none;
+}
+
+@media (pointer: coarse) {
+  .command__esc {
+    min-width: var(--control-height-md);
+    min-height: var(--control-height-md);
+    margin-block: calc((24px - var(--control-height-md)) / 2);
+    margin-inline-end: calc(-1 * var(--space-2));
+  }
+
+  .command__esc-key,
+  .command__hint {
+    display: none;
+  }
+
+  .command__esc-icon {
+    display: inline-flex;
+  }
 }
 
 .command__empty {
@@ -236,7 +262,15 @@
     justify-content: flex-start;
   }
 
-  .command__trigger .command__kbd {
+  .command__trigger .shortcut-keys {
     margin-inline-start: auto;
+  }
+}
+
+/* High contrast: the active option keeps a ring (its ink fill is dropped). */
+@media (forced-colors: active) {
+  .command__item[data-active] {
+    outline: var(--ring-width) solid Highlight;
+    outline-offset: calc(-1 * var(--ring-width));
   }
 }

@@ -32,7 +32,7 @@ export function entry(_routes: DemoRoutes, _state: CatalogueState): CatalogueEnt
           ${Tour({
             id: "cat-tour-1",
             startOn: startModes[1],
-            label: "Getting started",
+            ariaLabel: "Getting started",
             steps: [
               {
                 target: "#cat-tour-t1",

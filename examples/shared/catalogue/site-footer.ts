@@ -29,8 +29,8 @@ const brand = html`
   <span class="sidebar__brand-mark">A</span> Acme
 `;
 const social = [
-  { label: "Acme on the web", href: "#", icon: Icon("globe", { size: 16 }) },
-  { label: "Email Acme", href: "#", icon: Icon("mail", { size: 16 }) },
+  { ariaLabel: "Acme on the web", href: "#", icon: Icon("globe", { size: 16 }) },
+  { ariaLabel: "Email Acme", href: "#", icon: Icon("mail", { size: 16 }) },
 ];
 
 export function entry(_routes: DemoRoutes, _state: CatalogueState): CatalogueEntryInput {
@@ -60,6 +60,25 @@ export function entry(_routes: DemoRoutes, _state: CatalogueState): CatalogueEnt
         }),
       ),
       caseOf("columns only", SiteFooter({ columns: columns.slice(0, 3) })),
+      caseOf(
+        "ground inverse · headingLevel 2 · three columns fill the row (#cat-footer-inverse)",
+        SiteFooter({
+          id: "cat-footer-inverse",
+          brand,
+          tagline: "Invoices your customers pay on time.",
+          columns: columns.slice(0, 3),
+          bottom: html`
+            © 2026 Acme Inc.
+          `,
+          social,
+          ground: "inverse",
+          headingLevel: 2,
+        }),
+      ),
+      caseOf(
+        "ground sunken",
+        SiteFooter({ id: "cat-footer-sunken", columns: columns.slice(0, 2), ground: "sunken" }),
+      ),
       caseOf(
         "tag: div inside a layout's <footer> (#cat-footer-div); tag: footer is the default",
         html`

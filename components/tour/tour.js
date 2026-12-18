@@ -114,6 +114,9 @@
     }
     const c = card(root);
     c?.setAttribute("aria-labelledby", `${all[i].id}-title`);
+    // The step's text is read with its title when focus lands on the card.
+    if (all[i].querySelector(".tour__body[id]")) c?.setAttribute("aria-describedby", `${all[i].id}-body`);
+    else c?.removeAttribute("aria-describedby");
     const target = targetOf(all[i]);
     if (target) {
       target.scrollIntoView({ block: "center", inline: "nearest", behavior: reduced() ? "instant" : "smooth" });
@@ -194,6 +197,11 @@
     }
   });
 
+  // Next is the arrow that points along the line: → left to right, ← in RTL.
+  const rtl = (root) => getComputedStyle(card(root) ?? root).direction === "rtl";
+  const forward = (root) => (rtl(root) ? "ArrowLeft" : "ArrowRight");
+  const backward = (root) => (rtl(root) ? "ArrowRight" : "ArrowLeft");
+
   document.addEventListener("keydown", (event) => {
     const root = event.target.closest?.("[data-tour]");
     if (!root || !running.has(root)) return;
@@ -203,11 +211,11 @@
       event.preventDefault();
       event.stopPropagation();
       end(root, false);
-    } else if (event.key === "ArrowRight" && !typing) {
+    } else if (event.key === forward(root) && !typing) {
       event.preventDefault();
       if (run.index >= steps(root).length - 1) end(root, true);
       else show(root, run.index + 1);
-    } else if (event.key === "ArrowLeft" && !typing) {
+    } else if (event.key === backward(root) && !typing) {
       event.preventDefault();
       if (run.index > 0) show(root, run.index - 1);
     } else if (event.key === "Tab") {

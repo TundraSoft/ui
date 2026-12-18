@@ -91,7 +91,7 @@ row; `min` and `max` are the Repeater's own bounds, enforced here too
 tagsFrom(body: Body, name = …: string, separators = …: string[]): string[]
 ```
 
-The tags a `TagInput` posted, whichever way they came: one `<name>` per
+The tags a tag field (`Combobox({ multi, creatable, tags })`) posted, whichever way they came: one `<name>` per
 token (its script ran), or a single `<name>` holding the separated list
 (it did not). Trimmed, empties dropped, de-duplicated ignoring case (the
 first spelling wins). Pass the same `separators` the field was given;

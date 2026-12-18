@@ -12,7 +12,7 @@
 import { type Html, html } from "@tundralibs/rapid/ui";
 import { Alert, FormErrorAlert } from "../../components/alert/alert.ts";
 import { Avatar, AvatarGroup } from "../../components/avatar/avatar.ts";
-import { Badge, Chip } from "../../components/badge/badge.ts";
+import { Badge, Chip, Count } from "../../components/badge/badge.ts";
 import { Breadcrumb } from "../../components/breadcrumb/breadcrumb.ts";
 import { Button, ButtonGroup, CopyButton } from "../../components/button/button.ts";
 import { Card, CardEdit } from "../../components/card/card.ts";
@@ -21,7 +21,7 @@ import { CardFields } from "../../components/card-fields/card-fields.ts";
 import { Chart, ChartScript } from "../../components/chart/chart.ts";
 import { Checkbox, ChoiceGroup, Radio } from "../../components/choice/choice.ts";
 import { Accordion, Collapsible } from "../../components/collapsible/collapsible.ts";
-import { Combobox, ComboboxCreated, ComboboxList, TagInput } from "../../components/combobox/combobox.ts";
+import { Combobox, ComboboxCreated, ComboboxList } from "../../components/combobox/combobox.ts";
 import { ConsentBanner } from "../../components/consent/consent.ts";
 import { Command, CommandList } from "../../components/command/command.ts";
 import { DataTable, DataTableCellEditor, DataTableRows, RowActions } from "../../components/data-table/data-table.ts";
@@ -32,7 +32,7 @@ import { Dropzone } from "../../components/dropzone/dropzone.ts";
 import { Editor } from "../../components/editor/editor.ts";
 import { Empty } from "../../components/empty/empty.ts";
 import { Form } from "../../components/form/form.ts";
-import { FormActions, FormField, FormGrid } from "../../components/form-field/form-field.ts";
+import { FormActions, FormField, FormFieldset, FormGrid } from "../../components/form-field/form-field.ts";
 import { Grid, GridCol } from "../../components/grid/grid.ts";
 import { FloatingInput, Input, InputGroup, InputIcon } from "../../components/input/input.ts";
 import { Menu } from "../../components/menu/menu.ts";
@@ -56,7 +56,7 @@ import { Timeline } from "../../components/timeline/timeline.ts";
 import { TimePicker } from "../../components/timepicker/timepicker.ts";
 import { Toast, ToastRegion, undoAttrs, UndoToast } from "../../components/toast/toast.ts";
 import { Toolbar } from "../../components/toolbar/toolbar.ts";
-import { Tooltip } from "../../components/tooltip/tooltip.ts";
+import { InfoTip, tipAttrs } from "../../components/tooltip/tooltip.ts";
 import { Wizard } from "../../components/wizard/wizard.ts";
 import { ArticleLayout } from "../../layouts/article/article.ts";
 import { AuthLayout } from "../../layouts/auth/auth.ts";
@@ -86,7 +86,6 @@ import { usage as siteFooterUsage } from "./usage/site-footer.ts";
 import { usage as revealUsage } from "./usage/reveal.ts";
 import { usage as listGroupUsage } from "./usage/list-group.ts";
 import { usage as toggleUsage } from "./usage/toggle.ts";
-import { usage as kbdUsage } from "./usage/kbd.ts";
 import { usage as effectsUsage } from "./usage/effects.ts";
 import { usage as rollingNumberUsage } from "./usage/rolling-number.ts";
 import { usage as resendUsage } from "./usage/resend.ts";
@@ -170,7 +169,6 @@ const splitUsage: Record<string, UsageExample[]>[] = [
   revealUsage,
   listGroupUsage,
   toggleUsage,
-  kbdUsage,
   effectsUsage,
   rollingNumberUsage,
   resendUsage,
@@ -255,8 +253,8 @@ const ownUsage: Record<string, UsageExample[]> = {
     },
     {
       title: "Presence",
-      note: 'The dot carries sr-only text ("Online" by default); `statusLabel` words it.',
-      render: () => Avatar({ initials: "AL", status: "online", statusLabel: "Active now" }),
+      note: 'The dot carries sr-only text ("Online" by default); `labels` words it.',
+      render: () => Avatar({ initials: "AL", status: "online", labels: { online: "Active now" } }),
     },
     {
       title: "Who is on the project",
@@ -277,8 +275,13 @@ const ownUsage: Record<string, UsageExample[]> = {
     },
   ],
   "components/badge": [
-    { title: "A status with a dot", render: () => Badge({ label: "Overdue", variant: "danger", dot: true }) },
+    { title: "A status with a dot", render: () => Badge({ label: "Overdue", tone: "danger", dot: true }) },
     { title: "A removable filter chip", render: () => Chip({ label: "Status: Open", removable: true }) },
+    {
+      title: "A count beside a label",
+      note: "The one count pill every component uses: grouped, with the exact figure as a title behind a compact one.",
+      render: () => html`Inbox ${Count({ value: "1.2K", title: "1,204 unread", alert: true })}`,
+    },
   ],
   "components/breadcrumb": [
     {
@@ -319,7 +322,7 @@ const ownUsage: Record<string, UsageExample[]> = {
           iconOnly: true,
           variant: "ghost",
           iconStart: Icon("x", { size: 16 }),
-          attrs: { "aria-label": "Close" },
+          label: "Close",
         }),
     },
     {
@@ -353,7 +356,7 @@ const ownUsage: Record<string, UsageExample[]> = {
           body: html`
             <p>Last payment received 2 days ago.</p>
           `,
-          footer: Badge({ label: "Active", variant: "success", dot: true }),
+          footer: Badge({ label: "Active", tone: "success", dot: true }),
         }),
     },
     {
@@ -660,7 +663,7 @@ const ownUsage: Record<string, UsageExample[]> = {
           name: "client",
           label: "Client",
           creatable: true,
-          createLabel: 'Add "{value}" as a new client',
+          labels: { create: 'Add "{value}" as a new client' },
           required: true,
           options: [{ value: "c_101", label: "Northwind Traders" }, { value: "c_102", label: "Contoso Ltd" }],
         }),
@@ -675,36 +678,40 @@ const ownUsage: Record<string, UsageExample[]> = {
           query: "Fabrikam",
           options: [],
           create: "Fabrikam",
-          createLabel: 'Add "{value}" as a new client',
+          labels: { create: 'Add "{value}" as a new client' },
         }),
     },
     {
       title: "Free-text tags",
       note:
-        "Enter, a comma or a pasted list makes tokens. The markup is one text box holding `design, ops` (what a page without the script posts); with the script every token is a hidden `tags` input. `tagsFrom(body)` reads either.",
+        "`multi` + `creatable` + `tags`: Enter, a comma or a pasted list makes tokens. The markup is one text box holding `design, ops` (what a page without the script posts); with the script every token is a hidden `tags` input. `tagsFrom(body)` reads either.",
       render: () =>
-        TagInput({
+        Combobox({
           id: "tags",
           name: "tags",
           label: "Tags",
-          value: ["design", "ops"],
-          max: 5,
-          maxLength: 24,
-          pattern: "[a-z0-9-]+",
+          multi: true,
+          creatable: true,
+          tags: { max: 5, maxLength: 24, pattern: "[a-z0-9-]+" },
+          options: [],
+          selected: ["design", "ops"],
           hint: "Lowercase letters, digits and dashes; five at most.",
         }),
     },
     {
       title: "Tags with suggestions",
       note:
-        "With `suggestions` the field is a creatable multi Combobox: the list opens as you type, leaves out what is already added and ends with a row that adds the text as typed.",
+        "With `options` the tag field has a list: it opens as you type, leaves out what is already added and ends with a row that adds the text as typed.",
       render: () =>
-        TagInput({
+        Combobox({
           id: "skills",
           name: "skills",
           label: "Skills",
-          value: ["TypeScript"],
-          suggestions: ["TypeScript", "Deno", "PostCSS"],
+          multi: true,
+          creatable: true,
+          tags: true,
+          options: ["TypeScript", "Deno", "PostCSS"].map((tag) => ({ value: tag, label: tag })),
+          selected: ["TypeScript"],
           required: true,
         }),
     },
@@ -744,7 +751,7 @@ const ownUsage: Record<string, UsageExample[]> = {
           })}${Command({
             id: "palette",
             action: "/fragments/commands",
-            placeholder: "Jump to…",
+            labels: { placeholder: "Jump to…" },
             items: [
               { label: "New invoice", group: "Actions", icon: "plus", shortcut: "N" },
               { label: "Contoso Ltd", group: "Clients", badge: "CL", href: "/clients/contoso" },
@@ -774,7 +781,7 @@ const ownUsage: Record<string, UsageExample[]> = {
           selectable: true,
           rowSelectable: (r) => r.client !== "Northwind",
           selectAll: { total: 312, fields: { q: "north" } },
-          countLabels: { one: "1 member selected", other: "{n} members selected" },
+          labels: { countOne: "1 member selected", countOther: "{n} members selected" },
           bulkAction: "/members/bulk",
           bulkActions: Button({ label: "Remove", size: "sm", type: "submit", attrs: { name: "op", value: "remove" } }),
           columns: [
@@ -786,7 +793,7 @@ const ownUsage: Record<string, UsageExample[]> = {
           rowActions: (r) =>
             RowActions({
               id: `members-${r.id}`,
-              label: `Actions for ${r.client}`,
+              ariaLabel: `Actions for ${r.client}`,
               csrfToken: "masked-token",
               items: [
                 { label: "Resend invite", post: `/members/${r.id}/resend`, target: "#members" },
@@ -814,7 +821,7 @@ const ownUsage: Record<string, UsageExample[]> = {
           rowActions: (r) =>
             RowActions({
               id: `ledger-${r.id}`,
-              label: `Actions for ${r.client}`,
+              ariaLabel: `Actions for ${r.client}`,
               items: [{ label: "Open", href: `/invoices/${r.id}` }],
             }),
         }),
@@ -849,7 +856,7 @@ const ownUsage: Record<string, UsageExample[]> = {
           rowActions: (r) =>
             RowActions({
               id: `inv-${r.id}`,
-              label: `Actions for ${r.id}`,
+              ariaLabel: `Actions for ${r.id}`,
               items: [{ label: "View", href: `/invoices/${r.id}` }, {
                 label: "Archive",
                 danger: true,
@@ -878,7 +885,7 @@ const ownUsage: Record<string, UsageExample[]> = {
             RowActions({
               id: `inv-${r.id}`,
               display: "menu",
-              label: `Actions for ${r.id}`,
+              ariaLabel: `Actions for ${r.id}`,
               items: [
                 { label: "View", href: `/invoices/${r.id}` },
                 { label: "Delete", post: `/invoices/${r.id}/delete`, danger: true, confirm: `Delete ${r.id}?` },
@@ -1105,8 +1112,7 @@ const ownUsage: Record<string, UsageExample[]> = {
         Dropdown({
           id: "jump",
           trigger: "Jump to project",
-          searchPlaceholder: "Filter projects…",
-          emptyText: "No project matches.",
+          labels: { searchPlaceholder: "Filter projects…", empty: "No project matches." },
           content: Menu({
             items: ["Atlas", "Borealis", "Cirrus", "Dynamo", "Ember", "Fjord"].map((label) => ({
               label,
@@ -1224,7 +1230,8 @@ const ownUsage: Record<string, UsageExample[]> = {
     },
     {
       title: "A failed load, with the request id",
-      render: () => Empty({ variant: "inline", tone: "error", title: "Could not load invoices", code: "req_01J8ZK3Q" }),
+      render: () =>
+        Empty({ variant: "inline", tone: "danger", title: "Could not load invoices", code: "req_01J8ZK3Q" }),
     },
   ],
   "components/form": [
@@ -1369,7 +1376,7 @@ const ownUsage: Record<string, UsageExample[]> = {
         CardFields({
           name: "card",
           luhn: true,
-          messages: { luhn: "Check the card number.", expired: "This card has expired." },
+          labels: { luhn: "Check the card number.", expired: "This card has expired." },
         }),
     },
     {
@@ -1381,15 +1388,15 @@ const ownUsage: Record<string, UsageExample[]> = {
   "components/form-field": [
     {
       title: "A field with help text",
-      note: "Pass `control` as a function to receive the id and `aria-describedby` the field expects.",
+      note:
+        "Pass `control` as a function to receive `{ id, describedBy, invalid, required }` — the one field contract every control takes — and spread it.",
       render: () =>
         FormField({
           id: "email",
           label: "Email",
           required: true,
           help: "We only use it to send receipts.",
-          control: (a) =>
-            Input({ id: a.id, name: "email", type: "email", attrs: { "aria-describedby": a.describedBy } }),
+          control: (a) => Input({ name: "email", type: "email", ...a }),
         }),
     },
     {
@@ -1400,15 +1407,37 @@ const ownUsage: Record<string, UsageExample[]> = {
           label: "Email",
           required: true,
           error: "Enter a valid address.",
-          control: (a) =>
-            Input({
-              id: a.id,
-              name: "email",
-              type: "email",
-              value: "ada@",
-              invalid: a.invalid,
-              attrs: { "aria-describedby": a.describedBy },
-            }),
+          control: (a) => Input({ name: "email", type: "email", value: "ada@", ...a }),
+        }),
+    },
+    {
+      title: "Optional instead of required, label beside the control",
+      note:
+        '`optional` prints “(optional)” (`labels.optional`); `layout: "horizontal"` puts the label beside the control from 768px.',
+      render: () =>
+        FormField({
+          id: "company",
+          label: "Company",
+          optional: true,
+          layout: "horizontal",
+          control: (a) => Input({ name: "company", ...a }),
+        }),
+    },
+    {
+      title: "A fieldset for a group one label cannot name",
+      render: () =>
+        FormFieldset({
+          id: "address",
+          legend: "Billing address",
+          description: "As it appears on your card statement.",
+          required: true,
+          content: FormGrid({
+            fields: [
+              FormField({ id: "street", label: "Street", span: 12, control: (a) => Input({ name: "street", ...a }) }),
+              FormField({ id: "city", label: "City", span: 6, control: (a) => Input({ name: "city", ...a }) }),
+              FormField({ id: "zip", label: "Postcode", span: 6, control: (a) => Input({ name: "zip", ...a }) }),
+            ],
+          }),
         }),
     },
     {
@@ -1456,7 +1485,7 @@ const ownUsage: Record<string, UsageExample[]> = {
     {
       title: "A span per breakpoint",
       note:
-        "An object span is mobile first: `{ xs: 6, md: 4, xl: 3 }` is two-up on a phone, three across from 768px and four from 1400px (`col-xs-6 col-md-4 col-xl-3`). A main column and an aside: `{ sm: 6, lg: 8 }` beside `{ sm: 6, lg: 4 }`.",
+        "An object span is mobile first: `{ xs: 6, md: 4, xl: 3 }` is two-up on a phone, three across from 768px and four from 1200px (`col-xs-6 col-md-4 col-xl-3`). A main column and an aside: `{ sm: 6, lg: 8 }` beside `{ sm: 6, lg: 4 }`.",
       render: () =>
         Grid({
           gap: "sm",
@@ -1679,7 +1708,7 @@ const ownUsage: Record<string, UsageExample[]> = {
           id: "console-nav",
           items: [
             { label: "Tickets", href: "/tickets", badge: 6 },
-            { label: "Abuse reports", href: "/abuse", badge: 2, badgeVariant: "danger" },
+            { label: "Abuse reports", href: "/abuse", badge: 2, badgeTone: "danger" },
             {
               label: "Link setup",
               badge: 2,
@@ -1955,7 +1984,7 @@ const ownUsage: Record<string, UsageExample[]> = {
           format: (value, _min, max) => `${value} of ${max} GB, nearly full`,
         }),
     },
-    { title: "Something is loading", render: () => Spinner({ label: "Loading invoices" }) },
+    { title: "Something is loading", render: () => Spinner({ ariaLabel: "Loading invoices" }) },
   ],
   "components/segmented": [
     {
@@ -1966,7 +1995,7 @@ const ownUsage: Record<string, UsageExample[]> = {
         Segmented({
           id: "status",
           name: "status",
-          legend: "Status",
+          ariaLabel: "Status",
           value: "",
           options: [{ value: "", label: "All" }, { value: "open", label: "Open" }, { value: "paid", label: "Paid" }],
           inputAttrs: { "data-table-filter": "" },
@@ -2013,7 +2042,7 @@ const ownUsage: Record<string, UsageExample[]> = {
           id: "timezone",
           name: "timezone",
           value: "Europe/Berlin",
-          searchPlaceholder: "Search time zones…",
+          labels: { searchPlaceholder: "Search time zones…" },
           options: ["America/New_York", "Asia/Kolkata", "Asia/Tokyo", "Europe/Berlin", "Europe/London", "UTC"].map((
             zone,
           ) => ({ value: zone, label: zone.replace("_", " ") })),
@@ -2067,7 +2096,7 @@ const ownUsage: Record<string, UsageExample[]> = {
     {
       title: "An app console: an action and a switcher on top, groups, a usage card, the toggle on the edge",
       note:
-        "Text in `.sidebar__label` folds to its icon on the collapsed rail; `foot` hides there; `navLabel` names the nav.",
+        "Text in `.sidebar__label` folds to its icon on the collapsed rail; `foot` hides there; `labels.nav` names the nav.",
       render: () =>
         Sidebar({
           id: "console-nav",
@@ -2102,7 +2131,7 @@ const ownUsage: Record<string, UsageExample[]> = {
                 attrs: { "aria-label": "Links used" },
               })}<a class="text-sm" href="/billing">Upgrade</a></div>
           `,
-          navLabel: "Console",
+          labels: { nav: "Console" },
           collapsible: { position: "edge" },
         }),
     },
@@ -2191,7 +2220,7 @@ const ownUsage: Record<string, UsageExample[]> = {
   "components/stat": [
     {
       title: "A KPI with its trend",
-      render: () => Stat({ label: "Revenue (30d)", value: "$48,200", trend: { label: "+12.4%", up: true } }),
+      render: () => Stat({ label: "Revenue (30d)", value: "$48,200", trend: { label: "+12.4%", direction: "up" } }),
     },
     {
       title: "With a sparkline",
@@ -2200,8 +2229,8 @@ const ownUsage: Record<string, UsageExample[]> = {
         Stat({
           label: "Signups (30d)",
           value: "1,284",
-          tone: "primary",
-          trend: { label: "+8.2%", up: true },
+          tone: "accent",
+          trend: { label: "+8.2%", direction: "up" },
           sparkline: [12, 18, 14, 22, 26, 24, 31, 29, 36, 40],
           sparklineLabel: "Daily signups over the last 30 days, rising",
           sparklineLabels: [
@@ -2286,7 +2315,7 @@ const ownUsage: Record<string, UsageExample[]> = {
         'Each tab is a link to its own URL; the page below is that URL\'s. The current one is `aria-current="page"`.',
       render: () =>
         TabLinks({
-          label: "Analytics",
+          ariaLabel: "Analytics",
           items: [
             { label: "Clicks", href: "/analytics", current: true },
             { label: "Conversions", href: "/conversions", count: 12 },
@@ -2358,7 +2387,7 @@ const ownUsage: Record<string, UsageExample[]> = {
       note: "`TabLinks` takes the same `orientation` and `variant`.",
       render: () =>
         TabLinks({
-          label: "Account",
+          ariaLabel: "Account",
           orientation: "vertical",
           items: [{ label: "Profile", href: "/account", current: true }, {
             label: "Security",
@@ -2410,7 +2439,7 @@ const ownUsage: Record<string, UsageExample[]> = {
     },
     {
       title: "A scheduled send, in UTC",
-      render: () => TimePicker({ id: "send-at", name: "send_at", value: "14:00", zone: "UTC", label: "Send at" }),
+      render: () => TimePicker({ id: "send-at", name: "send_at", value: "14:00", zone: "UTC", ariaLabel: "Send at" }),
     },
   ],
   "components/timeline": [
@@ -2433,7 +2462,7 @@ const ownUsage: Record<string, UsageExample[]> = {
         "The form posts the delete; with the runtime the row folds away and the post waits for the ring to run out, so Undo needs no server route.",
       render: () =>
         html`
-          ${UndoToast({ id: "undo-file", ms: 6000 })}<ul class="list-group">
+          ${UndoToast({ id: "undo-file", ms: 12000 })}<ul class="list-group">
             <li id="file-42" data-undo-row><span>brand-guide.pdf</span><form method="post" ${renderAttrs({
               action: "/files/42/delete",
               "data-action": "/files/42/delete",
@@ -2484,7 +2513,7 @@ const ownUsage: Record<string, UsageExample[]> = {
     { title: "The region the shell renders once", render: () => ToastRegion() },
     {
       title: "Toasts at the top, centred",
-      note: "`createCoreTemplate({ toastPosition })` sets the same on the shared region.",
+      note: "`createCoreTemplate({ toastRegion: { position } })` sets the same on the shared region.",
       render: () => ToastRegion({ position: "top-center", max: 3 }),
     },
   ],
@@ -2510,35 +2539,31 @@ const ownUsage: Record<string, UsageExample[]> = {
   ],
   "components/tooltip": [
     {
-      title: "A hint on an icon button",
+      title: "An icon button's name on hover",
       note:
-        "Point the trigger's `aria-describedby` at the tooltip's id. tooltip.js keeps the bubble on screen; without JS it still shows on hover and focus.",
+        "`tipAttrs` shows the name the button already has in the shared bubble, on hover and keyboard focus. tooltip.js keeps it on screen; the pointer can move onto it and Escape hides it.",
       render: () =>
-        Tooltip({
-          id: "archive-tip",
-          trigger: Button({
-            iconOnly: true,
-            variant: "ghost",
-            iconStart: Icon("folder", { size: 16 }),
-            attrs: { "aria-label": "Archive", "aria-describedby": "archive-tip" },
-          }),
-          content: "Archive this invoice",
+        Button({
+          iconOnly: true,
+          variant: "ghost",
+          iconStart: Icon("folder", { size: 16 }),
+          label: "Archive",
+          attrs: tipAttrs("Archive"),
         }),
     },
     {
       title: "Why a control is disabled",
-      note: "`side` picks the edge; it flips when there is no room. A longer sentence wraps.",
+      note:
+        "An `InfoTip` beside it explains, in a bubble that describes its (i) button. `side` picks the edge; it flips when there is no room. A longer sentence wraps.",
       render: () =>
-        Tooltip({
-          id: "delete-tip",
-          side: "bottom",
-          trigger: Button({
-            label: "Delete",
-            variant: "danger",
-            attrs: { disabled: "", "aria-describedby": "delete-tip" },
-          }),
-          content: "Sent invoices cannot be deleted — void it and the client gets a credit note.",
-        }),
+        html`<span class="cluster">${Button({ label: "Delete", variant: "danger", disabled: true })}${
+          InfoTip({
+            id: "delete-tip",
+            side: "bottom",
+            ariaLabel: "Why delete is off",
+            content: "Sent invoices cannot be deleted — void it and the client gets a credit note.",
+          })
+        }</span>`,
     },
   ],
   "components/wizard": [
@@ -2689,7 +2714,7 @@ const ownUsage: Record<string, UsageExample[]> = {
             items: [{ label: "Dashboard", href: "/", active: true }, { label: "Invoices", href: "/invoices" }],
           }),
           content: html`
-            ${PageHeader({ title: "Dashboard" })}<p>…</p>
+            ${PageHeader({ attrs: { class: "mb-6" }, title: "Dashboard" })}<p>…</p>
           `,
         }),
     },

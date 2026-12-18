@@ -14,9 +14,22 @@ Shown on its demo page (`deno task build:demos`, then `demo/components/page-head
 PageHeader(props: PageHeaderProps): Html
 ```
 
-The title row at the top of a page: breadcrumb, h1, actions.
+The title row at the top of a page: breadcrumb, heading, actions. It has
+no outer margin: the content column's gap, a `.stack` around it or a
+margin utility spaces it from what follows.
 
 ## Types
+
+### `PageHeaderHeadingLevel`
+
+The level of a `PageHeader`'s title: `1` for the page, deeper for a section's own header.
+
+- `"1"`
+- `"2"`
+- `"3"`
+- `"4"`
+- `"5"`
+- `"6"`
 
 ### `PageHeaderProps`
 
@@ -26,7 +39,7 @@ The title row at the top of a page: breadcrumb, h1, actions.
 | `subtitle` | `string | Html` |  |  |
 | `breadcrumb` | `Html` |  | Usually a `Breadcrumb`. |
 | `actions` | `Html` |  | Buttons, a Segmented, a search… |
-| `level` | `"1" | "2"` |  | The heading level: `1` for the page, `2` for a section's own header under the page's (a settings sub-page) — smaller, same layout. Default: 1. |
+| `headingLevel` | `PageHeaderHeadingLevel` |  | The title's heading level: `1` for the page; `2` or deeper for a section's own header under the page's (a settings sub-page) — the same layout with a smaller title (`page-header--sub`). Default: 1. |
 | `badge` | `Html` |  | Beside the title: a status or plan `Badge`, a count. |
 | `attrs` | `Attrs` |  |  |
 
@@ -50,7 +63,7 @@ PageHeader({
 ```html
 <div class="page-header">
   <div class="page-header__heading">
-    <nav aria-label="Breadcrumb">
+    <nav class="breadcrumb-nav" aria-label="Breadcrumb">
       <ol class="breadcrumb">
         <li class="breadcrumb__item">
           <a class="breadcrumb__link" href="/invoices">Invoices</a>

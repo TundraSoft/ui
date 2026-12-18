@@ -25,6 +25,12 @@ page shows, and select.js keeps the two in step both ways. Give it an
 caps at `--dropdown-max-height` and scrolls, with a search box on top
 unless `searchable: false`.
 
+Select or Combobox? A Select is one value out of options the page
+already holds, posted by a native `<select>` (it works without the
+script). Reach for a `Combobox` when the server searches the options,
+when typed text may become a value (`creatable`), or for several values
+(`multi`, tag fields).
+
 ## Types
 
 ### `SelectLabels`
@@ -42,6 +48,7 @@ bar), which it passes on to the `ComboboxList` it renders.
 | `select` | `string` | yes | The hint bar: what Enter does. Default "select". |
 | `matchOne` | `string` | yes | The hint bar's count when one option matches; `{n}` is the number. Default "{n} match". |
 | `matchOther` | `string` | yes | The hint bar's count otherwise. Default "{n} matches". |
+| `clear` | `string` | yes | Accessible name of the × that empties the field (`clearable`). Default "Clear selection". |
 
 ### `SelectOption`
 
@@ -51,6 +58,7 @@ bar), which it passes on to the `ComboboxList` it renders.
 | `label` | `string` | yes |  |
 | `disabled` | `boolean` |  |  |
 | `lead` | `Html` |  | Rendered before the label in the list, and beside the value in the closed field — a flag, an avatar, a colour swatch, a brand mark. The library ships no flag artwork; pass your own (see `CountryCode.flag`). |
+| `tone` | `ComboboxTone` |  | A dot in this tone before the label, in the list and beside the closed value (see `ComboboxOption.tone`). |
 
 ### `SelectProps`
 
@@ -69,9 +77,7 @@ bar), which it passes on to the `ComboboxList` it renders.
 | `size` | `InputSize` |  | Control height and type size, matching `Input({ size })`. @default "md" |
 | `fit` | `boolean` |  | Drop the 12rem minimum width (`--select-min-width`) so the Select takes whatever its container gives it: two Selects side by side in a narrow grid cell share the cell instead of overflowing it. Setting `--select-min-width` on any ancestor does the same for every Select inside. |
 | `searchable` | `boolean | number` |  | A search box at the top of the open list that filters the options as you type (and typing on the closed field starts a search). It is unnamed and belongs to no form, so it never submits and never stops Enter in a sibling field from submitting. A number is a threshold: the box is rendered only when the list holds at least that many options (`searchable: 12`), so a two-option select stays plain while a long one can be searched, from one call site or one wrapper. @default true |
-| `searchPlaceholder` | `string` |  | Older form of `labels.searchPlaceholder`: still honoured, and wins over it when both are set. **Deprecated.** Use `labels.searchPlaceholder`. |
-| `searchLabel` | `string` |  | Older form of `labels.search`: still honoured, and wins over it when both are set. **Deprecated.** Use `labels.search`. |
-| `emptyText` | `string` |  | Older form of `labels.empty`: still honoured, and wins over it when both are set. **Deprecated.** Use `labels.empty`. |
+| `clearable` | `boolean` |  | A × in the field while it holds a value: it empties the field (back to the `placeholder`, which a clearable Select should have) and fires `change` on the native control. Not shown while `required` is unmet or the field is disabled. @default false |
 | `labels` | `Partial` |  | Built-in text; see `SelectLabels`. |
 | `extraClass` | `string` |  |  |
 | `attrs` | `Attrs` |  |  |
@@ -103,7 +109,9 @@ html`
 <div class="cluster">
   <span class="input-clear" data-input-clear>
     <input type="search" class="input input--sm" id="q" name="q" placeholder="Filter">
-    <button type="button" class="input-clear__button js-only" data-input-clear-button aria-controls="q" aria-label="Clear" hidden>&times;</button>
+    <button type="button" class="input-clear__button js-only" data-input-clear-button aria-controls="q" aria-label="Clear" hidden>
+      <svg width="14" height="14" width="2" …>…</svg>
+    </button>
   </span>
   <div class="select select--sm" data-select data-validate-group>
     <select class="select__native" aria-label="Status" id="select-status-native" name="status" data-validate-proxy="#select-status">
@@ -163,7 +171,7 @@ Select({
   id: "timezone",
   name: "timezone",
   value: "Europe/Berlin",
-  searchPlaceholder: "Search time zones…",
+  labels: { searchPlaceholder: "Search time zones…" },
   options: ["America/New_York", "Asia/Kolkata", "Asia/Tokyo", "Europe/Berlin", "Europe/London", "UTC"].map((
     zone,
   ) => ({ value: zone, label: zone.replace("_", " ") })),
@@ -388,12 +396,12 @@ Select({
 
 Classes defined by `components/select/select.css` — structural, token-driven; override from an unlayered stylesheet (see [Theming](../UI-Theming.md)):
 
-`.combobox__field`, `.combobox__hints`, `.combobox__input`, `.input-group`, `.js`, `.select`, `.select--disabled`, `.select--fit`, `.select--invalid`, `.select--lg`, `.select--sm`, `.select__button`, `.select__lead`, `.select__native`, `.select__text`, `.select__text--placeholder`, `.select__ui`
+`.combobox__field`, `.combobox__hints`, `.combobox__input`, `.input-group`, `.js`, `.select`, `.select--disabled`, `.select--fit`, `.select--invalid`, `.select--lg`, `.select--sm`, `.select__button`, `.select__clear`, `.select__lead`, `.select__native`, `.select__text`, `.select__text--placeholder`, `.select__tone`, `.select__ui`
 
 ## Behaviour
 
 `components/select/select.js` ships in `ui.js` (delegated on `document`, re-initialised after a rAPId swap).
 
-Attributes it reads or writes: `data-combobox-empty`, `data-combobox-note`, `data-combobox-search`, `data-combobox-total`, `data-combobox-value`, `data-label-match-one`, `data-label-match-other`, `data-placeholder`, `data-select`, `data-select-lead`, `data-select-option`, `data-select-text`, `data-select-ui`, `data-value`.
+Attributes it reads or writes: `data-combobox-empty`, `data-combobox-note`, `data-combobox-search`, `data-combobox-total`, `data-combobox-value`, `data-label-match-one`, `data-label-match-other`, `data-placeholder`, `data-select`, `data-select-clear`, `data-select-lead`, `data-select-option`, `data-select-text`, `data-select-tone`, `data-select-ui`, `data-tone`, `data-value`.
 
 Events: `combobox:pick`, `select:refresh`.

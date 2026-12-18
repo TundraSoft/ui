@@ -14,6 +14,11 @@ Shown on its demo page (`deno task build:demos`, then `demo/components/paginatio
 Pagination(props: PaginationProps): Html
 ```
 
+Page links: ‹ · 1 … 4 5 6 … 20 · ›, folding to ‹ · "Page 5 of 20" · › on a
+phone (the current page stays in the accessibility tree). Optional: the
+range text ("21–40 of 1,204"), a rows-per-page Select, and cursor paging
+(‹ and › only). Every link carries a stable id so focus survives a swap.
+
 ## Types
 
 ### `PaginationLabels`
@@ -27,20 +32,52 @@ The text `Pagination` prints of its own.
 | `status` | `string` | yes | The line a phone shows in place of the page numbers; `{page}` and `{total}` are filled. Default "Page {page} of {total}". |
 | `previous` | `string` | yes | Accessible name of the ‹ link. Default "Previous page". |
 | `next` | `string` | yes | Accessible name of the › link. Default "Next page". |
+| `range` | `string` | yes | The range shown with `total`: `{from}`, `{to}` and `{total}` are filled, grouped. Default "{from}–{to} of {total}". |
+| `rangeEmpty` | `string` | yes | The range when the page is empty (`total` 0). Default "No results". |
+| `pageSize` | `string` | yes | The label of the rows-per-page Select (`pageSize`). Default "Rows per page". |
+| `apply` | `string` | yes | The page-size form's submit button, shown only without the script. Default "Apply". |
+
+### `PaginationCursor`
+
+Cursor paging, for an API that pages by cursor and knows no page count:
+only ‹ and ›, each present while it has somewhere to go.
+
+| Prop | Type | Required | Description |
+| --- | --- | --- | --- |
+| `prev` | `string` |  | The previous page's URL; without it ‹ is shown disabled. |
+| `next` | `string` |  | The next page's URL; without it › is shown disabled. |
+
+### `PaginationPageSize`
+
+A rows-per-page `Select` beside the pager: a small GET form (a rAPId
+swap of `target` when there is one, pushed to history) that submits on
+a pick, with an Apply button only a page without the script shows.
+
+| Prop | Type | Required | Description |
+| --- | --- | --- | --- |
+| `value` | `number` | yes | The current page size. |
+| `options` | `typeOperator` | yes | The sizes offered. |
+| `name` | `string` |  | The field's name. @default "size" |
+| `action` | `string` |  | Where the form GETs. @default the current URL (`""`) |
+| `fields` | `Readonly` |  | The rest of the query to keep (the sort, the filters), as hidden fields — a GET form replaces the query string, so state the URL must keep travels here. Leave the page out: a new size starts at page 1. |
 
 ### `PaginationProps`
 
 | Prop | Type | Required | Description |
 | --- | --- | --- | --- |
-| `id` | `string` |  |  |
-| `page` | `number` | yes |  |
-| `totalPages` | `number` | yes |  |
-| `buildHref` | `(page: number) => string` | yes | Build a page's URL — implement with rAPId's `withQuery()` (§7) so existing query params survive: `(p) => withQuery(path, view.query, { page: p })`. |
+| `id` | `string` |  | The nav's id, and the base of every link's id (`<id>-prev`, `<id>-next`, `<id>-page-<n>`): with ids, focus stays on the link that was used when the swap replaces the region (rAPId re-focuses an element by id). Default: derived from `target` (`#orders` → `orders-pagination`) when that is given. |
+| `page` | `number` |  | The current page, from 1. Required unless `cursor`. |
+| `totalPages` | `number` |  | How many pages there are. Required unless `cursor`. |
+| `buildHref` | `(page: number) => string` |  | Build a page's URL — implement with rAPId's `withQuery()` (§7) so existing query params survive: `(p) => withQuery(path, view.query, { page: p })`. Required unless `cursor`. |
+| `cursor` | `PaginationCursor` |  | Cursor paging instead of page numbers — see {@link PaginationCursor}. |
 | `siblingCount` | `number` |  |  |
+| `total` | `number` |  | How many items there are in all: shows "21–40 of 1,204" (`labels.range`) before the pager, with `perPage` (or `pageSize.value`) and `page`. |
+| `perPage` | `number` |  | Items per page, for the range text. @default `pageSize.value` |
+| `pageSize` | `PaginationPageSize` |  | A rows-per-page picker — see {@link PaginationPageSize}. |
 | `target` | `string` |  | Make every link a rAPId swap of `target` (a selector — the paginated region, e.g. `#orders`), pushed to history. Without `target` the runtime would swap the response into the link itself. |
-| `swappable` | `boolean` |  | **Deprecated.** use `target` — kept so older callers still type-check. |
 | `ariaLabel` | `string` |  | The nav's accessible name — distinct per nav when a page has several. @default `labels.name` ("Pagination") |
 | `labels` | `Partial` |  | Built-in text; see `PaginationLabels`. |
+| `selectLabels` | `indexedAccess` |  | Built-in text of the page-size `Select` (its keyboard hints). |
 | `linkAttrs` | `Attrs` |  |  |
 | `attrs` | `Attrs` |  |  |
 
@@ -64,29 +101,35 @@ Pagination({ page: 3, totalPages: 12, buildHref: (p) => `/invoices?page=${p}`, t
 <nav aria-label="Pagination">
   <ul class="pagination">
     <li class="pagination__item pagination__item--nav">
-      <a href="/invoices?page=2" class="pagination__link" aria-label="Previous page" data-action="/invoices?page=2" data-target="#invoices" data-swap="outer" data-push="">&#8249;</a>
+      <a href="/invoices?page=2" class="pagination__link" id="invoices-pagination-prev" rel="prev" data-action="/invoices?page=2" data-target="#invoices" data-swap="outer" data-push="">
+        <svg width="16" height="16" width="2" …>…</svg>
+        <span class="sr-only">Previous page</span>
+      </a>
     </li>
     <li class="pagination__item pagination__item--page">
-      <a href="/invoices?page=1" class="pagination__link" aria-label="Page 1" data-action="/invoices?page=1" data-target="#invoices" data-swap="outer" data-push="">1</a>
+      <a href="/invoices?page=1" class="pagination__link" id="invoices-pagination-page-1" aria-label="Page 1" data-action="/invoices?page=1" data-target="#invoices" data-swap="outer" data-push="">1</a>
     </li>
     <li class="pagination__item pagination__item--page">
-      <a href="/invoices?page=2" class="pagination__link" aria-label="Page 2" data-action="/invoices?page=2" data-target="#invoices" data-swap="outer" data-push="">2</a>
+      <a href="/invoices?page=2" class="pagination__link" id="invoices-pagination-page-2" aria-label="Page 2" data-action="/invoices?page=2" data-target="#invoices" data-swap="outer" data-push="">2</a>
     </li>
     <li class="pagination__item pagination__item--page pagination__item--current">
-      <a href="/invoices?page=3" class="pagination__link" aria-current="page" aria-label="Page 3" data-action="/invoices?page=3" data-target="#invoices" data-swap="outer" data-push="">3</a>
+      <a href="/invoices?page=3" class="pagination__link" id="invoices-pagination-page-3" aria-current="page" aria-label="Page 3" data-action="/invoices?page=3" data-target="#invoices" data-swap="outer" data-push="">3</a>
     </li>
     <li class="pagination__item pagination__item--page">
-      <a href="/invoices?page=4" class="pagination__link" aria-label="Page 4" data-action="/invoices?page=4" data-target="#invoices" data-swap="outer" data-push="">4</a>
+      <a href="/invoices?page=4" class="pagination__link" id="invoices-pagination-page-4" aria-label="Page 4" data-action="/invoices?page=4" data-target="#invoices" data-swap="outer" data-push="">4</a>
     </li>
     <li class="pagination__item pagination__item--ellipsis">
       <span class="pagination__ellipsis" aria-hidden="true">&hellip;</span>
     </li>
     <li class="pagination__item pagination__item--page">
-      <a href="/invoices?page=12" class="pagination__link" aria-label="Page 12" data-action="/invoices?page=12" data-target="#invoices" data-swap="outer" data-push="">12</a>
+      <a href="/invoices?page=12" class="pagination__link" id="invoices-pagination-page-12" aria-label="Page 12" data-action="/invoices?page=12" data-target="#invoices" data-swap="outer" data-push="">12</a>
     </li>
-    <li class="pagination__status" aria-hidden="true">Page 3 of 12</li>
+    <li class="pagination__status">Page 3 of 12</li>
     <li class="pagination__item pagination__item--nav">
-      <a href="/invoices?page=4" class="pagination__link" aria-label="Next page" data-action="/invoices?page=4" data-target="#invoices" data-swap="outer" data-push="">&#8250;</a>
+      <a href="/invoices?page=4" class="pagination__link" id="invoices-pagination-next" rel="next" data-action="/invoices?page=4" data-target="#invoices" data-swap="outer" data-push="">
+        <svg width="16" height="16" width="2" …>…</svg>
+        <span class="sr-only">Next page</span>
+      </a>
     </li>
   </ul>
 </nav>
@@ -96,4 +139,4 @@ Pagination({ page: 3, totalPages: 12, buildHref: (p) => `/invoices?page=${p}`, t
 
 Classes defined by `components/pagination/pagination.css` — structural, token-driven; override from an unlayered stylesheet (see [Theming](../UI-Theming.md)):
 
-`.pagination`, `.pagination__ellipsis`, `.pagination__item--ellipsis`, `.pagination__item--page`, `.pagination__link`, `.pagination__link--disabled`, `.pagination__status`
+`.js`, `.pagination`, `.pagination-bar`, `.pagination__ellipsis`, `.pagination__item--ellipsis`, `.pagination__item--nav`, `.pagination__item--page`, `.pagination__link`, `.pagination__link--disabled`, `.pagination__range`, `.pagination__size`, `.pagination__size-apply`, `.pagination__size-label`, `.pagination__status`

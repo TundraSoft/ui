@@ -41,7 +41,13 @@ const BrokenPart = template<Record<string, never>>(() => html`<p>Never drawn.</p
 
 /** The page: where each part goes. A slot is `{ status, html }`; `html` is the part's own wrapper. */
 const ComposedPageView = template<ComposedPage>((d) =>
-  html`${PageHeader({ title: d.title, subtitle: "One request; each tile is its own route and template." })}${
+  html`${
+    PageHeader({
+      attrs: { class: "mb-6" },
+      title: d.title,
+      subtitle: "One request; each tile is its own route and template.",
+    })
+  }${
     Grid({
       items: [
         GridCol({ span: 4, content: Card({ title: "Stats", body: d.parts?.stats?.html ?? "" }) }),

@@ -1,5 +1,12 @@
 .switch {
-  --switch-thumb-press-width: 24px;
+  /* Every size is derived from the control height (density included):
+     a 36px control gives the 22 × 38 track, an 18px thumb, 16px of travel. */
+  --switch-height: calc(var(--control-height-md) * 11 / 18);
+  --switch-width: calc(var(--switch-height) * 19 / 11);
+  --switch-inset: calc(2 * var(--border-width));
+  --switch-thumb: calc(var(--switch-height) - 2 * var(--switch-inset));
+  --switch-travel: calc(var(--switch-width) - var(--switch-height));
+  --switch-thumb-press-width: calc(var(--switch-thumb) * 4 / 3);
   display: inline-flex;
   align-items: flex-start;
   gap: var(--space-3);
@@ -16,9 +23,9 @@
 .switch__track {
   position: relative;
   flex: 0 0 auto;
-  width: 38px;
-  height: 22px;
-  margin-top: 1px;
+  width: var(--switch-width);
+  height: var(--switch-height);
+  margin-top: var(--border-width);
   background: var(--color-border-strong);
   border-radius: var(--radius-full);
   box-shadow: inset 0 1px 2px rgb(var(--shadow-color) / 0.18);
@@ -27,10 +34,10 @@
 
 .switch__thumb {
   position: absolute;
-  top: 2px;
-  inset-inline-start: 2px;
-  width: 18px;
-  height: 18px;
+  top: var(--switch-inset);
+  inset-inline-start: var(--switch-inset);
+  width: var(--switch-thumb);
+  height: var(--switch-thumb);
   background: var(--color-surface);
   border-radius: var(--radius-full);
   box-shadow: var(--shadow-sm);
@@ -45,11 +52,11 @@
 }
 
 .switch:active .switch__input:checked:not(:disabled) ~ .switch__track .switch__thumb {
-  transform: translateX(calc(16px - (var(--switch-thumb-press-width) - 18px)));
+  transform: translateX(calc(var(--switch-travel) - (var(--switch-thumb-press-width) - var(--switch-thumb))));
 }
 
 [dir="rtl"] .switch:active .switch__input:checked:not(:disabled) ~ .switch__track .switch__thumb {
-  transform: translateX(calc((var(--switch-thumb-press-width) - 18px) - 16px));
+  transform: translateX(calc((var(--switch-thumb-press-width) - var(--switch-thumb)) - var(--switch-travel)));
 }
 
 .switch__input:checked ~ .switch__track {
@@ -57,12 +64,12 @@
 }
 
 .switch__input:checked ~ .switch__track .switch__thumb {
-  transform: translateX(16px);
+  transform: translateX(var(--switch-travel));
 }
 
 /* The thumb starts at the inline start, so right to left it travels left. */
 [dir="rtl"] .switch__input:checked ~ .switch__track .switch__thumb {
-  transform: translateX(-16px);
+  transform: translateX(calc(-1 * var(--switch-travel)));
 }
 
 .switch__input:focus-visible ~ .switch__track {
@@ -72,6 +79,31 @@
 .switch__input:disabled ~ .switch__track {
   opacity: 0.5;
   cursor: not-allowed;
+}
+
+/* `size`: the track follows the control height of that size, the text its type. */
+.switch--sm {
+  --switch-height: calc(var(--control-height-sm) * 11 / 18);
+  gap: var(--space-2);
+}
+
+.switch--sm .switch__label {
+  font-size: var(--font-size-xs);
+}
+
+.switch--lg {
+  --switch-height: calc(var(--control-height-lg) * 11 / 18);
+}
+
+.switch--lg .switch__label {
+  font-size: var(--font-size-base);
+}
+
+/* A server-rendered error (`invalid`), or the validator's mark on the checkbox. */
+.switch--invalid .switch__track,
+.switch__input[aria-invalid="true"] ~ .switch__track {
+  outline: var(--border-width-thick) solid var(--color-danger);
+  outline-offset: var(--border-width);
 }
 
 .switch__text {

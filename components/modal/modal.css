@@ -1,19 +1,60 @@
+/*
+ * The header and the footer stay in view; the body scrolls between them.
+ * The dialog is a flex column capped to the viewport (less the reset's
+ * margin), and only `.modal__body` scrolls. The body carries
+ * `data-dropdown-clip`, so a select's list, a date or time picker or a
+ * dropdown opened in it is lifted out as a fixed panel that follows its
+ * field (shared/js/float.js) and flips above it when there is no room
+ * below, instead of being clipped by the scroll box.
+ */
 .modal {
+  --modal-width: 32rem;
   border: none;
   border-radius: var(--radius-lg);
   box-shadow: var(--shadow-xl);
   padding: 0;
   width: 100%;
-  max-width: 32rem;
+  max-width: min(var(--modal-width), calc(100vw - 2 * var(--space-4)));
+  max-height: calc(100vh - 2 * var(--space-4));
   background: var(--color-surface);
   color: var(--color-text);
+  overflow: hidden;
+
+  @supports (height: 100svh) {
+    max-height: calc(100svh - 2 * var(--space-4));
+  }
 }
 
-/* A modal dialog scrolls its own overflow (UA `overflow: auto`), which
-   clips a floating panel — a select's list, a date or time picker — at the
-   dialog's edge. While one is open the dialog lets it spill out instead.
-   (A browser without :has() keeps the clip: the panel still scrolls.) */
-.modal:has(.combobox--open, .datepicker--open, .timepicker--open) {
+.modal[open] {
+  display: flex;
+  flex-direction: column;
+}
+
+.modal--sm {
+  --modal-width: 24rem;
+}
+
+.modal--lg {
+  --modal-width: 48rem;
+}
+
+.modal--full {
+  --modal-width: 100vw;
+  height: calc(100vh - 2 * var(--space-4));
+
+  @supports (height: 100svh) {
+    height: calc(100svh - 2 * var(--space-4));
+  }
+}
+
+/* A panel that cannot lift itself out of the scroll box (one with no
+   float.js escape) spills past the dialog instead of being clipped. Its
+   own rules: a selector list with :has() is dropped whole without it. */
+.modal:has([data-picker-open], .combobox--creating):not(:has(.float-escaped)) {
+  overflow: visible;
+}
+
+.modal:has([data-picker-open], .combobox--creating):not(:has(.float-escaped)) > .modal__body {
   overflow: visible;
 }
 
@@ -40,6 +81,7 @@
 }
 
 .modal__header {
+  flex: 0 0 auto;
   display: flex;
   align-items: center;
   justify-content: space-between;
@@ -60,7 +102,7 @@
   line-height: 1;
 }
 
-.modal__close:hover {
+.modal__close:hover:where(:not(:disabled, [aria-disabled="true"])) {
   color: var(--color-text);
 }
 
@@ -69,10 +111,15 @@
 }
 
 .modal__body {
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
   padding: var(--space-4);
 }
 
 .modal__footer {
+  flex: 0 0 auto;
   display: flex;
   justify-content: flex-end;
   gap: var(--space-2);
@@ -82,7 +129,47 @@
 
 /* ConfirmModal: a question and two buttons, nothing to scroll. */
 .modal--confirm {
-  width: min(420px, calc(100vw - 2 * var(--space-4)));
+  --modal-width: 26.25rem;
+}
+
+/*
+ * Phone (below 576px): docked to the bottom edge like a sheet, the whole
+ * width, growing with its content up to nearly the full height (the body
+ * scrolls past that); the footer clears the home indicator. `phone:
+ * "center"` keeps the floating box, `phone: "full"` fills the screen.
+ */
+@media screen and (max-width: 575.98px) {
+  .modal:not(.modal--phone-center, .modal--phone-full) {
+    width: 100%;
+    max-width: 100%;
+    margin: auto 0 0;
+    border-radius: var(--radius-lg) var(--radius-lg) 0 0;
+    padding-bottom: env(safe-area-inset-bottom, 0px);
+    max-height: calc(100vh - var(--space-6));
+
+    @supports (height: 100svh) {
+      max-height: calc(100svh - var(--space-6));
+    }
+  }
+
+  .modal:not(.modal--phone-center, .modal--phone-full)[open] {
+    animation: ui-slide-in-bottom var(--duration-slow) var(--ease-drawer);
+  }
+
+  .modal:not(.modal--phone-center, .modal--phone-full).is-closing {
+    animation: ui-slide-out-bottom var(--duration-base) var(--ease-exit) forwards;
+  }
+
+  .modal--phone-full,
+  .modal--full {
+    width: 100%;
+    max-width: 100%;
+    height: 100%;
+    max-height: 100%;
+    margin: 0;
+    border-radius: 0;
+    padding-bottom: env(safe-area-inset-bottom, 0px);
+  }
 }
 
 .modal__text {

@@ -3,7 +3,8 @@
  * `data-live-channel` whose data has a numeric `count`, or a swap that
  * brings in a bell with the same id and a higher count — the count rolls
  * (RollingNumber), the badge shows or hides, the name is re-worded from
- * `data-label-name` / `data-label-unread`, and a rise rings the bell.
+ * `data-label-name` / `data-label-unread`, and a rise rings the bell and
+ * is announced through uiLive (not with `data-bell-announce="false"`).
  */
 (() => {
   const last = new Map(); // id → count the bell showed when it left
@@ -24,7 +25,10 @@
         ? (bell.getAttribute("data-label-unread") ?? "Notifications, {n} unread").replace("{n}", shown)
         : bell.getAttribute("data-label-name") ?? "Notifications";
     }
-    if (ring) globalThis.uiMotion?.beat(bell, "is-ringing");
+    if (ring) {
+      globalThis.uiMotion?.beat(bell, "is-ringing");
+      if (name && bell.getAttribute("data-bell-announce") !== "false") globalThis.uiLive?.announce(name.textContent);
+    }
     if (bell.id) last.set(bell.id, count);
   }
 
@@ -36,6 +40,7 @@
   }
 
   globalThis.uiInit("[data-bell]", (bell) => {
+    if (bell.getAttribute("data-bell-announce") !== "false") globalThis.uiLive?.announcer();
     const count = Number(bell.dataset.count) || 0;
     const from = bell.id ? last.get(bell.id) : undefined;
     if (from !== undefined && count > from) requestAnimationFrame(() => paint(bell, count, { ring: true }));

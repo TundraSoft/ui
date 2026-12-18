@@ -124,9 +124,27 @@
   gap: 0;
 }
 
+/* The glyph stays small, the target does not: each star is a 24px target
+   (WCAG 2.5.8), pulled together by a negative margin so the row keeps its
+   compact look. */
 .rating--sm .rating__label {
-  min-width: 20px;
-  min-height: 20px;
+  min-width: var(--space-5);
+  min-height: var(--space-5);
+  margin-inline: calc(-1 * var(--space-1) / 2);
+}
+
+/* A server-rendered error (`invalid`), or the validator's mark on a star. */
+.rating--invalid {
+  outline: var(--border-width) solid var(--color-danger);
+  outline-offset: var(--space-1);
+  border-radius: var(--radius-sm);
+}
+
+/* Its own rule: a selector list holding :has() is dropped whole where :has() is unsupported. */
+.rating:has(.rating__input[aria-invalid="true"]) {
+  outline: var(--border-width) solid var(--color-danger);
+  outline-offset: var(--space-1);
+  border-radius: var(--radius-sm);
 }
 
 .rating--lg {

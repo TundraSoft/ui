@@ -51,7 +51,7 @@ export const usage: Record<string, UsageExample[]> = {
         Section({
           title: "How reminders are timed",
           titleId: "reminders-title",
-          level: 3,
+          headingLevel: 3,
           width: "narrow",
           ground: "sunken",
           content: html`<p>The first reminder goes out three days before an invoice falls due.</p>`,

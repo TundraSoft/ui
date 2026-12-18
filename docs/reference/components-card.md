@@ -17,7 +17,7 @@ CardMedia(props: CardMediaProps): Html
 ### `CardHeader`
 
 ```ts
-CardHeader(props: CardHeaderProps, opts = …: { titleHref?: string; lead?: Html; trail?: Html }): Html
+CardHeader(props: CardHeaderProps, opts = …: { plainTitle?: boolean; titleHref?: string; lead?: Html; trail?: Html }): Html
 ```
 
 ### `CardBody`
@@ -99,12 +99,15 @@ How `Card({ menu })` shows its actions: the kit's Dropdown behind a ⋮, or icon
 - `"menu"`
 - `"icons"`
 
-### `CardMediaRatio`
+### `CardHeadingLevel`
 
-- `"wide"`
-- `"square"`
-- `"tall"`
-- `"banner"`
+The heading level of a card's title (`<h2>` … `<h6>`).
+
+- `"2"`
+- `"3"`
+- `"4"`
+- `"5"`
+- `"6"`
 
 ### `CardMediaProps`
 
@@ -112,7 +115,7 @@ How `Card({ menu })` shows its actions: the kit's Dropdown behind a ⋮, or icon
 | --- | --- | --- | --- |
 | `src` | `string` | yes |  |
 | `alt` | `string` | yes |  |
-| `ratio` | `CardMediaRatio` |  |  |
+| `ratio` | `RatioValue` |  | The media's shape, in the `Ratio` component's vocabulary. @default "16x9" |
 | `loading` | `"lazy" | "eager"` |  | Defaults to lazy — cards are usually many in a list. Use "eager" for a hero that is in the first viewport. |
 | `overlay` | `string | Html` |  | Content pinned over the media, e.g. a title on a feature image. |
 
@@ -121,9 +124,10 @@ How `Card({ menu })` shows its actions: the kit's Dropdown behind a ⋮, or icon
 | Prop | Type | Required | Description |
 | --- | --- | --- | --- |
 | `avatar` | `string | Html` |  |  |
-| `title` | `string | Html` |  |  |
+| `title` | `string | Html` |  | The card's title, rendered as a heading (`<h3 class="card__title">` unless `headingLevel` says otherwise), so a screen-reader user can move from card to card by heading. Markup that is itself a heading (`html\`<h2>…</h2>\``) is kept as it is, in a plain wrapper. |
 | `subtitle` | `string | Html` |  |  |
 | `actions` | `string | Html` |  | e.g. a kebab menu button. Sits above the stretched link (see `href` on `CardProps`) so it stays independently clickable. |
+| `headingLevel` | `CardHeadingLevel` |  | The level of the title's heading: match the page's outline (a grid of cards under an `<h2>` section is `3`). It keeps the card's own type size whatever the level. A card that is a `<button>` (`as: "button"`) cannot hold a heading, so its title stays a plain line. @default 3 |
 
 ### `CardFooterProps`
 
@@ -278,7 +282,7 @@ Card({
   body: html`
     <p>Last payment received 2 days ago.</p>
   `,
-  footer: Badge({ label: "Active", variant: "success", dot: true }),
+  footer: Badge({ label: "Active", tone: "success", dot: true }),
 })
 ```
 
@@ -287,9 +291,9 @@ Card({
   <div class="card__content">
     <div class="card__header">
       <div class="card__heading">
-        <div class="card__title">
+        <h3 class="card__title">
           <a class="card__title-link" href="/clients/northwind">Northwind Traders</a>
-        </div>
+        </h3>
         <div class="card__subtitle">12 open invoices</div>
       </div>
     </div>
@@ -338,7 +342,7 @@ Card({
   <div class="card__content">
     <div class="card__header">
       <div class="card__heading">
-        <div class="card__title">promo.acme.com</div>
+        <h3 class="card__title">promo.acme.com</h3>
         <div class="card__subtitle">Certificate expired 2 days ago</div>
       </div>
       <div class="card__actions">
@@ -416,7 +420,7 @@ html`${
   <div class="card__content">
     <div class="card__header">
       <div class="card__heading">
-        <div class="card__title">Acme Inc.</div>
+        <h3 class="card__title">Acme Inc.</h3>
         <div class="card__subtitle">Business · 12 seats</div>
       </div>
       <div class="card__actions">
@@ -435,7 +439,7 @@ html`${
   <div class="card__content">
     <div class="card__header">
       <div class="card__heading">
-        <div class="card__title">Edit organisation</div>
+        <h3 class="card__title">Edit organisation</h3>
       </div>
     </div>
     <div class="card__body">
@@ -459,12 +463,12 @@ html`${
 
 Classes defined by `components/card/card.css` — structural, token-driven; override from an unlayered stylesheet (see [Theming](../UI-Theming.md)):
 
-`.card`, `.card--clickable`, `.card--danger`, `.card--elevated`, `.card--flat`, `.card--horizontal`, `.card--select-whole`, `.card--selectable`, `.card--selected`, `.card--status`, `.card--status-danger`, `.card--status-info`, `.card--status-neutral`, `.card--status-success`, `.card--status-warning`, `.card__actions`, `.card__avatar`, `.card__body`, `.card__body--flush`, `.card__content`, `.card__edit`, `.card__fields`, `.card__footer`, `.card__footer--split`, `.card__header`, `.card__heading`, `.card__media`, `.card__media--banner`, `.card__media--square`, `.card__media--tall`, `.card__media-overlay`, `.card__meta`, `.card__select`, `.card__select-input`, `.card__status`, `.card__stretch-link`, `.card__subtitle`, `.card__title`, `.card__title-link`, `.sortable__handle`
+`.card`, `.card--clickable`, `.card--danger`, `.card--elevated`, `.card--flat`, `.card--horizontal`, `.card--select-whole`, `.card--selectable`, `.card--selected`, `.card--status`, `.card--status-danger`, `.card--status-info`, `.card--status-neutral`, `.card--status-success`, `.card--status-warning`, `.card__actions`, `.card__avatar`, `.card__body`, `.card__body--flush`, `.card__content`, `.card__edit`, `.card__fields`, `.card__footer`, `.card__footer--split`, `.card__header`, `.card__heading`, `.card__media`, `.card__media--1x1`, `.card__media--21x9`, `.card__media--3x4`, `.card__media--4x3`, `.card__media--9x16`, `.card__media-overlay`, `.card__meta`, `.card__select`, `.card__select-input`, `.card__status`, `.card__stretch-link`, `.card__subtitle`, `.card__title`, `.card__title-link`, `.sortable__handle`
 
 ## Behaviour
 
 `components/card/card.js` ships in `ui.js` (delegated on `document`, re-initialised after a rAPId swap).
 
-Attributes it reads or writes: `data-action-strip-more`, `data-card-edit`, `data-card-edit-cancel`, `data-card-editing`, `data-card-menu`, `data-card-select`, `data-row-actions`, `data-row-actions-menu`.
+Attributes it reads or writes: `data-action`, `data-action-strip-more`, `data-card-edit`, `data-card-edit-cancel`, `data-card-editing`, `data-card-menu`, `data-card-select`, `data-row-actions`, `data-row-actions-menu`.
 
 Events: `rapid:swapped`.

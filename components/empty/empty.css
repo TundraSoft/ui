@@ -92,7 +92,7 @@
 }
 
 /* Error flavour: carries the request id so support can find the trace. */
-.empty--error {
+.empty--danger {
   border-style: solid;
   border-color: var(--color-danger-soft-text);
   @supports (color: color-mix(in oklab, red, blue)) {
@@ -104,7 +104,7 @@
   }
 }
 
-.empty--error .empty__icon {
+.empty--danger .empty__icon {
   background: var(--color-danger-soft);
   color: var(--color-danger);
 }

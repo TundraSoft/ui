@@ -22,6 +22,13 @@
  * Scripts doing their own work call uiButton.progress(button, fraction),
  * with null for indeterminate and false to finish, and
  * uiButton.state(button, "done" | "failed" | null).
+ *
+ * Loading (`.btn--loading`, Button({ loading }), or the class a script adds
+ * while it saves): a click on it — a pointer, Enter or Space, or a form's
+ * implicit submission — is stopped in the capture phase, so a busy submit
+ * cannot post twice. The hold hint (`[data-hold-hint]`) gets an id and
+ * describes its button (`aria-describedby`) when the template could not
+ * wire it (a button without an id).
  */
 (() => {
   const HOLD = "[data-hold-confirm]";
@@ -30,7 +37,7 @@
   let recent = null; // { el, at } — the last key or pointer press on a hold button
 
   function start(el) {
-    if (holding || el.matches(":disabled") || el.classList.contains("is-held")) return;
+    if (holding || el.matches(":disabled, [aria-disabled='true']") || el.classList.contains("is-held")) return;
     const ms = Number(el.getAttribute("data-hold-confirm")) || 1200;
     el.style.setProperty("--btn-hold-duration", `${ms}ms`);
     el.classList.add("is-holding");
@@ -94,6 +101,22 @@
     event.preventDefault();
     event.stopImmediatePropagation();
   }, true);
+
+  /* ------------------------------------------------------------- loading */
+  document.addEventListener("click", (event) => {
+    const el = event.target.closest?.(".btn--loading");
+    if (!el) return;
+    event.preventDefault();
+    event.stopImmediatePropagation();
+  }, true);
+
+  let hints = 0;
+  globalThis.uiInit?.("[data-hold-confirm] > [data-hold-hint]", (hint) => {
+    const button = hint.parentElement;
+    if (!hint.id) hint.id = `${button.id || `ui-hold-${++hints}`}-hold-hint`;
+    const ids = (button.getAttribute("aria-describedby") ?? "").split(/\s+/).filter(Boolean);
+    if (!ids.includes(hint.id)) button.setAttribute("aria-describedby", [...ids, hint.id].join(" "));
+  });
 
   /* ------------------------------------------------------------ progress */
   function progress(button, fraction) {

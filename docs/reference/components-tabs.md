@@ -59,7 +59,17 @@ indicator's edge (tabs.js; without the script both look the same).
 - `"glide"`
 - `"clip"`
 
+### `TabsSize`
+
+The strip's size: `sm` for tabs inside a card or a panel, `lg` for a page's top-level sections. @default "md"
+
+- `"sm"`
+- `"md"`
+- `"lg"`
+
 ### `TabItem`
+
+Extends `TabExtras`.
 
 | Prop | Type | Required | Description |
 | --- | --- | --- | --- |
@@ -78,39 +88,48 @@ indicator's edge (tabs.js; without the script both look the same).
 | `orientation` | `TabsOrientation` |  | Default: "horizontal". |
 | `variant` | `TabsVariant` |  | Default: "underline". |
 | `indicator` | `TabsIndicator` |  | Default: "glide". |
+| `size` | `TabsSize` |  | Default: "md". |
 | `ariaLabel` | `string` |  | The tab list's accessible name, when no heading beside it names it. |
+| `listAttrs` | `Attrs` |  | Attributes on the strip (`.tabs__list`) itself — a class merges (a scroll fade, a sticky strip). |
 | `attrs` | `Attrs` |  | Extra attributes on the root; a `class` merges. |
 
 ### `TabLink`
+
+Extends `TabExtras`.
 
 | Prop | Type | Required | Description |
 | --- | --- | --- | --- |
 | `label` | `string | Html` | yes | The link's text. |
 | `href` | `string` | yes | The page this tab is. |
 | `current` | `boolean` |  | The page being shown. |
-| `icon` | `Html` |  | Before the label. |
-| `count` | `number | string | Html` |  | A number after the label: plain, or markup (a compact figure). |
-| `countTitle` | `string` |  | The exact figure as a tooltip when `count` is rounded. |
-| `badge` | `Html` |  | After the label: a plan or status `Badge`. |
 | `attrs` | `Attrs` |  | Extra attributes on the link (`data-action` + `data-target` + `data-push` for a swap). |
 
-### `TabLinksProps`
+### `TabLinksLabels`
 
-Tabs that are pages: the same strip, but each tab is a link to its own
-URL and the content is whatever that page renders below — no panels,
-no script. The current one carries `aria-current="page"`. Use `Tabs`
-when the panels are all on this page.
+The words a `TabLinks` prints of its own.
+
+| Prop | Type | Required | Description |
+| --- | --- | --- | --- |
+| `nav` | `string` | yes | The `<nav>`'s accessible name when `ariaLabel` gives none. @default "Sections" |
+
+### `TabLinksProps`
 
 | Prop | Type | Required | Description |
 | --- | --- | --- | --- |
 | `items` | `TabLink[]` | yes | The links, in order. |
-| `label` | `string` |  | The nav's accessible name. @default "Sections" |
+| `ariaLabel` | `string` |  | The nav's accessible name ("Project sections"). @default `labels.nav` |
 | `id` | `string` |  | The nav's id. |
 | `orientation` | `TabsOrientation` |  | `"vertical"` stacks the links from 768px (a section nav beside the page); below that they are the horizontal strip. @default "horizontal" |
 | `variant` | `TabsVariant` |  | Default: "underline". |
 | `indicator` | `TabsIndicator` |  | Default: "glide". |
+| `size` | `TabsSize` |  | Default: "md". |
 | `listAttrs` | `Attrs` |  | Attributes on the strip (`.tabs__list`) itself — a class merges (a scroll fade, a sticky strip). |
+| `labels` | `Partial` |  | Built-in text, any subset replaced — see {@link TabLinksLabels}. |
 | `attrs` | `Attrs` |  | Extra attributes on the `<nav>`; a `class` merges. |
+
+## Constants
+
+- `TAB_LINKS_LABELS`: `TabLinksLabels` — English defaults of {@link TabLinksLabels}.
 
 ## Usage
 
@@ -166,7 +185,7 @@ Each tab is a link to its own URL; the page below is that URL's. The current one
 
 ```ts
 TabLinks({
-  label: "Analytics",
+  ariaLabel: "Analytics",
   items: [
     { label: "Clicks", href: "/analytics", current: true },
     { label: "Conversions", href: "/conversions", count: 12 },
@@ -180,7 +199,7 @@ TabLinks({
     <a class="tabs__tab" href="/analytics" aria-current="page">Clicks</a>
     <a class="tabs__tab" href="/conversions">
       Conversions
-      <span class="tabs__count">12</span>
+      <span class="count tabs__count">12</span>
     </a>
   </div>
 </nav>
@@ -289,7 +308,7 @@ Tabs({
 
 ```ts
 TabLinks({
-  label: "Account",
+  ariaLabel: "Account",
   orientation: "vertical",
   items: [{ label: "Profile", href: "/account", current: true }, {
     label: "Security",
@@ -311,7 +330,7 @@ TabLinks({
 
 Classes defined by `components/tabs/tabs.css` — structural, token-driven; override from an unlayered stylesheet (see [Theming](../UI-Theming.md)):
 
-`.js`, `.tabs`, `.tabs--clip`, `.tabs--links`, `.tabs--pills`, `.tabs--vertical`, `.tabs__clip`, `.tabs__clip-tab`, `.tabs__count`, `.tabs__icon`, `.tabs__list`, `.tabs__panel`, `.tabs__tab`
+`.js`, `.tabs`, `.tabs--clip`, `.tabs--lg`, `.tabs--links`, `.tabs--pills`, `.tabs--sm`, `.tabs--vertical`, `.tabs__clip`, `.tabs__clip-tab`, `.tabs__icon`, `.tabs__list`, `.tabs__panel`, `.tabs__tab`
 
 ## Behaviour
 

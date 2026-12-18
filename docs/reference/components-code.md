@@ -37,7 +37,7 @@ the clipboard.
 
 ### `CodeBlockSize`
 
-How tall the block may grow before it scrolls inside itself: 12 / 20 / 32 rem.
+How tall the block may grow before it scrolls inside itself: the kit's `maxHeight` scale, 15 / 24 / 36rem.
 
 - `"sm"`
 - `"md"`
@@ -51,6 +51,7 @@ The words a `CodeBlock` prints of its own.
 | --- | --- | --- | --- |
 | `copy` | `string` | yes | Accessible name of the copy button. @default "Copy code" |
 | `copied` | `string` | yes | Announced (and held by the button for two seconds) after a copy. @default "Copied" |
+| `region` | `string` | yes | The code's name while it is a tab stop (it overflows): the block's `title` wins. @default "Code" |
 
 ### `CodeBlockProps`
 
@@ -67,7 +68,6 @@ The words a `CodeBlock` prints of its own.
 | `wrap` | `boolean` |  | Wrap long lines instead of scrolling sideways. |
 | `maxHeight` | `CodeBlockSize` |  | Cap the height; the block scrolls inside itself past it. |
 | `copy` | `boolean` |  | A copy button in the header, copying the raw source. @default true |
-| `copyLabel` | `string` |  | Accessible name of the copy button. Deprecated: use `labels.copy`. **Deprecated.** Use `labels.copy`. |
 | `labels` | `Partial` |  | Built-in text, any subset replaced (see {@link CodeBlockLabels}). |
 | `attrs` | `Attrs` |  |  |
 
@@ -107,10 +107,11 @@ CodeBlock({
           </span>
           <svg width="15" height="15" …>…</svg>
         </span>
+        <span class="sr-only">Copy code</span>
       </button>
     </span>
   </figcaption>
-  <pre class="code__pre" tabindex="0">
+  <pre class="code__pre" tabindex="0" role="group" aria-label="routes/projects.ts" data-scroll-focus="">
     <code class="code__body language-ts" data-highlight="ts">
       <span class="code__line">import { Card } from &quot;@tundralibs/ui/card&quot;;</span>
       <span class="code__line"></span>
@@ -146,10 +147,11 @@ CodeBlock({
           </span>
           <svg width="15" height="15" …>…</svg>
         </span>
+        <span class="sr-only">Copy code</span>
       </button>
     </span>
   </figcaption>
-  <pre class="code__pre" tabindex="0">
+  <pre class="code__pre" tabindex="0" role="group" aria-label="Code" data-scroll-focus="">
     <code class="code__body language-js">
       <span class="code__line">
         <span class="token keyword">const</span>
@@ -170,7 +172,7 @@ CodeBlock({
 ```ts
 CodeBlock({
   title: "POST /v1/links",
-  aside: Badge({ variant: "success", label: "201 Created" }),
+  aside: Badge({ tone: "success", label: "201 Created" }),
   highlighted: codeHtml(
     '{ "id": <span class="tok-mark">"lnk_8Hq2"</span> } <span class="tok-quiet">// the new link</span>',
   ),
@@ -192,10 +194,11 @@ CodeBlock({
           </span>
           <svg width="15" height="15" …>…</svg>
         </span>
+        <span class="sr-only">Copy code</span>
       </button>
     </span>
   </figcaption>
-  <pre class="code__pre" tabindex="0">
+  <pre class="code__pre" tabindex="0" role="group" aria-label="POST /v1/links" data-scroll-focus="">
     <code class="code__body">
       <span class="code__line">
         { "id":
@@ -216,7 +219,7 @@ CodeBlock({
   code: "deno task build\ndeno task build:demos\nCI=1 HERMETIC=1 deno task test\n",
   maxHeight: "sm",
   wrap: true,
-  copyLabel: "Copy commands",
+  labels: { copy: "Copy commands" },
 })
 ```
 
@@ -232,10 +235,11 @@ CodeBlock({
           </span>
           <svg width="15" height="15" …>…</svg>
         </span>
+        <span class="sr-only">Copy commands</span>
       </button>
     </span>
   </figcaption>
-  <pre class="code__pre" tabindex="0">
+  <pre class="code__pre" tabindex="0" role="group" aria-label="Code" data-scroll-focus="">
     <code class="code__body language-bash" data-highlight="bash">
       <span class="code__line">deno task build</span>
       <span class="code__line">deno task build:demos</span>

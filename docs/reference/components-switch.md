@@ -38,6 +38,11 @@ them — a switch without `labels` shows none — so both are given.
 | `label` | `string | Html` |  |  |
 | `labels` | `SwitchLabels` |  | Words that follow the checked state ("On" / "Off", "Shown" / "Hidden"): both are rendered and CSS shows the one that matches, so the word agrees with the control at every moment with no script and no re-render. Alone, the word is the switch's label. Beside a `label`, the label stays the switch's name and the word is a visual echo of the state (hidden from assistive tech, which announces checked/unchecked). |
 | `hint` | `string | Html` |  | Secondary line under the label explaining the consequence. |
+| `size` | `InputSize` |  | The track's size and the label's type, from `--control-height-<size>`. @default "md" |
+| `required` | `boolean` |  | The switch must be on to submit (a consent): the checkbox carries `required`. |
+| `requiredMessage` | `string` |  | Text shown when `required` fails, instead of the browser's wording. |
+| `invalid` | `boolean` |  | Paint the error state (a server-side `RapidFormError` for this field). |
+| `describedBy` | `string` |  | Id of the text that describes the switch (a `FormField`'s help or error) → `aria-describedby`. |
 | `attrs` | `Attrs` |  |  |
 
 ## Usage
@@ -93,4 +98,4 @@ Switch({ name: "analytics", checked: true, labels: { on: "On", off: "Off" } })
 
 Classes defined by `components/switch/switch.css` — structural, token-driven; override from an unlayered stylesheet (see [Theming](../UI-Theming.md)):
 
-`.switch`, `.switch__hint`, `.switch__input`, `.switch__label`, `.switch__state--off`, `.switch__state--on`, `.switch__states`, `.switch__text`, `.switch__thumb`, `.switch__track`
+`.switch`, `.switch--invalid`, `.switch--lg`, `.switch--sm`, `.switch__hint`, `.switch__input`, `.switch__label`, `.switch__state--off`, `.switch__state--on`, `.switch__states`, `.switch__text`, `.switch__thumb`, `.switch__track`

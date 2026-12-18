@@ -10,7 +10,7 @@ import { type Html, html, render } from "@tundralibs/rapid/ui";
 import { pathExists, readTextFile } from "@tundralibs/compat/file";
 import { exit } from "@tundralibs/compat/runtime";
 import { Button } from "../../components/button/button.ts";
-import { Combobox, ComboboxList, TagInput } from "../../components/combobox/combobox.ts";
+import { Combobox, ComboboxList } from "../../components/combobox/combobox.ts";
 import { DataTable, DataTableCellEditor, DataTableRows, RowActions } from "../../components/data-table/data-table.ts";
 import { DatePicker, formatWeek, isoWeek, weekDates } from "../../components/datepicker/datepicker.ts";
 import { formatMonth, MonthPicker, YearPicker } from "../../components/monthpicker/monthpicker.ts";
@@ -834,7 +834,13 @@ function doubledAttributes(markup: string, name: string): string[] {
   const { Otp } = await import("../../components/otp/otp.ts");
   const { UptimeBar } = await import("../../components/uptime-bar/uptime-bar.ts");
   const { ToastTemplate } = await import("../../components/toast/toast.ts");
-  const plan = (name: string, featured = false) => ({ name, price: "$9", features: [], action: html``, featured });
+  const plan = (name: string, recommended = false) => ({
+    name,
+    price: "$9",
+    features: [],
+    action: html``,
+    recommended,
+  });
   const table = out(PricingTable({ plans: [plan("A"), plan("B", true)], toggle: { monthly: "M", yearly: "Y" } }));
   check(
     (table.match(/data-spotlight-item/g) ?? []).length === 2 && !/pricing__toggle[^>]*data-spotlight-item/.test(table),
@@ -1041,7 +1047,7 @@ function doubledAttributes(markup: string, name: string): string[] {
   // the constants only with a deliberate change to that markup).
   const fresh = { tabs: fnv(tabs()), seg: fnv(seg()), reveals: fnv(reveals), fx: fnv(fx) };
   check(
-    fresh.tabs === "e8b133e6" && fresh.seg === "5e69550a" && fresh.reveals === "d2a34cb5" && fresh.fx === "fa249c06",
+    fresh.tabs === "db2a9413" && fresh.seg === "85a75b61" && fresh.reveals === "d2a34cb5" && fresh.fx === "fa249c06",
     `Tabs / Segmented / Reveal / effectAttrs without the round-4 options changed their markup (${
       JSON.stringify(fresh)
     })`,
@@ -1299,7 +1305,7 @@ function doubledAttributes(markup: string, name: string): string[] {
     rowActions: (r) =>
       RowActions({
         id: `row-${r.id}`,
-        label: `Actions for ${r.name}`,
+        ariaLabel: `Actions for ${r.name}`,
         csrfToken: "tok",
         items: [{ label: "Lock", post: `/rows/${r.id}/lock`, fields: { op: "lock" } }],
       }),
@@ -1333,7 +1339,7 @@ function doubledAttributes(markup: string, name: string): string[] {
   );
 }
 
-/* ------------------------------------- creatable Combobox and TagInput */
+/* ------------------------------------ creatable Combobox and tag fields */
 {
   const cities = [{ value: "accra", label: "Accra" }, { value: "athens", label: "Athens", disabled: true }];
   // The formatter reflows templates: read the markup with its whitespace
@@ -1430,7 +1436,7 @@ function doubledAttributes(markup: string, name: string): string[] {
   // The fragment a route returns: the row is an option, after the options,
   // instead of "No matches."; the text is data and stays escaped.
   const list = out(
-    ComboboxList({ id: "c", query: "Zan", options: [], create: " Zan ", createLabel: 'New city "{value}"' }),
+    ComboboxList({ id: "c", query: "Zan", options: [], create: " Zan ", labels: { create: 'New city "{value}"' } }),
   );
   check(
     /<div class="combobox__option combobox__option--create" role="option" id="c-opt-create" aria-selected="false" data-combobox-create data-value="Zan" data-label-create="New city &quot;{value}&quot;">/
@@ -1482,7 +1488,7 @@ function doubledAttributes(markup: string, name: string): string[] {
   );
   check(
     /\sdisabled=""/.test(entry(off)) && count(live(off), /<input type="hidden"[^>]*disabled=""/g) === 3 &&
-      count(live(off), /<button type="button" class="combobox__token-remove"[^>]*disabled=""/g) === 2 &&
+      count(live(off), /<button type="button" class="chip__remove combobox__token-remove"[^>]*disabled=""/g) === 2 &&
       tag(off, /<div class="combobox[^>]*>/).includes("combobox--disabled"),
     `Combobox disabled: something can still be posted or removed (${off.slice(0, 600)})`,
   );
@@ -1495,10 +1501,20 @@ function doubledAttributes(markup: string, name: string): string[] {
     `Combobox error: not rendered as the field's error (${failed.slice(-300)})`,
   );
 
-  // TagInput, as markup: one text box, named for the field, holding the
+  // A tag field (Combobox tags), as markup: one text box, named for the field, holding the
   // list — trimmed, de-duplicated — and nothing a no-script page cannot use.
   const tags = out(
-    TagInput({ id: "t", name: "tags", label: "Tags", value: [" design ", "ops", "Design", ""], required: true }),
+    Combobox({
+      multi: true,
+      creatable: true,
+      tags: true,
+      options: [],
+      id: "t",
+      name: "tags",
+      label: "Tags",
+      selected: [" design ", "ops", "Design", ""],
+      required: true,
+    }),
   );
   check(
     count(live(tags), "<input") === 1 && entry(tags).includes('name="tags"') &&
@@ -1506,25 +1522,25 @@ function doubledAttributes(markup: string, name: string): string[] {
       /\srequired=""/.test(entry(tags)) && entry(tags).includes('data-combobox-required="Add at least one tag."') &&
       !live(tags).includes("combobox__token") && !entry(tags).includes("role=") && !tags.includes("combobox__list") &&
       !tags.includes("data-combobox-create-template"),
-    `TagInput: the markup is not one named text box holding the list (${tags})`,
+    `Combobox tags: the markup is not one named text box holding the list (${tags})`,
   );
   check(
     tags.includes("data-tag-input") && tags.includes('data-tag-separators="[&quot;,&quot;]"') &&
       !/data-tag-(max|max-length|pattern)=/.test(tags) && !/data-msg-/.test(tags) &&
       !/data-label-(remove|added)=/.test(tags) &&
       tags.includes('data-label-selected="{count} added: {list}."'),
-    `TagInput: rules or labels nobody set are rendered (${tag(tags, /<div class="combobox[^>]*>/)})`,
+    `Combobox tags: rules or labels nobody set are rendered (${tag(tags, /<div class="combobox[^>]*>/)})`,
   );
-  const ruled = out(TagInput({
+  const ruled = out(Combobox({
+    multi: true,
+    creatable: true,
+    tags: { separators: [" ", ""], max: 3, maxLength: 8, pattern: "[a-z]+", addOnBlur: false },
+    options: [],
+
     id: "t",
     name: "tags",
     ariaLabel: "Tags",
-    separators: [" ", ""],
-    value: ["a", "b"],
-    max: 3,
-    maxLength: 8,
-    pattern: "[a-z]+",
-    addOnBlur: false,
+    selected: ["a", "b"],
     labels: { remove: "Drop {label}", max: "Three is plenty." },
   }));
   check(
@@ -1534,16 +1550,26 @@ function doubledAttributes(markup: string, name: string): string[] {
       entry(ruled).includes('data-msg-max="Three is plenty."') && entry(ruled).includes("data-msg-max-length=") &&
       entry(ruled).includes("data-msg-pattern=") && ruled.includes('data-label-remove="Drop {label}"') &&
       entry(ruled).includes('aria-label="Tags"') && !/maxlength=|\spattern=/.test(entry(ruled)),
-    `TagInput: separators, rules or labels do not reach the markup (${ruled})`,
+    `Combobox tags: separators, rules or labels do not reach the markup (${ruled})`,
   );
   check(
-    out(TagInput({ id: "t", name: "tags", separators: [] })).includes('data-tag-separators="[&quot;,&quot;]"'),
-    "TagInput: no separator at all must fall back to the comma",
+    out(Combobox({ multi: true, creatable: true, tags: { separators: [] }, options: [], id: "t", name: "tags" }))
+      .includes('data-tag-separators="[&quot;,&quot;]"'),
+    "Combobox tags: no separator at all must fall back to the comma",
   );
   // With suggestions it is a combobox: a listbox, the picked ones ticked,
   // and the row to clone.
   const suggest = out(
-    TagInput({ id: "t", name: "tags", label: "Tags", value: ["deno"], suggestions: ["deno", "node"] }),
+    Combobox({
+      multi: true,
+      creatable: true,
+      tags: true,
+      id: "t",
+      name: "tags",
+      label: "Tags",
+      selected: ["deno"],
+      options: ["deno", "node"].map((tag) => ({ value: tag, label: tag })),
+    }),
   );
   check(
     entry(suggest).includes('role="combobox"') && entry(suggest).includes('aria-controls="t-list"') &&
@@ -1553,11 +1579,11 @@ function doubledAttributes(markup: string, name: string): string[] {
       /aria-selected="true"[^>]*data-value="deno"/.test(suggest) && suggest.includes("data-combobox-hide-selected") &&
       suggest.includes("<template data-combobox-create-template>") &&
       suggest.includes('data-label-create="Add &quot;{value}&quot;"'),
-    `TagInput suggestions: not a creatable multi combobox (${suggest.slice(0, 900)})`,
+    `Combobox tags, with options: not a creatable multi combobox (${suggest.slice(0, 900)})`,
   );
   check(
     nestedForms(out(Form({ id: "f", content: html`${suggest}` }))) === 0 && !suggest.includes("<form"),
-    "TagInput renders a form",
+    "Combobox tags renders a form",
   );
 
   // What the server reads. Tags: one field per token, or one field with the list.
@@ -1649,7 +1675,8 @@ function doubledAttributes(markup: string, name: string): string[] {
       actions: () => ({ menu: items }),
     }),
   ].map((h) => out(h)).join("\n----\n");
-  check(fnv(legacy) === "15afaa23", `collapse: the markup without it changed (hash ${fnv(legacy)})`);
+  // 0.39 (UI review): CopyButton sr-only label, the data review, a Card title is an <h3>.
+  check(fnv(legacy) === "cffd6280", `collapse: the markup without it changed (hash ${fnv(legacy)})`);
 
   // Folded by default: no js-only, a toggle naming the strip and its items, no dialog popup in the markup.
   const folded = out(ActionStrip({ id: "f", items, ariaLabel: "Actions for INV-2048", collapse: true }));
@@ -1720,13 +1747,14 @@ function doubledAttributes(markup: string, name: string): string[] {
   const legacy = out(html`${[
     Card({ title: "T", subtitle: "S", body: "B", footer: "F", footerSplit: true, avatar: "A", actions: "X" }),
     Card({ href: "/x", body: "B", variant: "elevated", interactive: true, selected: true }),
-    Card({ href: "/x", title: "T", media: { src: "/i.png", alt: "", ratio: "square", overlay: "O" } }),
+    Card({ href: "/x", title: "T", media: { src: "/i.png", alt: "", ratio: "1x1", overlay: "O" } }),
     Card({ as: "a", href: "/x", title: "T", orientation: "horizontal", attrs: { class: "mine", "data-x": "1" } }),
     Card({ as: "button", interactive: true, body: "B", id: "c1", flush: true }),
     Card({ interactive: true, body: "B", variant: "danger", labels: { view: "Voir" } }),
     CardHeader({ title: "Only" }),
   ]}`);
-  check(fnv(legacy) === "99afcfbb", `Card: the markup of a card without the new props changed (hash ${fnv(legacy)})`);
+  // de666a70 (UI review: structure): the title is an <h3>, media ratio classes are the Ratio names.
+  check(fnv(legacy) === "de666a70", `Card: the markup of a card without the new props changed (hash ${fnv(legacy)})`);
   for (const added of ["data-card-", "card--status", "card__select", "data-morph", "card__edit"]) {
     check(!legacy.includes(added), `Card: "${added}" appears in a card that asked for none of it`);
   }
@@ -1860,11 +1888,14 @@ function doubledAttributes(markup: string, name: string): string[] {
     footer: html`<span>3 rows</span>`,
   }));
   check(
-    fnv(legacy) === "62463f98",
+    fnv(legacy) === "57419851",
     `DataTable: the markup of a table without the opt-in props changed (hash ${fnv(legacy)})`,
   );
-  for (const added of ["data-table__expand", "data-table__filters", "data-table__columns", "data-filter-", "hidden="]) {
-    check(!legacy.includes(added), `DataTable: "${added}" appears in a table that asked for none of it`);
+  for (
+    const added of ["data-table__expand", "data-table__filters", "data-table__columns", "data-filter-", " hidden="]
+  ) {
+    // ` hidden=` is the attribute: `aria-hidden=` on a decorative icon is not.
+    check(!legacy.includes(added), `DataTable: "${added.trim()}" appears in a table that asked for none of it`);
   }
   check(count(legacy, "data-col=") === 1, "DataTable: cells are keyed (data-col) without columnToggle or a filter");
 
@@ -1905,7 +1936,7 @@ function doubledAttributes(markup: string, name: string): string[] {
     rowActions: (r) =>
       RowActions({
         id: `row-${r.id.replace(" ", "-")}`,
-        label: `Actions for ${r.name}`,
+        ariaLabel: `Actions for ${r.name}`,
         csrfToken: "tok",
         items: [{ label: "Lock", post: `/rows/lock`, fields: { id: r.id } }],
       }),
@@ -2065,7 +2096,7 @@ function doubledAttributes(markup: string, name: string): string[] {
   const diffs = out(html`${DiffView({ lines, title: "t" })}${DiffView({ lines, view: "split", maxHeight: "sm" })}`);
   const fresh = { editors: fnv(editors), diffs: fnv(diffs) };
   check(
-    fresh.editors === "5df546eb" && fresh.diffs === "2d7010e7",
+    fresh.editors === "178b9685" && fresh.diffs === "aa94ebce",
     `Editor / DiffView without the new props no longer render their original markup (${JSON.stringify(fresh)})`,
   );
   for (const added of ["data-suggest", "editor__suggest", "mention"]) {
@@ -2423,7 +2454,8 @@ function doubledAttributes(markup: string, name: string): string[] {
   check(
     /class="sidebar sidebar--collapsed/.test(shut) && shut.includes('data-sidebar-collapsed="true"') &&
       shut.includes('aria-expanded="false"') && shut.includes('aria-label="Expand sidebar"') &&
-      shut.includes('data-collapse-key="["') && shut.includes('aria-keyshortcuts="["'),
+      shut.includes('data-shortcut="["') && shut.includes("data-shortcut-activate") &&
+      shut.includes('aria-keyshortcuts="["'),
     `Sidebar({ collapsed, collapsible: { shortcut } }) (${shut})`,
   );
   check(
@@ -2565,6 +2597,12 @@ if (await pathExists("dist/ui.js") && await pathExists("dist/ui.css")) {
   }
   check(outside === 0, `dist/ui.css: ${outside} color-mix()/svh use(s) outside an @supports block`);
 
+  // A breakpoint maximum sits just under the next minimum (767.98px, never
+  // 767px): an integer maximum leaves a fractional-width gap where neither
+  // the phone nor the tablet rule applies.
+  const integerMax = [...css.matchAll(/@media[^{]*max-width:\s*(\d+)px\)/g)].map((m) => m[1]);
+  check(integerMax.length === 0, `dist/ui.css: @media max-width written as an integer (${integerMax.join(", ")}px)`);
+
   // Reduced motion keeps the fade of what appears and disappears: reset.css
   // names the surfaces that get a short animation back. A rule playing a
   // shared enter or exit keyframe on a surface missing from that list would
@@ -2630,7 +2668,6 @@ if (await pathExists("dist/ui.js") && await pathExists("dist/ui.css")) {
   const { COLOR_PICKER_LABELS, ColorPicker } = await import("../../components/color-picker/color-picker.ts");
   const { COMMAND_LABELS, Command, CommandList } = await import("../../components/command/command.ts");
   const { CONSENT_BANNER_LABELS, ConsentBanner } = await import("../../components/consent/consent.ts");
-  const { ContextMenu } = await import("../../components/context-menu/context-menu.ts");
   const { DATE_TIME_PICKER_LABELS, DATE_TIME_PRESET_LABELS, DateTimePicker, dateTimePresets } = await import(
     "../../components/datetimepicker/datetimepicker.ts"
   );
@@ -2751,7 +2788,7 @@ if (await pathExists("dist/ui.js") && await pathExists("dist/ui.css")) {
     out(
       html`${HoldButton({ label: "1", hold: true, labels: marked(BUTTON_LABELS) })}${
         HoldButton({ label: "2", progress: true, labels: marked(BUTTON_LABELS) })
-      }`,
+      }${HoldButton({ label: "3", loading: true, labels: marked(BUTTON_LABELS) })}`,
     ),
     { own: false, script: "components/button/button.js" },
   );
@@ -2779,7 +2816,7 @@ if (await pathExists("dist/ui.js") && await pathExists("dist/ui.css")) {
     await translated(
       "CopyButton",
       COPY_BUTTON_LABELS,
-      out(html`${CopyButton({ value: "1", labels: l })}${CopyButton({ value: "1", label: false, labels: l })}`),
+      out(html`${CopyButton({ value: "1", labels: l })}${CopyButton({ value: "1", iconOnly: true, labels: l })}`),
     );
   }
   {
@@ -2849,7 +2886,8 @@ if (await pathExists("dist/ui.js") && await pathExists("dist/ui.css")) {
   await translated(
     "Carousel",
     CAROUSEL_LABELS,
-    out(Carousel({ ariaLabel: "1", items: [html`2`, html`3`], labels: marked(CAROUSEL_LABELS) })),
+    out(Carousel({ ariaLabel: "1", autoplay: 5000, items: [html`2`, html`3`], labels: marked(CAROUSEL_LABELS) })),
+    { script: "components/carousel/carousel.js" },
   );
   await translated(
     "Chart",
@@ -2927,6 +2965,10 @@ if (await pathExists("dist/ui.js") && await pathExists("dist/ui.css")) {
     out(Zone({
       id: "z",
       name: "f",
+      accept: "image/*",
+      maxSize: 1000,
+      maxFiles: 2,
+      multiple: true,
       files: [{ name: "1", progress: 40 }, { name: "2", removeHref: "/r" }],
       labels: marked(DROPZONE_LABELS),
     })),
@@ -2982,6 +3024,21 @@ if (await pathExists("dist/ui.js") && await pathExists("dist/ui.css")) {
     out(PlainForm({ validate: true, saveBar: true, content: html``, labels: marked(FORM_LABELS) })),
     { script: "components/form/form.js" },
   );
+  {
+    const { FORM_FIELD_LABELS, FormField: Field, FormFieldset: Fieldset } = await import(
+      "../../components/form-field/form-field.ts"
+    );
+    const l = marked(FORM_FIELD_LABELS);
+    await translated(
+      "FormField / FormFieldset",
+      FORM_FIELD_LABELS,
+      out(
+        html`${Field({ id: "f", label: "1", optional: true, control: html``, labels: l })}${
+          Fieldset({ legend: "2", optional: true, content: html``, labels: l })
+        }`,
+      ),
+    );
+  }
   await translated(
     "Lightbox",
     LIGHTBOX_LABELS,
@@ -3008,7 +3065,7 @@ if (await pathExists("dist/ui.js") && await pathExists("dist/ui.css")) {
     );
   }
 
-  // DatePicker, MonthPicker and YearPicker, Combobox and TagInput, Input
+  // DatePicker, MonthPicker and YearPicker, Combobox (tag fields too), Input
   // (its own words, a password's, and what it passes to a picker or a
   // select), Textarea's counter — and the markup that is drawn once: a
   // token and a day cell are rendered into a <template> the script clones.
@@ -3021,7 +3078,7 @@ if (await pathExists("dist/ui.js") && await pathExists("dist/ui.css")) {
     const { TIME_PICKER_LABELS } = await import("../../components/timepicker/timepicker.ts");
     const { SELECT_LABELS: LIST_LABELS } = await import("../../components/select/select.ts");
     const { DATE_PICKER_LABELS, DatePicker, DatePickerPanel } = dates;
-    const { COMBOBOX_LABELS, Combobox, ComboboxList, TAG_INPUT_LABELS, TagInput } = combo;
+    const { COMBOBOX_LABELS, Combobox, ComboboxList } = combo;
     const { Input, INPUT_LABELS, PASSWORD_LABELS } = input;
 
     const datepickerJs = "components/datepicker/datepicker.js";
@@ -3037,7 +3094,7 @@ if (await pathExists("dist/ui.js") && await pathExists("dist/ui.css")) {
     {
       const l = marked(DATE_PICKER_LABELS);
       const all = out(
-        html`${DatePicker({ id: "a", name: "a", today, labels: l })}${
+        html`${DatePicker({ id: "a", name: "a", today, clearable: true, labels: l })}${
           DatePicker({ id: "b", name: "b", today, start: "2026-09-14", labels: l })
         }${
           DatePicker({
@@ -3152,7 +3209,9 @@ if (await pathExists("dist/ui.js") && await pathExists("dist/ui.css")) {
       const all = out(
         html`${months.MonthPicker({ id: "a", name: "a", today: "2026-09", labels: l })}${
           months.MonthPicker({ id: "b", name: "b", today: "2026-09", value: "2026-03", labels: l })
-        }${months.MonthPicker({ id: "c", name: "c", today: "2026-09", range: true, required: true, labels: l })}`,
+        }${months.MonthPicker({ id: "c", name: "c", today: "2026-09", range: true, required: true, labels: l })}${
+          months.MonthPicker({ id: "d", name: "d", today: "2026-09", clearable: true, labels: l })
+        }`,
       );
       await translated("MonthPicker", months.MONTH_PICKER_LABELS, all, {
         script: "components/monthpicker/monthpicker.js",
@@ -3161,7 +3220,11 @@ if (await pathExists("dist/ui.js") && await pathExists("dist/ui.css")) {
       await translated(
         "YearPicker",
         months.YEAR_PICKER_LABELS,
-        out(html`${months.YearPicker({ id: "y", name: "y", today: 2026, labels: y })}`),
+        out(
+          html`${months.YearPicker({ id: "y", name: "y", today: 2026, labels: y })}${
+            months.YearPicker({ id: "y2", name: "y2", today: 2026, clearable: true, labels: y })
+          }`,
+        ),
         { script: "components/monthpicker/monthpicker.js" },
       );
       // One list of month names for the whole library (shared/labels.ts), and none in a script.
@@ -3198,7 +3261,7 @@ if (await pathExists("dist/ui.js") && await pathExists("dist/ui.css")) {
       );
     }
 
-    /* --------------------------------------------- Combobox, TagInput */
+    /* ------------------------------------------------------ Combobox */
     const cities = [{ value: "1", label: "1" }, { value: "2", label: "2" }];
     {
       const l = marked(COMBOBOX_LABELS);
@@ -3220,7 +3283,19 @@ if (await pathExists("dist/ui.js") && await pathExists("dist/ui.css")) {
         })
       }${Combobox({ id: "b", name: "b", options: [cities[0]], required: true, labels: l })}${
         Combobox({ id: "c", name: "c", options: [], labels: l })
-      }`);
+      }${
+        // A tag field: its own rules' wording.
+        Combobox({
+          id: "t",
+          name: "t",
+          multi: true,
+          creatable: true,
+          tags: { pattern: "[a-z]+", max: 3, maxLength: 9 },
+          options: cities,
+          action: "/tags",
+          required: true,
+          labels: l,
+        })}`);
       await translated("Combobox", COMBOBOX_LABELS, all, { script: comboboxJs });
 
       // The list alone — a route's swap fragment — takes the same labels.
@@ -3246,7 +3321,8 @@ if (await pathExists("dist/ui.js") && await pathExists("dist/ui.css")) {
         Combobox({ id: "m", name: "m", options: cities, multi: true, creatable: true, selected: ["1"] }),
       );
       const blank = templateOf(multi, "data-combobox-token");
-      const drawn = live(multi).match(/<span\s+class="combobox__token">[\s\S]*?<\/span>/)?.[0] ?? "";
+      const drawn =
+        live(multi).match(/<span\s+class="chip chip--removable combobox__token"\s*>[\s\S]*?<\/span>/)?.[0] ?? "";
       const shape = (token: string) =>
         token.replace(/\s+/g, " ").replace(/>1</, "><").replace(/="[^"]*"/g, '=""').replace(/<svg[\s\S]*?<\/svg>/, "")
           .trim();
@@ -3257,13 +3333,13 @@ if (await pathExists("dist/ui.js") && await pathExists("dist/ui.css")) {
           shape(blank).replace(/<input type="" name="" value="" data-combobox-new>/, "") === shape(drawn),
         `Combobox: the <template data-combobox-token> does not hold a token like the ones rendered (${blank} / ${drawn})`,
       );
-      const tagged = out(TagInput({ id: "t", name: "t" }));
+      const tagged = out(Combobox({ multi: true, creatable: true, tags: true, options: [], id: "t", name: "t" }));
       check(
         templateOf(tagged, "data-combobox-token").includes('<input type="hidden" name="t" value="">') &&
           !templateOf(tagged, "data-combobox-token").includes("data-combobox-new") &&
           !live(tagged).includes("combobox__token") &&
           !out(Combobox({ id: "s", name: "s", options: cities })).includes("data-combobox-token"),
-        "TagInput: no empty token for the script to clone (or a single Combobox carries one it never needs)",
+        "Combobox tags: no empty token for the script to clone (or a single Combobox carries one it never needs)",
       );
       const script = await readTextFile(comboboxJs);
       check(
@@ -3271,26 +3347,6 @@ if (await pathExists("dist/ui.js") && await pathExists("dist/ui.css")) {
         "combobox.js does not clone the template's token",
       );
 
-      // The older one-off props are the last word.
-      const old = out(Combobox({
-        id: "o",
-        name: "o",
-        options: [],
-        multi: true,
-        emptyText: "old empty",
-        selectedText: "old picked",
-        createLabel: "old {value}",
-        creatable: true,
-        labels: { empty: "new empty", alreadySelected: "new picked", create: "new {value}" },
-      }));
-      check(
-        old.includes(">old empty</div>") && old.includes('data-combobox-empty="old empty"') &&
-          old.includes('data-combobox-selected-text="old picked"') && old.includes('data-label-create="old {value}"') &&
-          !old.includes("new "),
-        "Combobox: emptyText, selectedText and createLabel must still work, and win over labels",
-      );
-      const capped = out(ComboboxList({ id: "l", options: cities, total: 9, moreText: "old {shown}/{total}" }));
-      check(capped.includes(">old 2/9</div>"), "ComboboxList: moreText must still word the note under a capped list");
       const needed = out(
         html`${Combobox({ id: "r", name: "r", options: cities, required: true })}${
           Combobox({ id: "q", name: "q", options: cities, required: true, multi: true, requiredMessage: "old" })
@@ -3302,25 +3358,6 @@ if (await pathExists("dist/ui.js") && await pathExists("dist/ui.css")) {
         "Combobox: the required wording changed, or requiredMessage no longer words one field",
       );
     }
-    {
-      const l = marked(TAG_INPUT_LABELS);
-      const all = out(html`${
-        TagInput({
-          id: "a",
-          name: "a",
-          required: true,
-          pattern: "[a-z]+",
-          max: 3,
-          maxLength: 9,
-          suggestions: ["1", "2"],
-          labels: l,
-        })
-      }${TagInput({ id: "b", name: "b", suggestions: ["1"], labels: l })}${
-        TagInput({ id: "c", name: "c", action: "/tags", labels: l })
-      }`);
-      await translated("TagInput", TAG_INPUT_LABELS, all, { script: comboboxJs });
-    }
-
     /* ------------------------------------------------ Input, Textarea */
     {
       const l = marked(INPUT_LABELS);
@@ -3358,7 +3395,8 @@ if (await pathExists("dist/ui.js") && await pathExists("dist/ui.css")) {
         }`,
       );
       check(
-        plain.includes('aria-live="polite">3 / 9</span>') && plain.includes('aria-live="polite">0 / 9</span>') &&
+        // The counter is read on demand (aria-describedby), not announced per keystroke.
+        plain.includes('aria-live="off">3 / 9</span>') && plain.includes('aria-live="off">0 / 9</span>') &&
           !plain.includes("data-label-counter"),
         `Input / Textarea: the counter's default wording changed, or travels when it need not (${plain})`,
       );
@@ -3504,6 +3542,7 @@ if (await pathExists("dist/ui.js") && await pathExists("dist/ui.css")) {
         rowGroup: (row) => row.g,
         groups: { collapsible: true, count: true, subtotal: () => ({}) },
         live: { channel: "c", action: "/row?key={key}" },
+        totals: { n: "12" },
         labels: l,
         editLabels: marked(INLINE_EDIT_LABELS),
       });
@@ -3516,6 +3555,7 @@ if (await pathExists("dist/ui.js") && await pathExists("dist/ui.css")) {
           "components/select/select.js",
           "components/dropdown/dropdown.js",
           "components/input/input.js",
+          "shared/js/filter.js",
         ],
       });
     }
@@ -3690,18 +3730,6 @@ if (await pathExists("dist/ui.js") && await pathExists("dist/ui.css")) {
       const base = { id: "a", columns: [column], rows, rowKey };
       const picked = { ...base, selectable: true, selected: ["1"], bulkActions: bulk };
 
-      const counted = shows(
-        "DataTable countLabels",
-        table.DataTable<Row>({
-          ...picked,
-          countLabels: { one: "old one", other: "old {n}" },
-          labels: { countOne: "new one", countOther: "new {n}" },
-        }),
-        ">old one</span>",
-        'data-one="old one"',
-        'data-other="old {n}"',
-      );
-      check(!counted.includes("new "), "DataTable: countLabels must win over labels.countOne / countOther");
       shows(
         "DataTable labels.countOne / countOther",
         table.DataTable<Row>({
@@ -3718,19 +3746,6 @@ if (await pathExists("dist/ui.js") && await pathExists("dist/ui.css")) {
         "DataTable: the default count wording must not travel (data-table.js holds it)",
       );
 
-      const offered = shows(
-        "DataTable selectAll.label / selectedLabel / clearLabel",
-        table.DataTable<Row>({
-          ...picked,
-          selectAll: { total: 1234, label: "old all", selectedLabel: "old taken", clearLabel: "old clear" },
-          labels: { selectAll: "new {n}", allSelected: "new taken {n}", clearSelection: "new clear" },
-        }),
-        'data-label="old all"',
-        ">old all</button>",
-        'data-selected="old taken"',
-        'data-clear="old clear"',
-      );
-      check(!offered.includes("new "), "DataTable: selectAll's own labels must win over labels.selectAll and the rest");
       shows(
         "DataTable labels.selectAll / allSelected / clearSelection",
         table.DataTable<Row>({
@@ -3744,22 +3759,16 @@ if (await pathExists("dist/ui.js") && await pathExists("dist/ui.css")) {
         'data-clear="undo"',
       );
 
-      const empty = shows(
-        "DataTable emptyMessage",
-        table.DataTable<Row>({ ...base, rows: [], emptyMessage: "old", labels: { empty: "new" } }),
-        ">old</div>",
+      shows(
+        "DataTable labels.empty",
+        table.DataTable<Row>({ ...base, rows: [], labels: { empty: "new" } }),
+        ">new</div>",
       );
-      check(!empty.includes("new"), "DataTable: emptyMessage must win over labels.empty");
 
       const pinned = { ...base, pinEnd: true };
       shows(
-        "DataTable scrollLabel",
-        table.DataTable<Row>({ ...pinned, title: "5", scrollLabel: "old" }),
-        'aria-label="old"',
-      );
-      shows(
         "DataTable ariaLabel",
-        table.DataTable<Row>({ ...pinned, title: "5", scrollLabel: "old", ariaLabel: "new" }),
+        table.DataTable<Row>({ ...pinned, title: "5", ariaLabel: "new" }),
         'aria-label="new"',
       );
       // The title names a titled table: the label is only what an untitled one falls back to.
@@ -3777,24 +3786,16 @@ if (await pathExists("dist/ui.js") && await pathExists("dist/ui.css")) {
       const item = [{ label: "1", href: "#" }];
       for (const display of ["strip", "menu"] as const) {
         shows(
-          `RowActions label (${display})`,
-          table.RowActions({ id: "r", display, label: "old", items: item }),
-          '<span class="sr-only">old</span>',
-          'role="group" aria-label="old"',
-        );
-        const named = shows(
           `RowActions ariaLabel (${display})`,
-          table.RowActions({ id: "r", display, label: "old", ariaLabel: "new", items: item }),
+          table.RowActions({ id: "r", display, ariaLabel: "new", items: item }),
           '<span class="sr-only">new</span>',
           'role="group" aria-label="new"',
         );
-        check(!named.includes("old"), `RowActions (${display}): ariaLabel must win over label`);
       }
 
-      shows("Spinner label", Spinner({ label: "old" }), 'aria-label="old"');
       shows(
         "Spinner ariaLabel",
-        Spinner({ label: "old", ariaLabel: "new", labels: { loading: "least" } }),
+        Spinner({ ariaLabel: "new", labels: { loading: "least" } }),
         'aria-label="new"',
       );
     }
@@ -4187,79 +4188,14 @@ if (await pathExists("dist/ui.js") && await pathExists("dist/ui.css")) {
       for (const needle of needles) check(text.includes(needle), `${name} is ignored (${needle} not in the markup)`);
       return text;
     };
-    has("BackToTop label", BackToTop({ label: "old" }), 'aria-label="old"', 'title="old"');
-    has("BackToTop ariaLabel", BackToTop({ label: "old", ariaLabel: "new" }), 'aria-label="new"');
-    has("Carousel label", Carousel({ label: "old", items: [] }), 'aria-label="old"');
-    has("Carousel ariaLabel", Carousel({ label: "old", ariaLabel: "new", items: [] }), 'aria-label="new"');
-    has("ColorPicker label", ColorPicker({ id: "c", label: "old" }), 'aria-label="old"');
-    has("ColorPicker ariaLabel", ColorPicker({ id: "c", label: "old", ariaLabel: "new" }), 'aria-label="new"');
-    has(
-      "Command label / placeholder / emptyText",
-      Command({ id: "c", items: [], label: "old", placeholder: "find", emptyText: "none" }),
-      'aria-label="old"',
-      'placeholder="find"',
-      ">none<",
-      'data-label-empty="none"',
-    );
-    has("Command ariaLabel", Command({ id: "c", items: [], label: "old", ariaLabel: "new" }), 'aria-label="new"');
-    has("ContextMenu label", ContextMenu({ id: "c", content: html``, label: "old" }), 'aria-label="old"');
-    has(
-      "ContextMenu ariaLabel",
-      ContextMenu({ id: "c", content: html``, label: "old", ariaLabel: "new" }),
-      'aria-label="new"',
-    );
-    has("Lightbox label", Viewer({ id: "l", items: [], label: "old" }), 'aria-label="old"');
-    has("Lightbox ariaLabel", Viewer({ id: "l", items: [], label: "old", ariaLabel: "new" }), 'aria-label="new"');
-    has("Editor label", Editor({ id: "e", name: "e", mode: "html", label: "old" }), 'aria-label="old"');
-    const named = has(
-      "Editor ariaLabel",
-      Editor({ id: "e", name: "e", mode: "html", label: "old", ariaLabel: "new" }),
-      'aria-label="new"',
-    );
-    check(!named.includes('aria-label="old"'), "Editor: ariaLabel must win over label");
-    has("Avatar statusLabel", Avatar({ initials: "1", status: "busy", statusLabel: "old" }), ">old<");
-    has("CopyButton doneLabel", CopyButton({ value: "1", doneLabel: "old" }), "old</span>", 'data-copy-announce="old"');
-    has("CodeBlock copyLabel", CodeBlock({ code: "1", copyLabel: "old" }), 'aria-label="old"');
+    has("Carousel ariaLabel", Carousel({ ariaLabel: "new", items: [] }), 'aria-label="new"');
+    has("Lightbox ariaLabel", Viewer({ id: "l", items: [], ariaLabel: "new" }), 'aria-label="new"');
+    has("Editor ariaLabel", Editor({ id: "e", name: "e", mode: "html", ariaLabel: "new" }), 'aria-label="new"');
     has(
       "ConsentBanner accept / reject",
-      ConsentBanner({ title: "1", body: "2", accept: "yes", reject: "no" }),
+      ConsentBanner({ title: "1", body: "2", labels: { accept: "yes", reject: "no" } }),
       ">yes<",
       ">no<",
-    );
-    has(
-      "DateTimePicker clearLabel / messages.date",
-      DateTimePicker({ id: "d", name: "d", clearable: true, clearLabel: "old", messages: { date: "when" } }),
-      ">old</button>",
-      'data-msg-date="when"',
-      'data-label-date-required="when"',
-    );
-    has(
-      "Dropdown searchLabel / searchPlaceholder / emptyText",
-      Dropdown({
-        id: "d",
-        trigger: "1",
-        content: html``,
-        searchLabel: "find",
-        searchPlaceholder: "type",
-        emptyText: "none",
-      }),
-      'aria-label="find"',
-      'placeholder="type"',
-      ">none<",
-    );
-    has(
-      "CardFields messages.luhn / expired",
-      CardFields({ luhn: true, messages: { luhn: "sum", expired: "late" } }),
-      'data-msg-luhn="sum"',
-      'data-label-luhn="sum"',
-      'data-msg-expired="late"',
-      'data-label-expired="late"',
-    );
-    // A prop set at the call site wins over the same entry of `labels`.
-    has(
-      "Dropdown emptyText over labels.empty",
-      Dropdown({ id: "d", trigger: "1", content: html``, emptyText: "prop", labels: { empty: "label" } }),
-      ">prop<",
     );
   }
 }
@@ -4276,13 +4212,10 @@ if (await pathExists("dist/ui.js") && await pathExists("dist/ui.css")) {
   const { NUMBER_INPUT_LABELS, NumberInput } = await import("../../components/number-input/number-input.ts");
   const { Otp, OTP_LABELS } = await import("../../components/otp/otp.ts");
   const { Pagination, PAGINATION_LABELS } = await import("../../components/pagination/pagination.ts");
-  const { Popover } = await import("../../components/popover/popover.ts");
   const { PRICING_LABELS, PricingTable } = await import("../../components/pricing/pricing.ts");
   const { Rating, RATING_LABELS } = await import("../../components/rating/rating.ts");
   const { SCROLL_STEPS_LABELS, ScrollSteps } = await import("../../components/reveal/reveal.ts");
-  const { ScrollArea } = await import("../../components/scroll-area/scroll-area.ts");
   const { SCROLL_SPY_LABELS, ScrollSpy } = await import("../../components/scrollspy/scrollspy.ts");
-  const { Segmented } = await import("../../components/segmented/segmented.ts");
   const { Select, SELECT_LABELS } = await import("../../components/select/select.ts");
   const { Sheet, SHEET_LABELS } = await import("../../components/sheet/sheet.ts");
   const { Resend, RESEND_LABELS } = await import("../../components/resend/resend.ts");
@@ -4298,14 +4231,15 @@ if (await pathExists("dist/ui.js") && await pathExists("dist/ui.css")) {
     "../../components/testimonial/testimonial.ts"
   );
   const time = await import("../../components/timepicker/timepicker.ts");
-  const { Toast, TOAST_LABELS, UNDO_TOAST_LABELS, UndoToast } = await import("../../components/toast/toast.ts");
+  const { Toast, TOAST_LABELS, TOAST_REGION_LABELS, ToastRegion, UNDO_TOAST_LABELS, UndoToast } = await import(
+    "../../components/toast/toast.ts"
+  );
   const { SWIPE_LABELS, SwipeRow } = await import("../../components/effects/effects.ts");
   const { NOTIFICATION_BELL_LABELS, NotificationBell } = await import(
     "../../components/notification-bell/notification-bell.ts"
   );
   const { STATUS_ISLAND_LABELS, StatusIsland } = await import("../../components/status-island/status-island.ts");
   const { STATUS_MARK_LABELS, StatusMark } = await import("../../components/status-mark/status-mark.ts");
-  const { ToggleGroup } = await import("../../components/toggle/toggle.ts");
   const { Tour, TOUR_LABELS } = await import("../../components/tour/tour.ts");
   const { Transfer, TRANSFER_LABELS } = await import("../../components/transfer/transfer.ts");
   const { Wizard, WIZARD_LABELS } = await import("../../components/wizard/wizard.ts");
@@ -4316,7 +4250,8 @@ if (await pathExists("dist/ui.js") && await pathExists("dist/ui.css")) {
     "../../templates/errors.ts"
   );
   const { createLayoutTemplate } = await import("../../templates/layout.ts");
-  const { SiteFooter: Footer } = await import("../../components/site-footer/site-footer.ts");
+  const { SITE_FOOTER_LABELS, SiteFooter: Footer } = await import("../../components/site-footer/site-footer.ts");
+  const { LOGO_CLOUD_LABELS, LogoCloud } = await import("../../components/logo-cloud/logo-cloud.ts");
 
   type Labels = Record<string, string>;
   type LabelCase = {
@@ -4360,7 +4295,9 @@ if (await pathExists("dist/ui.js") && await pathExists("dist/ui.css")) {
   const one = html`<p>1</p>`;
 
   labelled("Menubar", MENUBAR_LABELS, (labels) => Menubar({ id: "mb", items: [{ label: "1", items: links }], labels }));
-  labelled("Modal", MODAL_LABELS, (labels) => Modal({ id: "md", title: "1", body: "2", labels }));
+  labelled("Modal", MODAL_LABELS, (labels) => Modal({ id: "md", title: "1", body: "2", guard: true, labels }), {
+    readers: ["shared/js/dialog.js"],
+  });
   labelled("ConfirmModal", CONFIRM_MODAL_LABELS, (labels) => ConfirmModal({ labels }), {
     readers: ["components/modal/modal.js"],
   });
@@ -4375,13 +4312,32 @@ if (await pathExists("dist/ui.js") && await pathExists("dist/ui.css")) {
   labelled(
     "Pagination",
     PAGINATION_LABELS,
-    (labels) => Pagination({ page: 2, totalPages: 3, buildHref: (p) => `?p=${p}`, labels }),
+    (labels) =>
+      html`${
+        Pagination({
+          page: 2,
+          totalPages: 3,
+          buildHref: (p) => `?p=${p}`,
+          total: 50,
+          pageSize: { value: 20, options: [20, 50] },
+          labels,
+          selectLabels: marked(SELECT_LABELS),
+        })
+      }${Pagination({ page: 1, totalPages: 1, buildHref: (p) => `?p=${p}`, total: 0, perPage: 20, labels })}`,
+    { readers: ["components/combobox/combobox.js"] },
   );
   labelled("PricingTable", PRICING_LABELS, (labels) =>
     PricingTable({
       toggle: { monthly: "1", yearly: "2", save: true },
       plans: [
-        { name: "1", price: "2", priceYearly: "3", features: [], action: html`<a href="#">4</a>` },
+        {
+          name: "1",
+          price: "2",
+          priceYearly: "3",
+          recommended: true,
+          features: [{ label: "8", included: false, hint: "9" }],
+          action: html`<a href="#">4</a>`,
+        },
         {
           name: "5",
           amount: 6,
@@ -4392,7 +4348,11 @@ if (await pathExists("dist/ui.js") && await pathExists("dist/ui.css")) {
         },
       ],
       labels,
-    }), { readers: ["components/pricing/pricing.css"] });
+    }), {
+    readers: ["components/pricing/pricing.css"],
+    // The hint is an InfoTip (its side attribute is not a word).
+    foreign: /data-tooltip-side="[a-z]+"/g,
+  });
   labelled(
     "Rating",
     RATING_LABELS,
@@ -4414,11 +4374,13 @@ if (await pathExists("dist/ui.js") && await pathExists("dist/ui.css")) {
     SELECT_LABELS,
     (labels) =>
       html`${Select({ id: "se", name: "se", options: [], labels })}${
-        Select({ id: "s1", name: "s1", options: [{ value: "1", label: "1" }], labels })
+        Select({ id: "s1", name: "s1", options: [{ value: "1", label: "1" }], value: "1", clearable: true, labels })
       }`,
     { readers: ["components/combobox/combobox.js"] },
   );
-  labelled("Sheet", SHEET_LABELS, (labels) => Sheet({ id: "sh", title: "1", body: "2", labels }));
+  labelled("Sheet", SHEET_LABELS, (labels) => Sheet({ id: "sh", title: "1", body: "2", guard: true, labels }), {
+    readers: ["shared/js/dialog.js"],
+  });
   labelled("Resend", RESEND_LABELS, (labels) => Resend({ label: "1", labels }), {
     readers: ["components/resend/resend.js"],
   });
@@ -4451,6 +4413,7 @@ if (await pathExists("dist/ui.js") && await pathExists("dist/ui.css")) {
       items: [{ id: "1", href: "#1", text: "1", time: "1", unread: true }],
       action: "/r/{id}",
       labels,
+      bellLabels: { unread: "‹{n}›" },
     }), { readers: ["components/notification-bell/notification-bell.js"] });
   labelled(
     "InboxItem",
@@ -4490,11 +4453,29 @@ if (await pathExists("dist/ui.js") && await pathExists("dist/ui.css")) {
       end: one,
       labels,
     }));
-  labelled("Stat", STAT_LABELS, (labels) => Stat({ label: "1", value: "2", sparkline: [1, 2], labels }));
+  labelled(
+    "Stat",
+    STAT_LABELS,
+    (labels) =>
+      html`${Stat({ label: "1", value: "2", sparkline: [1, 2], trend: { label: "3", direction: "up" }, labels })}${
+        Stat({ label: "4", value: "5", trend: { label: "6", direction: "down" }, labels })
+      }${Stat({ label: "7", value: "8", trend: { label: "9" }, labels })}`,
+  );
   labelled(
     "Testimonial",
     TESTIMONIAL_LABELS,
-    (labels) => html`${Testimonial({ quote: "1", name: "2", rating: 4, labels })}`,
+    (labels) => html`${Testimonial({ quote: "1", name: "2", rating: 4.6, href: "#", labels })}`,
+    { readers: ["components/testimonial/testimonial.css"] },
+  );
+  labelled(
+    "SiteFooter",
+    SITE_FOOTER_LABELS,
+    (labels) => Footer({ columns: [{ title: "1", links }], labels }),
+  );
+  labelled(
+    "LogoCloud",
+    LOGO_CLOUD_LABELS,
+    (labels) => LogoCloud({ marquee: true, logos: [{ src: "1.svg", alt: "2", width: 1, height: 1 }], labels }),
   );
   labelled(
     "TimePicker",
@@ -4502,15 +4483,21 @@ if (await pathExists("dist/ui.js") && await pathExists("dist/ui.css")) {
     (labels) =>
       html`${time.TimePicker({ id: "t1", name: "t1", labels })}${
         time.TimePicker({ id: "t2", name: "t2", ariaLabel: "№", labels })
-      }`,
+      }${time.TimePicker({ id: "t3", name: "t3", hour12: true, clearable: true, labels })}`,
     { readers: ["components/timepicker/timepicker.js"] },
   );
   labelled("Toast", TOAST_LABELS, (labels) => Toast({ body: "1", labels }));
   labelled("UndoToast", UNDO_TOAST_LABELS, (labels) => UndoToast({ id: "u", labels }));
+  labelled("ToastRegion", TOAST_REGION_LABELS, (labels) => ToastRegion({ hotkey: "F6", labels }), {
+    readers: ["components/toast/toast.js"],
+  });
   labelled(
     "SwipeRow",
     SWIPE_LABELS,
-    (labels) => html`${SwipeRow({ content: one, item: "2", labels })}${SwipeRow({ content: one, labels })}`,
+    (labels) =>
+      html`${SwipeRow({ content: one, item: "2", labels })}${SwipeRow({ content: one, labels })}${
+        SwipeRow({ content: one, item: "2", labels, actions: { end: [{ label: "3" }] } })
+      }${SwipeRow({ content: one, labels, actions: { end: [{ label: "3" }] } })}`,
     { readers: ["shared/js/swipe.js"] },
   );
   labelled(
@@ -4539,7 +4526,11 @@ if (await pathExists("dist/ui.js") && await pathExists("dist/ui.css")) {
     TRANSFER_LABELS,
     (labels) => Transfer({ id: "tf", name: "tf", options: [{ value: "1", label: "1" }], labels }),
   );
-  labelled("Wizard", WIZARD_LABELS, (labels) => Wizard({ steps: [{ label: "1", status: "done" }], labels }));
+  labelled(
+    "Wizard",
+    WIZARD_LABELS,
+    (labels) => Wizard({ steps: [{ label: "1", status: "done" }, { label: "2", status: "error" }], labels }),
+  );
   labelled("DocsLayout", DOCS_LAYOUT_LABELS, (labels) =>
     DocsLayout({
       nav: side.Sidebar({ id: "nav", items: links, labels: marked(side.SIDEBAR_LABELS) }),
@@ -4653,13 +4644,13 @@ if (await pathExists("dist/ui.js") && await pathExists("dist/ui.css")) {
     const Paging = withLabels(Pagination, { next: "Weiter", previous: "Zurück" });
     const translated = out(Paging(base));
     check(
-      translated.includes('aria-label="Weiter"') && translated.includes('aria-label="Zurück"') &&
+      translated.includes(">Weiter<") && translated.includes(">Zurück<") &&
         !translated.includes("Next page") && translated.includes('aria-label="Pagination"'),
       `withLabels(Pagination) does not replace the defaults it was given, and only those (${translated})`,
     );
     const local = out(Paging({ ...base, labels: { next: "Suivant" } }));
     check(
-      local.includes('aria-label="Suivant"') && !local.includes("Weiter") && local.includes('aria-label="Zurück"'),
+      local.includes(">Suivant<") && !local.includes("Weiter") && local.includes(">Zurück<"),
       "withLabels(Pagination): a label passed at the call site must win, the rest staying translated",
     );
     const Errors = createErrorTemplates({ labels: { notFound: "Nicht gefunden" } });
@@ -4674,30 +4665,7 @@ if (await pathExists("dist/ui.js") && await pathExists("dist/ui.css")) {
   {
     type Named = { ariaLabel?: string; old?: string };
     const named: [string, (p: Named) => Html][] = [
-      ["Menubar.label", (p) => Menubar({ id: "m", items: [], ariaLabel: p.ariaLabel, label: p.old })],
-      ["Modal.label", (p) => Modal({ id: "m", body: "1", ariaLabel: p.ariaLabel, label: p.old })],
-      [
-        "Popover.label",
-        (p) => Popover({ id: "p", trigger: html`<button></button>`, ariaLabel: p.ariaLabel, label: p.old }),
-      ],
-      ["Rating.label", (p) => Rating({ id: "r", ariaLabel: p.ariaLabel, label: p.old })],
-      ["ScrollArea.label", (p) => ScrollArea({ content: html`<p></p>`, ariaLabel: p.ariaLabel, label: p.old })],
-      ["ScrollSpy.label", (p) => ScrollSpy({ id: "s", items: [], ariaLabel: p.ariaLabel, label: p.old })],
       ["ScrollSteps.label", (p) => ScrollSteps({ id: "s", steps: [], ariaLabel: p.ariaLabel, label: p.old })],
-      [
-        "Segmented.legend",
-        (p) => Segmented({ id: "s", name: "s", options: [], ariaLabel: p.ariaLabel, legend: p.old }),
-      ],
-      ["Sheet.label", (p) => Sheet({ id: "s", body: "1", ariaLabel: p.ariaLabel, label: p.old })],
-      ["TimePicker.label", (p) => time.TimePicker({ id: "t", name: "t", ariaLabel: p.ariaLabel, label: p.old })],
-      ["ToggleGroup.label", (p) => ToggleGroup({ id: "t", items: [], ariaLabel: p.ariaLabel, label: p.old })],
-      ["Tour.label", (p) => Tour({ id: "t", steps: [], ariaLabel: p.ariaLabel, label: p.old })],
-      ["Wizard.label", (p) => Wizard({ steps: [], ariaLabel: p.ariaLabel, label: p.old })],
-      [
-        "SiteFooterSocial.label",
-        (p) =>
-          Footer({ columns: [], social: [{ href: "#", icon: html`<i></i>`, ariaLabel: p.ariaLabel, label: p.old }] }),
-      ],
       [
         "RailItem.label",
         (p) =>
@@ -4736,46 +4704,8 @@ if (await pathExists("dist/ui.js") && await pathExists("dist/ui.css")) {
 
   // One-off text props from before `labels`: still honoured, and an explicit prop beats `labels`.
   {
-    const step = [{ label: "1", status: "done" as const }];
     const option = [{ value: "1", label: "1" }];
     const older: [string, Html][] = [
-      ["Sidebar.navLabel", side.Sidebar({ id: "s", navLabel: "«prop»", labels: { nav: "«label»" } })],
-      ["Sidebar.closeLabel", side.Sidebar({ id: "s", closeLabel: "«prop»", labels: { close: "«label»" } })],
-      [
-        "Select.searchPlaceholder",
-        Select({ id: "s", options: [], searchPlaceholder: "«prop»", labels: { searchPlaceholder: "«label»" } }),
-      ],
-      ["Select.searchLabel", Select({ id: "s", options: [], searchLabel: "«prop»", labels: { search: "«label»" } })],
-      ["Select.emptyText", Select({ id: "s", options: [], emptyText: "«prop»", labels: { empty: "«label»" } })],
-      [
-        "SplitPane.label",
-        SplitPane({
-          id: "s",
-          start: html`<p></p>`,
-          end: html`<p></p>`,
-          label: "«prop»",
-          labels: { separator: "«label»" },
-        }),
-      ],
-      ["Tour.progress", Tour({ id: "t", steps: [], progress: "«prop»", labels: { progress: "«label»" } })],
-      [
-        "Transfer.searchPlaceholder",
-        Transfer({
-          id: "t",
-          name: "t",
-          options: option,
-          searchPlaceholder: "«prop»",
-          labels: { searchPlaceholder: "«label»" },
-        }),
-      ],
-      [
-        "Transfer.emptyText",
-        Transfer({ id: "t", name: "t", options: option, emptyText: "«prop»", labels: { empty: "«label»" } }),
-      ],
-      [
-        "Transfer.noMatchText",
-        Transfer({ id: "t", name: "t", options: option, noMatchText: "«prop»", labels: { noMatch: "«label»" } }),
-      ],
       [
         "Transfer.sourceTitle",
         Transfer({ id: "t", name: "t", options: option, sourceTitle: "«prop»", labels: { sourceTitle: "«label»" } }),
@@ -4784,10 +4714,7 @@ if (await pathExists("dist/ui.js") && await pathExists("dist/ui.css")) {
         "Transfer.targetTitle",
         Transfer({ id: "t", name: "t", options: option, targetTitle: "«prop»", labels: { targetTitle: "«label»" } }),
       ],
-      ["Wizard.doneLabel", Wizard({ steps: step, doneLabel: "«prop»", labels: { done: "«label»" } })],
       ["ConfirmModal.title", ConfirmModal({ title: "«prop»", labels: { title: "«label»" } })],
-      ["ConfirmModal.confirmLabel", ConfirmModal({ confirmLabel: "«prop»", labels: { confirm: "«label»" } })],
-      ["ConfirmModal.cancelLabel", ConfirmModal({ cancelLabel: "«prop»", labels: { cancel: "«label»" } })],
     ];
     for (const [name, markup] of older) {
       const text = out(markup);
@@ -4801,20 +4728,10 @@ if (await pathExists("dist/ui.js") && await pathExists("dist/ui.css")) {
       !out(Select({ id: "s", options: [] })).includes("data-combobox-empty"),
       "Select: data-combobox-empty is written without an override",
     );
-    const confirm = out(ConfirmModal({ confirmLabel: "«prop»" }));
-    check(
-      confirm.includes('data-confirm-default="«prop»"') && confirm.includes('data-label-confirm="«prop»"'),
-      "ConfirmModal: confirmLabel must still reach modal.js",
-    );
   }
 
   // `labels` shapes that predate the contract.
   {
-    const stars = out(Rating({ id: "r", label: "1", max: 2, labels: ["«one»", "«two»"] }));
-    check(
-      stars.includes('title="«one»"') && stars.includes('title="«two»"') && !stars.includes("of 2 stars"),
-      "Rating: labels as an array of star names stopped working",
-    );
     const named = out(Rating({ id: "r", max: 2, labels: { stars: ["«one»"] } }));
     check(
       named.includes('title="«one»"') && named.includes('title="2 of 2 stars"') &&
@@ -4891,7 +4808,7 @@ if (await pathExists("dist/ui.js") && await pathExists("dist/ui.css")) {
   // #122 — a row action can name the confirm dialog's heading.
   const action = out(RowActions({
     id: "r",
-    label: "Actions",
+    ariaLabel: "Actions",
     items: [{ label: "Delete", post: "/x", confirm: "Sure?", confirmTitle: "Delete the invoice?" }],
   }));
   check(
@@ -4951,7 +4868,7 @@ if (await pathExists("dist/ui.js") && await pathExists("dist/ui.css")) {
       statusBar: false,
     }));
     check(
-      fnv1a(md) === "6f4bc77" && fnv1a(rich) === "6737134d",
+      fnv1a(md) === "6f4bc77" && fnv1a(rich) === "d640afb",
       `Editor: the markup of an editor without the new props changed (hashes ${fnv1a(md)} ${fnv1a(rich)})`,
     );
     const split = out(Editor({ id: "s", name: "s", preview: "split", previewAction: "/p" }));
@@ -5105,7 +5022,7 @@ if (await pathExists("dist/ui.js") && await pathExists("dist/ui.css")) {
   const plain = render(Separator({ label: "Today" }));
   check(
     plain ===
-      '<div class="separator separator--labelled" role="separator"><span class="separator__label">Today</span></div>',
+      '<div class="separator separator--labelled" role="separator" aria-label="Today"><span class="separator__label">Today</span></div>',
     `Separator without beam changed its markup: ${plain}`,
   );
   const lit = render(Separator({ label: "Today", beam: true }));
@@ -5120,6 +5037,1731 @@ if (await pathExists("dist/ui.js") && await pathExists("dist/ui.css")) {
     !render(Separator({ orientation: "vertical", beam: true })).includes("beam"),
     "a vertical Separator takes no beam",
   );
+}
+
+// UI review: actions
+{
+  const { Button: B, ButtonGroup, CopyButton } = await import("../../components/button/button.ts");
+  const { LikeButton } = await import("../../components/like-button/like-button.ts");
+  const { ActionStrip } = await import("../../components/action-strip/action-strip.ts");
+  const { Fab } = await import("../../components/fab/fab.ts");
+  const { InfoTip, tipAttrs } = await import("../../components/tooltip/tooltip.ts");
+  const tooltipModule = await import("../../components/tooltip/tooltip.ts");
+  const popoverModule = await import("../../components/popover/popover.ts");
+  const { SwipeRow } = await import("../../components/effects/effects.ts");
+  const { Icon } = await import("../../shared/icons.ts");
+  const i = Icon("x");
+
+  // Button: iconOnly hides the label; ariaLabel names; loading is aria-disabled + aria-busy and announced.
+  const icon = out(B({ iconOnly: true, iconStart: i, label: "Close" }));
+  check(icon.includes('<span class="sr-only">Close</span>'), `Button iconOnly: the label should be sr-only (${icon})`);
+  const named = out(B({ iconOnly: true, iconStart: i, label: "Close", ariaLabel: "Close dialog" }));
+  check(named.includes('aria-label="Close dialog"'), `Button ariaLabel (${named})`);
+  const loading = out(B({ label: "Save", loading: true }));
+  check(
+    loading.includes('aria-disabled="true"') && loading.includes('aria-busy="true"') &&
+      loading.includes('<span class="sr-only btn__busy">, loading</span>') && !/\sdisabled[\s>=]/.test(loading),
+    `Button loading: aria-disabled + aria-busy + an sr-only "loading", never the disabled attribute (${loading})`,
+  );
+  const loadingLink = out(B({ label: "Export", href: "#", loading: true }));
+  check(loadingLink.includes('aria-disabled="true"'), `Button loading link (${loadingLink})`);
+  const hold = out(B({ id: "h", label: "Delete", hold: true }));
+  check(
+    /aria-describedby="h-hold-hint"/.test(hold) &&
+      /<span class="btn__hold-hint"\s+id="h-hold-hint"\s+data-hold-hint\s+hidden>/.test(hold),
+    `Button hold: the hint describes the button and is not part of its name (${hold})`,
+  );
+  // ButtonGroup: a named group, size and vertical.
+  const group = out(
+    ButtonGroup({ buttons: [B({ label: "a" })], ariaLabel: "Range", size: "sm", orientation: "vertical" }),
+  );
+  check(
+    group.includes('role="group"') && group.includes('aria-label="Range"') &&
+      !group.includes("aria-orientation") && group.includes("btn-group--sm") &&
+      group.includes("btn-group--vertical"),
+    `ButtonGroup role/ariaLabel/size/orientation (${group})`,
+  );
+  check(out(ButtonGroup({ buttons: [] })).includes('role="group"'), "ButtonGroup: always role=group");
+  // CopyButton: iconOnly replaces label: false; the label names it.
+  const copy = out(CopyButton({ value: "k", iconOnly: true, label: "Copy key" }));
+  check(copy.includes('<span class="sr-only">Copy key</span>'), `CopyButton iconOnly (${copy})`);
+  // LikeButton disabled + size; ActionStrip disabled items.
+  const like = out(LikeButton({ id: "l", disabled: true, size: "lg" }));
+  check(/\sdisabled[\s>=]/.test(like) && like.includes("like--lg"), `LikeButton disabled + size (${like})`);
+  const strip = out(ActionStrip({
+    id: "s",
+    items: [
+      { label: "Open", icon: "edit", href: "/o", disabled: true },
+      { label: "Delete", icon: "trash", post: "/d", disabled: true },
+    ],
+  }));
+  check(
+    !strip.includes('href="/o"') && !strip.includes("<form"),
+    `ActionStrip: a disabled link/POST is a disabled button (${strip})`,
+  );
+  check((strip.match(/\sdisabled=""/g) ?? []).length >= 2, `ActionStrip: disabled items carry disabled (${strip})`);
+  // Fab: speed dial markup; sizes.
+  const dial = out(Fab({
+    id: "f",
+    icon: i,
+    label: "Create",
+    actions: [{ label: "A", icon: i }, { label: "B", icon: i, href: "/b" }, { label: "C", icon: i, disabled: true }],
+  }));
+  check(
+    dial.includes('aria-haspopup="menu"') && dial.includes('aria-expanded="false"') &&
+      dial.includes('aria-controls="f-menu"') && dial.includes('role="menu"') &&
+      (dial.match(/role="menuitem"/g) ?? []).length === 3 && dial.includes('aria-disabled="true"') &&
+      dial.includes("data-noscript-open"),
+    `Fab actions: an APG menu button (${dial})`,
+  );
+  check(out(Fab({ icon: i, label: "x", size: "sm" })).includes("fab--sm"), "Fab size sm");
+  // One tooltip mechanism: Tooltip is gone; InfoTip takes an icon and button attributes; tipAttrs stays.
+  check(!("Tooltip" in tooltipModule), "tooltip: the generic Tooltip export should be gone (InfoTip + tipAttrs)");
+  const info = out(InfoTip({ id: "t", content: "c", icon: "help", ariaLabel: "Why", buttonAttrs: { class: "mine" } }));
+  check(
+    info.includes('class="info-tip__button mine"') && info.includes('aria-label="Why"') &&
+      info.includes('aria-describedby="t"') && info.includes('role="tooltip" id="t"'),
+    `InfoTip icon + buttonAttrs (${info})`,
+  );
+  check(tipAttrs("Hi")["data-tip"] === "Hi", "tipAttrs");
+  // Popover: the deprecated aliases are gone; PopoverTrigger renders a Button.
+  const trig = out(popoverModule.PopoverTrigger({ controls: "p", label: "Open", variant: "subtle", size: "md" }));
+  check(trig.includes("btn btn--subtle") && !trig.includes("btn--sm"), `PopoverTrigger variant + size (${trig})`);
+  // SwipeRow: a visible ⋮ opens the actions without a swipe.
+  const swipe = out(SwipeRow({ content: html`x`, item: "Row 1", actions: { end: [{ label: "Archive" }] } }));
+  check(
+    swipe.includes("data-swipe-toggle") && swipe.includes('aria-expanded="false"') && swipe.includes('tabindex="-1"') &&
+      swipe.includes('aria-label="Actions for Row 1"'),
+    `SwipeRow actions: a ⋮ toggle (${swipe})`,
+  );
+  // Danger hover token in every sample theme that sets --color-danger, in each palette.
+  for (const theme of ["console", "portal"]) {
+    const css = await readTextFile(`examples/themes/${theme}.css`);
+    const strong = (css.match(/--color-danger-strong:/g) ?? []).length;
+    const danger = (css.match(/--color-danger:/g) ?? []).length;
+    check(strong >= danger, `themes: ${theme}.css sets --color-danger ${danger}× but --color-danger-strong ${strong}×`);
+  }
+  // Disabled buttons do not answer the pointer: every hover in the files this group owns is guarded.
+  for (
+    const file of [
+      "components/button/button.css",
+      "components/like-button/like-button.css",
+      "components/action-strip/action-strip.css",
+      "components/fab/fab.css",
+    ]
+  ) {
+    const css = await readTextFile(file);
+    const bare = css.split("\n").filter((line) =>
+      !/^\s*(\/\*|\*)/.test(line) &&
+      /:hover(?!:where\(:not)/.test(line) && !/@media|hover: hover|:hover\)/.test(line)
+    );
+    check(bare.length === 0, `${file}: an unguarded :hover (${bare.join(" | ")})`);
+  }
+}
+
+// UI review: feedback
+{
+  const { Modal, ConfirmModal } = await import("../../components/modal/modal.ts");
+  const { Sheet } = await import("../../components/sheet/sheet.ts");
+  const { ToastRegion, UndoToast } = await import("../../components/toast/toast.ts");
+  const { Alert, alertDismissed } = await import("../../components/alert/alert.ts");
+  const { Banner, bannerDismissed } = await import("../../components/banner/banner.ts");
+  const { NotificationBell } = await import("../../components/notification-bell/notification-bell.ts");
+  const { StatusIsland } = await import("../../components/status-island/status-island.ts");
+  const { LiveStatus } = await import("../../components/live-status/live-status.ts");
+  const { Tour } = await import("../../components/tour/tour.ts");
+  const { Inbox } = await import("../../components/inbox/inbox.ts");
+  const { createCoreTemplate } = await import("../../templates/core.ts");
+
+  // ConfirmModal: an alertdialog described by its question; no duplicate OK-label source.
+  const confirm = render(ConfirmModal({ id: "cf", labels: { confirm: "Go", cancel: "Back" } }));
+  check(
+    confirm.includes('role="alertdialog"') && confirm.includes('aria-describedby="cf-text"') &&
+      confirm.includes('id="cf-text"') && !confirm.includes("data-confirm-default") &&
+      confirm.includes('data-label-confirm="Go"') && confirm.includes(">Back<"),
+    `ConfirmModal must be role=alertdialog, described by its text, worded by labels only: ${confirm}`,
+  );
+  // Modal: sizes, phone treatment, dismissible, guard, heading level, description, a clipping body.
+  const plainModal = render(Modal({ id: "m", title: "T", body: "B" }));
+  check(
+    !/modal--(sm|lg|full|phone)/.test(plainModal) && !plainModal.includes("data-dialog-") &&
+      plainModal.includes('<h2 class="modal__title"') && plainModal.includes("data-dropdown-clip"),
+    `Modal defaults changed: ${plainModal}`,
+  );
+  const fancy = render(
+    Modal({
+      id: "m",
+      title: "T",
+      body: "B",
+      size: "lg",
+      phone: "full",
+      dismissible: false,
+      guard: true,
+      headingLevel: 3,
+      describedBy: "m-help",
+    }),
+  );
+  check(
+    fancy.includes("modal--lg") && fancy.includes("modal--phone-full") &&
+      fancy.includes('data-dialog-dismiss="button"') && fancy.includes("data-dialog-guard") &&
+      fancy.includes('data-label-guard-title="Discard changes?"') && fancy.includes('<h3 class="modal__title"') &&
+      fancy.includes('aria-describedby="m-help"'),
+    `Modal size/phone/dismissible/guard/headingLevel/describedBy: ${fancy}`,
+  );
+  // Sheet: closable:false blocks the backdrop and Escape, and it takes the Modal's guard/reset props.
+  const sheet = render(Sheet({ id: "s", ariaLabel: "S", body: "B", closable: false, guard: true, resetOnClose: true }));
+  check(
+    sheet.includes('data-dialog-dismiss="button"') && sheet.includes("data-dialog-guard") &&
+      sheet.includes("data-dialog-reset-on-close") && sheet.includes("data-dropdown-clip"),
+    `Sheet closable:false/guard/resetOnClose: ${sheet}`,
+  );
+  // ToastRegion: not atomic, named by its hotkey, listed as a shortcut; hotkey:false drops all of it.
+  const region = render(ToastRegion());
+  check(
+    region.includes('aria-atomic="false"') && region.includes('aria-label="Notifications (Alt+T)"') &&
+      region.includes('data-toast-hotkey="Alt+T"') && region.includes('aria-keyshortcuts="Alt+T"') &&
+      region.includes("data-shortcut") && region.includes('data-label-reach="Press {key} to reach it."'),
+    `ToastRegion hotkey/atomic: ${region}`,
+  );
+  const quiet = render(ToastRegion({ hotkey: false }));
+  check(
+    !quiet.includes("data-toast-hotkey") && !quiet.includes("data-shortcut") &&
+      quiet.includes('aria-label="Notifications"'),
+    `ToastRegion({ hotkey: false }) still carries a hotkey: ${quiet}`,
+  );
+  check(
+    render(UndoToast({ id: "u" })).includes('data-toast-autodismiss="10000"'),
+    "UndoToast must offer Undo for 10 s",
+  );
+  // Core template: toastRegion takes the region's props.
+  const core = render(
+    createCoreTemplate({ assets: "/ui", toastRegion: { position: "top-end", hotkey: "Alt+N" } }).render(
+      { body: html`<p>x</p>` },
+      { runtimePath: "/__rapid/ui.js", asset: (p: string) => p, path: "/", query: {} } as never,
+    ) as Html,
+  );
+  check(
+    core.includes("toast-region--top-end") && core.includes('data-toast-hotkey="Alt+N"'),
+    "createCoreTemplate({ toastRegion: { position, hotkey } }) does not reach the region",
+  );
+  // Alert: storageKey only with dismissible; a server can read the cookie.
+  const stored = render(Alert({ body: "x", dismissible: true, storageKey: "k" }));
+  check(
+    stored.includes('data-alert-key="k"') && !render(Alert({ body: "x", storageKey: "k" })).includes("data-alert-key"),
+    `Alert storageKey: ${stored}`,
+  );
+  check(
+    alertDismissed("a=1; ui-alert-k=1", "k") && !alertDismissed("ui-alert-k=0", "k") && !alertDismissed(null, "k"),
+    "alertDismissed() reads the ui-alert-<key> cookie",
+  );
+  // Banner: rendered visible (no-JS, no jump), role by variant, a 16px ×.
+  const banner = render(Banner({ body: "x", variant: "danger", dismissible: true, storageKey: "b" }));
+  check(
+    !/\shidden(\s|>|=)/.test(banner) && banner.includes('role="alert"') &&
+      render(Banner({ body: "x" })).includes('role="status"') && banner.includes('width="16"'),
+    `Banner must render visible with a role by variant: ${banner}`,
+  );
+  check(bannerDismissed("ui-banner-b=1", "b") && !bannerDismissed("", "b"), "bannerDismissed() reads the cookie");
+  // Bell: the badge is hidden from the name (said once); announce:false opts out.
+  const bell = render(NotificationBell({ id: "b", count: 3 }));
+  check(
+    /class="bell__badge" aria-hidden="true"/.test(bell) && !bell.includes("data-bell-announce") &&
+      render(NotificationBell({ id: "b", count: 3, announce: false })).includes('data-bell-announce="false"'),
+    `NotificationBell badge/announce: ${bell}`,
+  );
+  // Inbox: the bell's words come through bellLabels.
+  check(
+    render(
+      Inbox({
+        id: "ib",
+        items: [{ id: "1", href: "#", text: "t", time: "now", unread: true }],
+        bellLabels: { unread: "Neu: {n}" },
+      }),
+    )
+      .includes("Neu: 1"),
+    "Inbox({ bellLabels }) does not word the bell",
+  );
+  // Island and LiveStatus speak through uiLive: neither is a live region itself.
+  const island = render(StatusIsland({ id: "i", state: "busy", text: "x" }));
+  const live = render(LiveStatus());
+  check(
+    !island.includes("aria-live") && !island.includes('role="status"') && !live.includes("aria-live") &&
+      !live.includes('role="status"'),
+    `StatusIsland/LiveStatus must not be live regions (uiLive speaks for them): ${island} ${live}`,
+  );
+  // Tour: each step's body has an id the card is described by.
+  check(
+    render(Tour({ id: "t", ariaLabel: "T", steps: [{ title: "a", body: "b" }] })).includes('id="t-step-1-body"'),
+    "Tour step bodies need an id for aria-describedby",
+  );
+  // Scripts: the shared pieces exist.
+  const dialogJs = await readTextFile("shared/js/dialog.js");
+  const liveJs = await readTextFile("shared/js/live.js");
+  const toastJs = await readTextFile("components/toast/toast.js");
+  const busyJs = await readTextFile("shared/js/busy.js");
+  check(
+    dialogJs.includes("data-dialog-dismiss") && dialogJs.includes("data-dialog-guard") &&
+      dialogJs.includes("`${name}:${what}`") && liveJs.includes("data-ui-dialog-announcer") &&
+      liveJs.includes("prepare") && toastJs.includes("ACTION_MIN = 10000") && toastJs.includes('"aria-live", "off"') &&
+      busyJs.includes("busyScroll"),
+    "feedback scripts lost a hook (dialog dismiss/guard/events, dialog announcers, toast floor/speech, busy scroll)",
+  );
+  const skeletonCss = await readTextFile("components/skeleton/skeleton.css");
+  const toastCss = await readTextFile("components/toast/toast.css");
+  const sheetCss = await readTextFile("components/sheet/sheet.css");
+  check(
+    skeletonCss.includes("[data-busy]:not([data-busy-scroll])") && toastCss.includes("--layout-tabbar-height") &&
+      toastCss.includes("--consent-block-size") && toastCss.includes("safe-area-inset-bottom") &&
+      /forced-colors: active[\s\S]*\.sheet__panel/.test(sheetCss) && sheetCss.includes("85svh"),
+    "feedback CSS lost a rule (busy scroll, toast clearance, sheet forced colours / svh)",
+  );
+}
+
+// UI review: fields — the one field contract (invalid, describedBy, required,
+// messages taken the same way by every field control), FormFieldset, the
+// horizontal and optional FormField, the error summary, Input's delegation of
+// number / file / color / range, NumberInput stepping from the value, Otp and
+// Dropzone required, the html Editor's proxy and label hook, card grouping.
+{
+  const { FormField: Field, FormFieldset: Fieldset } = await import("../../components/form-field/form-field.ts");
+  const { FormErrorAlert } = await import("../../components/alert/alert.ts");
+  const { Form: F } = await import("../../components/form/form.ts");
+  const { Input: In, FloatingInput: Floating } = await import("../../components/input/input.ts");
+  const { Textarea: Ta } = await import("../../components/textarea/textarea.ts");
+  const { NumberInput: Num } = await import("../../components/number-input/number-input.ts");
+  const { Otp: Code } = await import("../../components/otp/otp.ts");
+  const { Dropzone: Drop } = await import("../../components/dropzone/dropzone.ts");
+  const { Editor: Ed } = await import("../../components/editor/editor.ts");
+  const { CardFields: Card } = await import("../../components/card-fields/card-fields.ts");
+  const has = (what: string, markup: string, ...parts: string[]) => {
+    const missing = parts.filter((part) => !markup.includes(part));
+    check(missing.length === 0, `UI review fields — ${what}: missing ${missing.join(" | ")} in ${markup}`);
+    return markup;
+  };
+  const lacks = (what: string, markup: string, ...parts: string[]) => {
+    const found = parts.filter((part) => markup.includes(part));
+    check(found.length === 0, `UI review fields — ${what}: should not contain ${found.join(" | ")} in ${markup}`);
+  };
+
+  // FieldA11y carries required; the plain FormField is unchanged by the new props.
+  let seen: { required?: boolean } = {};
+  render(Field({ id: "r", label: "R", required: true, control: (a) => (seen = a, html``) }));
+  check(seen.required === true, "FormField: the control function should receive required");
+  has(
+    "FormField optional",
+    out(Field({ id: "o", label: "O", optional: true, control: html`` })),
+    "form-field__optional",
+    "(optional)",
+  );
+  lacks(
+    "FormField optional",
+    out(Field({ id: "o", label: "O", optional: true, control: html`` })),
+    "form-field__required",
+  );
+  has(
+    "FormField horizontal",
+    out(Field({ id: "h", label: "H", layout: "horizontal", control: html`` })),
+    "form-field--horizontal",
+  );
+  lacks(
+    "FormField stacked",
+    out(Field({ id: "s", label: "S", control: html`` })),
+    "form-field--horizontal",
+    "data-for",
+  );
+  has(
+    "FormFieldset",
+    out(Fieldset({ id: "fs", legend: "Address", description: "As printed", error: "Fill it in", content: html`x` })),
+    "<fieldset",
+    '<legend class="form-fieldset__legend"',
+    'id="fs-description"',
+    'id="fs-error"',
+    'aria-describedby="fs-description fs-error"',
+    'aria-invalid="true"',
+    "data-validate-field",
+  );
+
+  // Error summary: labels and links; the key column goes when no label is known.
+  const summary = out(FormErrorAlert({ message: "Fix", fields: { email: "Bad", other: "Worse" } }, {
+    labels: { email: "Email address" },
+    ids: { email: "signup-email" },
+  }));
+  has(
+    "FormErrorAlert",
+    summary,
+    "data-form-errors",
+    'tabindex="-1"',
+    'href="#signup-email"',
+    ">Email address</span>",
+    'href="#other"',
+    'class="alert__field-name form-errors__name"></span>',
+  );
+  has(
+    "Form fieldLabels / fieldIds",
+    out(
+      F({
+        error: { message: "Fix", fields: { a: "x" } },
+        fieldLabels: { a: "Alpha" },
+        fieldIds: { a: "f-a" },
+        content: html``,
+      }),
+    ),
+    'href="#f-a"',
+    ">Alpha</span>",
+  );
+
+  // Input: describedBy, delegation, counter, clear icon, FloatingInput.
+  has(
+    "Input describedBy",
+    out(In({ id: "d", describedBy: "d-help", attrs: { "aria-describedby": "x" } })),
+    'aria-describedby="d-help x"',
+  );
+  has(
+    "Input type number",
+    out(In({ id: "n", type: "number", min: 1, step: 5, messages: { min: "Too few" } })),
+    'class="number-input',
+    'data-msg-min="Too few"',
+    'min="1"',
+  );
+  lacks("Input type number, stepper: false", out(In({ id: "n", type: "number", stepper: false })), "number-input");
+  lacks("Input type number, no id or name", out(In({ type: "number" })), "number-input", 'id="');
+  has("Input type file", out(In({ id: "f", type: "file" })), 'class="file-input"');
+  has("Input type color", out(In({ id: "c", type: "color", value: "#ff0000" })), 'class="color-picker"');
+  has("Input type range", out(In({ id: "s", type: "range", min: 0, max: 5 })), 'class="slider"');
+  has(
+    "Input counter",
+    out(In({ id: "k", maxLength: 9, counter: true })),
+    'id="k-counter"',
+    'aria-describedby="k-counter"',
+    'aria-live="off"',
+  );
+  has("Input search clear", out(In({ id: "q", type: "search" })), "<svg");
+  lacks("Input search clear", out(In({ id: "q", type: "search" })), "&times;", "×");
+  has(
+    "Input valid message",
+    out(In({ id: "v", validateAction: "/check", messages: { valid: "Available." } })),
+    'data-msg-valid="Available."',
+  );
+  lacks("Input password toggle", out(In({ id: "p", type: "password" })), "aria-pressed");
+  has("FloatingInput prefix", out(Floating({ id: "fp", prefix: "$", label: "Price" })), "input-float--static");
+  lacks("FloatingInput password", out(Floating({ id: "fw", type: "password", label: "Pw" })), "input-float--static");
+  lacks("FloatingInput without an id", out(Floating({ label: "No id" })), 'for=""', "for=");
+
+  // Textarea: size, describedBy, maxRows, counter link.
+  has(
+    "Textarea",
+    out(Ta({ id: "t", size: "sm", autosize: true, maxRows: 4, counter: true, maxLength: 9, describedBy: "t-help" })),
+    "input--sm",
+    'data-autosize-max="4"',
+    'aria-describedby="t-help t-counter"',
+  );
+
+  // NumberInput: the field contract, readonly, snap.
+  const num = out(Num({
+    id: "n",
+    name: "n",
+    step: 1000,
+    min: 1,
+    readonly: true,
+    describedBy: "n-help",
+    messages: { min: "At least 1" },
+    autocomplete: "off",
+    inputAttrs: { class: "extra", "data-x": "1" },
+  }));
+  has(
+    "NumberInput",
+    num,
+    'step="1000"',
+    "readonly",
+    'aria-describedby="n-help"',
+    'data-msg-min="At least 1"',
+    'autocomplete="off"',
+    "extra",
+    'data-x="1"',
+    "number-input--readonly",
+  );
+  lacks("NumberInput without snap", num, "data-number-snap");
+  has("NumberInput snap", out(Num({ id: "s", name: "s", step: 1000, snap: true })), "data-number-snap");
+
+  // Otp: help, required through a proxy, invalid, describedBy.
+  const code = out(
+    Code({
+      id: "o",
+      name: "o",
+      length: 4,
+      help: "From the SMS",
+      required: true,
+      requiredMessage: "Enter it",
+      invalid: true,
+      describedBy: "o-note",
+    }),
+  );
+  has(
+    "Otp",
+    code,
+    'id="o-help"',
+    "required",
+    'data-msg-required="Enter it"',
+    'data-validate-proxy="#o-1"',
+    "otp--invalid",
+    "o-help o-note",
+    "data-validate-skip",
+  );
+
+  // Dropzone: attrs, required, accept / size / count checks, disabled, invalid.
+  const drop = out(Drop({
+    id: "z",
+    name: "z",
+    accept: "image/*",
+    maxSize: 1000,
+    maxFiles: 2,
+    multiple: true,
+    required: true,
+    requiredMessage: "Add one",
+    describedBy: "z-help",
+    hint: "PNG",
+    invalid: true,
+    disabled: true,
+    attrs: { class: "mine", "data-x": "1" },
+  }));
+  has(
+    "Dropzone",
+    drop,
+    "dropzone--invalid",
+    "dropzone--disabled",
+    " mine",
+    'data-x="1"',
+    "required",
+    "disabled",
+    'data-max-size="1000"',
+    'data-max-files="2"',
+    'data-msg-required="Add one"',
+    "data-msg-accept=",
+    'aria-describedby="z-hint z-help"',
+  );
+
+  // Editor (html): the proxy, the label hook, describedBy; no `label` alias.
+  const ed = out(Ed({ id: "e", name: "e", mode: "html", required: true, describedBy: "e-help" }));
+  has(
+    "Editor html required",
+    ed,
+    'id="e-surface"',
+    'data-field-control="e"',
+    'data-validate-proxy="#e-surface"',
+    "data-validate-group",
+    'aria-required="true"',
+    'aria-describedby="e-help"',
+  );
+  lacks(
+    "Editor html, not required",
+    out(Ed({ id: "e", name: "e", mode: "html" })),
+    'data-validate-proxy="#e-surface"',
+    "aria-required",
+  );
+  has(
+    "Editor markdown describedBy",
+    out(Ed({ id: "m", name: "m", describedBy: "m-help" })),
+    'aria-describedby="m-help"',
+  );
+
+  // CardFields: the checksum and expired words are labels only now.
+  const card = out(Card({ name: "c", luhn: true, labels: { luhn: "Sum", expired: "Late" } }));
+  has("CardFields labels", card, 'data-label-luhn="Sum"', 'data-label-expired="Late"');
+  lacks("CardFields", card, "data-msg-luhn", "data-msg-expired");
+
+  // One card-number rule: input.js and card-fields.js both go through uiCard.
+  const inputJs = await readTextFile("components/input/input.js");
+  const cardJs = await readTextFile("components/card-fields/card-fields.js");
+  check(
+    inputJs.includes("uiCard.group") && cardJs.includes("uiCard"),
+    "Card grouping should live once, in shared/js/card-number.js",
+  );
+  check(
+    !/\^3\[47\]/.test(inputJs + cardJs),
+    "Card brand prefixes should not be repeated outside shared/js/card-number.js",
+  );
+  const card2 = await readTextFile("shared/js/card-number.js");
+  check(card2.includes("globalThis.uiCard"), "shared/js/card-number.js should define uiCard");
+}
+
+// UI review: navigation
+{
+  const { Menu: NavMenu, MENU_SEPARATOR: SEP } = await import("../../components/menu/menu.ts");
+  const { Dropdown: NavDropdown } = await import("../../components/dropdown/dropdown.ts");
+  const { ContextMenu: NavContext } = await import("../../components/context-menu/context-menu.ts");
+  const { Command: NavCommand } = await import("../../components/command/command.ts");
+  const { Tree: NavTree, TreeBranch: NavBranch } = await import("../../components/tree/tree.ts");
+  const { Breadcrumb: NavCrumbs } = await import("../../components/breadcrumb/breadcrumb.ts");
+  const { Navbar: NavBar } = await import("../../components/navbar/navbar.ts");
+  const { ListGroup: NavList } = await import("../../components/list-group/list-group.ts");
+  const { BackToTop: NavTop } = await import("../../components/back-to-top/back-to-top.ts");
+  const { Sidebar: NavSide } = await import("../../components/sidebar/sidebar.ts");
+  const { ShortcutKeys: Keys } = await import("../../components/shortcuts/shortcuts.ts");
+  const cssOf = (path: string) => readTextFile(path);
+  const { Icon } = await import("../../shared/icons.ts");
+
+  // The shared item model, in a navigation list.
+  const nav = out(NavMenu({
+    id: "m",
+    csrfToken: "tok",
+    items: [
+      { label: "Run", attrs: { "data-run": "1" } },
+      { label: "Save", post: "/save", fields: { id: "7" }, target: "#x", danger: true },
+      { label: "Off", href: "/off", disabled: true },
+      SEP,
+      { label: "Wrap", type: "checkbox", checked: true, name: "wrap" },
+      { label: "Keys", shortcut: "g k", shortcutGroup: "Go", href: "/k" },
+      { label: "Docs", href: "/docs", children: [{ label: "API", href: "/docs/api", active: true }] },
+    ],
+  }));
+  check(
+    /<button[^>]*type="button"[^>]*data-run="1"|<button[^>]*data-run="1"[^>]*type="button"/.test(nav) &&
+      !nav.includes('href="#"'),
+    `Menu: an item without href must be a button, never href="#" (${nav})`,
+  );
+  check(
+    /<form class="menu__form" method="post" action="\/save"[^>]*data-target="#x"/.test(nav) &&
+      nav.includes('name="_csrf" value="tok"') && nav.includes('name="id" value="7"') &&
+      nav.includes("menu__link--danger"),
+    `Menu: a post item renders its own POST form with the CSRF field and fields (${nav})`,
+  );
+  check(
+    /<a[^>]*aria-disabled="true"[^>]*>|<a[^>]*role="link"[^>]*aria-disabled/.test(nav) && !nav.includes('href="/off"'),
+    `Menu: a disabled link drops its href and says aria-disabled (${nav})`,
+  );
+  check(
+    /class="menu__separator"[^>]*aria-hidden="true"/.test(nav),
+    `Menu: a separator in a nav list is hidden (${nav})`,
+  );
+  check(
+    /data-menu-check="checkbox"[^>]*aria-pressed="true"|aria-pressed="true"[^>]*data-menu-check="checkbox"/.test(nav),
+    `Menu: a checkbox item outside a menu is aria-pressed (${nav})`,
+  );
+  check(
+    nav.includes('data-shortcut="g k"') && nav.includes('data-shortcut-group="Go"') &&
+      nav.includes('data-shortcut-activate="hidden"') && nav.includes('class="menu__shortcut"') &&
+      nav.includes('class="kbd__key"'),
+    `Menu: a shortcut is drawn by ShortcutKeys and bound through shortcutAttrs (${nav})`,
+  );
+  check(
+    nav.includes("menu__item--split") && /<a[^>]*href="\/docs"[^>]*aria-current="true"/.test(nav) &&
+      /<button[^>]*class="menu__disclosure"[^>]*aria-label="Docs submenu"/.test(nav),
+    `Menu: href + children is a link plus a disclosure button, marked as the current section (${nav})`,
+  );
+  check(
+    /class="menu__caret" aria-hidden="true"/.test(
+      out(NavMenu({ items: [{ label: "P", children: [{ label: "c" }] }] })),
+    ),
+    "Menu: the caret must be hidden from assistive technology",
+  );
+
+  // Menu mode: roles for a dropdown / context menu / menubar.
+  const menuMode = out(NavMenu({
+    id: "mm",
+    menu: true,
+    items: [{ label: "A" }, SEP, { label: "B", type: "radio", name: "v", value: "b", checked: true }],
+  }));
+  check(
+    menuMode.includes('role="menuitem"') && menuMode.includes('role="separator"') &&
+      /role="menuitemradio"[^>]*aria-checked="true"|aria-checked="true"[^>]*role="menuitemradio"/.test(menuMode) &&
+      menuMode.includes('role="none"'),
+    `Menu({ menu: true }): menuitem / menuitemradio / separator / none roles (${menuMode})`,
+  );
+  check(
+    /class="menu__list menu__list--sm/.test(out(NavMenu({ size: "sm", items: [{ label: "a" }] }))) ||
+      out(NavMenu({ size: "sm", items: [{ label: "a" }] })).includes("menu__list--sm"),
+    "Menu: size sm adds menu__list--sm",
+  );
+
+  const dd = out(NavDropdown({ id: "d", trigger: "File", size: "sm", items: [{ label: "Open", href: "/o" }] }));
+  check(
+    /class="dropdown__body"\s+role="menu"\s+aria-label="File"/.test(dd) && dd.includes('role="menuitem"') &&
+      dd.includes("btn--sm"),
+    `Dropdown({ items, size }): a role=menu body named by the trigger, menuitems, a sized trigger (${dd})`,
+  );
+  const ctx = out(NavContext({ id: "c", ariaLabel: "Row", items: [{ label: "Copy" }] }));
+  check(ctx.includes('role="menuitem"') && ctx.includes('aria-label="Row"'), `ContextMenu({ items }) (${ctx})`);
+
+  // Command.
+  const cmd = out(NavCommand({
+    id: "p",
+    items: [
+      { label: "Theme", attrs: { "data-theme-toggle": "", class: "x" }, keywords: ["night", "dark"], value: "theme" },
+      { label: "New", shortcut: "c n", group: "Actions" },
+      { label: "Own", icon: Icon("star") },
+    ],
+  }));
+  check(
+    /class="command__item x"[^>]*data-theme-toggle=""|data-theme-toggle=""[^>]*class="command__item x"/.test(cmd) &&
+      cmd.includes('data-command-keywords="night dark"') && cmd.includes('data-command-value="theme"'),
+    `Command: item attrs merge (class too), keywords and value travel (${cmd})`,
+  );
+  check(
+    cmd.includes('data-shortcut="c n"') && cmd.includes('class="command__shortcut"') && !cmd.includes("command__kbd"),
+    `Command: shortcuts use ShortcutKeys + shortcutAttrs, the old .command__kbd is gone (${cmd})`,
+  );
+  check(
+    /class="command__count" role="status" aria-live="polite" aria-atomic="true"/.test(cmd) &&
+      /class="command__esc"[^>]*aria-label="Close"/.test(cmd) && cmd.includes('data-shortcut="⌘+K"'),
+    `Command: a live count, a named close button, the ⌘K entry for the ? dialog (${cmd})`,
+  );
+  check(
+    !(await cssOf("components/command/command.css")).includes(".command__kbd"),
+    "command.css still styles .command__kbd",
+  );
+
+  // Tree.
+  const tree = out(NavTree({
+    id: "t",
+    ariaLabel: "Files",
+    size: "md",
+    items: [{ label: "A", children: [{ label: "a" }] }, { label: "Lazy", action: "/lazy" }],
+  }));
+  check(
+    tree.includes('aria-label="Files"') && tree.includes("tree--md") && !tree.includes("Toggle") &&
+      /class="tree__toggle"[^>]*aria-hidden="true"/.test(tree),
+    `Tree: ariaLabel names it, size md, the toggle is hidden and says nothing in English (${tree})`,
+  );
+  check(
+    tree.includes('data-tree-action="/lazy"') && tree.includes('id="t-1-group"') && tree.includes("Loading…") &&
+      tree.includes('data-label-failed="Could not load this folder."'),
+    `Tree: a lazy branch renders a loading group and the failure text (${tree})`,
+  );
+  const branch = out(NavBranch({ parentId: "t-1", level: 1, items: [{ label: "b" }] }));
+  check(
+    branch.includes('id="t-1-0"') && branch.includes('aria-level="2"'),
+    `TreeBranch continues ids and levels (${branch})`,
+  );
+  check(
+    !out(NavTree({ id: "t2", ariaLabel: "x", items: [{ label: "a" }] })).includes("data-label-failed"),
+    "Tree: no lazy branch, no failure text",
+  );
+
+  // Breadcrumb: crumb attrs, decorative separators, a dismissible fold.
+  const bc = out(NavCrumbs({
+    collapse: true,
+    attrs: { class: "own" },
+    items: [{ label: "A", href: "/a", attrs: { "data-push": "" } }, { label: "B", href: "/b" }, {
+      label: "C",
+      href: "/c",
+    }, {
+      label: "D",
+    }],
+  }));
+  check(
+    /<a\s+class="breadcrumb__link"[^>]*data-push=""/.test(bc) &&
+      /<nav\s+class="breadcrumb-nav breadcrumb-nav--collapse own"/.test(bc) && bc.includes("data-dismissible"),
+    `Breadcrumb: crumb attrs, root attrs on the nav, a dismissible fold (${bc})`,
+  );
+  check(
+    (await cssOf("components/breadcrumb/breadcrumb.css")).includes('content: "/" / "";'),
+    "Breadcrumb separators must have empty alt text",
+  );
+
+  // Navbar: icon, badge; an Html mega folds as a link or not at all.
+  const bar = out(NavBar({
+    id: "n",
+    overflow: "more",
+    links: [
+      { href: "/i", label: "Inbox", icon: Icon("mail"), badge: 3 },
+      { label: "Own", href: "/own", mega: html`<p>x</p>` },
+      { label: "Bare", mega: html`<p>y</p>` },
+    ],
+  }));
+  check(
+    bar.includes("navbar__link-icon") && bar.includes("navbar__link-badge") && bar.includes(">3<"),
+    `Navbar: top-level icon and badge (${bar})`,
+  );
+  const more = bar.slice(bar.indexOf("navbar__more"));
+  check(
+    /data-navbar-more-for="1"[^>]*>|href="\/own"[^>]*data-navbar-more-for="1"/.test(bar) &&
+      !bar.includes('data-navbar-more-for="2"') && !more.includes("<p>x</p>"),
+    `Navbar overflow "more": an Html mega folds as one link to its href, one without href never folds (${bar})`,
+  );
+
+  // ListGroup lg, BackToTop offset and tip, Sidebar shortcut through shortcutAttrs.
+  check(out(NavList({ size: "lg", items: [{ label: "a" }] })).includes("list-group--lg"), "ListGroup size lg");
+  const top = out(NavTop({}));
+  check(top.includes('data-tip="Back to top"') && !top.includes("title="), `BackToTop uses the kit tip (${top})`);
+  check(
+    /\.back-to-top\{[^}]*var\(--layout-tabbar-height, ?0px\)/.test(await cssOf("dist/ui.css")),
+    "BackToTop must sit above a phone tab bar",
+  );
+  const side = out(NavSide({ id: "s", items: [], collapsible: { shortcut: "[" } }));
+  check(side.includes('data-shortcut="["') && !side.includes("data-collapse-key"), `Sidebar shortcut (${side})`);
+  check(
+    Keys({ keys: "a", size: "sm" }) && out(Keys({ keys: "a", size: "sm" })).includes("kbd--sm"),
+    "ShortcutKeys size sm",
+  );
+
+  // Kbd is gone: ShortcutKeys is the one key renderer.
+  const exportsMap = JSON.parse(await readTextFile("deno.json")).exports as Record<string, string>;
+  check(!("./kbd" in exportsMap), "deno.json still exports ./kbd");
+  check(!(await readTextFile("styles/index.css")).includes("kbd/kbd.css"), "styles/index.css still imports kbd.css");
+}
+
+// UI review: data
+{
+  const { Badge, Chip, Count } = await import("../../components/badge/badge.ts");
+  const { Pagination } = await import("../../components/pagination/pagination.ts");
+  const { Stat } = await import("../../components/stat/stat.ts");
+  const { Timeline } = await import("../../components/timeline/timeline.ts");
+  const { SkeletonCard, SkeletonTable } = await import("../../components/skeleton/skeleton.ts");
+  const { Calendar } = await import("../../components/calendar/calendar.ts");
+  const { Chart } = await import("../../components/chart/chart.ts");
+  const { UptimeBar } = await import("../../components/uptime-bar/uptime-bar.ts");
+  const { Empty } = await import("../../components/empty/empty.ts");
+  const { DataTable } = await import("../../components/data-table/data-table.ts");
+  const { Kanban } = await import("../../components/kanban/kanban.ts");
+
+  // Badge: tone, size, mono; Count is the one count pill (inline, no whitespace around it).
+  const badge = out(Badge({ label: "x", tone: "accent", size: "sm", mono: true }));
+  check(
+    badge.includes('class="badge badge--accent badge--sm badge--mono"'),
+    `UI review data: Badge tone/size/mono (${badge})`,
+  );
+  const count = out(Count({ value: 1204, title: "1,204 items", tone: "danger", alert: true }));
+  check(
+    count === '<span class="count count--danger count--alert" title="1,204 items">1,204</span>',
+    `UI review data: Count (${count})`,
+  );
+  // A chip whose label is markup is named by ariaLabel, and its × is the kit's icon.
+  const chip = out(Chip({ label: html`<b>B</b>`, ariaLabel: "Billing", removable: true }));
+  check(
+    chip.includes('aria-label="Remove Billing"') && chip.includes("<svg") && !chip.includes("&times;"),
+    `UI review data: Chip remove button (${chip})`,
+  );
+  // Kanban draws its column count with Count.
+  const board = out(Kanban(
+    {
+      id: "k",
+      label: "Board",
+      columns: [{ id: "a", title: "A", cards: [] }],
+    } as Parameters<typeof Kanban>[0],
+  ));
+  check(board.includes('class="count kanban__count"'), "UI review data: the Kanban column count is a Count");
+
+  // Pagination: ids from the target, no aria-hidden status, chevrons, cursor mode, range, page size.
+  const pager = out(Pagination({ page: 2, totalPages: 5, buildHref: (p) => `?p=${p}`, target: "#orders" }));
+  check(
+    pager.includes('id="orders-pagination-prev"') && pager.includes('id="orders-pagination-page-3"') &&
+      pager.includes('id="orders-pagination-next"') && !pager.includes('pagination__status" aria-hidden') &&
+      !pager.includes("&#8249;") && pager.includes("<svg"),
+    `UI review data: Pagination ids and arrows (${pager})`,
+  );
+  const first = out(Pagination({ page: 1, totalPages: 5, buildHref: (p) => `?p=${p}` }));
+  check(
+    /<span class="pagination__link pagination__link--disabled" role="link" aria-disabled="true">/.test(first) &&
+      !/pagination__link--disabled"[^>]*aria-label/.test(first),
+    "UI review data: a disabled arrow is a role=link with its words inside, not a named span",
+  );
+  const cursor = out(Pagination({ cursor: { next: "?after=x" } }));
+  check(
+    !cursor.includes("pagination__item--page") && cursor.includes('href="?after=x"') &&
+      cursor.includes("pagination-nav--cursor"),
+    `UI review data: cursor pagination (${cursor})`,
+  );
+  let threw = false;
+  try {
+    Pagination({ page: 1 });
+  } catch {
+    threw = true;
+  }
+  check(threw, "UI review data: Pagination without pages or a cursor must throw");
+  const bar = out(Pagination({
+    id: "p",
+    page: 3,
+    totalPages: 9,
+    buildHref: (p) => `?p=${p}`,
+    total: 45,
+    pageSize: { value: 5, options: [5, 10], fields: { sort: "name" } },
+    target: "#list",
+  }));
+  check(
+    bar.includes('<p class="pagination__range">11–15 of 45</p>') && bar.includes('name="sort" value="name"') &&
+      bar.includes('class="pagination-bar" id="p"') && bar.includes("data-autosubmit") &&
+      bar.includes('data-method="get"') && bar.includes("<select"),
+    `UI review data: Pagination range and page size (${bar})`,
+  );
+
+  // Stat: accent tone; a trend's arrow and its tone are separate.
+  const stat = out(
+    Stat({ label: "Churn", value: "4%", tone: "accent", trend: { label: "+1", direction: "up", tone: "negative" } }),
+  );
+  check(
+    stat.includes("stat--accent") && stat.includes("badge--danger") && stat.includes('<span class="sr-only">Up</span>'),
+    `UI review data: Stat accent and trend (${stat})`,
+  );
+  check(
+    out(Stat({ label: "x", value: "1", trend: { label: "0" } })).includes("badge--neutral"),
+    "UI review data: a trend with no direction is flat and neutral",
+  );
+
+  // Timeline: status words for screen readers, the current step marked; a plain feed has none.
+  const steps = out(Timeline({ items: [{ title: "A", status: "done" }, { title: "B", status: "current" }] }));
+  check(
+    steps.includes('<span class="sr-only">Done: </span>A') && steps.includes('aria-current="step"'),
+    `UI review data: Timeline status (${steps})`,
+  );
+  check(!out(Timeline({ items: [{ title: "A" }] })).includes("sr-only"), "UI review data: a feed item says no status");
+
+  // Skeleton blocks are a status that says it is loading.
+  for (const sk of [out(SkeletonTable()), out(SkeletonCard())]) {
+    check(sk.includes('role="status"') && sk.includes(">Loading…</span>"), `UI review data: Skeleton status (${sk})`);
+  }
+
+  // Calendar: heading level, weekday in the day's name, folded chips as a class.
+  const cal = out(Calendar({
+    id: "c",
+    year: 2026,
+    month: 0,
+    headingLevel: 3,
+    maxEvents: 1,
+    events: [{ id: "a", date: "2026-01-01", title: "A" }, { id: "b", date: "2026-01-01", title: "B" }],
+  }));
+  check(
+    cal.includes('<h3 class="calendar__title"') && cal.includes('aria-label="Thursday 1 January 2026"') &&
+      cal.includes("calendar__event--folded") && !/calendar__event[^"]*"[^>]*hidden/.test(cal),
+    `UI review data: Calendar (${cal.slice(0, 400)})`,
+  );
+
+  // Chart: the series as a table and a summary, both describing the chart.
+  const chart = out(Chart({
+    id: "ch",
+    type: "bar",
+    summary: "Up.",
+    series: [{ name: "A", data: [1, 2] }],
+    categories: ["x", "y"],
+  })).replace(/\s+/g, " ").replace(/> </g, "><");
+  check(
+    chart.includes('aria-describedby="ch-summary ch-data"') &&
+      chart.includes('<div class="chart__data" id="ch-data"><table>') &&
+      chart.includes('<th scope="row">y</th><td>2</td>'),
+    `UI review data: Chart table and summary (${chart})`,
+  );
+  check(
+    !out(Chart({ type: "bar", table: false, series: [{ data: [1] }] })).includes("chart__data"),
+    "UI review data: Chart table: false",
+  );
+
+  // Tones renamed outright.
+  check(
+    out(UptimeBar({ days: [{ label: "a" }, { label: "b", tone: "neutral" }] } as Parameters<typeof UptimeBar>[0]))
+      .includes("uptime__day--neutral"),
+    "UI review data: UptimeBar neutral tone",
+  );
+  check(out(Empty({ title: "x", tone: "danger" })).includes("empty--danger"), "UI review data: Empty danger tone");
+
+  // DataTable: the table is named, sort links have ids, the error notice is a template.
+  type R = { id: string; n: string };
+  const dt = out(DataTable<R>({
+    id: "t",
+    title: "Things",
+    columns: [{ key: "n", label: "Name", sortable: true }],
+    rows: [{ id: "1", n: "a" }],
+    rowKey: (r) => r.id,
+    buildSortHref: (k, d) => `?s=${k}&d=${d}`,
+    rowHref: (r) => `/t/${r.id}`,
+    totals: { n: "1" },
+  }));
+  check(
+    dt.includes('aria-labelledby="t-title"') && dt.includes('id="t-sort-n"') &&
+      dt.includes("data-table__sort-hint") &&
+      dt.includes('<a class="data-table__row-link" href="/t/1" data-row-link>') &&
+      dt.includes("<tfoot>") && dt.includes("<template data-table-error-template>"),
+    `UI review data: DataTable (${dt})`,
+  );
+}
+
+// UI review: structure
+{
+  const { Card } = await import("../../components/card/card.ts");
+  const { Collapsible, Accordion } = await import("../../components/collapsible/collapsible.ts");
+  const { Wizard, WIZARD_LABELS } = await import("../../components/wizard/wizard.ts");
+  const { Grid, GridCol } = await import("../../components/grid/grid.ts");
+  const { CardGrid } = await import("../../components/card-grid/card-grid.ts");
+  const { DiffView, diffLines, DIFF_VIEW_LABELS } = await import("../../components/diff/diff.ts");
+  const { CodeBlock } = await import("../../components/code/code.ts");
+  const { Prose, PROSE_LABELS } = await import("../../components/prose/prose.ts");
+  const { ScrollArea } = await import("../../components/scroll-area/scroll-area.ts");
+  const { PageHeader } = await import("../../components/page-header/page-header.ts");
+  const { Toolbar } = await import("../../components/toolbar/toolbar.ts");
+  const { Ratio } = await import("../../components/ratio/ratio.ts");
+  const { TAB_LINKS_LABELS } = await import("../../components/tabs/tabs.ts");
+  const { StackedLayout } = await import("../../layouts/stacked/stacked.ts");
+  const { SidebarLayout } = await import("../../layouts/sidebar/sidebar.ts");
+  const { DocsLayout } = await import("../../layouts/docs/docs.ts");
+  const { RailLayout } = await import("../../layouts/rail/rail.ts");
+  const { AuthLayout } = await import("../../layouts/auth/auth.ts");
+  const read = (path: string) => readTextFile(path);
+  const links = [{ label: "1", href: "#1" }];
+
+  // Card titles are headings (h3 by default, headingLevel picks), never in a button-like card.
+  check(/<h3 class="card__title">T<\/h3>/.test(out(Card({ title: "T", body: "B" }))), "Card: the title is not an <h3>");
+  check(
+    /<h2 class="card__title">T<\/h2>/.test(out(Card({ title: "T", headingLevel: 2, body: "B" }))),
+    "Card({ headingLevel: 2 }): the title is not an <h2>",
+  );
+  for (
+    const [name, card] of [
+      ["as button", Card({ as: "button", title: "T" })],
+      ["interactive div", Card({ interactive: true, title: "T" })],
+    ] as const
+  ) {
+    check(!/<h\d class="card__title"/.test(out(card)), `Card (${name}): a button-like card must keep a plain title`);
+  }
+  check(
+    out(Card({ title: html`<h2 class="mine">T</h2>` })).includes('<div class="card__title"><h2 class="mine">'),
+    "Card: a title that is already a heading must not be wrapped in another",
+  );
+  check(
+    out(Card({ media: { src: "/i.png", alt: "", ratio: "4x3" } })).includes("card__media--4x3") &&
+      !out(Card({ media: { src: "/i.png", alt: "" } })).includes("card__media--"),
+    "CardMedia: ratio classes follow the Ratio vocabulary (16x9 the default, no class)",
+  );
+  check(out(Ratio({ ratio: "4x3", content: html`<i></i>` })).includes("4x3"), "Ratio: 4x3 renders");
+
+  // Collapsible / Accordion: headingLevel, meta, multiple.
+  const col = out(Collapsible({ id: "c", title: "T", meta: "3", headingLevel: 4, content: html`<p></p>` }));
+  check(
+    /<h4 class="collapsible__heading">T<\/h4><span class="collapsible__meta">3<\/span>/.test(col),
+    `Collapsible: headingLevel 4 + meta (${col})`,
+  );
+  const single = out(Accordion({ id: "a", items: [{ title: "1", content: html`` }, { title: "2", content: html`` }] }));
+  const multi = out(
+    Accordion({
+      id: "a",
+      multiple: true,
+      headingLevel: 2,
+      items: [{ title: "1", content: html`` }, { title: "2", content: html`` }],
+    }),
+  );
+  check(single.includes('name="a"') && single.includes("data-accordion-group"), "Accordion: rows share a name");
+  check(
+    !multi.includes('name="a"') && !multi.includes("data-accordion-group") && multi.includes("accordion--multiple") &&
+      (multi.match(/<h2 class="collapsible__heading">/g) ?? []).length === 2,
+    `Accordion({ multiple, headingLevel: 2 }): no shared name, no group, h2 rows (${multi})`,
+  );
+
+  // Wizard: progress line, error step in words, links on settled steps only, the check icon, vertical.
+  const wz = out(Wizard({
+    ariaLabel: "Steps",
+    orientation: "vertical",
+    steps: [
+      { label: "A", status: "done", href: "/a" },
+      { label: "B", status: "error", href: "/b" },
+      { label: "C", status: "active", href: "/c" },
+      { label: "D", href: "/d", description: "Last" },
+    ],
+  }));
+  check(wz.includes('<p class="wizard__progress">Step 3 of 4</p>'), `Wizard: "Step n of N" line (${wz})`);
+  check(wz.includes("wizard--vertical") && wz.includes("wizard__step--error"), "Wizard: vertical + error classes");
+  check(
+    wz.includes('href="/a"') && wz.includes('href="/b"') && !wz.includes('href="/c"') && !wz.includes('href="/d"'),
+    "Wizard: only a done or error step links back",
+  );
+  check(wz.includes("<svg") && !wz.includes("&#10003;"), "Wizard: a done step draws the check icon, not a glyph");
+  check(
+    wz.includes(`${WIZARD_LABELS.error}: `) && wz.includes("wizard__step-description"),
+    "Wizard: error words + description",
+  );
+
+  // Grid: minItem fit mode; xxl spans; CardGrid gap.
+  const fit = out(Grid({ minItem: "md", items: [GridCol({ content: html`1` })] }));
+  check(fit.includes("grid--fit grid--fit-md"), `Grid({ minItem }): fit classes (${fit})`);
+  check(
+    out(GridCol({ span: { xs: 12, xl: 4, xxl: 3 }, content: html`` })).includes("col-xs-12 col-xl-4 col-xxl-3"),
+    "GridCol: an xxl span renders",
+  );
+  check(
+    out(CardGrid({ id: "g", ariaLabel: "G", gap: "lg", items: [{ key: "a", label: "A", title: "A" }] })).includes(
+      "card-grid--gap-lg",
+    ),
+    "CardGrid({ gap }): gap class",
+  );
+
+  // Scroll boxes: data-scroll-focus, named, tab stop only where the props can make them scroll.
+  const diffAuto = out(DiffView({ lines: diffLines("a", "b"), view: "auto", title: "f.txt" }));
+  check(
+    diffAuto.includes("diff--split diff--auto"),
+    "DiffView({ view: auto }) renders the split rows with the auto class",
+  );
+  check(
+    /class="diff__scroll" tabindex="0" role="group" aria-label="f.txt" data-scroll-focus/.test(diffAuto),
+    `DiffView: an unwrapped view is a named tab stop (${diffAuto.slice(0, 400)})`,
+  );
+  const diffWrapped = out(DiffView({ lines: diffLines("a", "b"), wrap: true, labels: { region: "«region»" } }));
+  check(
+    !/diff__scroll" tabindex/.test(diffWrapped) && diffWrapped.includes('aria-label="«region»"') &&
+      DIFF_VIEW_LABELS.region === "Changes",
+    "DiffView: a wrapped, uncapped view is no tab stop, and labels.region names it",
+  );
+  const code = out(CodeBlock({ code: "x", wrap: true, labels: { region: "«region»" } }));
+  check(
+    code.includes("data-scroll-focus") && code.includes('aria-label="«region»"') && !/code__pre" tabindex/.test(code),
+    `CodeBlock: data-scroll-focus, labels.region, no tab stop when it cannot scroll (${code})`,
+  );
+  check(
+    out(Prose({ content: html`<pre>x</pre>`, labels: { region: "«region»" } })).includes(
+      'data-label-region="«region»"',
+    ) &&
+      PROSE_LABELS.region === "Code",
+    "Prose: labels.region travels as data-label-region (shared/js/scroll.js names its <pre>s)",
+  );
+  const sa = out(ScrollArea({ content: html`<p></p>`, maxHeight: "md" }));
+  check(
+    sa.includes('tabindex="0"') && sa.includes("data-scroll-focus") && sa.includes("data-label-region") &&
+      sa.includes("data-scroll-named"),
+    `ScrollArea: capped → tab stop, named by labels.region, marked for the script (${sa})`,
+  );
+  const sjs = await read("shared/js/scroll.js");
+  check(
+    sjs.includes("[data-scroll-focus]") && sjs.includes("data-label-region") &&
+      sjs.includes('removeAttribute("tabindex")'),
+    "shared/js/scroll.js: one rule for every scroll box (adds and drops the tab stop, names from data-label-region)",
+  );
+  for (
+    const [path, from, to] of [
+      ["components/scroll-area/scroll-area.css", "--max-height-sm", "--max-height-lg"],
+      ["components/code/code.css", "--max-height-sm", "--max-height-lg"],
+      ["components/diff/diff.css", "--max-height-sm", "--max-height-lg"],
+    ]
+  ) {
+    const css = await read(path);
+    check(css.includes(from) && css.includes(to), `${path}: maxHeight reads the shared --max-height-* scale`);
+  }
+  const tokens = await read("tokens/default.css");
+  check(
+    /--max-height-sm:\s*15rem/.test(tokens) && /--max-height-md:\s*24rem/.test(tokens) &&
+      /--max-height-lg:\s*36rem/.test(tokens),
+    "tokens: --max-height-sm/md/lg are 15 / 24 / 36rem",
+  );
+  check(
+    (tokens.match(/--scroll-shadow-color:/g) ?? []).length === 3,
+    "tokens: --scroll-shadow-color in the light palette and both dark blocks (ScrollArea edge cues show in dark)",
+  );
+
+  // TabLinks: ariaLabel names it; labels.nav is the default.
+  check(
+    out(TabLinks({ ariaLabel: "Sections of the report", items: links })).includes(
+      'aria-label="Sections of the report"',
+    ) &&
+      out(TabLinks({ items: links, labels: { nav: "«nav»" } })).includes('aria-label="«nav»"') &&
+      TAB_LINKS_LABELS.nav === "Sections",
+    "TabLinks: ariaLabel names the nav, labels.nav is the default",
+  );
+  const tabsX = out(Tabs({
+    size: "sm",
+    listAttrs: { class: "strip" },
+    items: [{ id: "x1", label: "One", count: 3, countTitle: "3 items", icon: html`<i></i>`, content: html`` }],
+  }));
+  check(
+    tabsX.includes("tabs--sm") && /class="tabs__list strip" role="tablist"/.test(tabsX) &&
+      tabsX.includes('<span class="tabs__icon">') && tabsX.includes('title="3 items"'),
+    `Tabs: size, listAttrs, icon and count (${tabsX})`,
+  );
+
+  // No outer margins: PageHeader, Toolbar, Separator space by their parent's gap.
+  for (const name of ["page-header", "toolbar", "separator"]) {
+    const css = (await read(`components/${name}/${name}.css`)).replace(/\/\*[\s\S]*?\*\//g, "");
+    const roots = [...css.matchAll(new RegExp(`(?:^|\\n)\\.${name}(?:--[a-z-]+)?\\s*\\{([^}]*)\\}`, "g"))]
+      .map((m) => m[1]);
+    check(
+      roots.length > 0 && roots.every((body) => !/(?:^|[\s;])margin(?:-block|-bottom|-top)?\s*:/.test(body)),
+      `components/${name}/${name}.css: no outer margin on the component's root`,
+    );
+  }
+  check(
+    /<h2 class="page-header__title/.test(out(PageHeader({ title: "T", headingLevel: 2 }))),
+    "PageHeader({ headingLevel: 2 }) renders an <h2>",
+  );
+  check(out(Toolbar({ start: html`x` })).includes("toolbar"), "Toolbar renders");
+  check(
+    out(Separator({ label: html`<b>or</b>`, ariaLabel: "or continue with" })).includes('aria-label="or continue with"'),
+    "Separator: ariaLabel names a rule whose label is markup",
+  );
+
+  // Breakpoints agree: grid, utilities and layouts on sm 576 · md 768 · lg 992 · xl 1200 · xxl 1400.
+  const grid = await read("components/grid/grid.css");
+  const utils = await read("styles/utilities.css");
+  check(/min-width: 1200px\)\s*\{\s*\.grid > \.col-xl-1/.test(grid), "grid.css: col-xl-* starts at 1200px");
+  check(/min-width: 1400px\)\s*\{\s*\.grid > \.col-xxl-1/.test(grid), "grid.css: col-xxl-* starts at 1400px");
+  check(/min-width: 1200px\)\s*\{\s*\.d-xl-none/.test(utils), "utilities.css: d-xl-* starts at 1200px");
+  check(/\.d-xxl-none/.test(utils), "utilities.css: d-xxl-* exists");
+  for (
+    const path of [
+      "components/grid/grid.css",
+      "styles/utilities.css",
+      "layouts/layout.css",
+      "layouts/rail/rail.css",
+      "layouts/split/split.css",
+      "layouts/docs/docs.css",
+      "layouts/sidebar/sidebar.css",
+      "components/wizard/wizard.css",
+      "components/toolbar/toolbar.css",
+    ]
+  ) {
+    const css = await read(path);
+    check(
+      !/max-width:\s*(575|767|991|1199|1399)px/.test(css),
+      `${path}: a max-width query ends .98px below the next band`,
+    );
+  }
+
+  // Layouts: boxed header, footers, drawer hook, the auth narrative's inverse re-map, article RTL.
+  const one = html`<p>x</p>`;
+  check(
+    out(StackedLayout({ content: one, header: one, headerWidth: "boxed" })).includes("layout--header-boxed") &&
+      out(SidebarLayout({ sidebarId: "sb", sidebar: one, content: one, headerWidth: "boxed" })).includes(
+        "layout--header-boxed",
+      ),
+    "Stacked / SidebarLayout({ headerWidth: boxed })",
+  );
+  check(
+    out(SidebarLayout({ sidebarId: "sb", sidebar: one, content: one })).includes('data-layout-drawer="#sb"') &&
+      out(DocsLayout({ navId: "dn", nav: one, content: one })).includes('data-layout-drawer="#dn"'),
+    "Sidebar / DocsLayout: the drawer hook on the root",
+  );
+  const rail = out(RailLayout({ items: [{ href: "/", label: "Home", icon: one }], content: one, footer: html`F` }));
+  check(
+    rail.includes("layout--has-footer") &&
+      /<div class="layout__column"><main[^>]*>.*<\/main><footer class="layout__footer">F<\/footer><\/div>/s
+        .test(rail),
+    `RailLayout({ footer }): the footer under the content in one column (${rail.slice(-300)})`,
+  );
+  check(
+    !out(RailLayout({ items: [], content: one })).includes("layout__column"),
+    "RailLayout without a footer keeps its markup",
+  );
+  check(
+    out(SplitLayout({ pane: one, content: one, footer: html`F` })).includes(
+      '<footer class="layout__footer">F</footer>',
+    ),
+    "SplitLayout({ footer })",
+  );
+  const auth = await read("layouts/auth/auth.css");
+  check(
+    auth.includes("@mixin inverse-band"),
+    "auth.css: the split narrative captures the inverse ground (inverse-band)",
+  );
+  check(
+    /class="layout__auth-narrative" data-ground="inverse"/.test(
+      render(AuthLayout({ content: one, narrative: one, split: true })),
+    ),
+    'AuthLayout split: the narrative is a data-ground="inverse" region (the shared re-map)',
+  );
+  const mixins = await read("styles/mixins.css");
+  check(
+    mixins.includes("@define-mixin inverse-band") && mixins.includes("@define-mixin inverse-remap") &&
+      !mixins.includes("inverse-capture"),
+    "mixins.css: the inverse ground mixins",
+  );
+  const bundle = await read("dist/ui.css");
+  check(
+    bundle.includes("--inverse-ground") && !bundle.includes("@mixin inverse"),
+    "dist/ui.css: the inverse mixins expanded",
+  );
+  const article = await read("layouts/article/article.css");
+  check(!article.includes("direction: rtl"), "article.css: aside-start uses grid order, not the direction trick");
+  const rcss = await read("layouts/rail/rail.css");
+  check(rcss.includes(":root:has(.layout--rail)"), "rail.css: --layout-tabbar-height published on :root");
+}
+
+// Brevily: a rolling price keeps the page's locale in the browser (an en-IN
+// browser turned "$19" into "US$19"), and currencyDisplay reaches the format.
+{
+  const { RollingNumber } = await import("../../components/rolling-number/rolling-number.ts");
+  const { PricingTable } = await import("../../components/pricing/pricing.ts");
+  const rn = out(RollingNumber({ value: 19, locale: "en-US", format: { style: "currency", currency: "USD" } }));
+  check(rn.includes('data-locale="en-US"'), `RollingNumber: data-locale carries the locale (${rn})`);
+  check(!out(RollingNumber({ value: 1 })).includes("data-locale"), "RollingNumber: no data-locale without a locale");
+  const pt = out(
+    PricingTable({
+      currency: "USD",
+      locale: "en-US",
+      currencyDisplay: "narrowSymbol",
+      toggle: { monthly: "M", yearly: "Y" },
+      plans: [{ name: "Pro", amount: 19, amountYearly: 190, features: [], action: html`` }],
+    }),
+  );
+  check(
+    pt.includes('data-locale="en-US"') && pt.includes("narrowSymbol") && pt.includes("$19"),
+    `PricingTable: locale and currencyDisplay reach the rolling price (${pt.slice(0, 400)})`,
+  );
+}
+
+// UI review: marketing
+{
+  const { Hero } = await import("../../components/hero/hero.ts");
+  const { Section } = await import("../../components/section/section.ts");
+  const { FeatureGrid } = await import("../../components/feature-grid/feature-grid.ts");
+  const { PricingTable } = await import("../../components/pricing/pricing.ts");
+  const { CompareTable } = await import("../../components/compare-table/compare-table.ts");
+  const { LogoCloud } = await import("../../components/logo-cloud/logo-cloud.ts");
+  const { Testimonial, TestimonialGrid } = await import("../../components/testimonial/testimonial.ts");
+  const { SiteFooter } = await import("../../components/site-footer/site-footer.ts");
+  const { Carousel } = await import("../../components/carousel/carousel.ts");
+  const { Lightbox } = await import("../../components/lightbox/lightbox.ts");
+  const { CountUp } = await import("../../components/reveal/reveal.ts");
+  const ui = await readTextFile("dist/ui.css");
+  const m = (_name: string, markup: Html) => render(markup).replace(/\s+/g, " ");
+
+  // Hero: one ground vocabulary with Section; inverse re-maps every token through the shared rule.
+  const inverse = m("hero", Hero({ title: "T", ground: "inverse", actions: html`<a class="btn">A</a>` }));
+  check(/class="hero[^"]*\bhero--inverse\b/.test(inverse), `Hero ground inverse: no hero--inverse class (${inverse})`);
+  check(/<h1 class="hero__title"/.test(inverse), "Hero: the default title is not an h1");
+  check(/<h2 class="hero__title"/.test(m("hero", Hero({ title: "T", headingLevel: 2 }))), "Hero headingLevel ignored");
+  check(
+    m("hero", Hero({ title: "T", media: html`<img alt="">`, mediaFrame: false })).includes("hero__media--plain"),
+    "Hero mediaFrame: false does not drop the frame",
+  );
+  check(
+    /\[data-ground=inverse\][^{]*\{[^}]*--color-text:/.test(ui) &&
+      /class="[^"]*\bhero__inner" data-ground="inverse"/.test(inverse) &&
+      /class="section__inner" data-ground="inverse"/.test(
+        m("section", Section({ ground: "inverse", content: html`C` })),
+      ),
+    "Hero / Section inverse: the token re-map ([data-ground=inverse], styles/base.css) or its attribute is missing",
+  );
+  check(!/\.hero--inverse \.btn--outline/.test(ui), "Hero inverse still patches buttons one by one");
+  const parallax = m("hero", Hero({ title: "T", layout: "split", media: html`<img alt="">`, parallax: true }));
+  check(
+    parallax.includes('data-parallax-min="992"') && /\.hero__body\{[^}]*z-index:1/.test(ui),
+    `Hero parallax: the media must rest below the split layout and sit under the text (${parallax})`,
+  );
+  check(
+    m("hero", Hero({ title: "T", media: html`<img alt="">`, parallax: true })).includes('data-parallax-dir="down"'),
+    "Hero parallax: stacked media may drift up over the actions",
+  );
+  check(/\.hero\{[^}]*overflow:clip/.test(ui), "Hero: overflow hidden clips the media's shadow");
+
+  // Section / FeatureGrid / CompareTable / SiteFooter / Pricing: headingLevel everywhere.
+  check(/<h3 class="section__title"/.test(m("s", Section({ title: "T", headingLevel: 3 }))), "Section headingLevel");
+  const grid = m("fg", FeatureGrid({ items: [{ title: "A", text: "B", href: "#" }], headingLevel: 4 }));
+  check(/<h4 class="feature-grid__title"/.test(grid), `FeatureGrid headingLevel (${grid})`);
+  check(
+    !/<section/.test(grid) && !grid.includes("feature-grid__head"),
+    "FeatureGrid still carries a heading of its own",
+  );
+  check(grid.includes("feature-grid__arrow"), "FeatureGrid: a linked item has no arrow affordance");
+  const compare = m(
+    "ct",
+    CompareTable({
+      id: "c",
+      caption: "C",
+      plans: [{ name: "A", recommended: true }],
+      groups: [{ title: "G", features: [{ label: "F", values: [true] }] }],
+      headingLevel: 3,
+    }),
+  );
+  check(/<h3 class="compare-table__group-heading">G<\/h3>/.test(compare), `CompareTable headingLevel (${compare})`);
+
+  // Pricing: one name for the recommended plan, excluded features said, hints, Segmented toggle.
+  const table = m(
+    "pricing",
+    PricingTable({
+      id: "p",
+      recommendedFirst: true,
+      headingLevel: 3,
+      toggle: { monthly: "M", yearly: "Y" },
+      plans: [
+        {
+          name: "A",
+          price: "1",
+          recommended: true,
+          features: [{ label: "X", included: false }, { label: "H", hint: "Why" }],
+          action: html``,
+        },
+      ],
+    }),
+  );
+  check(table.includes("pricing__plan--recommended") && !table.includes("--featured"), "Pricing: not one name");
+  check(/>Recommended</.test(table), "Pricing: a recommended plan without a badge does not say so");
+  check(table.includes('<span class="sr-only">, Not included</span>'), `Pricing: excluded is not said (${table})`);
+  check(/\.pricing__feature--off[^{]*\{[^}]*line-through/.test(ui), "Pricing: an excluded feature is not struck");
+  check(
+    table.includes("info-tip") && table.includes('aria-label="About H"'),
+    "Pricing: a feature hint is not an InfoTip",
+  );
+  check(/<h3 class="pricing__name"/.test(table), "Pricing headingLevel");
+  check(table.includes("pricing--recommended-first"), "Pricing recommendedFirst");
+  check(
+    /class="segmented[^"]*pricing__toggle/.test(table) && !table.includes("pricing__toggle-option"),
+    `Pricing: the period toggle is not the kit's Segmented (${table})`,
+  );
+
+  // LogoCloud: a pause control (WCAG 2.2.2), its own duration.
+  const cloud = m(
+    "lc",
+    LogoCloud({ id: "l", marquee: true, logos: [{ src: "a.svg", alt: "A", width: 1, height: 1 }] }),
+  );
+  check(
+    /<input class="logo-cloud__pause-input" type="checkbox" id="l-pause" aria-label="Pause the moving logos">/.test(
+      cloud,
+    ) && cloud.indexOf("logo-cloud__pause") < cloud.indexOf("logo-cloud__viewport"),
+    `LogoCloud: no pause control before the moving row (${cloud})`,
+  );
+  check(/--logo-cloud-duration: ?32s/.test(ui), "LogoCloud: the marquee speed is not its own token");
+
+  // Carousel: a stop control with autoplay, a polite status, dots at the control colour.
+  const auto = m("car", Carousel({ ariaLabel: "C", autoplay: 3000, items: [html`1`, html`2`] }));
+  check(
+    auto.includes("data-carousel-rotate") && auto.includes('aria-label="Stop the slides"') &&
+      auto.includes('data-carousel-status aria-live="polite"'),
+    `Carousel: no stop control or polite status (${auto})`,
+  );
+  check(
+    !m("car", Carousel({ ariaLabel: "C", items: [] })).includes("data-carousel-rotate"),
+    "Carousel: a stop without autoplay",
+  );
+  check(/\.carousel__dot:before\{[^}]*--color-border-control/.test(ui), "Carousel: inactive dots under 3:1");
+
+  // Testimonial: the kit's read-only Rating (4.6 is 4.6), localisable marks, a source.
+  const voice = m(
+    "t",
+    Testimonial({ id: "t", quote: "Q", name: "N", rating: 4.6, source: "G2", href: "/g2", date: "May" }),
+  );
+  check(
+    voice.includes('aria-label="4.6 out of 5 stars"') && voice.includes("rating--readonly") &&
+      !voice.includes("testimonial__star"),
+    `Testimonial: the rating is not a read-only Rating saying 4.6 (${voice})`,
+  );
+  check(
+    voice.includes('data-label-open-quote="“"') && /content:attr\(data-label-open-quote\)/.test(ui),
+    "Testimonial: the quote marks are not labels",
+  );
+  check(
+    /<a class="testimonial__source" href="\/g2">G2<\/a>/.test(voice) && voice.includes("May"),
+    "Testimonial source",
+  );
+  const blocks = m(
+    "t",
+    Testimonial({
+      quote: html`
+        <p>A</p>
+        <p>B</p>
+      `,
+      name: "N",
+    }),
+  );
+  check(blocks.includes("testimonial__quote--blocks"), "Testimonial: a quote of paragraphs is not marked");
+  check(
+    m("tg", TestimonialGrid({ items: [{ quote: "Q", name: "N" }], columns: "2" })).includes("testimonial-grid--2"),
+    "TestimonialGrid columns",
+  );
+
+  // SiteFooter: one navigation landmark, columns labelled by their titles, social links named, inverse ground.
+  const foot = m(
+    "sf",
+    SiteFooter({
+      id: "f",
+      columns: [{ title: "A", links: [{ label: "x", href: "#" }] }, { title: "B", links: [] }],
+      social: [{ ariaLabel: "Acme on GitHub", href: "#", icon: html`<i></i>` }],
+      ground: "inverse",
+    }),
+  );
+  check((foot.match(/<nav /g) ?? []).length === 1 && foot.includes('aria-label="Footer"'), `SiteFooter nav (${foot})`);
+  check(
+    /<h3 class="site-footer__title" id="f-col-1">A<\/h3> <ul class="site-footer__links" aria-labelledby="f-col-1">/
+      .test(
+        foot,
+      ),
+    "SiteFooter: a column is not an h3 directly followed by its labelled list",
+  );
+  check(
+    foot.includes('aria-label="Acme on GitHub"') && foot.includes("site-footer--inverse"),
+    "SiteFooter social / ground",
+  );
+
+  // Lightbox: announced steps, loading and error states, srcset.
+  const box = m(
+    "lb",
+    Lightbox({ id: "l", items: [{ src: "a.jpg", srcset: "a.jpg 1x, b.jpg 2x", alt: "A" }] }),
+  );
+  check(
+    box.includes('data-lightbox-status aria-live="polite"') && box.includes("data-lightbox-error hidden") &&
+      box.includes('srcset="a.jpg 1x, b.jpg 2x"') && box.includes('sizes="100vw"'),
+    `Lightbox: no live status, error slot or srcset (${box})`,
+  );
+  check(
+    /\.lightbox::backdrop\{[^}]*var\(--lightbox-scrim, ?rgb\(0 0 0 ?\/ ?\.9\)\)/.test(ui),
+    "Lightbox: the scrim is thin",
+  );
+
+  // CountUp: Chart format names; the final value is in the markup.
+  const count = m("cu", CountUp({ value: 1840.4, format: "integer" }));
+  check(count.includes('data-count-format="integer"') && count.includes(">1,840<"), `CountUp integer (${count})`);
+}
+
+// UI review: pickers
+{
+  const { Select } = await import("../../components/select/select.ts");
+  const { TimePicker, formatTime12 } = await import("../../components/timepicker/timepicker.ts");
+  const { DateTimePicker } = await import("../../components/datetimepicker/datetimepicker.ts");
+  const { Segmented } = await import("../../components/segmented/segmented.ts");
+  const { Switch } = await import("../../components/switch/switch.ts");
+  const { Checkbox } = await import("../../components/choice/choice.ts");
+  const { Rating } = await import("../../components/rating/rating.ts");
+  const { ToggleGroup, Toggle } = await import("../../components/toggle/toggle.ts");
+  const { ColorPicker } = await import("../../components/color-picker/color-picker.ts");
+  const comboboxModule = await import("../../components/combobox/combobox.ts");
+  const read = (path: string) => readTextFile(path);
+
+  // Duplicates removed outright (no aliases): TagInput is Combobox({ multi, creatable, tags }).
+  check(
+    !("TagInput" in comboboxModule),
+    "pickers: TagInput is gone; Combobox({ multi, creatable, tags }) is the one way",
+  );
+  check(!(await pathExists("components/tag-input")), "pickers: components/tag-input must not come back");
+  const toggleTs = await read("components/toggle/toggle.ts");
+  check(!toggleTs.includes("exclusive"), "pickers: ToggleGroup has no `exclusive` (Segmented is the single choice)");
+
+  // B2: option tones — a dot and data-tone on the option, the token and the Select's closed value.
+  const toned = render(Select({
+    id: "pk-s",
+    name: "pk-s",
+    value: "b",
+    clearable: true,
+    size: "lg",
+    options: [{ value: "a", label: "A", tone: "danger" }, { value: "b", label: "B", tone: "success" }],
+  }));
+  check(
+    /class="combobox__option"[^>]*data-tone="danger"><span class="combobox__tone" aria-hidden="true"><\/span>/.test(
+      toned,
+    ),
+    "pickers: a toned Select option carries data-tone and a leading dot",
+  );
+  check(/data-select-tone[^>]*data-tone="success"/.test(toned), "pickers: the closed Select shows its value's tone");
+  check(
+    toned.includes('class="select select--lg select--clearable"') &&
+      /<button[^>]*select__clear[^>]*data-select-clear/.test(toned),
+    "pickers: Select size + clearable render the size class and a clear button",
+  );
+  const plainSelect = render(Select({ id: "pk-p", options: [{ value: "a", label: "A" }] }));
+  check(
+    !plainSelect.includes("data-tone") && !plainSelect.includes("combobox__tone"),
+    "pickers: an untoned option has no dot",
+  );
+  const tokens = render(comboboxModule.Combobox({
+    id: "pk-c",
+    name: "pk-c",
+    multi: true,
+    size: "sm",
+    selected: ["a"],
+    options: [{ value: "a", label: "A", tone: "warning" }],
+  }));
+  check(
+    /class="chip chip--removable combobox__token" data-tone="warning"><span class="combobox__tone"/.test(tokens),
+    "pickers: a token is Chip markup with the option's tone",
+  );
+  check(tokens.includes("combobox--sm"), "pickers: Combobox size sm renders combobox--sm");
+
+  // DatePicker: weekStart, disabled dates/weekdays, clearable, size, ariaLabel.
+  const dp = render(DatePicker({
+    id: "pk-d",
+    name: "pk-d",
+    start: "2026-09-16",
+    today: "2026-09-14",
+    weekStart: "sunday",
+    disabledWeekdays: [0, 6],
+    disabledDates: ["2026-09-17"],
+    clearable: true,
+    size: "sm",
+    ariaLabel: "Visit",
+  }));
+  check(
+    dp.includes('data-datepicker-week-start="sunday"') &&
+      /datepicker__weekday">S<\/span>\s*<span class="datepicker__weekday">M/.test(dp),
+    "pickers: weekStart sunday starts the week header on S M",
+  );
+  check(/data-day="2026-09-17"[^>]*disabled=""/.test(dp), "pickers: a disabledDates day is disabled");
+  check(/data-day="2026-09-19"[^>]*disabled=""/.test(dp), "pickers: a disabledWeekdays (Saturday) day is disabled");
+  check(!/data-day="2026-09-16"[^>]*disabled=""/.test(dp), "pickers: an allowed weekday stays enabled");
+  check(
+    dp.includes("datepicker--sm") && dp.includes("data-datepicker-clear"),
+    "pickers: DatePicker size sm + clear button",
+  );
+  check(/aria-haspopup="dialog"/.test(dp), "pickers: the DatePicker trigger opens a dialog");
+  check(/aria-labelledby="pk-d-label pk-d-trigger-text"/.test(dp), "pickers: ariaLabel names the DatePicker trigger");
+
+  // MonthPicker / YearPicker: size and clearable.
+  const mp = render(
+    MonthPicker({ id: "pk-m", name: "pk-m", value: "2026-09", size: "lg", clearable: true, today: "2026-09" }),
+  );
+  check(
+    mp.includes("datepicker--lg") && mp.includes("data-monthpicker-clear"),
+    "pickers: MonthPicker size lg + clear button",
+  );
+  const yp = render(YearPicker({ id: "pk-y", name: "pk-y", size: "sm", clearable: true, today: 2026 }));
+  check(
+    /<button[^>]*data-monthpicker-clear[^>]*hidden/.test(yp),
+    "pickers: an empty YearPicker hides its clear button",
+  );
+
+  // TimePicker: hour12 shows 1–12 + a meridiem segment and still posts 24-hour time.
+  const tp = render(
+    TimePicker({ id: "pk-t", name: "pk-t", value: "19:30", hour12: true, clearable: true, size: "lg" }),
+  );
+  check(
+    /id="pk-t"[^>]*value="07"[^>]*aria-valuemin="1" aria-valuemax="12"/.test(tp),
+    "pickers: hour12 renders hours 1–12 (19:30 → 07)",
+  );
+  check(
+    /id="pk-t-meridiem"[^>]*value="PM"[^>]*data-segment="meridiem" data-validate-skip=""/.test(tp),
+    "pickers: hour12 adds a meridiem spinbutton form.js skips",
+  );
+  check(/value="19:30"/.test(tp), "pickers: hour12 still posts HH:MM in 24-hour time");
+  check(
+    tp.includes("timepicker--lg") && tp.includes("data-timepicker-clear"),
+    "pickers: TimePicker size lg + clear button",
+  );
+  check(
+    formatTime12("00:05", "AM", "PM") === "12:05 AM" && formatTime12("12:00", "AM", "PM") === "12:00 PM",
+    "pickers: formatTime12 midnight/noon",
+  );
+  const tp24 = render(TimePicker({ id: "pk-t2", name: "pk-t2", value: "19:30" }));
+  check(
+    !tp24.includes("meridiem") && !tp24.includes("timepicker__clear"),
+    "pickers: a plain TimePicker has no meridiem or clear button",
+  );
+  const dtp = render(
+    DateTimePicker({
+      id: "pk-dt",
+      name: "pk-dt",
+      value: "2026-09-14T15:00:00Z",
+      today: "2026-09-14",
+      size: "sm",
+      hour12: true,
+      weekStart: "sunday",
+    }),
+  );
+  check(
+    dtp.includes("datetimepicker--sm") && dtp.includes("timepicker--sm") && dtp.includes("datepicker--sm") &&
+      dtp.includes("pk-dt-time-meridiem") && dtp.includes('data-datepicker-week-start="sunday"'),
+    "pickers: DateTimePicker passes size, hour12 and weekStart to both halves",
+  );
+
+  // Segmented / Switch / Rating: required and invalid for form.js.
+  const seg = render(
+    Segmented({
+      id: "pk-g",
+      name: "pk-g",
+      required: true,
+      requiredMessage: "Pick one.",
+      invalid: true,
+      size: "lg",
+      describedBy: "pk-h",
+      options: [{ value: "a", label: "A" }],
+    }),
+  );
+  check(
+    seg.includes("segmented--lg segmented--invalid") &&
+      seg.includes('aria-invalid="true" aria-describedby="pk-h" aria-required="true"') &&
+      seg.includes('required="" data-msg-required="Pick one."'),
+    "pickers: Segmented required/invalid/size render on the group and radios",
+  );
+  const sw = render(
+    Switch({ id: "pk-w", label: "W", size: "sm", required: true, requiredMessage: "On.", invalid: true }),
+  );
+  check(
+    sw.includes("switch switch--sm switch--invalid") &&
+      sw.includes('required="" aria-invalid="true" data-msg-required="On."'),
+    "pickers: Switch size/required/invalid",
+  );
+  check(
+    render(Switch({ label: "W" })).includes('class="switch"><input type="checkbox" class="switch__input">'),
+    "pickers: a plain Switch's markup is unchanged",
+  );
+  const rt = render(
+    Rating({ id: "pk-r", name: "pk-r", ariaLabel: "Stay", required: true, requiredMessage: "Rate it.", invalid: true }),
+  );
+  check(
+    rt.includes("rating--invalid") && rt.includes('aria-required="true"') &&
+      rt.includes('required="" data-msg-required="Rate it."'),
+    "pickers: Rating required/invalid",
+  );
+  const ch = render(Checkbox({ id: "pk-ch", label: "C", size: "lg", required: true, requiredMessage: "Tick it." }));
+  check(
+    ch.includes("choice choice--lg") && ch.includes('data-msg-required="Tick it."'),
+    "pickers: Choice size + requiredMessage",
+  );
+  check(
+    render(ColorPicker({ id: "pk-cp", name: "pk-cp", size: "sm" })).includes("color-picker--sm"),
+    "pickers: ColorPicker size sm",
+  );
+  check(render(Toggle({ label: "B", size: "lg" })).includes("toggle--lg"), "pickers: Toggle size lg");
+  check(
+    render(ToggleGroup({ id: "pk-tg", size: "sm", items: [{ label: "B" }] })).includes("toggle-group--sm"),
+    "pickers: ToggleGroup size sm sizes the tray",
+  );
+
+  // CSS: sizes come from the control-height tokens, never literal px; the
+  // hover guard never repaints a selected ground; disabled choice text is a token, not opacity.
+  const noPx = (path: string, css: string) => {
+    // Shadows keep their blur in px (a shadow is drawn, not sized).
+    const stripped = css.replace(/\/\*[\s\S]*?\*\//g, "").replace(/box-shadow:[^;]*;/g, "");
+    const hits = stripped.match(/[^\w-](?:[2-9]|[1-9]\d)px\b/g) ?? [];
+    check(hits.length === 0, `pickers: ${path} holds literal px sizes (${hits.join(", ")}) — derive them from tokens`);
+  };
+  for (
+    const path of ["components/switch/switch.css", "components/segmented/segmented.css", "components/toggle/toggle.css"]
+  ) {
+    noPx(path, await read(path));
+  }
+  const dpCss = await read("components/datepicker/datepicker.css");
+  check(
+    dpCss.includes(
+      '.datepicker__day:hover:where(:not(:disabled, [aria-disabled="true"], .datepicker__day--start, .datepicker__day--end))',
+    ),
+    "pickers: hovering a selected DatePicker day must not repaint its fill (P1)",
+  );
+  const choiceCss = await read("components/choice/choice.css");
+  check(
+    !/\.choice__input:disabled ~ \.choice__label\s*{[^}]*opacity/.test(choiceCss) &&
+      /\.choice__input:disabled ~ \.choice__hint\s*{[^}]*--color-text-subtle/.test(choiceCss),
+    "pickers: a disabled choice's hint stays readable (--color-text-subtle; opacity 0.5 was 3.3:1)",
+  );
+  const ratingCss = await read("components/rating/rating.css");
+  check(
+    /\.rating--sm \.rating__label\s*{[^}]*min-width: var\(--space-5\)/.test(ratingCss),
+    "pickers: an sm star is a 24px target",
+  );
+  const toggleCss = await read("components/toggle/toggle.css");
+  check(
+    /\.toggle-group--subtle > \.toggle\[aria-pressed="true"\]\s*{[^}]*border-color: var\(--color-border-control\)/.test(
+      toggleCss,
+    ),
+    "pickers: the pressed tile in a subtle ToggleGroup has a 3:1 edge",
+  );
+  for (
+    const path of [
+      "components/timepicker/timepicker.css",
+      "components/color-picker/color-picker.css",
+      "components/datepicker/datepicker.css",
+    ]
+  ) {
+    check(
+      (await read(path)).includes("font-size: var(--font-size-base)"),
+      `pickers: ${path} trigger text is 15px (--font-size-base)`,
+    );
+  }
+
+  // One picker shell: every picker opens through uiPicker.
+  if (await pathExists("dist/ui.js")) {
+    const bundle = await readTextFile("dist/ui.js");
+    check(bundle.includes("uiPicker"), "pickers: dist/ui.js carries the uiPicker shell");
+  }
+  for (
+    const path of [
+      "components/datepicker/datepicker.js",
+      "components/monthpicker/monthpicker.js",
+      "components/timepicker/timepicker.js",
+      "components/color-picker/color-picker.js",
+      "components/combobox/combobox.js",
+    ]
+  ) {
+    check((await read(path)).includes("uiPicker"), `pickers: ${path} opens through uiPicker`);
+  }
 }
 
 console.log(`\n${issues.length} issue(s) in the template and bundle rules.`);

@@ -26,16 +26,22 @@ behaviour or use it inside a `ToggleGroup`.
 ToggleGroup(props: ToggleGroupProps): Html
 ```
 
-Toggles joined edge to edge; Left/Right move focus between them. A
-subtle group (the default) sits on one sunken tray; an outline group
-is a row of bordered buttons sharing their edges.
+Toggles joined edge to edge, each pressed or not on its own (bold,
+italic, underline); Left/Right move focus between them. A subtle group
+(the default) sits on one sunken tray; an outline group is a row of
+bordered buttons sharing their edges. One choice out of several (grid
+or list view) is a `Segmented`: a real radiogroup that submits without
+the script.
 
 ## Types
 
 ### `ToggleSize`
 
+A toggle's height, padding and type: those of `Button({ size })` of the same name.
+
 - `"sm"`
 - `"md"`
+- `"lg"`
 
 ### `ToggleVariant`
 
@@ -66,9 +72,7 @@ is a row of bordered buttons sharing their edges.
 | --- | --- | --- | --- |
 | `id` | `string` | yes |  |
 | `ariaLabel` | `string` |  | Accessible name of the group. |
-| `label` | `string` |  | Older name of `ariaLabel`: still honoured, and `ariaLabel` wins when both are set. **Deprecated.** Use `ariaLabel`. |
 | `items` | `ToggleProps[]` | yes |  |
-| `exclusive` | `boolean` |  | Radio-like: pressing one unpresses the others. |
 | `size` | `ToggleSize` |  |  |
 | `variant` | `ToggleVariant` |  |  |
 | `attrs` | `Attrs` |  |  |
@@ -77,44 +81,42 @@ is a row of bordered buttons sharing their edges.
 
 Each example as the rAPId call and the HTML it renders — the markup a plain page writes by hand. Icons are inline SVG in the real output; they are shortened to `<svg …>…</svg>` here.
 
-### Grid or list view
+### Formatting buttons
 
-`exclusive` makes the group radio-like; the pressed toggle's hidden input submits `view=grid`.
+Each toggle is pressed or not on its own; one choice out of several (grid or list view) is a `Segmented`.
 
 ```ts
 ToggleGroup({
-  id: "view",
-  label: "View",
-  exclusive: true,
+  id: "format",
+  ariaLabel: "Formatting",
+  variant: "outline",
   items: [
-    {
-      label: "Grid",
-      icon: Icon("dashboard", { size: 16 }),
-      iconOnly: true,
-      pressed: true,
-      name: "view",
-      value: "grid",
-    },
-    { label: "List", icon: Icon("list", { size: 16 }), iconOnly: true, name: "view", value: "list" },
+    { label: "Bold", icon: Icon("bold", { size: 16 }), iconOnly: true, pressed: true },
+    { label: "Italic", icon: Icon("italic", { size: 16 }), iconOnly: true },
+    { label: "Underline", icon: Icon("underline", { size: 16 }), iconOnly: true },
   ],
 })
 ```
 
 ```html
-<div class="toggle-group toggle-group--subtle" id="view" role="group" aria-label="View" data-toggle-group="" data-toggle-exclusive="">
-  <button type="button" class="toggle toggle--icon" aria-pressed="true" data-toggle-button="" data-toggle-value="grid" data-toggle-name="view">
-    <span class="toggle__icon" aria-hidden="true">
-      <svg width="16" height="16" width="2" width="7" height="7" width="7" height="7" width="7" height="7" width="7" height="7" …>…</svg>
-    </span>
-    <span class="sr-only">Grid</span>
-    <input type="hidden" name="view" value="grid" data-toggle-mirror>
-  </button>
-  <button type="button" class="toggle toggle--icon" aria-pressed="false" data-toggle-button="" data-toggle-value="list" data-toggle-name="view">
+<div class="toggle-group toggle-group--outline" id="format" role="group" aria-label="Formatting" data-toggle-group="">
+  <button type="button" class="toggle toggle--outline toggle--icon" aria-pressed="true" data-toggle-button="">
     <span class="toggle__icon" aria-hidden="true">
       <svg width="16" height="16" width="2" …>…</svg>
     </span>
-    <span class="sr-only">List</span>
-    <input type="hidden" name="view" value="list" data-toggle-mirror disabled>
+    <span class="sr-only">Bold</span>
+  </button>
+  <button type="button" class="toggle toggle--outline toggle--icon" aria-pressed="false" data-toggle-button="">
+    <span class="toggle__icon" aria-hidden="true">
+      <svg width="16" height="16" width="2" …>…</svg>
+    </span>
+    <span class="sr-only">Italic</span>
+  </button>
+  <button type="button" class="toggle toggle--outline toggle--icon" aria-pressed="false" data-toggle-button="">
+    <span class="toggle__icon" aria-hidden="true">
+      <svg width="16" height="16" width="2" …>…</svg>
+    </span>
+    <span class="sr-only">Underline</span>
   </button>
 </div>
 ```
@@ -140,12 +142,12 @@ Toggle({ id: "watch", label: "Watching", icon: Icon("eye", { size: 16 }), varian
 
 Classes defined by `components/toggle/toggle.css` — structural, token-driven; override from an unlayered stylesheet (see [Theming](../UI-Theming.md)):
 
-`.btn-group`, `.toggle`, `.toggle--icon`, `.toggle--outline`, `.toggle--sm`, `.toggle-group`, `.toggle-group--subtle`, `.toggle__icon`
+`.btn-group`, `.toggle`, `.toggle--icon`, `.toggle--lg`, `.toggle--outline`, `.toggle--sm`, `.toggle-group`, `.toggle-group--lg`, `.toggle-group--sm`, `.toggle-group--subtle`, `.toggle__icon`
 
 ## Behaviour
 
 `components/toggle/toggle.js` ships in `ui.js` (delegated on `document`, re-initialised after a rAPId swap).
 
-Attributes it reads or writes: `data-toggle-button`, `data-toggle-exclusive`, `data-toggle-group`, `data-toggle-mirror`, `data-toggle-value`.
+Attributes it reads or writes: `data-toggle-button`, `data-toggle-group`, `data-toggle-mirror`, `data-toggle-value`.
 
 Events: `toggle:change`.

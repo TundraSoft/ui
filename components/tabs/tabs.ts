@@ -1,5 +1,7 @@
 import { type Html, html } from "@tundralibs/rapid/ui";
 import { type Attrs, classAttrs, mergeAttrs, renderAttrs } from "../../shared/attrs.ts";
+import { resolveLabels } from "../../shared/labels.ts";
+import { Count } from "../badge/badge.ts";
 
 /**
  * Where the tab list sits. `"vertical"` puts it beside the panels from
@@ -23,7 +25,34 @@ export type TabsVariant = "underline" | "pills";
  */
 export type TabsIndicator = "glide" | "clip";
 
-export type TabItem = {
+/** The strip's size: `sm` for tabs inside a card or a panel, `lg` for a page's top-level sections. @default "md" */
+export type TabsSize = "sm" | "md" | "lg";
+
+/** What a tab (in `Tabs`) and a tab link (in `TabLinks`) can carry beside its label. */
+type TabExtras = {
+  /** Before the label. */
+  icon?: Html;
+  /** A number after the label: plain, or markup (a compact figure). */
+  count?: number | string | Html;
+  /** The exact figure as a tooltip when `count` is rounded. */
+  countTitle?: string;
+  /** After the label: a plan or status `Badge`. */
+  badge?: Html;
+};
+
+/** Icon, label, count and badge, in that order: one markup for both strips. */
+const tabContent = (item: TabExtras & { label: string | Html }): Html =>
+  html`${item.icon ? html`<span class="tabs__icon">${item.icon}</span>` : ""}${item.label}${
+    item.count === undefined ? "" : html`
+      ${Count({
+        value: typeof item.count === "number" ? String(item.count) : item.count,
+        title: item.countTitle,
+        attrs: { class: "tabs__count" },
+      })}
+    `
+  }${item.badge ?? ""}`;
+
+export type TabItem = TabExtras & {
   /** Page-unique: becomes `tab-<id>` / `panel-<id>`, and the `#tab-<id>`
    * deep link tabs.js honours. Two Tabs on one page must not share ids. */
   id: string;
@@ -51,19 +80,24 @@ export type TabsProps = {
   variant?: TabsVariant;
   /** @default "glide" */
   indicator?: TabsIndicator;
+  /** @default "md" */
+  size?: TabsSize;
   /** The tab list's accessible name, when no heading beside it names it. */
   ariaLabel?: string;
+  /** Attributes on the strip (`.tabs__list`) itself — a class merges (a scroll fade, a sticky strip). */
+  listAttrs?: Attrs;
   /** Extra attributes on the root; a `class` merges. */
   attrs?: Attrs;
 };
 
-/** The modifier classes an orientation and a variant add to the root: none for the defaults. */
+/** The modifier classes an orientation, a variant and a size add to the root: none for the defaults. */
 const tabsClasses = (
-  props: { orientation?: TabsOrientation; variant?: TabsVariant; indicator?: TabsIndicator },
+  props: { orientation?: TabsOrientation; variant?: TabsVariant; indicator?: TabsIndicator; size?: TabsSize },
 ): (string | false)[] => [
   props.orientation === "vertical" && "tabs--vertical",
   props.variant === "pills" && "tabs--pills",
   props.indicator === "clip" && "tabs--clip",
+  props.size !== undefined && props.size !== "md" && `tabs--${props.size}`,
 ];
 
 /**
@@ -86,7 +120,7 @@ export function Tabs(props: TabsProps): Html {
       <button type="button" class="tabs__tab" role="tab" id="tab-${item.id}" aria-selected="${item.id === activeId
         ? "true"
         : "false"}"
-        tabindex="${item.id === activeId ? "0" : "-1"}" aria-controls="panel-${item.id}">${item.label}</button>
+        tabindex="${item.id === activeId ? "0" : "-1"}" aria-controls="panel-${item.id}">${tabContent(item)}</button>
     `;
   // A template of its own, so the one above stays byte for byte the markup
   // every Tabs has always rendered (an interpolated attribute would cost
@@ -94,7 +128,7 @@ export function Tabs(props: TabsProps): Html {
   const disabledTab = (item: TabItem): Html =>
     html`
       <button type="button" class="tabs__tab" role="tab" id="tab-${item.id}" aria-selected="false" tabindex="-1"
-        aria-controls="panel-${item.id}" aria-disabled="true">${item.label}</button>
+        aria-controls="panel-${item.id}" aria-disabled="true">${tabContent(item)}</button>
     `;
   const tabs = props.items.map((item) => item.disabled ? disabledTab(item) : tab(item));
 
@@ -107,9 +141,23 @@ export function Tabs(props: TabsProps): Html {
     `
   );
 
-  return html`<div${
-    classAttrs("tabs", mergeAttrs(props.attrs, { id: props.id }), ...tabsClasses(props))
-  }><div class="tabs__list" role="tablist"${
+  const root = classAttrs("tabs", mergeAttrs(props.attrs, { id: props.id }), ...tabsClasses(props));
+  if (props.listAttrs) {
+    const list = classAttrs(
+      "tabs__list",
+      mergeAttrs(props.listAttrs, {
+        role: "tablist",
+        "aria-orientation": props.orientation === "vertical" ? "vertical" : undefined,
+        "aria-label": props.ariaLabel,
+      }),
+    );
+    return html`
+      <div${root}>
+        <div${list}>${tabs}</div>${panels}</div>
+    `;
+  }
+  // Without listAttrs: the markup every Tabs has always rendered, to the byte.
+  return html`<div${root}><div class="tabs__list" role="tablist"${
     renderAttrs({
       "aria-orientation": props.orientation === "vertical" ? "vertical" : undefined,
       "aria-label": props.ariaLabel,
@@ -117,22 +165,13 @@ export function Tabs(props: TabsProps): Html {
   }>${tabs}</div>${panels}</div>`;
 }
 
-export type TabLink = {
+export type TabLink = TabExtras & {
   /** The link's text. */
   label: string | Html;
   /** The page this tab is. */
   href: string;
   /** The page being shown. */
   current?: boolean;
-  /** Before the label. */
-  icon?: Html;
-  /** A number after the label. */
-  /** A number after the label: plain, or markup (a compact figure). */
-  count?: number | string | Html;
-  /** The exact figure as a tooltip when `count` is rounded. */
-  countTitle?: string;
-  /** After the label: a plan or status `Badge`. */
-  badge?: Html;
   /** Extra attributes on the link (`data-action` + `data-target` + `data-push` for a swap). */
   attrs?: Attrs;
 };
@@ -143,11 +182,20 @@ export type TabLink = {
  * no script. The current one carries `aria-current="page"`. Use `Tabs`
  * when the panels are all on this page.
  */
+/** The words a `TabLinks` prints of its own. */
+export type TabLinksLabels = {
+  /** The `<nav>`'s accessible name when `ariaLabel` gives none. @default "Sections" */
+  nav: string;
+};
+
+/** English defaults of {@link TabLinksLabels}. */
+export const TAB_LINKS_LABELS: TabLinksLabels = { nav: "Sections" };
+
 export type TabLinksProps = {
   /** The links, in order. */
   items: TabLink[];
-  /** The nav's accessible name. @default "Sections" */
-  label?: string;
+  /** The nav's accessible name ("Project sections"). @default `labels.nav` */
+  ariaLabel?: string;
   /** The nav's id. */
   id?: string;
   /**
@@ -159,8 +207,12 @@ export type TabLinksProps = {
   variant?: TabsVariant;
   /** @default "glide" */
   indicator?: TabsIndicator;
+  /** @default "md" */
+  size?: TabsSize;
   /** Attributes on the strip (`.tabs__list`) itself — a class merges (a scroll fade, a sticky strip). */
   listAttrs?: Attrs;
+  /** Built-in text, any subset replaced — see {@link TabLinksLabels}. */
+  labels?: Partial<TabLinksLabels>;
   /** Extra attributes on the `<nav>`; a `class` merges. */
   attrs?: Attrs;
 };
@@ -171,19 +223,14 @@ export type TabLinksProps = {
  * indicator glides and a long strip scrolls to the current link.
  */
 export function TabLinks(props: TabLinksProps): Html {
+  const l = resolveLabels(TAB_LINKS_LABELS, props.labels);
   const links = props.items.map((item) =>
     html`<a${
       classAttrs(
         "tabs__tab",
         mergeAttrs(item.attrs, { href: item.href, "aria-current": item.current ? "page" : undefined }),
       )
-    }>${item.icon ? html`<span class="tabs__icon">${item.icon}</span>` : ""}${item.label}${
-      item.count === undefined ? "" : html`
-        <span class="tabs__count" ${renderAttrs({ title: item.countTitle })}>${typeof item.count === "number"
-          ? String(item.count)
-          : item.count}</span>
-      `
-    }${item.badge ?? ""}</a>`
+    }>${tabContent(item)}</a>`
   );
   return html`
     <nav${classAttrs(
@@ -191,7 +238,7 @@ export function TabLinks(props: TabLinksProps): Html {
       mergeAttrs(props.attrs, { id: props.id }),
       ...tabsClasses(props),
     )}${renderAttrs({
-      "aria-label": props.label ?? "Sections",
+      "aria-label": props.ariaLabel ?? l.nav,
     })}>
       <div${classAttrs("tabs__list", props.listAttrs)}>${links}</div>
       </nav>

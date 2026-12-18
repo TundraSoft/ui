@@ -278,38 +278,32 @@
   const triggerOf = (root) => root.querySelector("[data-color-picker-trigger]");
   const isOpen = (root) => !panelOf(root)?.hidden && !root.classList.contains("color-picker--inline");
 
+  /** The picker shell's view of this picker (shared/js/picker.js). */
+  const shell = (root) => ({
+    panel: panelOf(root),
+    trigger: triggerOf(root),
+    openClass: "color-picker--open",
+    aboveClass: "color-picker--above",
+    inside: [root],
+    close: (why) => close(root, { refocus: why === "escape" }),
+  });
+
+  /**
+   * Through the picker shell: flips above the trigger, fits the viewport,
+   * escapes a modal, a sheet or a table's scroll box that would clip it,
+   * joins the open layers; focus goes to the area without scrolling.
+   */
   function open(root) {
-    const panel = panelOf(root);
-    const trigger = triggerOf(root);
-    if (!panel || !trigger) return;
-    globalThis.uiMotion?.cancelExit(panel);
-    panel.hidden = false;
-    trigger.setAttribute("aria-expanded", "true");
-    root.classList.remove("color-picker--above");
-    globalThis.uiLayer?.open(panel, {
-      trigger,
-      inside: [root],
-      close: (why) => close(root, { refocus: why === "escape" }),
-    });
-    const fit = globalThis.uiFloat?.fit(panel, { anchor: trigger, flip: true });
-    if (fit && !fit.below) root.classList.add("color-picker--above");
-    root.querySelector("[data-color-picker-area]")?.focus({ preventScroll: true });
+    const o = shell(root);
+    if (!o.panel || !o.trigger) return;
+    const focus = root.querySelector("[data-color-picker-area]");
+    globalThis.uiPicker.open(root, { ...o, focus });
   }
 
   function close(root, { refocus = true } = {}) {
-    const panel = panelOf(root);
-    const trigger = triggerOf(root);
-    if (!panel || panel.hidden || !trigger) return;
-    globalThis.uiLayer?.closed(panel);
-    trigger.setAttribute("aria-expanded", "false");
-    const done = () => {
-      panel.hidden = true;
-      globalThis.uiFloat?.clear(panel);
-      root.classList.remove("color-picker--above");
-      if (refocus && trigger.isConnected) trigger.focus();
-    };
-    if (globalThis.uiMotion) globalThis.uiMotion.exit(panel, done);
-    else done();
+    const o = shell(root);
+    if (!o.panel || o.panel.hidden || !o.trigger) return;
+    globalThis.uiPicker.close(root, { ...o, refocus: refocus && o.trigger.isConnected });
   }
 
   document.addEventListener("click", (event) => {

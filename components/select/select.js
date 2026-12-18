@@ -61,6 +61,20 @@
       text.textContent = label || u.input.getAttribute("data-placeholder") || "";
       text.classList.toggle("select__text--placeholder", !label);
     }
+    // The pick's tone dot (SelectOption.tone) beside the closed value.
+    const tone = select.querySelector("[data-select-tone]");
+    if (tone) {
+      const t = picked?.getAttribute("data-tone");
+      if (t) tone.setAttribute("data-tone", t);
+      else tone.removeAttribute("data-tone");
+      tone.hidden = !t;
+    }
+    // clearable: the × shows while there is something to clear.
+    const clear = select.querySelector("[data-select-clear]");
+    if (clear) {
+      clear.hidden = !picked || !value || native.disabled;
+      clear.disabled = native.disabled;
+    }
     const slot = select.querySelector("[data-select-lead]");
     if (slot) {
       const lead = picked?.querySelector(".combobox__option-lead");
@@ -125,6 +139,7 @@
     const leads = new Map(
       u.options.map((o) => [o.getAttribute("data-value"), o.querySelector(".combobox__option-lead")]),
     );
+    const tones = new Map(u.options.map((o) => [o.getAttribute("data-value"), o.getAttribute("data-tone")]));
     const base = u.input?.id ?? native.id.replace(/-native$/, "");
     const emptyText = listbox.querySelector(".combobox__empty:not([data-combobox-note])")?.textContent ??
       listbox.getAttribute("data-combobox-empty") ?? "No matches.";
@@ -149,6 +164,14 @@
       option.querySelector(".combobox__option-label").textContent = row.label;
       const lead = leads.get(row.value);
       if (lead) option.prepend(lead.cloneNode(true));
+      const tone = tones.get(row.value);
+      if (tone) {
+        option.setAttribute("data-tone", tone);
+        const dot = document.createElement("span");
+        dot.className = "combobox__tone";
+        dot.setAttribute("aria-hidden", "true");
+        option.prepend(dot);
+      }
       listbox.insertBefore(option, before);
     });
     if (!rows.length) {
@@ -179,6 +202,20 @@
     }
     mirror(native);
   });
+  // clearable: the × empties the field, like picking the placeholder.
+  document.addEventListener("click", (event) => {
+    const clear = event.target.closest?.("[data-select-clear]");
+    const select = clear?.closest("[data-select]");
+    const native = select?.querySelector(".select__native");
+    if (!native || clear.disabled) return;
+    const u = ui(select);
+    if (u?.input?.getAttribute("aria-expanded") === "true") u.input.click();
+    native.value = "";
+    native.dispatchEvent(new Event("change", { bubbles: true }));
+    native.dispatchEvent(new Event("input", { bubbles: true }));
+    u?.input?.focus({ preventScroll: true });
+  });
+
   // A form reset puts the native control back without a `change`.
   document.addEventListener("reset", (event) => {
     const form = event.target;

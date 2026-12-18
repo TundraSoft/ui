@@ -2,7 +2,9 @@ import { type Html, html } from "@tundralibs/rapid/ui";
 import { type Attrs, classAttrs } from "../../shared/attrs.ts";
 import { resolveLabels } from "../../shared/labels.ts";
 import { SidebarToggle } from "../../components/sidebar/sidebar.ts";
-import { frameHeader } from "../header.ts";
+import { frameHeader, type LayoutHeaderWidth, type LayoutWidth } from "../header.ts";
+
+export type { LayoutHeaderWidth, LayoutWidth } from "../header.ts";
 
 /** The text `SidebarLayout` prints of its own. */
 export type SidebarLayoutLabels = {
@@ -30,7 +32,11 @@ export type SidebarLayoutProps = {
   aside?: Html;
   footer?: Html;
   side?: "start" | "end";
-  width?: "fluid" | "boxed";
+  /** @default "fluid" */
+  width?: LayoutWidth;
+  /** @default "full" */
+  headerWidth?: LayoutHeaderWidth;
+  /** Header is sticky by default. */
   stickyHeader?: boolean;
   /** Set false if the header already contains its own `SidebarToggle`. */
   drawerToggle?: boolean;
@@ -40,7 +46,13 @@ export type SidebarLayoutProps = {
   attrs?: Attrs;
 };
 
-/** Header + side navigation + content. The app frame. */
+/**
+ * Header + side navigation + content. The app frame. Below 992px the
+ * sidebar is an off-canvas drawer: the root carries
+ * `data-layout-drawer="#<sidebarId>"` (the hook drawer behaviour keys off),
+ * the backdrop closes it, and the page under an open drawer does not
+ * scroll.
+ */
 export function SidebarLayout(props: SidebarLayoutProps): Html {
   const l = resolveLabels(SIDEBAR_LAYOUT_LABELS, props.labels);
   const toggle = props.drawerToggle === false ? "" : SidebarToggle({
@@ -49,19 +61,22 @@ export function SidebarLayout(props: SidebarLayoutProps): Html {
     attrs: { class: "layout__drawer-toggle" },
   });
 
-  return html`<div${
-    classAttrs(
+  return html`
+    <div${classAttrs(
       "layout layout--sidebar",
       props.attrs,
       props.side === "end" && "layout--sidebar-end",
       props.width === "boxed" && "layout--boxed",
+      props.headerWidth === "boxed" && "layout--header-boxed",
       props.stickyHeader === false && "layout--static-header",
-    )
-  }>${
-    frameHeader(html`${toggle}${props.header ?? ""}`, props.subheader)
-  }<div class="layout__body">${props.sidebar}<div class="layout__backdrop" data-toggle-close="#${props.sidebarId}"></div><main class="layout__content" id="${
-    props.contentId ?? "main-content"
-  }">${props.content}</main>${props.aside && html`<aside class="layout__aside">${props.aside}</aside>`}</div>${
-    props.footer && html`<footer class="layout__footer">${props.footer}</footer>`
-  }</div>`;
+    )}
+      data-layout-drawer="#${props.sidebarId}">${frameHeader(
+        html`${toggle}${props.header ?? ""}`,
+        props.subheader,
+      )}<div class="layout__body">${props.sidebar}<div class="layout__backdrop" data-toggle-close="#${props
+        .sidebarId}"></div><main class="layout__content" id="${props.contentId ?? "main-content"}">${props
+        .content}</main>${props.aside &&
+        html`<aside class="layout__aside">${props.aside}</aside>`}</div>${props.footer &&
+        html`<footer class="layout__footer">${props.footer}</footer>`}</div>
+  `;
 }

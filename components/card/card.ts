@@ -1,4 +1,4 @@
-import { type Html, html } from "@tundralibs/rapid/ui";
+import { type Html, html, render } from "@tundralibs/rapid/ui";
 import { type Attrs, classAttrs, mergeAttrs, renderAttrs } from "../../shared/attrs.ts";
 import { cx } from "../../shared/classnames.ts";
 import { Icon } from "../../shared/icons.ts";
@@ -7,6 +7,7 @@ import { Badge } from "../badge/badge.ts";
 import type { ActionStripCollapse } from "../action-strip/action-strip.ts";
 import { type RowAction, RowActions } from "../data-table/data-table.ts";
 import { CsrfField } from "../form/form.ts";
+import type { RatioValue } from "../ratio/ratio.ts";
 
 export type CardVariant = "outlined" | "elevated" | "flat" | "danger";
 export type CardOrientation = "vertical" | "horizontal";
@@ -20,12 +21,15 @@ export type CardTag = "div" | "a" | "button" | "form";
 export type CardStatusTone = "neutral" | "success" | "warning" | "danger" | "info";
 /** How `Card({ menu })` shows its actions: the kit's Dropdown behind a ⋮, or icon buttons ({@link RowActions} `icons`). */
 export type CardMenuDisplay = "menu" | "icons";
-export type CardMediaRatio = "wide" | "square" | "tall" | "banner";
+
+/** The heading level of a card's title (`<h2>` … `<h6>`). */
+export type CardHeadingLevel = 2 | 3 | 4 | 5 | 6;
 
 export type CardMediaProps = {
   src: string;
   alt: string;
-  ratio?: CardMediaRatio;
+  /** The media's shape, in the `Ratio` component's vocabulary. @default "16x9" */
+  ratio?: RatioValue;
   /** Defaults to lazy — cards are usually many in a list. Use "eager" for
    * a hero that is in the first viewport. */
   loading?: "lazy" | "eager";
@@ -35,11 +39,24 @@ export type CardMediaProps = {
 
 export type CardHeaderProps = {
   avatar?: string | Html;
+  /**
+   * The card's title, rendered as a heading (`<h3 class="card__title">`
+   * unless `headingLevel` says otherwise), so a screen-reader user can move
+   * from card to card by heading. Markup that is itself a heading
+   * (`html\`<h2>…</h2>\``) is kept as it is, in a plain wrapper.
+   */
   title?: string | Html;
   subtitle?: string | Html;
   /** e.g. a kebab menu button. Sits above the stretched link (see `href`
    * on `CardProps`) so it stays independently clickable. */
   actions?: string | Html;
+  /**
+   * The level of the title's heading: match the page's outline (a grid of
+   * cards under an `<h2>` section is `3`). It keeps the card's own type
+   * size whatever the level. A card that is a `<button>` (`as: "button"`)
+   * cannot hold a heading, so its title stays a plain line. @default 3
+   */
+  headingLevel?: CardHeadingLevel;
 };
 
 export type CardFooterProps = {
@@ -211,18 +228,9 @@ const STATUS_BADGE: Record<CardStatusTone, "neutral" | "success" | "warning" | "
 const withTitle = (label: string, title: CardProps["title"]) =>
   label.replace("{title}", () => (typeof title === "string" ? title : "")).trim();
 
-const MEDIA_RATIO_CLASS: Record<CardMediaRatio, string> = {
-  wide: "",
-  square: "card__media--square",
-  tall: "card__media--tall",
-  banner: "card__media--banner",
-};
-
 export function CardMedia(props: CardMediaProps): Html {
-  const className = cx(
-    "card__media",
-    MEDIA_RATIO_CLASS[props.ratio ?? "wide"],
-  );
+  const ratio = props.ratio ?? "16x9";
+  const className = cx("card__media", ratio !== "16x9" && `card__media--${ratio}`);
 
   return html`
     <div
@@ -237,9 +245,31 @@ export function CardMedia(props: CardMediaProps): Html {
   `;
 }
 
+/** `<hN class>…</hN>` for a typed level: fixed templates, never a level spliced into markup. */
+function headingTag(level: CardHeadingLevel | undefined, className: string, content: unknown): Html {
+  switch (level) {
+    case 2:
+      return html`<h2 class="${className}">${content}</h2>`;
+    case 4:
+      return html`<h4 class="${className}">${content}</h4>`;
+    case 5:
+      return html`<h5 class="${className}">${content}</h5>`;
+    case 6:
+      return html`<h6 class="${className}">${content}</h6>`;
+    default:
+      return html`<h3 class="${className}">${content}</h3>`;
+  }
+}
+
+/** Rendered markup that already opens with a heading of its own. */
+const isHeadingMarkup = (title: CardHeaderProps["title"]): boolean =>
+  typeof title === "object" && title !== null && /^\s*<h[1-6][\s>]/i.test(String(render(title)));
+
 export function CardHeader(
   props: CardHeaderProps,
   opts: {
+    /** The title is a plain line, not a heading (a card that is a `<button>`). */
+    plainTitle?: boolean;
     titleHref?: string;
     /** Before the avatar: a checkbox, a drag handle. */
     lead?: Html;
@@ -258,11 +288,15 @@ export function CardHeader(
     `
     : props.title;
 
+  const asHeading = !opts.plainTitle && !isHeadingMarkup(props.title);
+  const title = !props.title
+    ? ""
+    : asHeading
+    ? headingTag(props.headingLevel, "card__title", titleContent)
+    : html`<div class="card__title">${titleContent}</div>`;
   const heading = (props.title || props.subtitle) &&
     html`
-      <div class="card__heading">${props.title && html`
-        <div class="card__title">${titleContent}</div>
-      `}${props.subtitle &&
+      <div class="card__heading">${title}${props.subtitle &&
         html`
           <div class="card__subtitle">${props.subtitle}</div>
         `}</div>
@@ -391,7 +425,7 @@ export function Card(props: CardProps): Html {
   const statusMark = status &&
     (status.badge === false ? html`<span class="sr-only card__status-text">${status.label}</span>` : Badge({
       label: status.label,
-      variant: STATUS_BADGE[status.tone],
+      tone: STATUS_BADGE[status.tone],
       dot: true,
       attrs: { class: "card__status" },
     }));
@@ -415,6 +449,7 @@ export function Card(props: CardProps): Html {
   const trail = statusMark || editButton || menu ? html`${statusMark}${editButton}${menu}` : undefined;
 
   const header = CardHeader(props, {
+    plainTitle: tag === "button" || needsFocusHandling,
     titleHref: useStretchLink && props.title ? props.href : undefined,
     lead,
     trail,

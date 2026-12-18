@@ -1,76 +1,123 @@
 import { type Html, html } from "@tundralibs/rapid/ui";
-import { type Attrs, classAttrs, mergeAttrs } from "../../shared/attrs.ts";
+import { type Attrs, classAttrs, mergeAttrs, renderAttrs } from "../../shared/attrs.ts";
 import { cx } from "../../shared/classnames.ts";
+import { Icon } from "../../shared/icons.ts";
+import { inline } from "../../shared/inline.ts";
 import { resolveLabels } from "../../shared/labels.ts";
 
-export type BadgeVariant =
-  | "neutral"
-  | "primary"
-  | "accent"
-  | "success"
-  | "warning"
-  | "danger"
-  | "info"
-  /** Monospace, for versions / ids / codes. */
-  | "code";
+/**
+ * The kit's tone vocabulary on a badge: `neutral` (the default, a quiet
+ * pill), `accent` (filled with the accent), and the four status tones as
+ * soft pills.
+ */
+export type BadgeTone = "neutral" | "accent" | "success" | "warning" | "danger" | "info";
 
-const VARIANT_CLASS: Record<BadgeVariant, string> = {
-  neutral: "badge--neutral",
-  primary: "badge--primary",
-  accent: "badge--accent",
-  success: "badge--success",
-  warning: "badge--warning",
-  danger: "badge--danger",
-  info: "badge--info",
-  code: "badge--code",
+/** A badge's size: `sm` for a dense row, `md` the default, `lg` beside a heading. */
+export type BadgeSize = "sm" | "md" | "lg";
+
+export type BadgeProps = {
+  label: string | Html;
+  /** @default "neutral" */
+  tone?: BadgeTone;
+  /** @default "md" */
+  size?: BadgeSize;
+  /** Monospace and squared off: a version, an id, a code. */
+  mono?: boolean;
+  /** Leading status dot — reads as "live state", not just a label. */
+  dot?: boolean;
+  attrs?: Attrs;
 };
 
-export function Badge(
-  props: {
-    label: string | Html;
-    variant?: BadgeVariant;
-    /** Leading status dot — reads as "live state", not just a label. */
-    dot?: boolean;
-    attrs?: Attrs;
-  },
-): Html {
-  const className = cx("badge", VARIANT_CLASS[props.variant ?? "neutral"]);
+/** A short label in a pill: a status, a plan, a version. */
+export function Badge(props: BadgeProps): Html {
+  const tone = props.tone ?? "neutral";
+  const className = cx(
+    "badge",
+    `badge--${tone}`,
+    props.size && props.size !== "md" && `badge--${props.size}`,
+    props.mono && "badge--mono",
+  );
   return html`<span${classAttrs(className, props.attrs)}>${
     props.dot && html`<span class="badge__dot" aria-hidden="true"></span>`
   }${props.label}</span>`;
 }
 
+export type CountProps = {
+  /**
+   * The figure: a number (grouped, "1,204"), or text / markup already
+   * written ("99+", or a visible figure plus sr-only words).
+   */
+  value: number | string | Html;
+  /** The exact figure behind a compact one ("1,204" behind "1.2K"), as a tooltip. */
+  title?: string;
+  /** @default "neutral" */
+  tone?: BadgeTone;
+  /**
+   * Needs attention: the danger fill, strong, whatever the tone — an
+   * unread count, a column over its limit.
+   */
+  alert?: boolean;
+  /** Attributes for the pill; a `class` merges. */
+  attrs?: Attrs;
+};
+
+/**
+ * The kit's one count pill (`.count`): a small figure beside a label — a
+ * tab's or a segment's count, a menu item's, a board column's, a list
+ * section's. Every component that shows a count draws this, so they read
+ * as one family and a theme retunes them all at once (`--count-*`).
+ */
+export function Count(props: CountProps): Html {
+  const value = typeof props.value === "number" ? props.value.toLocaleString("en-US") : props.value;
+  return inline(html`<span${
+    classAttrs(
+      "count",
+      mergeAttrs(props.attrs, { title: props.title }),
+      props.tone && props.tone !== "neutral" && `count--${props.tone}`,
+      props.alert && "count--alert",
+    )
+  }>${value}</span>`);
+}
+
 /** The words a `Chip` prints of its own. */
 export type ChipLabels = {
-  /** Accessible name of the remove button; `{name}` is the chip's label (empty when it is markup). @default "Remove {name}" */
+  /** Accessible name of the remove button; `{name}` is the chip's name (`ariaLabel`, else its text label). @default "Remove {name}" */
   remove: string;
 };
 
 /** English defaults of {@link ChipLabels}. */
 export const CHIP_LABELS: ChipLabels = { remove: "Remove {name}" };
 
-export function Chip(
-  props: {
-    label: string | Html;
-    removable?: boolean;
-    /** Display-only: no hover/active affordance. */
-    static?: boolean;
-    /** Built-in text, any subset replaced (see {@link ChipLabels}). */
-    labels?: Partial<ChipLabels>;
-    attrs?: Attrs;
-  },
-): Html {
+export type ChipProps = {
+  label: string | Html;
+  /**
+   * What the chip is called in its remove button's name when `label` is
+   * markup (an icon and a name) — the text a screen reader should hear.
+   * @default the label, when it is text
+   */
+  ariaLabel?: string;
+  removable?: boolean;
+  /** Built-in text, any subset replaced (see {@link ChipLabels}). */
+  labels?: Partial<ChipLabels>;
+  attrs?: Attrs;
+};
+
+/**
+ * A removable pill: a filter that is on, a picked value. It is the kit's
+ * one pill of this kind — a Combobox / TagInput token draws the same
+ * visual (`.chip` look, its × a 24px target) — so a filter bar and a
+ * multi-select read as one family.
+ */
+export function Chip(props: ChipProps): Html {
   const l = resolveLabels(CHIP_LABELS, props.labels);
-  const name = typeof props.label === "string" ? props.label : "";
+  const name = props.ariaLabel ?? (typeof props.label === "string" ? props.label : "");
   const attrs: Attrs = mergeAttrs(props.attrs, {
     "data-dismissible": props.removable ? "" : undefined,
   });
-  return html`<span${
-    classAttrs("chip", attrs, props.static && "chip--static", props.removable && "chip--removable")
-  }>${props.label}${
+  return html`<span${classAttrs("chip", attrs, props.removable && "chip--removable")}>${props.label}${
     props.removable &&
-    html`<button type="button" class="chip__remove" data-dismiss aria-label="${
-      l.remove.replace("{name}", () => name)
-    }">&times;</button>`
+    html`<button type="button" class="chip__remove" data-dismiss${
+      renderAttrs({ "aria-label": l.remove.replace("{name}", () => name).trim() })
+    }>${Icon("x", { size: 12 })}</button>`
   }</span>`;
 }

@@ -58,7 +58,7 @@
   background: var(--color-danger);
 }
 
-.uptime__day--none {
+.uptime__day--neutral {
   background: var(--color-border);
 }
 
@@ -147,7 +147,7 @@
 }
 
 /* On a phone the newest half: the older bars and their caption step aside. */
-@media screen and (max-width: 575px) {
+@media screen and (max-width: 575.98px) {
   .uptime__day--older {
     display: none;
   }
@@ -171,7 +171,7 @@
     background: Highlight;
   }
 
-  .uptime__day--none {
+  .uptime__day--neutral {
     background: GrayText;
   }
 }

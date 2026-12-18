@@ -3,7 +3,7 @@ import { html } from "@tundralibs/rapid/ui";
 import { Card } from "../../../components/card/card.ts";
 import { ContextMenu } from "../../../components/context-menu/context-menu.ts";
 import { DataTable } from "../../../components/data-table/data-table.ts";
-import { Menu } from "../../../components/menu/menu.ts";
+import { Menu, MENU_SEPARATOR, type MenuItem } from "../../../components/menu/menu.ts";
 import { Icon } from "../../../shared/icons.ts";
 import { caseOf, type CatalogueEntryInput, type CatalogueState } from "../catalogue.ts";
 import type { DemoRoutes } from "../data.ts";
@@ -13,6 +13,14 @@ const fileItems = [
   { label: "Rename", href: "#", icon: Icon("edit", { size: 16 }) },
   { label: "Duplicate", href: "#", icon: Icon("copy", { size: 16 }) },
   { label: "Move to trash", href: "#", icon: Icon("trash", { size: 16 }) },
+];
+
+const modelItems: MenuItem[] = [
+  { label: "Copy link", icon: Icon("copy", { size: 16 }), shortcut: "c l", attrs: { "data-copy": "notes.txt" } },
+  { label: "Pin to top", type: "checkbox", checked: true, name: "pin" },
+  MENU_SEPARATOR,
+  { label: "Share (owner only)", disabled: true },
+  { label: "Delete", post: "?delete=notes", danger: true, confirm: "Delete notes.txt?" },
 ];
 
 type FileRow = { name: string; owner: string; size: string };
@@ -37,7 +45,7 @@ export function entry(_routes: DemoRoutes, _state: CatalogueState): CatalogueEnt
               <p class="text-muted">2.4 MB · edited 2026-10-20</p>
             `,
             attrs: { "data-context-menu": "#cat-ctx-menu", tabindex: "0", class: "cat-narrow" },
-          })}${ContextMenu({ id: "cat-ctx-menu", label: "File actions", content: Menu({ items: fileItems }) })}
+          })}${ContextMenu({ id: "cat-ctx-menu", ariaLabel: "File actions", items: fileItems })}
         `,
       ),
       caseOf(
@@ -53,7 +61,18 @@ export function entry(_routes: DemoRoutes, _state: CatalogueState): CatalogueEnt
             rows: files,
             rowKey: (row) => row.name,
             rowAttrs: () => ({ "data-context-menu": "#cat-ctx-row-menu", tabindex: "0" }),
-          })}${ContextMenu({ id: "cat-ctx-row-menu", label: "Row actions", content: Menu({ items: fileItems }) })}
+          })}${ContextMenu({ id: "cat-ctx-row-menu", ariaLabel: "Row actions", content: Menu({ items: fileItems }) })}
+        `,
+      ),
+      caseOf(
+        "items — the shared menu model: a button, a shortcut hint, a choice, a separator, a disabled and a danger POST (#cat-ctx-model)",
+        html`
+          ${Card({
+            id: "cat-ctx-model-card",
+            title: "notes.txt",
+            subtitle: "Right-click, or focus it and press Shift+F10",
+            attrs: { "data-context-menu": "#cat-ctx-model", tabindex: "0", class: "cat-narrow" },
+          })}${ContextMenu({ id: "cat-ctx-model", ariaLabel: "Note actions", items: modelItems })}
         `,
       ),
     ],

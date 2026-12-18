@@ -41,6 +41,7 @@ import { FormErrorAlert } from "../../components/alert/alert.ts";
 import { Combobox } from "../../components/combobox/combobox.ts";
 import { DatePicker } from "../../components/datepicker/datepicker.ts";
 import { Command } from "../../components/command/command.ts";
+import { ShortcutKeys, ShortcutsDialog } from "../../components/shortcuts/shortcuts.ts";
 import { Dropzone } from "../../components/dropzone/dropzone.ts";
 import { Slider } from "../../components/slider/slider.ts";
 import { Otp } from "../../components/otp/otp.ts";
@@ -93,7 +94,7 @@ function statusBadge(status: string): Html {
     : status === "In progress"
     ? "info"
     : "neutral";
-  return Badge({ label: status, variant, dot: variant !== "neutral" });
+  return Badge({ label: status, tone: variant, dot: variant !== "neutral" });
 }
 
 /** A bulk-bar button: a submit whose `op` tells the server what to do with `selected`. */
@@ -105,7 +106,7 @@ function bulkButton(label: string, op: string, variant?: "danger"): Html {
 function rowKebab(key: string): Html {
   return RowActions({
     id: `row-${key}`,
-    label: `Actions for ${key}`,
+    ariaLabel: `Actions for ${key}`,
     items: [{ label: "Edit", href: "#" }, { label: "Duplicate", href: "#" }, {
       label: "Remove",
       href: "#",
@@ -157,20 +158,59 @@ const sidebarId = "admin-sidebar";
 
 /** ⌘K palette: pages + actions + a recent record. No `action` here, so
  *  command.js filters the rendered list client-side; a rAPId app would set
- *  `action` and let the server return matches per keystroke. */
+ *  `action` and let the server return matches per keystroke. Every entry
+ *  does something: pages are links, actions carry the attributes of the
+ *  buttons they stand for (a modal opener, the theme toggle, a toast), and
+ *  each shortcut also works with the palette closed and is listed by the
+ *  `?` dialog. */
 const globalCommand = Command({
   id: "global-command",
-  placeholder: "Jump to a page or run an action…",
+  labels: { placeholder: "Jump to a page or run an action…" },
   items: [
-    { label: "Dashboard", group: "Pages", icon: "dashboard", href: "dashboard.html" },
-    { label: "Projects", group: "Pages", icon: "folder", href: "projects.html" },
-    { label: "Files", group: "Pages", icon: "file", href: "files.html" },
-    { label: "Team", group: "Pages", icon: "users", href: "team.html" },
-    { label: "Tables", group: "Pages", icon: "table", href: "tables.html" },
-    { label: "Settings", group: "Pages", icon: "settings", href: "settings.html" },
-    { label: "New project", group: "Actions", icon: "plus", shortcut: "⌘N" },
-    { label: "Invite teammate", group: "Actions", icon: "mail", shortcut: "⌘I" },
-    { label: "Toggle dark mode", group: "Actions", icon: "moon", shortcut: "⌘D" },
+    { label: "Dashboard", group: "Pages", icon: "dashboard", href: "dashboard.html", shortcut: "g d" },
+    { label: "Projects", group: "Pages", icon: "folder", href: "projects.html", shortcut: "g p" },
+    { label: "Files", group: "Pages", icon: "file", href: "files.html", shortcut: "g f" },
+    { label: "Team", group: "Pages", icon: "users", href: "team.html", shortcut: "g t" },
+    { label: "Tables", group: "Pages", icon: "table", href: "tables.html", keywords: ["orders", "data"] },
+    { label: "Settings", group: "Pages", icon: "settings", href: "settings.html", shortcut: "g s" },
+    {
+      label: "New project",
+      group: "Actions",
+      icon: "plus",
+      shortcut: "c p",
+      keywords: ["create"],
+      attrs: { "data-modal-open": "#create-project-modal" },
+    },
+    {
+      label: "Invite teammate",
+      group: "Actions",
+      icon: "mail",
+      shortcut: "c i",
+      keywords: ["add", "member", "user"],
+      attrs: { "data-modal-open": "#invite-modal" },
+    },
+    {
+      label: "Toggle dark mode",
+      group: "Actions",
+      icon: "moon",
+      shortcut: "t d",
+      keywords: ["theme", "light", "night"],
+      attrs: { "data-theme-toggle": "" },
+    },
+    {
+      label: "Show notifications",
+      group: "Actions",
+      icon: "bell",
+      keywords: ["toast"],
+      attrs: { "data-toast-open": "#page-toasts" },
+    },
+    {
+      label: "Keyboard shortcuts",
+      group: "Actions",
+      icon: "help",
+      keywords: ["keys", "help"],
+      attrs: { "data-shortcuts-open": "" },
+    },
     { label: "INV-1042 · Blue Bottle Co.", group: "Recent", badge: "IN", meta: "$2,106", href: "invoice.html" },
   ],
 });
@@ -196,7 +236,7 @@ function adminNavbar() {
         // Icon-only below sm: the label and shortcut hint hide, the
         // aria-label keeps the accessible name.
         label: html`
-          <span class="hide-sm">Search…</span><span class="command__kbd hide-sm">⌘K</span>
+          <span class="hide-sm">Search…</span><span class="hide-sm">${ShortcutKeys({ keys: "⌘+K", size: "sm" })}</span>
         `,
         attrs: { "data-command-open": "#global-command", "aria-label": "Search (⌘K)", class: "command__trigger" },
       })}${Dropdown({
@@ -213,8 +253,9 @@ function adminNavbar() {
       })}${Button({
         iconOnly: true,
         variant: "ghost",
-        label: Icon("moon", { size: 18 }),
-        attrs: { "data-theme-toggle": "", "aria-label": "Toggle dark mode" },
+        iconStart: Icon("moon", { size: 18 }),
+        label: "Toggle dark mode",
+        attrs: { "data-theme-toggle": "" },
       })}${Dropdown({
         id: "admin-user-menu",
         align: "end",
@@ -280,6 +321,7 @@ function adminPage(opts: PageOpts) {
           width: "boxed",
           content: html`
             ${PageHeader({
+              attrs: { class: "mb-6" },
               title: opts.title,
               actions: html`
                 ${opts.actions ?? ""}${Button({
@@ -292,7 +334,7 @@ function adminPage(opts: PageOpts) {
             })}${opts.content}
           `,
           contentId: "main-content",
-        })} ${globalCommand} ${ToastRegion()}
+        })} ${globalCommand} ${createProjectModal}${inviteModal}${ShortcutsDialog()} ${ToastRegion()}
         <template id="page-toasts">${toasts}</template>
         <script src="../../dist/ui.js"></script>
       </body>
@@ -311,7 +353,7 @@ const statCards = Grid({
       trend: "+12.4%",
       up: true,
       icon: "coin" as const,
-      tone: "primary" as const,
+      tone: "accent" as const,
       sparkline: [31, 33, 36, 38, 37, 35, 36, 39, 42, 44, 43, 48],
       sparklineLabel: "Monthly revenue over the last twelve months, rising",
       sparklineLabels: ["Oct", "Nov", "Dec", "Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep"],
@@ -362,7 +404,7 @@ const statCards = Grid({
           value: stat.value,
           icon: Icon(stat.icon, { size: 20 }),
           tone: stat.tone,
-          trend: { label: stat.trend, up: stat.up },
+          trend: { label: stat.trend, direction: stat.up ? "up" : "down" },
           sparkline: stat.sparkline,
           sparklineLabel: stat.sparklineLabel,
           sparklineLabels: stat.sparklineLabels,
@@ -379,7 +421,7 @@ const revenueChart = Card({
     id: "revenue-range",
     name: "range",
     size: "sm",
-    legend: "Range",
+    ariaLabel: "Range",
     value: "6m",
     options: [{ value: "30d", label: "30d" }, { value: "6m", label: "6m" }, { value: "1y", label: "1y" }],
   }),
@@ -634,7 +676,7 @@ const dashboardContent = html`
     id: "recent-orders",
     filterable: false,
     selectable: false,
-  })}${createProjectModal}${inviteModal}
+  })}
 `;
 
 /* -------------------------------------------------------------- Profile */
@@ -670,11 +712,11 @@ const profileContent = Card({
           label: "Overview",
           content: html`
             <p>Jamie has been with Acme since 2022, leading design for the billing and onboarding surfaces.</p><br>${Badge(
-              { label: "Design", variant: "primary" },
+              { label: "Design", tone: "accent" },
             )}
             ${Badge({ label: "Figma" })} ${Badge({ label: "Design systems" })} ${Badge({
               label: "v2.1 maintainer",
-              variant: "code",
+              mono: true,
             })}<br><br>${Timeline({
               items: [
                 { title: "Joined Acme", meta: "Mar 2022", status: "done" },
@@ -789,7 +831,7 @@ const profileContent = Card({
                     html`
                       ${r.device}${r.current
                         ? html`
-                          ${Badge({ label: "This device", variant: "accent" })}
+                          ${Badge({ label: "This device", tone: "accent" })}
                         `
                         : ""}
                     `,
@@ -864,7 +906,7 @@ const invoiceContent = Grid({
                     trigger: PopoverTrigger({
                       controls: "client-card",
                       label: "Blue Bottle Co.",
-                      className: "btn btn--subtle btn--sm",
+                      variant: "subtle",
                     }),
                     content: html`
                       <div
@@ -1030,7 +1072,7 @@ const teamTable = DataTable<Member>({
       id: "team-status",
       name: "status",
       size: "sm",
-      legend: "Status",
+      ariaLabel: "Status",
       value: "",
       inputAttrs: { "data-table-filter": "" },
       options: [
@@ -1467,7 +1509,7 @@ const projectsContent = html`
       id: "project-status",
       name: "status",
       size: "sm",
-      legend: "Status",
+      ariaLabel: "Status",
       value: "",
       inputAttrs: { "data-table-filter": "" },
       options: [{ value: "", label: "All" }, { value: "in progress", label: "In progress" }, {
@@ -1481,7 +1523,7 @@ const projectsContent = html`
       id: "project-view",
       name: "view",
       size: "sm",
-      legend: "View",
+      ariaLabel: "View",
       value: "grid",
       inputAttrs: { "data-view-target": "#projects-grid" },
       options: [
@@ -1523,7 +1565,7 @@ const projectsContent = html`
         text: "Finished projects you archive will show up here.",
       }),
     })}
-  </div>${createProjectModal}
+  </div>
 `;
 
 /* ---------------------------------------------------------------- Files */
@@ -1851,7 +1893,7 @@ const teamContent = html`
     id: "team-page-status",
     name: "status",
     size: "sm",
-    legend: "Status",
+    ariaLabel: "Status",
     value: "",
     inputAttrs: { "data-table-filter": "" },
     options: [{ value: "", label: "All" }, { value: "active", label: "Active" }, { value: "away", label: "Away" }],
@@ -1912,7 +1954,7 @@ const teamContent = html`
         }),
       })
     ),
-  })}${filterEmpty("team members")}</div>${inviteModal}
+  })}${filterEmpty("team members")}</div>
 `;
 
 /* ------------------------------------------------------------- Settings */
@@ -2049,7 +2091,7 @@ const settingsContent = html`
                       <h3>Visa ending 4242</h3>
                       <p class="text-muted text-sm">Expires 04/28 · ${Badge({
                         label: "Default",
-                        variant: "accent",
+                        tone: "accent",
                       })}</p>
                     `,
                   }),
@@ -2170,7 +2212,7 @@ const lockScreenPage = html`
                   id: "unlock-otp",
                   name: "otp",
                   label: "Authenticator code",
-                  hint: "The 6-digit code from your authenticator app.",
+                  help: "The 6-digit code from your authenticator app.",
                   groups: 3,
                 })}<br>${FormActions({ content: Button({ label: "Unlock", type: "submit", block: true }) })}
               `,
@@ -2207,7 +2249,7 @@ const notFoundPage = html`
       <link rel="stylesheet" href="../../examples/themes/admin.css">
     </head>
     <body>
-      ${adminNavbar()} ${notFoundBody} ${globalCommand}
+      ${adminNavbar()} ${notFoundBody} ${globalCommand}${createProjectModal}${inviteModal}${ShortcutsDialog()}
       <script src="../../dist/ui.js"></script>
     </body>
   </html>
@@ -2231,7 +2273,7 @@ await write(
       id: "dash-period",
       name: "period",
       size: "sm",
-      legend: "Period",
+      ariaLabel: "Period",
       value: "month",
       options: [{ value: "week", label: "Week" }, { value: "month", label: "Month" }, {
         value: "quarter",

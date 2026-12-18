@@ -3,6 +3,7 @@ import { type Attrs, classAttrs, mergeAttrs, renderAttrs } from "../../shared/at
 import { cx } from "../../shared/classnames.ts";
 import { Icon } from "../../shared/icons.ts";
 import { labelAttrs, resolveLabels } from "../../shared/labels.ts";
+import type { InputSize } from "../input/input.ts";
 
 /**
  * What this one picker reports (through the validator, or the browser's
@@ -44,6 +45,14 @@ export type TimePickerLabels = {
   min: string;
   /** Reported for a time after `max`; `{max}` is filled. Default "Pick {max} or earlier." */
   max: string;
+  /** `hour12`: accessible name of the AM/PM segment. Default "AM or PM". */
+  meridiem: string;
+  /** `hour12`: the morning half. Default "AM". */
+  am: string;
+  /** `hour12`: the afternoon half. Default "PM". */
+  pm: string;
+  /** Accessible name of the × that empties the field (`clearable`). Default "Clear time". */
+  clear: string;
 };
 
 /** English defaults of `TimePickerLabels`. */
@@ -58,6 +67,10 @@ export const TIME_PICKER_LABELS: TimePickerLabels = {
   incomplete: "Enter hours and minutes.",
   min: "Pick {min} or later.",
   max: "Pick {max} or earlier.",
+  meridiem: "AM or PM",
+  am: "AM",
+  pm: "PM",
+  clear: "Clear time",
 };
 
 export type TimePickerProps = {
@@ -92,13 +105,22 @@ export type TimePickerProps = {
   zone?: string;
   /** Accessible name for the whole control when no `<label for>` points at it. */
   ariaLabel?: string;
-  /**
-   * Older name of `ariaLabel`: still honoured, and `ariaLabel` wins when both are set.
-   * @deprecated Use `ariaLabel`.
-   */
-  label?: string;
   /** Which edge of the field the slot list aligns to. */
   align?: "start" | "end";
+  /**
+   * A 12-hour clock: the hours segment runs 1–12 and an AM/PM segment
+   * follows the minutes (A or P, ↑/↓ or a click switch it); the slots
+   * read "9:30 AM". The value still posts as 24-hour ISO `HH:MM`, so the
+   * server reads the same field either way. @default false
+   */
+  hour12?: boolean;
+  /** The field's height and type, as `Input({ size })`. @default "md" */
+  size?: InputSize;
+  /**
+   * A × in the field while it holds a time: it empties both segments,
+   * fires `change` and returns focus to the hours. @default false
+   */
+  clearable?: boolean;
   /** This field's own validation wording, over the defaults in `labels`; see `TimePickerMessages`. */
   messages?: TimePickerMessages;
   /** Built-in text, validation defaults included; see `TimePickerLabels`. */
@@ -133,11 +155,19 @@ export function timeSlots(step = 15, min?: string, max?: string): string[] {
   return out;
 }
 
+/** `"14:05"` → `"2:05 PM"` (with the caller's words for the halves). */
+export function formatTime12(value: string, am = "AM", pm = "PM"): string {
+  const t = timeToMinutes(value);
+  if (t === undefined) return "";
+  const h = Math.floor(t / 60);
+  return `${h % 12 || 12}:${pad(t % 60)} ${h >= 12 ? pm : am}`;
+}
+
 /** The finest spacing the slot list renders, in minutes. */
 const MIN_SLOT_STEP = 5;
 
 /**
- * A 24-hour time: two typeable segments (hours, minutes) and a popover of
+ * A time: two typeable segments (hours, minutes; `hour12` adds AM/PM) and a popover of
  * slots every `step` minutes. Keyboard first — digits fill a segment and
  * jump to the next, ↑/↓ step it, PageUp/PageDown move by `step`, `:`
  * jumps to minutes, Alt+↓ opens the slots (where ↑/↓, Home/End and typed
@@ -155,13 +185,17 @@ export function TimePicker(props: TimePickerProps): Html {
   const listId = `${id}-list`;
   const minutes = timeToMinutes(props.value);
   const value = minutes === undefined ? "" : minutesToTime(minutes);
-  const [hh, mm] = value ? value.split(":") : ["", ""];
+  const [h24, mm] = value ? value.split(":") : ["", ""];
+  const twelve = Boolean(props.hour12);
+  // On a 12-hour clock the hours segment shows 1–12 and the half is its own segment.
+  const hh = twelve && h24 ? pad(Number(h24) % 12 || 12) : h24;
+  const half = twelve && h24 ? (Number(h24) >= 12 ? "pm" : "am") : "";
   const step = props.step ?? 15;
   const lo = timeToMinutes(props.min) ?? 0;
   const hi = timeToMinutes(props.max) ?? 1439;
   const msg = props.messages ?? {};
   const l = resolveLabels(TIME_PICKER_LABELS, props.labels);
-  const name = props.ariaLabel ?? props.label;
+  const name = props.ariaLabel;
 
   const slots = timeSlots(Math.max(MIN_SLOT_STEP, step)).map((slot) => {
     const t = timeToMinutes(slot)!;
@@ -179,7 +213,9 @@ export function TimePicker(props: TimePickerProps): Html {
           `
           : ""}
       >
-        <span>${slot}</span><span class="timepicker__check" aria-hidden="true"></span>
+        <span>${twelve
+          ? formatTime12(slot, l.am, l.pm)
+          : slot}</span><span class="timepicker__check" aria-hidden="true"></span>
       </div>
     `;
   });
@@ -197,8 +233,8 @@ export function TimePicker(props: TimePickerProps): Html {
         value: segValue,
         role: "spinbutton",
         "aria-label": part === "hour" ? l.hours : l.minutes,
-        "aria-valuemin": part === "hour" ? "0" : "0",
-        "aria-valuemax": part === "hour" ? "23" : "59",
+        "aria-valuemin": part === "hour" && twelve ? "1" : "0",
+        "aria-valuemax": part === "hour" ? (twelve ? "12" : "23") : "59",
         "aria-valuenow": segValue ? String(Number(segValue)) : undefined,
         "aria-invalid": props.invalid ? "true" : undefined,
         "aria-describedby": part === "hour" ? props.describedBy : undefined,
@@ -224,7 +260,42 @@ export function TimePicker(props: TimePickerProps): Html {
     "data-timepicker-min": props.min,
     "data-timepicker-max": props.max,
     "data-timepicker-required": props.required ? "" : undefined,
+    "data-timepicker-hour12": twelve ? "" : undefined,
   });
+
+  // `hour12`: the AM/PM segment — a spinbutton of two values that never reports (the hours do).
+  const meridiem = twelve
+    ? html`<input ${
+      renderAttrs({
+        id: `${id}-meridiem`,
+        class: "timepicker__segment timepicker__meridiem",
+        type: "text",
+        autocomplete: "off",
+        maxlength: "2",
+        placeholder: l.placeholder,
+        value: half ? (half === "pm" ? l.pm : l.am) : "",
+        role: "spinbutton",
+        "aria-label": l.meridiem,
+        "aria-valuemin": "0",
+        "aria-valuemax": "1",
+        "aria-valuenow": half ? (half === "pm" ? "1" : "0") : undefined,
+        "aria-valuetext": half ? (half === "pm" ? l.pm : l.am) : undefined,
+        disabled: props.disabled ? "" : undefined,
+        "data-segment": "meridiem",
+        "data-validate-skip": "",
+        ...labelAttrs({ am: l.am, pm: l.pm }),
+      })
+    }>`
+    : "";
+  const clearButton = props.clearable
+    ? html`
+      <button type="button" class="timepicker__clear" aria-label="${l.clear}"
+        data-timepicker-clear${renderAttrs({
+          hidden: value && !props.disabled ? undefined : "",
+          disabled: props.disabled ? "" : undefined,
+        })}>${Icon("x", { size: 14 })}</button>
+    `
+    : "";
 
   return html`
     <div
@@ -234,6 +305,9 @@ export function TimePicker(props: TimePickerProps): Html {
           props.align === "end" && "timepicker--end",
           props.invalid && "timepicker--invalid",
           props.disabled && "timepicker--disabled",
+          props.size === "sm" && "timepicker--sm",
+          props.size === "lg" && "timepicker--lg",
+          twelve && "timepicker--hour12",
         ),
         rootAttrs,
       )}
@@ -263,11 +337,11 @@ export function TimePicker(props: TimePickerProps): Html {
         >:</span>${segment(
           "minute",
           mm,
-        )}${props.zone
+        )}${meridiem}${props.zone
           ? html`
             <span class="timepicker__zone">${props.zone}</span>
           `
-          : ""}<button
+          : ""}${clearButton}<button
           type="button"
           class="timepicker__toggle"
           aria-label="${l.toggle}"

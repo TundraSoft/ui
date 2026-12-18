@@ -147,7 +147,8 @@ as it arrives, with no re-wiring.
 
 The grid is 12 columns. A cell's span is a number (`col-N`, applied from 768px; every cell is full width below that, or
 two-up with `phoneColumns: "2"`) or a span per breakpoint, mobile first — `xs` at every width, `sm` from 576px, `md`
-from 768px, `lg` from 992px, `xl` from 1400px:
+from 768px, `lg` from 992px, `xl` from 1200px, `xxl` from 1400px (the same scale as `d-*-*` utilities and the layouts'
+bands):
 
 ```ts
 Grid({
@@ -155,6 +156,9 @@ Grid({
   items: tiles.map((tile) => GridCol({ span: { xs: 6, md: 4, xl: 3 }, content: tile })),
 });
 // → <div class="grid grid--gap-sm"><div class="col-xs-6 col-md-4 col-xl-3">…
+
+// No spans at all: as many columns as fit at a minimum item width (12 / 16 / 20rem).
+Grid({ minItem: "md", items: tiles.map((tile) => GridCol({ content: tile })) });
 ```
 
 `styles/utilities.css` is a token-driven set of about 200 single-purpose classes with Bootstrap-shaped names, so a page
@@ -220,13 +224,14 @@ may not keep either, so check the output for both.
 markup selectors up with `uiFind` — then the helpers the components call: `motion` (`uiMotion`, every script that hides
 something), `float` (`uiFloat`, positioned panels), `pointer` (`uiPointer`, "did a finger do this"), `keys` (`uiKeys`:
 Combobox, Menubar), `layer` (`uiLayer`, outside click and Escape for Dropdown, Popover, the date, time and colour
-pickers and the context menu), `listbox` (`uiListbox`: Combobox, Select, TagInput, the command palette, the time
-picker), `dialog` (`uiDialog`: Modal, Sheet, Lightbox), `label-control` (a field label naming a DatePicker or
-MonthPicker) and `live` (`uiLive`: `live-feed`, `presence`, `load-more`). The simplest correct build takes all of
-`shared/js/` with `init.js` first (about 8 KB gzipped once minified). Then add each chosen component's `.js`, after
-every helper: some components take a helper when they load (Lightbox and Sheet `uiDialog`, Combobox `uiListbox`), so a
-component placed before its helper fails to start. Among the components order does not matter, and setup runs in the
-order the scripts registered — the rules `scripts/build-js.ts` follows. Serve it `defer`.
+pickers and the context menu), `listbox` (`uiListbox`: Combobox, Select, the command palette, the time picker), `picker`
+(`uiPicker`: the one open/close/placement shell of Select, Combobox and the date, month, time and colour pickers),
+`dialog` (`uiDialog`: Modal, Sheet, Lightbox), `label-control` (a field label naming a DatePicker or MonthPicker) and
+`live` (`uiLive`: `live-feed`, `presence`, `load-more`). The simplest correct build takes all of `shared/js/` with
+`init.js` first (about 8 KB gzipped once minified). Then add each chosen component's `.js`, after every helper: some
+components take a helper when they load (Lightbox and Sheet `uiDialog`, Combobox `uiListbox`), so a component placed
+before its helper fails to start. Among the components order does not matter, and setup runs in the order the scripts
+registered — the rules `scripts/build-js.ts` follows. Serve it `defer`.
 
 **rAPId apps** need no custom build to drop unused _templates_: those are tree-shaken by the import graph. A custom
 build only trims the shipped CSS and JS, so do it when the ~52 KB gzipped of styles and ~90 KB of scripts the full
@@ -355,8 +360,8 @@ placeholders in braces (`{n}`, `{name}`); a plural is two keys (`countOne`, `cou
 parameter (`DataTable<T>`) loses it when wrapped, so pass `labels` at its call sites or wrap it in a function of your
 own.
 
-Older one-off props (`closeLabel`, `searchLabel`, `emptyText`, …) still work and win over `labels`; they are marked
-deprecated in the reference.
+The older one-off props (`closeLabel`, `searchLabel`, `emptyText`, a `label` that only named an element, …) are gone:
+built-in words are `labels`, an element's accessible name is `ariaLabel`, and `label` is always visible text.
 
 ## Icons
 

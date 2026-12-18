@@ -73,12 +73,15 @@ The text `Rating` prints of its own.
 | `readOnly` | `boolean` |  | Display only: no inputs, a `role="img"` with the value as its name. |
 | `size` | `RatingSize` |  |  |
 | `ariaLabel` | `string` |  | The group's accessible name ("Your rating", "Average rating"). @default `labels.name` ("Rating") |
-| `label` | `string` |  | Older name of `ariaLabel`: still honoured, and `ariaLabel` wins when both are set. **Deprecated.** Use `ariaLabel`. |
-| `labels` | `Partial | string[]` |  | Built-in text; see `RatingLabels`. An array is the older way to give `labels.stars` (one accessible name per star) and still works. |
+| `labels` | `Partial` |  | Built-in text; see `RatingLabels` (`stars`: one accessible name per star). |
 | `effect` | `RatingEffect` |  | How a pick fills the stars; see `RatingEffect`. Without it a pick simply fills. |
 | `shape` | `RatingShape` |  | Default: "star" — a heart also takes the danger colour.. |
 | `clearable` | `boolean` |  | Clicking the picked star again clears the rating (rating.js). |
 | `disabled` | `boolean` |  |  |
+| `required` | `boolean` |  | A star must be picked: every radio carries `required`, so the browser or `Form({ validate })` reports none. |
+| `requiredMessage` | `string` |  | Text shown when `required` fails, instead of the browser's wording. |
+| `invalid` | `boolean` |  | Paint the error state (a server-side `RapidFormError` for this field). |
+| `describedBy` | `string` |  | Id of the text that describes the group (a `FormField`'s help or error) → `aria-describedby`. |
 | `attrs` | `Attrs` |  |  |
 
 ## Constants
@@ -94,7 +97,7 @@ Each example as the rAPId call and the HTML it renders — the markup a plain pa
 A real radio group: arrows move the pick, the form posts `score=4`. `clearable` lets a second click on the picked star clear it.
 
 ```ts
-Rating({ id: "score", name: "score", label: "Your rating", value: 4, clearable: true })
+Rating({ id: "score", name: "score", ariaLabel: "Your rating", value: 4, clearable: true })
 ```
 
 ```html
@@ -143,7 +146,7 @@ Rating({ id: "score", name: "score", label: "Your rating", value: 4, clearable: 
 Read-only renders an image named with the value; halves are drawn.
 
 ```ts
-Rating({ id: "avg", label: "Average rating", value: 4.5, readOnly: true, size: "sm" })
+Rating({ id: "avg", ariaLabel: "Average rating", value: 4.5, readOnly: true, size: "sm" })
 ```
 
 ```html
@@ -222,7 +225,7 @@ Rating({ id: "love", name: "love", ariaLabel: "How much did you love it?", effec
 
 Classes defined by `components/rating/rating.css` — structural, token-driven; override from an unlayered stylesheet (see [Theming](../UI-Theming.md)):
 
-`.liquid`, `.liquid__bubble`, `.liquid__level`, `.liquid__slosh`, `.liquid__stream`, `.liquid__wave--back`, `.liquid__wave--front`, `.rating`, `.rating--disabled`, `.rating--heart`, `.rating--lg`, `.rating--liquid`, `.rating--md`, `.rating--pop`, `.rating--readonly`, `.rating--sm`, `.rating--spark`, `.rating--sweep`, `.rating__half`, `.rating__input`, `.rating__label`, `.rating__star`, `.rating__star--full`, `.rating__star--half`, `.rating__star--liquid`, `.rating__star--part`, `.rating__sweep`
+`.liquid`, `.liquid__bubble`, `.liquid__level`, `.liquid__slosh`, `.liquid__stream`, `.liquid__wave--back`, `.liquid__wave--front`, `.rating`, `.rating--disabled`, `.rating--heart`, `.rating--invalid`, `.rating--lg`, `.rating--liquid`, `.rating--md`, `.rating--pop`, `.rating--readonly`, `.rating--sm`, `.rating--spark`, `.rating--sweep`, `.rating__half`, `.rating__input`, `.rating__label`, `.rating__star`, `.rating__star--full`, `.rating__star--half`, `.rating__star--liquid`, `.rating__star--part`, `.rating__sweep`
 
 ## Behaviour
 

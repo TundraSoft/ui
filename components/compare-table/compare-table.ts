@@ -3,7 +3,7 @@ import { type Attrs, classAttrs, mergeAttrs, renderAttrs } from "../../shared/at
 import { cx } from "../../shared/classnames.ts";
 import { Icon } from "../../shared/icons.ts";
 import { resolveLabels } from "../../shared/labels.ts";
-import { Tooltip } from "../tooltip/tooltip.ts";
+import { InfoTip } from "../tooltip/tooltip.ts";
 
 /**
  * What a table with more than two plans does where it cannot fit (below
@@ -40,7 +40,7 @@ export type CompareValue = boolean | string | Html;
 export type CompareFeature = {
   /** The row's header. */
   label: string;
-  /** A sentence about the feature, in a `Tooltip` on a help button beside the label. */
+  /** A sentence about the feature, in an `InfoTip` (a help button) beside the label. */
   hint?: string | Html;
   /** Makes the label a link — to the feature's own page. */
   href?: string;
@@ -80,6 +80,9 @@ export const COMPARE_TABLE_LABELS: CompareTableLabels = {
   hint: "About {feature}",
 };
 
+/** The heading level of the group titles, when they should be headings. */
+export type CompareTableHeadingLevel = 2 | 3 | 4 | 5 | 6;
+
 export type CompareTableProps = {
   /** Names the plan tabs' radio group and every hint (`<id>-plan-<n>`, `<id>-hint-<group>-<row>`). */
   id: string;
@@ -108,10 +111,26 @@ export type CompareTableProps = {
    * `--scroll-padding-top` by default. @default true
    */
   stickyHeader?: boolean;
+  /**
+   * Make each group title a heading of this level too (inside its row
+   * header cell), so a reader moving by headings finds the groups — one
+   * below the title the table sits under. Without it a group title is a
+   * row-group header only.
+   */
+  headingLevel?: CompareTableHeadingLevel;
   /** Built-in text, any subset replaced (see {@link CompareTableLabels}). */
   labels?: Partial<CompareTableLabels>;
   attrs?: Attrs;
 };
+
+function groupHeading(level: CompareTableHeadingLevel | undefined, title: string | Html): string | Html {
+  if (level === 2) return html`<h2 class="compare-table__group-heading">${title}</h2>`;
+  if (level === 3) return html`<h3 class="compare-table__group-heading">${title}</h3>`;
+  if (level === 4) return html`<h4 class="compare-table__group-heading">${title}</h4>`;
+  if (level === 5) return html`<h5 class="compare-table__group-heading">${title}</h5>`;
+  if (level === 6) return html`<h6 class="compare-table__group-heading">${title}</h6>`;
+  return title;
+}
 
 function mark(value: CompareValue | undefined, labels: CompareTableLabels): Html {
   if (value === true) {
@@ -187,15 +206,12 @@ export function CompareTable(props: CompareTableProps): Html {
   const row = (f: CompareFeature, g: number, r: number) => {
     const tipId = `${props.id}-hint-${g + 1}-${r + 1}`;
     const label = f.href ? html`<a class="compare-table__link" href="${f.href}">${f.label}</a>` : f.label;
-    const hint = f.hint && Tooltip({
+    const hint = f.hint && InfoTip({
       id: tipId,
-      trigger: html`
-        <button type="button" class="compare-table__hint" aria-label="${labels.hint.replace(
-          "{feature}",
-          () => f.label,
-        )}"
-          aria-describedby="${tipId}">${Icon("help", { size: 15 })}</button>
-      `,
+      icon: Icon("help", { size: 15 }),
+      ariaLabel: labels.hint.replace("{feature}", () => f.label),
+      buttonAttrs: { class: "compare-table__hint" },
+      delay: 150,
       content: f.hint,
     });
     return html`
@@ -218,12 +234,14 @@ export function CompareTable(props: CompareTableProps): Html {
       group.title &&
       html`
         <tr
-          class="compare-table__group"><th scope="rowgroup" class="compare-table__group-title">${group
-            .title}</th>${plans.map((p, i) =>
-              html`<td class="${
-                cx("compare-table__cell", p.recommended && "compare-table__cell--recommended")
-              }" data-plan="${String(i + 1)}"></td>`
-            )}</tr>
+          class="compare-table__group"><th scope="rowgroup" class="compare-table__group-title">${groupHeading(
+            props.headingLevel,
+            group.title,
+          )}</th>${plans.map((p, i) =>
+            html`<td class="${
+              cx("compare-table__cell", p.recommended && "compare-table__cell--recommended")
+            }" data-plan="${String(i + 1)}"></td>`
+          )}</tr>
       `
     }${group.features.map((f, r) => row(f, g, r))}</tbody>`
   );

@@ -80,6 +80,54 @@ export function entry(_routes: DemoRoutes, _state: CatalogueState): CatalogueEnt
           `,
         ),
       ),
+      caseOf(
+        "steps from the value that is there (#cat-ni-step: min 1, step 1000 — 600 and + gives 1600); snap: true keeps the native grid from min (#cat-ni-snap: 600 and + gives 1001); read-only; describedBy and messages",
+        caseRow(
+          html`
+            <div class="cat-narrow">${FormField({
+              id: "cat-ni-step",
+              label: "Budget",
+              help: "Type any amount; − and + move it by 1,000.",
+              control: (a) =>
+                NumberInput({
+                  id: a.id,
+                  name: "budget",
+                  value: 600,
+                  min: 1,
+                  max: 100000,
+                  step: 1000,
+                  describedBy: a.describedBy,
+                  messages: { min: "At least 1.", max: "At most 100,000." },
+                  inputAttrs: { "data-cat": "budget" },
+                }),
+            })}</div>
+          `,
+          html`
+            <div class="cat-narrow">${FormField({
+              id: "cat-ni-snap",
+              label: "Boxes of 1,000 (snap)",
+              control: (a) =>
+                NumberInput({
+                  id: a.id,
+                  name: "boxes",
+                  value: 600,
+                  min: 1,
+                  step: 1000,
+                  snap: true,
+                  describedBy: a.describedBy,
+                }),
+            })}</div>
+          `,
+          html`
+            <div class="cat-narrow">${FormField({
+              id: "cat-ni-ro",
+              label: "Seats (read-only)",
+              control: (a) =>
+                NumberInput({ id: a.id, name: "ro", value: 12, readonly: true, describedBy: a.describedBy }),
+            })}</div>
+          `,
+        ),
+      ),
     ],
   };
 }

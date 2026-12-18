@@ -63,7 +63,8 @@
   display: none;
 }
 
-.layout__rail-link:hover {
+/* The current link keeps its own colour under the pointer. */
+.layout__rail-link:hover:where(:not([aria-current="page"], .is-current)) {
   color: var(--color-text);
   background: var(--color-surface-sunken);
 }
@@ -99,7 +100,7 @@
   color: var(--color-text);
   text-decoration: none;
 
-  &:hover {
+  &:hover:where(:not([aria-current="page"])) {
     background: var(--color-surface-sunken);
   }
 
@@ -114,7 +115,7 @@
   }
 }
 
-@media screen and (max-width: 767px) {
+@media screen and (max-width: 767.98px) {
   /*
    * The bar's height (home indicator not included): anything else pinned to
    * the bottom of a rail page offsets by it (Form's save bar does).
@@ -194,9 +195,25 @@
     display: none;
   }
 
-  /* Room for the tab bar. */
-  .layout--rail .layout__content {
+  /* Room for the tab bar: under the content, or under the footer when
+     there is one (the footer is then the last thing above the bar). */
+  .layout--rail:not(.layout--has-footer) .layout__content,
+  .layout--rail.layout--has-footer .layout__footer {
     padding-bottom: calc(var(--layout-gutter) + var(--layout-tabbar-height) + env(safe-area-inset-bottom, 0px));
+  }
+}
+
+/* The bar's height on :root as well, so something fixed outside the
+   layout (a toast region, a back-to-top button, a FAB) can offset by it.
+   Rules of their own: a browser without :has() drops them, and those
+   elements fall back to 0. */
+@media screen and (max-width: 767.98px) {
+  :root:has(.layout--rail) {
+    --layout-tabbar-height: var(--layout-tabbar-size);
+  }
+
+  :root:has(.layout--rail-labels) {
+    --layout-tabbar-height: var(--layout-tabbar-size-labelled);
   }
 }
 
@@ -204,7 +221,7 @@
  * The "More" tab opens a dialog, which needs the script: without it every
  * item stays on the bar, which scrolls sideways.
  */
-@media screen and (max-width: 767px) and (scripting: none) {
+@media screen and (max-width: 767.98px) and (scripting: none) {
   .layout--rail-more .layout__rail {
     justify-content: flex-start;
     overflow-x: auto;

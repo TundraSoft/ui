@@ -23,10 +23,7 @@
     return panel?.hasAttribute("data-context-menu-panel") ? panel : null;
   };
 
-  const items = (panel) =>
-    Array.from(panel.querySelectorAll("a[href], button:not([disabled])")).filter((el) =>
-      el.getClientRects().length > 0
-    );
+  const items = (panel) => globalThis.uiMenu.items(panel);
 
   function close(restoreFocus) {
     const panel = openPanel;
@@ -52,7 +49,7 @@
     opener = el;
     // A Menu's lists are structure only inside a role="menu".
     panel.querySelectorAll("ul:not([role]), li:not([role])").forEach((el) => el.setAttribute("role", "none"));
-    items(panel).forEach((item) => {
+    panel.querySelectorAll("a[href], button, [role^='menuitem']").forEach((item) => {
       if (!item.hasAttribute("role")) item.setAttribute("role", "menuitem");
       item.setAttribute("tabindex", "-1");
     });
@@ -132,20 +129,12 @@
       return;
     }
     if (!openPanel || !openPanel.contains(event.target)) return;
-    const list = items(openPanel);
-    const i = list.indexOf(event.target);
-    let next;
-    if (event.key === "ArrowDown") next = list[(i + 1) % list.length];
-    else if (event.key === "ArrowUp") next = list[(i - 1 + list.length) % list.length];
-    else if (event.key === "Home") next = list[0];
-    else if (event.key === "End") next = list[list.length - 1];
-    else if (event.key === "Tab") {
+    if (event.key === "Tab") {
       close(true);
       return;
     }
-    if (!next) return;
-    event.preventDefault();
-    next.focus({ preventScroll: true });
+    // The kit's menu keys (menu.js): ↑ ↓ wrap, Home / End, type-ahead, → / ← submenus.
+    globalThis.uiMenu.key(event, openPanel, { wrap: true });
   });
 
   document.addEventListener("click", (event) => {

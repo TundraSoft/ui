@@ -20,7 +20,7 @@ Popover(props: PopoverProps): Html
 PopoverTrigger(props: PopoverTriggerProps): Html
 ```
 
-Convenience trigger; any element with data-popover-trigger works.
+Convenience trigger (a `Button`); any element with data-popover-trigger works.
 
 ## Types
 
@@ -35,7 +35,6 @@ Convenience trigger; any element with data-popover-trigger works.
 | `open` | `boolean` |  |  |
 | `loadFrom` | `string` |  | Lazy-load the panel body on mount (rAPId `data-action` + `data-load`, GET only). |
 | `ariaLabel` | `string` |  | Accessible name for the dialog panel. |
-| `label` | `string` |  | Older name of `ariaLabel`: still honoured, and `ariaLabel` wins when both are set. **Deprecated.** Use `ariaLabel`. |
 | `panelAttrs` | `Attrs` |  | Extra attributes on the panel, after its own (which they cannot replace: `id`, `role`, `hidden`, the lazy-load pair); a `class` merges. |
 
 ### `PopoverTriggerProps`
@@ -45,7 +44,9 @@ Convenience trigger; any element with data-popover-trigger works.
 | `controls` | `string` | yes |  |
 | `label` | `string` | yes |  |
 | `open` | `boolean` |  |  |
-| `className` | `string` |  |  |
+| `variant` | `ButtonVariant` |  | Default: "outline". |
+| `size` | `ButtonSize` |  | Default: "sm". |
+| `attrs` | `Attrs` |  | Attributes on the button; a `class` merges with the button's own. |
 | `detached` | `boolean` |  | Outside the popover: name the panel (`data-popover-trigger="#<controls>"`) so this button opens it from anywhere — one panel, many triggers. |
 
 ## Usage
@@ -67,7 +68,7 @@ Popover({
 
 ```html
 <div class="popover" data-popover>
-  <button type="button" class="btn btn--outline btn--sm" aria-expanded="false" aria-controls="ada-card" data-popover-trigger>Ada Lovelace</button>
+  <button type="button" class="btn btn--outline btn--sm" aria-expanded="false" aria-controls="ada-card" data-popover-trigger="">Ada Lovelace</button>
   <div class="popover__panel" id="ada-card" role="dialog" hidden="">
     <span class="popover__arrow"></span>
     <div class="popover__header">
@@ -90,7 +91,7 @@ Popover({
 
 ```html
 <div class="popover" data-popover>
-  <button type="button" class="btn btn--outline btn--sm" aria-expanded="false" aria-controls="ada-card" data-popover-trigger>Ada Lovelace</button>
+  <button type="button" class="btn btn--outline btn--sm" aria-expanded="false" aria-controls="ada-card" data-popover-trigger="">Ada Lovelace</button>
   <div class="popover__panel" id="ada-card" role="dialog" hidden="" data-action="/fragments/people/ada" data-load="">
     <span class="popover__arrow"></span>
   </div>

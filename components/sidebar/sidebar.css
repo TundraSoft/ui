@@ -21,6 +21,25 @@
   overflow-y: auto;
 }
 
+/* Whichever box scrolls (the sidebar, or its nav in the edge and resizable
+   modes) shows that there is more: a shade at an edge with content beyond
+   it. The two covers scroll with the content (local) and hide the shades
+   (fixed to the box) once an end is reached — CSS alone, no script. */
+.sidebar,
+.sidebar--toggle-edge .sidebar__nav,
+.sidebar--resizable .sidebar__nav {
+  --sidebar-shade: var(--color-border-strong);
+  background-color: var(--color-surface);
+  @mixin scroll-shadow-y var(--color-surface), var(--sidebar-shade), var(--space-8), var(--space-3), 30%;
+}
+
+@media screen and (min-width: 992px) {
+  .sidebar--toggle-edge,
+  .sidebar--resizable {
+    background: var(--color-surface);
+  }
+}
+
 .sidebar__brand {
   display: flex;
   align-items: center;
@@ -141,6 +160,8 @@
   .sidebar--collapsed .sidebar__brand-label,
   .sidebar--collapsed .menu__badge,
   .sidebar--collapsed .menu__caret,
+  .sidebar--collapsed .menu__shortcut,
+  .sidebar--collapsed .menu__disclosure,
   .sidebar--collapsed .menu__sublist,
   .sidebar--collapsed .sidebar__collapse-label,
   .sidebar--collapsed .sidebar__section-label,
@@ -337,8 +358,14 @@
     transform-origin: right center;
   }
 
-  .sidebar--collapsed .menu__sublist--flyout .menu__badge {
+  .sidebar--collapsed .menu__sublist--flyout .menu__badge,
+  .sidebar--collapsed .menu__sublist--flyout .menu__shortcut {
     display: inline-flex;
+  }
+
+  /* A parent that is also a link: in the rail, the link alone. */
+  .sidebar--collapsed .menu__item--split {
+    display: block;
   }
 
   /* The badge is hidden on the rail; an alerting item keeps a dot on its
@@ -373,7 +400,7 @@
   }
 }
 
-@media screen and (max-width: 991px) {
+@media screen and (max-width: 991.98px) {
   /* The icon-rail collapse is a desktop affordance; in the drawer it
      would only shrink the drawer's own labels away. */
   .sidebar__collapse-toggle {
@@ -436,6 +463,12 @@
   /* The resize handle is a desktop affordance. */
   .sidebar__resize {
     display: none;
+  }
+
+  /* While the drawer is open it is modal (toggle.js): the page behind it
+     stops scrolling. */
+  html.has-drawer {
+    overflow: hidden;
   }
 
   /* The drawer's own close button (Sidebar renders it when it has an id);

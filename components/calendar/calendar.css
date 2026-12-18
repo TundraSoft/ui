@@ -217,13 +217,25 @@ a.calendar__event:focus-visible {
   @mixin focus-ring -2px;
 }
 
-/* Unfolded: the hidden chips show (calendar.js clears their `hidden`). */
+/* Past maxEvents a chip is folded until "+N more" (calendar.js drops the
+   class). */
+.calendar__event--folded {
+  display: none;
+}
+
+/* The weekday beside the number: only the phone's agenda shows it (the
+   grid has its column headings). */
+.calendar__day-weekday {
+  display: none;
+}
+
+/* Unfolded: the folded chips show. */
 .calendar__more[aria-expanded="true"] {
   display: none;
 }
 
 /* Phone: the days with events, as a list. */
-@media screen and (max-width: 767px) {
+@media screen and (max-width: 767.98px) {
   .calendar__weekdays {
     display: none;
   }
@@ -265,5 +277,21 @@ a.calendar__event:focus-visible {
 
   .calendar__event-title {
     white-space: normal;
+  }
+
+  /* The agenda is a list of every event: no folding, no "+N more". */
+  .calendar__event--folded {
+    display: flex;
+  }
+
+  .calendar__more {
+    display: none;
+  }
+
+  .calendar__day-weekday {
+    display: block;
+    font-size: var(--font-size-xs);
+    font-weight: var(--font-weight-medium);
+    color: var(--color-text-muted);
   }
 }

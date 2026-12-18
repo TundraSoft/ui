@@ -55,8 +55,12 @@ turn the danger colour, then clear and focus goes back to the first).
 | `value` | `string` |  | Prefilled code (e.g. re-rendered after a failed attempt). |
 | `label` | `string | Html` |  |  |
 | `ariaLabel` | `string` |  | Accessible name of the cell group when there is no visible `label` (or the label is markup). @default the text `label`, else `labels.name` |
-| `hint` | `string | Html` |  |  |
+| `help` | `string | Html` |  | Help text under the cells (`<id>-help`, FormField's name and id for it). |
 | `error` | `string` |  | Set from `RapidFormError.fields[name]` (§6). |
+| `invalid` | `boolean` |  | The danger frame without a message of the Otp's own — when the message is rendered elsewhere (an error summary, `describedBy`). `error` implies it. |
+| `describedBy` | `string` |  | Ids added to the cells' `aria-describedby`, after the Otp's own help or error. |
+| `required` | `boolean` |  | The code must be entered. The validator (and a plain form's own check) reports on the first cell; the message is `requiredMessage`, else the browser's. |
+| `requiredMessage` | `string` |  | The message for an empty `required` code. |
 | `mode` | `"numeric" | "alphanumeric"` |  | `numeric` (default) uses the numeric keyboard and accepts digits only. |
 | `groups` | `number` |  | Visual separator after every `groups` cells, e.g. 3 → `123 · 456`. |
 | `autofocus` | `boolean` |  |  |
@@ -84,17 +88,17 @@ Otp({ id: "sms-code", name: "code", label: "Enter the code we texted you", group
 ```
 
 ```html
-<div class="otp" data-otp data-otp-mode="numeric" data-otp-submit="" data-label-checking="Checking the code" data-label-ok="Code accepted" data-label-bad="That code did not work. Try again.">
+<div class="otp" data-otp data-validate-field data-validate-group data-otp-mode="numeric" data-otp-submit="" data-label-checking="Checking the code" data-label-ok="Code accepted" data-label-bad="That code did not work. Try again.">
   <label class="form-field__label" for="sms-code-value">Enter the code we texted you</label>
-  <input class="otp__value" id="sms-code-value" name="code" type="text" value="" maxlength="6" autocomplete="one-time-code" autocapitalize="off" spellcheck="false" inputmode="numeric" pattern="[0-9]{6}">
+  <input class="otp__value" id="sms-code-value" name="code" type="text" value="" maxlength="6" autocomplete="one-time-code" autocapitalize="off" spellcheck="false" inputmode="numeric" pattern="[0-9]{6}" data-validate-proxy="#sms-code-1">
   <div class="otp__cells" role="group" aria-label="Enter the code we texted you">
-    <input class="otp__cell" id="sms-code-1" type="text" value="" aria-label="Digit 1 of 6" autocapitalize="off" autocorrect="off" spellcheck="false" tabindex="-1" inputmode="numeric" pattern="[0-9]*" autocomplete="one-time-code">
-    <input class="otp__cell" id="sms-code-2" type="text" value="" aria-label="Digit 2 of 6" autocapitalize="off" autocorrect="off" spellcheck="false" tabindex="-1" inputmode="numeric" pattern="[0-9]*" autocomplete="off">
-    <input class="otp__cell" id="sms-code-3" type="text" value="" aria-label="Digit 3 of 6" autocapitalize="off" autocorrect="off" spellcheck="false" tabindex="-1" inputmode="numeric" pattern="[0-9]*" autocomplete="off">
+    <input class="otp__cell" id="sms-code-1" type="text" value="" aria-label="Digit 1 of 6" autocapitalize="off" autocorrect="off" spellcheck="false" tabindex="-1" data-validate-skip inputmode="numeric" pattern="[0-9]*" autocomplete="one-time-code">
+    <input class="otp__cell" id="sms-code-2" type="text" value="" aria-label="Digit 2 of 6" autocapitalize="off" autocorrect="off" spellcheck="false" tabindex="-1" data-validate-skip inputmode="numeric" pattern="[0-9]*" autocomplete="off">
+    <input class="otp__cell" id="sms-code-3" type="text" value="" aria-label="Digit 3 of 6" autocapitalize="off" autocorrect="off" spellcheck="false" tabindex="-1" data-validate-skip inputmode="numeric" pattern="[0-9]*" autocomplete="off">
     <span class="otp__sep" aria-hidden="true"></span>
-    <input class="otp__cell" id="sms-code-4" type="text" value="" aria-label="Digit 4 of 6" autocapitalize="off" autocorrect="off" spellcheck="false" tabindex="-1" inputmode="numeric" pattern="[0-9]*" autocomplete="off">
-    <input class="otp__cell" id="sms-code-5" type="text" value="" aria-label="Digit 5 of 6" autocapitalize="off" autocorrect="off" spellcheck="false" tabindex="-1" inputmode="numeric" pattern="[0-9]*" autocomplete="off">
-    <input class="otp__cell" id="sms-code-6" type="text" value="" aria-label="Digit 6 of 6" autocapitalize="off" autocorrect="off" spellcheck="false" tabindex="-1" inputmode="numeric" pattern="[0-9]*" autocomplete="off">
+    <input class="otp__cell" id="sms-code-4" type="text" value="" aria-label="Digit 4 of 6" autocapitalize="off" autocorrect="off" spellcheck="false" tabindex="-1" data-validate-skip inputmode="numeric" pattern="[0-9]*" autocomplete="off">
+    <input class="otp__cell" id="sms-code-5" type="text" value="" aria-label="Digit 5 of 6" autocapitalize="off" autocorrect="off" spellcheck="false" tabindex="-1" data-validate-skip inputmode="numeric" pattern="[0-9]*" autocomplete="off">
+    <input class="otp__cell" id="sms-code-6" type="text" value="" aria-label="Digit 6 of 6" autocapitalize="off" autocorrect="off" spellcheck="false" tabindex="-1" data-validate-skip inputmode="numeric" pattern="[0-9]*" autocomplete="off">
     <span class="otp__done" aria-hidden="true">
       <svg width="22" height="22" width="2" …>…</svg>
     </span>
@@ -119,16 +123,16 @@ Otp({
 ```
 
 ```html
-<div class="otp otp--invalid" data-otp data-otp-mode="numeric" data-otp-submit="" data-otp-state="bad" data-label-checking="Checking the code" data-label-ok="Code accepted" data-label-bad="That code did not work. Try again.">
+<div class="otp otp--invalid" data-otp data-validate-field data-validate-group data-otp-mode="numeric" data-otp-submit="" data-otp-state="bad" data-label-checking="Checking the code" data-label-ok="Code accepted" data-label-bad="That code did not work. Try again.">
   <label class="form-field__label" for="sms-code-value">Enter the code we texted you</label>
-  <input class="otp__value" id="sms-code-value" name="code" type="text" value="" maxlength="6" autocomplete="one-time-code" autocapitalize="off" spellcheck="false" inputmode="numeric" pattern="[0-9]{6}" aria-invalid="true" aria-describedby="sms-code-error">
+  <input class="otp__value" id="sms-code-value" name="code" type="text" value="" maxlength="6" autocomplete="one-time-code" autocapitalize="off" spellcheck="false" inputmode="numeric" pattern="[0-9]{6}" data-validate-proxy="#sms-code-1" aria-invalid="true" aria-describedby="sms-code-error">
   <div class="otp__cells" role="group" aria-label="Enter the code we texted you">
-    <input class="otp__cell" id="sms-code-1" type="text" value="" aria-label="Digit 1 of 6" autocapitalize="off" autocorrect="off" spellcheck="false" tabindex="-1" inputmode="numeric" pattern="[0-9]*" autocomplete="one-time-code" aria-invalid="true" aria-describedby="sms-code-error">
-    <input class="otp__cell" id="sms-code-2" type="text" value="" aria-label="Digit 2 of 6" autocapitalize="off" autocorrect="off" spellcheck="false" tabindex="-1" inputmode="numeric" pattern="[0-9]*" autocomplete="off" aria-invalid="true" aria-describedby="sms-code-error">
-    <input class="otp__cell" id="sms-code-3" type="text" value="" aria-label="Digit 3 of 6" autocapitalize="off" autocorrect="off" spellcheck="false" tabindex="-1" inputmode="numeric" pattern="[0-9]*" autocomplete="off" aria-invalid="true" aria-describedby="sms-code-error">
-    <input class="otp__cell" id="sms-code-4" type="text" value="" aria-label="Digit 4 of 6" autocapitalize="off" autocorrect="off" spellcheck="false" tabindex="-1" inputmode="numeric" pattern="[0-9]*" autocomplete="off" aria-invalid="true" aria-describedby="sms-code-error">
-    <input class="otp__cell" id="sms-code-5" type="text" value="" aria-label="Digit 5 of 6" autocapitalize="off" autocorrect="off" spellcheck="false" tabindex="-1" inputmode="numeric" pattern="[0-9]*" autocomplete="off" aria-invalid="true" aria-describedby="sms-code-error">
-    <input class="otp__cell" id="sms-code-6" type="text" value="" aria-label="Digit 6 of 6" autocapitalize="off" autocorrect="off" spellcheck="false" tabindex="-1" inputmode="numeric" pattern="[0-9]*" autocomplete="off" aria-invalid="true" aria-describedby="sms-code-error">
+    <input class="otp__cell" id="sms-code-1" type="text" value="" aria-label="Digit 1 of 6" autocapitalize="off" autocorrect="off" spellcheck="false" tabindex="-1" data-validate-skip inputmode="numeric" pattern="[0-9]*" autocomplete="one-time-code" aria-invalid="true" aria-describedby="sms-code-error">
+    <input class="otp__cell" id="sms-code-2" type="text" value="" aria-label="Digit 2 of 6" autocapitalize="off" autocorrect="off" spellcheck="false" tabindex="-1" data-validate-skip inputmode="numeric" pattern="[0-9]*" autocomplete="off" aria-invalid="true" aria-describedby="sms-code-error">
+    <input class="otp__cell" id="sms-code-3" type="text" value="" aria-label="Digit 3 of 6" autocapitalize="off" autocorrect="off" spellcheck="false" tabindex="-1" data-validate-skip inputmode="numeric" pattern="[0-9]*" autocomplete="off" aria-invalid="true" aria-describedby="sms-code-error">
+    <input class="otp__cell" id="sms-code-4" type="text" value="" aria-label="Digit 4 of 6" autocapitalize="off" autocorrect="off" spellcheck="false" tabindex="-1" data-validate-skip inputmode="numeric" pattern="[0-9]*" autocomplete="off" aria-invalid="true" aria-describedby="sms-code-error">
+    <input class="otp__cell" id="sms-code-5" type="text" value="" aria-label="Digit 5 of 6" autocapitalize="off" autocorrect="off" spellcheck="false" tabindex="-1" data-validate-skip inputmode="numeric" pattern="[0-9]*" autocomplete="off" aria-invalid="true" aria-describedby="sms-code-error">
+    <input class="otp__cell" id="sms-code-6" type="text" value="" aria-label="Digit 6 of 6" autocapitalize="off" autocorrect="off" spellcheck="false" tabindex="-1" data-validate-skip inputmode="numeric" pattern="[0-9]*" autocomplete="off" aria-invalid="true" aria-describedby="sms-code-error">
     <span class="otp__done" aria-hidden="true">
       <svg width="22" height="22" width="2" …>…</svg>
     </span>

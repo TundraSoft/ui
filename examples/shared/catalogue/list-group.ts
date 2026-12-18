@@ -7,10 +7,10 @@ import { caseOf, type CatalogueEntryInput, type CatalogueState } from "../catalo
 import type { DemoRoutes } from "../data.ts";
 
 const variants: ListGroupVariant[] = ["default", "flush"];
-const sizes: ListGroupSize[] = ["sm", "md"];
+const sizes: ListGroupSize[] = ["sm", "md", "lg"];
 
 const links = (active = 1) => [
-  { label: "Inbox", href: "#", icon: Icon("mail", { size: 16 }), badge: Badge({ label: "12", variant: "accent" }) },
+  { label: "Inbox", href: "#", icon: Icon("mail", { size: 16 }), badge: Badge({ label: "12", tone: "accent" }) },
   { label: "Starred", href: "#", icon: Icon("star", { size: 16 }), active: active === 1 },
   { label: "Sent", href: "#", icon: Icon("send", { size: 16 }), meta: "2m ago" },
   { label: "Archive", href: "#", icon: Icon("folder", { size: 16 }), disabled: true },
@@ -37,7 +37,7 @@ export function entry(routes: DemoRoutes, _state: CatalogueState): CatalogueEntr
               {
                 label: "Rotate API keys",
                 text: "Every key older than 90 days.",
-                badge: Badge({ label: "Due", variant: "warning" }),
+                badge: Badge({ label: "Due", tone: "warning" }),
               },
               { label: "Archive stale projects", text: "No activity for a year." },
             ],

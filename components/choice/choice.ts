@@ -1,6 +1,7 @@
 import { type Html, html } from "@tundralibs/rapid/ui";
 import { type Attrs, classAttrs, mergeAttrs, renderAttrs } from "../../shared/attrs.ts";
 import { cx } from "../../shared/classnames.ts";
+import type { InputSize } from "../input/input.ts";
 
 export type ChoiceType = "checkbox" | "radio";
 
@@ -50,6 +51,10 @@ export type ChoiceProps = {
    * the script it is a plain checkbox.
    */
   selectAll?: string;
+  /** The box's size and the label's type, from `--control-height-<size>` (half of it). @default "md" */
+  size?: InputSize;
+  /** Text shown when `required` fails, instead of the browser's wording. */
+  requiredMessage?: string;
   /** Extra attributes on the `<input>`; a `class` merges. */
   attrs?: Attrs;
 };
@@ -77,6 +82,7 @@ export function Choice(props: ChoiceProps): Html {
     checked: props.checked ? "" : undefined,
     disabled: props.disabled ? "" : undefined,
     required: props.required ? "" : undefined,
+    "data-msg-required": props.required ? props.requiredMessage : undefined,
     "aria-labelledby": wired && props.label ? `${wired}-label` : undefined,
     "aria-describedby": describedBy || undefined,
     "aria-invalid": invalid ? "true" : undefined,
@@ -101,7 +107,14 @@ export function Choice(props: ChoiceProps): Html {
   const mark = box ? CHOICE_MARK : "";
 
   return html`<label${
-    renderAttrs({ class: cx("choice", described && "choice--described") })
+    renderAttrs({
+      class: cx(
+        "choice",
+        described && "choice--described",
+        props.size === "sm" && "choice--sm",
+        props.size === "lg" && "choice--lg",
+      ),
+    })
   }><input type="${props.type}" ${input}>${mark}${label}${error}${hint}</label>`;
 }
 
@@ -124,7 +137,14 @@ export type ChoiceGroupProps = {
   attrs?: Attrs;
 };
 
-/** Several choices stacked, or in a row with `inline`. */
+/**
+ * Several choices stacked, or in a row with `inline`.
+ *
+ * When to use: a plain list of checkboxes, or radios when the options are
+ * many or long. Two to five short single choices read better as a
+ * `Segmented`; options that each need a description or a price are a
+ * `ChoiceCardGroup`.
+ */
 export function ChoiceGroup(props: ChoiceGroupProps): Html {
   const className = cx("choice-group", props.inline && "choice-group--inline");
   return html`

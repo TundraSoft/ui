@@ -1,5 +1,5 @@
 import { type Html, html } from "@tundralibs/rapid/ui";
-import { type Attrs, classAttrs, renderAttrs } from "../../shared/attrs.ts";
+import { type Attrs, classAttrs, mergeAttrs, renderAttrs } from "../../shared/attrs.ts";
 import { cx } from "../../shared/classnames.ts";
 import { Icon } from "../../shared/icons.ts";
 import { resolveLabels } from "../../shared/labels.ts";
@@ -17,6 +17,17 @@ export const NUMBER_INPUT_LABELS: NumberInputLabels = { decrement: "Decrease", i
 
 export type NumberInputSize = "sm" | "md" | "lg";
 
+/** Messages the validator shows instead of the browser's (form.js reads them as `data-msg-*`). */
+export type NumberInputMessages = {
+  required?: string;
+  /** Not a number. */
+  type?: string;
+  min?: string;
+  max?: string;
+  /** Off the grid, with `snap`. */
+  step?: string;
+};
+
 /**
  * `plain` shows the value as typed; `group` shows thousands separators
  * (number-input.js formats the field on blur with `Intl.NumberFormat` and
@@ -31,13 +42,36 @@ export type NumberInputProps = {
   value?: number;
   min?: number;
   max?: number;
-  /** @default 1 */
+  /**
+   * How far − / + and ArrowDown / ArrowUp move the value: from the value
+   * that is there, clamped to `min`/`max` (with `min: 1, step: 1000`, 600
+   * and + gives 1600). PageUp / PageDown move ten steps. Any value can be
+   * typed: the native field carries `step="any"`, so a typed 600 is not
+   * refused. `snap: true` makes `step` a grid instead (see there).
+   * `"any"` steps by 1. @default 1
+   */
   step?: number | "any";
+  /**
+   * Make `step` the native grid, counted from `min` (the browser's rule):
+   * a value off it is refused (`stepMismatch`) and the steppers land on
+   * it (600 + with `min: 1, step: 1000` gives 1001). For quantities sold
+   * in packs, not for amounts. @default false
+   */
+  snap?: boolean;
   placeholder?: string;
   disabled?: boolean;
+  /** The value is shown, not edited: the steppers are disabled and the field is read-only. */
+  readonly?: boolean;
   required?: boolean;
   /** Reported invalid by the server — draws the danger frame. */
   invalid?: boolean;
+  /** Ids for the field's `aria-describedby` (a FormField's help or error). */
+  describedBy?: string;
+  /** Per-rule messages for the validator (`required`, `min`, `max`, `step`, `type`), as `Input({ messages })`. */
+  messages?: NumberInputMessages;
+  autocomplete?: string;
+  /** Attributes on the native `<input>` (`attrs` goes on the root); a `class` merges. */
+  inputAttrs?: Attrs;
   /** @default "md" */
   size?: NumberInputSize;
   /** A suffix addon after the field: `"kg"`, `"%"`, `"seats"`. */
@@ -60,9 +94,11 @@ export type NumberInputProps = {
 
 /**
  * A native `<input type="number">` between a − and a + stepper. The
- * browser's own spin buttons are hidden; the steppers call `stepDown()`/
- * `stepUp()` (number-input.js), hold to repeat, and grey out at `min`/`max`.
- * Without JS the input is still a number field with keyboard stepping.
+ * browser's own spin buttons are hidden; the steppers (and ArrowUp /
+ * ArrowDown in the field) add or take away `step` from the current value,
+ * clamped to `min`/`max` (number-input.js), hold to repeat, and grey out
+ * at a bound. Without JS the input is still a number field the browser
+ * steps from the keyboard (by its own rule).
  */
 export function NumberInput(props: NumberInputProps): Html {
   const size = props.size ?? "md";
@@ -75,7 +111,7 @@ export function NumberInput(props: NumberInputProps): Html {
         data-number-step="${dir}"
         aria-label="${label}"
         tabindex="-1"
-        ${renderAttrs({ disabled: props.disabled ? "" : undefined })}
+        ${renderAttrs({ disabled: props.disabled || props.readonly ? "" : undefined })}
       >
         ${Icon(icon, { size: 14 })}
       </button>
@@ -87,27 +123,40 @@ export function NumberInput(props: NumberInputProps): Html {
       size !== "md" && `number-input--${size}`,
       props.invalid && "number-input--invalid",
       props.disabled && "number-input--disabled",
+      props.readonly && "number-input--readonly",
     )} data-number-input${renderAttrs({
       "data-number-group": props.format === "group" ? "" : undefined,
       "data-number-scrub": props.scrub ? String(props.scrub === true ? 4 : props.scrub) : undefined,
+      "data-number-snap": props.snap ? "" : undefined,
     })}>
-      ${stepper("down", labels.decrement, "minus")}<input
-        class="${cx("input", "number-input__field", size !== "md" && `input--${size}`)}"
-        type="number"
-        inputmode="decimal"
-        id="${props.id}"
-        name="${props.name}"
-        ${renderAttrs({
+      ${stepper("down", labels.decrement, "minus")}<input ${classAttrs(
+        cx("input", "number-input__field", size !== "md" && `input--${size}`),
+        mergeAttrs(props.inputAttrs, {
+          type: "number",
+          inputmode: props.inputAttrs?.inputmode ?? "decimal",
+          id: props.id,
+          name: props.name,
           value: props.value === undefined ? undefined : String(props.value),
           min: props.min === undefined ? undefined : String(props.min),
           max: props.max === undefined ? undefined : String(props.max),
+          // Without `snap`, number-input.js moves this to data-number-step-by
+          // and lets the field take any value; without the script it is the
+          // browser's own step.
           step: props.step === undefined ? undefined : String(props.step),
           placeholder: props.placeholder,
+          autocomplete: props.autocomplete,
           disabled: props.disabled ? "" : undefined,
+          readonly: props.readonly ? "" : undefined,
           required: props.required ? "" : undefined,
           "aria-invalid": props.invalid ? "true" : undefined,
-        })}
-      >${props.unit
+          "aria-describedby": props.describedBy,
+          "data-msg-required": props.messages?.required,
+          "data-msg-type": props.messages?.type,
+          "data-msg-min": props.messages?.min,
+          "data-msg-max": props.messages?.max,
+          "data-msg-step": props.messages?.step,
+        }),
+      )}>${props.unit
         ? html`
           <span class="number-input__unit">${props.unit}</span>
         `

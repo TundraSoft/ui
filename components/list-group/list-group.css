@@ -60,8 +60,8 @@ button.list-group__item {
   cursor: pointer;
 }
 
-a.list-group__item:hover,
-button.list-group__item:hover {
+a.list-group__item:hover:where(:not(.list-group__item--active, .list-group__item--disabled)),
+button.list-group__item:hover:where(:not(:disabled, .list-group__item--active, .list-group__item--disabled)) {
   background: var(--color-surface-alt);
 }
 
@@ -72,31 +72,18 @@ button.list-group__item:focus-visible {
   z-index: 1;
 }
 
-/* Active: a sunken ground and an inset accent bar on the start edge. */
+/* Active: the navigation components' current look (styles/mixins.css). */
 .list-group__item--active {
-  background: var(--color-surface-sunken);
-  box-shadow: inset var(--border-width-thick) 0 0 var(--color-accent);
-  font-weight: var(--font-weight-medium);
+  @mixin nav-current;
 }
 
-/* A shadow has no logical form: right to left the start edge is the right. */
 [dir="rtl"] .list-group__item--active {
-  box-shadow: inset calc(-1 * var(--border-width-thick)) 0 0 var(--color-accent);
-}
-
-a.list-group__item--active:hover,
-button.list-group__item--active:hover {
-  background: var(--color-surface-sunken);
+  @mixin nav-current-rtl;
 }
 
 .list-group__item--disabled {
   color: var(--color-disabled-text);
   cursor: not-allowed;
-}
-
-a.list-group__item--disabled:hover,
-button.list-group__item--disabled:hover {
-  background: none;
 }
 
 .list-group__icon {
@@ -157,6 +144,11 @@ button.list-group__item--disabled:hover {
   gap: var(--space-2);
 }
 
+.list-group--lg .list-group__item {
+  min-height: var(--control-height-lg);
+  padding-block: var(--space-3);
+}
+
 .list-group--flush {
   border: none;
   border-radius: 0;
@@ -179,4 +171,22 @@ button.list-group__item--disabled:hover {
 .swipe-row__content > .list-group__item {
   border-radius: 0;
   background: none;
+}
+
+/* High contrast: the inset bar is a shadow, which forced colours drop. */
+@media (forced-colors: active) {
+  .list-group__item--active {
+    forced-color-adjust: none;
+    background: Highlight;
+    color: HighlightText;
+  }
+
+  .list-group__item--active .list-group__icon,
+  .list-group__item--active .list-group__meta {
+    color: HighlightText;
+  }
+
+  .list-group__item--disabled {
+    color: GrayText;
+  }
 }

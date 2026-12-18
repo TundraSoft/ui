@@ -45,7 +45,7 @@ the thousands tick once.
 | `id` | `string` |  |  |
 | `value` | `number` | yes | The number. What the markup prints is this, formatted. |
 | `format` | `Intl.NumberFormatOptions` |  | How it is printed, as `Intl.NumberFormat` options (the script formats new values with the same options, in `<html lang>`). @default grouping, no fraction digits |
-| `locale` | `string` |  | The locale the server formats in. @default "en" |
+| `locale` | `string` |  | The locale it is formatted in, on the server and (as `data-locale`) by the script. Without it the script follows `<html lang>`, else the browser's own locale. @default "en" |
 | `channel` | `string` |  | Follow a live channel: a `rapid:push` on it whose data carries `key` (default `"value"`) as a number sets the new value. |
 | `key` | `string` |  | With `channel`: the field of the push's data that holds the number. @default "value" |
 | `effect` | `RollingNumberEffect` |  | Default: "roll". |
@@ -90,7 +90,7 @@ RollingNumber({ id: "visitors", value: 1280, effect: "odometer" })
 ### A count in a badge
 
 ```ts
-Badge({ label: RollingNumber({ id: "inbox-count", value: 7 }), variant: "danger" })
+Badge({ label: RollingNumber({ id: "inbox-count", value: 7 }), tone: "danger" })
 ```
 
 ```html
@@ -109,6 +109,6 @@ Classes defined by `components/rolling-number/rolling-number.css` — structural
 
 `components/rolling-number/rolling-number.js` ships in `ui.js` (delegated on `document`, re-initialised after a rAPId swap).
 
-Attributes it reads or writes: `data-format`, `data-live-channel`, `data-live-key`, `data-rolling-effect`, `data-rolling-number`, `data-value`.
+Attributes it reads or writes: `data-format`, `data-live-channel`, `data-live-key`, `data-locale`, `data-rolling-effect`, `data-rolling-number`, `data-value`.
 
 Events: `rapid:push`.

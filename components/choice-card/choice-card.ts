@@ -52,7 +52,11 @@ export type ChoiceCardProps = CardFace & {
  * arrow keys move through a radio set and Space toggles a checkbox with no
  * script. The checked, focused, disabled and invalid looks hang off the
  * input (`input:checked + .choice-card__box`), and the corner mark changes
- * shape as well as colour.
+ * shape as well as colour (an invalid card's frame is dashed).
+ *
+ * When to use: options that each need a description, a price or a
+ * picture. Short single choices are a `Segmented`; a plain list is a
+ * `ChoiceGroup`.
  */
 export function ChoiceCard(props: ChoiceCardProps): Html {
   const size = props.size ?? "md";

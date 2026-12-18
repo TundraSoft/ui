@@ -113,7 +113,7 @@ history push needs.
     </aside>
     <div class="layout__backdrop" data-toggle-close="#nav"></div>
     <main class="layout__content" id="main-content">
-      <div class="page-header">
+      <div class="page-header mb-6">
         <div class="page-header__heading">
           <h1 class="page-header__title">Dashboard</h1>
         </div>
@@ -321,7 +321,7 @@ const statsRow = (s: Stats) =>
     items: [
       GridCol({
         span: 4,
-        content: Stat({ label: "Revenue (30d)", value: s.revenue, trend: { label: "+12.4%", up: true } }),
+        content: Stat({ label: "Revenue (30d)", value: s.revenue, trend: { label: "+12.4%", direction: "up" } }),
       }),
       GridCol({ span: 4, content: Stat({ label: "Open invoices", value: String(s.open) }) }),
       GridCol({ span: 4, content: Stat({ label: "Overdue", value: String(s.overdue), tone: "danger" }) }),
@@ -332,7 +332,7 @@ const StatsFragment = template<Stats>(statsRow, "StatsFragment");
 const Dashboard = template<Record<never, never>>(
   () =>
     html`${
-      PageHeader({ title: "Dashboard", subtitle: "The last 30 days." })
+      PageHeader({ attrs: { class: "mb-6" }, title: "Dashboard", subtitle: "The last 30 days." })
     }<div id="stats" data-load data-action="/fragments/stats">${
       SkeletonTable({ rows: 1, columns: [["lg", "sm"], ["lg", "sm"], ["lg", "sm"]] })
     }</div>${
@@ -380,7 +380,7 @@ Charts follow the theme and the dark toggle automatically.
 ### Plain HTML
 
 ```html
-<div class="page-header">
+<div class="page-header mb-6">
   <div class="page-header__heading">
     <h1 class="page-header__title">Dashboard</h1>
     <p class="page-header__subtitle">The last 30 days.</p>
@@ -486,7 +486,7 @@ const invoicesTable = (rows: Invoice[], sort: Sort, page: number, totalPages: nu
         render: (r) =>
           Badge({
             label: r.status,
-            variant: r.status === "Paid" ? "success" : r.status === "Overdue" ? "danger" : "info",
+            tone: r.status === "Paid" ? "success" : r.status === "Overdue" ? "danger" : "info",
             dot: true,
           }),
       },
@@ -508,7 +508,7 @@ const invoicesTable = (rows: Invoice[], sort: Sort, page: number, totalPages: nu
     rowActions: (r) =>
       RowActions({
         id: `inv-${r.id}`,
-        label: `Actions for ${r.id}`,
+        ariaLabel: `Actions for ${r.id}`,
         items: [
           { label: "View", href: `/invoices/${r.id}` },
           {
@@ -551,11 +551,13 @@ const invoicesTable = (rows: Invoice[], sort: Sort, page: number, totalPages: nu
 type InvoicesData = { rows: Invoice[]; sort: Sort; page: number; totalPages: number; fragment: boolean };
 const InvoicesPage = template<InvoicesData>(
   (d) =>
-    d.fragment
-      ? invoicesTable(d.rows, d.sort, d.page, d.totalPages)
-      : html`${PageHeader({ title: "Invoices", actions: Button({ label: "New invoice", href: "/invoices/new" }) })}${
-        invoicesTable(d.rows, d.sort, d.page, d.totalPages)
-      }`,
+    d.fragment ? invoicesTable(d.rows, d.sort, d.page, d.totalPages) : html`${
+      PageHeader({
+        attrs: { class: "mb-6" },
+        title: "Invoices",
+        actions: Button({ label: "New invoice", href: "/invoices/new" }),
+      })
+    }${invoicesTable(d.rows, d.sort, d.page, d.totalPages)}`,
   "InvoicesPage",
 );
 
@@ -873,18 +875,23 @@ Leave `data-combobox-action` / `data-command-action` out and the same markup fil
       <span class="command__search-icon"><svg …>…</svg></span>
       <input class="command__input" type="text" role="combobox" autocomplete="off" aria-label="Run a command"
         aria-controls="palette-list" aria-expanded="true" value="" placeholder="Jump to…">
-      <button type="button" class="command__kbd command__esc" data-command-dismiss>esc</button>
+      <button type="button" class="command__esc" data-command-dismiss aria-label="Close"><span class="command__esc-key"
+        aria-hidden="true"><span class="kbd shortcut-keys kbd--sm"><kbd class="kbd__key">esc</kbd></span></span><span class="command__esc-icon" aria-hidden="true"><svg …>…</svg></span></button>
     </div>
     <div class="command__list" id="palette-list" role="listbox">
       <div class="command__group" role="presentation">Actions</div>
-      <button type="button" class="command__item" id="palette-item-0" role="option">
-        <span class="command__item-icon"><svg …>…</svg></span><span class="command__item-label">New invoice</span><span class="command__kbd">N</span></button>
+      <button class="command__item" id="palette-item-0" role="option" type="button" data-shortcut="N"
+        data-shortcut-label="New invoice" data-shortcut-group="Actions" data-shortcut-activate="hidden"
+        aria-keyshortcuts="N">
+        <span class="command__item-icon"><svg …>…</svg></span><span class="command__item-label">New invoice</span><span
+          class="command__shortcut"><span class="kbd shortcut-keys kbd--sm"><kbd class="kbd__key">N</kbd></span></span></button>
       <div class="command__group" role="presentation">Clients</div>
       <a class="command__item" id="palette-item-1" href="/clients/contoso" role="option">
         <span class="command__item-badge">CL</span><span class="command__item-label">Contoso Ltd</span></a>
     </div>
     <div
-      class="command__footer"><span>&uarr;&darr; move</span><span>&crarr; run</span><span class="command__count">2 results</span></div>
+      class="command__footer"><span class="command__hint">&uarr;&darr; move</span><span class="command__hint">&crarr; run</span><span
+        class="command__count" role="status" aria-live="polite" aria-atomic="true">2 results</span></div>
   </div>
 </div>
 ```

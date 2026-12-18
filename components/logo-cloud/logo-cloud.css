@@ -4,7 +4,10 @@
  *
  *   --logo-cloud-height        the logos' height
  *   --logo-cloud-gap           between logos
- *   --logo-cloud-duration      one full pass of the marquee
+ *   --logo-cloud-duration      one full pass of the marquee (its own knob:
+ *                              not derived from the UI motion tokens, so
+ *                              a theme that speeds up transitions leaves
+ *                              the reading speed alone)
  *   --logo-cloud-fade          how far the marquee's edges fade
  *   --logo-cloud-muted-filter      what the muted tone does to a logo
  *   --logo-cloud-grayscale-filter  what the grayscale tone does to a logo
@@ -13,7 +16,7 @@
 .logo-cloud {
   --logo-cloud-height: var(--space-6);
   --logo-cloud-gap: var(--space-8);
-  --logo-cloud-duration: calc(var(--duration-slow) * 100);
+  --logo-cloud-duration: 32s;
   --logo-cloud-fade: var(--space-10);
   /* Every pixel to one mid grey, a touch under half: it clears 3:1 on the
      light canvas and on the dark one, so one rule serves both palettes
@@ -197,10 +200,79 @@
   flex: 0 0 auto;
 }
 
-/* Held still under the pointer, and while focus is inside. */
+/* Held still under the pointer, while focus is inside, and for good once
+   the pause control is checked. */
 .logo-cloud__viewport:hover > .logo-cloud__track,
-.logo-cloud__viewport:focus-within > .logo-cloud__track {
+.logo-cloud__viewport:focus-within > .logo-cloud__track,
+.logo-cloud__pause-input:checked ~ .logo-cloud__viewport > .logo-cloud__track {
   animation-play-state: paused;
+}
+
+/* The pause control: a visually hidden checkbox, its label the visible
+   24px button after the row (order), first in the tab order. */
+.logo-cloud--marquee {
+  position: relative;
+}
+
+.logo-cloud__pause-input {
+  @mixin visually-hidden;
+  opacity: 0;
+}
+
+.logo-cloud__pause {
+  order: 1;
+  align-self: center;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: var(--control-height-sm);
+  height: var(--control-height-sm);
+  border: var(--border-width) solid var(--color-border-control);
+  border-radius: var(--radius-full);
+  background: var(--color-surface);
+  color: var(--color-text-muted);
+  cursor: pointer;
+  transition: color var(--transition-fast), border-color var(--transition-fast), scale var(--duration-fast)
+    var(--ease-out);
+
+  @mixin press 0.92;
+}
+
+.logo-cloud--start .logo-cloud__pause {
+  align-self: flex-start;
+}
+
+.logo-cloud__pause:hover {
+  color: var(--color-text);
+  border-color: var(--color-text);
+}
+
+.logo-cloud__pause-input:focus-visible + .logo-cloud__pause {
+  @mixin focus-ring var(--ring-offset);
+}
+
+.logo-cloud__pause-icon {
+  display: inline-flex;
+}
+
+.logo-cloud__pause-icon--play,
+.logo-cloud__pause-input:checked + .logo-cloud__pause .logo-cloud__pause-icon--pause {
+  display: none;
+}
+
+.logo-cloud__pause-input:checked + .logo-cloud__pause .logo-cloud__pause-icon--play {
+  display: inline-flex;
+}
+
+[dir="rtl"] .logo-cloud__pause-icon--play > svg {
+  transform: scaleX(-1);
+}
+
+@media (forced-colors: active) {
+  .logo-cloud__pause {
+    border-color: ButtonText;
+    color: ButtonText;
+  }
 }
 
 @keyframes logo-cloud-marquee {
@@ -242,6 +314,18 @@
   }
 
   .logo-cloud--marquee .logo-cloud__list--copy {
+    display: none;
+  }
+
+  /* Nothing moves, so nothing to pause. */
+  .logo-cloud__pause-input,
+  .logo-cloud__pause {
+    display: none;
+  }
+}
+
+@media print {
+  .logo-cloud__pause {
     display: none;
   }
 }

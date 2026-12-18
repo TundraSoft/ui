@@ -14,10 +14,11 @@ Shown on its demo page (`deno task build:demos`, then `demo/components/site-foot
 SiteFooter(props: SiteFooterProps): Html
 ```
 
-The site's foot: brand and tagline, columns of links (four across,
-two on a tablet, one on a phone), and a bottom bar with the legal line
-and social icons. Links are muted until hovered, so the page ends
-quietly.
+The site's foot: brand and tagline, columns of links, and a bottom bar
+with the legal line and social icons. The columns are one navigation
+landmark (`labels.nav`), each a titled list labelled by its title, and
+fit as many across as there is room for. Links are muted until hovered,
+so the page ends quietly.
 
 ## Types
 
@@ -32,8 +33,7 @@ quietly.
 
 | Prop | Type | Required | Description |
 | --- | --- | --- | --- |
-| `ariaLabel` | `string` |  | The link's accessible name — "Acme on GitHub". The link shows only its icon, so give one. |
-| `label` | `string` |  | Older name of `ariaLabel`: still honoured, and `ariaLabel` wins when both are set. **Deprecated.** Use `ariaLabel`. |
+| `ariaLabel` | `string` | yes | The link's accessible name — "Acme on GitHub". The link shows only its icon, so it is required. |
 | `href` | `string` | yes |  |
 | `icon` | `Html` | yes |  |
 
@@ -44,10 +44,39 @@ The root element: `div` when something around it is already the `<footer>`.
 - `"footer"`
 - `"div"`
 
+### `SiteFooterGround`
+
+The footer's ground — a Section's vocabulary: its own surface, the
+sunken one, or the inverse surface (every colour token re-mapped, as an
+inverse Section does, so a newsletter form inside follows).
+
+- `"default"`
+- `"sunken"`
+- `"inverse"`
+
+### `SiteFooterHeadingLevel`
+
+The heading level of the columns' titles.
+
+- `"2"`
+- `"3"`
+- `"4"`
+- `"5"`
+- `"6"`
+
+### `SiteFooterLabels`
+
+The text `SiteFooter` prints of its own.
+
+| Prop | Type | Required | Description |
+| --- | --- | --- | --- |
+| `nav` | `string` | yes | Accessible name of the one navigation landmark around the link columns. Default "Footer". |
+
 ### `SiteFooterProps`
 
 | Prop | Type | Required | Description |
 | --- | --- | --- | --- |
+| `id` | `string` |  | The footer's id; the columns' titles derive theirs from it (`<id>-col-<n>`; `attrs.id` serves too). @default "site-footer" |
 | `brand` | `Html` |  | The mark and name, first column. |
 | `tagline` | `string | Html` |  | A line under the brand. |
 | `columns` | `SiteFooterColumn[]` | yes |  |
@@ -55,7 +84,14 @@ The root element: `div` when something around it is already the `<footer>`.
 | `social` | `SiteFooterSocial[]` |  | Icon links in the bottom bar. |
 | `newsletter` | `Html` |  | A form slot beside the brand — a newsletter sign-up. |
 | `tag` | `SiteFooterTag` |  | Pass `"div"` in a layout's `footer` slot: the layout already wraps it in a `<footer>`, and one may not hold another. @default "footer" |
+| `ground` | `SiteFooterGround` |  | Default: "default". |
+| `headingLevel` | `SiteFooterHeadingLevel` |  | The columns' titles' heading level. @default 3 |
+| `labels` | `Partial` |  | Built-in text; see `SiteFooterLabels`. |
 | `attrs` | `Attrs` |  |  |
+
+## Constants
+
+- `SITE_FOOTER_LABELS`: `SiteFooterLabels` — English defaults of `SiteFooterLabels`.
 
 ## Usage
 
@@ -76,16 +112,16 @@ SiteFooter({
 <div class="site-footer">
   <div class="container site-footer__inner">
     <div class="site-footer__top">
-      <div class="site-footer__columns">
-        <nav class="site-footer__column" aria-label="Company">
-          <h3 class="site-footer__title">Company</h3>
-          <ul class="site-footer__links">
+      <nav class="site-footer__columns" aria-label="Footer">
+        <div class="site-footer__column">
+          <h3 class="site-footer__title" id="site-footer-col-1">Company</h3>
+          <ul class="site-footer__links" aria-labelledby="site-footer-col-1">
             <li>
               <a class="site-footer__link" href="/about">About</a>
             </li>
           </ul>
-        </nav>
-      </div>
+        </div>
+      </nav>
     </div>
   </div>
 </div>
@@ -110,7 +146,7 @@ SiteFooter({
   bottom: html`
     © 2026 Acme Inc.
   `,
-  social: [{ label: "Email Acme", href: "mailto:hello@acme.example", icon: Icon("mail", { size: 16 }) }],
+  social: [{ ariaLabel: "Email Acme", href: "mailto:hello@acme.example", icon: Icon("mail", { size: 16 }) }],
 })
 ```
 
@@ -124,10 +160,10 @@ SiteFooter({
         </div>
         <p class="site-footer__tagline">Invoices your customers pay on time.</p>
       </div>
-      <div class="site-footer__columns">
-        <nav class="site-footer__column" aria-label="Product">
-          <h3 class="site-footer__title">Product</h3>
-          <ul class="site-footer__links">
+      <nav class="site-footer__columns" aria-label="Footer">
+        <div class="site-footer__column">
+          <h3 class="site-footer__title" id="site-footer-col-1">Product</h3>
+          <ul class="site-footer__links" aria-labelledby="site-footer-col-1">
             <li>
               <a class="site-footer__link" href="/pricing">Pricing</a>
             </li>
@@ -135,10 +171,10 @@ SiteFooter({
               <a class="site-footer__link" href="/changelog">Changelog</a>
             </li>
           </ul>
-        </nav>
-        <nav class="site-footer__column" aria-label="Company">
-          <h3 class="site-footer__title">Company</h3>
-          <ul class="site-footer__links">
+        </div>
+        <div class="site-footer__column">
+          <h3 class="site-footer__title" id="site-footer-col-2">Company</h3>
+          <ul class="site-footer__links" aria-labelledby="site-footer-col-2">
             <li>
               <a class="site-footer__link" href="/about">About</a>
             </li>
@@ -146,10 +182,10 @@ SiteFooter({
               <a class="site-footer__link" href="/careers">Careers</a>
             </li>
           </ul>
-        </nav>
-        <nav class="site-footer__column" aria-label="Legal">
-          <h3 class="site-footer__title">Legal</h3>
-          <ul class="site-footer__links">
+        </div>
+        <div class="site-footer__column">
+          <h3 class="site-footer__title" id="site-footer-col-3">Legal</h3>
+          <ul class="site-footer__links" aria-labelledby="site-footer-col-3">
             <li>
               <a class="site-footer__link" href="/privacy">Privacy</a>
             </li>
@@ -157,8 +193,8 @@ SiteFooter({
               <a class="site-footer__link" href="/terms">Terms</a>
             </li>
           </ul>
-        </nav>
-      </div>
+        </div>
+      </nav>
     </div>
     <div class="site-footer__bottom">
       <div class="site-footer__legal">© 2026 Acme Inc.</div>
@@ -178,4 +214,4 @@ SiteFooter({
 
 Classes defined by `components/site-footer/site-footer.css` — structural, token-driven; override from an unlayered stylesheet (see [Theming](../UI-Theming.md)):
 
-`.site-footer`, `.site-footer__bottom`, `.site-footer__brand`, `.site-footer__brand-column`, `.site-footer__columns`, `.site-footer__inner`, `.site-footer__link`, `.site-footer__links`, `.site-footer__newsletter`, `.site-footer__social`, `.site-footer__social-link`, `.site-footer__tagline`, `.site-footer__title`, `.site-footer__top`
+`.site-footer`, `.site-footer--inverse`, `.site-footer--sunken`, `.site-footer__bottom`, `.site-footer__brand`, `.site-footer__brand-column`, `.site-footer__columns`, `.site-footer__inner`, `.site-footer__link`, `.site-footer__links`, `.site-footer__newsletter`, `.site-footer__social`, `.site-footer__social-link`, `.site-footer__tagline`, `.site-footer__title`, `.site-footer__top`

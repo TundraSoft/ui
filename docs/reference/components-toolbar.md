@@ -14,7 +14,9 @@ Shown on its demo page (`deno task build:demos`, then `demo/components/toolbar.h
 Toolbar(props: ToolbarProps): Html
 ```
 
-A wrapping row of controls above a list or table.
+A wrapping row of controls above a list or table. It has no outer
+margin: put it and the list in a `.stack` (or a card body) for the room
+between them.
 
 ## Types
 
@@ -53,7 +55,9 @@ Toolbar({
 <div class="toolbar">
   <span class="input-clear" data-input-clear>
     <input type="search" class="input input--sm" data-table-search="" placeholder="Search invoices">
-    <button type="button" class="input-clear__button js-only" data-input-clear-button aria-label="Clear" hidden>&times;</button>
+    <button type="button" class="input-clear__button js-only" data-input-clear-button aria-label="Clear" hidden>
+      <svg width="14" height="14" width="2" …>…</svg>
+    </button>
   </span>
   <div class="select" data-select data-validate-group>
     <select class="select__native" id="select-native" data-validate-proxy="#select">
@@ -112,4 +116,4 @@ Toolbar({
 
 Classes defined by `components/toolbar/toolbar.css` — structural, token-driven; override from an unlayered stylesheet (see [Theming](../UI-Theming.md)):
 
-`.data-table__toolbar`, `.datepicker`, `.datepicker__trigger`, `.input-icon`, `.select`, `.toolbar`, `.toolbar__end`
+`.data-table__toolbar`, `.datepicker`, `.datepicker__trigger`, `.input`, `.input-clear`, `.input-group`, `.input-icon`, `.select`, `.toolbar`, `.toolbar__end`

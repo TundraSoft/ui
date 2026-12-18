@@ -34,12 +34,12 @@ The text `UptimeBar` prints of its own.
 
 ### `UptimeTone`
 
-A day's state: up, degraded, down, or no data.
+A day's state: up (`success`), degraded (`warning`), down (`danger`), or no data (`neutral`).
 
-- `"ok"`
+- `"success"`
 - `"warning"`
 - `"danger"`
-- `"none"`
+- `"neutral"`
 
 ### `UptimeDetail`
 
@@ -53,7 +53,7 @@ Where a day's text shows while it is hovered or focused.
 | Prop | Type | Required | Description |
 | --- | --- | --- | --- |
 | `label` | `string` | yes | The day in words, read by a screen reader for its bar: "29 days ago · Slower answers for 22 minutes". Also the hover text when there is no `text`. |
-| `tone` | `UptimeTone` |  | Default: "ok". |
+| `tone` | `UptimeTone` |  | Default: "success". |
 | `text` | `string` |  | Shorter hover text, when the label is long. |
 
 ### `UptimeBarProps`
@@ -109,7 +109,7 @@ UptimeBar({
     <span class="uptime__summary">99.98% uptime</span>
   </div>
   <ol class="uptime__bars" aria-label="Uptime over the last 4 days">
-    <li class="uptime__day uptime__day--ok uptime__day--older" tabindex="-1" data-uptime-text="3 days ago · No incidents">
+    <li class="uptime__day uptime__day--success uptime__day--older" tabindex="-1" data-uptime-text="3 days ago · No incidents">
       <span class="sr-only">3 days ago · No incidents</span>
     </li>
     <li class="uptime__day uptime__day--warning uptime__day--incident uptime__day--older" tabindex="-1" data-uptime-text="Slower · 22 min">
@@ -118,7 +118,7 @@ UptimeBar({
     <li class="uptime__day uptime__day--danger uptime__day--incident" tabindex="-1" data-uptime-text="Down · 9 min">
       <span class="sr-only">Yesterday · Down for 9 minutes</span>
     </li>
-    <li class="uptime__day uptime__day--ok" tabindex="0" data-uptime-text="Today · No incidents">
+    <li class="uptime__day uptime__day--success" tabindex="0" data-uptime-text="Today · No incidents">
       <span class="sr-only">Today · No incidents</span>
     </li>
   </ol>
@@ -136,7 +136,7 @@ UptimeBar({
 
 Classes defined by `components/uptime-bar/uptime-bar.css` — structural, token-driven; override from an unlayered stylesheet (see [Theming](../UI-Theming.md)):
 
-`.is-in`, `.uptime`, `.uptime--rise`, `.uptime__axis`, `.uptime__bars`, `.uptime__day`, `.uptime__day--danger`, `.uptime__day--incident`, `.uptime__day--none`, `.uptime__day--older`, `.uptime__day--warning`, `.uptime__detail`, `.uptime__head`, `.uptime__start`, `.uptime__start-phone`, `.uptime__start-wide`, `.uptime__summary`, `.uptime__title`
+`.is-in`, `.uptime`, `.uptime--rise`, `.uptime__axis`, `.uptime__bars`, `.uptime__day`, `.uptime__day--danger`, `.uptime__day--incident`, `.uptime__day--neutral`, `.uptime__day--older`, `.uptime__day--warning`, `.uptime__detail`, `.uptime__head`, `.uptime__start`, `.uptime__start-phone`, `.uptime__start-wide`, `.uptime__summary`, `.uptime__title`
 
 ## Behaviour
 

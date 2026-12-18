@@ -3,6 +3,7 @@ import { type Attrs, classAttrs, mergeAttrs, renderAttrs } from "../../shared/at
 import { cx } from "../../shared/classnames.ts";
 import { Icon } from "../../shared/icons.ts";
 import { resolveLabels } from "../../shared/labels.ts";
+import { Badge, type BadgeTone } from "../badge/badge.ts";
 
 /** One column of a mega panel: an optional heading over a list of links. */
 export type NavbarMegaColumn = {
@@ -33,13 +34,24 @@ export type NavbarLink = {
   active?: boolean;
   /** Inside a panel: a line of text under the label. */
   description?: string;
-  /** Inside a panel: an icon before the label. */
+  /** An icon before the label — on a top-level link as well as inside a panel. */
   icon?: Html;
+  /**
+   * A top-level link's count or short status after the label ("Inbox 3"):
+   * a string or number is drawn as a `Badge` in `badgeTone`; `Html`
+   * goes in as it is.
+   */
+  badge?: string | number | Html;
+  /** Variant of a string/number `badge`. @default "neutral" */
+  badgeTone?: BadgeTone;
   /** A dropdown of links under this one (each takes `description` and `icon`). */
   items?: NavbarLink[];
   /**
    * A wide panel spanning the navbar instead of a dropdown: titled columns
-   * of links, or markup of your own. Wins over `items`.
+   * of links, or markup of your own. Wins over `items`. With
+   * `overflow: "more"`, markup of your own cannot be copied into the More
+   * panel: such a link folds there as one link to its `href`, and one
+   * without an `href` never folds.
    */
   mega?: Html | NavbarMegaColumn[];
   /** Mega panel only: a slot beside the columns (below them under 992px) — a promo card, the latest post. */
@@ -140,6 +152,26 @@ export type NavbarProps = {
 
 const megaColumns = (link: NavbarLink): NavbarMegaColumn[] => Array.isArray(link.mega) ? link.mega : [];
 
+/** A top-level link's face: the label, with its icon and badge when it has them. */
+function face(link: NavbarLink): Html | string {
+  if (!link.icon && (link.badge === undefined || link.badge === "")) return link.label;
+  const badge = link.badge === undefined || link.badge === ""
+    ? ""
+    : html`<span class="navbar__link-badge">${
+      typeof link.badge === "string" || typeof link.badge === "number"
+        ? Badge({ label: String(link.badge), tone: link.badgeTone ?? "neutral" })
+        : link.badge
+    }</span>`;
+  return html`
+    ${link.icon && html`<span class="navbar__link-icon" aria-hidden="true">${link.icon}</span>`}<span
+      class="navbar__link-text">${link.label}</span>${badge}
+  `;
+}
+
+/** An Html `mega` (markup of the caller's own) cannot be copied into More. */
+const opaqueMega = (link: NavbarLink): boolean =>
+  link.mega !== undefined && !Array.isArray(link.mega) && panelKind(link) === "mega";
+
 /** Which panel a link opens, if any. An empty `mega` / `items` opens none. */
 function panelKind(link: NavbarLink): "mega" | "dropdown" | undefined {
   if (link.mega !== undefined && (!Array.isArray(link.mega) || link.mega.length > 0)) return "mega";
@@ -218,7 +250,7 @@ function parentItem(
         "navbar__link navbar__link--parent",
         mergeAttrs(link.attrs, disclosure),
         active,
-      )}><span class="navbar__link-label">${link.label}${current &&
+      )}><span class="navbar__link-label">${face(link)}${current &&
         html`<span class="sr-only">, ${labels.current}</span>`}</span>${chevron}</button>
     `
     : html`<a${
@@ -230,7 +262,7 @@ function parentItem(
         }),
         active,
       )
-    }>${link.label}</a><button type="button" class="navbar__disclosure js-only"${
+    }>${face(link)}</a><button type="button" class="navbar__disclosure js-only"${
       renderAttrs({ ...disclosure, "aria-label": labels.submenu.replace("{label}", () => link.label) })
     }>${chevron}</button>`;
   return html`
@@ -270,16 +302,20 @@ export function Navbar(props: NavbarProps): Html {
 
   const links = (props.links ?? []).map((link, index) => {
     const kind = panelKind(link);
-    if (kind) return parentItem(link, kind, `${navId}-panel-${index}`, labels, more ? index : undefined);
+    if (kind) {
+      // Markup of the caller's own folds only as a link to its href; without one it stays in the bar.
+      const folds = more && !(opaqueMega(link) && link.href === undefined);
+      return parentItem(link, kind, `${navId}-panel-${index}`, labels, folds ? index : undefined);
+    }
     const current = link.active ? "page" : undefined;
-    if (link.attrs || link.href === undefined || more) {
+    if (link.attrs || link.href === undefined || more || link.icon || link.badge !== undefined) {
       return html`<a${
         classAttrs(
           "navbar__link",
           mergeAttrs(link.attrs, { href: link.href, "aria-current": current, "data-navbar-index": at(index) }),
           link.active && "navbar__link--active",
         )
-      }>${link.label}</a>`;
+      }>${face(link)}</a>`;
     }
     if (link.active) {
       return html`<a class="navbar__link navbar__link--active" href="${link.href}" aria-current="page">${link.label}</a>`;
@@ -335,6 +371,9 @@ function moreItem(links: NavbarLink[], panelId: string, labels: NavbarLabels): H
     const kind = panelKind(link);
     const own = { "data-navbar-more-for": String(index), hidden: "" };
     if (!kind) return subLink(link, own);
+    if (opaqueMega(link)) {
+      return link.href === undefined ? "" : subLink({ href: link.href, label: link.label, active: link.active }, own);
+    }
     const titleId = `${panelId}-group-${index}`;
     const children = kind === "mega" ? megaColumns(link).flatMap((column) => column.items) : link.items ?? [];
     const list = link.href === undefined

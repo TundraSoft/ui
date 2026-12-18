@@ -25,7 +25,8 @@
       if (el.dataset.format) options = JSON.parse(el.dataset.format);
     } catch { /* the default */ }
     el.dataset.value = String(n);
-    el.textContent = new Intl.NumberFormat(document.documentElement.lang || undefined, options).format(n);
+    el.textContent = new Intl.NumberFormat(el.dataset.locale || document.documentElement.lang || undefined, options)
+      .format(n);
   }
 
   function roll(el, n) {

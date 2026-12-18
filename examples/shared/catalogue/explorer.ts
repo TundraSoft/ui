@@ -209,7 +209,7 @@ const linkColumns: ExplorerColumn<Link>[] = [
   {
     key: "status",
     label: "Status",
-    cell: (row) => row.status ? Badge({ label: row.status, variant: STATUS[row.status] }) : "",
+    cell: (row) => row.status ? Badge({ label: row.status, tone: STATUS[row.status] }) : "",
   },
   {
     key: "clicks",
@@ -298,7 +298,7 @@ export function entry(_routes: DemoRoutes, _state: CatalogueState): CatalogueEnt
             search: { action: "?", name: "q", value: "", fields: { show: "list" } },
             viewHref: (view) => `?show=${view}`,
             toolbar: TabLinks({
-              label: "Status",
+              ariaLabel: "Status",
               variant: "pills",
               items: [
                 { label: "All", href: "?", current: true, count: 4 },
@@ -307,9 +307,9 @@ export function entry(_routes: DemoRoutes, _state: CatalogueState): CatalogueEnt
                 { label: "Expired", href: "?status=eq:expired", count: 1 },
               ],
             }),
-            above: html`<div class="cluster">${Badge({ label: "UTM: spring-launch", variant: "code" })}${
-              Badge({ label: "Domain: brv.ly", variant: "code" })
-            }${Badge({ label: "QR: styled", variant: "code" })}</div>`,
+            above: html`<div class="cluster">${Badge({ label: "UTM: spring-launch", mono: true })}${
+              Badge({ label: "Domain: brv.ly", mono: true })
+            }${Badge({ label: "QR: styled", mono: true })}</div>`,
             csrfToken: "demo-token",
             selection: {
               action: "?bulk",

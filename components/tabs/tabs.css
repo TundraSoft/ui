@@ -135,10 +135,14 @@
 }
 
 /* TabLinks: the same strip, each tab a link to its own page. */
-a.tabs__tab {
+/* A tab with an icon, a count or a badge lays them out in one row. */
+.tabs__tab {
   display: inline-flex;
   align-items: center;
   gap: var(--space-2);
+}
+
+a.tabs__tab {
   text-decoration: none;
 }
 
@@ -149,18 +153,6 @@ a.tabs__tab {
 
 .tabs__icon {
   display: inline-flex;
-}
-
-.tabs__count {
-  min-width: 1.4em;
-  padding: 0 var(--space-1);
-  border-radius: var(--radius-full);
-  background: var(--color-surface-sunken);
-  color: var(--color-text-muted);
-  font-size: var(--font-size-2xs);
-  font-variant-numeric: tabular-nums;
-  line-height: 1.5;
-  text-align: center;
 }
 
 /*
@@ -477,4 +469,18 @@ a.tabs__tab {
   .tabs__clip {
     display: none;
   }
+}
+
+/* Sizes: the tab's height follows the control scale (sm inside a card or
+   a panel, lg for a page's top sections); the type steps with it. */
+.tabs--sm > .tabs__list > .tabs__tab {
+  min-height: var(--control-height-sm);
+  padding: var(--space-1) var(--space-3);
+  font-size: var(--font-size-sm);
+}
+
+.tabs--lg > .tabs__list > .tabs__tab {
+  min-height: var(--control-height-lg);
+  padding: var(--space-2) var(--space-5);
+  font-size: var(--font-size-lg);
 }

@@ -18,11 +18,16 @@
  * `javascript:` or `data:` value is dropped). A value that is not a
  * string or a number leaves what the template rendered.
  *
- * `uiLive.announce(text)` says something to a screen reader, politely,
- * from one visually hidden status region at the end of <body> — for news
- * about an element that is already gone (a LoadMore the swap replaced).
- * `uiLive.announcer()` creates the region ahead of the first message, so
- * the screen reader already knows it when the message lands.
+ * `uiLive.announce(text, { assertive })` says something to a screen
+ * reader, from a visually hidden region: politely by default, at once with
+ * `assertive` (errors). While a modal dialog is open it speaks through
+ * that dialog's own regions (shared/js/dialog.js makes them), because a
+ * modal dialog makes everything outside it inert, live regions included;
+ * otherwise through the page's two regions at the end of <body>. Toasts,
+ * the status island, LiveStatus, the notification bell, LiveFeed,
+ * Presence and LoadMore all speak this way. `uiLive.announcer()` creates
+ * the page's regions ahead of the first message, so the screen reader
+ * already knows them when the message lands.
  */
 (() => {
   const wanted = new Set();
@@ -82,41 +87,84 @@
     return root;
   }
 
-  let region = null;
-  let timer = 0;
-
-  function announcer() {
-    if (region && region.isConnected) return region;
-    region = document.querySelector("[data-ui-announcer]");
-    if (!region && document.body) {
-      region = document.createElement("div");
-      region.className = "sr-only";
-      region.setAttribute("role", "status");
-      region.setAttribute("aria-live", "polite");
-      region.setAttribute("aria-atomic", "true");
-      region.setAttribute("data-ui-announcer", "");
-      document.body.append(region);
-    }
-    return region;
+  /** A visually hidden live region: polite (`role="status"`) or assertive. */
+  function region(kind, hook) {
+    const el = document.createElement("div");
+    el.className = "sr-only";
+    if (kind === "polite") el.setAttribute("role", "status");
+    el.setAttribute("aria-live", kind);
+    el.setAttribute("aria-atomic", "true");
+    el.setAttribute(hook, kind);
+    return el;
   }
 
-  function announce(text) {
-    const el = announcer();
-    if (!el || typeof text !== "string" || !text) return;
-    clearTimeout(timer);
+  /** The page's two regions at the end of <body>; polite comes first, so `[data-ui-announcer]` finds it. */
+  function pageRegion(kind) {
+    const find = (k) => document.querySelector(`body > [data-ui-announcer="${k}"]`);
+    if (!find(kind) && document.body) {
+      for (const k of ["polite", "assertive"]) if (!find(k)) document.body.append(region(k, "data-ui-announcer"));
+    }
+    return find(kind);
+  }
+
+  /**
+   * Where a message is heard: the topmost open modal dialog's own region
+   * (everything outside a modal dialog is inert, live regions included),
+   * else the page's.
+   */
+  function target(kind) {
+    const dialog = globalThis.uiDialog?.top?.();
+    return dialog ? prepare(dialog)[kind] : pageRegion(kind);
+  }
+
+  /** A dialog's own two regions, made once (uiDialog.open makes them before showing it). */
+  function prepare(dialog) {
+    const out = {};
+    for (const kind of ["polite", "assertive"]) {
+      let el = dialog.querySelector(`:scope > [data-ui-dialog-announcer="${kind}"]`);
+      if (!el) dialog.append(el = region(kind, "data-ui-dialog-announcer"));
+      out[kind] = el;
+    }
+    return out;
+  }
+
+  /** The page's polite region, made ahead of the first message (both are made). */
+  function announcer() {
+    return pageRegion("polite");
+  }
+
+  const pending = new WeakMap(); // region → { timer, text }
+
+  /**
+   * Say `text` to a screen reader. `{ assertive: true }` interrupts (an
+   * error, a lost connection); the default waits its turn. Two messages
+   * within the same beat are read as one, in order; the same words twice
+   * in one beat, once.
+   */
+  function announce(text, options = {}) {
+    if (typeof text !== "string" || !text.trim()) return;
+    const el = target(options.assertive ? "assertive" : "polite");
+    if (!el) return;
+    const st = pending.get(el) ?? { timer: 0, text: "" };
+    // The same words twice in one beat (two LiveStatus on a page) are said once.
+    if (st.text === text || st.text.endsWith(` ${text}`)) return;
+    clearTimeout(st.timer);
+    st.text = st.text ? `${st.text} ${text}` : text;
     el.textContent = "";
     // A beat later: the same words twice in a row are still a change, and
     // a region created just now is known to the screen reader by then.
-    timer = setTimeout(() => {
-      el.textContent = text;
-      timer = setTimeout(() => {
+    st.timer = setTimeout(() => {
+      el.textContent = st.text;
+      st.text = "";
+      st.timer = setTimeout(() => {
         el.textContent = "";
       }, 5000);
     }, 60);
+    pending.set(el, st);
   }
 
   document.addEventListener("DOMContentLoaded", flush);
   addEventListener("load", flush);
 
-  globalThis.uiLive = { connect, fill, safeUrl, value, announce, announcer };
+  globalThis.uiLive = { connect, fill, safeUrl, value, announce, announcer, prepare };
 })();

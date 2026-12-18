@@ -17,7 +17,9 @@ Prose(props: ProseProps): Html
 Typography for flowing content the kit did not build — the HTML a
 Markdown renderer or a CMS hands back: headings, paragraphs, lists,
 quotes, code, tables, images, rules. Everything under `.prose` is
-styled by element, so the content needs no classes of its own.
+styled by element, so the content needs no classes of its own. A code
+block whose lines run past the edge becomes a named tab stop
+(shared/js/scroll.js), so the keyboard can scroll it.
 
 ### `proseHtml`
 
@@ -40,6 +42,14 @@ normally with `html` instead.
 - `"md"`
 - `"lg"`
 
+### `ProseLabels`
+
+The words a `Prose` block hands its script.
+
+| Prop | Type | Required | Description |
+| --- | --- | --- | --- |
+| `region` | `string` | yes | The name a code block (`<pre>`) gets while it is a tab stop (its lines overflow). @default "Code" |
+
 ### `ProseProps`
 
 | Prop | Type | Required | Description |
@@ -47,7 +57,12 @@ normally with `html` instead.
 | `content` | `Html` | yes | Rendered content — a document body, a Markdown preview, help text. |
 | `size` | `ProseSize` |  | Default: "md". |
 | `measure` | `boolean` |  | Cap the line length at `--layout-measure` (70ch). |
+| `labels` | `Partial` |  | Built-in text, any subset replaced — see {@link ProseLabels}. |
 | `attrs` | `Attrs` |  | Extra attributes on the wrapper; a `class` merges. |
+
+## Constants
+
+- `PROSE_LABELS`: `ProseLabels` — English defaults of {@link ProseLabels}.
 
 ## Usage
 
@@ -65,7 +80,7 @@ Prose({
 ```
 
 ```html
-<div class="prose prose--measure">
+<div class="prose prose--measure" data-label-region="Code">
   <h2>Refunds</h2>
   <p>
     A refund reaches the card within
@@ -87,7 +102,7 @@ Prose({
 ```
 
 ```html
-<div class="prose prose--sm">
+<div class="prose prose--sm" data-label-region="Code">
   <p>Escaped like any other markup: &lt;b&gt;not bold&lt;/b&gt;</p>
 </div>
 ```

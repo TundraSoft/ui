@@ -18,6 +18,14 @@ Header → content → footer. The simplest frame.
 
 ## Types
 
+### `StackedLayoutWidth`
+
+`StackedLayout`'s content width: `LayoutWidth` plus `bleed` (full-width bands).
+
+- `"fluid"`
+- `"boxed"`
+- `"bleed"`
+
 ### `StackedLayoutProps`
 
 | Prop | Type | Required | Description |
@@ -26,7 +34,8 @@ Header → content → footer. The simplest frame.
 | `subheader` | `Html` |  | A full-width second row under the header: an announcement or ticker strip, a secondary nav. Content wider than the screen scrolls inside the strip instead of widening the page. |
 | `content` | `Html` | yes |  |
 | `footer` | `Html` |  |  |
-| `width` | `"fluid" | "boxed" | "bleed"` |  | `fluid` (default) fills the frame, its content column padded by the gutter (and, from 1400px, capped at `--layout-max-width`); `boxed` caps and centres the column; `bleed` drops the column's padding and gap so each section spans the viewport and sets its own inner width — a marketing page of full-width bands. |
+| `width` | `StackedLayoutWidth` |  | `fluid` (default) fills the frame, its content column padded by the gutter (and, from 1400px, capped at `--layout-max-width`); `boxed` caps and centres the column; `bleed` drops the column's padding and gap so each section spans the viewport and sets its own inner width — a marketing page of full-width bands. |
+| `headerWidth` | `LayoutHeaderWidth` |  | Default: "full". |
 | `stickyHeader` | `boolean` |  | Header is sticky by default. |
 | `contentId` | `string` |  | Stable id for the swap/push region (§4). Default `main-content`. |
 | `attrs` | `Attrs` |  |  |

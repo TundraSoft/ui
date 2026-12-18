@@ -22,6 +22,8 @@ while the content loads.
 
 ### `RatioValue`
 
+A box's shape, width by height — the one vocabulary `Ratio` and `CardMedia` share.
+
 - `"16x9"`
 - `"4x3"`
 - `"1x1"`

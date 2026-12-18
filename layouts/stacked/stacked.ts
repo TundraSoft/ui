@@ -1,6 +1,11 @@
 import { type Html, html } from "@tundralibs/rapid/ui";
 import { type Attrs, classAttrs } from "../../shared/attrs.ts";
-import { frameHeader } from "../header.ts";
+import { frameHeader, type LayoutHeaderWidth } from "../header.ts";
+
+export type { LayoutHeaderWidth, LayoutWidth } from "../header.ts";
+
+/** `StackedLayout`'s content width: `LayoutWidth` plus `bleed` (full-width bands). */
+export type StackedLayoutWidth = "fluid" | "boxed" | "bleed";
 
 export type StackedLayoutProps = {
   /** Usually a `Navbar`. */
@@ -20,7 +25,9 @@ export type StackedLayoutProps = {
    * each section spans the viewport and sets its own inner width — a
    * marketing page of full-width bands.
    */
-  width?: "fluid" | "boxed" | "bleed";
+  width?: StackedLayoutWidth;
+  /** @default "full" */
+  headerWidth?: LayoutHeaderWidth;
   /** Header is sticky by default. */
   stickyHeader?: boolean;
   /** Stable id for the swap/push region (§4). Default `main-content`. */
@@ -36,6 +43,7 @@ export function StackedLayout(props: StackedLayoutProps): Html {
       props.attrs,
       props.width === "boxed" && "layout--boxed",
       props.width === "bleed" && "layout--bleed",
+      props.headerWidth === "boxed" && "layout--header-boxed",
       props.stickyHeader === false && "layout--static-header",
     )
   }>${frameHeader(props.header, props.subheader)}<main class="layout__content" id="${

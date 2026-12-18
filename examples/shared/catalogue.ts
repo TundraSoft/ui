@@ -10,14 +10,14 @@
 import { type Html, html } from "@tundralibs/rapid/ui";
 import { Alert, FormErrorAlert } from "../../components/alert/alert.ts";
 import { Avatar, AvatarGroup } from "../../components/avatar/avatar.ts";
-import { Badge, Chip } from "../../components/badge/badge.ts";
+import { Badge, Chip, Count } from "../../components/badge/badge.ts";
 import { Breadcrumb } from "../../components/breadcrumb/breadcrumb.ts";
 import { Button, ButtonGroup, CopyButton } from "../../components/button/button.ts";
 import { Card, CardBody, CardFooter, CardHeader, CardMedia } from "../../components/card/card.ts";
 import { Chart, chartTypes } from "../../components/chart/chart.ts";
 import { Checkbox, Choice, ChoiceGroup, Radio } from "../../components/choice/choice.ts";
 import { Accordion, Collapsible } from "../../components/collapsible/collapsible.ts";
-import { Combobox, ComboboxCreated, ComboboxList, TagInput } from "../../components/combobox/combobox.ts";
+import { Combobox, ComboboxCreated, ComboboxList, type ComboboxTone } from "../../components/combobox/combobox.ts";
 import { ConsentBanner } from "../../components/consent/consent.ts";
 import { Command, CommandList } from "../../components/command/command.ts";
 import { CardFields } from "../../components/card-fields/card-fields.ts";
@@ -31,12 +31,12 @@ import { Dropzone } from "../../components/dropzone/dropzone.ts";
 import { Editor } from "../../components/editor/editor.ts";
 import { cases as editorLiveCases } from "./catalogue/editor-live.ts";
 import { Empty } from "../../components/empty/empty.ts";
-import { FormActions, FormField, FormGrid } from "../../components/form-field/form-field.ts";
+import { FormActions, FormField, FormFieldset, FormGrid } from "../../components/form-field/form-field.ts";
 import { CsrfField, Form } from "../../components/form/form.ts";
 import { Grid, GridCol } from "../../components/grid/grid.ts";
 import { Counter, FloatingInput, Input, InputGroup, InputIcon } from "../../components/input/input.ts";
 import { flags, sampleCountries } from "./flags.ts";
-import { Menu } from "../../components/menu/menu.ts";
+import { Menu, MENU_SEPARATOR, type MenuItem } from "../../components/menu/menu.ts";
 import { ConfirmModal, Modal } from "../../components/modal/modal.ts";
 import { Navbar } from "../../components/navbar/navbar.ts";
 import { cases as navbarCases } from "./catalogue/navbar.ts";
@@ -60,7 +60,7 @@ import { Toast, ToastRegion, ToastTemplate, undoAttrs, UndoToast } from "../../c
 import { ListGroup } from "../../components/list-group/list-group.ts";
 import { renderAttrs } from "../../shared/attrs.ts";
 import { Toolbar } from "../../components/toolbar/toolbar.ts";
-import { InfoTip, tipAttrs, Tooltip } from "../../components/tooltip/tooltip.ts";
+import { InfoTip, tipAttrs } from "../../components/tooltip/tooltip.ts";
 import { Wizard } from "../../components/wizard/wizard.ts";
 import { Icon } from "../../shared/icons.ts";
 import { chartSamples } from "./charts.ts";
@@ -83,7 +83,6 @@ import { entry as siteFooterEntry } from "./catalogue/site-footer.ts";
 import { entry as revealEntry } from "./catalogue/reveal.ts";
 import { entry as listGroupEntry } from "./catalogue/list-group.ts";
 import { entry as toggleEntry } from "./catalogue/toggle.ts";
-import { entry as kbdEntry } from "./catalogue/kbd.ts";
 import { entry as effectsEntry } from "./catalogue/effects.ts";
 import { entry as rollingNumberEntry } from "./catalogue/rolling-number.ts";
 import { entry as resendEntry } from "./catalogue/resend.ts";
@@ -313,7 +312,6 @@ const GROUP_OF: Record<string, CatalogueGroup> = {
   reveal: "marketing",
   "list-group": "navigation",
   "toggle": "actions",
-  "kbd": "actions",
   "rating": "forms",
   "separator": "cards",
   "ratio": "cards",
@@ -390,7 +388,6 @@ const splitEntries: ((routes: DemoRoutes, state: CatalogueState) => CatalogueEnt
   revealEntry,
   listGroupEntry,
   toggleEntry,
-  kbdEntry,
   effectsEntry,
   rollingNumberEntry,
   resendEntry,
@@ -445,6 +442,26 @@ const splitEntries: ((routes: DemoRoutes, state: CatalogueState) => CatalogueEnt
 ];
 
 const c = (label: string, html: Html): CatalogueCase => ({ label, html });
+const menuModelItems: MenuItem[] = [
+  { label: "Duplicate", icon: Icon("copy", { size: 16 }), shortcut: "d u", attrs: { "data-cat-noop": "" } },
+  { label: "Export", icon: Icon("download", { size: 16 }), post: "?export=1" },
+  { label: "Share (owner only)", href: "#share", disabled: true },
+  MENU_SEPARATOR,
+  { label: "Show archived", type: "checkbox", checked: true, name: "archived" },
+  { label: "List", type: "radio", name: "view", value: "list", checked: true },
+  { label: "Grid", type: "radio", name: "view", value: "grid" },
+  MENU_SEPARATOR,
+  { label: "Delete", icon: Icon("trash", { size: 16 }), danger: true, attrs: { "data-confirm": "Delete it?" } },
+];
+
+const dropdownModelItems: MenuItem[] = [
+  { label: "New file", shortcut: "n f" },
+  { label: "Open recent", children: [{ label: "notes.txt", href: "#notes" }, { label: "plan.md", href: "#plan" }] },
+  { label: "Word wrap", type: "checkbox", checked: false, name: "wrap" },
+  MENU_SEPARATOR,
+  { label: "Close all", post: "?close=all", danger: true },
+];
+
 const row = (...items: Html[]) =>
   html`
     <div class="cat-row">${items}</div>
@@ -528,6 +545,15 @@ const cities = [
   "Warsaw",
   "Zürich",
 ];
+/** One option per `ComboboxTone`: a status filter's choices. */
+const statusTones: { value: string; label: string; tone: ComboboxTone }[] = [
+  { value: "draft", label: "Draft", tone: "neutral" },
+  { value: "review", label: "In review", tone: "accent" },
+  { value: "live", label: "Live", tone: "success" },
+  { value: "paused", label: "Paused", tone: "warning" },
+  { value: "failed", label: "Failed", tone: "danger" },
+  { value: "scheduled", label: "Scheduled", tone: "info" },
+];
 const cityOptions = cities.map((label) => ({ value: label.toLowerCase().replace(/[^a-z]+/g, "-"), label }));
 
 /** One required-field form: plain (the browser checks) or Form({ validate }). */
@@ -561,28 +587,29 @@ const img = (seed: number, w = 600, h = 338) => `https://picsum.photos/seed/${se
 
 const alertVariants = ["neutral", "success", "warning", "danger", "info"] as const;
 const avatarSizes = ["sm", "md", "lg"] as const;
-const badgeVariants = ["neutral", "primary", "accent", "success", "warning", "danger", "info", "code"] as const;
+const badgeTones = ["neutral", "accent", "success", "warning", "danger", "info"] as const;
+const badgeSizes = ["sm", "md", "lg"] as const;
 const buttonVariants = ["primary", "secondary", "outline", "subtle", "ghost", "accent", "danger"] as const;
 const buttonSizes = ["sm", "md", "lg"] as const;
 const cardVariants = ["outlined", "elevated", "flat", "danger"] as const;
 const cardOrientations = ["vertical", "horizontal"] as const;
 const cardTags = ["div", "a", "button"] as const;
-const cardMediaRatios = ["wide", "square", "tall", "banner"] as const;
+const cardMediaRatios = ["16x9", "4x3", "1x1", "21x9", "3x4", "9x16"] as const;
 const choiceTypes = ["checkbox", "radio"] as const;
 const emptyVariants = ["card", "inline", "page"] as const;
-const emptyTones = ["default", "error"] as const;
+const emptyTones = ["neutral", "danger"] as const;
 const inputSizes = ["sm", "md", "lg"] as const;
 const skeletonVariants = ["text", "title", "block", "avatar", "circle"] as const;
 const skeletonWidths = ["xs", "sm", "md", "lg", "xl", "half", "full"] as const;
-const statTones = ["neutral", "primary", "success", "warning", "danger", "info"] as const;
+const statTones = ["neutral", "accent", "success", "warning", "danger", "info"] as const;
 const toastVariants = ["neutral", "success", "warning", "danger", "info", "ink"] as const;
 const timelineStatuses = ["done", "current", "pending"] as const;
 const timelineTones = ["neutral", "success", "warning", "danger", "info", "accent"] as const;
-const wizardStatuses = ["pending", "active", "done"] as const;
+const wizardStatuses = ["pending", "active", "done", "error"] as const;
 const popoverAligns = ["center", "start", "end"] as const;
 const tooltipSides = ["top", "bottom", "start", "end"] as const;
 const dropdownAligns = ["start", "end"] as const;
-const segmentedSizes = ["sm", "md"] as const;
+const segmentedSizes = ["sm", "md", "lg"] as const;
 const otpModes = ["numeric", "alphanumeric"] as const;
 const gridSpans = [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12] as const;
 
@@ -619,7 +646,7 @@ function panelInCell(kind: string): Html {
     default:
       return Popover({
         id,
-        label: "A popover in a cell",
+        ariaLabel: "A popover in a cell",
         trigger: PopoverTrigger({ controls: id, label: "Details" }),
         content: html`
           <p>This panel leaves the table's scroll box while it is open.</p>
@@ -670,7 +697,7 @@ const badgeItems = [
     href: "#",
     icon: Icon("shield", { size: 16 }),
     badge: "2 open",
-    badgeVariant: "danger" as const,
+    badgeTone: "danger" as const,
   },
   {
     label: "Link setup",
@@ -705,6 +732,17 @@ function entries(routes: DemoRoutes, state: CatalogueState): Omit<CatalogueEntry
             Alert({ variant: "info", icon: false, body: "No icon" }),
           ),
         ),
+        c(
+          "dismissible + storageKey — dismissed once, gone on later visits in this browser (#cat-alert-stored)",
+          Alert({
+            id: "cat-alert-stored",
+            variant: "info",
+            title: "Exports now include tags",
+            body: "Dismiss it and reload: it stays dismissed.",
+            dismissible: true,
+            storageKey: "cat-alert-exports",
+          }),
+        ),
         c("FormErrorAlert (RapidFormError)", FormErrorAlert(formError)),
         c(
           "role — status by default for neutral/success/info, alert for warning/danger; override or none (#cat-alert-roles)",
@@ -726,7 +764,7 @@ function entries(routes: DemoRoutes, state: CatalogueState): Omit<CatalogueEntry
               variant: "warning",
               title: "Choose which domains stay",
               body: "Your plan includes 3 domains; you have 5.",
-              aside: Badge({ label: "3 days left", variant: "warning" }),
+              aside: Badge({ label: "3 days left", tone: "warning" }),
             })}${Alert({
               variant: "info",
               role: "note",
@@ -799,7 +837,7 @@ function entries(routes: DemoRoutes, state: CatalogueState): Omit<CatalogueEntry
               })
             ),
             ...avatarSizes.map((size) =>
-              Avatar({ src: img(7, 96, 96), alt: "Photo", size, status: "online", statusLabel: "Active now" })
+              Avatar({ src: img(7, 96, 96), alt: "Photo", size, status: "online", labels: { online: "Active now" } })
             ),
           ),
         ),
@@ -835,14 +873,26 @@ function entries(routes: DemoRoutes, state: CatalogueState): Omit<CatalogueEntry
     {
       name: "badge",
       cases: [
-        c("Badge variants", row(...badgeVariants.map((variant) => Badge({ label: variant, variant })))),
-        c("Badge dot", row(...badgeVariants.map((variant) => Badge({ label: variant, variant, dot: true })))),
+        c("Badge tones", row(...badgeTones.map((tone) => Badge({ label: tone, tone })))),
+        c("Badge dot", row(...badgeTones.map((tone) => Badge({ label: tone, tone, dot: true })))),
+        c("Badge sizes", row(...badgeSizes.map((size) => Badge({ label: size, size, tone: "info" })))),
+        c("Badge mono", row(Badge({ label: "v0.39.0", mono: true }), Badge({ label: "req_01J8ZK", mono: true }))),
+        c(
+          "Count — the one count pill (#cat-count)",
+          html`<div class="cluster" id="cat-count">${[
+            Count({ value: 12 }),
+            Count({ value: 1204 }),
+            Count({ value: "1.2K", title: "1,204" }),
+            ...badgeTones.slice(1).map((tone) => Count({ value: 3, tone })),
+            Count({ value: 7, alert: true }),
+          ]}</div>`,
+        ),
         c(
           "Chip",
           row(
             Chip({ label: "Plain" }),
             Chip({ label: "Removable", removable: true }),
-            Chip({ label: "Static", static: true }),
+            Chip({ label: html`${Icon("tag", { size: 12 })} Billing`, ariaLabel: "Billing", removable: true }),
           ),
         ),
       ],
@@ -855,6 +905,20 @@ function entries(routes: DemoRoutes, state: CatalogueState): Omit<CatalogueEntry
           Breadcrumb({ items: [{ label: "Home", href: "#" }, { label: "Settings", href: "#" }, { label: "Profile" }] }),
         ),
         c("single", Breadcrumb({ items: [{ label: "Home" }] })),
+        c(
+          "a crumb's attrs — a rAPId swap on the link (data-action, data-target, data-push); the separators are not read",
+          Breadcrumb({
+            items: [
+              {
+                label: "Home",
+                href: "#",
+                attrs: { "data-action": "#", "data-target": "#main-content", "data-push": "" },
+              },
+              { label: "Projects", href: "#" },
+              { label: "Atlas" },
+            ],
+          }),
+        ),
         c(
           "collapse — the middle folds into … when the trail does not fit (#cat-bc-fold)",
           html`
@@ -877,6 +941,22 @@ function entries(routes: DemoRoutes, state: CatalogueState): Omit<CatalogueEntry
         c("Button variants", row(...buttonVariants.map((variant) => Button({ label: variant, variant })))),
         c("Button sizes", row(...buttonSizes.map((size) => Button({ label: size, size })))),
         c(
+          "disabled — every variant; ghost and subtle stay transparent, outline keeps a frame (#cat-btn-off-*)",
+          row(
+            ...buttonVariants.map((variant) =>
+              Button({ id: `cat-btn-off-${variant}`, label: variant, variant, disabled: true })
+            ),
+          ),
+        ),
+        c(
+          "loading — aria-disabled + aria-busy, read as “…, loading”; a click or key press does nothing (#cat-btn-loading)",
+          row(
+            Button({ id: "cat-btn-loading", label: "Save", loading: true }),
+            Button({ label: "Delete", variant: "danger", loading: true }),
+            Button({ label: "Export", variant: "outline", loading: true, href: "#export" }),
+          ),
+        ),
+        c(
           "states",
           row(
             Button({ label: "Disabled", disabled: true }),
@@ -891,7 +971,15 @@ function entries(routes: DemoRoutes, state: CatalogueState): Omit<CatalogueEntry
           row(
             Button({ label: "Start", iconStart: Icon("plus", { size: 15 }) }),
             Button({ label: "End", iconEnd: Icon("chevronDown", { size: 15 }) }),
-            Button({ iconOnly: true, iconStart: Icon("search", { size: 16 }), attrs: { "aria-label": "Search" } }),
+            Button({ iconOnly: true, iconStart: Icon("search", { size: 16 }), label: "Search" }),
+            Button({
+              id: "cat-btn-icon-name",
+              iconOnly: true,
+              variant: "ghost",
+              iconStart: Icon("trash", { size: 16 }),
+              label: "Delete",
+              ariaLabel: "Delete invoice INV-2048",
+            }),
           ),
         ),
         c("block", Button({ label: "Block", block: true })),
@@ -955,16 +1043,59 @@ function entries(routes: DemoRoutes, state: CatalogueState): Omit<CatalogueEntry
           row(
             CopyButton({ id: "cat-copy", value: "https://go.acme.com/spring" }),
             CopyButton({ value: "brv_ak_7f2c", label: "Copy key", icon: false, variant: "ghost" }),
-            CopyButton({ id: "cat-copy-icon", value: "brv_ak_7f2c", label: false, ariaLabel: "Copy key id" }),
+            CopyButton({ id: "cat-copy-icon", value: "brv_ak_7f2c", iconOnly: true, label: "Copy key id" }),
           ),
         ),
         c(
-          "ButtonGroup (see dropdown for the split-button caret)",
+          'ButtonGroup — a named role="group" (see dropdown for the split-button caret) (#cat-btn-group)',
           ButtonGroup({
+            ariaLabel: "Range",
+            orientation: "horizontal",
+            attrs: { id: "cat-btn-group" },
             buttons: [
               Button({ label: "Day", variant: "outline" }),
               Button({ label: "Week", variant: "outline" }),
               Button({ label: "Month", variant: "outline" }),
+            ],
+          }),
+        ),
+        c(
+          "ButtonGroup sizes sm / lg — every button follows the group (#cat-btn-group-sm, #cat-btn-group-lg)",
+          row(
+            ...(["sm", "lg"] as const).map((size) =>
+              ButtonGroup({
+                ariaLabel: `Alignment, ${size}`,
+                size,
+                attrs: { id: `cat-btn-group-${size}` },
+                buttons: [
+                  Button({
+                    iconOnly: true,
+                    iconStart: Icon("chevronLeft", { size: 15 }),
+                    label: "Previous",
+                    variant: "outline",
+                  }),
+                  Button({ label: "Today", variant: "outline" }),
+                  Button({
+                    iconOnly: true,
+                    iconStart: Icon("chevronRight", { size: 15 }),
+                    label: "Next",
+                    variant: "outline",
+                  }),
+                ],
+              })
+            ),
+          ),
+        ),
+        c(
+          "ButtonGroup vertical (#cat-btn-group-v)",
+          ButtonGroup({
+            ariaLabel: "Move",
+            orientation: "vertical",
+            attrs: { id: "cat-btn-group-v" },
+            buttons: [
+              Button({ label: "Move up", variant: "outline" }),
+              Button({ label: "Move down", variant: "outline" }),
+              Button({ label: "Remove", variant: "outline" }),
             ],
           }),
         ),
@@ -1011,6 +1142,20 @@ function entries(routes: DemoRoutes, state: CatalogueState): Omit<CatalogueEntry
               title: ratio,
             }),
           )
+        ),
+        c(
+          "title as a real heading: h3 by default, headingLevel 2 here; a button-like card (as button, or interactive) keeps a plain title (#cat-card-heading, #cat-card-press)",
+          caseRow(
+            Card({ id: "cat-card-heading", headingLevel: 2, title: "Monthly report", subtitle: "An h2", body: lorem }),
+            Card({
+              id: "cat-card-press",
+              interactive: true,
+              title: "Press me",
+              subtitle: "Enter or Space activates it, like a button",
+              body: lorem,
+              attrs: { "data-demo-pressed": "0" },
+            }),
+          ),
         ),
         c(
           "selected + footerSplit + avatar + actions (not interactive: a card holding its own controls is never one control)",
@@ -1069,6 +1214,19 @@ function entries(routes: DemoRoutes, state: CatalogueState): Omit<CatalogueEntry
             type: "line",
             height: 300,
             series: [{ name: "Clicks", data: [4, 6, 5, 9, 7, 11] }],
+          }),
+        ),
+        c(
+          "summary + the series as a table — read by a screen reader, shown when the engine never loads (#cat-chart-summary)",
+          Chart({
+            id: "cat-chart-summary",
+            type: "line",
+            height: 200,
+            title: "Revenue and costs",
+            summary: "Revenue rose from 12 to 19 over six months; costs stayed near 8.",
+            series: [{ name: "Revenue", data: [12, 13, 15, 14, 17, 19] }, { name: "Costs", data: [8, 8, 9, 8, 8, 9] }],
+            categories: ["Jan", "Feb", "Mar", "Apr", "May", "Jun"],
+            format: "integer",
           }),
         ),
         c(
@@ -1225,10 +1383,22 @@ function entries(routes: DemoRoutes, state: CatalogueState): Omit<CatalogueEntry
                 label: "I agree to the processing terms",
                 hint: "Needed before we can create the workspace.",
                 required: true,
-                attrs: { "data-msg-required": "Tick the box to go on." },
+                requiredMessage: "Tick the box to go on.",
               })}${FormActions({ content: Button({ label: "Create", type: "submit" }) })}
             `,
           }),
+        ),
+        c(
+          "sizes sm / md / lg — the box is half a control height (#cat-ch-sm, #cat-ch-lg)",
+          row(
+            Checkbox({ id: "cat-ch-sm", label: "Small", size: "sm", checked: true }),
+            Checkbox({ id: "cat-ch-md", label: "Medium", checked: true }),
+            Radio({ id: "cat-ch-lg", name: "cat-ch-size", label: "Large", size: "lg", checked: true }),
+          ),
+        ),
+        c(
+          "disabled with a hint — disabled text at the disabled token, not half opacity (#cat-ch-off)",
+          Checkbox({ id: "cat-ch-off", label: "Archived projects", hint: "Turned off by your admin.", disabled: true }),
         ),
       ],
     },
@@ -1253,6 +1423,29 @@ function entries(routes: DemoRoutes, state: CatalogueState): Omit<CatalogueEntry
               title: "Third",
               content: lorem,
             }],
+          }),
+        ),
+        c(
+          "Collapsible meta (a count beside the title) and headingLevel 4 (#cat-col-meta)",
+          Collapsible({
+            id: "cat-col-meta",
+            title: "Filters",
+            meta: html`${Badge({ label: "3", tone: "accent" })}`,
+            headingLevel: 4,
+            content: lorem,
+          }),
+        ),
+        c(
+          "Accordion multiple — rows open independently, headingLevel 2 (#cat-acc-multi)",
+          Accordion({
+            id: "cat-acc-multi",
+            multiple: true,
+            headingLevel: 2,
+            items: [
+              { title: "Notifications", meta: "2 on", content: lorem, defaultOpen: true },
+              { title: "Privacy", content: lorem, defaultOpen: true },
+              { title: "Billing", content: lorem },
+            ],
           }),
         ),
         c(
@@ -1484,7 +1677,7 @@ function entries(routes: DemoRoutes, state: CatalogueState): Omit<CatalogueEntry
               open: true,
               query: "zzz",
               options: [],
-              emptyText: "Nobody matches.",
+              labels: { empty: "Nobody matches." },
             })}</div>
           `,
         ),
@@ -1568,7 +1761,7 @@ function entries(routes: DemoRoutes, state: CatalogueState): Omit<CatalogueEntry
               creatable: true,
               open: true,
               query: "Zanz",
-              createLabel: 'Add "{value}" as a new label',
+              labels: { create: 'Add "{value}" as a new label' },
               options: cityOptions.slice(0, 6).filter((o) => matches(o.label, "Zanz")),
             })}</div>
           `,
@@ -1639,71 +1832,91 @@ function entries(routes: DemoRoutes, state: CatalogueState): Omit<CatalogueEntry
           `,
         ),
         c(
-          "TagInput — Enter, a comma or a pasted list makes tokens; Backspace in the empty box selects the last one, then removes it (#cat-tags)",
-          TagInput({
+          "Combobox({ tags }) — Enter, a comma or a pasted list makes tokens; Backspace in the empty box selects the last one, then removes it (#cat-tags)",
+          Combobox({
+            multi: true,
+            creatable: true,
+            tags: true,
+            options: [],
+
             id: "cat-tags",
             name: "tags",
             label: "Tags",
-            value: ["design", "ops"],
+            selected: ["design", "ops"],
             placeholder: "Add a tag…",
             hint: "Press Enter or type a comma. Paste a list to add several.",
           }),
         ),
         c(
-          "TagInput — required, max: 4, maxLength: 12, pattern — in Form({ validate }) (#cat-tags-form) and in a plain form (#cat-tags-plain); a refused tag stays in the box with the reason",
+          "Combobox({ tags }) — required, max: 4, maxLength: 12, pattern — in Form({ validate }) (#cat-tags-form) and in a plain form (#cat-tags-plain); a refused tag stays in the box with the reason",
           html`
             <div class="stack">${tokenForm(
               "cat-tags-form",
               true,
-              TagInput({
+              Combobox({
+                multi: true,
+                creatable: true,
+                tags: { max: 4, maxLength: 12, pattern: "[a-z0-9-]+" },
+                options: [],
+
                 id: "cat-tags-rules",
                 name: "labels",
                 label: "Labels",
-                value: ["bug"],
+                selected: ["bug"],
                 required: true,
-                max: 4,
-                maxLength: 12,
-                pattern: "[a-z0-9-]+",
                 hint: "Lowercase letters, digits and dashes; four at most.",
               }),
             )}${tokenForm(
               "cat-tags-plain",
               false,
-              TagInput({
+              Combobox({
+                multi: true,
+                creatable: true,
+                tags: { pattern: "[a-z0-9-]+" },
+                options: [],
+
                 id: "cat-tags-plain-rules",
                 name: "labels",
                 label: "Labels (plain form)",
                 required: true,
-                pattern: "[a-z0-9-]+",
               }),
             )}</div>
           `,
         ),
         c(
-          "TagInput — suggestions: a creatable multi Combobox; the list opens as you type and ends with a row that adds the text (#cat-tags-suggest)",
+          "Combobox({ tags }) — suggestions: a creatable multi Combobox; the list opens as you type and ends with a row that adds the text (#cat-tags-suggest)",
           html`
-            <div class="cat-room">${TagInput({
+            <div class="cat-room">${Combobox({
+              multi: true,
+              creatable: true,
+              tags: true,
+
               id: "cat-tags-suggest",
               name: "skills",
               label: "Skills",
-              value: ["TypeScript"],
-              suggestions: ["TypeScript", "Deno", "PostCSS", "Puppeteer", "Accessibility", "Design systems"],
+              selected: ["TypeScript"],
+              options: ["TypeScript", "Deno", "PostCSS", "Puppeteer", "Accessibility", "Design systems"].map((tag) => ({
+                value: tag,
+                label: tag,
+              })),
             })}</div>
           `,
         ),
         c(
-          'TagInput — separators: [";", " "], suggestions that open on focus, addOnBlur: false, no visible label (ariaLabel), labels reworded (#cat-tags-sep)',
+          'Combobox({ tags }) — separators: [";", " "], suggestions that open on focus, addOnBlur: false, no visible label (ariaLabel), labels reworded (#cat-tags-sep)',
           html`
-            <div class="cat-room">${TagInput({
+            <div class="cat-room">${Combobox({
+              multi: true,
+              creatable: true,
+              tags: { separators: [";", " "], addOnBlur: false },
+
               id: "cat-tags-sep",
               name: "to",
               ariaLabel: "Recipients",
               placeholder: "name@example.com",
-              value: ["ada@acme.io"],
-              separators: [";", " "],
-              addOnBlur: false,
+              selected: ["ada@acme.io"],
               openOn: "focus",
-              suggestions: ["ada@acme.io", "grace@acme.io", "alan@acme.io"],
+              options: ["ada@acme.io", "grace@acme.io", "alan@acme.io"].map((tag) => ({ value: tag, label: tag })),
               labels: {
                 remove: "Drop {label}",
                 added: "{label} is in.",
@@ -1715,44 +1928,64 @@ function entries(routes: DemoRoutes, state: CatalogueState): Omit<CatalogueEntry
           `,
         ),
         c(
-          "TagInput — disabled (#cat-tags-off); a server-rendered error on the list it was sent (#cat-tags-err)",
+          "Combobox({ tags }) — disabled (#cat-tags-off); a server-rendered error on the list it was sent (#cat-tags-err)",
           html`
-            <div class="stack">${TagInput({
+            <div class="stack">${Combobox({
+              multi: true,
+              creatable: true,
+              tags: true,
+              options: [],
+
               id: "cat-tags-off",
               name: "tags",
               label: "Tags (locked)",
-              value: ["archived", "2024"],
+              selected: ["archived", "2024"],
               disabled: true,
-            })}${TagInput({
+            })}${Combobox({
+              multi: true,
+              creatable: true,
+              tags: true,
+              options: [],
+
               id: "cat-tags-err",
               name: "tags",
               label: "Tags",
-              value: ["ok", "Not Valid!"],
+              selected: ["ok", "Not Valid!"],
               error: "“Not Valid!” is not a valid tag.",
               hint: "Lowercase letters, digits and dashes.",
             })}</div>
           `,
         ),
         c(
-          "TagInput — right to left (#cat-tags-rtl)",
+          "Combobox({ tags }) — right to left (#cat-tags-rtl)",
           html`
-            <div dir="rtl">${TagInput({
+            <div dir="rtl">${Combobox({
+              multi: true,
+              creatable: true,
+              tags: true,
+              options: [],
+
               id: "cat-tags-rtl",
               name: "tags",
               label: "Tags, right to left",
-              value: ["design", "ops", "urgent"],
+              selected: ["design", "ops", "urgent"],
               placeholder: "Add a tag…",
             })}</div>
           `,
         ),
         c(
-          "TagInput — tokens wrap in a narrow column, and one with no place to break still stays inside the field (#cat-tags-narrow)",
+          "Combobox({ tags }) — tokens wrap in a narrow column, and one with no place to break still stays inside the field (#cat-tags-narrow)",
           html`
-            <div class="cat-narrow">${TagInput({
+            <div class="cat-narrow">${Combobox({
+              multi: true,
+              creatable: true,
+              tags: true,
+              options: [],
+
               id: "cat-tags-narrow",
               name: "tags",
               label: "Narrow",
-              value: [
+              selected: [
                 "internationalisation_localisation_accessibility_performance",
                 "short",
                 "medium-length",
@@ -1760,6 +1993,36 @@ function entries(routes: DemoRoutes, state: CatalogueState): Omit<CatalogueEntry
               ],
             })}</div>
           `,
+        ),
+        c(
+          "option tones — dot and data-tone on options and tokens (#cat-cb-tone)",
+          Combobox({
+            id: "cat-cb-tone",
+            name: "states",
+            label: "States",
+            multi: true,
+            selected: ["live", "failed"],
+            options: statusTones,
+          }),
+        ),
+        c(
+          "sizes sm / lg (#cat-cb-sm, #cat-cb-lg)",
+          caseRow(
+            Combobox({
+              id: "cat-cb-sm",
+              name: "csm",
+              size: "sm",
+              ariaLabel: "Small",
+              options: cityOptions.slice(0, 4),
+            }),
+            Combobox({
+              id: "cat-cb-lg",
+              name: "clg",
+              size: "lg",
+              ariaLabel: "Large",
+              options: cityOptions.slice(0, 4),
+            }),
+          ),
         ),
       ],
     },
@@ -1790,15 +2053,48 @@ function entries(routes: DemoRoutes, state: CatalogueState): Omit<CatalogueEntry
           }),
         ),
         c(
+          'commands that act — attrs (the theme toggle, a toast), keywords (type "night" or "theme"), value, an Html icon; command:run fires first and can take over (#cat-cmd-run)',
+          html`${
+            Command({
+              id: "cat-cmd-run",
+              inline: true,
+              items: [
+                {
+                  label: "Toggle dark mode",
+                  group: "Actions",
+                  icon: "moon",
+                  keywords: ["theme", "night", "light"],
+                  attrs: { "data-theme-toggle": "" },
+                },
+                {
+                  label: "Say hello",
+                  group: "Actions",
+                  icon: Icon("send", { size: 16 }),
+                  value: "hello",
+                  attrs: { "data-toast-open": "#cat-cmd-toast" },
+                },
+                {
+                  label: "Browse invoices",
+                  group: "Pages",
+                  icon: "invoice",
+                  href: "#cat-cmd-run",
+                  keywords: ["bills"],
+                },
+              ],
+            })
+          }<template id="cat-cmd-toast">${
+            Toast({ body: "Hello from the palette.", variant: "info", dismissible: true })
+          }</template>`,
+        ),
+        c(
           "inline empty + placeholder + label",
           Command({
             id: "cat-cmd-2",
             inline: true,
             query: "zzz",
             items: [],
-            emptyText: "Nothing.",
-            placeholder: "Type a command",
-            label: "Commands",
+            labels: { empty: "Nothing.", placeholder: "Type a command" },
+            ariaLabel: "Commands",
           }),
         ),
         c("floating (closed; ⌘K opens)", Command({ id: "cat-cmd-3", items: [{ label: "Only in the palette" }] })),
@@ -1932,8 +2228,7 @@ function entries(routes: DemoRoutes, state: CatalogueState): Omit<CatalogueEntry
             }, {
               key: "status",
               label: "Status",
-              render: (r) =>
-                Badge({ label: r.status, variant: r.status === "Active" ? "success" : "neutral", dot: true }),
+              render: (r) => Badge({ label: r.status, tone: r.status === "Active" ? "success" : "neutral", dot: true }),
             }, { key: "amount", label: "Amount", numeric: true }],
             rows,
             rowKey: (r) => r.id,
@@ -1946,7 +2241,7 @@ function entries(routes: DemoRoutes, state: CatalogueState): Omit<CatalogueEntry
             rowActions: (r) =>
               RowActions({
                 id: `cat-dt-row-${r.id}`,
-                label: `Actions for ${r.name}`,
+                ariaLabel: `Actions for ${r.name}`,
                 items: [{ label: "Edit", href: "#" }, { label: "Duplicate", href: "#" }, {
                   label: "Remove",
                   href: "#",
@@ -1992,7 +2287,7 @@ function entries(routes: DemoRoutes, state: CatalogueState): Omit<CatalogueEntry
             rowActions: (r) =>
               RowActions({
                 id: `cat-dt-pin-row-${r.id}`,
-                label: `Actions for ${r.name}`,
+                ariaLabel: `Actions for ${r.name}`,
                 items: [{ label: "Edit", href: "#" }, { label: "Remove", href: "#", danger: true }],
               }),
           }),
@@ -2009,7 +2304,7 @@ function entries(routes: DemoRoutes, state: CatalogueState): Omit<CatalogueEntry
             rowActions: (r) =>
               RowActions({
                 id: `cat-dt-strip-row-${r.id}`,
-                label: `Actions for ${r.name}`,
+                ariaLabel: `Actions for ${r.name}`,
                 items: longStripActions,
               }),
           }),
@@ -2029,7 +2324,7 @@ function entries(routes: DemoRoutes, state: CatalogueState): Omit<CatalogueEntry
               RowActions({
                 id: `cat-dt-menu-${r.id}`,
                 display: "menu",
-                label: `Actions for ${r.name}`,
+                ariaLabel: `Actions for ${r.name}`,
                 items: [
                   { label: "Edit", href: "#" },
                   { label: "Duplicate", attrs: { "data-cat-dt-menu-dup": r.id } },
@@ -2050,13 +2345,13 @@ function entries(routes: DemoRoutes, state: CatalogueState): Omit<CatalogueEntry
             rowActions: (r) =>
               RowActions({
                 id: `cat-dt-strip-card-${r.id}`,
-                label: `Actions for ${r.name}`,
+                ariaLabel: `Actions for ${r.name}`,
                 items: longStripActions,
               }),
           }),
         ),
         c(
-          "A Tooltip and a Dropdown in the pinned cell: both paint above the sticky header and the next rows (#cat-dt-float)",
+          "A tipAttrs tooltip and a Dropdown in the pinned cell: both paint above the sticky header and the next rows (#cat-dt-float)",
           DataTable<Row>({
             id: "cat-dt-float",
             pinEnd: true,
@@ -2065,10 +2360,11 @@ function entries(routes: DemoRoutes, state: CatalogueState): Omit<CatalogueEntry
             rowKey: (r) => r.id,
             rowActions: (r) =>
               html`
-                ${Tooltip({
-                  id: `cat-dt-float-tip-${r.id}`,
-                  trigger: Button({ label: "Pause", size: "sm", variant: "ghost" }),
-                  content: "Pause this row",
+                ${Button({
+                  label: "Pause",
+                  size: "sm",
+                  variant: "ghost",
+                  attrs: tipAttrs("Pause this row"),
                 })}${Dropdown({
                   id: `cat-dt-float-menu-${r.id}`,
                   trigger: "More",
@@ -2106,7 +2402,7 @@ function entries(routes: DemoRoutes, state: CatalogueState): Omit<CatalogueEntry
           "pinEnd — no rowActions, so the last column is pinned (#cat-dt-pin-last)",
           DataTable<Row>({
             id: "cat-dt-pin-last",
-            scrollLabel: "Accounts, last column pinned",
+            ariaLabel: "Accounts, last column pinned",
             pinEnd: true,
             columns: [...wideColumns, { key: "status", label: "Status" }],
             rows,
@@ -2157,7 +2453,7 @@ function entries(routes: DemoRoutes, state: CatalogueState): Omit<CatalogueEntry
             rowActions: (r) =>
               RowActions({
                 id: `cat-dt-cards-${r.id}`,
-                label: `Actions for ${r.name}`,
+                ariaLabel: `Actions for ${r.name}`,
                 items: [{ label: "Edit", href: "#" }, { label: "Archive", danger: true, attrs: { type: "button" } }],
               }),
             footer: Pagination({ page: 2, totalPages: 8, buildHref: (p) => `?p=${p}` }),
@@ -2193,7 +2489,7 @@ function entries(routes: DemoRoutes, state: CatalogueState): Omit<CatalogueEntry
             selectable: true,
             rowSelectable: (r) => r.status !== "Paused",
             selectAll: { total: 240, fields: { status: "active" } },
-            countLabels: { one: "1 account selected", other: "{n} accounts selected" },
+            labels: { countOne: "1 account selected", countOther: "{n} accounts selected" },
             bulkAction: "?bulk",
             bulkActions: Button({
               label: "Archive",
@@ -2216,7 +2512,7 @@ function entries(routes: DemoRoutes, state: CatalogueState): Omit<CatalogueEntry
             rowActions: (r) =>
               RowActions({
                 id: `cat-dt-adv-${r.id}`,
-                label: `Actions for ${r.name}`,
+                ariaLabel: `Actions for ${r.name}`,
                 csrfToken: "demo-token",
                 items: [
                   { label: "Open", href: "#" },
@@ -2306,7 +2602,7 @@ function entries(routes: DemoRoutes, state: CatalogueState): Omit<CatalogueEntry
             columns: [{ key: "name", label: "Name" }],
             rows: [],
             rowKey: (r) => r.id,
-            emptyMessage: "Nothing here.",
+            labels: { empty: "Nothing here." },
           }),
         ),
         c(
@@ -2483,6 +2779,36 @@ function entries(routes: DemoRoutes, state: CatalogueState): Omit<CatalogueEntry
             `,
           }),
         ),
+        c(
+          "weekStart sunday, weekends and two dates disabled, clearable (#cat-dp-sun)",
+          DatePicker({
+            id: "cat-dp-sun",
+            name: "visit",
+            start: "2026-09-16",
+            today: "2026-09-14",
+            min: "2026-09-01",
+            max: "2026-10-31",
+            weekStart: "sunday",
+            disabledWeekdays: [0, 6],
+            disabledDates: ["2026-09-17", "2026-09-22"],
+            clearable: true,
+          }),
+        ),
+        c(
+          "sizes sm / md / lg, a toolbar filter named by ariaLabel (#cat-dp-sm, #cat-dp-lg)",
+          caseRow(
+            DatePicker({ id: "cat-dp-sm", name: "dsm", size: "sm", today: "2026-09-14", ariaLabel: "From" }),
+            DatePicker({ id: "cat-dp-md", name: "dmd", today: "2026-09-14", ariaLabel: "On" }),
+            DatePicker({
+              id: "cat-dp-lg",
+              name: "dlg",
+              size: "lg",
+              today: "2026-09-14",
+              ariaLabel: "Until",
+              attrs: { "data-print": "hide" },
+            }),
+          ),
+        ),
       ],
     },
     {
@@ -2490,7 +2816,7 @@ function entries(routes: DemoRoutes, state: CatalogueState): Omit<CatalogueEntry
       cases: [
         c(
           "typeable segments, 15-minute slots, zone chip (#tp-basic)",
-          TimePicker({ id: "tp-basic", name: "at", value: "09:30", zone: "UTC", label: "Start time" }),
+          TimePicker({ id: "tp-basic", name: "at", value: "09:30", zone: "UTC", ariaLabel: "Start time" }),
         ),
         c(
           "min/max, 30-minute step, empty (#tp-bounds)",
@@ -2527,6 +2853,17 @@ function entries(routes: DemoRoutes, state: CatalogueState): Omit<CatalogueEntry
         ),
         c("disabled", TimePicker({ id: "tp-disabled", name: "off", value: "12:00", disabled: true })),
         c('Input({ type: "time" }) renders it', Input({ id: "tp-input", name: "t", type: "time", step: 1800 })),
+        c(
+          "hour12, clearable — posts 24-hour HH:MM (#tp-12)",
+          TimePicker({ id: "tp-12", name: "doors", value: "19:30", hour12: true, clearable: true, ariaLabel: "Doors" }),
+        ),
+        c(
+          "sizes sm / lg (#tp-sm, #tp-lg)",
+          caseRow(
+            TimePicker({ id: "tp-sm", name: "tsm", value: "08:00", size: "sm", ariaLabel: "Small" }),
+            TimePicker({ id: "tp-lg", name: "tlg", value: "08:00", size: "lg", ariaLabel: "Large" }),
+          ),
+        ),
       ],
     },
     {
@@ -2600,67 +2937,87 @@ function entries(routes: DemoRoutes, state: CatalogueState): Omit<CatalogueEntry
             }),
           ),
         ),
+        c(
+          "size sm, hour12, weekStart sunday — passed to both halves (#dtp-sm)",
+          DateTimePicker({
+            id: "dtp-sm",
+            name: "starts_at",
+            value: "2026-09-14T15:00:00Z",
+            today: "2026-09-14",
+            size: "sm",
+            hour12: true,
+            weekStart: "sunday",
+          }),
+        ),
       ],
     },
     {
       name: "dropdown",
-      cases: dropdownAligns.map((align) =>
+      cases: [
         c(
-          `align ${align}`,
-          Dropdown({
-            id: `cat-dd-${align}`,
-            trigger: `Options ${align}`,
-            align,
-            content: Menu({ items: [{ label: "Edit", href: "#" }, { label: "Delete", href: "#" }] }),
-          }),
-        )
-      ).concat([
-        c(
-          "triggerClass (split button caret)",
-          ButtonGroup({
-            buttons: [
-              Button({ label: "Download" }),
-              Dropdown({
-                id: "cat-dd-split",
-                trigger: html`${Icon("chevronDown", { size: 15 })}<span class="sr-only">More download formats</span>`,
-                triggerClass: "btn btn--primary",
-                content: Menu({ items: [{ label: "PDF", href: "#" }, { label: "CSV", href: "#" }] }),
-              }),
-            ],
-          }),
+          "items — a menu button: ↓/↑ open on the first/last item, Home/End, type-ahead, → into a submenu, Tab out closes; buttons, a shortcut, a choice, a separator, a danger POST (#cat-dd-items)",
+          html`<div class="cat-room">${
+            Dropdown({ id: "cat-dd-items", trigger: "File", size: "sm", items: dropdownModelItems })
+          }</div>`,
         ),
-        c(
-          "a long menu: the panel caps at --dropdown-max-height and scrolls; the search box (on by default) filters items, keeping a parent whose child matches",
-          Dropdown({
-            id: "cat-dd-long",
-            trigger: "Jump to a city",
-            searchPlaceholder: "Filter cities…",
-            emptyText: "No city matches.",
-            content: Menu({
-              id: "cat-dd-long-menu",
-              items: [
-                {
-                  label: "Nordics",
-                  children: ["Copenhagen", "Helsinki", "Oslo", "Reykjavík", "Stockholm"].map((label) => ({
-                    label,
-                    href: "#",
-                  })),
-                },
-                ...cities.map((label) => ({ label, href: "#" })),
+      ].concat(
+        dropdownAligns.map((align) =>
+          c(
+            `align ${align}`,
+            Dropdown({
+              id: `cat-dd-${align}`,
+              trigger: `Options ${align}`,
+              align,
+              content: Menu({ items: [{ label: "Edit", href: "#" }, { label: "Delete", href: "#" }] }),
+            }),
+          )
+        ).concat([
+          c(
+            "triggerClass (split button caret)",
+            ButtonGroup({
+              buttons: [
+                Button({ label: "Download" }),
+                Dropdown({
+                  id: "cat-dd-split",
+                  trigger: html`${Icon("chevronDown", { size: 15 })}<span class="sr-only">More download formats</span>`,
+                  triggerClass: "btn btn--primary",
+                  content: Menu({ items: [{ label: "PDF", href: "#" }, { label: "CSV", href: "#" }] }),
+                }),
               ],
             }),
-          }),
-        ),
-        c(
-          "searchable: false",
-          Dropdown({
-            id: "cat-dd-plain",
-            trigger: "No search",
-            searchable: false,
-            content: Menu({ items: [{ label: "Rename", href: "#" }, { label: "Archive", href: "#" }] }),
-          }),
-        ),
-      ]),
+          ),
+          c(
+            "a long menu: the panel caps at --dropdown-max-height and scrolls; the search box (on by default) filters items, keeping a parent whose child matches",
+            Dropdown({
+              id: "cat-dd-long",
+              trigger: "Jump to a city",
+              labels: { searchPlaceholder: "Filter cities…", empty: "No city matches." },
+              content: Menu({
+                id: "cat-dd-long-menu",
+                items: [
+                  {
+                    label: "Nordics",
+                    children: ["Copenhagen", "Helsinki", "Oslo", "Reykjavík", "Stockholm"].map((label) => ({
+                      label,
+                      href: "#",
+                    })),
+                  },
+                  ...cities.map((label) => ({ label, href: "#" })),
+                ],
+              }),
+            }),
+          ),
+          c(
+            "searchable: false",
+            Dropdown({
+              id: "cat-dd-plain",
+              trigger: "No search",
+              searchable: false,
+              content: Menu({ items: [{ label: "Rename", href: "#" }, { label: "Archive", href: "#" }] }),
+            }),
+          ),
+        ]),
+      ),
     },
     {
       name: "dropzone",
@@ -2705,6 +3062,42 @@ function entries(routes: DemoRoutes, state: CatalogueState): Omit<CatalogueEntry
               removeHref: "#",
             }, { name: "c.zip", error: "Unsupported" }],
           }),
+        ),
+        c(
+          "required, accept, maxSize, maxFiles in a validated form (#cat-dz-req) — a dropped .zip or a file over 1 MB is refused before the submit; disabled; invalid",
+          html`${
+            Form({
+              id: "cat-dz-req-form",
+              action: "?dropzone",
+              validate: true,
+              content: html`${
+                FormField({
+                  id: "cat-dz-req",
+                  label: "Screenshots",
+                  help: "PNG or JPEG, up to 1 MB each, three at most.",
+                  required: true,
+                  control: (a) =>
+                    Dropzone({
+                      id: "cat-dz-req",
+                      name: "shots",
+                      multiple: true,
+                      accept: "image/png,image/jpeg",
+                      maxSize: 1024 * 1024,
+                      maxFiles: 3,
+                      required: a.required,
+                      requiredMessage: "Add at least one screenshot.",
+                      describedBy: a.describedBy,
+                      attrs: { "data-cat": "dropzone-contract" },
+                    }),
+                })
+              }${FormActions({ content: Button({ label: "Send", type: "submit", attrs: { id: "cat-dz-req-go" } }) })}`,
+            })
+          }${
+            row(
+              Dropzone({ id: "cat-dz-off", name: "off", disabled: true, label: "Uploads are closed" }),
+              Dropzone({ id: "cat-dz-bad", name: "bad", invalid: true, label: "Drop the signed contract" }),
+            )
+          }`,
         ),
       ],
     },
@@ -2825,6 +3218,33 @@ function entries(routes: DemoRoutes, state: CatalogueState): Omit<CatalogueEntry
             `,
           ),
         ),
+        c(
+          "html mode, required, in a FormField of a validated form (#cat-ed-req) — the label names and focuses the surface; an empty submit reports on it; the toolbar is one tab stop (← / → between tools)",
+          Form({
+            id: "cat-ed-req-form",
+            action: "?editor",
+            validate: true,
+            content: html`${
+              FormField({
+                id: "cat-ed-req",
+                label: "Release notes",
+                help: "What changed, for the changelog.",
+                required: true,
+                control: (a) =>
+                  Editor({
+                    id: a.id,
+                    name: "notes",
+                    mode: "html",
+                    toolbar: "basic",
+                    rows: 3,
+                    required: a.required,
+                    invalid: a.invalid,
+                    describedBy: a.describedBy,
+                  }),
+              })
+            }${FormActions({ content: Button({ label: "Publish", type: "submit", attrs: { id: "cat-ed-req-go" } }) })}`,
+          }),
+        ),
         ...editorLiveCases(routes),
       ],
     },
@@ -2838,10 +3258,10 @@ function entries(routes: DemoRoutes, state: CatalogueState): Omit<CatalogueEntry
               Empty({
                 variant,
                 tone,
-                icon: tone === "error" ? "warning" : "folder",
+                icon: tone === "danger" ? "warning" : "folder",
                 title: `${variant} ${tone}`,
                 text: "Some explanatory text.",
-                code: tone === "error" ? "500 · req_1" : undefined,
+                code: tone === "danger" ? "500 · req_1" : undefined,
                 actions: Button({ label: "Act", size: "sm" }),
               }),
             )
@@ -2860,7 +3280,7 @@ function entries(routes: DemoRoutes, state: CatalogueState): Omit<CatalogueEntry
                 Tags group links by <strong>campaign</strong>.
               `,
               details: html`
-                <span>Included in ${Badge({ label: "Pro", variant: "accent" })}</span>
+                <span>Included in ${Badge({ label: "Pro", tone: "accent" })}</span>
               `,
               actions: Button({ label: "Compare plans", size: "sm", variant: "outline" }),
             })}</div>
@@ -2904,6 +3324,115 @@ function entries(routes: DemoRoutes, state: CatalogueState): Omit<CatalogueEntry
               ${Button({ label: "Cancel", variant: "ghost" })}${Button({ label: "Save" })}
             `,
           }),
+        ),
+        c(
+          "FormActions with three long buttons — wraps instead of running off the start edge (#cat-ff-actions)",
+          FormActions({
+            attrs: { id: "cat-ff-actions" },
+            content: html`${Button({ label: "Delete workspace", variant: "ghost" })}${
+              Button({ label: "Save as draft", variant: "outline" })
+            }${Button({ label: "Publish changes" })}`,
+          }),
+        ),
+        c(
+          "optional marker instead of * (labels.optional), required reaching the control (a.required)",
+          FormGrid({
+            fields: [
+              FormField({
+                id: "cat-ff-opt",
+                label: "Company",
+                optional: true,
+                span: 6,
+                control: (a) => Input({ id: a.id, name: "company", describedBy: a.describedBy }),
+              }),
+              FormField({
+                id: "cat-ff-req",
+                label: "Work email",
+                required: true,
+                span: 6,
+                control: (a) =>
+                  Input({ id: a.id, name: "work", type: "email", required: a.required, describedBy: a.describedBy }),
+              }),
+            ],
+          }),
+        ),
+        c(
+          "layout: horizontal — label beside the control from 768px (settings pages); stacked below",
+          html`${
+            FormField({
+              id: "cat-ff-h1",
+              label: "Display name",
+              layout: "horizontal",
+              help: "Shown on your profile and in mentions.",
+              control: (a) => Input({ id: a.id, name: "display", describedBy: a.describedBy }),
+            })
+          }${
+            FormField({
+              id: "cat-ff-h2",
+              label: "Time zone",
+              layout: "horizontal",
+              error: "Pick a time zone.",
+              control: (a) =>
+                Input({ id: a.id, name: "tz", invalid: a.invalid, describedBy: a.describedBy, placeholder: "UTC" }),
+            })
+          }${
+            FormField({
+              id: "cat-ff-h3",
+              label: "Notes",
+              layout: "stacked",
+              control: (a) => Textarea({ id: a.id, name: "notes", rows: 2, describedBy: a.describedBy }),
+            })
+          }`,
+        ),
+        c(
+          "FormFieldset — a legend and description naming a group (an address block; radios); error; horizontal",
+          html`${
+            FormFieldset({
+              id: "cat-ffs-address",
+              legend: "Billing address",
+              description: "As it appears on your card statement.",
+              required: true,
+              content: FormGrid({
+                fields: [
+                  FormField({
+                    id: "cat-ffs-street",
+                    label: "Street",
+                    span: 12,
+                    control: Input({ id: "cat-ffs-street" }),
+                  }),
+                  FormField({ id: "cat-ffs-city", label: "City", span: 6, control: Input({ id: "cat-ffs-city" }) }),
+                  FormField({ id: "cat-ffs-zip", label: "Postcode", span: 6, control: Input({ id: "cat-ffs-zip" }) }),
+                ],
+              }),
+            })
+          }${
+            FormFieldset({
+              id: "cat-ffs-plan",
+              legend: "Plan",
+              error: "Choose a plan.",
+              layout: "horizontal",
+              content: html`${Choice({ type: "radio", name: "cat-ffs-plan", value: "free", label: "Free" })}${
+                Choice({ type: "radio", name: "cat-ffs-plan", value: "pro", label: "Pro" })
+              }`,
+            })
+          }`,
+        ),
+        c(
+          "FormGrid in a narrow container — one column below a 36rem container, whatever the viewport (#cat-ff-narrow)",
+          html`<div class="cat-narrow" id="cat-ff-narrow">${
+            FormGrid({
+              fields: [
+                FormField({ id: "cat-ffn-1", label: "First name", span: 6, control: Input({ id: "cat-ffn-1" }) }),
+                FormField({ id: "cat-ffn-2", label: "Last name", span: 6, control: Input({ id: "cat-ffn-2" }) }),
+                FormField({
+                  id: "cat-ffn-3",
+                  label: "Email",
+                  span: 12,
+                  control: Input({ id: "cat-ffn-3", type: "email", domains: ["example.com", "example.org"] }),
+                }),
+              ],
+            })
+          }</div>`,
         ),
       ],
     },
@@ -2966,7 +3495,7 @@ function entries(routes: DemoRoutes, state: CatalogueState): Omit<CatalogueEntry
                 name: "range",
                 size: "sm",
                 value: "7d",
-                legend: "Range",
+                ariaLabel: "Range",
                 options: [{ value: "7d", label: "7 days" }, { value: "30d", label: "30 days" }],
               })}</div>
             `,
@@ -3054,6 +3583,45 @@ function entries(routes: DemoRoutes, state: CatalogueState): Omit<CatalogueEntry
           }),
         ),
         c(
+          "error summary — fieldLabels / fieldIds: each problem names its field and links to it (#cat-form-summary)",
+          Form({
+            id: "cat-form-summary",
+            action: "#",
+            error: {
+              message: "There is a problem",
+              fields: {
+                email: "Enter an email address like name@example.com",
+                password_confirm: "The passwords differ",
+              },
+            },
+            fieldLabels: { email: "Email" },
+            fieldIds: { email: "cat-fs-email" },
+            content: html`${
+              FormField({
+                id: "cat-fs-email",
+                label: "Email",
+                error: "Enter an email address like name@example.com",
+                control: (a) =>
+                  Input({ id: a.id, name: "email", type: "email", invalid: a.invalid, describedBy: a.describedBy }),
+              })
+            }${
+              FormField({
+                id: "cat-fs-confirm",
+                label: "Confirm password",
+                error: "The passwords differ",
+                control: (a) =>
+                  Input({
+                    id: a.id,
+                    name: "password_confirm",
+                    type: "password",
+                    invalid: a.invalid,
+                    describedBy: a.describedBy,
+                  }),
+              })
+            }`,
+          }),
+        ),
+        c(
           "validate: true — inline client-side validation (required, email, pattern, min/max, password strength + confirm)",
           Form({
             id: "cat-validate",
@@ -3095,6 +3663,7 @@ function entries(routes: DemoRoutes, state: CatalogueState): Omit<CatalogueEntry
                         messages: {
                           pattern: "Lowercase letters, digits and dashes only.",
                           minLength: "At least 3 characters.",
+                          valid: "Available.",
                         },
                         attrs: { "aria-describedby": a.describedBy },
                       }),
@@ -3169,6 +3738,32 @@ function entries(routes: DemoRoutes, state: CatalogueState): Omit<CatalogueEntry
                 content: html`
                   <div class="cat-swatch">${String(span)}</div>
                 `,
+              })
+            ),
+          }),
+        ),
+        c(
+          "minItem sm / md / lg — auto-fit columns, as many as fit at the item size, no spans needed (#cat-grid-fit-md)",
+          html`<div class="stack">${
+            (["sm", "md", "lg"] as const).map((minItem) =>
+              Grid({
+                minItem,
+                attrs: { id: `cat-grid-fit-${minItem}` },
+                items: ["1", "2", "3", "4", "5"].map((n) =>
+                  GridCol({ content: html`<div class="cat-swatch">${minItem} ${n}</div>` })
+                ),
+              })
+            )
+          }</div>`,
+        ),
+        c(
+          "a span map up to xxl (1400px and wider): 12 → 6 at md → 4 at lg → 3 at xl (1200) → 2 at xxl (#cat-grid-xxl)",
+          Grid({
+            attrs: { id: "cat-grid-xxl" },
+            items: ["a", "b", "c", "d", "e", "f"].map((n) =>
+              GridCol({
+                span: { xs: 12, md: 6, lg: 4, xl: 3, xxl: 2 },
+                content: html`<div class="cat-swatch">${n}</div>`,
               })
             ),
           }),
@@ -3451,6 +4046,88 @@ function entries(routes: DemoRoutes, state: CatalogueState): Omit<CatalogueEntry
           ),
         ),
         c(
+          "FloatingInput over wrapped variants — password, search, suffix, email domains, mask float (#cat-fl-wrap); prefix, url scheme and a number stack the label above",
+          html`<div class="stack" id="cat-fl-wrap">${
+            row(
+              FloatingInput({ id: "cat-fl-pw", name: "pw", type: "password", label: "Password" }),
+              FloatingInput({ id: "cat-fl-search", name: "q", type: "search", label: "Search" }),
+              FloatingInput({ id: "cat-fl-suffix", name: "weight", suffix: "kg", label: "Weight" }),
+            )
+          }${
+            row(
+              FloatingInput({
+                id: "cat-fl-email",
+                name: "mail",
+                type: "email",
+                domains: ["example.com"],
+                label: "Email",
+              }),
+              FloatingInput({ id: "cat-fl-phone", name: "phone", mask: "phone", label: "Phone" }),
+            )
+          }${
+            row(
+              FloatingInput({ id: "cat-fl-prefix", name: "price", prefix: "$", label: "Price" }),
+              FloatingInput({ id: "cat-fl-url", name: "site", type: "url", scheme: "https://", label: "Website" }),
+              FloatingInput({ id: "cat-fl-num", name: "count", type: "number", value: "2", label: "Count" }),
+            )
+          }</div>`,
+        ),
+        c(
+          "type number / file / color / range render the kit control (NumberInput, FileInput, ColorPicker, Slider); stepper: false keeps the bare field",
+          row(
+            Input({
+              id: "cat-in-num",
+              name: "qty",
+              type: "number",
+              value: "3",
+              min: 0,
+              max: 9,
+              attrs: { "aria-label": "Quantity" },
+            }),
+            Input({
+              id: "cat-in-bare",
+              name: "bare",
+              type: "number",
+              stepper: false,
+              value: "3",
+              attrs: { "aria-label": "Bare number" },
+            }),
+            Input({ id: "cat-in-file", name: "doc", type: "file", attrs: { "aria-label": "Document" } }),
+            Input({ id: "cat-in-color", name: "tint", type: "color", value: "#3b82f6" }),
+            Input({
+              id: "cat-in-range",
+              name: "volume",
+              type: "range",
+              min: 0,
+              max: 10,
+              value: "4",
+              attrs: { "aria-label": "Volume" },
+            }),
+          ),
+        ),
+        c(
+          "read-only — plain, grouped, number (sunken, full-contrast text); describedBy",
+          row(
+            Input({
+              id: "cat-in-ro",
+              value: "INV-2041",
+              readonly: true,
+              describedBy: "cat-in-ro-note",
+              attrs: { "aria-label": "Invoice" },
+            }),
+            Input({ id: "cat-in-ro-g", value: "42.00", prefix: "$", readonly: true, attrs: { "aria-label": "Total" } }),
+            Input({
+              id: "cat-in-ro-n",
+              name: "ro-n",
+              type: "number",
+              value: "4",
+              readonly: true,
+              attrs: { "aria-label": "Seats" },
+            }),
+            html`<span class="form-field__help" id="cat-in-ro-note">Assigned when the invoice was created.</span>`,
+          ),
+        ),
+        c(
           "InputIcon start / end",
           row(
             InputIcon({ icon: Icon("search", { size: 16 }), control: Input({ placeholder: "Start" }) }),
@@ -3657,8 +4334,41 @@ function entries(routes: DemoRoutes, state: CatalogueState): Omit<CatalogueEntry
       cases: [
         c("nested, icons, active, expanded", Menu({ id: "cat-menu", items: menuItems })),
         c(
-          "badge — a count after the label (a parent carries its children's sum), badgeVariant, Html; outside the label, so the rail's tooltip and flyout title read the label alone (#cat-menu-badges)",
+          "badge — a count after the label (a parent carries its children's sum), badgeTone, Html; outside the label, so the rail's tooltip and flyout title read the label alone (#cat-menu-badges)",
           Menu({ id: "cat-menu-badges", items: badgeItems, attrs: { id: "cat-menu-badges" } }),
+        ),
+        c(
+          "the item model — a button (no href), a POST, a disabled link, danger, a separator, a shortcut hint, checkbox and radio choices (#cat-menu-model)",
+          html`<div class="cat-narrow">${
+            Menu({ id: "cat-menu-model", items: menuModelItems, attrs: { id: "cat-menu-model" } })
+          }</div>`,
+        ),
+        c(
+          "a parent that is also a page — href + children: the link and a disclosure button for its sublist (#cat-menu-split)",
+          html`<div class="cat-narrow">${
+            Menu({
+              id: "cat-menu-split",
+              attrs: { id: "cat-menu-split" },
+              items: [{
+                label: "Reports",
+                href: "#cat-menu-split",
+                icon: Icon("file", { size: 16 }),
+                expanded: true,
+                children: [{ label: "Monthly", href: "#monthly" }, { label: "Quarterly", href: "#quarterly" }],
+              }, { label: "Billing", href: "#billing", icon: Icon("creditCard", { size: 16 }) }],
+            })
+          }</div>`,
+        ),
+        c(
+          "size sm and lg — rows on --control-height-sm / -lg (data-density retunes them)",
+          row(
+            html`<div class="cat-narrow">${
+              Menu({ id: "cat-menu-sm", size: "sm", items: menuItems.slice(0, 3) })
+            }</div>`,
+            html`<div class="cat-narrow">${
+              Menu({ id: "cat-menu-lg", size: "lg", items: menuItems.slice(0, 3) })
+            }</div>`,
+          ),
         ),
       ],
     },
@@ -3814,7 +4524,7 @@ function entries(routes: DemoRoutes, state: CatalogueState): Omit<CatalogueEntry
               of the page in a template:
             </p>
             <template id="cat-confirm-sample">${ConfirmModal(
-              { id: "cat-confirm-sample-dialog", title: "Sure?", confirmLabel: "OK", cancelLabel: "Back" },
+              { id: "cat-confirm-sample-dialog", title: "Sure?", labels: { confirm: "OK", cancel: "Back" } },
             )}</template>
           `,
         ),
@@ -3838,7 +4548,88 @@ function entries(routes: DemoRoutes, state: CatalogueState): Omit<CatalogueEntry
               label: "Open labelled modal",
               variant: "outline",
               attrs: { "data-modal-open": "#cat-modal-2" },
-            })}${Modal({ id: "cat-modal-2", label: "Plain dialog", body: lorem })}
+            })}${Modal({ id: "cat-modal-2", ariaLabel: "Plain dialog", body: lorem })}
+          `,
+        ),
+        c(
+          "size: sm, lg, full — and a long body: the header and footer stay put while it scrolls; below 576px it docks at the bottom (#cat-modal-sm, #cat-modal-lg, #cat-modal-full)",
+          row(
+            ...(["sm", "lg", "full"] as const).map((size) =>
+              html`${
+                Button({
+                  label: `Open ${size}`,
+                  variant: "outline",
+                  attrs: { "data-modal-open": `#cat-modal-${size}` },
+                })
+              }${
+                Modal({
+                  id: `cat-modal-${size}`,
+                  size,
+                  title: `A ${size} dialog`,
+                  body: html`${Array.from({ length: 16 }, () => lorem)}`,
+                  footer: html`${Button({ label: "Cancel", variant: "ghost", attrs: { "data-modal-close": "" } })}${
+                    Button({ label: "Save", attrs: { "data-modal-close": "" } })
+                  }`,
+                })
+              }`
+            ),
+          ),
+        ),
+        c(
+          "phone: center keeps a short dialog floating on a phone; phone: full fills the screen (#cat-modal-center, #cat-modal-phone-full)",
+          row(
+            html`${
+              Button({
+                label: "Open centred",
+                variant: "outline",
+                attrs: { "data-modal-open": "#cat-modal-center" },
+              })
+            }${
+              Modal({
+                id: "cat-modal-center",
+                phone: "center",
+                title: "Rename",
+                headingLevel: 3,
+                body: html`<p>A short dialog stays centred on a phone.</p>`,
+              })
+            }`,
+            html`${
+              Button({
+                label: "Open full on a phone",
+                variant: "outline",
+                attrs: { "data-modal-open": "#cat-modal-phone-full" },
+              })
+            }${Modal({ id: "cat-modal-phone-full", phone: "full", title: "Compose", body: lorem })}`,
+          ),
+        ),
+        c(
+          "dismissible: false and guard — the backdrop and Escape do nothing; type something, then Cancel or × asks before discarding it (#cat-modal-guard)",
+          html`
+            ${Button({
+              label: "Open guarded form",
+              variant: "outline",
+              attrs: { "data-modal-open": "#cat-modal-guard" },
+            })}${Modal({
+              id: "cat-modal-guard",
+              title: "New note",
+              dismissible: false,
+              guard: true,
+              describedBy: "cat-modal-guard-help",
+              body: html`
+                <p id="cat-modal-guard-help">Notes are visible to your team.</p>
+                <form
+                  id="cat-modal-guard-form"
+                  method="dialog"
+                >${FormField({
+                  id: "cat-modal-guard-note",
+                  label: "Note",
+                  control: (f) => Textarea({ id: f.id, name: "note", rows: 3 }),
+                })}</form>
+              `,
+              footer: html`${Button({ label: "Cancel", variant: "ghost", attrs: { "data-modal-close": "" } })}${
+                Button({ label: "Save", type: "submit", attrs: { form: "cat-modal-guard-form" } })
+              }`,
+            })}
           `,
         ),
         c(
@@ -3940,7 +4731,7 @@ function entries(routes: DemoRoutes, state: CatalogueState): Omit<CatalogueEntry
               ${CardFields({
                 name: "card",
                 luhn: true,
-                messages: { luhn: "Check the card number.", expired: "This card has expired." },
+                labels: { luhn: "Check the card number.", expired: "This card has expired." },
               })}${FormActions({ content: Button({ label: "Pay", type: "submit" }) })}
             `,
           }),
@@ -4019,7 +4810,7 @@ function entries(routes: DemoRoutes, state: CatalogueState): Omit<CatalogueEntry
             id: "otp-sms",
             name: "code",
             label: "SMS code",
-            hint: "Paste the whole code into any cell.",
+            help: "Paste the whole code into any cell.",
             groups: 3,
           }),
         ),
@@ -4049,7 +4840,7 @@ function entries(routes: DemoRoutes, state: CatalogueState): Omit<CatalogueEntry
         ),
         c(
           "value + error + hint",
-          Otp({ id: "cat-otp-err", name: "e", value: "1234", length: 4, error: "Expired.", hint: "Check your phone." }),
+          Otp({ id: "cat-otp-err", name: "e", value: "1234", length: 4, error: "Expired.", help: "Check your phone." }),
         ),
         c(
           "disabled / autoSubmit / autofocus",
@@ -4077,6 +4868,38 @@ function entries(routes: DemoRoutes, state: CatalogueState): Omit<CatalogueEntry
             `,
           }),
         ),
+        c(
+          "required in a validated form (#cat-otp-req) — an empty submit reports on the first cell; invalid + describedBy (a message rendered elsewhere)",
+          html`${
+            Form({
+              id: "cat-otp-req-form",
+              action: "?otp",
+              validate: true,
+              content: html`${
+                Otp({
+                  id: "cat-otp-req",
+                  name: "code",
+                  label: "Code",
+                  length: 4,
+                  required: true,
+                  requiredMessage: "Enter the code we sent you.",
+                  autofocus: false,
+                })
+              }${
+                FormActions({ content: Button({ label: "Verify", type: "submit", attrs: { id: "cat-otp-req-go" } }) })
+              }`,
+            })
+          }${
+            Otp({
+              id: "cat-otp-inv",
+              name: "inv",
+              length: 4,
+              invalid: true,
+              describedBy: "cat-otp-inv-note",
+              autofocus: false,
+            })
+          }<p class="form-field__error" id="cat-otp-inv-note">This code has expired.</p>`,
+        ),
       ],
     },
     {
@@ -4084,12 +4907,12 @@ function entries(routes: DemoRoutes, state: CatalogueState): Omit<CatalogueEntry
       cases: [
         c("title only", PageHeader({ title: "Title" })),
         c(
-          "level 2 + badge — a section's own header",
+          "headingLevel 2 + badge — a section's own header",
           PageHeader({
-            level: 2,
+            headingLevel: 2,
             title: "Single sign-on",
             subtitle: "Let people sign in with your identity provider.",
-            badge: Badge({ label: "Business", variant: "accent" }),
+            badge: Badge({ label: "Business", tone: "accent" }),
             actions: Button({ label: "Add provider", size: "sm" }),
           }),
         ),
@@ -4101,6 +4924,12 @@ function entries(routes: DemoRoutes, state: CatalogueState): Omit<CatalogueEntry
             breadcrumb: Breadcrumb({ items: [{ label: "Home", href: "#" }, { label: "Projects" }] }),
             actions: Button({ label: "New", size: "sm" }),
           }),
+        ),
+        c(
+          "headingLevel 3, in a .stack — no outer margin, the stack's gap spaces it (#cat-ph-stack)",
+          html`<div class="stack" id="cat-ph-stack">${
+            PageHeader({ headingLevel: 3, title: "Webhooks", subtitle: "Events sent to your endpoints." })
+          }${Toolbar({ start: Button({ label: "Add endpoint", size: "sm" }) })}</div>`,
         ),
       ],
     },
@@ -4131,6 +4960,24 @@ function entries(routes: DemoRoutes, state: CatalogueState): Omit<CatalogueEntry
             buildHref: (p) => `?page=${p}`,
           }),
         ),
+        c(
+          "range text + rows per page (a kit Select in a GET form) (#cat-pg-size)",
+          Pagination({
+            id: "cat-pg-size",
+            page: 2,
+            totalPages: 61,
+            total: 1204,
+            pageSize: { value: 20, options: [10, 20, 50, 100], fields: { sort: "name" } },
+            buildHref: (p) => `?page=${p}&sort=name`,
+          }),
+        ),
+        c(
+          "cursor — prev / next only, no page count (#cat-pg-cursor)",
+          row(
+            Pagination({ id: "cat-pg-cursor", cursor: { next: "?after=c_20" } }),
+            Pagination({ cursor: { prev: "?before=c_21", next: "?after=c_40" } }),
+          ),
+        ),
       ],
     },
     {
@@ -4144,7 +4991,6 @@ function entries(routes: DemoRoutes, state: CatalogueState): Omit<CatalogueEntry
                 controls: "cat-pop-shared",
                 label: slug,
                 detached: true,
-                className: "btn btn--outline btn--sm",
               })
             )
           }${
@@ -4197,17 +5043,16 @@ function entries(routes: DemoRoutes, state: CatalogueState): Omit<CatalogueEntry
           )
         ),
         c(
-          "open + label",
+          "open + ariaLabel",
           html`
             <div class="cat-room">${Popover({
               id: "cat-pop-open",
               open: true,
-              label: "Details",
+              ariaLabel: "Details",
               trigger: PopoverTrigger({
                 controls: "cat-pop-open",
                 label: "Open",
                 open: true,
-                className: "btn btn--outline btn--sm",
               }),
               content: lorem,
             })}</div>
@@ -4233,7 +5078,7 @@ function entries(routes: DemoRoutes, state: CatalogueState): Omit<CatalogueEntry
               id: `cat-seg-${size}`,
               name: `seg-${size}`,
               size,
-              legend: size,
+              ariaLabel: size,
               value: "b",
               options: [{ value: "a", label: "A" }, { value: "b", label: "B" }, {
                 value: "c",
@@ -4257,7 +5102,7 @@ function entries(routes: DemoRoutes, state: CatalogueState): Omit<CatalogueEntry
                 id: "cat-seg-in-dialog",
                 name: "seg-dialog",
                 value: "30d",
-                legend: "Range",
+                ariaLabel: "Range",
                 options: [{ value: "7d", label: "7 days" }, { value: "30d", label: "30 days" }],
               }),
               footer: Button({ label: "Close", variant: "ghost", attrs: { "data-modal-close": "" } }),
@@ -4273,7 +5118,7 @@ function entries(routes: DemoRoutes, state: CatalogueState): Omit<CatalogueEntry
               id: "cat-seg-long",
               name: "seg-long",
               value: "aggressive",
-              legend: "Preset",
+              ariaLabel: "Preset",
               options: [
                 { value: "conservative", label: "Conservative · 50 sh · stop 30¢" },
                 { value: "balanced", label: "Balanced · 100 sh · stop 20¢" },
@@ -4290,7 +5135,7 @@ function entries(routes: DemoRoutes, state: CatalogueState): Omit<CatalogueEntry
             name: "seg-count",
             size: "sm",
             value: "",
-            legend: "Status",
+            ariaLabel: "Status",
             options: [
               {
                 value: "",
@@ -4381,6 +5226,36 @@ function entries(routes: DemoRoutes, state: CatalogueState): Omit<CatalogueEntry
             })
           }</div>`,
         ),
+        c(
+          "required in a validated form (#cat-seg-req), and invalid from the server (#cat-seg-invalid)",
+          Form({
+            id: "cat-seg-form",
+            action: "#",
+            validate: true,
+            content: html`
+              ${FormField({
+                id: "cat-seg-req",
+                label: "Plan",
+                required: true,
+                control: ({ describedBy }) =>
+                  Segmented({
+                    id: "cat-seg-req",
+                    name: "plan",
+                    required: true,
+                    requiredMessage: "Pick a plan.",
+                    describedBy,
+                    options: [{ value: "free", label: "Free" }, { value: "pro", label: "Pro" }],
+                  }),
+              })}${Segmented({
+                id: "cat-seg-invalid",
+                name: "period",
+                invalid: true,
+                ariaLabel: "Period",
+                options: [{ value: "m", label: "Monthly" }, { value: "y", label: "Yearly" }],
+              })}${FormActions({ content: Button({ label: "Continue", type: "submit" }) })}
+            `,
+          }),
+        ),
       ],
     },
     {
@@ -4470,8 +5345,7 @@ function entries(routes: DemoRoutes, state: CatalogueState): Omit<CatalogueEntry
             value: "tokyo",
             attrs: { "aria-label": "City" },
             options: cityOptions,
-            searchPlaceholder: "Search cities…",
-            emptyText: "No city matches.",
+            labels: { searchPlaceholder: "Search cities…", empty: "No city matches." },
           }),
         ),
         c(
@@ -4569,6 +5443,42 @@ function entries(routes: DemoRoutes, state: CatalogueState): Omit<CatalogueEntry
             }),
           ),
         ),
+        c(
+          "option tones — a dot before the label in the list and beside the closed value; clearable (#cat-sel-tone)",
+          Select({
+            id: "cat-sel-tone",
+            name: "status",
+            placeholder: "Any status",
+            value: "live",
+            clearable: true,
+            searchable: false,
+            options: statusTones,
+            attrs: { "aria-label": "Status" },
+          }),
+        ),
+        c(
+          "sizes sm / md / lg beside Inputs of the same size (#cat-sel-sm, #cat-sel-lg)",
+          html`<div class="stack">${
+            (["sm", "md", "lg"] as const).map((size) =>
+              caseRow(
+                Select({
+                  id: `cat-sel-${size}`,
+                  name: `sel-${size}`,
+                  size,
+                  value: "b",
+                  options: [{ value: "a", label: "Alpha" }, { value: "b", label: "Beta" }],
+                  attrs: { "aria-label": `Select ${size}` },
+                }),
+                Input({
+                  id: `cat-sel-input-${size}`,
+                  name: `in-${size}`,
+                  size,
+                  attrs: { "aria-label": `Input ${size}` },
+                }),
+              )
+            )
+          }</div>`,
+        ),
       ],
     },
     {
@@ -4592,7 +5502,7 @@ function entries(routes: DemoRoutes, state: CatalogueState): Omit<CatalogueEntry
           }</div>`,
         ),
         c(
-          'head, sections, foot, navLabel and the edge collapse toggle (collapsible: { position: "edge" }; "foot" is the default) (#cat-sb-full)',
+          'head, sections, foot, labels.nav and the edge collapse toggle (collapsible: { position: "edge" }; "foot" is the default) (#cat-sb-full)',
           html`<div class="cat-sidebar-frame">${
             Sidebar({
               id: "cat-sb-full",
@@ -4631,7 +5541,7 @@ function entries(routes: DemoRoutes, state: CatalogueState): Omit<CatalogueEntry
                 },
                 { label: "Help", items: [{ label: "Docs", href: "#", icon: Icon("help", { size: 16 }) }] },
               ],
-              navLabel: "Console",
+              labels: { nav: "Console" },
               foot: html`
                 <div class="card p-3 stack stack--sm"
                   id="cat-sb-full-usage"><p class="text-sm">1,240 of 2,000 links</p>${Progress({
@@ -4682,6 +5592,7 @@ function entries(routes: DemoRoutes, state: CatalogueState): Omit<CatalogueEntry
           SkeletonTable({ rows: 2, columns: [["md", "sm", "xs"], ["lg", "sm", "xs"]] }),
         ),
         c("SkeletonCard", SkeletonCard()),
+        c("labels — what a screen reader hears", SkeletonCard({ labels: { loading: "Loading invoices…" } })),
       ],
     },
     {
@@ -4703,10 +5614,19 @@ function entries(routes: DemoRoutes, state: CatalogueState): Omit<CatalogueEntry
         c(
           "trend up / down / no icon",
           row(
-            Stat({ label: "Up", value: "12%", trend: { label: "+2.1%", up: true } }),
-            Stat({ label: "Down", value: "8%", trend: { label: "-0.4%", up: false } }),
+            Stat({ label: "Up", value: "12%", trend: { label: "+2.1%", direction: "up" } }),
+            Stat({ label: "Down", value: "8%", trend: { label: "-0.4%", direction: "down" } }),
             Stat({ label: "Plain", value: "42" }),
           ),
+        ),
+        c(
+          "trend direction vs tone — churn up is bad news, flat is neutral (#cat-stat-trends)",
+          html`<div class="cluster" id="cat-stat-trends">${[
+            Stat({ label: "Churn", value: "4.1%", trend: { label: "+0.6%", direction: "up", tone: "negative" } }),
+            Stat({ label: "Costs", value: "$9.2k", trend: { label: "-3%", direction: "down", tone: "positive" } }),
+            Stat({ label: "Seats", value: "120", trend: { label: "0%", direction: "flat" } }),
+            Stat({ label: "Uptime", value: "99.9%", trend: { label: "±0", tone: "neutral" } }),
+          ]}</div>`,
         ),
         c(
           "note + href — the label links to the list behind the figure; in a Card the whole card is the target (#cat-stat-link)",
@@ -4761,9 +5681,9 @@ function entries(routes: DemoRoutes, state: CatalogueState): Omit<CatalogueEntry
                   body: Stat({
                     label: "Signups (30d)",
                     value: "1,284",
-                    tone: "primary",
+                    tone: "accent",
                     icon: Icon("users", { size: 20 }),
-                    trend: { label: "+8.2%", up: true },
+                    trend: { label: "+8.2%", direction: "up" },
                     sparkline: [12, 18, 14, 22, 26, 24, 31, 29, 36, 40, 38, 44],
                     sparklineLabel: "Daily signups over the last 30 days, rising",
                     sparklineLabels: [
@@ -4791,7 +5711,7 @@ function entries(routes: DemoRoutes, state: CatalogueState): Omit<CatalogueEntry
                     label: "Churn",
                     value: "1.2%",
                     tone: "danger",
-                    trend: { label: "+0.2%", up: false },
+                    trend: { label: "+0.2%", direction: "down" },
                     sparkline: [9, 8, 8, 10, 11, 10, 12, 13, 12, 14],
                   }),
                 }),
@@ -4835,6 +5755,33 @@ function entries(routes: DemoRoutes, state: CatalogueState): Omit<CatalogueEntry
           "hint + name/value",
           Switch({ id: "cat-sw", name: "notify", value: "yes", label: "Notify", hint: "Email on every deploy." }),
         ),
+        c(
+          "sizes sm / md / lg — the track follows the control height (#cat-sw-sm, #cat-sw-lg)",
+          row(
+            Switch({ id: "cat-sw-sm", label: "Small", size: "sm", checked: true }),
+            Switch({ id: "cat-sw-md", label: "Medium", checked: true }),
+            Switch({ id: "cat-sw-lg", label: "Large", size: "lg", checked: true }),
+          ),
+        ),
+        c(
+          "required (a consent) in a validated form (#cat-sw-req), invalid from the server (#cat-sw-invalid)",
+          Form({
+            id: "cat-sw-form",
+            action: "#",
+            validate: true,
+            content: html`
+              ${Switch({
+                id: "cat-sw-req",
+                name: "consent",
+                label: "Share usage data",
+                required: true,
+                requiredMessage: "Switch this on to continue.",
+              })}${Switch({ id: "cat-sw-invalid", name: "terms", label: "Accept terms", invalid: true })}${FormActions({
+                content: Button({ label: "Continue", type: "submit" }),
+              })}
+            `,
+          }),
+        ),
       ],
     },
     {
@@ -4855,7 +5802,7 @@ function entries(routes: DemoRoutes, state: CatalogueState): Omit<CatalogueEntry
           "TabLinks — tabs that are pages (#cat-tablinks)",
           TabLinks({
             id: "cat-tablinks",
-            label: "Analytics",
+            ariaLabel: "Analytics",
             listAttrs: { class: "cat-tablinks-list", "data-kind": "links" },
             items: [
               { label: "Clicks", href: "#", current: true, icon: Icon("trendUp", { size: 15 }) },
@@ -4867,7 +5814,7 @@ function entries(routes: DemoRoutes, state: CatalogueState): Omit<CatalogueEntry
                 `,
                 countTitle: "1,204",
               },
-              { label: "Attribution", href: "#", badge: Badge({ label: "Pro", variant: "neutral" }) },
+              { label: "Attribution", href: "#", badge: Badge({ label: "Pro", tone: "neutral" }) },
             ],
           }),
         ),
@@ -4900,6 +5847,36 @@ function entries(routes: DemoRoutes, state: CatalogueState): Omit<CatalogueEntry
         c(
           "autosize — grows with the content",
           Textarea({ id: "cat-ta-auto", name: "note", autosize: true, rows: 2, placeholder: "Type a few lines…" }),
+        ),
+        c(
+          "autosize + maxRows: 4 — grows to four lines, then scrolls (#cat-ta-max); sizes sm / lg",
+          row(
+            Textarea({
+              id: "cat-ta-max",
+              name: "note",
+              autosize: true,
+              maxRows: 4,
+              rows: 1,
+              placeholder: "Type more than four lines…",
+              attrs: { "aria-label": "Capped note" },
+            }),
+            Textarea({
+              id: "cat-ta-sm",
+              name: "sm",
+              size: "sm",
+              rows: 2,
+              value: "Small",
+              attrs: { "aria-label": "Small" },
+            }),
+            Textarea({
+              id: "cat-ta-lg",
+              name: "lg",
+              size: "lg",
+              rows: 2,
+              value: "Large",
+              attrs: { "aria-label": "Large" },
+            }),
+          ),
         ),
         c(
           "plain / rows / states",
@@ -5065,7 +6042,7 @@ function entries(routes: DemoRoutes, state: CatalogueState): Omit<CatalogueEntry
           "undoAttrs + UndoToast — delete a row: it folds away and an Undo toast counts down on a ring; Undo puts it back where it was, and only when the countdown ends is the delete posted (#cat-undo-list)",
           html`
             <div
-              data-demo-runtime>${UndoToast({ id: "cat-undo-toast", ms: 5000 })}${ListGroup({
+              data-demo-runtime>${UndoToast({ id: "cat-undo-toast" })}${ListGroup({
                 id: "cat-undo-list",
                 items: ["brand-guide.pdf", "launch-plan.docx", "hero-final.png", "pricing.xlsx"].map((file, i) => ({
                   label: file,
@@ -5106,12 +6083,35 @@ function entries(routes: DemoRoutes, state: CatalogueState): Omit<CatalogueEntry
               meta: "ava@example.com",
               autoDismissMs: 8000,
               countdown: true,
-            })}</template>${ToastRegion({ id: "cat-toast-stack", position: "bottom-start", stack: true, max: 5 })}
+            })}</template>${ToastRegion({
+              id: "cat-toast-stack",
+              position: "bottom-start",
+              stack: true,
+              max: 5,
+              hotkey: false,
+            })}
+          `,
+        ),
+        c(
+          "Alt+T — show a toast with an action, then press Alt+T: focus goes to its Undo and the clock stops; Escape goes back. An actionable toast stays at least 10 s (#cat-toast-hotkey)",
+          html`
+            ${Button({
+              label: "Show an undoable toast",
+              variant: "outline",
+              size: "sm",
+              attrs: { id: "cat-toast-hotkey", "data-toast-open": "#cat-toast-hotkey-template" },
+            })}<template id="cat-toast-hotkey-template">${Toast({
+              variant: "ink",
+              body: "Link archived",
+              autoDismissMs: 4000,
+              countdown: true,
+              action: { label: "Undo", attrs: { "data-dismiss": "" } },
+            })}</template>
           `,
         ),
         c(
           "ToastRegion with max",
-          ToastRegion({ id: "cat-toast-region", max: 3, toasts: [Toast({ body: "In a region" })] }),
+          ToastRegion({ id: "cat-toast-region", max: 3, hotkey: false, toasts: [Toast({ body: "In a region" })] }),
         ),
         c(
           "position bottom-end / bottom-start / bottom-center / top-end / top-start / top-center — each button appends into its own region (#cat-toast-pos-top-center); the regions sit in the top layer, above an open modal, where the Popover API exists",
@@ -5148,7 +6148,14 @@ function entries(routes: DemoRoutes, state: CatalogueState): Omit<CatalogueEntry
               "top-end",
               "top-start",
               "top-center",
-            ] as const).map((position) => ToastRegion({ id: `cat-toast-pos-${position}`, position, max: 2 }))}
+            ] as const).map((position) =>
+              ToastRegion({
+                id: `cat-toast-pos-${position}`,
+                position,
+                max: 2,
+                hotkey: false,
+              })
+            )}
           `,
         ),
       ],
@@ -5171,8 +6178,7 @@ function entries(routes: DemoRoutes, state: CatalogueState): Omit<CatalogueEntry
                   href="#"
                 >Privacy notice</a>
               `,
-              accept: "Accept",
-              reject: "Reject",
+              labels: { accept: "Accept", reject: "Reject" },
               variant: "outline",
               storageKey: "cat-consent",
               loaders: [{ src: routes.consentLoader, attrs: { "data-id": "sample" } }],
@@ -5186,8 +6192,9 @@ function entries(routes: DemoRoutes, state: CatalogueState): Omit<CatalogueEntry
       name: "toolbar",
       cases: [
         c(
-          "start + end",
+          "start + end — the default search (with its clear button) sizes like any field (#cat-toolbar)",
           Toolbar({
+            attrs: { id: "cat-toolbar" },
             start: html`
               ${Input({ type: "search", placeholder: "Search", size: "sm" })}${Select({
                 id: "cat-toolbar-filter",
@@ -5240,57 +6247,52 @@ function entries(routes: DemoRoutes, state: CatalogueState): Omit<CatalogueEntry
               >Tue · 31</title></rect><rect x="28" y="9" width="10" height="7" fill="currentColor"><title>Wed · 7</title></rect></svg></div>`,
         ),
         c(
-          "hover trigger (#cat-tip)",
-          Tooltip({
-            id: "cat-tip",
-            trigger: Button({ label: "Hover me", variant: "outline", attrs: { "aria-describedby": "cat-tip" } }),
-            content: "Helpful context",
+          "tipAttrs on a large button — hover it, then move onto the bubble: it stays (#cat-tip-big)",
+          Button({
+            id: "cat-tip-big",
+            label: "Hover me",
+            variant: "outline",
+            size: "lg",
+            attrs: tipAttrs("Helpful context"),
           }),
+        ),
+        c(
+          "InfoTip — hover, focus or tap the (i) (#cat-tip)",
+          html`<span class="cluster">Invoices${
+            InfoTip({ id: "cat-tip", ariaLabel: "About invoices", content: "Helpful context" })
+          }</span>`,
         ),
         c(
           "side top / bottom / start / end — flips when there is no room (#cat-tip-side-top…)",
           row(
             ...tooltipSides.map((side) =>
-              Tooltip({
+              InfoTip({
                 id: `cat-tip-side-${side}`,
                 side,
-                trigger: Button({
-                  label: side,
-                  variant: "outline",
-                  size: "sm",
-                  attrs: { "aria-describedby": `cat-tip-side-${side}` },
-                }),
+                ariaLabel: `Shown on the ${side}`,
                 content: `Shown on the ${side}`,
               })
             ),
           ),
         ),
         c(
-          "long content wraps; delay 0 (#cat-tip-long)",
-          Tooltip({
-            id: "cat-tip-long",
-            delay: 0,
-            trigger: Button({
-              label: "Why is this disabled?",
-              variant: "ghost",
-              attrs: { "aria-describedby": "cat-tip-long" },
-            }),
-            content:
-              "Invoices that have been sent cannot be deleted; void them instead, and the client gets a credit note.",
-          }),
+          "long content wraps; a help icon; delay 0 (#cat-tip-long)",
+          html`<span class="cluster">Why is this disabled?${
+            InfoTip({
+              id: "cat-tip-long",
+              icon: "help",
+              ariaLabel: "Why is this disabled?",
+              content:
+                "Invoices that have been sent cannot be deleted; void them instead, and the client gets a credit note.",
+            })
+          }</span>`,
         ),
         c(
           "at the viewport edge — shifted back on screen (#cat-tip-edge)",
           html`
-            <div class="cat-tip-edge">${Tooltip({
+            <div class="cat-tip-edge">${InfoTip({
               id: "cat-tip-edge",
-              trigger: Button({
-                iconOnly: true,
-                variant: "outline",
-                size: "sm",
-                iconStart: Icon("info", { size: 14 }),
-                attrs: { "aria-label": "About this", "aria-describedby": "cat-tip-edge" },
-              }),
+              ariaLabel: "About this",
               content: "A bubble that would run off the right edge is pulled back inside the viewport.",
             })}</div>
           `,
@@ -5312,11 +6314,58 @@ function entries(routes: DemoRoutes, state: CatalogueState): Omit<CatalogueEntry
           "steps only — no content (a flow whose pages carry their own)",
           Wizard({
             id: "cat-wz-steps",
-            label: "Import steps",
+            ariaLabel: "Import steps",
             listAttrs: { class: "cat-wz-list" },
             steps: [{ label: "Upload", status: "done" }, { label: "Columns", status: "active" }, {
               label: "Results",
             }],
+          }),
+        ),
+        c(
+          'href on settled steps (links back), an error step, descriptions; at a narrow width only the current label shows, with "Step n of N" (#cat-wz-links)',
+          Wizard({
+            id: "cat-wz-links",
+            ariaLabel: "Checkout steps",
+            steps: [
+              { label: "Account", status: "done", href: "#cat-wz-links", description: "Signed in" },
+              { label: "Shipping address", status: "error", href: "#cat-wz-links", description: "Postcode missing" },
+              { label: "Payment method", status: "active", description: "Card or invoice" },
+              { label: "Review and confirm", description: "One last look" },
+            ],
+          }),
+        ),
+        c(
+          "a long flow in a narrow column — labels end in an ellipsis, never widen the page (#cat-wz-narrow)",
+          html`<div class="cat-narrow">${
+            Wizard({
+              id: "cat-wz-narrow",
+              ariaLabel: "Import steps",
+              steps: ["Choose the file", "Map the columns", "Resolve duplicates", "Preview", "Import"].map((
+                label,
+                i,
+              ) => ({ label, status: i < 2 ? "done" as const : i === 2 ? "active" as const : undefined })),
+            })
+          }</div>`,
+        ),
+        c(
+          'orientation: "vertical" — the steps run down the side (#cat-wz-vertical)',
+          Wizard({
+            id: "cat-wz-vertical",
+            orientation: "vertical",
+            ariaLabel: "Setup steps",
+            steps: [
+              { label: "Create the workspace", status: "done", href: "#cat-wz-vertical" },
+              { label: "Invite your team", status: "active", description: "Up to five people on the free plan" },
+              { label: "Connect a domain" },
+            ],
+          }),
+        ),
+        c(
+          'orientation: "horizontal" (the default), explicit',
+          Wizard({
+            orientation: "horizontal",
+            ariaLabel: "Two steps",
+            steps: [{ label: "One", status: "active" }, { label: "Two" }],
           }),
         ),
       ],

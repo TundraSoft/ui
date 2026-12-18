@@ -69,7 +69,7 @@ One row: a feature and what each plan gives for it.
 | Prop | Type | Required | Description |
 | --- | --- | --- | --- |
 | `label` | `string` | yes | The row's header. |
-| `hint` | `string | Html` |  | A sentence about the feature, in a `Tooltip` on a help button beside the label. |
+| `hint` | `string | Html` |  | A sentence about the feature, in an `InfoTip` (a help button) beside the label. |
 | `href` | `string` |  | Makes the label a link — to the feature's own page. |
 | `values` | `CompareValue[]` | yes | One value per plan, in the plans' order; a missing one is a cross. |
 
@@ -95,6 +95,16 @@ The component's built-in text.
 | `show` | `string` | yes | The name of a plan's tab in the phone switcher; `{plan}` is the plan's name. @default "Show the {plan} plan" |
 | `hint` | `string` | yes | The name of a feature's help button; `{feature}` is the feature's label. @default "About {feature}" |
 
+### `CompareTableHeadingLevel`
+
+The heading level of the group titles, when they should be headings.
+
+- `"2"`
+- `"3"`
+- `"4"`
+- `"5"`
+- `"6"`
+
 ### `CompareTableProps`
 
 | Prop | Type | Required | Description |
@@ -106,6 +116,7 @@ The component's built-in text.
 | `narrow` | `CompareTableNarrow` |  | What a table of more than two plans does on a phone. `switch` is the default on purpose: scrolled sideways, a phone shows the feature and one and a bit plans, the reader loses the pinned plan header (an overflow box captures `position: sticky`) and has to scrub to read a row; the switcher keeps every row on one line and its plan tabs pinned, so tapping a tab flips the same rows to another plan. Choose `scroll` when every plan has to stay side by side — a spec sheet. Two plans fit a phone as they are, so neither applies to them. Default: "switch". |
 | `selected` | `number` |  | The plan the phone switcher starts on, from 0. @default the recommended plan, else the first |
 | `stickyHeader` | `boolean` |  | Keep the plan header (and the phone's plan tabs) under the sticky page header while the rows scroll: `--compare-table-sticky-top`, `--scroll-padding-top` by default. @default true |
+| `headingLevel` | `CompareTableHeadingLevel` |  | Make each group title a heading of this level too (inside its row header cell), so a reader moving by headings finds the groups — one below the title the table sits under. Without it a group title is a row-group header only. |
 | `labels` | `Partial` |  | Built-in text, any subset replaced (see {@link CompareTableLabels}). |
 | `attrs` | `Attrs` |  |  |
 
@@ -240,8 +251,8 @@ CompareTable({
         <tr class="compare-table__row">
           <th scope="row" class="compare-table__feature">
             <span class="compare-table__label">Custom domains</span>
-            <span class="tooltip" data-tooltip="" data-tooltip-side="top">
-              <button type="button" class="compare-table__hint" aria-label="About Custom domains" aria-describedby="plans-hint-1-2">
+            <span class="tooltip info-tip" data-tooltip="" data-tooltip-side="top" data-tooltip-delay="150">
+              <button class="info-tip__button compare-table__hint" type="button" aria-label="About Custom domains" aria-describedby="plans-hint-1-2">
                 <svg width="15" height="15" width="2" …>…</svg>
               </button>
               <span class="tooltip__content" role="tooltip" id="plans-hint-1-2">Your own domain in front of every short link.</span>
@@ -408,4 +419,4 @@ CompareTable({
 
 Classes defined by `components/compare-table/compare-table.css` — structural, token-driven; override from an unlayered stylesheet (see [Theming](../UI-Theming.md)):
 
-`.btn`, `.btn--sm`, `.compare-table`, `.compare-table--plans-1`, `.compare-table--plans-2`, `.compare-table--plans-4`, `.compare-table--plans-5`, `.compare-table--plans-6`, `.compare-table--scroll`, `.compare-table--static`, `.compare-table--switch`, `.compare-table__action`, `.compare-table__amount`, `.compare-table__badge`, `.compare-table__cell`, `.compare-table__cell--recommended`, `.compare-table__corner`, `.compare-table__feature`, `.compare-table__group`, `.compare-table__group-title`, `.compare-table__head`, `.compare-table__hint`, `.compare-table__link`, `.compare-table__mark`, `.compare-table__mark--no`, `.compare-table__mark--yes`, `.compare-table__name`, `.compare-table__period`, `.compare-table__pick`, `.compare-table__plan`, `.compare-table__plan--recommended`, `.compare-table__price`, `.compare-table__scroll`, `.compare-table__tab`, `.compare-table__tab-label`, `.compare-table__table`
+`.btn`, `.btn--sm`, `.compare-table`, `.compare-table--plans-1`, `.compare-table--plans-2`, `.compare-table--plans-4`, `.compare-table--plans-5`, `.compare-table--plans-6`, `.compare-table--scroll`, `.compare-table--static`, `.compare-table--switch`, `.compare-table__action`, `.compare-table__amount`, `.compare-table__badge`, `.compare-table__cell`, `.compare-table__cell--recommended`, `.compare-table__corner`, `.compare-table__feature`, `.compare-table__group`, `.compare-table__group-heading`, `.compare-table__group-title`, `.compare-table__head`, `.compare-table__hint`, `.compare-table__link`, `.compare-table__mark`, `.compare-table__mark--no`, `.compare-table__mark--yes`, `.compare-table__name`, `.compare-table__period`, `.compare-table__pick`, `.compare-table__plan`, `.compare-table__plan--recommended`, `.compare-table__price`, `.compare-table__scroll`, `.compare-table__tab`, `.compare-table__tab-label`, `.compare-table__table`

@@ -199,7 +199,7 @@ export function cardCases(routes: DemoRoutes): CatalogueCase[] {
         Card({
           id: "cat-card-tilt",
           href: "#spring",
-          media: { src: "https://picsum.photos/seed/41/600/338", alt: "", ratio: "wide" },
+          media: { src: "https://picsum.photos/seed/41/600/338", alt: "", ratio: "16x9" },
           title: "Spring launch",
           subtitle: "12 links · 4.8k clicks",
           attrs: effectAttrs({ tilt: true }),
@@ -207,7 +207,7 @@ export function cardCases(routes: DemoRoutes): CatalogueCase[] {
         Card({
           id: "cat-card-tilt-2",
           href: "#partners",
-          media: { src: "https://picsum.photos/seed/42/600/338", alt: "", ratio: "wide" },
+          media: { src: "https://picsum.photos/seed/42/600/338", alt: "", ratio: "16x9" },
           title: "Partner kit",
           subtitle: "Shared with 3 partners",
           attrs: effectAttrs({ tilt: 8 }),

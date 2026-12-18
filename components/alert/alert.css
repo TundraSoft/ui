@@ -54,18 +54,22 @@
   opacity: 0.85;
 }
 
+/* The × in the alert's own text colour (each variant's *-soft-text, which
+   clears 4.5:1 on its ground): a faded one fell under 3:1. Hover lays a
+   tint of that colour behind it. */
 .alert__close {
   @mixin close-button;
   color: inherit;
-  opacity: 0.55;
 
-  &:hover {
-    opacity: 1;
+  &:hover:where(:not(:disabled, [aria-disabled="true"])) {
+    background: var(--color-surface-alt);
+    @supports (color: color-mix(in oklab, red, blue)) {
+      background: color-mix(in oklab, currentColor 12%, transparent);
+    }
   }
 
   &:focus-visible {
-    outline: var(--ring-width) solid currentColor;
-    outline-offset: var(--ring-offset);
+    @mixin focus-ring var(--ring-offset);
   }
 }
 
@@ -120,7 +124,7 @@ p.alert__text {
    button stays on the first line. Its own rules: a selector list with
    :has() in it is dropped whole by a browser that lacks it (which keeps
    the aside beside the text — the desktop layout). */
-@media screen and (max-width: 575px) {
+@media screen and (max-width: 575.98px) {
   .alert:has(> .alert__aside > :is(a, button, form)) {
     flex-wrap: wrap;
   }
@@ -150,4 +154,42 @@ p.alert__text {
   .alert:has(> .alert__icon) {
     --alert-aside-indent: calc(var(--alert-icon-size) + var(--space-3));
   }
+}
+
+/*
+ * FormErrorAlert: the error summary. Each field is a link — its label,
+ * then the message — that moves focus to the control (form.js). A label
+ * the server did not know stays empty until the script finds it in the
+ * form, and an empty one takes no room.
+ */
+.alert[data-form-errors]:focus-visible {
+  @mixin focus-ring var(--ring-offset);
+}
+
+.form-errors__list {
+  gap: var(--space-1);
+}
+
+.form-errors__link {
+  display: inline-flex;
+  flex-wrap: wrap;
+  gap: 0 var(--space-2);
+  color: inherit;
+  text-decoration: underline;
+  text-underline-offset: 0.2em;
+}
+
+.form-errors__link:focus-visible {
+  @mixin focus-ring 2px;
+}
+
+.alert__field-name.form-errors__name {
+  font-family: inherit;
+  font-size: inherit;
+  font-weight: var(--font-weight-semibold);
+  opacity: 1;
+}
+
+.form-errors__name:empty {
+  display: none;
 }

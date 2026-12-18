@@ -97,7 +97,7 @@ export function entry(_routes: DemoRoutes, _state: CatalogueState): CatalogueEnt
               value: "sso",
               label: "Single sign-on",
               media: Icon("lock", { size: 22 }),
-              aside: Badge({ label: "Beta", variant: "info" }),
+              aside: Badge({ label: "Beta", tone: "info" }),
             })}</div>
           `,
           html`

@@ -22,7 +22,7 @@ export function AuthLayout(props: AuthLayoutProps): Html {
   if (props.split) {
     return html`
       <div${classAttrs("layout layout--auth layout--auth-split", props.attrs)}>
-        <section class="layout__auth-narrative">${props.narrative ?? ""}</section>
+        <section class="layout__auth-narrative" data-ground="inverse">${props.narrative ?? ""}</section>
         <main class="layout__auth-form" id="${props.contentId ?? "main-content"}">${panel}</main>
         </div>
     `;

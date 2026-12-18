@@ -113,7 +113,7 @@ export function LoadMore(props: LoadMoreProps): Html {
       "data-load-more-link": "",
     },
   });
-  const spinner = Spinner({ label: labels.loading, attrs: { class: "load-more__spinner" } });
+  const spinner = Spinner({ ariaLabel: labels.loading, attrs: { class: "load-more__spinner" } });
   const failed = html`<span class="load-more__error" data-load-more-error hidden>${labels.failed}</span>`;
   const inner = html`<div class="load-more__inner">${link}${spinner}${failed}</div>`;
   if (as === "tr") {

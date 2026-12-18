@@ -80,7 +80,7 @@ export const usage: Record<string, UsageExample[]> = {
           items: links,
           name: { label: "Link", sortable: true },
           columns: [
-            { key: "status", label: "Status", cell: (row) => Badge({ label: row.status, variant: "success" }) },
+            { key: "status", label: "Status", cell: (row) => Badge({ label: row.status, tone: "success" }) },
             { key: "clicks", label: "Clicks", numeric: true, sortable: true, tile: true },
           ],
           sort: { key: "clicks", dir: "desc" },

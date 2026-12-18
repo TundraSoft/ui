@@ -16,6 +16,8 @@ inside a slot.
   `--layout-aside-width`, `--layout-pane-width`, `--layout-gutter`, `--scroll-padding-top`) — retune the frame from a
   theme, never by editing layout CSS.
 - No layout needs page-level CSS; what a page needs is a component or a theme partial.
+- One breakpoint scale everywhere — tokens, utilities, the grid and the layouts: sm 576 · md 768 · lg 992 · xl 1200 ·
+  xxl 1400. A maximum is written `.98px` below the next band, and every query is `screen and …`.
 
 ---
 
@@ -55,30 +57,41 @@ const page = SidebarLayout({
 
 Props per layout (see the [reference](./Reference.md#layouts) for types):
 
-- **StackedLayout** — `header?`, `subheader?`, `content`, `footer?`, `width?: "fluid" | "boxed" | "bleed"`,
-  `stickyHeader?`, `contentId?`, `attrs?`. Every child of the content column takes its full width, so the usual centred
-  container (`max-width` + `margin-inline: auto`) fills up to its cap instead of shrinking to its content. From 1400px
-  `fluid` pads the column to `--layout-max-width`; `bleed` drops the column's padding and gap altogether, for a
-  marketing page of full-width bands that each set their own inner width.
-- **SidebarLayout** — `header?`, `subheader?`, `sidebar`, `sidebarId`, `content`, `aside?`, `footer?`, `side?`,
-  `width?`, `stickyHeader?`, `drawerToggle?`, `contentId?`, `attrs?`. Renders a `SidebarToggle` (class-only, so the
-  sidebar never gets `hidden` and survives a resize) and a backdrop.
+- **StackedLayout** — `header?`, `subheader?`, `content`, `footer?`, `width?: "fluid" | "boxed" | "bleed"`
+  (`StackedLayoutWidth`), `headerWidth?: "full" | "boxed"` (`LayoutHeaderWidth`), `stickyHeader?`, `contentId?`,
+  `attrs?`. `headerWidth: "boxed"` keeps the header's ground full width but lines its contents up with a boxed content
+  column. Every child of the content column takes its full width, so the usual centred container (`max-width` +
+  `margin-inline: auto`) fills up to its cap instead of shrinking to its content. From 1400px `fluid` pads the column to
+  `--layout-max-width`; `bleed` drops the column's padding and gap altogether, for a marketing page of full-width bands
+  that each set their own inner width.
+- **SidebarLayout** — `header?`, `subheader?`, `sidebar`, `sidebarId`, `content`, `aside?`, `footer?`, `side?`, `width?`
+  (`LayoutWidth`), `headerWidth?`, `stickyHeader?`, `drawerToggle?`, `contentId?`, `attrs?`. Renders a `SidebarToggle`
+  (class-only, so the sidebar never gets `hidden` and survives a resize) and a backdrop; the root carries
+  `data-layout-drawer="#<sidebarId>"`, and the page under an open drawer does not scroll.
 - **RailLayout** — `brand?`, `items: RailItem[]` (`href`, `label`, `ariaLabel?`, `icon`, `active`), `end?`, `header?`,
-  `subheader?`, `content`, `width?`, `contentId?`, `tabBar?`. On a phone the rail is a bottom tab bar, padded above the
-  home indicator (`env(safe-area-inset-bottom)`: add `viewport-fit=cover` to the viewport meta, `createCoreTemplate`'s
-  `viewport`). `tabBar: { labels: true }` puts each item's `label` under its icon there (the desktop rail stays
-  icon-only); with more items than `tabBar.max` (5, More included) the first four stay and the rest open from a More tab
-  in a bottom `Sheet` (`moreId`, default `rail-more`; More is marked current when the current page is in it;
-  `more: false` keeps every item on a bar that scrolls sideways, which is also what a page without JS gets). The bar's
-  height is `--layout-tabbar-height` on `.layout--rail` (0 above 767px; sized by the `--layout-tabbar-size` and
-  `--layout-tabbar-size-labelled` tokens), which anything else pinned to the bottom reads — `Form({ saveBar })` does.
+  `subheader?`, `content`, `footer?`, `width?`, `stickyHeader?`, `contentId?`, `tabBar?`. A `footer` sits under the
+  content beside the rail; on a phone it is what pads clear of the tab bar. On a phone the rail is a bottom tab bar,
+  padded above the home indicator (`env(safe-area-inset-bottom)`: add `viewport-fit=cover` to the viewport meta,
+  `createCoreTemplate`'s `viewport`). `tabBar: { labels: true }` puts each item's `label` under its icon there (the
+  desktop rail stays icon-only); with more items than `tabBar.max` (5, More included) the first four stay and the rest
+  open from a More tab in a bottom `Sheet` (`moreId`, default `rail-more`; More is marked current when the current page
+  is in it; `more: false` keeps every item on a bar that scrolls sideways, which is also what a page without JS gets).
+  The bar's height is `--layout-tabbar-height` on `.layout--rail` (0 above 767px; sized by the `--layout-tabbar-size`
+  and `--layout-tabbar-size-labelled` tokens), and on `:root` as well while a rail page is on a phone, so anything
+  pinned to the bottom — `Form({ saveBar })`, a toast region, a back-to-top button — offsets by
+  `var(--layout-tabbar-height, 0px) + env(safe-area-inset-bottom)`.
 - **SplitLayout** — `header?`, `subheader?`, `pane`, `paneId?`, `content`, `contentId?`,
-  `mobileView?: "pane" | "detail"` (a route decision on phones), `stickyHeader?`.
+  `mobileView?: "pane" | "detail"` (a route decision on phones), `footer?` (under both panes), `stickyHeader?`. A skip
+  link aimed at `#<contentId>` lets a keyboard pass a long list.
 - **ArticleLayout** — `header?`, `subheader?`, `content`, `aside?`, `asideSide?`, `footer?`,
-  `measure?: "reading" | "wide"`, `stickyHeader?`, `contentId?`.
+  `measure?: "reading" | "wide"`, `stickyHeader?`, `contentId?`. `asideSide: "start"` swaps the grid columns, so in a
+  right-to-left page the aside lands on the right and the text keeps its direction.
 - **DocsLayout** — `header?`, `subheader?`, `nav`, `navId`, `content`, `toc?`, `footer?`, `stickyHeader?`, `contentId?`.
-  The TOC is a disclosure below 1200.
-- **AuthLayout** — `brand?`, `content`, `narrative?`, `split?`, `contentId?`.
+  The TOC is a disclosure below 1200; past its cap the column centres in the room beside the nav. The root carries
+  `data-layout-drawer="#<navId>"`.
+- **AuthLayout** — `brand?`, `content`, `narrative?`, `split?`, `contentId?`. The split narrative is on the inverse
+  surface with the whole palette turned over (a `data-ground="inverse"` region, re-mapped in styles/base.css), so a
+  heading, muted text, a link or a button in it reads as it would on the page.
 - **FocusLayout** — `header?`, `content`, `footer?`, `width?: "narrow" | "wide"`, `contentId?`.
 
 `subheader` is a full-width second row under the header — an announcement or ticker strip, section tabs. Pass it instead

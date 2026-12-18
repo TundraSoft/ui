@@ -1,10 +1,11 @@
 /** Catalogue cases for components/like-button — see examples/shared/catalogue.ts. */
 import { html } from "@tundralibs/rapid/ui";
-import { LikeButton, type LikeButtonEffect } from "../../../components/like-button/like-button.ts";
+import { LikeButton, type LikeButtonEffect, type LikeButtonSize } from "../../../components/like-button/like-button.ts";
 import { caseOf, caseRow, type CatalogueEntryInput, type CatalogueState } from "../catalogue.ts";
 import type { DemoRoutes } from "../data.ts";
 
 const effects: LikeButtonEffect[] = ["liquid", "pop", "burst"];
+const sizes: LikeButtonSize[] = ["sm", "md", "lg"];
 
 export function entry(_routes: DemoRoutes, _state: CatalogueState): CatalogueEntryInput {
   return {
@@ -24,6 +25,17 @@ export function entry(_routes: DemoRoutes, _state: CatalogueState): CatalogueEnt
             }),
           ),
         )
+      ),
+      caseOf(
+        `size ${sizes.join(" / ")} (#cat-like-size-sm…)`,
+        caseRow(...sizes.map((size) => LikeButton({ id: `cat-like-size-${size}`, size, count: 12, effect: "pop" }))),
+      ),
+      caseOf(
+        "disabled — off and on (#cat-like-off, #cat-like-off-on)",
+        caseRow(
+          LikeButton({ id: "cat-like-off", count: 3, disabled: true }),
+          LikeButton({ id: "cat-like-off-on", count: 4, pressed: true, disabled: true, effect: "pop" }),
+        ),
       ),
       caseOf(
         "pressed · a submit button in a form (posts like=0 to unlike)",

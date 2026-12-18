@@ -53,9 +53,25 @@ export type OtpProps = {
    * (or the label is markup). @default the text `label`, else `labels.name`
    */
   ariaLabel?: string;
-  hint?: string | Html;
+  /** Help text under the cells (`<id>-help`, FormField's name and id for it). */
+  help?: string | Html;
   /** Set from `RapidFormError.fields[name]` (§6). */
   error?: string;
+  /**
+   * The danger frame without a message of the Otp's own — when the message
+   * is rendered elsewhere (an error summary, `describedBy`). `error` implies it.
+   */
+  invalid?: boolean;
+  /** Ids added to the cells' `aria-describedby`, after the Otp's own help or error. */
+  describedBy?: string;
+  /**
+   * The code must be entered. The validator (and a plain form's own check)
+   * reports on the first cell; the message is `requiredMessage`, else the
+   * browser's.
+   */
+  required?: boolean;
+  /** The message for an empty `required` code. */
+  requiredMessage?: string;
   /** `numeric` (default) uses the numeric keyboard and accepts digits only. */
   mode?: "numeric" | "alphanumeric";
   /** Visual separator after every `groups` cells, e.g. 3 → `123 · 456`. */
@@ -100,7 +116,9 @@ export function Otp(props: OtpProps): Html {
   const length = Math.max(1, props.length ?? 6);
   const value = (props.value ?? "").slice(0, length);
   const numeric = props.mode !== "alphanumeric";
-  const describedBy = props.error ? `${props.id}-error` : props.hint ? `${props.id}-hint` : undefined;
+  const own = props.error ? `${props.id}-error` : props.help ? `${props.id}-help` : undefined;
+  const describedBy = [own, props.describedBy].filter(Boolean).join(" ") || undefined;
+  const invalid = Boolean(props.error || props.invalid);
 
   const cells: Html[] = [];
   for (let i = 0; i < length; i++) {
@@ -112,7 +130,7 @@ export function Otp(props: OtpProps): Html {
         aria-label="${fill(l.cell, {
           n: i + 1,
           total: length,
-        })}" autocapitalize="off" autocorrect="off" spellcheck="false" tabindex="-1"
+        })}" autocapitalize="off" autocorrect="off" spellcheck="false" tabindex="-1" data-validate-skip
         ${renderAttrs({
           inputmode: numeric ? "numeric" : "text",
           pattern: numeric ? "[0-9]*" : undefined,
@@ -121,15 +139,16 @@ export function Otp(props: OtpProps): Html {
           autocomplete: i === 0 ? "one-time-code" : "off",
           autofocus: props.autofocus && i === 0 ? "" : undefined,
           disabled: props.disabled ? "" : undefined,
-          "aria-invalid": props.error ? "true" : undefined,
+          "aria-invalid": invalid ? "true" : undefined,
           "aria-describedby": describedBy,
         })}>
     `);
   }
 
   return html`
-    <div${classAttrs("otp", props.attrs, props.error && "otp--invalid", props.disabled && "otp--disabled")}
-      data-otp${renderAttrs({
+    <div${classAttrs("otp", props.attrs, invalid && "otp--invalid", props.disabled && "otp--disabled")}
+      data-otp data-validate-field
+      data-validate-group${renderAttrs({
         "data-otp-mode": numeric ? "numeric" : "alphanumeric",
         "data-otp-submit": props.autoSubmit ? "" : undefined,
         "data-otp-state": props.state,
@@ -142,7 +161,11 @@ export function Otp(props: OtpProps): Html {
             inputmode: numeric ? "numeric" : "text",
             pattern: numeric ? `[0-9]{${length}}` : undefined,
             disabled: props.disabled ? "" : undefined,
-            "aria-invalid": props.error ? "true" : undefined,
+            required: props.required ? "" : undefined,
+            "data-msg-required": props.requiredMessage,
+            // The carrier is out of sight: its errors are reported on the first cell.
+            "data-validate-proxy": `#${props.id}-1`,
+            "aria-invalid": invalid ? "true" : undefined,
             "aria-describedby": describedBy,
           },
         )}><div class="otp__cells" role="group" aria-label="${l
@@ -152,7 +175,7 @@ export function Otp(props: OtpProps): Html {
         ? l[props.state]
         : ""}</span>${props.error
         ? html`<p class="form-field__error" id="${props.id}-error" role="alert">${props.error}</p>`
-        : props.hint && html`<p class="form-field__help" id="${props.id}-hint">${props.hint}</p>`}${props.resend &&
+        : props.help && html`<p class="form-field__help" id="${props.id}-help">${props.help}</p>`}${props.resend &&
         html`<div class="otp__resend">${Resend(props.resend)}</div>`}</div>
   `;
 }

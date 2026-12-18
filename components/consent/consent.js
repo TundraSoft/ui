@@ -106,8 +106,30 @@
     }
   }
 
+  /*
+   * Toasts keep clear of the banner's buttons: while a banner shows, the
+   * height from the viewport's foot to the top of its card goes on <html>
+   * as --consent-block-size (toast.css reads it), kept current as the card
+   * changes size; it is removed when no banner shows.
+   */
+  const sizing = new ResizeObserver(() => publish());
+  function publish() {
+    let size = 0;
+    document.querySelectorAll("[data-consent]:not([hidden]) .consent__card").forEach((card) => {
+      const r = card.getBoundingClientRect();
+      if (r.height) size = Math.max(size, innerHeight - r.top);
+    });
+    const html = document.documentElement;
+    if (size > 0) html.style.setProperty("--consent-block-size", `${Math.ceil(size)}px`);
+    else html.style.removeProperty("--consent-block-size");
+  }
+  addEventListener("resize", publish, { passive: true });
+
   function show(root, opener) {
     root.hidden = false;
+    const card = root.querySelector(".consent__card");
+    if (card) sizing?.observe(card);
+    publish();
     if (opener) {
       openers.set(root, opener);
       root.querySelector("button")?.focus();
@@ -116,6 +138,9 @@
 
   function close(root) {
     root.hidden = true;
+    const card = root.querySelector(".consent__card");
+    if (card) sizing?.unobserve(card);
+    publish();
     const opener = openers.get(root);
     openers.delete(root);
     if (opener?.isConnected && root.contains(document.activeElement)) opener.focus();

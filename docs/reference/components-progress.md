@@ -152,7 +152,6 @@ The text `Spinner` carries of its own.
 | Prop | Type | Required | Description |
 | --- | --- | --- | --- |
 | `ariaLabel` | `string` |  | The spinner's accessible name (it has no visible text) — say what is loading. @default `labels.loading` |
-| `label` | `string` |  | Older name of `ariaLabel` (it was never visible text): still honoured, and `ariaLabel` wins when both are set. **Deprecated.** Use `ariaLabel`. |
 | `labels` | `Partial` |  | Built-in text — see {@link SpinnerLabels}. |
 | `attrs` | `Attrs` |  | Attributes for the element; `class` merges. |
 
@@ -266,7 +265,7 @@ Meter({
 ### Something is loading
 
 ```ts
-Spinner({ label: "Loading invoices" })
+Spinner({ ariaLabel: "Loading invoices" })
 ```
 
 ```html

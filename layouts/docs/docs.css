@@ -15,6 +15,10 @@
   grid-template-columns: minmax(0, 1fr);
   gap: var(--space-6);
   max-width: calc(var(--layout-measure) + var(--layout-aside-width) + var(--space-8));
+  /* Past the cap the column centres in the room beside the nav instead of
+     leaving every spare pixel on its end side (at 1600px and wider). */
+  margin-inline: auto;
+  width: 100%;
 }
 
 .layout__toc-toggle {
@@ -71,11 +75,22 @@
   box-shadow: inset var(--border-width-thick) 0 0 var(--color-accent);
 }
 
+/* The marker is an inset shadow on the start edge; a shadow has no
+   logical form, so a right-to-left page mirrors it. */
+[dir="rtl"] .layout__toc-body a {
+  box-shadow: inset calc(-1 * var(--border-width-thick)) 0 0 var(--color-border-subtle);
+}
+
+[dir="rtl"] .layout__toc-body a.is-active,
+[dir="rtl"] .layout__toc-body a[aria-current="true"] {
+  box-shadow: inset calc(-1 * var(--border-width-thick)) 0 0 var(--color-accent);
+}
+
 .layout__toc-body a.is-active-parent {
   color: var(--color-text);
 }
 
-@media screen and (max-width: 1199px) {
+@media screen and (max-width: 1199.98px) {
   .layout__toc {
     order: -1;
   }

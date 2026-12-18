@@ -1,6 +1,8 @@
 import { type Html, html } from "@tundralibs/rapid/ui";
 import { inline } from "../../shared/inline.ts";
 import { type Attrs, classAttrs, mergeAttrs } from "../../shared/attrs.ts";
+import { cx } from "../../shared/classnames.ts";
+import type { InputSize } from "../input/input.ts";
 
 /**
  * The words that follow a switch's state. The library has no default for
@@ -31,6 +33,16 @@ export type SwitchProps = {
   labels?: SwitchLabels;
   /** Secondary line under the label explaining the consequence. */
   hint?: string | Html;
+  /** The track's size and the label's type, from `--control-height-<size>`. @default "md" */
+  size?: InputSize;
+  /** The switch must be on to submit (a consent): the checkbox carries `required`. */
+  required?: boolean;
+  /** Text shown when `required` fails, instead of the browser's wording. */
+  requiredMessage?: string;
+  /** Paint the error state (a server-side `RapidFormError` for this field). */
+  invalid?: boolean;
+  /** Id of the text that describes the switch (a `FormField`'s help or error) → `aria-describedby`. */
+  describedBy?: string;
   attrs?: Attrs;
 };
 
@@ -41,7 +53,17 @@ export function Switch(props: SwitchProps): Html {
     value: props.value,
     checked: props.checked ? "" : undefined,
     disabled: props.disabled ? "" : undefined,
+    required: props.required ? "" : undefined,
+    "aria-invalid": props.invalid ? "true" : undefined,
+    "aria-describedby": props.describedBy,
+    "data-msg-required": props.required ? props.requiredMessage : undefined,
   });
+  const root = cx(
+    "switch",
+    props.size === "sm" && "switch--sm",
+    props.size === "lg" && "switch--lg",
+    props.invalid && "switch--invalid",
+  );
 
   const state = props.labels &&
     html`
@@ -59,7 +81,7 @@ export function Switch(props: SwitchProps): Html {
 
   return inline(html`
     <label
-      class="switch"><input type="checkbox"${classAttrs(
+      class="${root}"><input type="checkbox"${classAttrs(
         "switch__input",
         attrs,
       )}><span class="switch__track"><span class="switch__thumb"></span></span>${text}</label>

@@ -81,7 +81,6 @@ Extends `InboxItemLabels`.
 | Prop | Type | Required | Description |
 | --- | --- | --- | --- |
 | `name` | `string` | yes | The panel's name, the bell's name with nothing unread, and the title when there are no tabs. @default "Notifications" |
-| `nameUnread` | `string` | yes | The bell's name with `{n}` unread. @default "Notifications, {n} unread" |
 | `tabs` | `string` | yes | The name of the tab strip. @default "Show" |
 | `unreadTab` | `string` | yes | The Unread tab. @default "Unread" |
 | `allTab` | `string` | yes | The All tab. @default "All" |
@@ -143,6 +142,7 @@ Extends `InboxEntry`.
 | `empty` | `Html` |  | Shown when the tab has no rows, in place of the built-in empty states. |
 | `footer` | `Html` |  | Under the list: a "View all" link. |
 | `labels` | `Partial` |  | Built-in text, any subset replaced (see {@link InboxLabels}). |
+| `bellLabels` | `Partial` |  | The bell's words (its `unread` name, "Notifications, {n} unread"); its `name` defaults to `labels.name`. |
 | `attrs` | `Attrs` |  | Extra attributes on the root; a `class` merges. |
 
 ## Constants
@@ -195,7 +195,7 @@ Inbox({
     <span class="bell__icon" aria-hidden="true">
       <svg width="18" height="18" width="2" …>…</svg>
     </span>
-    <span class="bell__badge">
+    <span class="bell__badge" aria-hidden="true">
       <span class="rolling-number" data-rolling-number="" data-value="1">1</span>
       <span class="bell__more" hidden>+</span>
     </span>
@@ -207,7 +207,7 @@ Inbox({
         <span class="bell__icon" aria-hidden="true">
           <svg width="18" height="18" width="2" …>…</svg>
         </span>
-        <span class="bell__badge">
+        <span class="bell__badge" aria-hidden="true">
           <span class="rolling-number" id="notifications-bell-count" data-rolling-number="" data-value="1">1</span>
           <span class="bell__more" hidden>+</span>
         </span>
@@ -221,7 +221,7 @@ Inbox({
           <div class="tabs__list">
             <a class="tabs__tab" data-inbox-tab="unread" href="?inbox=unread" aria-current="page">
               Unread
-              <span class="tabs__count">
+              <span class="count tabs__count">
                 <span class="inbox__count" data-inbox-count>
                   <span class="rolling-number" id="notifications-tab-count" data-rolling-number="" data-value="1">1</span>
                   <span data-inbox-more="" hidden="">+</span>
@@ -345,7 +345,7 @@ Inbox({
       <div class="tabs__list">
         <a class="tabs__tab" data-inbox-tab="unread" href="/notifications?inbox=unread">
           Unread
-          <span class="tabs__count">
+          <span class="count tabs__count">
             <span class="inbox__count" data-inbox-count>
               <span class="rolling-number" id="inbox-page-tab-count" data-rolling-number="" data-value="1">1</span>
               <span data-inbox-more="" hidden="">+</span>

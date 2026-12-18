@@ -35,7 +35,7 @@ export function entry(_routes: DemoRoutes, _state: CatalogueState): CatalogueEnt
           min: 20,
           max: 50,
           storageKey: "cat-split-2",
-          label: "Resize the list",
+          labels: { separator: "Resize the list" },
           padded: true,
           start: html`
             <ul class="menu__list">

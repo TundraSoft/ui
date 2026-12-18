@@ -9,6 +9,8 @@
   --data-table-row-height: 34px;
   --data-table-cell-padding: var(--space-4);
   --data-table-select-width: 48px;
+  /* The checkbox's hit area: 24px with a fine pointer, 40px on touch. */
+  --data-table-select-hit: 24px;
   --data-table-strip-fade: 2rem;
   /* Detail rows, the Columns menu and the filter row (all opt-in). */
   --data-table-toggle-size: var(--space-5);
@@ -41,7 +43,10 @@
      rounded on the first/last child instead. */
 }
 
-.data-table > :first-child {
+/* The error notice's <template> sits before the rows (it renders nothing):
+   with no toolbar, the box after it is the visible first part. */
+.data-table > :first-child,
+.data-table > template:first-child + * {
   border-start-start-radius: inherit;
   border-start-end-radius: inherit;
 }
@@ -49,6 +54,12 @@
 .data-table > :last-child {
   border-end-start-radius: inherit;
   border-end-end-radius: inherit;
+}
+
+@media (pointer: coarse) {
+  .data-table {
+    --data-table-select-hit: 2.5rem;
+  }
 }
 
 /* density: "compact" — 28px rows, tighter cells and toolbar. */
@@ -225,36 +236,31 @@
   position: relative;
   overflow: auto;
   max-height: var(--data-table-max-height, none);
-  /* Scroll-edge fades: a wide table on a phone shows a soft shadow at
-     whichever side has more. Two covers in the surface colour scroll with
-     the content (background-attachment: local) and hide two fixed shadows
-     at the box's edges; as the content moves, the cover at the far side
-     slides away and the shadow shows. Plain cells are transparent below so
-     the fade is visible; the sticky cells keep an opaque ground. */
+  /* Scroll-edge shadows (styles/mixins.css): a wide table on a phone
+     shows a soft shadow at whichever side has more. Plain cells are
+     transparent below so the shadow is visible; the sticky cells keep an
+     opaque ground. */
   background-color: var(--color-surface);
-  background-image:
-    linear-gradient(to right, var(--color-surface) 40%, transparent),
-    linear-gradient(to left, var(--color-surface) 40%, transparent),
-    radial-gradient(farthest-side at 0 50%, rgb(var(--shadow-color) / 0.16), transparent),
-    radial-gradient(farthest-side at 100% 50%, rgb(var(--shadow-color) / 0.16), transparent);
-  background-position: 0 0, 100% 0, 0 0, 100% 0;
-  background-size: 48px 100%, 48px 100%, 16px 100%, 16px 100%;
-  background-repeat: no-repeat;
-  background-attachment: local, local, scroll, scroll;
+  @mixin scroll-shadow-x var(--color-surface);
 }
 
 /* Height steps — the template picks one instead of emitting an inline
    custom property (CSP). Themes retune by overriding the variable. */
 .data-table__scroll--sm {
-  --data-table-max-height: 240px;
+  --data-table-max-height: var(--max-height-sm);
 }
 
 .data-table__scroll--md {
-  --data-table-max-height: 400px;
+  --data-table-max-height: var(--max-height-md);
 }
 
 .data-table__scroll--lg {
-  --data-table-max-height: 600px;
+  --data-table-max-height: var(--max-height-lg);
+}
+
+/* A capped box is a named, focusable group (the keyboard can scroll it). */
+.data-table__scroll[tabindex]:focus-visible {
+  @mixin focus-ring calc(-1 * var(--ring-width));
 }
 
 .data-table__table {
@@ -364,13 +370,35 @@ th.data-table__cell--pinned {
   font-variant-numeric: tabular-nums;
 }
 
-/* Native checkboxes at a usable size; the cell padding makes the target. */
+/* Native checkboxes at a usable size. The label around each fills the
+   cell's height and reaches back over the cell's start padding, so a tap
+   anywhere in the cell ticks it: the target is at least 24px each way
+   (WCAG 2.5.8), however small the box looks. */
+.data-table__select-hit {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: var(--data-table-select-hit);
+  min-height: var(--data-table-select-hit);
+  /* Centred on the box and taking only the box's room: the row's height
+     and the column's width are what they were. */
+  margin: calc((16px - var(--data-table-select-hit)) / 2);
+  vertical-align: middle;
+  cursor: pointer;
+}
+
 .data-table__select input {
   width: 16px;
   height: 16px;
   margin: 0;
   accent-color: var(--color-accent);
   cursor: pointer;
+}
+
+/* The select-all checkbox's words: for sight only on a phone's cards
+   (below); the input is named by its own aria-label. */
+.data-table__select-all-text {
+  @mixin visually-hidden;
 }
 
 .data-table__select input:focus-visible {
@@ -440,6 +468,73 @@ td.data-table__cell--pinned {
 
   .data-table--pin-end .data-table__row:hover > td:last-child {
     background: var(--color-surface-alt);
+  }
+}
+
+/* The edge cue under the sticky cells. The box's own fades are painted
+   behind the rows, and an opaque sticky cell (the actions at the end, the
+   selection or pinned column at the start) covers them exactly where they
+   would show. data-table.js marks which ends hold more, and the sticky
+   cell on that side casts the shadow instead. */
+.data-table__scroll[data-more-end] td.data-table__actions {
+  box-shadow: calc(-1 * var(--space-3)) 0 var(--space-3) calc(-1 * var(--space-2)) rgb(var(--shadow-color) / 0.3);
+}
+
+.data-table__scroll[data-more-start] :is(td, th).data-table__cell--pinned {
+  box-shadow: var(--space-3) 0 var(--space-3) calc(-1 * var(--space-2)) rgb(var(--shadow-color) / 0.3);
+}
+
+/* With no pinned column, the selection column is the last stuck cell. In
+   a rule of its own: without :has() there is just no cue there. */
+.data-table__scroll[data-more-start]:not(:has(.data-table__cell--pinned)) :is(td, th).data-table__select {
+  box-shadow: var(--space-3) 0 var(--space-3) calc(-1 * var(--space-2)) rgb(var(--shadow-color) / 0.3);
+}
+
+[dir="rtl"] .data-table__scroll[data-more-end] td.data-table__actions {
+  box-shadow: var(--space-3) 0 var(--space-3) calc(-1 * var(--space-2)) rgb(var(--shadow-color) / 0.3);
+}
+
+[dir="rtl"] .data-table__scroll[data-more-start] :is(td, th).data-table__cell--pinned,
+[dir="rtl"] .data-table__scroll[data-more-start]:not(:has(.data-table__cell--pinned)) :is(td, th).data-table__select {
+  box-shadow: calc(-1 * var(--space-3)) 0 var(--space-3) calc(-1 * var(--space-2)) rgb(var(--shadow-color) / 0.3);
+}
+
+/* A phone in scroll mode: the sticky columns (a 48px selection column, a
+   pinned name, a 62px actions cell) would leave a window about a hundred
+   pixels wide to read the rest through. Below 576px the pinned column
+   scrolls with the rest (the header still sticks to the top), the
+   selection column narrows and the actions cell keeps just the kebab. */
+@media screen and (max-width: 575.98px) {
+  .data-table:not(.data-table--cards) {
+    --data-table-select-width: 2.25rem;
+  }
+
+  .data-table:not(.data-table--cards) .data-table__table .data-table__cell--pinned,
+  .data-table:not(.data-table--cards) .data-table__table .data-table__select + .data-table__cell--pinned,
+  .data-table:not(.data-table--cards) .data-table__table .data-table__expand ~ .data-table__cell--pinned {
+    inset-inline-start: auto;
+    border-inline-end: none;
+  }
+
+  .data-table:not(.data-table--cards) .data-table__scroll[data-more-start] :is(td, th).data-table__cell--pinned {
+    box-shadow: none;
+  }
+
+  .data-table:not(.data-table--cards) .data-table__scroll[data-more-start] :is(td, th).data-table__select {
+    box-shadow: var(--space-3) 0 var(--space-3) calc(-1 * var(--space-2)) rgb(var(--shadow-color) / 0.3);
+  }
+
+  [dir="rtl"] .data-table:not(.data-table--cards) .data-table__scroll[data-more-start] :is(td, th).data-table__select {
+    box-shadow: calc(-1 * var(--space-3)) 0 var(--space-3) calc(-1 * var(--space-2)) rgb(var(--shadow-color) / 0.3);
+  }
+
+  .data-table:not(.data-table--cards) .data-table__table .data-table__select {
+    padding-inline-start: var(--space-2);
+  }
+
+  .data-table:not(.data-table--cards) .data-table__table .data-table__actions {
+    width: auto;
+    padding-inline: var(--space-1);
   }
 }
 
@@ -699,6 +794,77 @@ th[aria-sort] .data-table__sort {
   color: var(--color-text);
 }
 
+/* An unsorted sortable heading: a faint pair of chevrons says it sorts. */
+.data-table__sort-hint {
+  flex: none;
+  opacity: 0.55;
+}
+
+.data-table__sort:hover .data-table__sort-hint {
+  opacity: 1;
+}
+
+@media (forced-colors: active) {
+  .data-table__sort-hint {
+    opacity: 1;
+  }
+}
+
+/* rowHref: the first column's value is the row's link; the whole row
+   follows it on a click (data-table.js), so the row says it is clickable. */
+.data-table__row--link {
+  cursor: pointer;
+}
+
+.data-table__row-link {
+  color: inherit;
+  font-weight: var(--font-weight-medium);
+  text-decoration: none;
+  border-radius: var(--radius-sm);
+}
+
+.data-table__row--link:hover .data-table__row-link {
+  text-decoration: underline;
+  text-underline-offset: 0.15em;
+}
+
+.data-table__row-link:focus-visible {
+  @mixin focus-ring var(--ring-offset);
+}
+
+/* A swap of the table that failed (rapid:error): the message and a retry,
+   above the rows, in the danger tone. */
+.data-table__error {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2) var(--space-3);
+  padding: var(--space-2) var(--space-4);
+  border-block-end: var(--border-width) solid var(--color-danger);
+  background: var(--color-danger-soft);
+  color: var(--color-danger-soft-text);
+  font-size: var(--font-size-sm);
+}
+
+.data-table__retry[hidden] {
+  display: none;
+}
+
+/* totals: the table's own foot, the subtotal's look with a firmer rule;
+   sticky at the bottom of a capped box so the sum stays in view. */
+.data-table__table tfoot .data-table__totals > :is(td, th) {
+  position: sticky;
+  inset-block-end: 0;
+  z-index: 1;
+  background: var(--color-surface-alt);
+  border-block-start: var(--border-width-thick) solid var(--color-border);
+  border-block-end: none;
+}
+
+.data-table__table tfoot .data-table__totals > :is(td, th).data-table__cell--pinned {
+  z-index: 3;
+}
+
 .data-table__sort:focus-visible {
   @mixin focus-ring var(--ring-offset);
 }
@@ -744,7 +910,7 @@ th[aria-sort] .data-table__sort {
  * bar becomes a plain block above the cards and the row-action strip
  * covers the whole card while open. Nothing here needs a script.
  */
-@media screen and (max-width: 767px) {
+@media screen and (max-width: 767.98px) {
   .data-table--cards .data-table__scroll {
     overflow: visible;
     max-height: none;
@@ -790,8 +956,13 @@ th[aria-sort] .data-table__sort {
     margin-top: var(--space-3);
   }
 
+  /* Selected: an accent edge and the tint the grid uses, like a tile. */
   .data-table--cards .data-table__row--selected {
     border-color: var(--color-accent);
+    background: var(--color-surface-sunken);
+    @supports (color: color-mix(in oklab, red, blue)) {
+      background: color-mix(in oklab, var(--color-accent) 5%, var(--color-surface));
+    }
   }
 
   .data-table--cards .data-table__table td {
@@ -820,8 +991,11 @@ th[aria-sort] .data-table__sort {
     color: var(--color-text-subtle);
   }
 
+  /* Every value starts at the same line, numbers too (in tabular
+     figures): a card is read down its labels, not compared across cards,
+     and a right-aligned number beside a left-aligned date read ragged. */
   .data-table--cards .data-table__table td.data-table__num {
-    text-align: end;
+    text-align: start;
   }
 
   /* A value that is an element (a badge, a link) keeps its own width
@@ -858,6 +1032,114 @@ th[aria-sort] .data-table__sort {
     width: auto;
     min-width: 0;
     padding: 0;
+  }
+
+  /* The hit area reaches into the card's corner without moving the box. */
+  .data-table--cards .data-table__table td.data-table__select .data-table__select-hit {
+    margin: calc((16px - var(--data-table-select-hit)) / 2);
+  }
+
+  /* A row with no checkbox (an empty selection cell, or a table with no
+     selection column): the title starts where the labels do, not one
+     empty column and a gap further in. */
+  .data-table--cards .data-table__table td.data-table__select:empty {
+    display: none;
+  }
+
+  .data-table--cards .data-table__row > td.data-table__select:empty + td,
+  .data-table--cards .data-table__row > td:first-child:not(.data-table__select) {
+    grid-column: 1 / 3;
+  }
+
+  /* Select all, above the cards: the header row stays out of sight for
+     assistive technology's sake, but its selection cell is shown, with
+     its words, so a phone has a visible (and focus-visible) select-all. */
+  .data-table--cards.data-table--selectable .data-table__table thead {
+    position: static;
+    display: block;
+    width: auto;
+    height: auto;
+    margin: 0;
+    overflow: visible;
+    clip: auto;
+    white-space: normal;
+  }
+
+  .data-table--cards.data-table--selectable .data-table__table thead > tr:first-child {
+    position: static;
+    display: flex;
+    width: auto;
+    height: auto;
+    margin: 0 0 var(--space-3);
+    overflow: visible;
+    clip: auto;
+  }
+
+  .data-table--cards.data-table--selectable .data-table__table thead > tr:first-child > th:not(.data-table__select) {
+    @mixin visually-hidden;
+  }
+
+  .data-table--cards.data-table--selectable .data-table__table thead th.data-table__select {
+    position: static;
+    width: auto;
+    min-width: 0;
+    height: auto;
+    padding: 0 var(--space-1);
+    border: 0;
+    background: transparent;
+  }
+
+  .data-table--cards .data-table__table thead .data-table__select-hit {
+    gap: var(--space-2);
+    margin: 0;
+    padding-inline: calc((var(--data-table-select-hit) - 16px) / 2) var(--space-2);
+    border-radius: var(--radius-sm);
+    font-family: var(--font-family-base);
+    font-size: var(--font-size-sm);
+    font-weight: var(--font-weight-medium);
+    letter-spacing: normal;
+    text-transform: none;
+    color: var(--color-text);
+  }
+
+  .data-table--cards .data-table__table thead .data-table__select-all-text {
+    position: static;
+    width: auto;
+    height: auto;
+    overflow: visible;
+    clip: auto;
+  }
+
+  /* The foot (totals): a line of label–value pairs under the cards. */
+  .data-table--cards .data-table__table tfoot {
+    display: block;
+    margin-block-start: var(--space-3);
+  }
+
+  .data-table--cards .data-table__table tfoot .data-table__totals {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    gap: var(--space-1) var(--space-4);
+    padding: var(--space-2) var(--space-3);
+    border: var(--border-width) solid var(--color-border);
+    border-radius: var(--radius-md);
+    background: var(--color-surface-alt);
+  }
+
+  .data-table--cards .data-table__table tfoot .data-table__totals > :is(td, th) {
+    position: static;
+    display: inline-flex;
+    align-items: baseline;
+    gap: var(--space-2);
+    height: auto;
+    padding: 0;
+    border: 0;
+    background: transparent;
+  }
+
+  .data-table--cards .data-table__table tfoot .data-table__totals > td:empty {
+    display: none;
   }
 
   .data-table--cards .data-table__table td.data-table__select::before {
@@ -1173,7 +1455,7 @@ th[aria-sort] .data-table__sort {
   }
 }
 
-@media screen and (max-width: 767px) {
+@media screen and (max-width: 767.98px) {
   /* Cards: the toggle sits at the card's top end, before the actions. */
   .data-table--cards.data-table--expandable .data-table__row {
     grid-template-columns: auto minmax(0, 1fr) auto auto;
@@ -1247,7 +1529,7 @@ th[aria-sort] .data-table__sort {
   }
 }
 
-@media (scripting: none) and (max-width: 767px) {
+@media (scripting: none) and (max-width: 767.98px) {
   .data-table--cards .data-table__detail:not([data-open]) {
     display: block;
   }
@@ -1426,7 +1708,7 @@ th[aria-sort] .data-table__sort {
 /* Cards: the header is hidden from sight below 768px, but the filters
    must stay usable, so here only the heading row is hidden and the filter
    row lays its controls out above the cards. */
-@media screen and (max-width: 767px) {
+@media screen and (max-width: 767.98px) {
   .data-table--cards.data-table--filters .data-table__table thead {
     position: static;
     display: block;
@@ -1695,7 +1977,7 @@ th[aria-sort] .data-table__sort {
 /* Phones (cards): a section is a column of its heading, its subtotal and
    its cards — the heading on top, the subtotal under it, both full width
    above the cards they sum up. */
-@media screen and (max-width: 767px) {
+@media screen and (max-width: 767.98px) {
   .data-table--cards .data-table__table .data-table__section {
     display: flex;
     flex-direction: column;
@@ -1744,7 +2026,7 @@ th[aria-sort] .data-table__sort {
     display: none;
   }
 
-  /* A sticky heading sticks to the page now (the box no longer scrolls),
+  /* A sticky heading sticks to the page here (cards do not scroll in a box),
      under its sticky header, for as long as its own section is on screen. */
   .data-table--cards.data-table--sticky-groups .data-table__section > .data-table__group {
     position: sticky;

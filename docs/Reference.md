@@ -8,11 +8,11 @@ Every exported function, type and constant, one page per module. Guides: [Gettin
 
 - [action-strip](reference/components-action-strip.md) — `confirmAttrs`, `ActionStrip`, `ActionSheet`
 - [activity-heatmap](reference/components-activity-heatmap.md) — `ActivityHeatmap`
-- [alert](reference/components-alert.md) — `Alert`, `FormErrorAlert`
+- [alert](reference/components-alert.md) — `alertDismissed`, `Alert`, `FormErrorAlert`
 - [avatar](reference/components-avatar.md) — `Avatar`, `AvatarGroup`
 - [back-to-top](reference/components-back-to-top.md) — `BackToTop`
-- [badge](reference/components-badge.md) — `Badge`, `Chip`
-- [banner](reference/components-banner.md) — `Banner`
+- [badge](reference/components-badge.md) — `Badge`, `Count`, `Chip`
+- [banner](reference/components-banner.md) — `bannerDismissed`, `Banner`
 - [before-after](reference/components-before-after.md) — `BeforeAfter`
 - [breadcrumb](reference/components-breadcrumb.md) — `Breadcrumb`
 - [button](reference/components-button.md) — `Button`, `ButtonGroup`, `CopyButton`
@@ -29,7 +29,7 @@ Every exported function, type and constant, one page per module. Guides: [Gettin
 - [code](reference/components-code.md) — `codeHtml`, `CodeBlock`
 - [collapsible](reference/components-collapsible.md) — `Collapsible`, `Accordion`
 - [color-picker](reference/components-color-picker.md) — `ColorPicker`
-- [combobox](reference/components-combobox.md) — `ComboboxList`, `Combobox`, `ComboboxCreated`, `TagInput`
+- [combobox](reference/components-combobox.md) — `toneDot`, `ComboboxList`, `Combobox`, `ComboboxCreated`
 - [command](reference/components-command.md) — `CommandList`, `Command`
 - [compare-table](reference/components-compare-table.md) — `CompareTable`
 - [consent](reference/components-consent.md) — `ConsentBanner`
@@ -50,14 +50,13 @@ Every exported function, type and constant, one page per module. Guides: [Gettin
 - [figure](reference/components-figure.md) — `Figure`
 - [file-input](reference/components-file-input.md) — `FileInput`
 - [form](reference/components-form.md) — `CsrfField`, `Form`
-- [form-field](reference/components-form-field.md) — `FormField`, `FormGrid`, `FormActions`
+- [form-field](reference/components-form-field.md) — `FormField`, `FormFieldset`, `FormGrid`, `FormActions`
 - [grid](reference/components-grid.md) — `Grid`, `gridColClasses`, `GridCol`
 - [hero](reference/components-hero.md) — `Hero`
 - [inbox](reference/components-inbox.md) — `InboxItem`, `Inbox`
 - [inline-edit](reference/components-inline-edit.md) — `InlineEdit`
-- [input](reference/components-input.md) — `attr`, `messageAttrs`, `Counter`, `Input`, `FloatingInput`, `InputIcon`, `InputGroup`
+- [input](reference/components-input.md) — `attr`, `messageAttrs`, `joinIds`, `Counter`, `Input`, `FloatingInput`, `InputIcon`, `InputGroup`
 - [kanban](reference/components-kanban.md) — `KanbanCard`, `KanbanColumn`, `Kanban`, `kanbanMove`
-- [kbd](reference/components-kbd.md) — `Kbd`
 - [lightbox](reference/components-lightbox.md) — `Lightbox`, `LightboxLink`
 - [like-button](reference/components-like-button.md) — `LikeButton`
 - [liquid-gauge](reference/components-liquid-gauge.md) — `LiquidGauge`
@@ -69,7 +68,7 @@ Every exported function, type and constant, one page per module. Guides: [Gettin
 - [logo-cloud](reference/components-logo-cloud.md) — `LogoCloud`
 - [menu](reference/components-menu.md) — `Menu`
 - [menubar](reference/components-menubar.md) — `Menubar`
-- [modal](reference/components-modal.md) — `Modal`, `ConfirmModal`
+- [modal](reference/components-modal.md) — `dialogHeading`, `Modal`, `ConfirmModal`
 - [monthpicker](reference/components-monthpicker.md) — `formatMonth`, `MonthPicker`, `YearPicker`
 - [navbar](reference/components-navbar.md) — `Navbar`
 - [notification-bell](reference/components-notification-bell.md) — `NotificationBell`
@@ -112,14 +111,14 @@ Every exported function, type and constant, one page per module. Guides: [Gettin
 - [testimonial](reference/components-testimonial.md) — `Testimonial`, `TestimonialGrid`
 - [textarea](reference/components-textarea.md) — `Textarea`
 - [timeline](reference/components-timeline.md) — `Timeline`
-- [timepicker](reference/components-timepicker.md) — `timeToMinutes`, `minutesToTime`, `timeSlots`, `TimePicker`
+- [timepicker](reference/components-timepicker.md) — `timeToMinutes`, `minutesToTime`, `timeSlots`, `formatTime12`, `TimePicker`
 - [toast](reference/components-toast.md) — `Toast`, `UndoToast`, `undoAttrs`, `ToastTemplate`, `ToastRegion`
 - [toggle](reference/components-toggle.md) — `Toggle`, `ToggleGroup`
 - [toolbar](reference/components-toolbar.md) — `Toolbar`
-- [tooltip](reference/components-tooltip.md) — `Tooltip`, `InfoTip`, `tipAttrs`
+- [tooltip](reference/components-tooltip.md) — `InfoTip`, `tipAttrs`
 - [tour](reference/components-tour.md) — `Tour`
 - [transfer](reference/components-transfer.md) — `Transfer`
-- [tree](reference/components-tree.md) — `Tree`
+- [tree](reference/components-tree.md) — `Tree`, `TreeBranch`
 - [uptime-bar](reference/components-uptime-bar.md) — `UptimeBar`
 - [wizard](reference/components-wizard.md) — `Wizard`
 

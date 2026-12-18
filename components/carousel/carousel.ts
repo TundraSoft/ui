@@ -2,7 +2,7 @@ import { type Html, html } from "@tundralibs/rapid/ui";
 import { type Attrs, classAttrs, mergeAttrs, renderAttrs } from "../../shared/attrs.ts";
 import { cx } from "../../shared/classnames.ts";
 import { Icon } from "../../shared/icons.ts";
-import { resolveLabels } from "../../shared/labels.ts";
+import { labelAttrs, resolveLabels } from "../../shared/labels.ts";
 
 /** Slides per view from 768px up (always one on a phone); `auto` keeps each slide's own width. */
 export type CarouselPerView = "1" | "2" | "3" | "auto";
@@ -41,8 +41,12 @@ export type CarouselLabels = {
   next: string;
   /** Accessible name of a dot; `{n}` is the slide's number. @default "Go to slide {n}" */
   goTo: string;
-  /** Accessible name of a slide: `{n}` its number, `{total}` how many there are. @default "{n} of {total}" */
+  /** Accessible name of a slide, and what is announced when the slide changes: `{n}` its number, `{total}` how many there are. @default "{n} of {total}" */
   position: string;
+  /** Accessible name of the autoplay control while the slides rotate. @default "Stop the slides" */
+  stop: string;
+  /** Accessible name of the autoplay control once stopped. @default "Start the slides" */
+  start: string;
 };
 
 /** English defaults of {@link CarouselLabels}. */
@@ -53,18 +57,15 @@ export const CAROUSEL_LABELS: CarouselLabels = {
   next: "Next slide",
   goTo: "Go to slide {n}",
   position: "{n} of {total}",
+  stop: "Stop the slides",
+  start: "Start the slides",
 };
 
 export type CarouselProps = {
   /** Only needed to refer to the carousel; carousel.js finds its parts without it. */
   id?: string;
   /** Accessible name of the region — "Customer stories". Every carousel needs one. */
-  ariaLabel?: string;
-  /**
-   * The old name of `ariaLabel`, which wins when both are set.
-   * @deprecated Use `ariaLabel`.
-   */
-  label?: string;
+  ariaLabel: string;
   /** Built-in text, any subset replaced (see {@link CarouselLabels}). */
   labels?: Partial<CarouselLabels>;
   items: Html[];
@@ -74,7 +75,12 @@ export type CarouselProps = {
   gap?: CarouselGap;
   /** Next from the last slide goes back to the first. */
   loop?: boolean;
-  /** Advance every this many ms; pauses while hovered, focused or off screen. */
+  /**
+   * Advance every this many ms; pauses while hovered, focused or off
+   * screen. A stop / start button leads the bar (WCAG 2.2.2): once
+   * pressed the slides stay put until it is pressed again, whatever the
+   * pointer does. Never under reduced motion.
+   */
   autoplay?: number;
   /**
    * Prev/next buttons: `true` / `"bar"` in the bar under the slides,
@@ -153,7 +159,8 @@ export function Carousel(props: CarouselProps): Html {
     "data-carousel-scroll": props.scroll === "page" ? "page" : undefined,
     "data-carousel-hold": props.scroll === "page" && props.hold !== undefined ? String(props.hold) : undefined,
     "aria-roledescription": l.carousel,
-    "aria-label": props.ariaLabel ?? props.label,
+    "aria-label": props.ariaLabel,
+    ...labelAttrs({ position: l.position, stop: l.stop, start: l.start }),
   });
   const cls = cx(
     "carousel",
@@ -194,6 +201,22 @@ export function Carousel(props: CarouselProps): Html {
         `
       )}</div>
     `;
+  // The stop / start control of an autoplaying carousel; carousel.js
+  // swaps its name and icon.
+  const rotate = props.autoplay
+    ? html`
+      <button type="button" class="btn btn--ghost btn--icon btn--sm carousel__rotate" data-carousel-rotate
+        aria-label="${l
+          .stop}"><span class="carousel__rotate-icon carousel__rotate-icon--stop" aria-hidden="true">${Icon("pause", {
+            size: 16,
+          })}</span><span class="carousel__rotate-icon carousel__rotate-icon--start" aria-hidden="true">${Icon("play", {
+            size: 16,
+          })}</span></button>
+    `
+    : "";
+  // Where a slide change is announced (politely, never while the slides
+  // rotate by themselves): the track scrolls, which no live region hears.
+  const status = html`<div class="sr-only" data-carousel-status aria-live="polite" aria-atomic="true"></div>`;
   const track = html`<div class="carousel__track" data-carousel-track tabindex="0">${
     props.items.map((item, i) =>
       html`
@@ -208,13 +231,13 @@ export function Carousel(props: CarouselProps): Html {
   // the sticky `.carousel__pin`.
   const frame = sides ? html`<div class="carousel__frame">${track}${controls}</div>` : track;
   const bar = sides
-    ? (dots ? html`<div class="carousel__bar">${dots}</div>` : "")
-    : html`<div class="carousel__bar">${dots}${controls}</div>`;
+    ? (dots || rotate ? html`<div class="carousel__bar">${rotate}${dots}</div>` : "")
+    : html`<div class="carousel__bar">${rotate}${dots}${controls}</div>`;
   return props.scroll === "page"
     ? html`
       <section${classAttrs(cls, attrs)}>
-        <div class="carousel__pin" data-carousel-pin>${frame}${bar}</div>
+        <div class="carousel__pin" data-carousel-pin>${frame}${bar}</div>${status}
         </section>
     `
-    : html`<section${classAttrs(cls, attrs)}>${frame}${bar}</section>`;
+    : html`<section${classAttrs(cls, attrs)}>${frame}${bar}${status}</section>`;
 }

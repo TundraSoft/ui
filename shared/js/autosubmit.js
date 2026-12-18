@@ -14,8 +14,7 @@
   const TYPED = new Set(["text", "search", "email", "url", "tel", "password", "number"]);
 
   function submit(form) {
-    if (typeof form.requestSubmit === "function") form.requestSubmit();
-    else form.submit();
+    form.requestSubmit();
   }
 
   document.addEventListener("change", (event) => {

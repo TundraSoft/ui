@@ -39,12 +39,21 @@
     margin-inline: auto;
   }
 
-  .layout--aside-start .layout__content {
-    direction: rtl;
+  /* Aside at the start: the columns swap and the aside takes the first.
+     Grid columns follow the writing direction, so in a right-to-left page
+     the aside lands on the right (the start) and nothing inherits a
+     forced direction — the old trick of flipping the grid's direction put a right-to-left
+     page's aside at its end and reset its text to left-to-right. */
+  .layout--article.layout--has-aside.layout--aside-start .layout__content {
+    grid-template-columns: var(--layout-aside-width) minmax(0, var(--layout-measure));
   }
 
-  .layout--aside-start .layout__content > * {
-    direction: ltr;
+  .layout--article-wide.layout--has-aside.layout--aside-start .layout__content {
+    grid-template-columns: var(--layout-aside-width) minmax(0, 1fr);
+  }
+
+  .layout--aside-start .layout__aside {
+    order: -1;
   }
 
   .layout--article .layout__aside {

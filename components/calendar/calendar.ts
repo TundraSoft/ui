@@ -38,9 +38,11 @@ export type CalendarLabels = {
   months: readonly string[];
   /** The seven column headings, Monday first (`weekStart` reorders them). @default "Mon" … "Sun" */
   weekdays: readonly string[];
+  /** The seven weekday names in full, Monday first: read in each day's accessible name. @default "Monday" … "Sunday" */
+  weekdayNames: readonly string[];
   /** The heading: `{month}` is a name from `months`, `{year}` the year. @default "{month} {year}" */
   title: string;
-  /** Accessible name of a day number: `{day}`, `{month}` (a name from `months`), `{year}`. @default "{day} {month} {year}" */
+  /** Accessible name of a day number: `{weekday}` (from `weekdayNames`), `{day}`, `{month}` (from `months`), `{year}`. @default "{weekday} {day} {month} {year}" */
   day: string;
 };
 
@@ -52,8 +54,9 @@ export const CALENDAR_LABELS: CalendarLabels = {
   next: "Next month",
   months: MONTH_NAMES,
   weekdays: ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"],
+  weekdayNames: ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday"],
   title: "{month} {year}",
-  day: "{day} {month} {year}",
+  day: "{weekday} {day} {month} {year}",
 };
 
 export type CalendarProps = {
@@ -78,6 +81,8 @@ export type CalendarProps = {
   buildDayHref?: (iso: string) => string;
   /** Chips shown per day before the rest fold into "+N more". @default 3 */
   maxEvents?: number;
+  /** The month heading's level. @default 2 */
+  headingLevel?: 2 | 3 | 4 | 5 | 6;
   /** Built-in text, any subset replaced (see {@link CalendarLabels}); `{n}` in `more` stands for the number. */
   labels?: Partial<CalendarLabels>;
   /** Extra attributes on the root; a `class` merges. */
@@ -148,13 +153,19 @@ export function Calendar(props: CalendarProps): Html {
         class="calendar__event-title"
       >${event.title}</span>
     `;
-    const cls = cx("calendar__event", tone !== "neutral" && `calendar__event--${tone}`);
+    // A folded chip is a class, not `hidden`: the phone's agenda lists
+    // every event, and the reset's `[hidden]` could not be overruled there.
+    const cls = cx(
+      "calendar__event",
+      tone !== "neutral" && `calendar__event--${tone}`,
+      hidden && "calendar__event--folded",
+    );
     return event.href
       ? html`
-        <a class="${cls}" href="${event.href}" ${renderAttrs({ hidden: hidden ? "" : undefined })}>${body}</a>
+        <a class="${cls}" href="${event.href}">${body}</a>
       `
       : html`
-        <span class="${cls}" ${renderAttrs({ hidden: hidden ? "" : undefined })}>${body}</span>
+        <span class="${cls}">${body}</span>
       `;
   };
 
@@ -169,7 +180,9 @@ export function Calendar(props: CalendarProps): Html {
     const shown = events.slice(0, maxEvents);
     const rest = events.slice(maxEvents);
     const dayNo = date.getUTCDate();
+    const weekday = (date.getUTCDay() + 6) % 7;
     const dayLabel = fill(labels.day, {
+      weekday: labels.weekdayNames[weekday] ?? "",
       day: dayNo,
       month: MONTHS[date.getUTCMonth()] ?? "",
       year: date.getUTCFullYear(),
@@ -188,10 +201,12 @@ export function Calendar(props: CalendarProps): Html {
         isToday && "calendar__day--today",
         events.length === 0 && "calendar__day--empty",
       )}" role="gridcell" data-date="${key}" ${renderAttrs({ "aria-current": isToday ? "date" : undefined })}>
-        <div class="calendar__day-head">${number}${isToday &&
-          html`
-            <span class="calendar__today-label">${labels.today}</span>
-          `}</div>
+        <div
+          class="calendar__day-head"><span class="calendar__day-weekday" aria-hidden="true">${DAYS[weekday] ??
+            ""}</span>${number}${isToday &&
+            html`
+              <span class="calendar__today-label">${labels.today}</span>
+            `}</div>
         <div class="calendar__events">${shown.map((e) => chip(e, false))}${rest.map((e) => chip(e, true))}${rest.length
           ? html`
             <button type="button" class="calendar__more" data-calendar-more aria-expanded="false">${fill(labels.more, {
@@ -212,10 +227,14 @@ export function Calendar(props: CalendarProps): Html {
   }
 
   const titleId = `${props.id}-title`;
+  const level = props.headingLevel ?? 2;
   return html`
     <div ${classAttrs("calendar", mergeAttrs(props.attrs, { id: props.id }))} data-calendar>
       <div class="calendar__header">
-        <h2 class="calendar__title" id="${titleId}">${fill(labels.title, { month: MONTHS[month] ?? "", year })}</h2>
+        <h${level} class="calendar__title" id="${titleId}">${fill(labels.title, {
+          month: MONTHS[month] ?? "",
+          year,
+        })}</h${level}>
         <div class="calendar__actions">${navLink(prev, labels.prev, "chevronLeft")}${navLink(
           next,
           labels.next,

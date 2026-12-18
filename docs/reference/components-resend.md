@@ -89,16 +89,16 @@ html`<form method="post" action="/verify" data-action="/verify">${
 
 ```html
 <form method="post" action="/verify" data-action="/verify">
-  <div class="otp" data-otp data-otp-mode="numeric" data-label-checking="Checking the code" data-label-ok="Code accepted" data-label-bad="That code did not work. Try again.">
+  <div class="otp" data-otp data-validate-field data-validate-group data-otp-mode="numeric" data-label-checking="Checking the code" data-label-ok="Code accepted" data-label-bad="That code did not work. Try again.">
     <label class="form-field__label" for="code-value">Enter the code we sent</label>
-    <input class="otp__value" id="code-value" name="code" type="text" value="" maxlength="6" autocomplete="one-time-code" autocapitalize="off" spellcheck="false" inputmode="numeric" pattern="[0-9]{6}">
+    <input class="otp__value" id="code-value" name="code" type="text" value="" maxlength="6" autocomplete="one-time-code" autocapitalize="off" spellcheck="false" inputmode="numeric" pattern="[0-9]{6}" data-validate-proxy="#code-1">
     <div class="otp__cells" role="group" aria-label="Enter the code we sent">
-      <input class="otp__cell" id="code-1" type="text" value="" aria-label="Digit 1 of 6" autocapitalize="off" autocorrect="off" spellcheck="false" tabindex="-1" inputmode="numeric" pattern="[0-9]*" autocomplete="one-time-code">
-      <input class="otp__cell" id="code-2" type="text" value="" aria-label="Digit 2 of 6" autocapitalize="off" autocorrect="off" spellcheck="false" tabindex="-1" inputmode="numeric" pattern="[0-9]*" autocomplete="off">
-      <input class="otp__cell" id="code-3" type="text" value="" aria-label="Digit 3 of 6" autocapitalize="off" autocorrect="off" spellcheck="false" tabindex="-1" inputmode="numeric" pattern="[0-9]*" autocomplete="off">
-      <input class="otp__cell" id="code-4" type="text" value="" aria-label="Digit 4 of 6" autocapitalize="off" autocorrect="off" spellcheck="false" tabindex="-1" inputmode="numeric" pattern="[0-9]*" autocomplete="off">
-      <input class="otp__cell" id="code-5" type="text" value="" aria-label="Digit 5 of 6" autocapitalize="off" autocorrect="off" spellcheck="false" tabindex="-1" inputmode="numeric" pattern="[0-9]*" autocomplete="off">
-      <input class="otp__cell" id="code-6" type="text" value="" aria-label="Digit 6 of 6" autocapitalize="off" autocorrect="off" spellcheck="false" tabindex="-1" inputmode="numeric" pattern="[0-9]*" autocomplete="off">
+      <input class="otp__cell" id="code-1" type="text" value="" aria-label="Digit 1 of 6" autocapitalize="off" autocorrect="off" spellcheck="false" tabindex="-1" data-validate-skip inputmode="numeric" pattern="[0-9]*" autocomplete="one-time-code">
+      <input class="otp__cell" id="code-2" type="text" value="" aria-label="Digit 2 of 6" autocapitalize="off" autocorrect="off" spellcheck="false" tabindex="-1" data-validate-skip inputmode="numeric" pattern="[0-9]*" autocomplete="off">
+      <input class="otp__cell" id="code-3" type="text" value="" aria-label="Digit 3 of 6" autocapitalize="off" autocorrect="off" spellcheck="false" tabindex="-1" data-validate-skip inputmode="numeric" pattern="[0-9]*" autocomplete="off">
+      <input class="otp__cell" id="code-4" type="text" value="" aria-label="Digit 4 of 6" autocapitalize="off" autocorrect="off" spellcheck="false" tabindex="-1" data-validate-skip inputmode="numeric" pattern="[0-9]*" autocomplete="off">
+      <input class="otp__cell" id="code-5" type="text" value="" aria-label="Digit 5 of 6" autocapitalize="off" autocorrect="off" spellcheck="false" tabindex="-1" data-validate-skip inputmode="numeric" pattern="[0-9]*" autocomplete="off">
+      <input class="otp__cell" id="code-6" type="text" value="" aria-label="Digit 6 of 6" autocapitalize="off" autocorrect="off" spellcheck="false" tabindex="-1" data-validate-skip inputmode="numeric" pattern="[0-9]*" autocomplete="off">
       <span class="otp__done" aria-hidden="true">
         <svg width="22" height="22" width="2" …>…</svg>
       </span>

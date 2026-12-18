@@ -136,20 +136,10 @@
   /* A folded overlay grows from the kebab towards the row's start. When the
      icons need more room than there is before the edge of what clips the
      row (a table's scroll box, a card, the viewport), it is capped to that
-     room and scrolls sideways, and data-more-left / data-more-right fade
-     the edge that holds more (physical sides: the script knows which way
-     it scrolled). Focus moving to a hidden icon scrolls it into view. */
+     room and scrolls sideways, and the edge that holds more fades
+     (uiScroll.edges). Focus moving to a hidden icon scrolls it into view. */
   const CLIP = ".data-table__scroll, [data-dropdown-clip], .card";
-  function edges(panel) {
-    const max = panel.scrollWidth - panel.clientWidth;
-    const x = Math.abs(panel.scrollLeft);
-    const rtl = getComputedStyle(panel).direction === "rtl";
-    const atStart = x <= 1;
-    const atEnd = x >= max - 1;
-    // In LTR the start is the left; in RTL scrolling runs the other way.
-    panel.toggleAttribute("data-more-left", max > 1 && (rtl ? !atEnd : !atStart));
-    panel.toggleAttribute("data-more-right", max > 1 && (rtl ? !atStart : !atEnd));
-  }
+  globalThis.uiScroll.track(".action-strip__items");
   function fitPanel(strip, panel) {
     if (strip.classList.contains("action-strip--start-expanded")) return;
     panel.style.removeProperty("--action-strip-max");
@@ -160,11 +150,7 @@
     const gap = 8;
     const room = Math.floor(rtl ? clip.right - box.right - gap : box.left - clip.left - gap);
     if (room > 0 && panel.scrollWidth > room) panel.style.setProperty("--action-strip-max", `${Math.max(room, 96)}px`);
-    edges(panel);
-    if (!panel.hasAttribute("data-edges-ready")) {
-      panel.setAttribute("data-edges-ready", "");
-      panel.addEventListener("scroll", () => edges(panel), { passive: true });
-    }
+    globalThis.uiScroll.edges(panel);
   }
 
   function unfold(strip, { focus = false, hover = false } = {}) {
@@ -187,7 +173,9 @@
     }
     if (hover) hovered.set(strip, performance.now());
     else hovered.delete(strip);
-    if (focus) moving(strip).find((el) => el.matches(".action-strip__item"))?.focus({ preventScroll: true });
+    if (focus) {
+      moving(strip).find((el) => el.matches(".action-strip__item:not(:disabled)"))?.focus({ preventScroll: true });
+    }
   }
 
   /** Fold the icons back; focus returns to the kebab when it was on one of them. */
@@ -251,7 +239,7 @@
     const item = event.target.closest?.("[data-action-strip-item]");
     const strip = item?.closest("[data-action-strip-collapse]");
     if (!strip || !isOpen(strip) || !folds()) return;
-    const list = moving(strip).filter((el) => el.matches(".action-strip__item"));
+    const list = moving(strip).filter((el) => el.matches(".action-strip__item:not(:disabled)"));
     const i = list.indexOf(item);
     const rtl = getComputedStyle(strip).direction === "rtl";
     const step = event.key === "ArrowRight" ? (rtl ? -1 : 1) : event.key === "ArrowLeft" ? (rtl ? 1 : -1) : 0;
@@ -313,7 +301,7 @@
       if (strip && sheet instanceof HTMLDialogElement && globalThis.uiDialog && fill(sheet, strip)) {
         opened.set(sheet, { strip, more });
         globalThis.uiDialog.open(sheet, more);
-        sheet.querySelector(".action-sheet__item")?.focus();
+        sheet.querySelector(".action-sheet__item:not(:disabled)")?.focus();
       } else if (strip) {
         strip.classList.toggle("action-strip--expanded");
       }

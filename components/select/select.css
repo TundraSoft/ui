@@ -149,3 +149,37 @@ html:not(.js) .select__ui {
 .select__lead:empty {
   display: none;
 }
+
+/* SelectOption.tone: the pick's dot beside the closed value. */
+.select__tone {
+  flex: 0 0 auto;
+  display: inline-flex;
+  align-items: center;
+  margin-inline-end: var(--space-1);
+}
+
+.select__tone[hidden] {
+  display: none;
+}
+
+/* clearable: a × before the caret while the field holds a value. */
+.select__clear {
+  @mixin field-clear;
+  flex: 0 0 auto;
+  min-width: 24px;
+  min-height: 24px;
+  margin-block: calc(var(--space-1) * -1);
+  @mixin press 0.9;
+
+  &:focus-visible {
+    @mixin focus-ring 0;
+  }
+
+  &[hidden] {
+    display: none;
+  }
+}
+
+html:not(.js) .select__clear {
+  display: none;
+}

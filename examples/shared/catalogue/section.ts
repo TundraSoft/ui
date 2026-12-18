@@ -53,7 +53,7 @@ export function entry(_routes: DemoRoutes, _state: CatalogueState): CatalogueEnt
           width: "default",
           align: "start",
           spacing: "md",
-          level: 2,
+          headingLevel: 2,
         }),
       ),
       caseOf(
@@ -76,7 +76,7 @@ export function entry(_routes: DemoRoutes, _state: CatalogueState): CatalogueEnt
           id: "cat-section-accent",
           eyebrow: "From the handbook",
           title: "How reminders are timed",
-          level: 3,
+          headingLevel: 3,
           content: html`
             <p>
               The first reminder goes out three days before an invoice falls due, the second on the day, and a third a
@@ -149,22 +149,22 @@ export function entry(_routes: DemoRoutes, _state: CatalogueState): CatalogueEnt
         }),
       ),
       caseOf(
-        "level 1 — the page's title on a page with no hero · header only (#cat-section-page)",
+        "headingLevel 1 — the page's title on a page with no hero · header only (#cat-section-page)",
         Section({
           id: "cat-section-page",
           eyebrow: "Pricing",
           title: "One price, every feature",
           lead: "A section with no content is a header band.",
-          level: 1,
+          headingLevel: 1,
           align: "center",
         }),
       ),
       caseOf(
-        "level 4 · no id — the title's own id (titleId) still labels the section (#cat-section-small-title)",
+        "headingLevel 4 · no id — the title's own id (titleId) still labels the section (#cat-section-small-title)",
         Section({
           title: "A small section inside a page",
           titleId: "cat-section-small-title",
-          level: 4,
+          headingLevel: 4,
           content: html`
             <p>Its title is a step under a level-3 one, at every width.</p>
           `,

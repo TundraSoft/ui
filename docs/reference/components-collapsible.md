@@ -24,9 +24,21 @@ height animation, animated accordion exclusivity and hash deep links.
 Accordion(props: AccordionProps): Html
 ```
 
-Rows of which one is open at a time: `Collapsible`s sharing the accordion's id as their `name`.
+Rows of which one is open at a time: `Collapsible`s sharing the
+accordion's id as their `name`. With `multiple`, a stack of independent
+rows drawn as one group.
 
 ## Types
+
+### `CollapsibleHeadingLevel`
+
+The level of a row's heading (`<h2>` … `<h6>`).
+
+- `"2"`
+- `"3"`
+- `"4"`
+- `"5"`
+- `"6"`
 
 ### `CollapsibleProps`
 
@@ -34,9 +46,11 @@ Rows of which one is open at a time: `Collapsible`s sharing the accordion's id a
 | --- | --- | --- | --- |
 | `id` | `string` | yes | The row's own id, on its root: `#<id>` (or the id of anything inside the row) in the address opens the row on arrival and on hashchange. The panel is `<id>-panel`. |
 | `title` | `string | Html` | yes |  |
+| `meta` | `string | Html` |  | Beside the title, before the open/close mark: a count, a status `Badge`, a short value ("3 filters"). Part of the trigger, so it is read with the title. |
 | `content` | `Html` | yes |  |
 | `defaultOpen` | `boolean` |  |  |
 | `name` | `string` |  | Rows sharing a name are exclusive: opening one closes the others — the native `<details name>`, so it holds without the script in a browser that supports it. `Accordion` sets it to its own id. |
+| `headingLevel` | `CollapsibleHeadingLevel` |  | The level of the title's heading, to fit the page's outline (an FAQ under an `<h3>` section is `4`). The row keeps its own type size at any level. @default 3 |
 | `attrs` | `Attrs` |  |  |
 
 ### `AccordionProps`
@@ -45,6 +59,8 @@ Rows of which one is open at a time: `Collapsible`s sharing the accordion's id a
 | --- | --- | --- | --- |
 | `id` | `string` | yes |  |
 | `items` | `Array` | yes | Each row's `id` (default `<accordion id>-<index>`) is its deep-link target. |
+| `multiple` | `boolean` |  | Any number of rows open at once (filters, settings groups) instead of one at a time: the rows share no `name`. @default false |
+| `headingLevel` | `CollapsibleHeadingLevel` |  | The level of every row's heading — see `CollapsibleProps.headingLevel`. @default 3 |
 | `attrs` | `Attrs` |  |  |
 
 ## Usage
@@ -139,7 +155,7 @@ Accordion({
 
 Classes defined by `components/collapsible/collapsible.css` — structural, token-driven; override from an unlayered stylesheet (see [Theming](../UI-Theming.md)):
 
-`.accordion`, `.collapsible`, `.collapsible__heading`, `.collapsible__icon`, `.collapsible__inner`, `.collapsible__panel`, `.collapsible__trigger`, `.is-animating`, `.is-closing`, `.is-collapsed`
+`.accordion`, `.collapsible`, `.collapsible__heading`, `.collapsible__icon`, `.collapsible__inner`, `.collapsible__meta`, `.collapsible__panel`, `.collapsible__trigger`, `.is-animating`, `.is-closing`, `.is-collapsed`
 
 ## Behaviour
 

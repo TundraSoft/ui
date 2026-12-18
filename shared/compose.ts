@@ -9,7 +9,7 @@
  *   and `<name>-date` + `<name>-time` (what a no-JS page posts)
  * - `Repeater` → `<name>-<index>-<field>` per row, `<name>-count`, and
  *   `<name>-op` when one of its buttons submitted (a no-JS page)
- * - `TagInput` → `<name>` once per token (its script), or `<name>` once,
+ * - `Combobox({ tags })` → `<name>` once per token (its script), or `<name>` once,
  *   holding the whole separated list (a no-JS page): `tagsFrom`
  * - `Combobox({ creatable })` → `<name>` for every pick and `<name>-new`
  *   for the ones typed in rather than picked: `picksFrom`
@@ -165,7 +165,7 @@ const list = (v: unknown): string[] =>
 const fold = (text: string): string => text.normalize("NFC").trim().toLowerCase();
 
 /**
- * The tags a `TagInput` posted, whichever way they came: one `<name>` per
+ * The tags a tag field (`Combobox({ multi, creatable, tags })`) posted, whichever way they came: one `<name>` per
  * token (its script ran), or a single `<name>` holding the separated list
  * (it did not). Trimmed, empties dropped, de-duplicated ignoring case (the
  * first spelling wins). Pass the same `separators` the field was given;

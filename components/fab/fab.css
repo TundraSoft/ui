@@ -1,13 +1,19 @@
 /*
  * FAB: a round primary action fixed to a bottom corner, clear of a
- * phone's home indicator. `--static` puts it in flow for docs.
+ * phone's home indicator and of a RailLayout tab bar
+ * (--layout-tabbar-height, published by the layout; 0 elsewhere).
+ * `--static` puts it in flow for docs. A speed dial (Fab({ actions })) is
+ * a `.fab-dial` wrapper that sits in the corner instead, holding the
+ * menu and the FAB.
  */
+.fab,
+.fab-dial {
+  @mixin fixed-corner;
+  transition: transform var(--transition-base), opacity var(--transition-base);
+}
+
 .fab {
   --fab-size: 56px;
-  position: fixed;
-  inset-block-end: calc(var(--space-4) + env(safe-area-inset-bottom, 0px));
-  inset-inline-end: calc(var(--space-4) + env(safe-area-inset-right, 0px));
-  z-index: var(--z-sticky);
   display: inline-flex;
   align-items: center;
   justify-content: center;
@@ -29,7 +35,7 @@
   transition: transform var(--transition-base), box-shadow var(--transition-fast), background var(--transition-fast),
     opacity var(--transition-base);
 
-  &:hover {
+  &:hover:where(:not(:disabled, [aria-disabled="true"])) {
     background: var(--color-primary-strong);
     box-shadow: var(--shadow-inset-top), var(--shadow-xl);
 
@@ -43,18 +49,28 @@
     @mixin focus-ring var(--ring-offset);
   }
 
-  &:active {
+  &:active:where(:not(:disabled, [aria-disabled="true"])) {
     transform: scale(0.96);
   }
+}
+
+/* In a speed dial the wrapper is what is fixed. */
+.fab-dial > .fab {
+  position: relative;
+  inset: auto;
 }
 
 .fab--accent {
   background: var(--color-accent);
   color: var(--color-accent-contrast);
 
-  &:hover {
+  &:hover:where(:not(:disabled, [aria-disabled="true"])) {
     background: var(--color-accent-strong);
   }
+}
+
+.fab--sm {
+  --fab-size: 40px;
 }
 
 .fab--lg {
@@ -67,29 +83,182 @@
 }
 
 .fab--start {
-  inset-inline-end: auto;
-  inset-inline-start: calc(var(--space-4) + env(safe-area-inset-left, 0px));
+  @mixin fixed-corner-start;
 }
 
-.fab--center {
-  inset-inline-end: auto;
-  inset-inline-start: 50%;
+/* Centred with physical `left` + `translate`, which mean the same in either
+   direction: a logical inset with a physical translate put it one width off
+   right to left. */
+.fab--center,
+[dir="rtl"] .fab--center {
+  inset-inline: auto;
+  left: 50%;
   translate: -50% 0;
 }
 
 .fab__icon {
   display: inline-flex;
+  transition: rotate var(--transition-base);
 }
 
-/* fab.js: out of the way while the page scrolls down. */
+/* fab.js: out of the way while the page scrolls down (a speed dial's
+   wrapper too, which declares no --fab-size: hence the fallback).
+   Keyboard focus brings it back, so a Tab never lands on something
+   invisible. */
 .fab--hidden {
-  transform: translateY(calc(var(--fab-size) + var(--space-8)));
+  transform: translateY(calc(var(--fab-size, 56px) + var(--space-8)));
   opacity: 0;
   pointer-events: none;
+}
+
+.fab--hidden:is(:focus-visible, :focus-within) {
+  transform: none;
+  opacity: 1;
+  pointer-events: auto;
 }
 
 /* In flow, for a catalogue or a docs page. */
 .fab--static {
   position: static;
   translate: none;
+}
+
+/* ------------------------------------------------------------ speed dial */
+.fab-dial {
+  --fab-dial-turn: 45deg;
+  display: inline-flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: var(--space-3);
+}
+
+.fab-dial.fab--start {
+  align-items: flex-start;
+}
+
+.fab-dial.fab--center {
+  align-items: center;
+}
+
+.fab-dial.fab--static {
+  vertical-align: bottom;
+}
+
+.fab-dial > .fab[aria-expanded="true"] .fab__icon {
+  rotate: var(--fab-dial-turn);
+}
+
+/* items[0] is nearest the FAB: the list runs bottom to top. */
+.fab-dial__menu {
+  display: flex;
+  flex-direction: column-reverse;
+  align-items: inherit;
+  gap: var(--space-2);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.fab-dial__menu > * {
+  display: flex;
+  animation: ui-rise-in var(--duration-enter) var(--ease-out) both;
+}
+
+.fab-dial__menu > li:nth-child(2) {
+  animation-delay: 25ms;
+}
+
+.fab-dial__menu > li:nth-child(3) {
+  animation-delay: 45ms;
+}
+
+.fab-dial__menu > li:nth-child(n + 4) {
+  animation-delay: 60ms;
+}
+
+.fab-dial__menu.is-closing {
+  animation: ui-fade-out var(--duration-exit) var(--ease-exit) forwards;
+}
+
+.fab-dial__item {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-3);
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--color-text);
+  font: inherit;
+  text-decoration: none;
+  cursor: pointer;
+
+  &:focus-visible {
+    outline: none;
+  }
+}
+
+/* Start corner: the label sits after the icon, towards the page. */
+.fab--start .fab-dial__item {
+  flex-direction: row-reverse;
+}
+
+.fab-dial__label {
+  padding: var(--space-1) var(--space-3);
+  border-radius: var(--radius-md);
+  background: var(--color-surface);
+  color: var(--color-text);
+  box-shadow: var(--shadow-inset-top), var(--shadow-md);
+  font-size: var(--font-size-sm);
+  font-weight: var(--font-weight-medium);
+  white-space: nowrap;
+}
+
+.fab-dial__icon {
+  display: inline-grid;
+  place-items: center;
+  width: var(--control-height-lg);
+  height: var(--control-height-lg);
+  border-radius: var(--radius-full);
+  background: var(--color-surface);
+  color: var(--color-text);
+  box-shadow: var(--shadow-inset-top), var(--shadow-md);
+  transition: background var(--transition-fast), scale var(--transition-fast);
+}
+
+.fab-dial__item:hover:where(:not(:disabled, [aria-disabled="true"])) .fab-dial__icon {
+  background: var(--color-surface-alt);
+}
+
+.fab-dial__item:active:where(:not(:disabled, [aria-disabled="true"])) .fab-dial__icon {
+  scale: 0.94;
+}
+
+.fab-dial__item:focus-visible .fab-dial__icon {
+  @mixin focus-ring var(--ring-offset);
+}
+
+.fab-dial__item[aria-disabled="true"] {
+  cursor: not-allowed;
+
+  .fab-dial__label,
+  .fab-dial__icon {
+    color: var(--color-disabled-text);
+  }
+}
+
+@media (forced-colors: active) {
+  .fab,
+  .fab-dial__label,
+  .fab-dial__icon {
+    border: var(--border-width) solid ButtonText;
+  }
+
+  .fab-dial > .fab[aria-expanded="true"] {
+    outline: var(--border-width-thick) solid Highlight;
+  }
+
+  .fab-dial__item[aria-disabled="true"] :is(.fab-dial__label, .fab-dial__icon) {
+    color: GrayText;
+    border-color: GrayText;
+  }
 }

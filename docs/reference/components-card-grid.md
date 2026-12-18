@@ -23,8 +23,14 @@ Selection is the DataTable's idiom: every card's checkbox posts `key` as
 with the count, the operations (`bulkActions`) and Clear once anything is
 ticked, and offers "Select all N" at rest — its room is kept, so nothing
 below it moves when the first card is ticked. A card that is no link is
-its checkbox's label (a click anywhere on it ticks it). Without the
-script the bar shows its operations and the checkboxes still post.
+its checkbox's label (a click anywhere on it ticks it). Shift+click (or
+Shift+Space on a checkbox) ticks or unticks the whole run from the card
+toggled last, as a table's rows do. Without the script the bar shows its
+operations and the checkboxes still post.
+
+CardGrid is for a collection of cards a person browses, selects or
+reorders; laying out a page (a main column beside an aside, a row of
+stat tiles) is the 12-column `Grid`.
 
 ## Types
 
@@ -79,6 +85,7 @@ Extends `Omit`.
 | `csrfToken` | `string` |  | `view.csrfToken`: a hidden field in the bulk form, for a submit without the runtime. |
 | `csrfField` | `string` |  | Default: "_csrf". |
 | `sortable` | `boolean | CardGridSortable` |  | Drag the cards into a new order (components/sortable, grid orientation): a grip in each card's header, by pointer or from the keyboard (Space lifts, the arrow keys move across and between rows). |
+| `gap` | `GridGap` |  | The gutter between cards, the `Grid`'s steps: `--space-2`, the `--card-grid-gap` token (default) or `--space-6`. @default "md" |
 | `labels` | `Partial` |  | Built-in text, any subset replaced — see {@link CardGridLabels}. |
 | `attrs` | `Attrs` |  |  |
 
@@ -138,7 +145,7 @@ CardGrid({
               <input type="checkbox" class="card__select-input" name="selected" value="launch" form="links-bulk" aria-label="Select Launch post" data-card-select="">
             </label>
             <div class="card__heading">
-              <div class="card__title">Launch post</div>
+              <h3 class="card__title">Launch post</h3>
               <div class="card__subtitle">brv.ly/launch</div>
             </div>
           </div>
@@ -153,7 +160,7 @@ CardGrid({
               <input type="checkbox" class="card__select-input" name="selected" value="price" form="links-bulk" aria-label="Select Pricing page" data-card-select="">
             </label>
             <div class="card__heading">
-              <div class="card__title">Pricing page</div>
+              <h3 class="card__title">Pricing page</h3>
               <div class="card__subtitle">brv.ly/price</div>
             </div>
           </div>
@@ -195,7 +202,7 @@ html`<form method="post" action="/dashboard/order">${
               </button>
               <input type="hidden" name="order" value="clicks" data-sortable-value="">
               <div class="card__heading">
-                <div class="card__title">Clicks</div>
+                <h3 class="card__title">Clicks</h3>
               </div>
             </div>
             <div class="card__body">4,812 this week</div>
@@ -211,7 +218,7 @@ html`<form method="post" action="/dashboard/order">${
               </button>
               <input type="hidden" name="order" value="countries" data-sortable-value="">
               <div class="card__heading">
-                <div class="card__title">Countries</div>
+                <h3 class="card__title">Countries</h3>
               </div>
             </div>
             <div class="card__body">38 countries</div>
@@ -227,7 +234,7 @@ html`<form method="post" action="/dashboard/order">${
 
 Classes defined by `components/card-grid/card-grid.css` — structural, token-driven; override from an unlayered stylesheet (see [Theming](../UI-Theming.md)):
 
-`.btn`, `.btn--danger`, `.btn--ghost`, `.card`, `.card-grid`, `.card-grid__actions`, `.card-grid__all`, `.card-grid__bar`, `.card-grid__clear`, `.card-grid__count`, `.card-grid__form`, `.card-grid__item`, `.card-grid__items`, `.is-active`
+`.btn`, `.btn--danger`, `.btn--ghost`, `.card`, `.card-grid`, `.card-grid--gap-lg`, `.card-grid--gap-sm`, `.card-grid__actions`, `.card-grid__all`, `.card-grid__bar`, `.card-grid__clear`, `.card-grid__count`, `.card-grid__form`, `.card-grid__item`, `.card-grid__items`, `.is-active`
 
 ## Behaviour
 

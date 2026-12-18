@@ -230,14 +230,14 @@ An emoji the `:` list offers: its shortcode (without colons) and the character i
 | `mode` | `EditorMode` |  |  |
 | `value` | `string` |  | Markdown source, or (html mode) trusted HTML the server already sanitised. |
 | `placeholder` | `string` |  |  |
-| `ariaLabel` | `string` |  | Accessible name of the editing surface in html mode (a `<label for>` reaches the textarea, not the surface), and of the textarea in markdown mode. @default the placeholder, else `labels.label` ("Editor") |
-| `label` | `string` |  | The old name of `ariaLabel`, which wins when both are set. **Deprecated.** Use `ariaLabel`. |
+| `ariaLabel` | `string` |  | Accessible name of the editing surface in html mode, and of the textarea in markdown mode, when no `<label for="<id>">` names it. A FormField's label does: in html mode label-control.js points the surface's `aria-labelledby` at it and a click on it focuses the surface. @default the placeholder, else `labels.label` ("Editor") |
 | `labels` | `Partial` |  | Built-in text, any subset replaced (see {@link EditorLabels}). |
 | `selectLabels` | `Partial` |  | The text of the two kit `Select`s inside the editor (the toolbar's block style, the code block's language): the list's notes and hint bar, passed on as their `labels`. |
 | `rows` | `number` |  |  |
 | `disabled` | `boolean` |  |  |
-| `required` | `boolean` |  |  |
+| `required` | `boolean` |  | Something must be written. In html mode the hidden textarea that submits reports on the surface (`data-validate-proxy`): the validator (`Form({ validate })`) and a plain form's own check both show the message and focus the surface; an editor holding only empty paragraphs counts as empty. |
 | `invalid` | `boolean` |  |  |
+| `describedBy` | `string` |  | Ids for the text's `aria-describedby` (a FormField's help or error) — the surface's in html mode. |
 | `previewAction` | `string` |  | Markdown only: a route that renders `text` (posted as a form field) to an HTML fragment for the Preview view — swapped in through rAPId's runtime. Without it (or without the runtime) Preview shows the raw text. |
 | `sourceView` | `boolean` |  | Html mode only: a Visual / HTML switch beside the toolbar. The HTML view is the editor's own textarea (the field that submits), showing the markup as text to read and edit by hand. Going back to Visual the source is cleaned before it becomes live markup again: by the server when `sanitizeAction` is set, otherwise by the editor's own whitelist (the one a rich paste goes through) — never raw. Implied by `sanitizeAction`. @default false |
 | `sanitizeAction` | `string` |  | Html mode only: a route that sanitises hand-written source. Switching from HTML back to Visual posts the source as the form field `html` (urlencoded, with the CSRF and swap headers read from `<body data-*>`) and puts the route's reply — an HTML fragment — into the editing surface; the reply is trusted exactly as the initial `value` is. If the request fails the editor stays in the HTML view and says so. Rendering or accepting someone's markup is the server's decision, as with `previewAction`; the route must still sanitise again on save. |
@@ -1365,7 +1365,7 @@ Editor({
     </div>
   </div>
   <textarea class="input textarea editor__source" id="bio" name="bio" rows="4">&lt;p&gt;Hello &lt;strong&gt;world&lt;/strong&gt;&lt;/p&gt;</textarea>
-  <div class="input textarea editor__surface" role="textbox" aria-multiline="true" tabindex="0" data-editor-surface aria-label="Editor"></div>
+  <div class="input textarea editor__surface" role="textbox" aria-multiline="true" tabindex="0" data-editor-surface id="bio-surface" data-field-control="bio" aria-label="Editor"></div>
 </div>
 ```
 
@@ -1895,7 +1895,7 @@ Editor({
     </div>
   </div>
   <textarea class="input textarea editor__source" id="doc" name="doc" rows="8">&lt;p&gt;Q3 plan: move every partner link to the new domain.&lt;/p&gt;</textarea>
-  <div class="input textarea editor__surface" role="textbox" aria-multiline="true" tabindex="0" data-editor-surface aria-label="Editor"></div>
+  <div class="input textarea editor__surface" role="textbox" aria-multiline="true" tabindex="0" data-editor-surface id="doc-surface" data-field-control="doc" aria-label="Editor"></div>
   <template data-editor-upload-template>
     <span class="editor__upload" contenteditable="false" data-editor-uploading>
       <img class="editor__upload-thumb" alt="" data-editor-upload-thumb>

@@ -79,15 +79,9 @@ export type CardFieldsProps = {
   labels?: Partial<CardFieldsLabels>;
   /**
    * Validator messages per part (shown for a missing or malformed value).
-   * `expired` and `luhn` are deprecated here: use `labels.expired` and
-   * `labels.luhn`.
+   * The checksum and expired messages are `labels.luhn` / `labels.expired`.
    */
-  messages?: Partial<Record<CardFieldPart, string>> & {
-    /** @deprecated Use `labels.expired`. */
-    expired?: string;
-    /** @deprecated Use `labels.luhn`. */
-    luhn?: string;
-  };
+  messages?: Partial<Record<CardFieldPart, string>>;
   /**
    * Server-side errors per part (`RapidFormError.fields[<name>-number]`
    * etc.), rendered like any FormField error.
@@ -122,10 +116,7 @@ export function CardFields(props: CardFieldsProps): Html {
   const parts: CardFieldPart[] = props.fields?.length
     ? [...new Set<CardFieldPart>(["number", ...props.fields])]
     : ["number", "expiry", "name", "cvc"];
-  const labels = resolveLabels(CARD_FIELDS_LABELS, props.labels, {
-    expired: props.messages?.expired,
-    luhn: props.messages?.luhn,
-  });
+  const labels = resolveLabels(CARD_FIELDS_LABELS, props.labels);
   const isRequired = (part: CardFieldPart) =>
     typeof props.required === "object" ? props.required[part] ?? true : props.required ?? true;
   const fieldId = (part: CardFieldPart) => `${name}-${part}`;
@@ -160,7 +151,6 @@ export function CardFields(props: CardFieldsProps): Html {
                   ...common.attrs,
                   inputmode: "numeric",
                   "data-card-number": "",
-                  "data-msg-luhn": props.messages?.luhn,
                 },
               })}<span class="input-group__addon card-fields__brand" data-card-brand aria-live="polite"></span></div>
           `;
@@ -176,7 +166,6 @@ export function CardFields(props: CardFieldsProps): Html {
               ...common.attrs,
               inputmode: "numeric",
               "data-card-expiry": "",
-              "data-msg-expired": props.messages?.expired,
             },
             value: props.values?.expiry,
           });

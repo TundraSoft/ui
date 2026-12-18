@@ -40,14 +40,24 @@
     padding: 0;
   }
 
+  /* The narrative is on the inverse surface, and inside it the whole
+     palette is turned over (styles/mixins.css; the narrative carries
+     data-ground="inverse"): a heading, muted text, a link or a button there
+     reads as it would on the page. The form half keeps the page's ground. */
+  .layout--auth-split {
+    --inverse-ground: var(--color-surface-inverse);
+    @mixin inverse-band;
+    background: var(--color-canvas);
+    color: var(--color-text);
+  }
+
   .layout--auth-split .layout__auth-narrative {
     display: flex;
     flex-direction: column;
     justify-content: center;
     gap: var(--space-6);
     padding: var(--space-10) var(--space-8);
-    background: var(--color-surface-inverse);
-    color: var(--color-text-inverse);
+    background: var(--color-surface);
   }
 
   .layout--auth-split .layout__auth-form {

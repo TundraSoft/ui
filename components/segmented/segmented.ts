@@ -1,6 +1,8 @@
 import { type Html, html } from "@tundralibs/rapid/ui";
 import { type Attrs, classAttrs, renderAttrs } from "../../shared/attrs.ts";
 import { cx } from "../../shared/classnames.ts";
+import type { InputSize } from "../input/input.ts";
+import { Count } from "../badge/badge.ts";
 
 export type SegmentedOption = {
   value: string;
@@ -33,17 +35,25 @@ export type SegmentedProps = {
   name: string;
   options: SegmentedOption[];
   value?: string;
-  size?: "sm" | "md";
+  /** The control's height, as `Input({ size })`: exactly `--control-height-<size>`. @default "md" */
+  size?: InputSize;
   block?: boolean;
+  /**
+   * One option must be picked: every radio carries `required`, so the
+   * browser (or `Form({ validate: true })`) reports an empty group. Give
+   * the group no `value` for it to mean anything.
+   */
+  required?: boolean;
+  /** Text shown when `required` fails, instead of the browser's wording. */
+  requiredMessage?: string;
+  /** Paint the error state (a server-side `RapidFormError` for this field): a danger edge and `aria-invalid`. */
+  invalid?: boolean;
+  /** Id of the text that describes the group (a `FormField`'s help or error) → `aria-describedby`. */
+  describedBy?: string;
   /** @default "glide" */
   indicator?: SegmentedIndicator;
   /** The group's accessible name when no visible label names it. */
   ariaLabel?: string;
-  /**
-   * Older name of `ariaLabel`: still honoured, and `ariaLabel` wins when both are set.
-   * @deprecated Use `ariaLabel`.
-   */
-  legend?: string;
   /** Extra attributes on every radio, e.g. `data-table-filter` for filter.js
    * or `data-view-target` for view-switch.js. */
   inputAttrs?: Attrs;
@@ -53,6 +63,12 @@ export type SegmentedProps = {
 /**
  * A real radiogroup with visually-hidden inputs — it submits inside a
  * form and works with no JS. Never rebuild this out of <button>s.
+ *
+ * When to use: one choice out of two to five short options that all fit
+ * on a line (a view, a period, a filter). A longer list, or options that
+ * need a sentence each, is a `ChoiceGroup` of radios or a
+ * `ChoiceCardGroup`; toolbar state that is not a form value (bold, a
+ * panel shown) is a `ToggleGroup`.
  *
  * To submit-on-change through rAPId, wrap it in a
  * `<form data-action data-target method="get">`; the runtime intercepts
@@ -66,11 +82,16 @@ export function Segmented(props: SegmentedProps): Html {
       "segmented",
       props.attrs,
       props.size === "sm" && "segmented--sm",
+      props.size === "lg" && "segmented--lg",
+      props.invalid && "segmented--invalid",
       iconOnly && "segmented--icon",
       props.block && "segmented--block",
       props.indicator === "clip" && "segmented--clip",
     )} role="radiogroup" id="${props.id}" data-segmented ${renderAttrs({
-      "aria-label": props.ariaLabel ?? props.legend,
+      "aria-label": props.ariaLabel,
+      "aria-invalid": props.invalid ? "true" : undefined,
+      "aria-describedby": props.describedBy,
+      "aria-required": props.required ? "true" : undefined,
     })}>${props.options
       .map(
         (opt, i) => {
@@ -82,12 +103,18 @@ export function Segmented(props: SegmentedProps): Html {
                   ...props.inputAttrs,
                   checked: opt.value === props.value ? "" : undefined,
                   disabled: opt.disabled ? "" : undefined,
+                  required: props.required ? "" : undefined,
+                  "data-msg-required": props.required ? props.requiredMessage : undefined,
                   "aria-label": opt.ariaLabel,
                 })}><label class="segmented__label" for="${optId}">${opt.icon ?? ""}${opt.label ??
                 ""}${opt.count === undefined ? "" : html`
-                <span class="${cx("segmented__count", opt.alert && "segmented__count--alert")}" ${renderAttrs({
+                ${Count({
+                  value: typeof opt.count === "number" ? String(opt.count) : opt.count,
                   title: opt.countTitle,
-                })}>${typeof opt.count === "number" ? String(opt.count) : opt.count}</span>
+                  // The alert tone is the soft danger pill, also on the checked option.
+                  tone: opt.alert ? "danger" : undefined,
+                  attrs: { class: cx("segmented__count", opt.alert && "segmented__count--alert") },
+                })}
               `}</label></span>
           `;
         },

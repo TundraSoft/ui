@@ -200,8 +200,6 @@ and pushes the URL.
 | `selected` | `string[]` |  | Row ids rendered checked (a reply after a failed bulk action). |
 | `selectAll` | `DataTableSelectAll` |  | "Select all N matching": the filters it applies to travel as `fields`. |
 | `rowSelectable` | `(row: T) => boolean` |  | Which rows carry a checkbox (bulk actions for links only, not folders). Every row when unset. |
-| `csrfToken` | `string` |  | The bulk form's CSRF field. **Deprecated.** Set `csrfToken` on the Explorer, which the row menus' `post` items need as well. Still honoured, and wins. |
-| `csrfField` | `string` |  | **Deprecated.** Set `csrfField` on the Explorer. Still honoured, and wins. |
 
 ### `ExplorerProps`
 
@@ -326,7 +324,7 @@ Explorer<File>({
               </ul>
             </details>
             <div class="explorer__path">
-              <nav aria-label="Breadcrumb">
+              <nav class="breadcrumb-nav" aria-label="Breadcrumb">
                 <ol class="breadcrumb">
                   <li class="breadcrumb__item">
                     <a class="breadcrumb__link" href="/files">Workspace</a>
@@ -342,7 +340,9 @@ Explorer<File>({
                 </span>
                 <span class="input-clear" data-input-clear>
                   <input type="search" class="input" aria-label="Search" data-table-search="" placeholder="Search…">
-                  <button type="button" class="input-clear__button js-only" data-input-clear-button aria-label="Clear" hidden>&times;</button>
+                  <button type="button" class="input-clear__button js-only" data-input-clear-button aria-label="Clear" hidden>
+                    <svg width="14" height="14" width="2" …>…</svg>
+                  </button>
                 </span>
               </span>
             </div>
@@ -359,13 +359,19 @@ Explorer<File>({
               </div>
             </div>
           </div>
+          <template data-table-error-template>
+            <div class="data-table__error" role="alert" data-table-error>
+              <span class="data-table__error-text">The table could not be updated.</span>
+              <button type="button" class="btn btn--sm data-table__retry" data-table-retry>Try again</button>
+            </div>
+          </template>
           <div class="data-table__scroll">
-            <table class="data-table__table">
+            <table class="data-table__table" aria-label="Files in Marketing">
               <thead>
                 <tr>
-                  <th class="">NAME</th>
-                  <th class="">MODIFIED</th>
-                  <th class="data-table__num">SIZE</th>
+                  <th class="">Name</th>
+                  <th class="">Modified</th>
+                  <th class="data-table__num">Size</th>
                   <th class="data-table__actions">
                     <span class="sr-only">Actions</span>
                   </th>
@@ -435,8 +441,9 @@ Explorer<File>({
                   <td class="data-table__actions">
                     <div class="explorer__actions">
                       <span class="explorer__quick">
-                        <a class="btn btn--ghost btn--sm btn--icon" aria-label="Download" title="Download" href="/files/brief/download">
+                        <a class="btn btn--ghost btn--sm btn--icon" title="Download" href="/files/brief/download">
                           <svg width="15" height="15" width="2" …>…</svg>
+                          <span class="sr-only">Download</span>
                         </a>
                       </span>
                       <div class="dropdown data-table__row-menu-root" id="files-act-brief-menu">
@@ -497,7 +504,7 @@ Explorer<Link>({
   items: links,
   name: { label: "Link", sortable: true },
   columns: [
-    { key: "status", label: "Status", cell: (row) => Badge({ label: row.status, variant: "success" }) },
+    { key: "status", label: "Status", cell: (row) => Badge({ label: row.status, tone: "success" }) },
     { key: "clicks", label: "Clicks", numeric: true, sortable: true, tile: true },
   ],
   sort: { key: "clicks", dir: "desc" },
@@ -528,7 +535,7 @@ Explorer<Link>({
 ```html
 <div class="explorer explorer--flat" id="links" data-view="list" data-explorer="" data-explorer-context="">
   <div class="explorer__panel">
-    <div class="data-table data-table--cards" id="links-table">
+    <div class="data-table data-table--cards data-table--selectable" id="links-table">
       <div class="data-table__toolbar">
         <form class="explorer__search" method="get" action="/links" role="search" data-action="/links" data-method="get" data-target="#links" data-swap="outer" data-push="">
           <input type="hidden" name="show" value="list">
@@ -538,23 +545,31 @@ Explorer<Link>({
             </span>
             <span class="input-clear" data-input-clear>
               <input type="search" class="input" aria-label="Search" id="q" name="q" value="" placeholder="Search…">
-              <button type="button" class="input-clear__button js-only" data-input-clear-button aria-controls="q" aria-label="Clear" hidden>&times;</button>
+              <button type="button" class="input-clear__button js-only" data-input-clear-button aria-controls="q" aria-label="Clear" hidden>
+                <svg width="14" height="14" width="2" …>…</svg>
+              </button>
             </span>
           </span>
         </form>
         <div class="explorer__end">
           <div class="explorer__views" role="group" aria-label="View">
-            <a class="explorer__view" href="/links?show=list" title="List" aria-current="true" data-action="/links?show=list" data-target="#links" data-swap="outer" data-push="">
+            <a class="explorer__view" id="links-view-list" href="/links?show=list" title="List" aria-current="true" data-action="/links?show=list" data-target="#links" data-swap="outer" data-push="">
               <svg width="15" height="15" width="2" …>…</svg>
               <span class="sr-only">List</span>
             </a>
-            <a class="explorer__view" href="/links?show=grid" title="Grid" data-action="/links?show=grid" data-target="#links" data-swap="outer" data-push="">
+            <a class="explorer__view" id="links-view-grid" href="/links?show=grid" title="Grid" data-action="/links?show=grid" data-target="#links" data-swap="outer" data-push="">
               <svg width="15" height="15" width="2" width="7" height="7" width="7" height="7" width="7" height="7" width="7" height="7" …>…</svg>
               <span class="sr-only">Grid</span>
             </a>
           </div>
         </div>
       </div>
+      <template data-table-error-template>
+        <div class="data-table__error" role="alert" data-table-error>
+          <span class="data-table__error-text">The table could not be updated.</span>
+          <button type="button" class="btn btn--sm data-table__retry" data-table-retry>Try again</button>
+        </div>
+      </template>
       <div class="data-table__scroll">
         <form class="data-table__form" id="links-table-bulk" method="post" action="/links/bulk" data-action="/links/bulk" data-target="#links" data-swap="outer">
           <input type="hidden" name="_csrf" value="token-from-view">
@@ -568,19 +583,25 @@ Explorer<Link>({
             <button type="submit" class="btn btn--sm" name="op" value="disable">Disable</button>
           </div>
         </form>
-        <table class="data-table__table">
+        <table class="data-table__table" aria-label="Links">
           <thead>
             <tr>
               <th class="data-table__select">
-                <input type="checkbox" aria-label="Select all rows" data-select-all>
+                <label class="data-table__select-hit">
+                  <input type="checkbox" id="links-table-select-all" aria-label="Select all rows" data-select-all>
+                  <span class="data-table__select-all-text" aria-hidden="true">Select all rows</span>
+                </label>
               </th>
               <th class="">
-                <a class="data-table__sort" href="/links?sort=name:asc" data-action="/links?sort=name:asc" data-target="#links" data-swap="outer" data-push>LINK</a>
+                <a class="data-table__sort" id="links-table-sort-name" href="/links?sort=name:asc" data-action="/links?sort=name:asc" data-target="#links" data-swap="outer" data-push>
+                  Link
+                  <svg width="11" height="11" …>…</svg>
+                </a>
               </th>
-              <th class="">STATUS</th>
+              <th class="">Status</th>
               <th class="data-table__num" aria-sort="descending">
-                <a class="data-table__sort" href="/links?sort=clicks:asc" data-action="/links?sort=clicks:asc" data-target="#links" data-swap="outer" data-push>
-                  CLICKS
+                <a class="data-table__sort" id="links-table-sort-clicks" href="/links?sort=clicks:asc" data-action="/links?sort=clicks:asc" data-target="#links" data-swap="outer" data-push>
+                  Clicks
                   <svg width="11" height="11" width="2" …>…</svg>
                 </a>
               </th>
@@ -592,7 +613,9 @@ Explorer<Link>({
           <tbody>
             <tr class="data-table__row" data-explorer-kind="item" data-row-key="pricing">
               <td class="data-table__select">
-                <input type="checkbox" name="selected" aria-label="Select row pricing" form="links-table-bulk" data-select-row value="pricing">
+                <label class="data-table__select-hit">
+                  <input type="checkbox" name="selected" aria-label="Select row pricing" form="links-table-bulk" data-select-row value="pricing">
+                </label>
               </td>
               <td class="explorer__name-cell" data-label="Link">
                 <span class="explorer__name">
@@ -616,16 +639,18 @@ Explorer<Link>({
               <td class="data-table__actions">
                 <div class="explorer__actions">
                   <span class="explorer__quick">
-                    <button type="button" class="btn btn--ghost btn--sm btn--icon btn--copy" title="Copy short link" data-copy="https://brv.ly/pricing" data-copy-announce="Copied" aria-label="Copy short link">
+                    <button type="button" class="btn btn--ghost btn--sm btn--icon btn--copy" title="Copy short link" data-copy="https://brv.ly/pricing" data-copy-announce="Copied">
                       <span class="btn__copy-icon" aria-hidden="true">
                         <span class="btn__copy-glyph">
                           <svg width="15" height="15" width="2" width="12" height="12" …>…</svg>
                         </span>
                         <svg width="15" height="15" …>…</svg>
                       </span>
+                      <span class="sr-only">Copy short link</span>
                     </button>
-                    <a class="btn btn--ghost btn--sm btn--icon" aria-label="Open" title="Open" href="/links/pricing">
+                    <a class="btn btn--ghost btn--sm btn--icon" title="Open" href="/links/pricing">
                       <svg width="15" height="15" width="2" …>…</svg>
+                      <span class="sr-only">Open</span>
                     </a>
                   </span>
                   <div class="dropdown data-table__row-menu-root" id="links-act-pricing-menu">
@@ -660,7 +685,10 @@ Explorer<Link>({
           <nav aria-label="Pagination">
             <ul class="pagination">
               <li class="pagination__item pagination__item--nav">
-                <span class="pagination__link pagination__link--disabled" aria-disabled="true" aria-label="Previous page">&#8249;</span>
+                <span class="pagination__link pagination__link--disabled" role="link" aria-disabled="true">
+                  <svg width="16" height="16" width="2" …>…</svg>
+                  <span class="sr-only">Previous page</span>
+                </span>
               </li>
               <li class="pagination__item pagination__item--page pagination__item--current">
                 <a href="/links?page=1" class="pagination__link" aria-current="page" aria-label="Page 1">1</a>
@@ -674,9 +702,12 @@ Explorer<Link>({
               <li class="pagination__item pagination__item--page">
                 <a href="/links?page=4" class="pagination__link" aria-label="Page 4">4</a>
               </li>
-              <li class="pagination__status" aria-hidden="true">Page 1 of 4</li>
+              <li class="pagination__status">Page 1 of 4</li>
               <li class="pagination__item pagination__item--nav">
-                <a href="/links?page=2" class="pagination__link" aria-label="Next page">&#8250;</a>
+                <a href="/links?page=2" class="pagination__link" rel="next">
+                  <svg width="16" height="16" width="2" …>…</svg>
+                  <span class="sr-only">Next page</span>
+                </a>
               </li>
             </ul>
           </nav>

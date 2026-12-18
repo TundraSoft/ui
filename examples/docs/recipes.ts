@@ -63,7 +63,7 @@ const frame = (body: Html) =>
     content: body,
   });
 export const layout = asRapidLayout((body) => frame(body));
-out.shell = frame(html`${PageHeader({ title: "Dashboard" })}<p>Page content goes here.</p>`);
+out.shell = frame(html`${PageHeader({ attrs: { class: "mb-6" }, title: "Dashboard" })}<p>Page content goes here.</p>`);
 
 /* ------------------------------------------------ 2. sign in */
 type SignIn = { state: "clean" } | RapidFormError;
@@ -134,7 +134,7 @@ const statsRow = (s: { revenue: string; open: number; overdue: number }) =>
     items: [
       GridCol({
         span: 4,
-        content: Stat({ label: "Revenue (30d)", value: s.revenue, trend: { label: "+12.4%", up: true } }),
+        content: Stat({ label: "Revenue (30d)", value: s.revenue, trend: { label: "+12.4%", direction: "up" } }),
       }),
       GridCol({ span: 4, content: Stat({ label: "Open invoices", value: String(s.open) }) }),
       GridCol({ span: 4, content: Stat({ label: "Overdue", value: String(s.overdue), tone: "danger" }) }),
@@ -142,7 +142,7 @@ const statsRow = (s: { revenue: string; open: number; overdue: number }) =>
   });
 export const StatsFragment = template<{ revenue: string; open: number; overdue: number }>(statsRow, "StatsFragment");
 const dashboard = html`${
-  PageHeader({ title: "Dashboard", subtitle: "The last 30 days." })
+  PageHeader({ attrs: { class: "mb-6" }, title: "Dashboard", subtitle: "The last 30 days." })
 }<div id="stats" data-load data-action="/fragments/stats">${
   SkeletonTable({ rows: 1, columns: [["lg", "sm"], ["lg", "sm"], ["lg", "sm"]] })
 }</div>${
@@ -199,7 +199,7 @@ const invoicesTable = (rows: Invoice[], sort: Sort, page: number, totalPages: nu
         render: (r) =>
           Badge({
             label: r.status,
-            variant: r.status === "Paid" ? "success" : r.status === "Overdue" ? "danger" : "info",
+            tone: r.status === "Paid" ? "success" : r.status === "Overdue" ? "danger" : "info",
             dot: true,
           }),
       },
@@ -221,7 +221,7 @@ const invoicesTable = (rows: Invoice[], sort: Sort, page: number, totalPages: nu
     rowActions: (r) =>
       RowActions({
         id: `inv-${r.id}`,
-        label: `Actions for ${r.id}`,
+        ariaLabel: `Actions for ${r.id}`,
         items: [
           { label: "View", href: `/invoices/${r.id}` },
           {
@@ -263,11 +263,13 @@ const invoicesTable = (rows: Invoice[], sort: Sort, page: number, totalPages: nu
 type InvoicesData = { rows: Invoice[]; sort: Sort; page: number; totalPages: number; fragment: boolean };
 export const InvoicesPage = template<InvoicesData>(
   (d) =>
-    d.fragment
-      ? invoicesTable(d.rows, d.sort, d.page, d.totalPages)
-      : html`${PageHeader({ title: "Invoices", actions: Button({ label: "New invoice", href: "/invoices/new" }) })}${
-        invoicesTable(d.rows, d.sort, d.page, d.totalPages)
-      }`,
+    d.fragment ? invoicesTable(d.rows, d.sort, d.page, d.totalPages) : html`${
+      PageHeader({
+        attrs: { class: "mb-6" },
+        title: "Invoices",
+        actions: Button({ label: "New invoice", href: "/invoices/new" }),
+      })
+    }${invoicesTable(d.rows, d.sort, d.page, d.totalPages)}`,
   "InvoicesPage",
 );
 out.invoices = invoicesTable(
@@ -336,7 +338,7 @@ export const ReviewersFragment = template<{ q: string; options: { value: string;
 const palette = Command({
   id: "palette",
   action: "/fragments/commands",
-  placeholder: "Jump to…",
+  labels: { placeholder: "Jump to…" },
   items: [
     { label: "New invoice", group: "Actions", icon: "plus", shortcut: "N" },
     { label: "Contoso Ltd", group: "Clients", badge: "CL", href: "/clients/contoso" },

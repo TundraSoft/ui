@@ -28,7 +28,7 @@ const tasks: SortableItem[] = [
   {
     id: "launch",
     label: "Launch",
-    content: html`<span class="cluster">Launch ${Badge({ label: "Friday", variant: "accent" })}</span>`,
+    content: html`<span class="cluster">Launch ${Badge({ label: "Friday", tone: "accent" })}</span>`,
   },
   { id: "retro", label: "Retrospective" },
 ];

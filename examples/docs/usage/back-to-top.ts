@@ -11,7 +11,7 @@ export const usage: Record<string, UsageExample[]> = {
     },
     {
       title: "Sooner, in the other corner",
-      render: () => BackToTop({ threshold: 300, position: "start", label: "Top" }),
+      render: () => BackToTop({ threshold: 300, position: "start", ariaLabel: "Top" }),
     },
   ],
 };

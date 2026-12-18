@@ -4,7 +4,7 @@ import { cx } from "../../shared/classnames.ts";
 import { CopyButton } from "../button/button.ts";
 import { resolveLabels } from "../../shared/labels.ts";
 
-/** How tall the block may grow before it scrolls inside itself: 12 / 20 / 32 rem. */
+/** How tall the block may grow before it scrolls inside itself: the kit's `maxHeight` scale, 15 / 24 / 36rem. */
 export type CodeBlockSize = "sm" | "md" | "lg";
 
 /** The words a `CodeBlock` prints of its own. */
@@ -13,10 +13,12 @@ export type CodeBlockLabels = {
   copy: string;
   /** Announced (and held by the button for two seconds) after a copy. @default "Copied" */
   copied: string;
+  /** The code's name while it is a tab stop (it overflows): the block's `title` wins. @default "Code" */
+  region: string;
 };
 
 /** English defaults of {@link CodeBlockLabels}. */
-export const CODE_BLOCK_LABELS: CodeBlockLabels = { copy: "Copy code", copied: "Copied" };
+export const CODE_BLOCK_LABELS: CodeBlockLabels = { copy: "Copy code", copied: "Copied", region: "Code" };
 
 export type CodeBlockProps = {
   id?: string;
@@ -53,11 +55,6 @@ export type CodeBlockProps = {
   maxHeight?: CodeBlockSize;
   /** A copy button in the header, copying the raw source. @default true */
   copy?: boolean;
-  /**
-   * Accessible name of the copy button. Deprecated: use `labels.copy`.
-   * @deprecated Use `labels.copy`.
-   */
-  copyLabel?: string;
   /** Built-in text, any subset replaced (see {@link CodeBlockLabels}). */
   labels?: Partial<CodeBlockLabels>;
   attrs?: Attrs;
@@ -120,7 +117,7 @@ function splitMarkup(markup: string): string[] {
  * the clipboard.
  */
 export function CodeBlock(props: CodeBlockProps): Html {
-  const l = resolveLabels(CODE_BLOCK_LABELS, props.labels, { copy: props.copyLabel });
+  const l = resolveLabels(CODE_BLOCK_LABELS, props.labels);
   const hl = new Set(props.highlightLines ?? []);
   const lineClass = (i: number) => cx("code__line", hl.has(i + 1) && "code__line--hl");
   let lines: Html[];
@@ -164,7 +161,8 @@ export function CodeBlock(props: CodeBlockProps): Html {
         ? html`<span class="code__copy">${
           CopyButton({
             value: plain,
-            label: false,
+            iconOnly: true,
+            label: l.copy,
             ariaLabel: l.copy,
             labels: { copied: l.copied },
           })
@@ -182,8 +180,12 @@ export function CodeBlock(props: CodeBlockProps): Html {
     )} data-code>${header}<pre ${renderAttrs({
       class: "code__pre",
       // A capped block scrolls vertically and an unwrapped one sideways:
-      // either way the keyboard needs a way in.
+      // the server renders the tab stop (a no-JS keyboard gets in) and
+      // shared/js/scroll.js drops it while nothing overflows.
       tabindex: props.maxHeight || !props.wrap ? "0" : undefined,
+      role: "group",
+      "aria-label": props.title ?? l.region,
+      "data-scroll-focus": "",
     })}><code ${renderAttrs({
       class: cx("code__body", props.language && `language-${props.language}`),
       "data-highlight": tokenize ? lang : undefined,

@@ -49,11 +49,6 @@ export type TourProps = {
   steps: TourStep[];
   /** Accessible name of the dialog. @default `labels.name` ("Tour") */
   ariaLabel?: string;
-  /**
-   * Older name of `ariaLabel`: still honoured, and `ariaLabel` wins when both are set.
-   * @deprecated Use `ariaLabel`.
-   */
-  label?: string;
   /** @default "manual" */
   startOn?: TourStart;
   /**
@@ -62,11 +57,6 @@ export type TourProps = {
    * on every visit.
    */
   storageKey?: string;
-  /**
-   * Older form of `labels.progress`: still honoured, and wins over it when both are set.
-   * @deprecated Use `labels.progress`.
-   */
-  progress?: string;
   /** Built-in text — the buttons, the progress line, the dialog's name; see `TourLabels`. */
   labels?: Partial<TourLabels>;
   attrs?: Attrs;
@@ -86,8 +76,7 @@ export type TourProps = {
 export function Tour(props: TourProps): Html {
   const id = props.id;
   const labels = resolveLabels(TOUR_LABELS, props.labels, {
-    progress: props.progress,
-    name: props.ariaLabel ?? props.label,
+    name: props.ariaLabel,
   });
   const root = classAttrs(
     "tour",
@@ -109,7 +98,7 @@ export function Tour(props: TourProps): Html {
         id: `${id}-step-${i + 1}`,
       })}>
         <h3 class="tour__title" id="${id}-step-${i + 1}-title">${step.title}</h3>
-        <div class="tour__body">${step.body}</div>
+        <div class="tour__body" id="${id}-step-${i + 1}-body">${step.body}</div>
       </li>
     `
   );

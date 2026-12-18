@@ -80,6 +80,7 @@ Extends `ActionConfirm`.
 | `fields` | `Readonly` |  | Hidden fields the POST carries. |
 | `target` | `string` |  | With `post`: swap the reply `outer` into this selector instead of navigating. |
 | `danger` | `boolean` |  | Rendered last, after a separator, in the danger colour. |
+| `disabled` | `boolean` |  | Off: a disabled `<button>` (an `href` item is rendered as one too, since a link cannot be disabled), shown dimmed in the strip and in the phone sheet, which copies it. |
 | `attrs` | `Attrs` |  | Attributes on the button or link (a bare button needs its hook here). |
 
 ### `ActionStripLabels`
@@ -237,12 +238,18 @@ DataTable({
 
 ```html
 <div class="data-table" id="domains">
+  <template data-table-error-template>
+    <div class="data-table__error" role="alert" data-table-error>
+      <span class="data-table__error-text">The table could not be updated.</span>
+      <button type="button" class="btn btn--sm data-table__retry" data-table-retry>Try again</button>
+    </div>
+  </template>
   <div class="data-table__scroll">
     <table class="data-table__table">
       <thead>
         <tr>
-          <th class="">DOMAIN</th>
-          <th class="data-table__num">LINKS</th>
+          <th class="">Domain</th>
+          <th class="data-table__num">Links</th>
           <th class="data-table__actions">
             <span class="sr-only">Actions</span>
           </th>
@@ -340,12 +347,18 @@ DataTable({
 
 ```html
 <div class="data-table" id="links">
+  <template data-table-error-template>
+    <div class="data-table__error" role="alert" data-table-error>
+      <span class="data-table__error-text">The table could not be updated.</span>
+      <button type="button" class="btn btn--sm data-table__retry" data-table-retry>Try again</button>
+    </div>
+  </template>
   <div class="data-table__scroll">
     <table class="data-table__table">
       <thead>
         <tr>
-          <th class="">LINK</th>
-          <th class="data-table__num">CLICKS</th>
+          <th class="">Link</th>
+          <th class="data-table__num">Clicks</th>
           <th class="data-table__actions">
             <span class="sr-only">Actions</span>
           </th>
@@ -393,6 +406,6 @@ Classes defined by `components/action-strip/action-strip.css` — structural, to
 
 `components/action-strip/action-strip.js` ships in `ui.js` (delegated on `document`, re-initialised after a rAPId swap).
 
-Attributes it reads or writes: `data-action-sheet`, `data-action-sheet-index`, `data-action-sheet-item`, `data-action-sheet-list`, `data-action-strip`, `data-action-strip-collapse`, `data-action-strip-item`, `data-action-strip-label`, `data-action-strip-more`, `data-action-strip-scope`, `data-confirm`, `data-dropdown-clip`, `data-edges-ready`, `data-label-title`, `data-more-left`, `data-more-right`, `data-table`.
+Attributes it reads or writes: `data-action-sheet`, `data-action-sheet-index`, `data-action-sheet-item`, `data-action-sheet-list`, `data-action-strip`, `data-action-strip-collapse`, `data-action-strip-item`, `data-action-strip-label`, `data-action-strip-more`, `data-action-strip-scope`, `data-confirm`, `data-dropdown-clip`, `data-label-title`, `data-table`.
 
 Events: `dialog:modal`.

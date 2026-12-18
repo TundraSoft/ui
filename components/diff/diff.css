@@ -40,12 +40,14 @@
   font-variant-numeric: tabular-nums;
 }
 
+/* Small text on the sunken header: the soft-text pair clears 4.5:1 there
+   in both palettes (the plain danger tone did not in dark). */
 .diff__stat--add {
-  color: var(--color-success);
+  color: var(--color-success-soft-text);
 }
 
 .diff__stat--remove {
-  color: var(--color-danger);
+  color: var(--color-danger-soft-text);
 }
 
 .diff__scroll {
@@ -53,7 +55,7 @@
   overflow: auto;
 }
 
-/* A capped view is focusable (tabindex="0") so the keyboard can scroll it. */
+/* A view that overflows is a tab stop (shared/js/scroll.js) so the keyboard can scroll it. */
 .diff__scroll:focus-visible {
   @mixin focus-ring calc(-1 * var(--ring-width));
 }
@@ -158,16 +160,54 @@
   border-inline-end: var(--border-width) solid var(--color-border);
 }
 
+/* Auto: split while the view has room, one column below 40rem of its
+   own width. Each split row's old pair sits above its new pair; a cell
+   with no line on its side goes, and a context row shows its line once. */
+.diff--auto {
+  width: 100%;
+  container: diff / inline-size;
+}
+
+@container diff (max-width: 40rem) {
+  .diff--auto .diff__table,
+  .diff--auto .diff__table > tbody {
+    display: block;
+  }
+
+  .diff--auto .diff__line {
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr);
+  }
+
+  .diff--auto .diff__line--meta {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .diff--auto .diff__text {
+    width: auto;
+  }
+
+  .diff--auto .diff__text:first-of-type {
+    border-inline-end: none;
+  }
+
+  .diff--auto .diff__no--empty,
+  .diff--auto .diff__text--empty,
+  .diff--auto .diff__line--context > :nth-child(n + 3) {
+    display: none;
+  }
+}
+
 .diff--sm {
-  --diff-max-height: 12rem;
+  --diff-max-height: var(--max-height-sm);
 }
 
 .diff--md {
-  --diff-max-height: 20rem;
+  --diff-max-height: var(--max-height-md);
 }
 
 .diff--lg {
-  --diff-max-height: 32rem;
+  --diff-max-height: var(--max-height-lg);
 }
 
 /* Word marks (`DiffLine.words`): the words that changed inside a changed

@@ -47,7 +47,6 @@ One link of the spy; `href` is a hash to a section on the page.
 | `id` | `string` | yes |  |
 | `items` | `ScrollSpyItem[]` | yes |  |
 | `ariaLabel` | `string` |  | The nav's accessible name. @default `labels.name` ("On this page") |
-| `label` | `string` |  | Older name of `ariaLabel`: still honoured, and `ariaLabel` wins when both are set. **Deprecated.** Use `ariaLabel`. |
 | `labels` | `Partial` |  | Built-in text; see `ScrollSpyLabels`. |
 | `offset` | `number` |  | Pixels under a sticky header where a section counts as "current". Default: the `--scroll-padding-top` token (the sticky navbar's height). |
 | `sticky` | `boolean` |  | Stick to the top of the viewport (under the sticky header) while its column scrolls. |

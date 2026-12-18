@@ -52,8 +52,34 @@
   }
 }
 
+/* The current link: ink, and an accent underline so it never reads as a
+   hovered one (hover only darkens the text). The gliding indicator, when
+   on, draws the mark instead. */
 .navbar__link--active {
   color: var(--color-primary);
+  text-decoration: underline;
+  text-decoration-color: var(--nav-current-indicator, var(--color-accent));
+  text-decoration-thickness: var(--border-width-thick);
+  text-underline-offset: 0.45em;
+}
+
+.navbar--indicator .navbar__link--active {
+  text-decoration: none;
+}
+
+/* A top-level link's icon and count. */
+.navbar__link-icon,
+.navbar__link-badge {
+  display: inline-flex;
+  vertical-align: middle;
+}
+
+.navbar__link-icon {
+  margin-inline-end: var(--space-2);
+}
+
+.navbar__link-badge {
+  margin-inline-start: var(--space-2);
 }
 
 /*
@@ -321,7 +347,7 @@
   }
 }
 
-@media screen and (max-width: 767px) {
+@media screen and (max-width: 767.98px) {
   .navbar__nav {
     position: absolute;
     top: 100%;
@@ -469,7 +495,7 @@
   }
 }
 
-@media screen and (max-width: 767px) {
+@media screen and (max-width: 767.98px) {
   /* A phone menu holding whole sections scrolls inside itself rather than
      running off the bottom of the screen with the sticky bar. Only for a
      bar that has panels: a menu of plain links keeps its overflow, so a

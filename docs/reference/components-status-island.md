@@ -20,7 +20,17 @@ pops, from one state to the next: it widens for a longer line, its icon
 turns from a spinner into a tick, and with `detail` it opens into a
 card. A page renders one; the server sets its state with a swap of the
 whole island, a `channel` push, or `uiIsland.show(el, { state, text })`
-from a script. It is a polite live region. `idle` hides it.
+from a script. `idle` hides it.
+
+It speaks through `uiLive.announce` rather than being a live region
+itself: a region that was hidden while idle is not yet known to a screen
+reader when its first line arrives, and one behind an open modal dialog
+is inert. Every new line is said politely, an `error` at once
+(assertive), and from inside an open dialog too.
+
+Which to use: the island is for one piece of background work that runs
+a while (an upload, a publish) and changes state in place; a `Toast` is
+for a one-off result ("Saved", "Deleted — Undo").
 
 ## Types
 
@@ -77,7 +87,7 @@ StatusIsland({ id: "status-island", channel: "jobs" })
 ```
 
 ```html
-<div class="status-island" id="status-island" role="status" aria-live="polite" data-status-island="" data-state="idle" data-live-channel="jobs" hidden="" data-label-expand="Show details" data-label-collapse="Hide details">
+<div class="status-island" id="status-island" data-status-island="" data-state="idle" data-live-channel="jobs" hidden="" data-label-expand="Show details" data-label-collapse="Hide details">
   <div class="status-island__bar">
     <span class="status-island__icon" aria-hidden="true">
       <span class="status-island__spinner" data-for="busy"></span>
@@ -110,7 +120,7 @@ StatusIsland({
 ```
 
 ```html
-<div class="status-island" id="export-island" role="status" aria-live="polite" data-status-island="" data-state="busy" data-label-expand="Show details" data-label-collapse="Hide details">
+<div class="status-island" id="export-island" data-status-island="" data-state="busy" data-label-expand="Show details" data-label-collapse="Hide details">
   <div class="status-island__bar">
     <span class="status-island__icon" aria-hidden="true">
       <span class="status-island__spinner" data-for="busy"></span>

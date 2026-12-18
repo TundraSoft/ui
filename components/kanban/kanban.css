@@ -61,7 +61,7 @@
 }
 
 /* A phone: one column at a time, snapping, the next one peeking in. */
-@media (max-width: 767px) {
+@media (max-width: 767.98px) {
   .kanban__columns {
     scroll-snap-type: x mandatory;
     scroll-padding-inline: var(--space-1);
@@ -96,17 +96,10 @@
   overflow-wrap: break-word;
 }
 
+/* The column's count is the kit's Count pill (badge.css); on the column's
+   sunken ground it takes the surface. */
 .kanban__count {
-  flex: none;
-  min-width: 1.75em;
-  padding: 0 var(--space-2);
-  border-radius: var(--radius-full);
   background: var(--color-surface);
-  color: var(--color-text-muted);
-  font-size: var(--font-size-xs);
-  font-variant-numeric: tabular-nums;
-  line-height: 1.6;
-  text-align: center;
 }
 
 .kanban__over {
@@ -128,7 +121,7 @@
 .kanban__column[data-over] {
   border-color: var(--color-danger);
 
-  .kanban__count {
+  .kanban__count.count {
     background: var(--color-danger-soft);
     color: var(--color-danger-soft-text);
   }

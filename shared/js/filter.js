@@ -29,6 +29,15 @@
  * it is an item, and it is hidden whenever that item is. A row marked
  * `data-filter-skip` (a DataTable section's heading or subtotal) is no
  * item at all: never matched, counted or hidden.
+ *
+ * After every pass the scope fires `filter:applied` (bubbling,
+ * `detail: { visible, total }`) — a DataTable unticks the rows it hid.
+ * When a person typed or picked, the count is announced politely once
+ * they pause (`uiLive.announce`, about half a second): "3 results", or the
+ * scope's `[data-filter-empty]` text when nothing is left. The words are
+ * the scope's `data-label-results-one` / `data-label-results-other`
+ * (`{n}` is the count); English is only the fallback for hand-written
+ * markup.
  */
 (() => {
   // The item's text with element boundaries kept as line breaks, so
@@ -93,7 +102,28 @@
     return hasWhole(given === null ? wordsOf(cell) : given.toLowerCase(), filter.value);
   }
 
-  function applyFilters(scope) {
+  const sayTimers = new WeakMap();
+  function say(scope, visible) {
+    if (!globalThis.uiLive) return;
+    clearTimeout(sayTimers.get(scope));
+    sayTimers.set(
+      scope,
+      setTimeout(() => {
+        const empty = scope.querySelector("[data-filter-empty]");
+        const words = visible === 0 && empty?.textContent.trim()
+          ? empty.textContent.trim()
+          : visible === 1
+          ? scope.getAttribute("data-label-results-one") || "1 result"
+          : (scope.getAttribute("data-label-results-other") || "{n} results").replace(
+            "{n}",
+            () => visible.toLocaleString("en-US"),
+          );
+        globalThis.uiLive.announce(words);
+      }, 500),
+    );
+  }
+
+  function applyFilters(scope, announce = false) {
     const searchInput = scope.querySelector("[data-table-search]:not([data-filter-col])");
     const term = (searchInput?.value || "").trim().toLowerCase();
     const filters = [...scope.querySelectorAll("[data-table-filter]:not([data-filter-col])")]
@@ -125,18 +155,22 @@
 
     const empty = scope.querySelector("[data-filter-empty]");
     if (empty) empty.hidden = visible > 0;
+    scope.dispatchEvent(
+      new CustomEvent("filter:applied", { bubbles: true, detail: { visible, total: getItems(scope).length } }),
+    );
+    if (announce) say(scope, visible);
   }
 
   document.addEventListener("input", (event) => {
     if (!event.target.matches("[data-table-search]")) return;
     const scope = event.target.closest("[data-filter-scope]");
-    if (scope) applyFilters(scope);
+    if (scope) applyFilters(scope, true);
   });
 
   document.addEventListener("change", (event) => {
     if (!event.target.matches("[data-table-filter]")) return;
     const scope = event.target.closest("[data-filter-scope]");
-    if (scope) applyFilters(scope);
+    if (scope) applyFilters(scope, true);
   });
 
   // Column filters that already hold a value: on load, and in what a swap

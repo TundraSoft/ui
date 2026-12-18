@@ -150,11 +150,12 @@ const shell = (active: string) =>
 const Home = template<{ assets: CoreAssets }>((data) =>
   html`
     ${PageHeader({
+      attrs: { class: "mb-6" },
       title: "Every layout and component, served by rAPId",
       subtitle: html`Assets: ${
         data.assets === "cdn"
-          ? Badge({ label: "CDN + SRI", variant: "success", dot: true })
-          : Badge({ label: `self-hosted at ${data.assets}`, variant: "info", dot: true })
+          ? Badge({ label: "CDN + SRI", tone: "success", dot: true })
+          : Badge({ label: `self-hosted at ${data.assets}`, tone: "info", dot: true })
       } &middot; swaps via <code class="text-mono">/__rapid/ui.js</code>, history on.`,
     })}<div
       class="stack stack--lg">${Grid({
@@ -283,13 +284,16 @@ const GroupPage = template<GroupData>((data) => {
     kanban: data.kanban,
   })
     .filter((e) => e.group === data.group);
-  return html`${PageHeader({ title: group.title, subtitle: group.blurb })}${catalogueHtml(entries)}`;
+  return html`${PageHeader({ attrs: { class: "mb-6" }, title: group.title, subtitle: group.blurb })}${
+    catalogueHtml(entries)
+  }`;
 }, "GroupPage");
 
 const ComponentsIndex = Static(
   "ComponentsIndex",
   html`${
     PageHeader({
+      attrs: { class: "mb-6" },
       title: "Components",
       subtitle:
         "Every component in every variant, one page per group. The server-driven cases (tables, combobox, palette, date picker, toasts) are wired to real routes here.",
@@ -471,14 +475,18 @@ const SignupView = template<SignupState>(
       : signupForm(state),
   "SignupView",
 );
-const FormsPage = template<SignupState>((state, view) =>
-  html`${
-    PageHeader({
-      title: "Forms",
-      subtitle:
-        "Submit with mistakes to see RapidFormError rendered by FormErrorAlert and per-field errors — swapped in place. Without JavaScript the same route redirects (PRG).",
-    })
-  }${Card({ body: SignupView.render(state, view) })}`, "FormsPage");
+const FormsPage = template<SignupState>(
+  (state, view) =>
+    html`${
+      PageHeader({
+        attrs: { class: "mb-6" },
+        title: "Forms",
+        subtitle:
+          "Submit with mistakes to see RapidFormError rendered by FormErrorAlert and per-field errors — swapped in place. Without JavaScript the same route redirects (PRG).",
+      })
+    }${Card({ body: SignupView.render(state, view) })}`,
+  "FormsPage",
+);
 
 const validateSignup = (body: Record<string, string>): SignupState => {
   const values = {
@@ -503,6 +511,7 @@ const ErrorsPage = Static(
   "ErrorsPage",
   html`${
     PageHeader({
+      attrs: { class: "mb-6" },
       title: "Error pages",
       subtitle:
         "templates/errors.ts replaces rAPId's inline-styled DefaultErrorPage — CSP-clean, on the library's tokens.",
@@ -549,7 +558,7 @@ const StatsFragment = Static(
             label: label as string,
             value: value as string,
             icon: Icon(icon as "coin", { size: 20 }),
-            tone: "primary",
+            tone: "accent",
             trend: trend as { label: string; up: boolean },
           }),
         }),

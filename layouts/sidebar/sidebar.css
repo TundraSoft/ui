@@ -22,7 +22,7 @@
   padding-inline-start: 0;
 }
 
-@media screen and (max-width: 1199px) {
+@media screen and (max-width: 1199.98px) {
   /* The aside joins the content column, under the content and still
      beside the sidebar. Flex wrapping cannot do that (a second flex line
      starts at the row's edge, under the sidebar — and an `auto` basis

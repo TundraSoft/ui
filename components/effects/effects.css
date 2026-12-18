@@ -639,7 +639,7 @@
   color: var(--color-text-muted);
 }
 
-.swipe-row__close:hover {
+.swipe-row__close:hover:where(:not(:disabled, [aria-disabled="true"])) {
   color: var(--color-text);
 }
 
@@ -647,17 +647,19 @@
   @mixin focus-ring var(--ring-offset);
 }
 
-/* With a mouse the × waits for the pointer (or focus) to reach the row;
-   on a touch screen the swipe is the gesture and the × stays for
-   assistive technology only. Without the script it is always there. */
+/* With a mouse the × (and a swipe-actions row's ⋮) waits for the pointer
+   or focus to reach the row. On a touch screen both stay visible: a swipe
+   must never be the only way to act (WCAG 2.5.1), and a tablet with a
+   keyboard focuses them. Without the script the × is always there. */
 @media (hover: hover) and (pointer: fine) {
-  html.js .swipe-row__close {
+  html.js :is(.swipe-row__close, .swipe-row__toggle) {
     opacity: 0;
     transition: opacity var(--duration-fast) var(--ease-out), scale var(--duration-fast) var(--ease-out);
   }
 
-  html.js .swipe-row:hover .swipe-row__close,
-  html.js .swipe-row:focus-within .swipe-row__close {
+  html.js .swipe-row:hover :is(.swipe-row__close, .swipe-row__toggle),
+  html.js .swipe-row:focus-within :is(.swipe-row__close, .swipe-row__toggle),
+  html.js .swipe-row[data-swipe-opened] .swipe-row__toggle {
     opacity: 1;
   }
 
@@ -666,17 +668,20 @@
   }
 }
 
-@media (hover: none) {
-  html.js .swipe-row__close {
-    position: absolute;
-    width: 1px;
-    height: 1px;
-    min-width: 0;
-    min-height: 0;
-    overflow: hidden;
-    clip-path: inset(50%);
-    white-space: nowrap;
-  }
+/* A swipe-actions row's ⋮: opens the row's actions without a swipe. */
+.swipe-row__toggle {
+  @mixin close-button;
+  margin-inline: var(--space-1) var(--space-3);
+  color: var(--color-text-muted);
+}
+
+.swipe-row__toggle:hover:where(:not(:disabled, [aria-disabled="true"])),
+.swipe-row__toggle[aria-expanded="true"] {
+  color: var(--color-text);
+}
+
+.swipe-row__toggle:focus-visible {
+  @mixin focus-ring var(--ring-offset);
 }
 
 @media (forced-colors: active) {

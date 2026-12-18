@@ -28,14 +28,23 @@
   display: flex;
   align-items: center;
   gap: var(--space-1);
-  min-height: 32px;
+  min-height: var(--control-height-sm);
   padding-inline-end: var(--space-2);
   border-radius: var(--radius-sm);
   color: var(--color-text);
   transition: background var(--transition-fast);
 }
 
-.tree__row:hover {
+.tree--md .tree__row {
+  min-height: var(--control-height-md);
+}
+
+.tree--lg .tree__row {
+  min-height: var(--control-height-lg);
+}
+
+/* Hover is a quieter step than the current item, and never repaints it. */
+.tree__item:not(.tree__item--selected) > .tree__row:hover {
   background: var(--color-surface-alt);
 }
 
@@ -44,10 +53,13 @@
   @mixin focus-ring -2px;
 }
 
+/* The selected item: the navigation components' current look (styles/mixins.css). */
 .tree__item--selected > .tree__row {
-  background: var(--color-surface-alt);
-  color: var(--color-primary);
-  font-weight: var(--font-weight-medium);
+  @mixin nav-current;
+}
+
+[dir="rtl"] .tree__item--selected > .tree__row {
+  @mixin nav-current-rtl;
 }
 
 .tree__toggle,
@@ -100,6 +112,7 @@
 
 .tree__label {
   display: inline-flex;
+  flex: 1 1 auto;
   align-items: center;
   gap: var(--space-2);
   min-width: 0;
@@ -116,6 +129,7 @@
 }
 
 .tree__text {
+  min-width: 6ch;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
@@ -125,12 +139,24 @@
   display: inline-flex;
   align-items: center;
   gap: var(--space-1);
-  flex: none;
+  /* The badge gives way before the name does (a long "7 here · 40 in all"
+     crushed the folder's name to one letter). */
+  flex: 0 1 auto;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
   margin-inline-start: auto;
   padding-inline-start: var(--space-2);
   font-size: var(--font-size-xs);
   font-variant-numeric: tabular-nums;
   color: var(--color-text-subtle);
+}
+
+/* The selected row's tint is darker than the page: subtle text drops under
+   4.5:1 there, so the badge takes the muted step. */
+.tree__item--selected > .tree__row .tree__badge {
+  color: var(--color-text-muted);
 }
 
 /* Without the script every branch stays open and the chevrons are inert. */
@@ -140,4 +166,28 @@ html:not(.js) .tree__toggle {
 
 html:not(.js) .tree__item--parent > .tree__row {
   padding-inline-start: var(--space-2);
+}
+
+/* A lazy branch's loading / failed line. Without the script it cannot
+   load, so it stays out of sight. */
+.tree__status {
+  padding: var(--space-1) var(--space-2);
+  font-size: var(--font-size-xs);
+  color: var(--color-text-muted);
+}
+
+html:not(.js) .tree__group--lazy {
+  display: none;
+}
+
+@media (forced-colors: active) {
+  .tree__item--selected > .tree__row {
+    forced-color-adjust: none;
+    background: Highlight;
+    color: HighlightText;
+  }
+
+  .tree__item--selected > .tree__row .tree__badge {
+    color: HighlightText;
+  }
 }

@@ -16,7 +16,9 @@ ListGroup(props: ListGroupProps): Html
 
 A vertical list of rows — links, buttons or plain text — with an
 active row, disabled rows, icons, badges and trailing meta. A real
-`<ul>` (or `<ol>` when `numbered`), so it needs no script.
+`<ul>` (or `<ol>` when `numbered`), so it needs no script. Rows with
+`href` are links to pick from (a settings section, a search result);
+the site's navigation belongs in `Menu` / `Sidebar`.
 
 ## Types
 
@@ -31,6 +33,7 @@ active row, disabled rows, icons, badges and trailing meta. A real
 
 - `"sm"`
 - `"md"`
+- `"lg"`
 
 ### `ListGroupItem`
 
@@ -40,7 +43,7 @@ active row, disabled rows, icons, badges and trailing meta. A real
 | `text` | `string | Html` |  | A second, muted line under the label. |
 | `href` | `string` |  | Makes the row a link. |
 | `action` | `boolean` |  | Makes the row a `<button type="button">` (give it `attrs`); ignored with `href`. |
-| `active` | `boolean` |  | The current row: accent bar and sunken ground, `aria-current="true"`. |
+| `active` | `boolean` |  | The selected row: accent bar and tint (the navigation components' current look), `aria-current="true"`. A ListGroup is a list of rows where one may be selected; for the site's navigation use `Menu` (or a `Sidebar`), which marks the page with `aria-current="page"`. |
 | `disabled` | `boolean` |  | Muted and inert (`aria-disabled`; a link loses its href). |
 | `icon` | `Html` |  | Leading icon. |
 | `badge` | `Html` |  | Trailing badge (a `Badge`, a count). |
@@ -153,7 +156,7 @@ ListGroup({
       label: "Inbox",
       href: "/mail/inbox",
       icon: Icon("mail", { size: 16 }),
-      badge: Badge({ label: "12", variant: "accent" }),
+      badge: Badge({ label: "12", tone: "accent" }),
       active: true,
     },
     { label: "Sent", href: "/mail/sent", icon: Icon("send", { size: 16 }) },
@@ -245,4 +248,4 @@ ListGroup({
 
 Classes defined by `components/list-group/list-group.css` — structural, token-driven; override from an unlayered stylesheet (see [Theming](../UI-Theming.md)):
 
-`.list-group`, `.list-group--flush`, `.list-group--numbered`, `.list-group--sm`, `.list-group__badge`, `.list-group__body`, `.list-group__icon`, `.list-group__item`, `.list-group__item--active`, `.list-group__item--disabled`, `.list-group__label`, `.list-group__meta`, `.list-group__text`, `.swipe-row`, `.swipe-row__content`
+`.list-group`, `.list-group--flush`, `.list-group--lg`, `.list-group--numbered`, `.list-group--sm`, `.list-group__badge`, `.list-group__body`, `.list-group__icon`, `.list-group__item`, `.list-group__item--active`, `.list-group__item--disabled`, `.list-group__label`, `.list-group__meta`, `.list-group__text`, `.swipe-row`, `.swipe-row__content`

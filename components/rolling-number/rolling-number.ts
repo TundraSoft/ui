@@ -19,7 +19,11 @@ export type RollingNumberProps = {
    * new values with the same options, in `<html lang>`). @default grouping, no fraction digits
    */
   format?: Intl.NumberFormatOptions;
-  /** The locale the server formats in. @default "en" */
+  /**
+   * The locale it is formatted in, on the server and (as `data-locale`) by
+   * the script. Without it the script follows `<html lang>`, else the
+   * browser's own locale. @default "en"
+   */
   locale?: string;
   /**
    * Follow a live channel: a `rapid:push` on it whose data carries `key`
@@ -57,6 +61,7 @@ export function RollingNumber(props: RollingNumberProps): Html {
         "data-rolling-number": "",
         "data-value": String(props.value),
         "data-format": props.format ? JSON.stringify(props.format) : undefined,
+        "data-locale": props.locale,
         "data-live-channel": props.channel,
         "data-live-key": props.channel ? props.key ?? "value" : undefined,
         "data-rolling-effect": props.effect === "odometer" ? "odometer" : undefined,

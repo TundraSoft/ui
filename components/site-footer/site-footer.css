@@ -43,9 +43,13 @@
   margin-top: var(--space-2);
 }
 
+/* As many columns across as fit at --site-footer-column-min each: two on
+   a phone, four beside the brand on a laptop, and two, three or five
+   columns fill the row instead of leaving half of it empty. */
 .site-footer__columns {
+  --site-footer-column-min: 8rem;
   display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, var(--site-footer-column-min)), 1fr));
   gap: var(--space-6) var(--space-4);
 }
 
@@ -71,6 +75,28 @@
 
 .site-footer__link:hover {
   color: var(--color-text);
+}
+
+/* Grounds: a Section's vocabulary; the inverse one is the shared token
+   re-map (styles/mixins.css, data-ground="inverse" on the container). */
+.site-footer--sunken {
+  --site-footer-ground: var(--color-surface-sunken);
+  background: var(--site-footer-ground);
+}
+
+.site-footer--inverse {
+  --site-footer-ground: var(--color-surface-inverse);
+  --inverse-ground: var(--site-footer-ground);
+  border-top-color: transparent;
+  background: var(--site-footer-ground);
+
+  @mixin inverse-band;
+}
+
+@media (forced-colors: active) {
+  .site-footer--inverse {
+    border-top-color: CanvasText;
+  }
 }
 
 .site-footer__link:focus-visible,
@@ -110,11 +136,8 @@
 .site-footer__social-link:hover {
   color: var(--color-text);
   background: var(--color-surface-sunken);
-}
-
-@media screen and (min-width: 768px) {
-  .site-footer__columns {
-    grid-template-columns: repeat(4, minmax(0, 1fr));
+  @supports (color: color-mix(in oklab, red, blue)) {
+    background: color-mix(in oklab, var(--color-text) 8%, transparent);
   }
 }
 

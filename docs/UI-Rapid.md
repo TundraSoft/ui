@@ -134,7 +134,7 @@ import { PageHeader } from "@tundralibs/ui/page-header";
 
 const Projects = template<{ items: { name: string; owner: string }[] }>(
   (data) =>
-    html`${PageHeader({ title: "Projects" })}${
+    html`${PageHeader({ title: "Projects", attrs: { class: "mb-6" } })}${
       Grid({
         items: data.items.map((p) =>
           GridCol({ span: 4, content: Card({ title: p.name, subtitle: p.owner, href: `/projects/${p.name}` }) })
@@ -268,7 +268,7 @@ text, or an empty body when fine — the example app's route is three lines.
 
 ## Errors and empty states
 
-`Empty({ tone: "error", code: requestId })` is the in-page failure state. A failed swap fires `rapid:error` on the
+`Empty({ tone: "danger", code: requestId })` is the in-page failure state. A failed swap fires `rapid:error` on the
 target without touching it — show a toast from that event rather than swapping an error page over a half-filled form.
 Full-page errors go through `errorTemplates`.
 

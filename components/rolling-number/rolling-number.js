@@ -3,7 +3,7 @@
  * visually hidden reading, and a row of aria-hidden columns shows the same
  * characters — a digit column is a 0–9 strip moved by --digit (CSSOM), any
  * other character (a separator, a sign, a unit) is plain. A new value
- * re-formats with the same Intl options (`data-format`, `<html lang>`),
+ * re-formats with the same Intl options (`data-format`, `data-locale`, else `<html lang>`),
  * keeps the columns of unchanged positions and rolls the changed ones;
  * the whole number pops once. New values come from `data-value` changing,
  * `uiRolling.set(el, n)`, a `rapid:push` on `data-live-channel` (the field
@@ -29,7 +29,7 @@
       try {
         if (el.dataset.format) options = JSON.parse(el.dataset.format);
       } catch { /* the default */ }
-      f = new Intl.NumberFormat(document.documentElement.lang || undefined, options);
+      f = new Intl.NumberFormat(el.dataset.locale || document.documentElement.lang || undefined, options);
       formats.set(el, f);
     }
     return f;

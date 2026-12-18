@@ -1,6 +1,7 @@
 import { type Html, html } from "@tundralibs/rapid/ui";
 import { type Attrs, classAttrs } from "../../shared/attrs.ts";
 
+/** A box's shape, width by height — the one vocabulary `Ratio` and `CardMedia` share. */
 export type RatioValue = "16x9" | "4x3" | "1x1" | "21x9" | "3x4" | "9x16";
 
 export type RatioProps = {

@@ -1,18 +1,38 @@
 import { type Html, html } from "@tundralibs/rapid/ui";
-import { renderAttrs } from "../../shared/attrs.ts";
+import { type Attrs, classAttrs, mergeAttrs, renderAttrs } from "../../shared/attrs.ts";
 import { cx } from "../../shared/classnames.ts";
 import { Icon, type IconName } from "../../shared/icons.ts";
 import { labelAttrs, resolveLabels } from "../../shared/labels.ts";
+import { shortcutAttrs, ShortcutKeys } from "../shortcuts/shortcuts.ts";
 
+/**
+ * One result of the palette: a link (`href`) or a command — a button whose
+ * `attrs` make it do something (`data-theme-toggle`, `data-modal-open`,
+ * `data-action` + `data-target`, `data-confirm`), or that the app runs on
+ * the cancelable `command:run` event.
+ */
 export type CommandItem = {
   label: string;
   group?: string;
   href?: string;
-  icon?: IconName;
+  /** A kit icon name, or your own `Html`. @default `chevronRight` */
+  icon?: IconName | Html;
   /** Two-letter badge instead of an icon — used for record results. */
   badge?: string;
   meta?: string;
+  /**
+   * A keyboard shortcut (`"⌘+N"`, `"g p"`): drawn as `ShortcutKeys` and
+   * bound through `shortcutAttrs({ activate: true, whenHidden: true })`, so
+   * typing it runs the command with the palette closed, and the page's `?`
+   * dialog lists it (under `group`).
+   */
   shortcut?: string;
+  /** Other words the client-side filter matches on ("theme", "night" for "Toggle dark mode"). */
+  keywords?: string[];
+  /** In `command:run`'s `detail.value`. @default the label */
+  value?: string;
+  /** Extra attributes on the option; its own (`id`, `role`, `href`) win, `class` merges. */
+  attrs?: Attrs;
 };
 
 /** The words a `Command` palette prints of its own. */
@@ -25,6 +45,10 @@ export type CommandLabels = {
   placeholder: string;
   /** The key cap on the dismiss button. @default "esc" */
   dismiss: string;
+  /** Accessible name of the dismiss button (an × on a touch screen). @default "Close" */
+  close: string;
+  /** The `?` dialog's entry for the ⌘K / Ctrl+K shortcut that opens a floating palette. @default "Open the command palette" */
+  open: string;
   /** Footer hint after the arrows. @default "move" */
   move: string;
   /** Footer hint after the return sign. @default "run" */
@@ -43,6 +67,8 @@ export const COMMAND_LABELS: CommandLabels = {
   input: "Run a command",
   placeholder: "Search commands",
   dismiss: "esc",
+  close: "Close",
+  open: "Open the command palette",
   move: "move",
   run: "run",
   empty: "Nothing matches that.",
@@ -64,23 +90,8 @@ export type CommandProps = {
   open?: boolean;
   /** Renders in normal flow instead of over an overlay. */
   inline?: boolean;
-  /**
-   * Placeholder of the search input. Deprecated: use `labels.placeholder`.
-   * @deprecated Use `labels.placeholder`.
-   */
-  placeholder?: string;
-  /**
-   * Shown when nothing matches. Deprecated: use `labels.empty`.
-   * @deprecated Use `labels.empty`.
-   */
-  emptyText?: string;
   /** Accessible name of the floating palette dialog. @default `labels.label`, "Command palette" */
   ariaLabel?: string;
-  /**
-   * The old name of `ariaLabel`, which wins when both are set.
-   * @deprecated Use `ariaLabel`.
-   */
-  label?: string;
   /** Built-in text, any subset replaced (see {@link CommandLabels}). */
   labels?: Partial<CommandLabels>;
 };
@@ -104,11 +115,11 @@ function withMatch(label: string, query?: string): Html {
   `;
 }
 
-export type CommandListProps = Pick<CommandProps, "id" | "items" | "query" | "emptyText" | "labels">;
+export type CommandListProps = Pick<CommandProps, "id" | "items" | "query" | "labels">;
 
 /** The result list alone — what a route returns for a swap of `#<id>-list`. */
 export function CommandList(props: CommandListProps): Html {
-  const l = resolveLabels(COMMAND_LABELS, props.labels, { empty: props.emptyText });
+  const l = resolveLabels(COMMAND_LABELS, props.labels);
   let lastGroup: string | undefined;
   const rows = props.items.flatMap((item, i) => {
     const out: Html[] = [];
@@ -118,33 +129,39 @@ export function CommandList(props: CommandListProps): Html {
         <div class="command__group" role="presentation">${item.group}</div>
       `);
     }
-    const inner = html`
-      ${item.badge
-        ? html`
-          <span class="command__item-badge">${item.badge}</span>
-        `
-        : html`
-          <span class="command__item-icon">${Icon(item.icon ?? "chevronRight", { size: 16 })}</span>
-        `}<span class="command__item-label">${withMatch(item.label, props.query)}</span>${item.meta
-        ? html`
-          <span class="command__item-meta">${item.meta}</span>
-        `
-        : ""}${item.shortcut
-        ? html`
-          <span class="command__kbd">${item.shortcut}</span>
-        `
-        : ""}
-    `;
-
-    out.push(
-      item.href
-        ? html`
-          <a class="command__item" id="${props.id}-item-${i}" href="${item.href}" role="option">${inner}</a>
-        `
-        : html`
-          <button type="button" class="command__item" id="${props.id}-item-${i}" role="option">${inner}</button>
-        `,
-    );
+    const icon = item.icon === undefined || typeof item.icon === "string"
+      ? Icon((item.icon as IconName | undefined) ?? "chevronRight", { size: 16 })
+      : item.icon;
+    const inner = html`${
+      item.badge
+        ? html`<span class="command__item-badge">${item.badge}</span>`
+        : html`<span class="command__item-icon">${icon}</span>`
+    }<span class="command__item-label">${withMatch(item.label, props.query)}</span>${
+      item.meta ? html`<span class="command__item-meta">${item.meta}</span>` : ""
+    }${
+      item.shortcut
+        ? html`<span class="command__shortcut">${ShortcutKeys({ keys: item.shortcut, size: "sm" })}</span>`
+        : ""
+    }`;
+    const own: Attrs = {
+      id: `${props.id}-item-${i}`,
+      role: "option",
+      href: item.href,
+      type: item.href ? undefined : "button",
+      "data-command-keywords": item.keywords?.length ? item.keywords.join(" ") : undefined,
+      "data-command-value": item.value,
+      ...(item.shortcut
+        ? shortcutAttrs({
+          keys: item.shortcut,
+          label: item.label,
+          group: item.group,
+          activate: true,
+          whenHidden: true,
+        })
+        : {}),
+    };
+    const attrs = classAttrs("command__item", mergeAttrs(item.attrs, own));
+    out.push(item.href ? html`<a${attrs}>${inner}</a>` : html`<button${attrs}>${inner}</button>`);
     return out;
   });
 
@@ -158,11 +175,7 @@ export function CommandList(props: CommandListProps): Html {
 export function Command(props: CommandProps): Html {
   const listId = `${props.id}-list`;
   const floating = !props.inline;
-  const l = resolveLabels(COMMAND_LABELS, props.labels, {
-    label: props.ariaLabel ?? props.label,
-    placeholder: props.placeholder,
-    empty: props.emptyText,
-  });
+  const l = resolveLabels(COMMAND_LABELS, props.labels, { label: props.ariaLabel });
   const count = (n: number) => (n === 1 ? l.resultsOne : l.resultsOther).replace("{n}", String(n));
 
   return html`
@@ -197,15 +210,22 @@ export function Command(props: CommandProps): Html {
               "data-command-action": props.action,
               "data-command-target": props.action ? `#${listId}` : undefined,
             })}
-          ><button type="button" class="command__kbd command__esc" data-command-dismiss>${l.dismiss}</button>
+          ><button type="button" class="command__esc" data-command-dismiss aria-label="${l.close}"><span
+            class="command__esc-key" aria-hidden="true">${ShortcutKeys({
+              keys: l.dismiss,
+              size: "sm",
+            })}</span><span class="command__esc-icon" aria-hidden="true">${Icon("x", { size: 16 })}</span></button>
         </div>
-        <div class="command__list" id="${listId}" role="listbox">${CommandList({ ...props, labels: l })}</div>
+        ${floating
+          ? html`<span hidden ${renderAttrs(shortcutAttrs({ keys: "⌘+K", label: l.open }))}></span>`
+          : ""}<div class="command__list" id="${listId}" role="listbox">${CommandList({ ...props, labels: l })}</div>
         <div
           class="command__footer"
         >
-          <span>&uarr;&darr; ${l.move}</span><span>&crarr; ${l.run}</span><span class="command__count">${count(
-            props.items.length,
-          )}</span>
+          <span class="command__hint">&uarr;&darr; ${l.move}</span><span class="command__hint">&crarr; ${l
+            .run}</span><span class="command__count" role="status" aria-live="polite" aria-atomic="true">${count(
+              props.items.length,
+            )}</span>
         </div>
       </div>
     </div>

@@ -9,7 +9,7 @@
 (() => {
   document.addEventListener("click", (event) => {
     const button = event.target.closest?.("[data-like]");
-    if (!button || button.disabled) return;
+    if (!button || button.disabled || button.getAttribute("aria-disabled") === "true") return;
     const pressed = button.getAttribute("aria-pressed") !== "true";
     if (!globalThis.uiMotion?.reduced()) button.setAttribute("data-like-live", "");
     button.setAttribute("aria-pressed", String(pressed));

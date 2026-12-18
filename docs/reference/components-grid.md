@@ -14,6 +14,12 @@ Shown on its demo page (`deno task build:demos`, then `demo/components/grid.html
 Grid(props: GridProps): Html
 ```
 
+A 12-column grid for composing a page: a main column beside an aside, a
+row of stat tiles, a form beside its help (`GridCol` spans, one column
+below 768px). `minItem` turns it into auto-fit tiles. A collection of
+cards someone browses, selects or reorders is a `CardGrid` instead (its
+own auto-fill columns, bulk selection and sorting).
+
 ### `gridColClasses`
 
 ```ts
@@ -50,14 +56,16 @@ Wraps `content` with `col-*` span classes for direct placement inside a Grid.
 ### `GridBreakpoint`
 
 The grid's breakpoints, mobile first: `xs` is every width, `sm` from
-576px, `md` from 768px, `lg` from 992px, `xl` from 1400px — the same
-bands the layouts and the `.hide-*` / `.d-*-*` utilities use.
+576px, `md` from 768px, `lg` from 992px, `xl` from 1200px, `xxl` from
+1400px — the same bands the layouts and the `.d-*-*` utilities use
+(`xl` was 1400px in earlier releases; `xxl` is that width now).
 
 - `"xs"`
 - `"sm"`
 - `"md"`
 - `"lg"`
 - `"xl"`
+- `"xxl"`
 
 ### `GridColSpans`
 
@@ -84,6 +92,15 @@ The gutter between cells: `--space-2`, `--space-4` (default) or `--space-6`.
 - `"md"`
 - `"lg"`
 
+### `GridItemSize`
+
+`Grid({ minItem })`: the narrowest an item gets before the grid drops a
+column — 12rem / 16rem / 20rem (`--grid-min-item` retunes it).
+
+- `"sm"`
+- `"md"`
+- `"lg"`
+
 ### `GridProps`
 
 | Prop | Type | Required | Description |
@@ -91,13 +108,14 @@ The gutter between cells: `--space-2`, `--space-4` (default) or `--space-6`.
 | `items` | `Html[]` | yes |  |
 | `phoneColumns` | `GridPhoneColumns` |  | Below 768px the grid is one column (every item full width) unless this says `"2"`: then items sit two-up — stat tiles, small cards — instead of stacking one tall tile per row. @default "1" |
 | `gap` | `GridGap` |  | The gutter between cells. @default "md" |
+| `minItem` | `GridItemSize` |  | Auto-fit tiles instead of 12 columns: as many equal columns as fit, each at least this wide, a phone getting one. `GridCol` spans are ignored in this mode — every item takes one column. For tiles that are not cards (stats, links, logos); a set of cards is a `CardGrid`. |
 | `attrs` | `Attrs` |  |  |
 
 ### `GridColProps`
 
 | Prop | Type | Required | Description |
 | --- | --- | --- | --- |
-| `span` | `GridColSpan | GridColSpans` |  | How many of the 12 columns the cell spans. A number applies from 768px (`col-N`; below that every cell is full width, or two-up with `phoneColumns`). An object sets a span per breakpoint, mobile first (`col-xs-N` … `col-xl-N`): `{ xs: 6, md: 4, xl: 3 }`. |
+| `span` | `GridColSpan | GridColSpans` |  | How many of the 12 columns the cell spans. A number applies from 768px (`col-N`; below that every cell is full width, or two-up with `phoneColumns`). An object sets a span per breakpoint, mobile first (`col-xs-N` … `col-xxl-N`): `{ xs: 6, md: 4, xl: 3 }`. |
 | `content` | `Html` | yes |  |
 | `attrs` | `Attrs` |  |  |
 
@@ -151,7 +169,7 @@ Grid({
 
 ### A span per breakpoint
 
-An object span is mobile first: `{ xs: 6, md: 4, xl: 3 }` is two-up on a phone, three across from 768px and four from 1400px (`col-xs-6 col-md-4 col-xl-3`). A main column and an aside: `{ sm: 6, lg: 8 }` beside `{ sm: 6, lg: 4 }`.
+An object span is mobile first: `{ xs: 6, md: 4, xl: 3 }` is two-up on a phone, three across from 768px and four from 1200px (`col-xs-6 col-md-4 col-xl-3`). A main column and an aside: `{ sm: 6, lg: 8 }` beside `{ sm: 6, lg: 4 }`.
 
 ```ts
 Grid({
@@ -203,4 +221,4 @@ Grid({
 
 Classes defined by `components/grid/grid.css` — structural, token-driven; override from an unlayered stylesheet (see [Theming](../UI-Theming.md)):
 
-`.card`, `.col-1`, `.col-10`, `.col-11`, `.col-12`, `.col-2`, `.col-3`, `.col-4`, `.col-5`, `.col-6`, `.col-7`, `.col-8`, `.col-9`, `.col-lg-1`, `.col-lg-10`, `.col-lg-11`, `.col-lg-12`, `.col-lg-2`, `.col-lg-3`, `.col-lg-4`, `.col-lg-5`, `.col-lg-6`, `.col-lg-7`, `.col-lg-8`, `.col-lg-9`, `.col-md-1`, `.col-md-10`, `.col-md-11`, `.col-md-12`, `.col-md-2`, `.col-md-3`, `.col-md-4`, `.col-md-5`, `.col-md-6`, `.col-md-7`, `.col-md-8`, `.col-md-9`, `.col-sm-1`, `.col-sm-10`, `.col-sm-11`, `.col-sm-12`, `.col-sm-2`, `.col-sm-3`, `.col-sm-4`, `.col-sm-5`, `.col-sm-6`, `.col-sm-7`, `.col-sm-8`, `.col-sm-9`, `.col-xl-1`, `.col-xl-10`, `.col-xl-11`, `.col-xl-12`, `.col-xl-2`, `.col-xl-3`, `.col-xl-4`, `.col-xl-5`, `.col-xl-6`, `.col-xl-7`, `.col-xl-8`, `.col-xl-9`, `.col-xs-1`, `.col-xs-10`, `.col-xs-11`, `.col-xs-12`, `.col-xs-2`, `.col-xs-3`, `.col-xs-4`, `.col-xs-5`, `.col-xs-6`, `.col-xs-7`, `.col-xs-8`, `.col-xs-9`, `.grid`, `.grid--gap-lg`, `.grid--gap-sm`, `.grid--phone-2`
+`.card`, `.col-1`, `.col-10`, `.col-11`, `.col-12`, `.col-2`, `.col-3`, `.col-4`, `.col-5`, `.col-6`, `.col-7`, `.col-8`, `.col-9`, `.col-lg-1`, `.col-lg-10`, `.col-lg-11`, `.col-lg-12`, `.col-lg-2`, `.col-lg-3`, `.col-lg-4`, `.col-lg-5`, `.col-lg-6`, `.col-lg-7`, `.col-lg-8`, `.col-lg-9`, `.col-md-1`, `.col-md-10`, `.col-md-11`, `.col-md-12`, `.col-md-2`, `.col-md-3`, `.col-md-4`, `.col-md-5`, `.col-md-6`, `.col-md-7`, `.col-md-8`, `.col-md-9`, `.col-sm-1`, `.col-sm-10`, `.col-sm-11`, `.col-sm-12`, `.col-sm-2`, `.col-sm-3`, `.col-sm-4`, `.col-sm-5`, `.col-sm-6`, `.col-sm-7`, `.col-sm-8`, `.col-sm-9`, `.col-xl-1`, `.col-xl-10`, `.col-xl-11`, `.col-xl-12`, `.col-xl-2`, `.col-xl-3`, `.col-xl-4`, `.col-xl-5`, `.col-xl-6`, `.col-xl-7`, `.col-xl-8`, `.col-xl-9`, `.col-xs-1`, `.col-xs-10`, `.col-xs-11`, `.col-xs-12`, `.col-xs-2`, `.col-xs-3`, `.col-xs-4`, `.col-xs-5`, `.col-xs-6`, `.col-xs-7`, `.col-xs-8`, `.col-xs-9`, `.col-xxl-1`, `.col-xxl-10`, `.col-xxl-11`, `.col-xxl-12`, `.col-xxl-2`, `.col-xxl-3`, `.col-xxl-4`, `.col-xxl-5`, `.col-xxl-6`, `.col-xxl-7`, `.col-xxl-8`, `.col-xxl-9`, `.grid`, `.grid--fit`, `.grid--fit-lg`, `.grid--fit-md`, `.grid--fit-sm`, `.grid--gap-lg`, `.grid--gap-sm`, `.grid--phone-2`

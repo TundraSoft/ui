@@ -2,6 +2,7 @@ import { type Html, html } from "@tundralibs/rapid/ui";
 import { type Attrs, classAttrs, mergeAttrs, renderAttrs } from "../../shared/attrs.ts";
 import { Icon } from "../../shared/icons.ts";
 import { labelAttrs, resolveLabels } from "../../shared/labels.ts";
+import { Count } from "../badge/badge.ts";
 import { CsrfField } from "../form/form.ts";
 
 /**
@@ -242,16 +243,21 @@ export function KanbanColumn(board: KanbanProps, column: KanbanColumnData | stri
         "data-over": over ? "" : undefined,
       }),
     )}>
-      <header class="kanban__head">${heading}<span ${renderAttrs({
-        class: "kanban__count",
-        "data-kanban-count": String(count),
-        "data-kanban-limit": col.limit === undefined ? undefined : String(col.limit),
-      })}><span aria-hidden="true" data-kanban-count-text>${figure}</span><span class="sr-only"
-          data-kanban-count-spoken>${spoken}</span></span>${col.limit === undefined
-            ? ""
-            : html`<span class="kanban__over">${Icon("warning", { size: 14 })}${l.over}</span>`}${col.actions
-            ? html`<span class="kanban__actions">${col.actions}</span>`
-            : ""}</header>
+      <header class="kanban__head">${heading}${Count({
+        value: html`
+          <span aria-hidden="true" data-kanban-count-text>${figure}</span><span class="sr-only"
+            data-kanban-count-spoken>${spoken}</span>
+        `,
+        attrs: {
+          class: "kanban__count",
+          "data-kanban-count": String(count),
+          "data-kanban-limit": col.limit === undefined ? undefined : String(col.limit),
+        },
+      })}${col.limit === undefined
+        ? ""
+        : html`<span class="kanban__over">${Icon("warning", { size: 14 })}${l.over}</span>`}${col.actions
+        ? html`<span class="kanban__actions">${col.actions}</span>`
+        : ""}</header>
       <ul class="kanban__list" role="list" aria-labelledby="${id}-title" data-kanban-list>${col.cards.map((card) =>
         KanbanCard(board, col, card)
       )}<li ${renderAttrs({

@@ -17,7 +17,10 @@
  * checked style (shared/js/clip.js) is clipped to the checked label and
  * slides with the thumb, so the text changes colour at the thumb's edge.
  * A keyboard change, and a resize, jump instead of sliding — thumb and
- * clip together. */
+ * clip together.
+ *
+ * A control wider than its box marks the sides that hold more options
+ * (uiScroll.edges) and segmented.css fades that edge. */
 (() => {
   function place(root) {
     const checked = root.querySelector(".segmented__input:checked");
@@ -25,20 +28,25 @@
     if (!label) {
       root.style.setProperty("--segmented-w", "0px");
       clip(root, null);
+      globalThis.uiScroll.edges(root);
       return;
     }
     const r = root.getBoundingClientRect();
     const l = label.getBoundingClientRect();
-    const rtl = getComputedStyle(root).direction === "rtl";
+    const style = getComputedStyle(root);
+    const rtl = style.direction === "rtl";
+    // The thumb sits at the track's inset (--segmented-pad, the padding).
+    const pad = parseFloat(rtl ? style.paddingRight : style.paddingLeft) || 0;
     // scrollLeft is 0 → negative in RTL, 0 → positive in LTR; adding it
     // turns the label's on-screen edge into its edge in the content.
     const x = rtl
-      ? r.right - root.clientLeft - 3 - l.right - root.scrollLeft
-      : l.left - r.left - root.clientLeft - 3 + root.scrollLeft;
+      ? r.right - root.clientLeft - pad - l.right - root.scrollLeft
+      : l.left - r.left - root.clientLeft - pad + root.scrollLeft;
     root.style.setProperty("--segmented-x", `${rtl ? -x : x}px`);
     root.style.setProperty("--segmented-w", `${l.width}px`);
     root.setAttribute("data-segmented-ready", "");
     clip(root, label);
+    globalThis.uiScroll.edges(root);
   }
 
   const labelsOf = (root) => [...root.querySelectorAll(":scope > .segmented__item > .segmented__label")];
@@ -66,22 +74,20 @@
   }
 
   const watched = new WeakSet();
-  const observer = typeof ResizeObserver === "function"
-    ? new ResizeObserver((entries) =>
-      // A frame later (a write inside the delivery is WebKit's "loop"
-      // error), and still: a resize is no gesture.
-      requestAnimationFrame(() =>
-        entries.forEach((e) => {
-          globalThis.uiClip?.instant(e.target);
-          place(e.target);
-        })
-      )
+  const observer = new ResizeObserver((entries) =>
+    // A frame later (a write inside the delivery is WebKit's "loop"
+    // error), and still: a resize is no gesture.
+    requestAnimationFrame(() =>
+      entries.forEach((e) => {
+        globalThis.uiClip?.instant(e.target);
+        place(e.target);
+      })
     )
-    : null;
+  );
   globalThis.uiInit("[data-segmented]", (root) => {
     reveal(root);
     place(root);
-    if (observer && !watched.has(root)) {
+    if (!watched.has(root)) {
       watched.add(root);
       observer.observe(root);
     }
@@ -99,6 +105,8 @@
     const root = event.target.closest?.(".segmented--clip");
     if (root && event.target.matches(".segmented__input")) globalThis.uiClip?.instant(root);
   }, true);
+  // Scrolling the control (a swipe, a scrolled-in checked option) moves the fades.
+  globalThis.uiScroll.track("[data-segmented]");
   addEventListener("load", placeAll);
   addEventListener("resize", placeAll);
   document.addEventListener("rapid:swapped", placeAll);

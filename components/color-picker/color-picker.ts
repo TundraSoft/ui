@@ -1,6 +1,7 @@
 import { type Html, html } from "@tundralibs/rapid/ui";
 import { type Attrs, classAttrs, mergeAttrs } from "../../shared/attrs.ts";
 import { labelAttrs, resolveLabels } from "../../shared/labels.ts";
+import type { InputSize } from "../input/input.ts";
 
 /** How the value is shown in the field and posted: `#rrggbb`, `rgb(r g b)`, `hsl(h s% l%)` (with `/ a` when `alpha`). */
 export type ColorFormat = "hex" | "rgb" | "hsl";
@@ -56,14 +57,11 @@ export type ColorPickerProps = {
   inline?: boolean;
   /** Accessible name of the trigger and the panel. @default `labels.label`, "Colour" */
   ariaLabel?: string;
-  /**
-   * The old name of `ariaLabel`, which wins when both are set.
-   * @deprecated Use `ariaLabel`.
-   */
-  label?: string;
   /** Built-in text, any subset replaced (see {@link ColorPickerLabels}). */
   labels?: Partial<ColorPickerLabels>;
   disabled?: boolean;
+  /** The trigger's height and type, as `Input({ size })`. @default "md" */
+  size?: InputSize;
   attrs?: Attrs;
 };
 
@@ -82,7 +80,7 @@ export function ColorPicker(props: ColorPickerProps): Html {
   const id = props.id;
   const format = props.format ?? "hex";
   const value = props.value ?? "#3b82f6";
-  const l = resolveLabels(COLOR_PICKER_LABELS, props.labels, { label: props.ariaLabel ?? props.label });
+  const l = resolveLabels(COLOR_PICKER_LABELS, props.labels, { label: props.ariaLabel });
   const label = l.label;
   const scope = `${id}-search-scope`;
   const root = classAttrs(
@@ -98,6 +96,8 @@ export function ColorPicker(props: ColorPickerProps): Html {
       ...labelAttrs({ areaValue: l.areaValue }),
     }),
     props.inline && "color-picker--inline",
+    props.size === "sm" && "color-picker--sm",
+    props.size === "lg" && "color-picker--lg",
   );
   const native = html`<input type="color" ${
     classAttrs("color-picker__native", {

@@ -37,7 +37,7 @@ export const usage: Record<string, UsageExample[]> = {
               label: "Inbox",
               href: "/mail/inbox",
               icon: Icon("mail", { size: 16 }),
-              badge: Badge({ label: "12", variant: "accent" }),
+              badge: Badge({ label: "12", tone: "accent" }),
               active: true,
             },
             { label: "Sent", href: "/mail/sent", icon: Icon("send", { size: 16 }) },

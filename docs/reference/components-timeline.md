@@ -14,7 +14,31 @@ Shown on its demo page (`deno task build:demos`, then `demo/components/timeline.
 Timeline(props: TimelineProps): Html
 ```
 
+A vertical list of events or steps: a marker on a rail, a title, a meta
+line and an optional text. `status` drives the marker's look (and what
+a screen reader hears); `tone` only recolours it.
+
 ## Types
+
+### `TimelineStatus`
+
+Where an item stands in a sequence: done, the current step, or still to
+come. The marker draws it, and screen readers hear it (sr-only words
+before the title; the current step is `aria-current="step"`).
+
+- `"done"`
+- `"current"`
+- `"pending"`
+
+### `TimelineLabels`
+
+The words a `Timeline` says of its own: an item's status, read before its title.
+
+| Prop | Type | Required | Description |
+| --- | --- | --- | --- |
+| `done` | `string` | yes | Default: "Done:". |
+| `current` | `string` | yes | Default: "Current step:". |
+| `pending` | `string` | yes | Default: "Upcoming:". |
 
 ### `TimelineTone`
 
@@ -34,9 +58,9 @@ A marker's colour, over what `status` would give it.
 | `title` | `string | Html` | yes |  |
 | `meta` | `string | Html` |  |  |
 | `text` | `string | Html` |  | A line or two under the title — what happened, what happens next. |
-| `status` | `"done" | "current" | "pending"` |  |  |
+| `status` | `TimelineStatus` |  | The item's place in a sequence (a status timeline). Leave it unset in an activity feed: the item then reads as plain history, with no status words. |
 | `icon` | `Html` |  | The marker's glyph (12–14px), over the status's own (a check when done). |
-| `tone` | `TimelineTone` |  | The marker's colour, over the status's. |
+| `tone` | `TimelineTone` |  | The marker's colour only, over the status's: the status still decides the glyph and what a screen reader hears. |
 | `attrs` | `Attrs` |  | Attributes on this item's `<li>` (a class merges). |
 
 ### `TimelineProps`
@@ -45,7 +69,12 @@ A marker's colour, over what `status` would give it.
 | --- | --- | --- | --- |
 | `id` | `string` |  |  |
 | `items` | `TimelineItem[]` | yes |  |
+| `labels` | `Partial` |  | Built-in text, any subset replaced (see {@link TimelineLabels}). |
 | `attrs` | `Attrs` |  | Attributes on the `<ol>` (a class merges). |
+
+## Constants
+
+- `TIMELINE_LABELS`: `TimelineLabels` — English defaults of {@link TimelineLabels}.
 
 ## Usage
 
@@ -73,7 +102,10 @@ Timeline({
       <span class="timeline__line"></span>
     </span>
     <span class="timeline__body">
-      <span class="timeline__title">Sent</span>
+      <span class="timeline__title">
+        <span class="sr-only">Done:</span>
+        Sent
+      </span>
       <span class="timeline__meta">1 Sep</span>
     </span>
   </li>
@@ -85,17 +117,23 @@ Timeline({
       <span class="timeline__line"></span>
     </span>
     <span class="timeline__body">
-      <span class="timeline__title">Reminder sent</span>
+      <span class="timeline__title">
+        <span class="sr-only">Done:</span>
+        Reminder sent
+      </span>
       <span class="timeline__meta">15 Sep</span>
     </span>
   </li>
-  <li class="timeline__item timeline__item--current">
+  <li class="timeline__item timeline__item--current" aria-current="step">
     <span class="timeline__rail">
       <span class="timeline__marker"></span>
       <span class="timeline__line"></span>
     </span>
     <span class="timeline__body">
-      <span class="timeline__title">Payment due</span>
+      <span class="timeline__title">
+        <span class="sr-only">Current step:</span>
+        Payment due
+      </span>
       <span class="timeline__meta">1 Oct</span>
     </span>
   </li>

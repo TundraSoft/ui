@@ -70,7 +70,7 @@ export const COMPONENTS: Record<string, ComponentInfo> = {
     label: "Combobox",
     icon: "search",
     blurb:
-      "Type-ahead single or multiple choice, filtered in the page or by the server — creatable, and as a free-text tag field (TagInput).",
+      "Type-ahead single or multiple choice, filtered in the page or by the server — creatable, and as a free-text tag field (`tags`).",
   },
   choice: {
     label: "Checkbox & radio",
@@ -305,9 +305,8 @@ export const COMPONENTS: Record<string, ComponentInfo> = {
     icon: "plus",
     blurb: "Every variant and size, icons, loading, button groups and a copy button.",
   },
-  toggle: { label: "Toggle", icon: "check", blurb: "Pressed/unpressed buttons, alone or in an exclusive group." },
+  toggle: { label: "Toggle", icon: "check", blurb: "Pressed/unpressed buttons, alone or in a group." },
   fab: { label: "Floating action button", icon: "plus", blurb: "The page's main action, pinned to a corner." },
-  kbd: { label: "Keyboard key", icon: "terminal", blurb: "Keycaps and chords for shortcuts in menus and docs." },
   effects: {
     label: "Effects",
     icon: "star",
@@ -557,7 +556,7 @@ export const COMPONENT_TREE: readonly {
     icon: "cursor",
     blurb: "Buttons and the panels they open.",
     sections: [
-      { label: "Buttons", items: ["button", "toggle", "like-button", "action-strip", "resend", "fab", "kbd"] },
+      { label: "Buttons", items: ["button", "toggle", "like-button", "action-strip", "resend", "fab"] },
       { label: "Effects", items: ["effects"] },
       { label: "Menus & overlays", items: ["dropdown", "context-menu", "popover", "tooltip"] },
     ],

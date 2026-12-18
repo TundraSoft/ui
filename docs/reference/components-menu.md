@@ -14,9 +14,53 @@ Shown on its demo page (`deno task build:demos`, then `demo/components/menu.html
 Menu(props: MenuProps): Html
 ```
 
+A vertical list of navigation links and actions — the rows of a Sidebar,
+a Menubar panel, `Dropdown({ items })` and `ContextMenu({ items })`. See
+{@link MenuItem} for what an entry can be. menu.js marks the current link
+(and its parents) and follows a rAPId push; with `menu: true` the arrow
+keys, Home/End and type-ahead walk the items (`uiMenu`).
+
+For navigation, use Menu; a `ListGroup` with `href`s is a list of rows
+where one may be selected, not the site's navigation.
+
 ## Types
 
+### `MenuItemType`
+
+What an item is when it is not a link or a parent. `checkbox` and
+`radio` are menu choices (`role="menuitemcheckbox"` / `"menuitemradio"`
+in a menu, `aria-pressed` toggles elsewhere) that menu.js flips on a
+click, dispatching `menu:check`.
+
+- `"link"`
+- `"button"`
+- `"checkbox"`
+- `"radio"`
+
+### `MenuSize`
+
+Row height of a `Menu`: `--control-height-sm|md|lg`, so `data-density` retunes it.
+
+- `"sm"`
+- `"md"`
+- `"lg"`
+
 ### `MenuItem`
+
+One entry of a `Menu`, and the one item model every kit menu shares —
+Sidebar, Menubar, `Dropdown({ items })` and `ContextMenu({ items })`.
+
+- a link (`href`); a parent (`children`), which may also be a link to
+  its section's index page (`href` + `children`: the link and a small
+  disclosure button beside it);
+- a button (no `href`): give it `attrs` (`data-action`, `data-modal-open`,
+  `data-theme-toggle`, …);
+- a POST (`post` + `fields`, a submit button in its own small form with
+  the CSRF field; `target` makes it a rAPId swap), optionally `confirm`ed;
+- a choice (`type: "checkbox" | "radio"` + `checked`);
+- a rule between groups ({@link MENU_SEPARATOR}).
+
+Extends `ActionConfirm`.
 
 | Prop | Type | Required | Description |
 | --- | --- | --- | --- |
@@ -24,12 +68,34 @@ Menu(props: MenuProps): Html
 | `label` | `string | Html` | yes |  |
 | `href` | `string` |  |  |
 | `icon` | `string | Html` |  |  |
-| `active` | `boolean` |  |  |
+| `active` | `boolean` |  | The current page (`aria-current="page"`). |
 | `children` | `MenuItem[]` |  |  |
 | `expanded` | `boolean` |  | Render a parent with its sublist open (e.g. the section the current page lives in). menu.js also opens it when a child matches the URL. |
-| `badge` | `string | number | Html` |  | A count or short status after the label (`Tickets 6`; a parent can carry its children's sum). A string or number is drawn as a `Badge` in `badgeVariant`; `Html` goes in as it is. It sits outside `.menu__link-label`, so the collapsed rail's flyout title and link tooltip read the label alone, and the rail hides it. |
-| `badgeVariant` | `BadgeVariant` |  | Variant of a string/number `badge`. @default "neutral" |
-| `alert` | `boolean` |  | On the collapsed rail, where the badge is hidden, mark the icon with a dot (`.menu__link--alert`) so the item still asks for attention. Default: true when `badgeVariant` is "danger". |
+| `badge` | `string | number | Html` |  | A count or short status after the label (`Tickets 6`; a parent can carry its children's sum). A string or number is drawn as a `Badge` in `badgeTone`; `Html` goes in as it is. It sits outside `.menu__link-label`, so the collapsed rail's flyout title and link tooltip read the label alone, and the rail hides it. |
+| `badgeTone` | `BadgeTone` |  | Variant of a string/number `badge`. @default "neutral" |
+| `alert` | `boolean` |  | On the collapsed rail, where the badge is hidden, mark the icon with a dot (`.menu__link--alert`) so the item still asks for attention. Default: true when `badgeTone` is "danger". |
+| `attrs` | `Attrs` |  | Extra attributes on the item's link or button — a rAPId swap (`data-action`, `data-target`, `data-push`), a `data-modal-open`, an `aria-label`. The item's own attributes win; `class` merges. |
+| `disabled` | `boolean` |  | Shown but not usable: `aria-disabled`, no `href`, skipped by the arrow keys, its click ignored. |
+| `danger` | `boolean` |  | A destructive item, in the danger colour. Make it a `post`, never a link. |
+| `separator` | `boolean` |  | A rule between groups; every other field is ignored. Use {@link MENU_SEPARATOR}. |
+| `shortcut` | `string` |  | A keyboard shortcut (`"⌘+E"`, `"g i"`): drawn as `ShortcutKeys` at the row's end and bound through `shortcutAttrs({ activate: true })`, so typing it presses the item — even while its menu is closed — and the page's `?` dialog lists it. |
+| `shortcutGroup` | `string` |  | The `?` dialog's heading for `shortcut`. @default the dialog's "Other" |
+| `post` | `string` |  | POST to this URL: a submit button in its own small form carrying the CSRF field (`MenuProps.csrfToken`) and `fields`. A plain POST (PRG) unless `target` makes it a swap. Not inside another `<form>`. |
+| `fields` | `Readonly` |  | Hidden fields the POST carries. |
+| `target` | `string` |  | With `post`: swap the reply `outer` into this selector instead of navigating. |
+| `type` | `MenuItemType` |  | What the item is when it has no `href` or `children`. @default "button" (or "link" with `href`) |
+| `checked` | `boolean` |  | A `checkbox` / `radio` item's state. |
+| `name` | `string` |  | A `radio` item's group: picking one unticks the others with the same `name` in the menu. |
+| `value` | `string` |  | A choice's value, in `menu:check`'s `detail.value`. |
+
+### `MenuLabels`
+
+The words a `Menu` prints of its own.
+
+| Prop | Type | Required | Description |
+| --- | --- | --- | --- |
+| `submenu` | `string` | yes | Accessible name of the disclosure beside a parent that is also a link; `{label}` is the parent's label. @default "{label} submenu" |
+| `current` | `string` | yes | Read after a parent button whose sublist holds the current page (visually hidden). @default "current section" |
 
 ### `MenuProps`
 
@@ -37,7 +103,17 @@ Menu(props: MenuProps): Html
 | --- | --- | --- | --- |
 | `items` | `MenuItem[]` | yes |  |
 | `id` | `string` |  | Base for the sublist ids (`<id>-sub-<index path>`). Deterministic — a module-level counter would drift across server renders and break `data-toggle`/`aria-controls` after a swap (§4). Defaults to "menu"; set it when a page has more than one Menu with submenus. |
+| `menu` | `boolean` |  | Render for a container whose role is `menu` (a Dropdown or ContextMenu panel, a Menubar panel): the lists and rows become `role="none"`, the items `menuitem` / `menuitemcheckbox` / `menuitemradio`, separators `separator`, and a parent a `menuitem` with `aria-haspopup="menu"` whose sublist is itself a `menu` (→ opens it, ← comes back). |
+| `size` | `MenuSize` |  | Row height. @default "md" |
+| `csrfToken` | `string` |  | `view.csrfToken`, for the items that `post`. |
+| `csrfField` | `string` |  | The form field rAPId's `csrf()` middleware reads. @default "_csrf" |
+| `labels` | `Partial` |  | Built-in text, any subset replaced (see {@link MenuLabels}). |
 | `attrs` | `Attrs` |  |  |
+
+## Constants
+
+- `MENU_SEPARATOR`: `MenuItem` — A rule between groups of a menu: `[open, save, MENU_SEPARATOR, quit]`.
+- `MENU_LABELS`: `MenuLabels` — English defaults of {@link MenuLabels}.
 
 ## Usage
 
@@ -75,9 +151,12 @@ Menu({
     </a>
   </li>
   <li>
-    <button type="button" class="menu__link" data-toggle="#settings-nav-sub-2" aria-expanded="true" aria-controls="settings-nav-sub-2">
+    <button class="menu__link" type="button" data-toggle="#settings-nav-sub-2" aria-expanded="true" aria-controls="settings-nav-sub-2">
       <span class="menu__link-label">Team</span>
-      <span class="menu__caret">&#8250;</span>
+      <span class="sr-only menu__current-note" hidden>, current section</span>
+      <span class="menu__caret" aria-hidden="true">
+        <svg width="14" height="14" width="2" …>…</svg>
+      </span>
     </button>
     <ul class="menu__sublist is-open" id="settings-nav-sub-2">
       <li>
@@ -104,7 +183,7 @@ Menu({
   id: "console-nav",
   items: [
     { label: "Tickets", href: "/tickets", badge: 6 },
-    { label: "Abuse reports", href: "/abuse", badge: 2, badgeVariant: "danger" },
+    { label: "Abuse reports", href: "/abuse", badge: 2, badgeTone: "danger" },
     {
       label: "Link setup",
       badge: 2,
@@ -133,14 +212,17 @@ Menu({
     </a>
   </li>
   <li>
-    <button type="button" class="menu__link" data-toggle="#console-nav-sub-2" aria-expanded="false" aria-controls="console-nav-sub-2">
+    <button class="menu__link" type="button" data-toggle="#console-nav-sub-2" aria-expanded="false" aria-controls="console-nav-sub-2">
       <span class="menu__link-label">Link setup</span>
       <span class="menu__badge">
         <span class="badge badge--neutral">2</span>
       </span>
-      <span class="menu__caret">&#8250;</span>
+      <span class="sr-only menu__current-note" hidden>, current section</span>
+      <span class="menu__caret" aria-hidden="true">
+        <svg width="14" height="14" width="2" …>…</svg>
+      </span>
     </button>
-    <ul class="menu__sublist" id="console-nav-sub-2" hidden>
+    <ul class="menu__sublist" id="console-nav-sub-2" hidden="">
       <li>
         <a class="menu__link" href="/domains">
           <span class="menu__link-label">Domains</span>
@@ -163,12 +245,12 @@ Menu({
 
 Classes defined by `components/menu/menu.css` — structural, token-driven; override from an unlayered stylesheet (see [Theming](../UI-Theming.md)):
 
-`.menu__badge`, `.menu__caret`, `.menu__icon`, `.menu__link`, `.menu__link--active`, `.menu__link--current-parent`, `.menu__list`, `.menu__sublist`
+`.is-active`, `.menu__badge`, `.menu__caret`, `.menu__check`, `.menu__current-note`, `.menu__disclosure`, `.menu__form`, `.menu__icon`, `.menu__item--split`, `.menu__link`, `.menu__link--active`, `.menu__link--check`, `.menu__link--current-parent`, `.menu__link--danger`, `.menu__link--disabled`, `.menu__list`, `.menu__list--lg`, `.menu__list--sm`, `.menu__separator`, `.menu__shortcut`, `.menu__sublist`
 
 ## Behaviour
 
 `components/menu/menu.js` ships in `ui.js` (delegated on `document`, re-initialised after a rAPId swap).
 
-Attributes it reads or writes: `data-toggle`.
+Attributes it reads or writes: `data-menu-check`, `data-menu-name`, `data-menu-value`, `data-push`, `data-toggle`.
 
-Events: `rapid:swapped`.
+Events: `menu:check`, `rapid:swapped`.

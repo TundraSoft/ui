@@ -43,22 +43,22 @@ export function entry(_routes: DemoRoutes, _state: CatalogueState): CatalogueEnt
       ),
       caseOf(
         "axis x — a wide table, shadows at the start and end edges; labelled, so the keyboard can scroll it (#cat-scroll-wide)",
-        ScrollArea({ content: wideTable, axis: "x", label: "Wide table", attrs: { id: "cat-scroll-wide" } }),
+        ScrollArea({ content: wideTable, axis: "x", ariaLabel: "Wide table", attrs: { id: "cat-scroll-wide" } }),
       ),
       caseOf(
         "axis both at sm, thin scrollbar",
-        ScrollArea({ content: wideTable, axis: "both", maxHeight: "sm", thin: true, label: "Wide and tall table" }),
+        ScrollArea({ content: wideTable, axis: "both", maxHeight: "sm", thin: true, ariaLabel: "Wide and tall table" }),
       ),
       caseOf(
         "maxHeight sm / md / lg; shadows: false for a plain container",
         Grid({
           items: [
             ...sizes.map((maxHeight) =>
-              GridCol({ span: 3, content: ScrollArea({ content: copy, maxHeight, label: `Copy, ${maxHeight}` }) })
+              GridCol({ span: 3, content: ScrollArea({ content: copy, maxHeight, ariaLabel: `Copy, ${maxHeight}` }) })
             ),
             GridCol({
               span: 3,
-              content: ScrollArea({ content: copy, maxHeight: "sm", shadows: false, label: "Plain" }),
+              content: ScrollArea({ content: copy, maxHeight: "sm", shadows: false, ariaLabel: "Plain" }),
             }),
           ],
         }),

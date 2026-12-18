@@ -35,7 +35,7 @@
   color: var(--color-text-muted);
 }
 
-.stat--primary .stat__icon {
+.stat--accent .stat__icon {
   background: var(--color-surface-sunken);
   color: var(--color-accent);
 }
@@ -232,7 +232,7 @@
 
 /* A narrow tile (two-up on a phone) drops the value a size so four
    digits and a badge still fit on one line. */
-@media screen and (max-width: 575px) {
+@media screen and (max-width: 575.98px) {
   .stat__value {
     font-size: var(--font-size-2xl);
   }

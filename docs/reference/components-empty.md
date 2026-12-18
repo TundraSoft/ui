@@ -19,6 +19,13 @@ fixes it. An icon alone is not an empty state.
 
 ## Types
 
+### `EmptyTone`
+
+An empty state's tone: `neutral` (nothing here yet) or `danger` (something failed — with a `code`).
+
+- `"neutral"`
+- `"danger"`
+
 ### `EmptyProps`
 
 | Prop | Type | Required | Description |
@@ -29,8 +36,8 @@ fixes it. An icon alone is not an empty state.
 | `icon` | `IconName | Html` |  | One of the library's icons by name, or your own markup (another icon set). |
 | `actions` | `Html` |  |  |
 | `variant` | `"card" | "inline" | "page"` |  | inline = inside a list/table region; page = a whole route. |
-| `tone` | `"default" | "error"` |  |  |
-| `code` | `string` |  | Request id / status, shown monospaced. Error tone only. |
+| `tone` | `EmptyTone` |  | Default: "neutral". |
+| `code` | `string` |  | Request id / status, shown monospaced. Danger tone only. |
 
 ## Usage
 
@@ -63,11 +70,11 @@ Empty({
 ### A failed load, with the request id
 
 ```ts
-Empty({ variant: "inline", tone: "error", title: "Could not load invoices", code: "req_01J8ZK3Q" })
+Empty({ variant: "inline", tone: "danger", title: "Could not load invoices", code: "req_01J8ZK3Q" })
 ```
 
 ```html
-<div class="empty empty--inline empty--error">
+<div class="empty empty--inline empty--danger">
   <span class="empty__body">
     <span class="empty__title">Could not load invoices</span>
     <span class="empty__code">req_01J8ZK3Q</span>
@@ -79,4 +86,4 @@ Empty({ variant: "inline", tone: "error", title: "Could not load invoices", code
 
 Classes defined by `components/empty/empty.css` — structural, token-driven; override from an unlayered stylesheet (see [Theming](../UI-Theming.md)):
 
-`.empty`, `.empty--error`, `.empty--inline`, `.empty--page`, `.empty__actions`, `.empty__body`, `.empty__code`, `.empty__details`, `.empty__icon`, `.empty__text`, `.empty__title`
+`.empty`, `.empty--danger`, `.empty--inline`, `.empty--page`, `.empty__actions`, `.empty__body`, `.empty__code`, `.empty__details`, `.empty__icon`, `.empty__text`, `.empty__title`

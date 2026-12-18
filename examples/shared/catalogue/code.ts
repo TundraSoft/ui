@@ -117,7 +117,7 @@ export function entry(_routes: DemoRoutes, _state: CatalogueState): CatalogueEnt
           <div class="stack">${CodeBlock({ id: "cat-code-json", language: "json", code: JSON_SAMPLE })}${CodeBlock({
             language: "bash",
             code: BASH,
-            copyLabel: "Copy commands",
+            labels: { copy: "Copy commands" },
           })}${CodeBlock({ language: "html", code: HTML_SAMPLE, lineNumbers: true })}${CodeBlock({
             language: "css",
             code: CSS_SAMPLE,
@@ -169,7 +169,7 @@ export function entry(_routes: DemoRoutes, _state: CatalogueState): CatalogueEnt
         CodeBlock({
           id: "cat-code-aside",
           title: "POST /v1/links",
-          aside: Badge({ variant: "success", label: "201 Created" }),
+          aside: Badge({ tone: "success", label: "201 Created" }),
           highlighted: codeHtml(
             `{
   "id": <span class="tok-mark">"lnk_8Hq2"</span>,

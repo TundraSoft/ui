@@ -48,9 +48,11 @@ panel: `items` for a dropdown of links, `mega` for a wide panel.
 | `label` | `string` | yes | The link's text. |
 | `active` | `boolean` |  | The page being shown. On a link inside a panel it also marks the panel's parent as the current section. |
 | `description` | `string` |  | Inside a panel: a line of text under the label. |
-| `icon` | `Html` |  | Inside a panel: an icon before the label. |
+| `icon` | `Html` |  | An icon before the label — on a top-level link as well as inside a panel. |
+| `badge` | `string | number | Html` |  | A top-level link's count or short status after the label ("Inbox 3"): a string or number is drawn as a `Badge` in `badgeTone`; `Html` goes in as it is. |
+| `badgeTone` | `BadgeTone` |  | Variant of a string/number `badge`. @default "neutral" |
 | `items` | `NavbarLink[]` |  | A dropdown of links under this one (each takes `description` and `icon`). |
-| `mega` | `Html | NavbarMegaColumn[]` |  | A wide panel spanning the navbar instead of a dropdown: titled columns of links, or markup of your own. Wins over `items`. |
+| `mega` | `Html | NavbarMegaColumn[]` |  | A wide panel spanning the navbar instead of a dropdown: titled columns of links, or markup of your own. Wins over `items`. With `overflow: "more"`, markup of your own cannot be copied into the More panel: such a link folds there as one link to its `href`, and one without an `href` never folds. |
 | `featured` | `Html` |  | Mega panel only: a slot beside the columns (below them under 992px) — a promo card, the latest post. |
 | `attrs` | `Attrs` |  | Extra attributes on the link — or, for a parent without `href`, on its button (`data-action` + `data-target` + `data-push` for a swap). |
 
@@ -435,7 +437,7 @@ Navbar({
 
 Classes defined by `components/navbar/navbar.css` — structural, token-driven; override from an unlayered stylesheet (see [Theming](../UI-Theming.md)):
 
-`.is-closing`, `.js`, `.js-only`, `.layout__header`, `.navbar`, `.navbar--indicator`, `.navbar--scroll-shadow`, `.navbar__actions`, `.navbar__brand`, `.navbar__chevron`, `.navbar__disclosure`, `.navbar__item`, `.navbar__item--mega`, `.navbar__link`, `.navbar__link--active`, `.navbar__link--parent`, `.navbar__mega`, `.navbar__mega-body`, `.navbar__mega-column`, `.navbar__mega-columns`, `.navbar__mega-featured`, `.navbar__mega-title`, `.navbar__menu-actions`, `.navbar__more`, `.navbar__more-group`, `.navbar__nav`, `.navbar__panel`, `.navbar__panel--mega`, `.navbar__spacer`, `.navbar__sublink`, `.navbar__sublink--active`, `.navbar__sublink-description`, `.navbar__sublink-icon`, `.navbar__sublink-label`, `.navbar__sublink-text`, `.navbar__sublist`, `.navbar__toggle`, `.navbar__toggle--sidebar`, `.navbar__toggle-icon`
+`.is-closing`, `.js`, `.js-only`, `.layout__header`, `.navbar`, `.navbar--indicator`, `.navbar--scroll-shadow`, `.navbar__actions`, `.navbar__brand`, `.navbar__chevron`, `.navbar__disclosure`, `.navbar__item`, `.navbar__item--mega`, `.navbar__link`, `.navbar__link--active`, `.navbar__link--parent`, `.navbar__link-badge`, `.navbar__link-icon`, `.navbar__mega`, `.navbar__mega-body`, `.navbar__mega-column`, `.navbar__mega-columns`, `.navbar__mega-featured`, `.navbar__mega-title`, `.navbar__menu-actions`, `.navbar__more`, `.navbar__more-group`, `.navbar__nav`, `.navbar__panel`, `.navbar__panel--mega`, `.navbar__spacer`, `.navbar__sublink`, `.navbar__sublink--active`, `.navbar__sublink-description`, `.navbar__sublink-icon`, `.navbar__sublink-label`, `.navbar__sublink-text`, `.navbar__sublist`, `.navbar__toggle`, `.navbar__toggle--sidebar`, `.navbar__toggle-icon`
 
 ## Behaviour
 

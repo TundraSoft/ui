@@ -12,7 +12,9 @@
  *
  * The title scale sits inside the kit's own: a level-2 title is never
  * smaller than a card or plan title set in it (2xl) and never larger than
- * the page's Hero, and each level stays above the next at every width.
+ * the page's Hero (a `size: "md"` Hero included), a level-1 title stays a
+ * step under a `size: "lg"` Hero, and each level stays above the next at
+ * every width — on a phone too.
  */
 .section {
   --section-padding-block: clamp(var(--space-8), 8vw, var(--space-12));
@@ -125,7 +127,9 @@ h3.section__title {
   font-size: var(--section-title-size-3);
 }
 
-h4.section__title {
+h4.section__title,
+h5.section__title,
+h6.section__title {
   font-size: var(--section-title-size-4);
 }
 
@@ -210,69 +214,13 @@ h4.section__title {
   --color-canvas: var(--section-ground);
 }
 
-/*
- * Inverse: the band is the inverse surface, and inside it the neutral
- * palette is turned over. The band keeps the page's values under private
- * names; the container re-maps every token a component reads for text,
- * surfaces, borders, the primary and accent buttons, links and the focus
- * ring to its counterpart — and the `-inverse` tokens back to the page's
- * plain ones, so a tooltip or an ink toast inside still stands off its
- * ground. A Button, a Card, an Input or a link placed here needs no rule
- * of its own. `--ring-color` is re-declared because a custom property
- * resolves its var()s where it is declared (:root baked the page's accent
- * in). Status colours (success, danger…) are not re-mapped: a status tone
- * keeps its own soft ground and text.
- *
- * Without color-mix() the quieter steps fall back to the nearest solid
- * token: muted text is the inverse text, borders the secondary colour.
- */
+/* Inverse: the band is the inverse surface; its inner container carries
+   data-ground="inverse", the shared token re-map (styles/mixins.css). */
 .section--inverse {
   --section-ground: var(--color-surface-inverse);
-  --section-ink: var(--color-text-inverse);
-  --section-accent: var(--color-accent-inverse);
-  --section-flip-ground: var(--color-surface);
-  --section-flip-ink: var(--color-text);
-  --section-flip-accent: var(--color-accent);
-  color: var(--section-ink);
-}
+  --inverse-ground: var(--section-ground);
 
-.section--inverse > .section__inner {
-  --color-surface: var(--section-ground);
-  --color-surface-alt: var(--section-ground);
-  --color-surface-sunken: var(--section-ground);
-  --color-surface-inverse: var(--section-flip-ground);
-  --color-text: var(--section-ink);
-  --color-text-muted: var(--section-ink);
-  --color-text-subtle: var(--section-ink);
-  --color-text-inverse: var(--section-flip-ink);
-  --color-border-subtle: var(--color-secondary);
-  --color-border: var(--color-secondary);
-  --color-border-strong: var(--color-secondary);
-  --color-border-control: var(--section-ink);
-  --color-primary: var(--section-ink);
-  --color-primary-strong: var(--section-ink);
-  --color-primary-contrast: var(--section-ground);
-  --color-accent: var(--section-accent);
-  --color-accent-strong: var(--section-accent);
-  --color-accent-contrast: var(--section-ground);
-  --color-accent-inverse: var(--section-flip-accent);
-  --ring-color: var(--section-accent);
-  --focus-ring-color: var(--section-accent);
-}
-
-@supports (color: color-mix(in srgb, red, blue)) {
-  .section--inverse > .section__inner {
-    --color-surface-alt: color-mix(in oklab, var(--section-ink) 5%, var(--section-ground));
-    --color-surface-sunken: color-mix(in oklab, var(--section-ink) 5%, var(--section-ground));
-    --color-text-muted: color-mix(in oklab, var(--section-ink) 74%, var(--section-ground));
-    --color-text-subtle: color-mix(in oklab, var(--section-ink) 68%, var(--section-ground));
-    --color-border-subtle: color-mix(in oklab, var(--section-ink) 10%, var(--section-ground));
-    --color-border: color-mix(in oklab, var(--section-ink) 18%, var(--section-ground));
-    --color-border-strong: color-mix(in oklab, var(--section-ink) 28%, var(--section-ground));
-    --color-border-control: color-mix(in oklab, var(--section-ink) 55%, var(--section-ground));
-    --color-primary-strong: color-mix(in oklab, var(--section-ink) 86%, var(--section-ground));
-    --color-accent-strong: color-mix(in oklab, var(--section-accent) 86%, var(--section-ink));
-  }
+  @mixin inverse-band;
 }
 
 /* Forced colours drop every ground: a hairline keeps the bands apart. */

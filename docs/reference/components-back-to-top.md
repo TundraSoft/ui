@@ -36,7 +36,7 @@ The words a `BackToTop` button prints of its own.
 
 | Prop | Type | Required | Description |
 | --- | --- | --- | --- |
-| `label` | `string` | yes | The button's accessible name and tooltip, when `ariaLabel` gives none. @default "Back to top" |
+| `label` | `string` | yes | The button's accessible name and hover tip (the kit's `data-tip`), when `ariaLabel` gives none. @default "Back to top" |
 
 ### `BackToTopProps`
 
@@ -44,7 +44,6 @@ The words a `BackToTop` button prints of its own.
 | --- | --- | --- | --- |
 | `id` | `string` |  | Default: "back-to-top". |
 | `ariaLabel` | `string` |  | Accessible name (and tooltip) of the button. @default `labels.label`, "Back to top" |
-| `label` | `string` |  | The old name of `ariaLabel`, which wins when both are set. **Deprecated.** Use `ariaLabel`. |
 | `labels` | `Partial` |  | Built-in text, any subset replaced (see {@link BackToTopLabels}). |
 | `threshold` | `number` |  | Pixels scrolled before the button appears. @default 600 |
 | `position` | `BackToTopPosition` |  | Default: "end". |
@@ -68,7 +67,7 @@ BackToTop()
 ```
 
 ```html
-<button type="button" class="back-to-top" id="back-to-top" aria-label="Back to top" title="Back to top" data-back-to-top="" data-back-to-top-threshold="600" hidden="">
+<button type="button" class="back-to-top" id="back-to-top" aria-label="Back to top" data-tip="Back to top" data-back-to-top="" data-back-to-top-threshold="600" hidden="">
   <svg width="20" height="20" width="2" …>…</svg>
 </button>
 ```
@@ -76,11 +75,11 @@ BackToTop()
 ### Sooner, in the other corner
 
 ```ts
-BackToTop({ threshold: 300, position: "start", label: "Top" })
+BackToTop({ threshold: 300, position: "start", ariaLabel: "Top" })
 ```
 
 ```html
-<button type="button" class="back-to-top back-to-top--start" id="back-to-top" aria-label="Top" title="Top" data-back-to-top="" data-back-to-top-threshold="300" hidden="">
+<button type="button" class="back-to-top back-to-top--start" id="back-to-top" aria-label="Top" data-tip="Top" data-back-to-top="" data-back-to-top-threshold="300" hidden="">
   <svg width="20" height="20" width="2" …>…</svg>
 </button>
 ```

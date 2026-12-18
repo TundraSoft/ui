@@ -12,7 +12,8 @@
  * and the root carries `data-state`. Up again: `data-label-restored` for
  * `data-live-status-linger` ms, then the body leaves through
  * uiMotion.exit. A connection that comes back inside the delay shows
- * nothing at all. `live-status:change` (`detail: { state }`) bubbles from
+ * nothing at all. Each message is said through uiLive.announce (lost and
+ * offline assertively, "back" politely). `live-status:change` (`detail: { state }`) bubbles from
  * the root on every change; `idle` is the hidden state. The English
  * below is only for hand-written markup that left a label out.
  */
@@ -63,6 +64,7 @@
     text.textContent = root.getAttribute(LABELS[state][0]) || LABELS[state][1];
     root.setAttribute("data-state", state);
     body.hidden = false;
+    globalThis.uiLive?.announce(text.textContent, { assertive: state !== "restored" });
     emit(root, state);
   }
 
@@ -133,5 +135,8 @@
   });
 
   // A status that arrives while the connection is down starts its own delay.
-  globalThis.uiInit(ROOT, sync);
+  globalThis.uiInit(ROOT, (root) => {
+    globalThis.uiLive?.announcer();
+    sync(root);
+  });
 })();

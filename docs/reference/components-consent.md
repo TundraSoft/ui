@@ -54,8 +54,6 @@ The words a `ConsentBanner` prints of its own.
 | `id` | `string` |  | The banner's id — what `[data-consent-open="#consent"]` targets. @default "consent" |
 | `title` | `string | Html` | yes | The question, e.g. "Cookies for analytics?" |
 | `body` | `string | Html` | yes | What is collected, by whom, and where to read more. |
-| `accept` | `string` |  | The Accept button's text. Deprecated: use `labels.accept`. **Deprecated.** Use `labels.accept`. |
-| `reject` | `string` |  | The Reject button's text. Deprecated: use `labels.reject`. **Deprecated.** Use `labels.reject`. |
 | `labels` | `Partial` |  | Built-in text, any subset replaced (see {@link ConsentBannerLabels}). |
 | `variant` | `ButtonVariant` |  | Both buttons wear the same variant: refusing is as easy and as prominent as accepting, and nothing is pre-ticked. @default "primary" |
 | `loaders` | `typeOperator` |  | Loaded, in order, after Accept — and on every later visit while the choice stands. |

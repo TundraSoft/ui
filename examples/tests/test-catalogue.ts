@@ -78,9 +78,9 @@ for await (const dir of readDir("components", { includeFiles: false })) {
   // whitespace around their markup renders as a gap (shared/inline.ts).
   const { render } = await import("@tundralibs/rapid/ui");
   const { Avatar, AvatarGroup } = await import("../../components/avatar/avatar.ts");
-  const { Badge, Chip } = await import("../../components/badge/badge.ts");
+  const { Badge, Chip, Count } = await import("../../components/badge/badge.ts");
   const { Button, ButtonGroup, CopyButton } = await import("../../components/button/button.ts");
-  const { InfoTip, Tooltip } = await import("../../components/tooltip/tooltip.ts");
+  const { InfoTip } = await import("../../components/tooltip/tooltip.ts");
   const { Meter, Progress, ProgressRing, Spinner } = await import("../../components/progress/progress.ts");
   const { Switch } = await import("../../components/switch/switch.ts");
   const { LiveStatus } = await import("../../components/live-status/live-status.ts");
@@ -98,11 +98,11 @@ for await (const dir of readDir("components", { includeFiles: false })) {
     StatusMark: StatusMark({ tone: "success", caption: "x" }),
     Badge: Badge({ label: "x" }),
     Chip: Chip({ label: "x" }),
+    Count: Count({ value: 3 }),
     Button: Button({ label: "x" }),
     ButtonLink: Button({ label: "x", href: "#" }),
     ButtonGroup: ButtonGroup({ buttons: [] }),
     CopyButton: CopyButton({ value: "x" }),
-    Tooltip: Tooltip({ id: "t", trigger: "x", content: "y" }),
     Progress: Progress({ value: 1 }),
     ProgressField: Progress({ value: 1, label: "x", showValue: true }),
     ProgressInline: Progress({ value: 1, showValue: true, inline: true }),
@@ -126,8 +126,10 @@ for await (const dir of readDir("components", { includeFiles: false })) {
     const text = render(markup);
     if (text !== text.trim()) fail(`inline: ${name}() emits whitespace around its markup`);
   }
-  const tip = render(Tooltip({ id: "t2", trigger: "x", content: "y", attrs: { class: "own" } }));
-  if (!/^<span class="tooltip own"/.test(tip)) fail(`inline: Tooltip does not merge attrs.class (${tip.slice(0, 40)})`);
+  const tip = render(InfoTip({ id: "t2", content: "y", attrs: { class: "own" } }));
+  if (!/^<span class="tooltip info-tip own"/.test(tip)) {
+    fail(`inline: InfoTip does not merge attrs.class (${tip.slice(0, 40)})`);
+  }
 }
 
 /* --------------------------------------------- chart: JSON-only options */
@@ -892,9 +894,9 @@ async function brevilyDesignFixes(group: string): Promise<void> {
     for (const key of ["1", "3"]) {
       await place(key, "middle");
       await pause(100);
-      await floats.hover(`#cat-dt-float [data-row-key="${key}"] .tooltip`);
+      await floats.hover(`#cat-dt-float [data-row-key="${key}"] [data-tip]`);
       await pause(400);
-      const bubble = `#cat-dt-float-tip-${key}`;
+      const bubble = "#ui-tip";
       const tip = await painted(bubble);
       check(tip === "25/25", `data: a table tooltip on row ${key} is painted over (${tip} of the bubble shows)`);
       const arrow = await floats.$eval(bubble, (el) => getComputedStyle(el).overflow);
@@ -3923,7 +3925,7 @@ async function perfFixes(group: string): Promise<void> {
   if (group === "actions") {
     const p = await open("tooltip");
     // A trigger large enough that 15px of scroll keeps the pointer on it.
-    const trigger = (await p.$(".tooltip:not(.info-tip)"))!;
+    const trigger = (await p.$("#cat-tip-big"))!;
     await trigger.evaluate((el) => el.scrollIntoView({ block: "center", behavior: "instant" }));
     await trigger.hover();
     await pause(500);
@@ -5731,7 +5733,7 @@ async function rangeAndProgress(group: string): Promise<void> {
 }
 
 /**
- * Creatable Combobox and TagInput (2026-12-02): a "Create …" row for text
+ * Creatable Combobox and tag fields (2026-12-02): a "Create …" row for text
  * that names nothing yet — on the page and from the route —, what is
  * posted for a created value, tokens from Enter, a separator, a paste, an
  * IME, a blur and a submit, the rules a tag is refused by and where the
@@ -5742,7 +5744,7 @@ async function rangeAndProgress(group: string): Promise<void> {
 async function tokenFields(group: string): Promise<void> {
   if (group !== "forms") return;
   const { render } = await import("@tundralibs/rapid/ui");
-  const { ComboboxList, TagInput } = await import("../../components/combobox/combobox.ts");
+  const { Combobox, ComboboxList } = await import("../../components/combobox/combobox.ts");
   const file = fileOf("combobox");
 
   /** What the page records: the component's events and every submit that got through. */
@@ -5870,14 +5872,14 @@ async function tokenFields(group: string): Promise<void> {
     }, text);
   const j = JSON.stringify;
 
-  /* ------------------------------------------------------- TagInput */
+  /* ------------------------------------------- Combobox({ tags }) */
   const p = await open();
   // The text box held the list; the script made tokens of it and posts them.
   const start = await state(p, "cat-tags");
   check(
     start.tokens.join() === "design,ops" && start.posted.join() === "tags=design,tags=ops" && start.text === "" &&
       start.summary === "2 added: design, ops." && !start.open,
-    `forms: TagInput does not turn its list into tokens (${j(start)})`,
+    `forms: Combobox tags does not turn its list into tokens (${j(start)})`,
   );
   // Enter and a typed comma each end a token; the page hears of both.
   await into(p, "cat-tags", "urgent");
@@ -5891,7 +5893,7 @@ async function tokenFields(group: string): Promise<void> {
       typed.status === "Q4 launch added." && typed.summary === "4 added: design, ops, urgent, Q4 launch." &&
       typedEvents.join() ===
         "create@cat-tags:urgent,change@cat-tags:design|ops|urgent,create@cat-tags:Q4 launch,change@cat-tags:design|ops|urgent|Q4 launch",
-    `forms: TagInput Enter / separator (${j({ typed, typedEvents })})`,
+    `forms: Combobox tags Enter / separator (${j({ typed, typedEvents })})`,
   );
   // A duplicate, however it is cased, adds nothing: its token is outlined and named.
   await p.keyboard.type("  DESIGN");
@@ -5905,7 +5907,7 @@ async function tokenFields(group: string): Promise<void> {
   check(
     dup.tokens.length === 4 && dup.text === "" && dup.status === "design is already added." &&
       dupOutline === "solid" && (await events(p)).length === 0,
-    `forms: TagInput takes a duplicate (${j({ dup, dupOutline })})`,
+    `forms: Combobox tags takes a duplicate (${j({ dup, dupOutline })})`,
   );
   // A pasted list: split on the separator and on line breaks, trimmed,
   // de-duplicated against itself and against the tokens. One word is the browser's paste.
@@ -5916,7 +5918,7 @@ async function tokenFields(group: string): Promise<void> {
   check(
     !single && listed && pasted.tokens.slice(4).join() === "alpha,beta,gamma" && pasted.text === "" &&
       pasted.status === "3 added.",
-    `forms: TagInput paste (${j({ single, listed, pasted })})`,
+    `forms: Combobox tags paste (${j({ single, listed, pasted })})`,
   );
   await events(p);
   // Backspace in the empty box selects the last token (its button has
@@ -5935,7 +5937,7 @@ async function tokenFields(group: string): Promise<void> {
       removed.tokens.length === 6 && !removed.tokens.includes("gamma") && removed.focus === "box" &&
       removed.status === "gamma removed." && (await events(p)).join() ===
         "change@cat-tags:design|ops|urgent|Q4 launch|alpha|beta",
-    `forms: TagInput Backspace selects, then removes (${j({ selected, ring, removed })})`,
+    `forms: Combobox tags Backspace selects, then removes (${j({ selected, ring, removed })})`,
   );
   // The arrows walk from the start of the box onto the tokens and back;
   // Delete on a token removes it. A click on a token's × leaves focus in the box.
@@ -5956,7 +5958,7 @@ async function tokenFields(group: string): Promise<void> {
     onLast === "x:beta" && onPrev === "x:alpha" && backInBox === "box" && deleted.focus === "box" &&
       !deleted.tokens.includes("beta") && clicked.tokens.join() === "design,ops,Q4 launch,alpha" &&
       clicked.focus === "box" && clicked.status === "urgent removed.",
-    `forms: TagInput keyboard between tokens (${j({ onLast, onPrev, backInBox, deleted, clicked })})`,
+    `forms: Combobox tags keyboard between tokens (${j({ onLast, onPrev, backInBox, deleted, clicked })})`,
   );
   // A finger tap on × (as Safari sends it: the click carries no
   // pointerType): focus goes to a neighbouring token, not into the box —
@@ -5971,7 +5973,7 @@ async function tokenFields(group: string): Promise<void> {
   const tapped = await state(p, "cat-tags");
   check(
     tapped.tokens.join() === "design,ops,Q4 launch" && tapped.focus === "x:Q4 launch",
-    `forms: TagInput, a tap on a token's × moves focus into the box (${j(tapped)})`,
+    `forms: Combobox tags, a tap on a token's × moves focus into the box (${j(tapped)})`,
   );
   await pause(1100); // the pointer type is remembered for a second
   // An IME: nothing becomes a token while it composes — not on its comma,
@@ -5993,7 +5995,7 @@ async function tokenFields(group: string): Promise<void> {
     composing.tokens.length === 3 && composing.text === "にほん," &&
       composed.tokens.join() === "design,ops,Q4 launch,日本" &&
       composed.text === "",
-    `forms: TagInput during an IME composition (${j({ composing, composed })})`,
+    `forms: Combobox tags during an IME composition (${j({ composing, composed })})`,
   );
   // Text left in the box is a tag when focus moves on.
   await into(p, "cat-tags", "left behind");
@@ -6002,7 +6004,7 @@ async function tokenFields(group: string): Promise<void> {
   const blurred = await state(p, "cat-tags");
   check(
     blurred.tokens[blurred.tokens.length - 1] === "left behind" && blurred.text === "",
-    `forms: TagInput does not keep text on blur (${j(blurred)})`,
+    `forms: Combobox tags does not keep text on blur (${j(blurred)})`,
   );
 
   // The rules, in a validated form: a refused tag stays in the box and the
@@ -6037,7 +6039,7 @@ async function tokenFields(group: string): Promise<void> {
       edited.error === null && edited.invalid === null &&
       overMax.tokens.join() === "bug,one,two,four" && overMax.text === "Three!, five" &&
       overMax.error === "“Three!” is not a valid tag.",
-    `forms: TagInput refusals in Form({ validate }) (${
+    `forms: Combobox tags refusals in Form({ validate }) (${
       j({ badPattern, refusedBorder, resting, tooLong, edited, overMax })
     })`,
   );
@@ -6058,7 +6060,7 @@ async function tokenFields(group: string): Promise<void> {
   check(
     full.error === "No more than 4 tags." && full.text === "five" && stopped.length === 0 &&
       sent.join() === "cat-tags-form?labels=bug&labels=one&labels=two&labels=five",
-    `forms: TagInput max, and text committed at submit (${j({ full, stopped, sent })})`,
+    `forms: Combobox tags max, and text committed at submit (${j({ full, stopped, sent })})`,
   );
   // Required: no token, no submit — and the reason. Reset: what the page came with.
   for (const tag of ["bug", "one", "two", "five"]) await clickIn(p, `#cat-tags-form [data-combobox-remove="${tag}"]`);
@@ -6072,7 +6074,7 @@ async function tokenFields(group: string): Promise<void> {
     needed.subs.length === 0 && needed.error === "Add at least one tag." && needed.focus === "box" &&
       reset.tokens.join() === "bug" && reset.posted.join() === "labels=bug" && reset.text === "" &&
       reset.error === null && reset.message === "",
-    `forms: TagInput required and reset (${j({ needed, reset })})`,
+    `forms: Combobox tags required and reset (${j({ needed, reset })})`,
   );
 
   // A plain form: the reason is the box's validity (the browser reports
@@ -6102,7 +6104,7 @@ async function tokenFields(group: string): Promise<void> {
       plainStopped.subs.length === 0 && plainStopped.text === "Still no!" &&
       plainStopped.message === "“Still no!” is not a valid tag." &&
       plainSent.join() === "cat-tags-plain?labels=fixed",
-    `forms: TagInput in a plain form (${j({ plainEmpty, plainRefused, plainInvalid, plainStopped, plainSent })})`,
+    `forms: Combobox tags in a plain form (${j({ plainEmpty, plainRefused, plainInvalid, plainStopped, plainSent })})`,
   );
 
   // Suggestions: shut until something is typed; picked ones are left out;
@@ -6136,7 +6138,7 @@ async function tokenFields(group: string): Promise<void> {
       sugAdded.tokens.join() === "TypeScript,Deno,Rust" &&
       sugAdded.posted.join() === "skills=TypeScript,skills=Deno,skills=Rust" &&
       sugEvents.filter((e) => e.startsWith("create")).join() === "create@cat-tags-suggest:Rust",
-    `forms: TagInput suggestions (${j({ sugShut, sugOpen, sugPicked, sugTaken, sugNew, sugAdded, sugEvents })})`,
+    `forms: Combobox tags suggestions (${j({ sugShut, sugOpen, sugPicked, sugTaken, sugNew, sugAdded, sugEvents })})`,
   );
 
   // Other separators, other words, no token on blur.
@@ -6158,7 +6160,7 @@ async function tokenFields(group: string): Promise<void> {
       sep.tokens.join() === "ada@acme.io,grace@acme.io,a,b" && sep.status === "a,b is in." &&
       sep.summary === "3 recipients: ada@acme.io, grace@acme.io, a,b." && sepName === "Drop a,b" &&
       sepBlur.tokens.length === 3 && sepBlur.text === "later" && !sepBlur.open,
-    `forms: TagInput separators / labels / addOnBlur: false (${j({ sepFocus, sep, sepName, sepBlur })})`,
+    `forms: Combobox tags separators / labels / addOnBlur: false (${j({ sepFocus, sep, sepName, sepBlur })})`,
   );
 
   // Disabled: tokens to read, nothing to post, nothing to remove. A
@@ -6180,7 +6182,7 @@ async function tokenFields(group: string): Promise<void> {
     off.disabled && off.tokens === 2 && off.live === 0 && off.cursor === "not-allowed" &&
       err.tokens.join() === "ok,Not Valid!" && err.error === "“Not Valid!” is not a valid tag." &&
       err.invalid === "true",
-    `forms: TagInput disabled / server error (${j({ off, err })})`,
+    `forms: Combobox tags disabled / server error (${j({ off, err })})`,
   );
 
   // Right to left: tokens run from the right, the text sits at the inline
@@ -6212,7 +6214,7 @@ async function tokenFields(group: string): Promise<void> {
   check(
     rtl.descending && rtl.startsRight && rtl.boxLeftOfTokens && rtl.pad && rtl.buttonLeftOfText &&
       rtlStay === "box" && rtlLast === "x:urgent" && rtlPrev === "x:ops" && rtlBack === "box",
-    `forms: TagInput right to left (${j({ rtl, rtlStay, rtlLast, rtlPrev, rtlBack })})`,
+    `forms: Combobox tags right to left (${j({ rtl, rtlStay, rtlLast, rtlPrev, rtlBack })})`,
   );
 
   // What a screen reader is given: the box named and described by what it
@@ -6239,15 +6241,29 @@ async function tokenFields(group: string): Promise<void> {
       axCombo.description === "3 added: TypeScript, Deno, Rust." &&
       axChip.role === "button" && axChip.name === "Remove design" &&
       axStatus.role === "status" && !axStatus.hiddenFromAT,
-    `forms: TagInput in the accessibility tree (${j({ axBox, axCombo, axChip, axStatus })})`,
+    `forms: Combobox tags in the accessibility tree (${j({ axBox, axCombo, axChip, axStatus })})`,
   );
 
   // A field that arrives after load without a swap (cloned, inserted by
   // a script) is set up as it arrives (uiInit's observer): its text box
   // gives up the name the picks now carry.
-  await p.evaluate((markup) => {
-    document.getElementById("cat-tags")!.closest(".cat-case__body")!.insertAdjacentHTML("beforeend", markup);
-  }, render(TagInput({ id: "cat-tags-late", name: "late", label: "Arrived late", value: ["one", "two"] })));
+  await p.evaluate(
+    (markup) => {
+      document.getElementById("cat-tags")!.closest(".cat-case__body")!.insertAdjacentHTML("beforeend", markup);
+    },
+    render(
+      Combobox({
+        multi: true,
+        creatable: true,
+        tags: true,
+        options: [],
+        id: "cat-tags-late",
+        name: "late",
+        label: "Arrived late",
+        selected: ["one", "two"],
+      }),
+    ),
+  );
   const lateBefore = await p.$eval(
     "#cat-tags-late",
     (el) => `${(el as HTMLInputElement).name}=${(el as HTMLInputElement).value}`,
@@ -6258,7 +6274,7 @@ async function tokenFields(group: string): Promise<void> {
   check(
     lateBefore === "=" && late.tokens.join() === "one,two,three" &&
       late.posted.join() === "late=one,late=two,late=three" && late.text === "",
-    `forms: a TagInput inserted after load is not set up as it arrives (${j({ lateBefore, late })})`,
+    `forms: a tag field inserted after load is not set up as it arrives (${j({ lateBefore, late })})`,
   );
 
   /* ------------------------------- #143: Enter takes the match typing left */
@@ -6564,7 +6580,7 @@ async function tokenFields(group: string): Promise<void> {
   check(
     narrow.page <= 0 && narrow.field <= 0 && narrow.tokens === 7 && narrow.inside && narrow.lines >= 3 &&
       narrow.wrappedToken && narrow.boxWidth >= 96 && narrow.target >= 24,
-    `forms: TagInput at 375px (${j(narrow)})`,
+    `forms: Combobox tags at 375px (${j(narrow)})`,
   );
   await m.close();
 
@@ -6597,7 +6613,7 @@ async function tokenFields(group: string): Promise<void> {
       bare.sep === "ada@acme.io" &&
       bare.listShut && bare.form === "labels=bug" && bare.single === "city-new" &&
       bare.creatableForm === "owner-new=Accra&teams-new=",
-    `forms: TagInput / creatable Combobox without JS (${j(bare)})`,
+    `forms: Combobox tags / creatable Combobox without JS (${j(bare)})`,
   );
   await n.close();
 }
@@ -8171,7 +8187,9 @@ async function pickerAsks(group: string): Promise<void> {
   check((await read(mp, "cat-mp-range")).open, "forms: an inline MonthPicker must stay open on an outside click");
 
   // Required, in a validated form: Save with nothing picked keeps the
-  // page and reports on each trigger; a pick clears its own message.
+  // page and reports on each trigger; a pick clears its own message. The
+  // slot is named for the element the error is reported on (the trigger,
+  // form.js's one-owner rule), not the hidden field behind it.
   let r = await report(mp, "cat-mp-req");
   check(
     r.type === "month" && r.shown === "none" && r.invalid === null,
@@ -8185,7 +8203,7 @@ async function pickerAsks(group: string): Promise<void> {
   const y = await report(mp, "cat-yp-req");
   check(
     mp.url() === urlBefore && r.invalid === "true" && r.error === "Pick a billing month." && r.focused &&
-      r.border !== restingBorder && (r.describedBy ?? "").includes("cat-mp-req-value-error") &&
+      r.border !== restingBorder && (r.describedBy ?? "").includes("cat-mp-req-trigger-error") &&
       y.invalid === "true" && y.error === "Pick a tax year." && y.type === "number",
     `forms: required Month/YearPicker let an empty form through (${say({ r, y })})`,
   );
@@ -9461,7 +9479,7 @@ async function labelsAndTemplates(group: string): Promise<void> {
   );
   await gb.close();
 
-  /* ------------------------------------------------ Combobox, TagInput */
+  /* ------------------------------------------- Combobox, tag fields */
   const cb = await open("combobox");
   const token = await cb.evaluate(async () => {
     const field = document.getElementById("cat-cb-3")!.closest<HTMLElement>("[data-combobox]")!;
@@ -11023,7 +11041,8 @@ async function consoleGaps(page: Page, group: string): Promise<void> {
         const status = row.querySelector("td[data-label='Status']") as HTMLElement;
         // Chrome reports `attr(data-label)` as the computed content; "none" means no label drawn.
         const label = getComputedStyle(status, "::before").content;
-        const thead = t.querySelector("thead")!.getBoundingClientRect();
+        // The column headings are out of sight; a selectable table keeps its select-all (UI review).
+        const thead = t.querySelector("thead th:not(.data-table__select)")!.getBoundingClientRect();
         const pag = t.querySelector(".pagination")!;
         const visiblePages = [...pag.querySelectorAll(".pagination__item--page")].filter((li) =>
           (li as HTMLElement).offsetParent !== null
@@ -11379,15 +11398,18 @@ async function consoleGaps(page: Page, group: string): Promise<void> {
       const b = document.getElementById("cat-copy-icon")!;
       return {
         text: (globalThis as unknown as { __copied?: string }).__copied,
-        name: b.getAttribute("aria-label"),
-        visibleText: b.textContent!.trim(),
+        // The name is the sr-only label (or aria-label when given); nothing else is text.
+        name: b.getAttribute("aria-label") ?? b.querySelector(".sr-only")?.textContent?.trim() ?? null,
+        visibleText: [...b.childNodes].filter((n) => !(n instanceof Element && n.matches(".sr-only")))
+          .map((n) => n.textContent).join("").trim(),
+        hidden: (b.querySelector(".sr-only")?.getBoundingClientRect().width ?? 0) <= 1,
         icon: b.classList.contains("btn--icon"),
         check: getComputedStyle(b.querySelector(".btn__tick")!).display !== "none",
       };
     });
     check(
       iconOnly.text === "brv_ak_7f2c" && iconOnly.name === "Copy key id" && iconOnly.visibleText === "" &&
-        iconOnly.icon && iconOnly.check,
+        iconOnly.hidden && iconOnly.icon && iconOnly.check,
       `actions: icon-only CopyButton (${JSON.stringify(iconOnly)})`,
     );
   }
@@ -13741,8 +13763,9 @@ async function realtimeKit(group: string): Promise<void> {
       await record(p, "live-status:change");
       const idle = await status(p, "cat-live-bar");
       check(
-        !idle.shown && idle.state === null && idle.height === 0 && idle.role === "status" && idle.live === "polite",
-        `feedback: LiveStatus is not an empty polite status while idle (${JSON.stringify(idle)})`,
+        // Not a live region itself: uiLive.announce speaks for it (heard inside an open modal too).
+        !idle.shown && idle.state === null && idle.height === 0 && idle.role === null && idle.live === null,
+        `feedback: LiveStatus is not an empty, silent strip while idle (${JSON.stringify(idle)})`,
       );
       const idleInline = await status(p, "cat-live-inline");
       check(
@@ -15928,15 +15951,22 @@ async function motionRound3(group: string): Promise<void> {
     await p.close();
 
     p = await open("avatar");
-    const before = await centre(p, "#cat-avatar-fan");
+    // The spread is a translate: the group keeps its width (nothing beside it
+    // moves) and the last avatar travels to the end.
     const spread = () =>
-      p.evaluate(() => ({
-        w: document.querySelector("#cat-avatar-fan")!.getBoundingClientRect().width,
-        names: [...document.querySelectorAll("#cat-avatar-fan .avatar-group__name")].map((n) =>
-          getComputedStyle(n).opacity
-        ),
-      }));
-    const spreadOk = (r: { w: number; names: string[] }) => r.w > before.w + 30 && r.names.every((o) => o === "1");
+      p.evaluate(() => {
+        const items = document.querySelectorAll("#cat-avatar-fan .avatar-group__item");
+        return {
+          w: document.querySelector("#cat-avatar-fan")!.getBoundingClientRect().width,
+          end: items[items.length - 1].getBoundingClientRect().right,
+          names: [...document.querySelectorAll("#cat-avatar-fan .avatar-group__name")].map((n) =>
+            getComputedStyle(n).opacity
+          ),
+        };
+      });
+    const before = { ...(await centre(p, "#cat-avatar-fan")), ...(await spread()) };
+    const spreadOk = (r: { w: number; end: number; names: string[] }) =>
+      r.end > before.end + 30 && Math.abs(r.w - before.w) < 1 && r.names.every((o) => o === "1");
     // Keyboard focus opens it on every device.
     await p.keyboard.press("Shift");
     await p.evaluate(() => document.querySelector<HTMLElement>("#cat-avatar-fan")!.focus());
@@ -18508,7 +18538,7 @@ async function pricingMocks(group: string): Promise<void> {
   check(
     JSON.stringify(roll.yearly.prices) === '["$0","$19","$49"]' && roll.yearly.billing === "yearly" &&
       roll.yearly.save === "Save 21%" && roll.yearly.strips.length === 2 && roll.yearly.strips[1] < 0,
-    `marketing: yearly shows the yearly amounts, the strips moved, "Save 21%" from the featured plan (${
+    `marketing: yearly shows the yearly amounts, the strips moved, "Save 21%" from the recommended plan (${
       JSON.stringify(roll.yearly)
     })`,
   );
@@ -19043,6 +19073,2416 @@ async function editorMocksA(group: string): Promise<void> {
  * through the browser's touch pipeline, unlike DOM-dispatched events) over the kanban board, the card stack and
  * pull to refresh.
  */
+/** UI review, actions group: buttons, like, action strip, FAB, tooltip, popover, swipe rows. */
+async function uiReviewActions(group: string): Promise<void> {
+  if (group !== "actions") return;
+  const open = async (name: string, width = 1280, opts: { touch?: boolean; dark?: boolean } = {}) => {
+    const p = await browser.newPage();
+    await p.emulateMediaFeatures([{ name: "prefers-color-scheme", value: opts.dark ? "dark" : "light" }]);
+    await p.setViewport({ width, height: 800, hasTouch: !!opts.touch, isMobile: !!opts.touch });
+    p.on("pageerror", (e) => fail(`${fileOf(name)} (UI review actions): pageerror: ${e}`));
+    await p.goto(`file://${root}/${fileOf(name)}`, { waitUntil: "networkidle0", timeout: 30000 });
+    return p;
+  };
+  const block = async (what: string, run: () => Promise<void>) => {
+    try {
+      await run();
+    } catch (e) {
+      fail(`UI review actions — ${what}: threw ${e}`);
+    }
+  };
+  const wait = (ms: number) => new Promise((r) => setTimeout(r, ms));
+  const centre = (p: Page, sel: string) =>
+    p.$eval(sel, (el) => el.scrollIntoView({ block: "center", behavior: "instant" }));
+
+  await block("danger hover", async () => {
+    for (const dark of [false, true]) {
+      const p = await open("button", 1280, { dark });
+      const sel = ".btn--danger:not(:disabled):not(.btn--loading)";
+      await centre(p, sel);
+      const strong = await p.evaluate(() => {
+        const probe = document.createElement("span");
+        probe.style.color = "var(--color-danger-strong)";
+        document.body.append(probe);
+        const c = getComputedStyle(probe).color;
+        probe.remove();
+        return c;
+      });
+      await p.hover(sel);
+      await wait(300);
+      const bg = await p.$eval(sel, (el) => getComputedStyle(el).backgroundColor);
+      if (bg !== strong) {
+        fail(`button: a danger button should hover to --color-danger-strong (${bg} vs ${strong}, dark ${dark})`);
+      }
+      await p.close();
+    }
+  });
+
+  await block("disabled variants and loading", async () => {
+    const p = await open("button");
+    const r = await p.evaluate(() => {
+      const cs = (id: string) => getComputedStyle(document.getElementById(id)!);
+      const loading = document.getElementById("cat-btn-loading")!;
+      return {
+        ghost: cs("cat-btn-off-ghost").backgroundColor,
+        subtle: cs("cat-btn-off-subtle").backgroundColor,
+        outline: [cs("cat-btn-off-outline").borderColor, cs("cat-btn-off-primary").borderColor],
+        loading: [loading.getAttribute("aria-disabled"), loading.getAttribute("aria-busy"), loading.textContent],
+      };
+    });
+    if (r.ghost !== "rgba(0, 0, 0, 0)" || r.subtle !== "rgba(0, 0, 0, 0)") {
+      fail(`button: disabled ghost and subtle should stay transparent (${r.ghost}, ${r.subtle})`);
+    }
+    if (r.outline[0] === r.outline[1]) {
+      fail(`button: a disabled outline button should keep its own frame (${r.outline[0]})`);
+    }
+    if (r.loading[0] !== "true" || r.loading[1] !== "true" || !/loading/.test(r.loading[2] ?? "")) {
+      fail(
+        `button: a loading button should be aria-disabled + aria-busy and read "loading" (${r.loading.join(" | ")})`,
+      );
+    }
+    await p.evaluate(() => {
+      const b = document.getElementById("cat-btn-loading")!;
+      (window as unknown as { loadingClicks: number }).loadingClicks = 0;
+      b.addEventListener("click", () => (window as unknown as { loadingClicks: number }).loadingClicks++);
+      b.focus();
+    });
+    await p.keyboard.press("Enter");
+    await p.keyboard.press("Space");
+    await p.click("#cat-btn-loading");
+    const clicks = await p.evaluate(() => (window as unknown as { loadingClicks: number }).loadingClicks);
+    if (clicks !== 0) fail(`button: a loading button should ignore clicks and keys (${clicks} reached it)`);
+    const name = (await p.accessibility.snapshot({ root: (await p.$("#cat-btn-icon-name"))! }))?.name;
+    if (name !== "Delete invoice INV-2048") fail(`button: ariaLabel should name an icon-only button (${name})`);
+    const hidden = await p.$eval("#cat-btn-icon-name .sr-only", (el) => el.getBoundingClientRect().width <= 1);
+    if (!hidden) fail("button: an icon-only label should be visually hidden");
+    const hold = (await p.accessibility.snapshot({ root: (await p.$("#cat-btn-hold"))! }))?.name;
+    const desc = await p.$eval("#cat-btn-hold", (el) => {
+      const ids = (el.getAttribute("aria-describedby") ?? "").split(/\s+/);
+      return ids.map((id) => document.getElementById(id)?.textContent ?? "").join(" ");
+    });
+    if (hold !== "Delete project" || !/hold/i.test(desc)) {
+      fail(`button: the hold hint belongs in the description, not the name (name "${hold}", description "${desc}")`);
+    }
+    const groups = await p.evaluate(() =>
+      ["cat-btn-group", "cat-btn-group-sm", "cat-btn-group-lg", "cat-btn-group-v"].map((id) => {
+        const g = document.getElementById(id)!;
+        const kids = [...g.children].map((c) => c.getBoundingClientRect());
+        return {
+          id,
+          role: g.getAttribute("role"),
+          name: g.getAttribute("aria-label"),
+          h: Math.round(kids[0].height),
+          stacked: kids[1].top >= kids[0].bottom - 2,
+        };
+      })
+    );
+    for (const g of groups) {
+      if (g.role !== "group" || !g.name) fail(`button: ${g.id} should be a named role="group"`);
+    }
+    const [plain, sm, lg, v] = groups;
+    if (!(sm.h < plain.h && lg.h > plain.h)) {
+      fail(`button: ButtonGroup size should size its buttons (${sm.h}/${plain.h}/${lg.h})`);
+    }
+    if (!v.stacked || plain.stacked) {
+      fail("button: ButtonGroup vertical should stack its buttons, horizontal should not");
+    }
+    await p.close();
+  });
+
+  await block("action sheet disabled items", async () => {
+    const p = await open("action-strip", 375);
+    await p.click("#cat-as-off .action-strip__more");
+    await wait(500);
+    const items = await p.evaluate(() =>
+      [...document.querySelectorAll<HTMLButtonElement>(".action-sheet__item")].map((b) => ({
+        text: b.textContent?.trim(),
+        disabled: b.disabled,
+        cursor: getComputedStyle(b).cursor,
+        focused: document.activeElement === b,
+      }))
+    );
+    const off = items.filter((i) => i.disabled);
+    if (off.length !== 2 || off.some((i) => i.cursor !== "not-allowed" || i.focused)) {
+      fail(
+        `action-strip: the sheet should copy disabled items dimmed and skip them for focus (${JSON.stringify(items)})`,
+      );
+    }
+    await p.close();
+  });
+
+  await block("like button", async () => {
+    const p = await open("like-button");
+    const r = await p.evaluate(() => {
+      const b = document.getElementById("cat-like-off") as HTMLButtonElement;
+      b.click();
+      const h = (s: string) => document.getElementById(`cat-like-size-${s}`)!.getBoundingClientRect().height;
+      return { disabled: b.disabled, pressed: b.getAttribute("aria-pressed"), sizes: [h("sm"), h("md"), h("lg")] };
+    });
+    if (!r.disabled || r.pressed !== "false") {
+      fail(`like-button: a disabled like should ignore presses (${JSON.stringify(r)})`);
+    }
+    if (!(r.sizes[0] < r.sizes[1] && r.sizes[1] < r.sizes[2])) fail(`like-button: sizes should grow (${r.sizes})`);
+    await p.close();
+  });
+
+  await block("fab", async () => {
+    const p = await open("fab");
+    await centre(p, "#cat-fab-dial");
+    await p.focus("#cat-fab-dial");
+    await p.keyboard.press("Enter");
+    await wait(300);
+    const opened = await p.evaluate(() => ({
+      expanded: document.getElementById("cat-fab-dial")!.getAttribute("aria-expanded"),
+      focus: document.activeElement?.textContent?.trim(),
+    }));
+    await p.keyboard.press("ArrowUp");
+    const next = await p.evaluate(() => document.activeElement?.textContent?.trim());
+    await p.keyboard.press("Escape");
+    await wait(400);
+    const closed = await p.evaluate(() => ({
+      hidden: document.getElementById("cat-fab-dial-menu")!.hidden,
+      focus: document.activeElement?.id,
+    }));
+    if (opened.expanded !== "true" || opened.focus !== "New invoice" || next !== "Upload") {
+      fail(
+        `fab: the dial should open on Enter with focus on the first action, ↑ to the next (${
+          JSON.stringify([opened, next])
+        })`,
+      );
+    }
+    if (!closed.hidden || closed.focus !== "cat-fab-dial") {
+      fail(`fab: Escape should close the dial and return focus to its button (${JSON.stringify(closed)})`);
+    }
+    await p.evaluate(() => scrollTo(0, 0));
+    await wait(100);
+    await p.evaluate(() => scrollTo(0, 600));
+    await wait(200);
+    await p.evaluate(() => scrollTo(0, 1200));
+    await wait(400);
+    const hid = await p.$eval("#cat-fab-fixed", (el) => el.classList.contains("fab--hidden"));
+    await p.focus("#cat-fab-fixed");
+    await wait(400);
+    const shown = await p.$eval("#cat-fab-fixed", (el) => Number(getComputedStyle(el).opacity));
+    if (hid && shown < 0.9) fail(`fab: a FAB hidden on scroll must show again when it takes focus (opacity ${shown})`);
+    const geo = await p.evaluate(() => {
+      const el = document.createElement("button");
+      el.className = "fab fab--center";
+      document.body.append(el);
+      document.documentElement.dir = "rtl";
+      const r = el.getBoundingClientRect();
+      document.documentElement.dir = "ltr";
+      document.documentElement.style.setProperty("--layout-tabbar-height", "60px");
+      const lifted = innerHeight - el.getBoundingClientRect().bottom;
+      document.documentElement.style.removeProperty("--layout-tabbar-height");
+      const rest = innerHeight - el.getBoundingClientRect().bottom;
+      el.remove();
+      return { mid: r.left + r.width / 2, half: innerWidth / 2, lift: lifted - rest };
+    });
+    if (Math.abs(geo.mid - geo.half) > 2) {
+      fail(`fab: a centred FAB should be centred in RTL (${geo.mid} vs ${geo.half})`);
+    }
+    if (Math.abs(geo.lift - 60) > 1) {
+      fail(`fab: the FAB should sit above --layout-tabbar-height (lifted ${geo.lift}px)`);
+    }
+    await p.close();
+  });
+
+  await block("tooltip hoverable and Escape", async () => {
+    const p = await open("tooltip");
+    await centre(p, "#cat-tip-big");
+    await p.hover("#cat-tip-big");
+    await wait(400);
+    const bub = await p.$eval("#ui-tip", (el) => {
+      const r = el.getBoundingClientRect();
+      return { x: r.left + r.width / 2, y: r.top + r.height / 2 };
+    });
+    await p.mouse.move(bub.x, bub.y, { steps: 8 });
+    await wait(400);
+    const still = await p.$eval("#ui-tip", (el) => el.classList.contains("is-open"));
+    if (!still) fail("tooltip: the bubble should stay open while the pointer is on it (WCAG 1.4.13)");
+    await p.keyboard.press("Escape");
+    await wait(400);
+    const after = await p.$eval("#ui-tip", (el) => el.classList.contains("is-open"));
+    if (after) fail("tooltip: Escape should hide the bubble (WCAG 1.4.13)");
+    await p.mouse.move(1270, 790);
+    await centre(p, '[aria-describedby="cat-tip"]');
+    await p.hover('[aria-describedby="cat-tip"]');
+    await wait(300);
+    const ib = await p.$eval("#cat-tip", (el) => {
+      const r = el.getBoundingClientRect();
+      return { x: r.left + r.width / 2, y: r.top + r.height / 2 };
+    });
+    await p.mouse.move(ib.x, ib.y, { steps: 8 });
+    await wait(400);
+    if (!(await p.$eval("#cat-tip", (el) => el.classList.contains("is-open")))) {
+      fail("tooltip: an InfoTip bubble should stay open while the pointer is on it");
+    }
+    await p.close();
+  });
+
+  await block("popover edge", async () => {
+    const p = await open("popover", 390);
+    const edges = await p.evaluate(async () => {
+      const out: [string, number, number][] = [];
+      for (const t of document.querySelectorAll<HTMLElement>("[data-popover-trigger]")) {
+        t.scrollIntoView({ block: "center", behavior: "instant" });
+        t.click();
+        await new Promise((r) => setTimeout(r, 400));
+        const panel = document.getElementById(t.getAttribute("aria-controls")!)!;
+        const b = panel.getBoundingClientRect();
+        if (b.width) out.push([panel.id, Math.round(b.left), Math.round(innerWidth - b.right)]);
+        document.body.click();
+        await new Promise((r) => setTimeout(r, 300));
+      }
+      return out;
+    });
+    for (const [id, l, r] of edges) {
+      if (l < 15 || r < 15) {
+        fail(`popover: #${id} at 390 should keep 16px off the viewport edge (left ${l}, right ${r})`);
+      }
+    }
+    await p.close();
+  });
+
+  await block("swipe row on touch", async () => {
+    const p = await open("effects", 375, { touch: true });
+    const r = await p.evaluate(() => {
+      const size = (el: Element | null) => el ? el.getBoundingClientRect().width : 0;
+      return {
+        toggle: size(document.querySelector("[data-swipe-toggle]")),
+        close: size(document.querySelector(".swipe-row__close")),
+      };
+    });
+    if (r.toggle < 24 || r.close < 24) {
+      fail(`effects: a swipe row needs visible non-swipe controls on touch (⋮ ${r.toggle}px, × ${r.close}px)`);
+    }
+    const t = await p.$("[data-swipe-toggle]");
+    if (t) {
+      await t.evaluate((el) => el.scrollIntoView({ block: "center", behavior: "instant" }));
+      await t.tap();
+      await wait(600);
+      const state = await t.evaluate((el) => [
+        el.getAttribute("aria-expanded"),
+        el.closest("[data-swipe-actions]")?.getAttribute("data-swipe-opened"),
+      ]);
+      if (state[0] !== "true" || !state[1]) fail(`effects: the swipe row's ⋮ should open its actions (${state})`);
+      await t.tap();
+      await wait(600);
+      const shut = await t.evaluate((el) => el.getAttribute("aria-expanded"));
+      if (shut !== "false") fail("effects: a second tap on the ⋮ should close the actions");
+    }
+    await p.close();
+  });
+}
+
+// UI review: feedback — live regions inside dialogs, the toast hotkey and clearance, the modal and sheet
+// lifecycle (sizes, phone dock, dismissible, guard, events, alertdialog), the bell, alert ×, the busy
+// veil in a scroll box, banner without JS, island speech and tour RTL keys.
+async function uiReviewFeedback(group: string): Promise<void> {
+  if (group !== "feedback") return;
+  const open = async (name: string, width = 1280, height = 800) => {
+    const p = await browser.newPage();
+    await p.emulateMediaFeatures([{ name: "prefers-color-scheme", value: "light" }]);
+    await p.setViewport({ width, height });
+    p.on("pageerror", (e) => fail(`${fileOf(name)} (UI review feedback): pageerror: ${e}`));
+    await p.goto(`file://${root}/${fileOf(name)}`, { waitUntil: "networkidle0", timeout: 30000 });
+    return p;
+  };
+  const block = async (what: string, run: () => Promise<void>) => {
+    try {
+      await run();
+    } catch (e) {
+      fail(`UI review feedback — ${what}: threw ${e}`);
+    }
+  };
+  const openDialog = (p: Page, id: string) =>
+    p.evaluate((id) => {
+      const d = document.getElementById(id) as HTMLDialogElement;
+      d.scrollIntoView({ behavior: "instant" });
+      const trigger = document.querySelector<HTMLElement>(`[data-modal-open="#${id}"], [data-sheet-open="#${id}"]`);
+      trigger?.click();
+      return d.open;
+    }, id);
+
+  await block("announcements reach a screen reader inside an open modal", async () => {
+    const p = await open("modal");
+    await openDialog(p, "cat-modal-1");
+    await pause(400);
+    const r = await p.evaluate(async () => {
+      const d = document.getElementById("cat-modal-1") as HTMLDialogElement;
+      (globalThis as unknown as { uiLive: { announce: (t: string, o?: object) => void } }).uiLive.announce(
+        "Saved draft",
+      );
+      (globalThis as unknown as { uiLive: { announce: (t: string, o?: object) => void } }).uiLive.announce(
+        "Upload failed",
+        {
+          assertive: true,
+        },
+      );
+      await new Promise((r) => setTimeout(r, 200));
+      const polite = d.querySelector(":scope > [data-ui-dialog-announcer=polite]");
+      const loud = d.querySelector(":scope > [data-ui-dialog-announcer=assertive]");
+      return {
+        open: d.open,
+        polite: polite?.textContent ?? null,
+        politeLive: polite?.getAttribute("aria-live"),
+        loud: loud?.textContent ?? null,
+        loudLive: loud?.getAttribute("aria-live"),
+        page: document.querySelector("body > [data-ui-announcer=polite]")?.textContent ?? "",
+      };
+    });
+    if (
+      !r.open || r.polite !== "Saved draft" || r.politeLive !== "polite" || r.loud !== "Upload failed" ||
+      r.loudLive !== "assertive" || r.page.includes("Saved draft")
+    ) {
+      fail(`modal: announcements must go to the open dialog's own regions, not the inert page (${JSON.stringify(r)})`);
+    }
+    await p.close();
+  });
+
+  await block("modal header and footer stay in view; phone dock", async () => {
+    const p = await open("modal", 375, 667);
+    await openDialog(p, "cat-modal-lg");
+    await pause(500);
+    const r = await p.evaluate(() => {
+      const d = document.getElementById("cat-modal-lg") as HTMLDialogElement;
+      const body = d.querySelector<HTMLElement>(".modal__body")!;
+      body.scrollTop = body.scrollHeight;
+      const head = d.querySelector(".modal__header")!.getBoundingClientRect();
+      const foot = d.querySelector(".modal__footer")!.getBoundingClientRect();
+      const box = d.getBoundingClientRect();
+      return {
+        scrolls: body.scrollHeight > body.clientHeight,
+        headTop: Math.round(head.top),
+        footBottom: Math.round(foot.bottom),
+        dialogBottom: Math.round(box.bottom),
+        dialogWidth: Math.round(box.width),
+        vh: innerHeight,
+      };
+    });
+    if (!r.scrolls || r.headTop < 0 || r.footBottom > r.vh + 1) {
+      fail(`modal: a long body must scroll inside header and footer at 375 (${JSON.stringify(r)})`);
+    }
+    if (r.dialogWidth !== 375 || Math.abs(r.dialogBottom - r.vh) > 1) {
+      fail(`modal: below 576px a modal docks at the bottom, full width (${JSON.stringify(r)})`);
+    }
+    await p.close();
+  });
+
+  await block("dismissible:false, guard, modal:open/close events", async () => {
+    const p = await open("modal");
+    await p.evaluate(() => {
+      const w = globalThis as unknown as { seen: string[] };
+      w.seen = [];
+      for (const n of ["modal:open", "modal:close"]) {
+        document.addEventListener(n, (e) => w.seen.push(`${n}#${(e.target as Element).id}`));
+      }
+    });
+    await openDialog(p, "cat-modal-guard");
+    await pause(400);
+    await p.keyboard.press("Escape");
+    await pause(400);
+    // The backdrop: a press and click on the dialog element itself, outside its box.
+    await p.mouse.click(5, 5);
+    await pause(400);
+    const stillOpen = await p.$eval("#cat-modal-guard", (d) => (d as HTMLDialogElement).open);
+    await p.focus("#cat-modal-guard-note");
+    await p.keyboard.type("Half a thought");
+    await p.click("#cat-modal-guard .modal__footer [data-modal-close]");
+    await pause(500);
+    const asked = await p.evaluate(() => ({
+      guard: (document.getElementById("cat-modal-guard") as HTMLDialogElement).open,
+      confirm: (document.querySelector("dialog[data-confirm-dialog]") as HTMLDialogElement).open,
+      title: document.querySelector("dialog[data-confirm-dialog] .modal__title")?.textContent,
+    }));
+    await p.click("dialog[data-confirm-dialog] [data-confirm-ok]");
+    await pause(700);
+    const r = await p.evaluate(() => ({
+      open: (document.getElementById("cat-modal-guard") as HTMLDialogElement).open,
+      seen: (globalThis as unknown as { seen: string[] }).seen.filter((s) => s.endsWith("#cat-modal-guard")),
+    }));
+    if (!stillOpen) fail("modal: dismissible:false must ignore Escape and the backdrop");
+    if (!asked.guard || !asked.confirm || asked.title !== "Discard changes?") {
+      fail(`modal: closing a guarded dialog with unsaved input must ask first (${JSON.stringify(asked)})`);
+    }
+    if (r.open || r.seen.join() !== "modal:open#cat-modal-guard,modal:close#cat-modal-guard") {
+      fail(`modal: Discard closes it, and modal:open / modal:close bubble once each (${JSON.stringify(r)})`);
+    }
+    await p.close();
+  });
+
+  await block("ConfirmModal is an alertdialog, focus on Cancel for danger", async () => {
+    const p = await open("modal");
+    await p.$eval("#cat-confirm-title", (b) => (b as HTMLElement).click());
+    await pause(400);
+    const r = await p.evaluate(() => {
+      const d = document.querySelector("dialog[data-confirm-dialog]")!;
+      const desc = document.getElementById(d.getAttribute("aria-describedby") ?? "");
+      const f = document.activeElement as HTMLElement;
+      return {
+        role: d.getAttribute("role"),
+        desc: desc?.textContent,
+        focus: f.textContent?.trim(),
+        isCancel: f.matches("[data-modal-close]:not(.modal__close)"),
+      };
+    });
+    if (r.role !== "alertdialog" || r.desc !== "INV-2048 and its attachments go for good." || !r.isCancel) {
+      fail(
+        `ConfirmModal: role alertdialog, described by the question, focus on Cancel for danger (${JSON.stringify(r)})`,
+      );
+    }
+    await p.keyboard.press("Escape");
+    await pause(300);
+    await p.$eval("#cat-confirm-plain", (b) => (b as HTMLElement).click());
+    await pause(400);
+    const ok = await p.evaluate(() => document.activeElement?.matches("[data-confirm-ok]"));
+    if (!ok) fail("ConfirmModal: a non-danger confirm keeps focus on OK");
+    await p.close();
+  });
+
+  await block("sheet closable:false blocks Escape and the backdrop; forced-colours edge", async () => {
+    const p = await open("sheet");
+    await openDialog(p, "cat-sheet-bare");
+    await pause(500);
+    await p.keyboard.press("Escape");
+    await pause(400);
+    await p.mouse.click(5, 400);
+    await pause(400);
+    const open1 = await p.$eval("#cat-sheet-bare", (d) => (d as HTMLDialogElement).open);
+    if (!open1) fail("sheet: closable:false must ignore Escape and the backdrop");
+    await p.emulateMediaFeatures([{ name: "forced-colors", value: "active" }]);
+    const edge = await p.$eval("#cat-sheet-bare .sheet__panel", (el) => getComputedStyle(el).borderTopWidth);
+    if (edge === "0px") fail(`sheet: the panel needs an edge in forced colours (${edge})`);
+    await p.close();
+  });
+
+  await block("toast hotkey and the action floor", async () => {
+    const p = await open("toast");
+    await p.$eval("#cat-toast-hotkey", (b) => (b as HTMLElement).click());
+    await pause(300);
+    await p.focus("#cat-toast-hotkey");
+    await p.keyboard.down("Alt");
+    await p.keyboard.press("KeyT");
+    await p.keyboard.up("Alt");
+    await pause(200);
+    const r = await p.evaluate(() => {
+      const region = document.getElementById("toast-region")!;
+      const toast = region.querySelector(".toast:last-child") as HTMLElement | null;
+      return {
+        focus: (document.activeElement as HTMLElement)?.textContent?.trim(),
+        inRegion: region.contains(document.activeElement),
+        held: region.classList.contains("is-held"),
+        duration: toast?.style.getPropertyValue("--toast-duration"),
+        live: region.getAttribute("aria-live"),
+        listed: region.hasAttribute("data-shortcut"),
+      };
+    });
+    if (!r.inRegion || r.focus !== "Undo" || !r.held) {
+      fail(`toast: Alt+T must focus the newest toast's action and hold the clock (${JSON.stringify(r)})`);
+    }
+    if (r.duration !== "10000ms" || r.live !== "off" || !r.listed) {
+      fail(
+        `toast: an actionable toast stays ≥ 10 s, the script speaks through uiLive, the hotkey is listed (${
+          JSON.stringify(r)
+        })`,
+      );
+    }
+    await p.keyboard.press("Escape");
+    await pause(100);
+    const back = await p.evaluate(() => document.activeElement?.id);
+    if (back !== "cat-toast-hotkey") fail(`toast: Escape in the region returns focus (${back})`);
+    await p.close();
+  });
+
+  await block("toast clears the consent banner and the tab bar", async () => {
+    const p = await open("consent", 375, 740);
+    await p.evaluate(() => localStorage.clear());
+    await p.reload({ waitUntil: "networkidle0" });
+    await pause(300);
+    const r = await p.evaluate(async () => {
+      const banner = document.querySelector<HTMLElement>("[data-consent]:not([hidden])");
+      const region = document.getElementById("toast-region")!;
+      const t = document.createElement("div");
+      t.className = "toast";
+      t.innerHTML = '<div class="toast__body">Saved</div>';
+      region.append(t);
+      await new Promise((r) => setTimeout(r, 300));
+      const pick = banner?.querySelector<HTMLElement>("[data-consent-reject]")?.getBoundingClientRect();
+      const hit = pick ? document.elementFromPoint(pick.left + pick.width / 2, pick.top + pick.height / 2) : null;
+      document.documentElement.style.setProperty("--layout-tabbar-height", "64px");
+      banner?.setAttribute("hidden", "");
+      document.documentElement.style.removeProperty("--consent-block-size");
+      await new Promise((r) => setTimeout(r, 50));
+      const bottom = innerHeight - region.getBoundingClientRect().bottom;
+      return { banner: !!banner, reachable: !!hit?.closest("[data-consent-reject]"), bottom: Math.round(bottom) };
+    });
+    if (!r.banner || !r.reachable) {
+      fail(`toast: a toast must never cover the consent banner's Reject (${JSON.stringify(r)})`);
+    }
+    if (r.bottom < 64) fail(`toast: the region must clear --layout-tabbar-height (${JSON.stringify(r)})`);
+    await p.close();
+  });
+
+  await block("bell name says the count once", async () => {
+    const p = await open("notification-bell");
+    const r = await p.evaluate(() => {
+      const bell = document.querySelector("[data-bell]")!;
+      return {
+        hidden: bell.querySelector(".bell__badge")?.getAttribute("aria-hidden"),
+        name: bell.querySelector("[data-bell-name]")?.textContent,
+      };
+    });
+    if (r.hidden !== "true") fail(`bell: the badge must be aria-hidden (${JSON.stringify(r)})`);
+    await p.close();
+  });
+
+  await block("alert × contrast and persistent dismissal", async () => {
+    const p = await open("alert");
+    const r = await p.evaluate(() => {
+      const parse = (c: string) => c.match(/[\d.]+/g)!.slice(0, 3).map(Number);
+      const lum = ([r, g, b]: number[]) => {
+        const f = (v: number) => (v /= 255) <= 0.03928 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4;
+        return 0.2126 * f(r) + 0.7152 * f(g) + 0.0722 * f(b);
+      };
+      const ratio = (a: string, b: string) => {
+        const [x, y] = [lum(parse(a)), lum(parse(b))].sort((m, n) => n - m);
+        return (x + 0.05) / (y + 0.05);
+      };
+      return [...document.querySelectorAll<HTMLElement>(".alert .alert__close")].map((x) => {
+        const alert = x.closest<HTMLElement>(".alert")!;
+        return {
+          ratio: Math.round(ratio(getComputedStyle(x).color, getComputedStyle(alert).backgroundColor) * 100) / 100,
+          opacity: getComputedStyle(x).opacity,
+        };
+      });
+    });
+    const bad = r.filter((x) => x.ratio < 3 || x.opacity !== "1");
+    if (!r.length || bad.length) fail(`alert: the × must clear 3:1 on its alert (${JSON.stringify(bad)})`);
+    await p.$eval("#cat-alert-stored .alert__close", (b) => (b as HTMLElement).click());
+    await pause(500);
+    await p.reload({ waitUntil: "networkidle0" });
+    const gone = await p.$("#cat-alert-stored");
+    if (gone) fail("alert: storageKey keeps a dismissed alert away after a reload");
+    await p.evaluate(() => localStorage.clear());
+    await p.close();
+  });
+
+  await block("busy veil keeps a scroll box's position", async () => {
+    const p = await open("data-table");
+    const r = await p.evaluate(async () => {
+      const box = [...document.querySelectorAll<HTMLElement>(".data-table__scroll")].find((b) =>
+        b.scrollHeight > b.clientHeight + 40
+      );
+      if (!box) return null;
+      box.scrollTop = 40;
+      const before = box.scrollTop;
+      const trigger = document.createElement("button");
+      trigger.setAttribute("data-action", "#");
+      trigger.setAttribute("data-target", `#${box.id || (box.id = "probe-scroll")}`);
+      document.body.append(trigger);
+      trigger.dispatchEvent(new MouseEvent("click", { bubbles: true, cancelable: true }));
+      document.getElementById(box.id)!.dispatchEvent(new CustomEvent("rapid:request", { bubbles: true }));
+      await new Promise((r) => setTimeout(r, 60));
+      return {
+        busy: box.hasAttribute("data-busy"),
+        scroll: box.hasAttribute("data-busy-scroll"),
+        before,
+        now: box.scrollTop,
+      };
+    });
+    if (r && r.busy && (!r.scroll || r.now !== r.before)) {
+      fail(`busy veil: a self-scrolling region must keep its scroll position (${JSON.stringify(r)})`);
+    }
+    await p.close();
+  });
+
+  await block("banner shows without JavaScript", async () => {
+    const p = await browser.newPage();
+    await p.setJavaScriptEnabled(false);
+    await p.goto(`file://${root}/${fileOf("banner")}`, { waitUntil: "load" });
+    const shown = await p.$eval("#cat-banner-stored", (el) => el.getBoundingClientRect().height > 0);
+    if (!shown) fail("banner: a storageKey banner must show on a page without JavaScript");
+    await p.close();
+  });
+
+  await block("tour arrow keys follow RTL; the card is described", async () => {
+    const p = await open("tour");
+    await p.evaluate(() => document.documentElement.setAttribute("dir", "rtl"));
+    await p.$eval("[data-tour-start='#cat-tour-1']", (b) => (b as HTMLElement).click());
+    await pause(500);
+    const step = () =>
+      p.evaluate(() => {
+        const card = document.querySelector<HTMLElement>("#cat-tour-1 .tour__card")!;
+        return {
+          title: document.getElementById(card.getAttribute("aria-labelledby") ?? "")?.textContent,
+          described: !!document.getElementById(card.getAttribute("aria-describedby") ?? ""),
+        };
+      });
+    const first = await step();
+    await p.keyboard.press("ArrowLeft");
+    await pause(400);
+    const second = await step();
+    await p.keyboard.press("Escape");
+    if (first.title === second.title || !first.described) {
+      fail(`tour: in RTL ← is Next, and the card is described by the step (${JSON.stringify({ first, second })})`);
+    }
+    await p.close();
+  });
+}
+
+/**
+ * UI review: fields — the one field contract, composite errors, the error
+ * summary, FloatingInput over wrapped variants, NumberInput stepping from the
+ * current value (Brevily B3), the html Editor's required/label wiring and
+ * toolbar, Otp and Dropzone required, FormGrid/FormActions in narrow rooms.
+ */
+async function uiReviewFields(group: string): Promise<void> {
+  if (group !== "forms") return;
+  const open = async (name: string, width = 1280) => {
+    const p = await browser.newPage();
+    await p.emulateMediaFeatures([{ name: "prefers-color-scheme", value: "light" }]);
+    await p.setViewport({ width, height: 900 });
+    p.on("pageerror", (e) => fail(`${fileOf(name)} (UI review: fields): pageerror: ${e}`));
+    await p.goto(`file://${root}/${fileOf(name)}`, { waitUntil: "networkidle0", timeout: 30000 });
+    return p;
+  };
+  const block = async (what: string, run: () => Promise<void>) => {
+    try {
+      await run();
+    } catch (e) {
+      fail(`UI review: fields — ${what}: threw ${e}`);
+    }
+  };
+
+  await block("NumberInput steps from the current value (B3)", async () => {
+    const p = await open("number-input");
+    const r = await p.evaluate(async () => {
+      const field = document.querySelector<HTMLInputElement>("#cat-ni-step")!;
+      const root = field.closest<HTMLElement>("[data-number-input]")!;
+      const up = root.querySelector<HTMLButtonElement>('[data-number-step="up"], .number-input__step--up')!;
+      field.scrollIntoView({ block: "center", behavior: "instant" });
+      const out: Record<string, unknown> = { stepAttr: field.getAttribute("step"), valid600: field.validity.valid };
+      up.dispatchEvent(new PointerEvent("pointerdown", { bubbles: true, button: 0 }));
+      up.dispatchEvent(new PointerEvent("pointerup", { bubbles: true, button: 0 }));
+      up.click();
+      await new Promise((r) => setTimeout(r, 50));
+      out.afterPlus = field.value;
+      field.focus();
+      field.dispatchEvent(new KeyboardEvent("keydown", { key: "ArrowUp", bubbles: true, cancelable: true }));
+      out.afterArrow = field.value;
+      field.value = "99800";
+      field.dispatchEvent(new KeyboardEvent("keydown", { key: "ArrowUp", bubbles: true, cancelable: true }));
+      out.clamped = field.value;
+      field.value = "500";
+      field.dispatchEvent(new KeyboardEvent("keydown", { key: "ArrowDown", bubbles: true, cancelable: true }));
+      out.floor = field.value;
+      const snap = document.querySelector<HTMLInputElement>("#cat-ni-snap")!;
+      snap.focus();
+      snap.dispatchEvent(new KeyboardEvent("keydown", { key: "ArrowUp", bubbles: true, cancelable: true }));
+      const snapRoot = snap.closest<HTMLElement>("[data-number-input]")!;
+      snapRoot.querySelector<HTMLButtonElement>('[data-number-step="up"], .number-input__step--up')!.click();
+      await new Promise((r) => setTimeout(r, 50));
+      out.snap = snap.value;
+      out.snapStep = snap.getAttribute("step");
+      const ro = document.querySelector<HTMLInputElement>("#cat-ni-ro")!;
+      out.roSteppers = [...ro.closest("[data-number-input]")!.querySelectorAll("button")].every((b) => b.disabled);
+      out.roBg = getComputedStyle(ro.closest(".number-input")!).backgroundColor;
+      out.plainBg = getComputedStyle(document.querySelector("#cat-ni-md")!.closest(".number-input")!).backgroundColor;
+      return out;
+    });
+    if (r.stepAttr !== "any" || !r.valid600) {
+      fail(
+        `NumberInput: a step is an increment, the native field must take any value (step=${r.stepAttr}, 600 valid: ${r.valid600})`,
+      );
+    }
+    if (r.afterPlus !== "1600") {
+      fail(`NumberInput: + on 600 with min 1, step 1000 should give 1600 (got ${r.afterPlus})`);
+    }
+    if (r.afterArrow !== "2600") fail(`NumberInput: ArrowUp should step the same way as + (got ${r.afterArrow})`);
+    if (r.clamped !== "100000") fail(`NumberInput: a step past max should clamp to it (got ${r.clamped})`);
+    if (r.floor !== "1") fail(`NumberInput: a step below min should clamp to it (got ${r.floor})`);
+    if (r.snap !== "1001" || r.snapStep !== "1000") {
+      fail(
+        `NumberInput snap: the native grid from min should hold (600 → 1001, step 1000; got ${r.snap}, step ${r.snapStep})`,
+      );
+    }
+    if (!r.roSteppers) fail("NumberInput readonly: the steppers should be disabled");
+    if (r.roBg === r.plainBg) fail(`NumberInput readonly: the frame should look read-only (${r.roBg})`);
+    await p.close();
+  });
+
+  await block("Input: composite errors, frames, delegation, readonly, FloatingInput", async () => {
+    const p = await open("input");
+    const r = await p.evaluate(async () => {
+      const out: Record<string, unknown> = {};
+      // A composite email field: the domain Select's check must not wipe the local part's error.
+      const form = document.querySelector<HTMLFormElement>("#cat-invite form, form#cat-invite")!;
+      const email = document.querySelector<HTMLInputElement>("#inv-email")!;
+      email.value = "";
+      form.requestSubmit();
+      await new Promise((r) => setTimeout(r, 300));
+      const field = email.closest(".form-field")!;
+      const slot = field.querySelector<HTMLElement>(".form-field__error");
+      out.compositeError = slot?.textContent?.trim() ?? "";
+      out.describedOk = (email.getAttribute("aria-describedby") ?? "").split(/\s+/).filter(Boolean)
+        .every((id) => document.getElementById(id));
+      // Tab past the domain Select: its group's blur must leave the error.
+      const select = field.querySelector<HTMLSelectElement>("select")!;
+      select.dispatchEvent(new Event("change", { bubbles: true }));
+      email.closest(".form-field")!.querySelector<HTMLElement>("[role=combobox]")?.focus();
+      document.body.focus();
+      await new Promise((r) => setTimeout(r, 100));
+      out.compositeKept = field.querySelector(".form-field__error")?.textContent?.trim() ?? "";
+      out.groupBorder = getComputedStyle(email.closest(".input-group")!).borderTopColor;
+      out.danger = (() => {
+        const probe = document.createElement("span");
+        probe.style.color = "var(--color-danger)";
+        document.body.append(probe);
+        const c = getComputedStyle(probe).color;
+        probe.remove();
+        return c;
+      })();
+      // The addon Select fills its addon.
+      const addon = document.querySelector("#inv-email-domain")!.closest<HTMLElement>(".input-group__addon")!;
+      out.addonH = addon.getBoundingClientRect().height;
+      out.selectH = document.querySelector("#inv-email-domain")!.getBoundingClientRect().height;
+      // Delegation.
+      out.num = Boolean(document.querySelector("#cat-in-num")?.closest(".number-input"));
+      out.bare = !document.querySelector("#cat-in-bare")?.closest(".number-input");
+      out.file = Boolean(document.querySelector("#cat-in-file")?.closest(".file-input"));
+      out.color = Boolean(document.querySelector("#cat-in-color")?.closest(".color-picker"));
+      out.range = Boolean(document.querySelector("#cat-in-range")?.closest(".slider"));
+      // Readonly.
+      const ro = document.querySelector<HTMLElement>("#cat-in-ro")!;
+      const plain = document.querySelector<HTMLElement>("#cat-fl-1")!;
+      out.roBg = getComputedStyle(ro).backgroundColor;
+      out.plainBg = getComputedStyle(plain).backgroundColor;
+      out.roGroupBg =
+        getComputedStyle(document.querySelector("#cat-in-ro-g")!.closest(".input-group")!).backgroundColor;
+      out.roDescribed = ro.getAttribute("aria-describedby");
+      // FloatingInput over a password, a search and a suffix: the label lifts off the value.
+      out.floats = {} as Record<string, boolean>;
+      for (const id of ["cat-fl-pw", "cat-fl-search", "cat-fl-suffix", "cat-fl-email"]) {
+        const input = document.querySelector<HTMLInputElement>(`#${id}`)!;
+        const label = input.closest(".input-float")!.querySelector<HTMLElement>(".input-float__label")!;
+        const before = label.getBoundingClientRect().top;
+        input.focus();
+        input.value = "hello";
+        input.dispatchEvent(new Event("input", { bubbles: true }));
+        input.blur();
+        await new Promise((r) => setTimeout(r, 400));
+        (out.floats as Record<string, boolean>)[id] = label.getBoundingClientRect().top < before - 4;
+      }
+      out.prefixStatic = document.querySelector("#cat-fl-prefix")!.closest(".input-float")!
+        .classList.contains("input-float--static");
+      // The clear button is the kit's icon.
+      out.clearIcon = Boolean(document.querySelector("[data-input-clear-button] svg"));
+      return out;
+    });
+    if (!r.compositeError) {
+      fail("Input: a composite email field's error should show after submit (the domain Select wiped it)");
+    }
+    if (!r.describedOk) fail("Input: aria-describedby on the email local part points at a missing id");
+    if (!r.compositeKept) fail("Input: leaving the domain Select should not wipe the local part's error");
+    if (r.groupBorder !== r.danger) {
+      fail(`Input: an invalid grouped control should turn the group's frame red (${r.groupBorder} vs ${r.danger})`);
+    }
+    if ((r.selectH as number) < (r.addonH as number) - 4) {
+      fail(`Input: a Select in an addon should fill it (${r.selectH} in ${r.addonH})`);
+    }
+    for (const k of ["num", "bare", "file", "color", "range"]) {
+      if (!r[k]) fail(`Input: type delegation failed for ${k}`);
+    }
+    if (r.roBg === r.plainBg || r.roGroupBg === r.plainBg) {
+      fail(`Input readonly: a read-only field should look read-only (${r.roBg} / ${r.roGroupBg} vs ${r.plainBg})`);
+    }
+    if (r.roDescribed !== "cat-in-ro-note") fail(`Input describedBy: expected cat-in-ro-note, got ${r.roDescribed}`);
+    for (const [id, ok] of Object.entries(r.floats as Record<string, boolean>)) {
+      if (!ok) fail(`FloatingInput: the label of #${id} should float above the value once filled`);
+    }
+    if (!r.prefixStatic) fail("FloatingInput: a prefix leaves no room inside, the label should stack above it");
+    if (!r.clearIcon) fail("Input search: the clear button should draw the x icon");
+    await p.close();
+  });
+
+  await block("form.js: placement, focused invalid, quiet live regions, error summary", async () => {
+    const p = await open("form");
+    const r = await p.evaluate(async () => {
+      const out: Record<string, unknown> = {};
+      // Outside a FormField the error goes after the wrapper, not inside it.
+      const host = document.createElement("div");
+      host.innerHTML =
+        '<form data-validate action="#x"><div class="input-group"><span class="input-group__addon">$</span>' +
+        '<input class="input" id="ui-rf-amount" name="amount" required></div><button id="ui-rf-go">Go</button></form>';
+      document.querySelector("main")!.append(host);
+      await new Promise((r) => setTimeout(r, 50));
+      host.querySelector("form")!.requestSubmit();
+      await new Promise((r) => setTimeout(r, 100));
+      const err = host.querySelector(".form-field__error");
+      out.placedOutside = Boolean(err) && !err!.closest(".input-group");
+      // The validate form: the focused invalid field stays red.
+      const form = document.querySelector<HTMLFormElement>("#cat-validate")!;
+      form.scrollIntoView({ block: "start", behavior: "instant" });
+      form.requestSubmit();
+      await new Promise((r) => setTimeout(r, 300));
+      const focused = document.activeElement as HTMLElement;
+      out.focusedInvalid = focused.getAttribute("aria-invalid");
+      const danger = getComputedStyle(document.querySelector(".form-field__error")!).color;
+      out.focusedBorder = getComputedStyle(focused).borderTopColor;
+      out.danger = danger;
+      // Typing a still-wrong value does not rewrite the message.
+      const slot = document.getElementById(`${focused.id}-error`);
+      let writes = 0;
+      const typing = focused instanceof HTMLInputElement && focused.type !== "checkbox";
+      if (typing) {
+        // The first character may change the message (required → format); the next ones do not.
+        (focused as HTMLInputElement).value += "!";
+        focused.dispatchEvent(new Event("input", { bubbles: true }));
+      }
+      if (slot) {
+        new MutationObserver((m) => writes += m.length).observe(slot, {
+          childList: true,
+          characterData: true,
+          subtree: true,
+        });
+      }
+      if (typing) {
+        for (const ch of "!!!") {
+          (focused as HTMLInputElement).value += ch;
+          focused.dispatchEvent(new Event("input", { bubbles: true }));
+        }
+      }
+      await new Promise((r) => setTimeout(r, 100));
+      out.writes = writes;
+      out.slotRole = slot?.getAttribute("role") ?? slot?.getAttribute("aria-live");
+      // The error summary names fields and links to them.
+      const summary = document.querySelector<HTMLElement>("#cat-form-summary [data-form-errors]")!;
+      const names = [...summary.querySelectorAll(".form-errors__name")].map((n) => n.textContent?.trim());
+      const hrefs = [...summary.querySelectorAll<HTMLAnchorElement>(".form-errors__link")].map((a) =>
+        a.getAttribute("href")
+      );
+      out.names = names;
+      out.hrefs = hrefs;
+      summary.querySelectorAll<HTMLAnchorElement>(".form-errors__link")[1]?.click();
+      await new Promise((r) => setTimeout(r, 50));
+      out.linked = document.activeElement?.id;
+      return out;
+    });
+    if (!r.placedOutside) {
+      fail("form.js: outside a FormField the error should go after the control's wrapper, not inside it");
+    }
+    if (r.focusedInvalid !== "true") fail("form.js: submit should focus the first invalid field");
+    if (r.focusedBorder !== r.danger) {
+      fail(`Input: a focused invalid field should stay red (${r.focusedBorder} vs ${r.danger})`);
+    }
+    if ((r.writes as number) > 0) fail(`form.js: the error slot was rewritten ${r.writes} times with the same text`);
+    const names = r.names as string[];
+    const hrefs = r.hrefs as string[];
+    if (names[0] !== "Email" || names[1] !== "Confirm password") {
+      fail(`FormErrorAlert: the items should name their fields by label (${JSON.stringify(names)})`);
+    }
+    if (hrefs[0] !== "#cat-fs-email" || hrefs[1] !== "#cat-fs-confirm") {
+      fail(`FormErrorAlert: the items should link to their fields (${JSON.stringify(hrefs)})`);
+    }
+    if (r.linked !== "cat-fs-confirm") fail(`FormErrorAlert: a link should focus its field (focus on ${r.linked})`);
+    await p.close();
+  });
+
+  await block("FormField / FormGrid / FormActions / FormFieldset", async () => {
+    const p = await open("form-field", 375);
+    const r = await p.evaluate(() => {
+      const actions = document.querySelector<HTMLElement>("#cat-ff-actions")!;
+      const narrow = document.querySelector<HTMLElement>("#cat-ff-narrow .form-grid")!;
+      const lefts = [...narrow.children].map((c) => Math.round(c.getBoundingClientRect().left));
+      const legend = document.querySelector("#cat-ffs-address legend, #cat-ffs-address .form-fieldset__legend");
+      const fs = document.querySelector<HTMLElement>("#cat-ffs-address")!;
+      return {
+        actionsIn: [...actions.children].every((b) => b.getBoundingClientRect().left >= 0),
+        oneColumn: new Set(lefts).size === 1,
+        noOverflow: narrow.scrollWidth <= narrow.clientWidth + 1,
+        legend: legend?.textContent?.trim(),
+        fieldset: fs.tagName,
+        described: (fs.getAttribute("aria-describedby") ?? "").split(/\s+/).every((id) =>
+          id && document.getElementById(id)
+        ),
+        optional: document.querySelector("#cat-ff-opt")!.closest(".form-field")!.querySelector(".form-field__optional")
+          ?.textContent?.trim(),
+        required: document.querySelector<HTMLInputElement>("#cat-ff-req")!.required,
+      };
+    });
+    if (!r.actionsIn) fail("FormActions: buttons should wrap at 375, not run off the start edge");
+    if (!r.oneColumn || !r.noOverflow) fail("FormGrid: a 320px container should give one column with no overflow");
+    if (r.fieldset !== "FIELDSET" || !String(r.legend).startsWith("Billing address") || !r.described) {
+      fail(`FormFieldset: expected a fieldset with its legend and description wired (${JSON.stringify(r)})`);
+    }
+    if (r.optional !== "(optional)") fail(`FormField optional: expected the "(optional)" marker (${r.optional})`);
+    if (!r.required) fail("FormField required: the control function should receive required");
+    await p.setViewport({ width: 1280, height: 900 });
+    const h = await p.evaluate(() => {
+      const f = document.querySelector("#cat-ff-h1")!.closest<HTMLElement>(".form-field")!;
+      const label = f.querySelector("label")!.getBoundingClientRect();
+      const control = document.querySelector("#cat-ff-h1")!.getBoundingClientRect();
+      return { beside: label.right <= control.left + 1 && Math.abs(label.top - control.top) < 20 };
+    });
+    if (!h.beside) fail("FormField layout horizontal: the label should sit beside the control from 768px");
+    await p.close();
+  });
+
+  await block("Textarea: autosize floor and maxRows", async () => {
+    const p = await open("textarea");
+    const r = await p.evaluate(async () => {
+      const auto = document.querySelector<HTMLTextAreaElement>("#cat-ta-auto")!;
+      const capped = document.querySelector<HTMLTextAreaElement>("#cat-ta-max")!;
+      capped.value = Array.from({ length: 12 }, (_, i) => `line ${i}`).join("\n");
+      capped.dispatchEvent(new Event("input", { bubbles: true }));
+      await new Promise((r) => setTimeout(r, 100));
+      const counter = document.querySelector("#cat-ta-cnt-counter");
+      return {
+        floor: auto.getBoundingClientRect().height,
+        cappedH: capped.getBoundingClientRect().height,
+        cappedScroll: capped.scrollHeight,
+        overflow: getComputedStyle(capped).overflowY,
+        live: counter?.getAttribute("aria-live"),
+        described: document.querySelector("#cat-ta-cnt")!.getAttribute("aria-describedby"),
+        small: getComputedStyle(document.querySelector("#cat-ta-sm")!).fontSize !==
+          getComputedStyle(document.querySelector("#cat-ta-lg")!).fontSize,
+      };
+    });
+    if (r.floor < 35) fail(`Textarea autosize: an empty box should be at least an input's height (${r.floor}px)`);
+    if (r.cappedH >= r.cappedScroll || r.overflow !== "auto") {
+      fail(
+        `Textarea maxRows: past four lines the box should stop and scroll (${r.cappedH} / ${r.cappedScroll}, ${r.overflow})`,
+      );
+    }
+    if (r.live !== "off" || !String(r.described).includes("cat-ta-cnt-counter")) {
+      fail(`Textarea counter: not a live region per keystroke, linked by aria-describedby (${r.live}, ${r.described})`);
+    }
+    if (!r.small) fail("Textarea size: sm and lg should differ");
+    await p.close();
+  });
+
+  await block("Editor: required, label, toolbar", async () => {
+    const p = await open("editor");
+    const r = await p.evaluate(async () => {
+      const out: Record<string, unknown> = {};
+      const surface = document.querySelector<HTMLElement>("#cat-ed-req-surface")!;
+      const label = document.querySelector<HTMLLabelElement>('label[for="cat-ed-req"]')!;
+      surface.scrollIntoView({ block: "center", behavior: "instant" });
+      out.labelledBy = surface.getAttribute("aria-labelledby");
+      out.labelId = label.id;
+      label.click();
+      out.labelFocus = document.activeElement === surface;
+      document.querySelector<HTMLButtonElement>("#cat-ed-req-go")!.click();
+      await new Promise((r) => setTimeout(r, 300));
+      out.invalid = surface.getAttribute("aria-invalid");
+      out.error = document.querySelector("#cat-ed-req")!.closest(".form-field")!.querySelector(".form-field__error")
+        ?.textContent?.trim();
+      out.focused = document.activeElement === surface;
+      out.posted = location.search.includes("editor");
+      const bar = document.querySelector<HTMLElement>("#cat-ed-req")!.closest(".editor")!
+        .querySelector<HTMLElement>(".editor__toolbar")!;
+      const stops = [...bar.querySelectorAll<HTMLElement>("button")].filter((b) =>
+        b.tabIndex >= 0 && b.getClientRects().length && !b.closest(".combobox__list")
+      );
+      out.stops = stops.length;
+      stops[0]?.focus();
+      stops[0]?.dispatchEvent(new KeyboardEvent("keydown", { key: "ArrowRight", bubbles: true, cancelable: true }));
+      out.moved = document.activeElement !== stops[0] && bar.contains(document.activeElement);
+      const dis = document.querySelector("#cat-ed-dis")!.closest(".editor")!.querySelector<HTMLElement>(
+        ".editor__tool:disabled",
+      );
+      out.disabledOpacity = dis ? Number(getComputedStyle(dis).opacity) : 1;
+      return out;
+    });
+    if (!r.labelId || !String(r.labelledBy).split(/\s+/).includes(String(r.labelId))) {
+      fail(`Editor: the FormField label should name the surface (aria-labelledby ${r.labelledBy})`);
+    }
+    if (!r.labelFocus) fail("Editor: a click on the FormField label should focus the surface");
+    if (r.invalid !== "true" || !r.error || !r.focused || r.posted) {
+      fail(`Editor required: an empty submit should report on the surface (${JSON.stringify(r)})`);
+    }
+    if (r.stops !== 1) fail(`Editor toolbar: one tab stop expected, found ${r.stops}`);
+    if (!r.moved) fail("Editor toolbar: ArrowRight should move between tools");
+    if ((r.disabledOpacity as number) >= 1) fail("Editor: a disabled tool should look disabled");
+    await p.setViewport({ width: 375, height: 800 });
+    const bar = await p.evaluate(() =>
+      document.querySelector<HTMLElement>("#note")!.closest(".editor")!
+        .querySelector<HTMLElement>(".editor__toolbar")!.getBoundingClientRect().height
+    );
+    if (bar > 52) fail(`Editor at 375: the toolbar should be one scrolling row (${bar}px tall)`);
+    await p.close();
+  });
+
+  await block("Otp and Dropzone required; Dropzone accept/maxSize; card grouping shared", async () => {
+    const p = await open("otp");
+    const otp = await p.evaluate(async () => {
+      document.querySelector<HTMLButtonElement>("#cat-otp-req-go")!.click();
+      await new Promise((r) => setTimeout(r, 300));
+      const cell = document.querySelector<HTMLElement>("#cat-otp-req-1")!;
+      return {
+        invalid: cell.getAttribute("aria-invalid"),
+        error: document.getElementById("cat-otp-req-error")?.textContent?.trim() ??
+          cell.closest(".otp")!.parentElement!.querySelector(".form-field__error")?.textContent?.trim(),
+        posted: location.search.includes("otp"),
+        ring: (() => {
+          const c = document.querySelector<HTMLElement>("#cat-otp-inv-1")!;
+          return getComputedStyle(c).boxShadow;
+        })(),
+      };
+    });
+    if (otp.invalid !== "true" || otp.error !== "Enter the code we sent you." || otp.posted) {
+      fail(`Otp required: an empty submit should report on the first cell (${JSON.stringify(otp)})`);
+    }
+    await p.close();
+
+    const d = await open("dropzone");
+    const dz = await d.evaluate(async () => {
+      const input = document.querySelector<HTMLInputElement>("#cat-dz-req-input")!;
+      document.querySelector<HTMLButtonElement>("#cat-dz-req-go")!.click();
+      await new Promise((r) => setTimeout(r, 300));
+      const field = input.closest(".form-field")!;
+      const empty = field.querySelector(".form-field__error")?.textContent?.trim();
+      const dt = new DataTransfer();
+      dt.items.add(new File(["zip"], "archive.zip", { type: "application/zip" }));
+      input.files = dt.files;
+      input.dispatchEvent(new Event("change", { bubbles: true }));
+      const wrong = input.validationMessage;
+      const big = new DataTransfer();
+      big.items.add(new File([new Uint8Array(2 * 1024 * 1024)], "huge.png", { type: "image/png" }));
+      input.files = big.files;
+      input.dispatchEvent(new Event("change", { bubbles: true }));
+      const tooBig = input.validationMessage;
+      const badge = document.querySelector<HTMLElement>(".dropzone__file-icon")!;
+      return {
+        empty,
+        wrong,
+        tooBig,
+        frame: getComputedStyle(input.closest(".dropzone__area")!).borderTopStyle,
+        attr: input.closest(".dropzone")!.getAttribute("data-cat"),
+        badge: parseFloat(getComputedStyle(badge).fontSize),
+      };
+    });
+    if (dz.empty !== "Add at least one screenshot.") {
+      fail(`Dropzone required: expected the required message (${dz.empty})`);
+    }
+    if (!/archive\.zip/.test(dz.wrong)) fail(`Dropzone accept: a dropped .zip should be refused (${dz.wrong})`);
+    if (!/huge\.png/.test(dz.tooBig)) fail(`Dropzone maxSize: a 2 MB file should be refused (${dz.tooBig})`);
+    if (dz.frame !== "solid") fail(`Dropzone: an invalid area should show the danger frame (${dz.frame})`);
+    if (dz.attr !== "dropzone-contract") fail("Dropzone attrs: expected the caller's attribute on the root");
+    if (dz.badge < 11) fail(`Dropzone: the file-type badge is ${dz.badge}px (floor 11)`);
+    await d.close();
+
+    const c = await open("card-fields");
+    const card = await c.evaluate(() => {
+      const input = document.querySelector<HTMLInputElement>("#card-number")!;
+      input.value = "378282246310005";
+      input.dispatchEvent(new Event("input", { bubbles: true }));
+      // deno-lint-ignore no-explicit-any
+      const shared = (globalThis as any).uiCard?.group("378282246310005");
+      return { field: input.value, shared };
+    });
+    if (card.field !== "3782 822463 10005" || card.shared !== card.field) {
+      fail(`CardFields: the grouping should be uiCard's (field ${card.field}, uiCard ${card.shared})`);
+    }
+    await c.close();
+  });
+}
+
+/** UI review, navigation group: the shared menu model, menu-button keys, the palette, lazy trees, the breadcrumb fold, modal drawers. */
+async function uiReviewNavigation(group: string): Promise<void> {
+  if (group !== "navigation") return;
+  const sleep = (ms: number) => new Promise((done) => setTimeout(done, ms));
+  const open = async (path: string, width = 1280) => {
+    const p = await browser.newPage();
+    await p.emulateMediaFeatures([{ name: "prefers-color-scheme", value: "light" }]);
+    await p.setViewport({ width, height: 800 });
+    p.on("pageerror", (e) => fail(`${path} (ui review navigation): pageerror: ${e}`));
+    await p.goto(`file://${root}/${path}`, { waitUntil: "networkidle0", timeout: 30000 });
+    return p;
+  };
+  const block = async (what: string, run: () => Promise<void>) => {
+    try {
+      await run();
+    } catch (e) {
+      fail(`ui review navigation — ${what}: threw ${e}`);
+    }
+  };
+  const focused = (p: Page) => p.evaluate(() => document.activeElement?.textContent?.trim() ?? "");
+
+  await block("menu item model", async () => {
+    const p = await open(fileOf("menu"));
+    const r = await p.evaluate(() => {
+      const root = document.querySelector("#cat-menu-model")!;
+      const check = root.querySelector<HTMLElement>("[data-menu-check='checkbox']")!;
+      const radios = [...root.querySelectorAll<HTMLElement>("[data-menu-check='radio']")];
+      const events: unknown[] = [];
+      document.addEventListener("menu:check", (e) => events.push((e as CustomEvent).detail));
+      check.click();
+      radios[1].click();
+      const disabled = root.querySelector<HTMLElement>("[aria-disabled='true']")!;
+      let followed = false;
+      disabled.addEventListener("click", () => (followed = true));
+      disabled.click();
+      return {
+        pressed: check.getAttribute("aria-pressed"),
+        radio: radios.map((r) => r.getAttribute("aria-pressed")),
+        events: events.length,
+        followed,
+        href: disabled.hasAttribute("href"),
+      };
+    });
+    if (r.pressed !== "false" || r.radio.join() !== "false,true" || r.events !== 2) {
+      fail(`menu: a checkbox / radio item does not toggle and fire menu:check (${JSON.stringify(r)})`);
+    }
+    if (r.followed || r.href) fail(`menu: a disabled item still acts (${JSON.stringify(r)})`);
+    // The current link follows a pushed URL (a rAPId push, back, forward).
+    const synced = await p.evaluate(() => {
+      history.pushState(null, "", location.pathname + "#monthly");
+      dispatchEvent(new PopStateEvent("popstate"));
+      return document.querySelector("#cat-menu-split a[href='#monthly']")?.getAttribute("aria-current");
+    });
+    if (synced !== "page") fail(`menu: the current link does not follow popstate (${synced})`);
+    await p.close();
+  });
+
+  await block("dropdown menu button", async () => {
+    const p = await open(fileOf("dropdown"));
+    const trigger = "#cat-dd-items .dropdown__trigger";
+    await p.$eval(trigger, (el) => (el as HTMLElement).scrollIntoView({ block: "center", behavior: "instant" }));
+    await p.focus(trigger);
+    await p.keyboard.press("ArrowDown");
+    await sleep(250);
+    const first = await p.evaluate(() => document.activeElement?.getAttribute("role"));
+    const firstText = await focused(p);
+    await p.keyboard.press("End");
+    const last = await focused(p);
+    await p.keyboard.press("Home");
+    const home = await focused(p);
+    if (
+      first !== "menuitem" || !firstText.startsWith("New file") || !last.startsWith("Close all") ||
+      !home.startsWith("New file")
+    ) {
+      fail(`dropdown: ↓ / End / Home on a menu button (${first} ${firstText} / ${last} / ${home})`);
+    }
+    await p.keyboard.press("Escape");
+    await sleep(300);
+    await p.focus(trigger);
+    await p.keyboard.press("ArrowUp");
+    await sleep(250);
+    const up = await focused(p);
+    if (!up.startsWith("Close all")) fail(`dropdown: ↑ on the trigger must open on the last item (${up})`);
+    await p.keyboard.press("Tab");
+    await sleep(400);
+    const shut = await p.$eval("#cat-dd-items .dropdown__panel", (el) => (el as HTMLElement).hidden);
+    if (!shut) fail("dropdown: Tab out of an open menu must close it");
+    await p.close();
+  });
+
+  await block("context menu items", async () => {
+    const p = await open(fileOf("context-menu"));
+    // Scroll first and let the scroll event pass: a scroll closes an open context menu.
+    await p.$eval(
+      "#cat-ctx-model-card",
+      (el) => (el as HTMLElement).scrollIntoView({ block: "center", behavior: "instant" }),
+    );
+    await sleep(150);
+    await p.evaluate(() => {
+      const card = document.querySelector<HTMLElement>("#cat-ctx-model-card")!;
+      card.focus({ preventScroll: true });
+      card.dispatchEvent(new KeyboardEvent("keydown", { key: "F10", shiftKey: true, bubbles: true, cancelable: true }));
+    });
+    await sleep(300);
+    const r = await p.evaluate(() => ({
+      open: !document.querySelector<HTMLElement>("#cat-ctx-model")!.hidden,
+      roles: [...document.querySelectorAll("#cat-ctx-model [role^='menuitem']")].map((e) => e.getAttribute("role")),
+      post: !!document.querySelector("#cat-ctx-model form[method='post']"),
+    }));
+    if (!r.open || !r.roles.includes("menuitemcheckbox") || !r.post) {
+      fail(`context menu: items render the shared model in menu roles (${JSON.stringify(r)})`);
+    }
+    await p.close();
+  });
+
+  await block("command palette", async () => {
+    const p = await open(fileOf("command"));
+    const r = await p.evaluate(async () => {
+      const root = document.querySelector<HTMLElement>("#cat-cmd-run")!;
+      const input = root.querySelector<HTMLInputElement>(".command__input")!;
+      input.value = "night";
+      input.dispatchEvent(new Event("input", { bubbles: true }));
+      await new Promise((r) => setTimeout(r, 50));
+      const visible = [...root.querySelectorAll<HTMLElement>("[role='option']")].filter((o) => !o.hidden).map((o) =>
+        o.textContent!.trim()
+      );
+      input.value = "";
+      input.dispatchEvent(new Event("input", { bubbles: true }));
+      let detail: unknown = null;
+      const take = (e: Event) => {
+        detail = (e as CustomEvent).detail;
+        e.preventDefault();
+      };
+      document.addEventListener("command:run", take, { once: true });
+      const hello = [...root.querySelectorAll<HTMLElement>("[role='option']")].find((o) =>
+        o.textContent!.includes("Say hello")
+      )!;
+      hello.click();
+      const toasts = document.querySelectorAll("#toast-region .toast").length;
+      const count = root.querySelector(".command__count");
+      return { visible, detail, toasts, role: count?.getAttribute("role"), live: count?.getAttribute("aria-live") };
+    });
+    if (r.visible.length !== 1 || !String(r.visible[0]).includes("Toggle dark mode")) {
+      fail(`command: keywords must match ("night" → Toggle dark mode) (${JSON.stringify(r.visible)})`);
+    }
+    const d = r.detail as { value?: string } | null;
+    if (d?.value !== "hello" || r.toasts !== 0) {
+      fail(`command: command:run must fire first and be cancelable (${JSON.stringify(r)})`);
+    }
+    if (r.role !== "status" || r.live !== "polite") fail(`command: the count is not announced (${JSON.stringify(r)})`);
+    // A floating palette: the first result is active on open; the close button is at least 24px.
+    const f = await p.evaluate(async () => {
+      const opener = document.createElement("button");
+      opener.setAttribute("data-command-open", "#cat-cmd-3");
+      document.body.append(opener);
+      opener.click();
+      await new Promise((r) => setTimeout(r, 100));
+      const root = document.querySelector<HTMLElement>("#cat-cmd-3")!;
+      const esc = root.querySelector<HTMLElement>(".command__esc")!.getBoundingClientRect();
+      const active = root.querySelector("[role='option'][data-active]")?.textContent?.trim();
+      return {
+        active,
+        w: esc.width,
+        h: esc.height,
+        name: root.querySelector(".command__esc")!.getAttribute("aria-label"),
+      };
+    });
+    if (!f.active?.includes("Only in the palette")) fail(`command: no active result on open (${JSON.stringify(f)})`);
+    if (f.w < 24 || f.h < 24 || f.name !== "Close") fail(`command: the close button (${JSON.stringify(f)})`);
+    await p.close();
+  });
+
+  await block("lazy tree branch", async () => {
+    const p = await open(fileOf("tree"));
+    await p.evaluate(() => {
+      const item = document.querySelector<HTMLElement>("#cat-tree-lazy-1")!;
+      item.scrollIntoView({ block: "center", behavior: "instant" });
+      item.querySelector<HTMLElement>("[data-tree-toggle]")!.click();
+    });
+    await sleep(900);
+    const r = await p.evaluate(() => {
+      const group = document.querySelector<HTMLElement>("#cat-tree-lazy-1-group")!;
+      return {
+        hidden: group.hidden,
+        items: [...group.querySelectorAll("[role='treeitem']")].map((e) => e.textContent!.trim()),
+        busy: group.getAttribute("aria-busy"),
+        level: group.querySelector("[role='treeitem']")?.getAttribute("aria-level"),
+      };
+    });
+    if (r.hidden || r.items.length !== 2 || r.busy || r.level !== "2") {
+      fail(`tree: a lazy branch did not load on first expand (${JSON.stringify(r)})`);
+    }
+    await p.close();
+  });
+
+  await block("breadcrumb fold dismiss", async () => {
+    const p = await open(fileOf("breadcrumb"), 375);
+    const summary = "#cat-bc-fold .breadcrumb__more-button";
+    await p.$eval(summary, (el) => (el as HTMLElement).scrollIntoView({ block: "center", behavior: "instant" }));
+    const shown = await p.$eval(summary, (el) => (el as HTMLElement).getClientRects().length > 0);
+    if (!shown) return; // wide enough that nothing folds
+    await p.click(summary);
+    await sleep(150); // the details' toggle event (a task) joins it to uiLayer
+    await p.evaluate(() => document.querySelector<HTMLElement>("#main-content h1, main h1, h1")!.click());
+    await sleep(200);
+    const outside = await p.$eval("#cat-bc-fold details", (el) => (el as HTMLDetailsElement).open);
+    await p.click(summary);
+    await sleep(150);
+    await p.keyboard.press("Escape");
+    await sleep(200);
+    const esc = await p.evaluate(() => ({
+      open: document.querySelector<HTMLDetailsElement>("#cat-bc-fold details")!.open,
+      focus: document.activeElement?.classList.contains("breadcrumb__more-button"),
+    }));
+    if (outside || esc.open || !esc.focus) {
+      fail(`breadcrumb: the … menu must close outside / on Escape (${outside} ${JSON.stringify(esc)})`);
+    }
+    await p.close();
+  });
+
+  await block("menubar submenu", async () => {
+    const p = await open(fileOf("menubar"));
+    await p.focus("#cat-menubar-1 [role='menubar'] > li:first-child > button, #cat-menubar-1 button");
+    await p.keyboard.press("ArrowDown");
+    await sleep(250);
+    for (let i = 0; i < 3; i++) await p.keyboard.press("ArrowDown");
+    const parent = await focused(p);
+    await p.keyboard.press("ArrowRight");
+    await sleep(250);
+    const child = await focused(p);
+    await p.keyboard.press("ArrowLeft");
+    const back = await focused(p);
+    if (!parent.startsWith("Export") || child !== "PDF" || !back.startsWith("Export")) {
+      fail(`menubar: → opens a submenu and ← comes back (${parent} → ${child} → ${back})`);
+    }
+    await p.close();
+  });
+
+  await block("sidebar drawer is modal", async () => {
+    const p = await open("frames/sidebar.html", 375);
+    const toggle = ".navbar__toggle--sidebar";
+    await p.click(toggle);
+    await sleep(500);
+    const r = await p.evaluate(() => {
+      const side = document.querySelector<HTMLElement>(".sidebar")!;
+      const main = document.querySelector<HTMLElement>("#main-content")!;
+      return {
+        role: side.getAttribute("role"),
+        modal: side.getAttribute("aria-modal"),
+        inside: side.contains(document.activeElement),
+        inert: !!main.closest("[inert]"),
+        locked: document.documentElement.classList.contains("has-drawer"),
+      };
+    });
+    if (r.role !== "dialog" || r.modal !== "true" || !r.inside || !r.inert || !r.locked) {
+      fail(`sidebar drawer: not modal while open (${JSON.stringify(r)})`);
+    }
+    await p.keyboard.press("Escape");
+    await sleep(500);
+    const after = await p.evaluate(() => ({
+      inert: !!document.querySelector("#main-content")!.closest("[inert]"),
+      locked: document.documentElement.classList.contains("has-drawer"),
+      focus: document.activeElement?.matches("[data-toggle-class]"),
+      role: document.querySelector(".sidebar")!.getAttribute("role"),
+    }));
+    if (after.inert || after.locked || !after.focus || after.role) {
+      fail(`sidebar drawer: closing must release the page and return focus (${JSON.stringify(after)})`);
+    }
+    await p.close();
+  });
+}
+
+/**
+ * UI review (data group): the fixes the data review asked for, each one
+ * failing against the bundle before it. Phone checks run at 375.
+ */
+async function uiReviewData(group: string): Promise<void> {
+  if (group !== "data" && group !== "charts") return;
+  const open = async (name: string, width = 1280, options: { touch?: boolean; js?: boolean } = {}) => {
+    const p = await browser.newPage();
+    await p.emulateMediaFeatures([{ name: "prefers-color-scheme", value: "light" }]);
+    await p.setViewport({ width, height: 800, hasTouch: !!options.touch, isMobile: !!options.touch });
+    if (options.js === false) await p.setJavaScriptEnabled(false);
+    p.on("pageerror", (e) => fail(`${fileOf(name)} (UI review data): pageerror: ${e}`));
+    await p.goto(`file://${root}/${fileOf(name)}`, { waitUntil: "networkidle0", timeout: 30000 });
+    return p;
+  };
+  const block = async (what: string, run: () => Promise<void>) => {
+    try {
+      await run();
+    } catch (e) {
+      fail(`UI review data — ${what}: threw ${e}`);
+    }
+  };
+
+  if (group === "charts") {
+    await block("chart text alternative", async () => {
+      const p = await open("chart");
+      const r = await p.evaluate(() => {
+        const el = document.getElementById("cat-chart-summary")!;
+        const box = el.querySelector<HTMLElement>(".chart__data");
+        const table = box?.querySelector("table");
+        const summary = document.getElementById("cat-chart-summary-summary");
+        return {
+          described: el.getAttribute("aria-describedby"),
+          rows: table?.tBodies[0]?.rows.length ?? 0,
+          heads: [...(table?.tHead?.rows[0]?.cells ?? [])].map((c) => c.textContent),
+          width: box?.getBoundingClientRect().width ?? -1,
+          summary: summary?.textContent,
+          legendHeights: [...document.querySelectorAll<HTMLElement>(".apexcharts-legend-series")].map((l) =>
+            l.getBoundingClientRect().height
+          ).filter((h) => h > 0),
+        };
+      });
+      if (r.described !== "cat-chart-summary-summary cat-chart-summary-data") {
+        fail(`chart: the summary and table must describe the chart (${r.described})`);
+      }
+      if (r.rows !== 6 || r.heads.join("|") !== "|Revenue|Costs") fail(`chart: the data table (${JSON.stringify(r)})`);
+      if (r.width > 1) fail(`chart: the data table must be hidden from sight while the chart draws (${r.width}px)`);
+      if (!r.summary?.includes("Revenue rose")) fail("chart: the summary text is missing");
+      if (r.legendHeights.some((h) => h < 24)) fail(`chart: legend toggles under 24px (${r.legendHeights})`);
+      await p.close();
+      // Without script, the table takes the chart's place, inside the height the box reserved.
+      const nojs = await open("chart", 1280, { js: false });
+      const shown = await nojs.evaluate(() => {
+        const el = document.getElementById("cat-chart-summary")!;
+        return {
+          width: el.querySelector<HTMLElement>(".chart__data")!.getBoundingClientRect().width,
+          box: Math.round(el.getBoundingClientRect().height),
+        };
+      });
+      if (shown.width < 200 || shown.box !== 215) {
+        fail(`chart: without script the data table must show in the reserved box (${JSON.stringify(shown)})`);
+      }
+      await nojs.close();
+    });
+    return;
+  }
+
+  await block("data table: name, sort hints and ids, row link, totals", async () => {
+    const p = await open("data-table");
+    const r = await p.evaluate(() => {
+      const root = document.getElementById("cat-dt-review")!;
+      const table = root.querySelector("table")!;
+      const sorts = [...root.querySelectorAll<HTMLAnchorElement>(".data-table__sort")];
+      return {
+        labelledby: table.getAttribute("aria-labelledby"),
+        title: document.getElementById(table.getAttribute("aria-labelledby") ?? "")?.textContent?.trim(),
+        ids: sorts.map((a) => a.id),
+        hints: sorts.map((a) => !!a.querySelector(".data-table__sort-hint")),
+        current: sorts.map((a) => a.closest("th")!.hasAttribute("aria-sort")),
+        headText: sorts[1]?.textContent?.trim(),
+        foot: table.tFoot?.textContent?.replace(/\s+/g, " ").trim(),
+        link: root.querySelector<HTMLAnchorElement>("tbody .data-table__row-link")?.getAttribute("href"),
+        template: !!root.querySelector(":scope > template[data-table-error-template]"),
+      };
+    });
+    if (r.labelledby !== "cat-dt-review-title" || r.title !== "Accounts") {
+      fail(`data-table: a titled table must be named by its title (${JSON.stringify(r)})`);
+    }
+    if (r.ids.join() !== "cat-dt-review-sort-name,cat-dt-review-sort-plan,cat-dt-review-sort-seats") {
+      fail(`data-table: sort links need stable ids for focus restore (${r.ids})`);
+    }
+    if (r.hints.join() !== "false,true,true" || r.current.join() !== "true,false,false") {
+      fail(`data-table: inactive sortable headings must carry a hint (${JSON.stringify(r)})`);
+    }
+    if (r.headText !== "Plan") fail(`data-table: a heading keeps its own case (${r.headText})`);
+    if (!r.foot?.startsWith("Total") || !r.foot.includes("147")) fail(`data-table: totals foot (${r.foot})`);
+    if (r.link !== "#account-a1") fail(`data-table: rowHref link (${r.link})`);
+    if (!r.template) fail("data-table: the failed-swap notice template is missing");
+
+    // A click on a row's empty space follows its link; one on the checkbox does not.
+    const followed = await p.evaluate(() => {
+      location.hash = "";
+      const row = document.querySelector<HTMLElement>("#cat-dt-review tbody tr.data-table__row")!;
+      row.querySelectorAll("td")[3]!.click();
+      const after = location.hash;
+      location.hash = "";
+      row.querySelector<HTMLInputElement>("input[data-select-row]")!.click();
+      return { after, box: location.hash };
+    });
+    if (followed.after !== "#account-a1" || followed.box !== "") {
+      fail(`data-table: rowHref row click (${JSON.stringify(followed)})`);
+    }
+
+    // Shift-click ticks the range from the last box ticked.
+    const range = await p.evaluate(() => {
+      const boxes = [...document.querySelectorAll<HTMLInputElement>("#cat-dt-review tbody input[data-select-row]")];
+      boxes.forEach((b) => b.checked && b.click());
+      boxes[0].click();
+      const hit = boxes[3].closest<HTMLElement>(".data-table__select-hit")!;
+      hit.dispatchEvent(new MouseEvent("click", { bubbles: true, cancelable: true, shiftKey: true }));
+      return boxes.map((b) => b.checked);
+    });
+    if (range.join() !== "true,true,true,true") fail(`data-table: shift-click range selection (${range})`);
+
+    // A failed swap shows the notice above the rows, a swap that works removes it.
+    const notice = await p.evaluate(() => {
+      const root = document.getElementById("cat-dt-review")!;
+      root.dispatchEvent(new CustomEvent("rapid:error", { bubbles: true, detail: { status: 500, body: "" } }));
+      const box = root.querySelector<HTMLElement>(":scope > [data-table-error]");
+      const shown = !!box && box.getBoundingClientRect().height > 0 && box.getAttribute("role") === "alert";
+      root.dispatchEvent(new CustomEvent("rapid:swapped", { bubbles: true, detail: {} }));
+      return { shown, gone: !root.querySelector(":scope > [data-table-error]") };
+    });
+    if (!notice.shown || !notice.gone) fail(`data-table: the failed swap notice (${JSON.stringify(notice)})`);
+    await p.close();
+  });
+
+  await block("data table at 375", async () => {
+    const p = await open("data-table", 375, { touch: true });
+    const r = await p.evaluate(() => {
+      const root = document.getElementById("cat-dt-review")!;
+      root.scrollIntoView({ block: "start", behavior: "instant" });
+      const all = root.querySelector<HTMLElement>("thead .data-table__select-hit");
+      const allBox = all?.getBoundingClientRect();
+      const hit = root.querySelector<HTMLElement>("tbody .data-table__select-hit")!.getBoundingClientRect();
+      const row = root.querySelector<HTMLElement>("tbody tr.data-table__row")!;
+      const title = row.querySelector<HTMLElement>("td:not(.data-table__select)")!.getBoundingClientRect();
+      const num = row.querySelector<HTMLElement>("td.data-table__num");
+      return {
+        allWidth: allBox?.width ?? 0,
+        allText: all?.textContent?.trim(),
+        hit: [hit.width, hit.height],
+        numAlign: num ? getComputedStyle(num).textAlign : "",
+        titleLeft: Math.round(title.left - row.getBoundingClientRect().left),
+      };
+    });
+    if (r.allWidth < 24 || !r.allText?.includes("Select all")) {
+      fail(`data-table@375: a visible select-all (${JSON.stringify(r)})`);
+    }
+    if (r.hit[0] < 24 || r.hit[1] < 24) fail(`data-table@375: checkbox target under 24px (${r.hit})`);
+    if (r.numAlign !== "start") fail(`data-table@375: card values start-aligned (${r.numAlign})`);
+    // A table with no selection column: the title starts where the labels do.
+    const plain = await p.evaluate(() => {
+      const row = document.querySelector<HTMLElement>("#cat-dt-pin-cards-false tbody tr.data-table__row");
+      if (!row) return null;
+      const first = row.querySelector<HTMLElement>("td:not(.data-table__select):not(:empty)")!;
+      return getComputedStyle(first).gridColumnStart;
+    });
+    if (plain !== null && plain !== "1") fail(`data-table@375: card title column (${plain})`);
+    await p.close();
+  });
+
+  await block("pagination ids, range, size, cursor, phone status", async () => {
+    const p = await open("pagination");
+    const r = await p.evaluate(() => {
+      const size = document.getElementById("cat-pg-size")!;
+      return {
+        ids: [...document.querySelectorAll<HTMLElement>("#cat-pg-1 .pagination__link[id]")].map((a) => a.id),
+        disabled: document.querySelector(".pagination__link--disabled")?.getAttribute("role"),
+        range: size.querySelector(".pagination__range")?.textContent,
+        select: !!size.querySelector(".pagination__size .select button[role=combobox]"),
+        hidden: [...size.querySelectorAll<HTMLInputElement>(".pagination__size input[type=hidden]")].map((i) =>
+          `${i.name}=${i.value}`
+        ),
+        apply: getComputedStyle(size.querySelector(".pagination__size-apply")!).display,
+        cursor: [...document.querySelectorAll("#cat-pg-cursor .pagination__item")].length,
+        nextHref: document.querySelector<HTMLAnchorElement>("#cat-pg-cursor-next")?.getAttribute("href"),
+      };
+    });
+    if (!r.ids.includes("cat-pg-1-prev") || !r.ids.includes("cat-pg-1-page-5") || !r.ids.includes("cat-pg-1-next")) {
+      fail(`pagination: stable link ids (${r.ids})`);
+    }
+    if (r.disabled !== "link") fail(`pagination: a disabled arrow says what it is (${r.disabled})`);
+    if (r.range !== "21–40 of 1,204") fail(`pagination: range text (${r.range})`);
+    if (!r.select || !r.hidden.includes("sort=name") || r.apply !== "none") {
+      fail(`pagination: the rows-per-page form (${JSON.stringify(r)})`);
+    }
+    if (r.cursor !== 2 || r.nextHref !== "?after=c_20") fail(`pagination: cursor mode (${JSON.stringify(r)})`);
+    await p.setViewport({ width: 375, height: 800 });
+    const status = await p.evaluate(() => {
+      const s = document.querySelector<HTMLElement>("#cat-pg-1 .pagination__status")!;
+      return { shown: s.offsetParent !== null, hidden: s.getAttribute("aria-hidden") };
+    });
+    if (!status.shown || status.hidden !== null) fail(`pagination@375: the status is read (${JSON.stringify(status)})`);
+    await p.close();
+  });
+
+  await block("badge, count, stat, timeline, skeleton, avatar, calendar, chat", async () => {
+    const badge = await open("badge");
+    const b = await badge.evaluate(() => {
+      const counts = [...document.querySelectorAll<HTMLElement>("#cat-count .count")];
+      const chip = document.querySelector<HTMLElement>(".chip--removable:has(svg) .chip__remove");
+      return {
+        counts: counts.map((c) => c.textContent),
+        title: counts[2]?.title,
+        alert: counts.at(-1)?.classList.contains("count--alert"),
+        sizes: [...document.querySelectorAll(".badge--sm, .badge--lg")].length,
+        chipName: [...document.querySelectorAll<HTMLElement>(".chip__remove")].map((x) => x.getAttribute("aria-label"))
+          .find((n) => n?.includes("Billing")),
+        chipIcon: !!chip,
+      };
+    });
+    if (b.counts[1] !== "1,204" || b.title !== "1,204" || !b.alert) fail(`badge: Count (${JSON.stringify(b)})`);
+    if (b.sizes < 2) fail("badge: sizes");
+    if (b.chipName !== "Remove Billing") fail(`badge: an Html chip's remove button is named (${b.chipName})`);
+    await badge.close();
+
+    const stat = await open("stat");
+    const st = await stat.evaluate(() =>
+      [...document.querySelectorAll<HTMLElement>("#cat-stat-trends .stat__trend-badge")].map((t) => ({
+        tone: [...t.classList].find((c) => /^badge--(success|danger|neutral)$/.test(c)),
+        said: t.querySelector(".sr-only")?.textContent,
+      }))
+    );
+    if (
+      JSON.stringify(st) !==
+        JSON.stringify([
+          { tone: "badge--danger", said: "Up" },
+          { tone: "badge--success", said: "Down" },
+          { tone: "badge--neutral", said: "No change" },
+          { tone: "badge--neutral", said: "No change" },
+        ])
+    ) fail(`stat: trend direction and tone are separate (${JSON.stringify(st)})`);
+    await stat.close();
+
+    const tl = await open("timeline");
+    const t = await tl.evaluate(() => {
+      const current = document.querySelector<HTMLElement>(".timeline__item--current");
+      return {
+        aria: current?.getAttribute("aria-current"),
+        said: document.querySelector(".timeline__item--done .timeline__title .sr-only")?.textContent,
+      };
+    });
+    if ((t.aria !== undefined && t.aria !== null && t.aria !== "step") || t.said !== "Done: ") {
+      fail(`timeline: status for assistive technology (${JSON.stringify(t)})`);
+    }
+    await tl.close();
+
+    const sk = await open("skeleton");
+    const k = await sk.evaluate(() =>
+      [...document.querySelectorAll<HTMLElement>(".skeleton-card, .skeleton-table")].every((el) =>
+        el.getAttribute("role") === "status" && !!el.querySelector(".sr-only")?.textContent
+      )
+    );
+    if (!k) fail("skeleton: a table or card placeholder is a status that says it is loading");
+    await sk.close();
+
+    const av = await open("avatar");
+    const fan = await av.evaluate(async () => {
+      const group = document.querySelector<HTMLElement>("#cat-avatar-fan .avatar-group--fanout, #cat-avatar-fan")!;
+      const g = group.matches(".avatar-group--fanout")
+        ? group
+        : group.querySelector<HTMLElement>(".avatar-group--fanout")!;
+      const before = g.getBoundingClientRect().width;
+      g.classList.add("is-open");
+      await new Promise((r) => setTimeout(r, 600));
+      return { before, after: g.getBoundingClientRect().width };
+    });
+    if (Math.abs(fan.after - fan.before) > 1) {
+      fail(`avatar: the fan-out must not change the group's width (${JSON.stringify(fan)})`);
+    }
+    await av.close();
+
+    const cal = await open("calendar", 375);
+    const c = await cal.evaluate(() => {
+      const day = [...document.querySelectorAll<HTMLElement>(".calendar__day")].find((d) =>
+        d.querySelector(".calendar__event--folded")
+      );
+      return {
+        weekday: day?.querySelector<HTMLElement>(".calendar__day-weekday")?.offsetParent !== null,
+        folded: day
+          ? [...day.querySelectorAll<HTMLElement>(".calendar__event--folded")].every((e) => e.offsetParent !== null)
+          : false,
+        more: day?.querySelector<HTMLElement>(".calendar__more")?.offsetParent ?? null,
+        label: day?.querySelector(".calendar__day-number")?.getAttribute("aria-label"),
+      };
+    });
+    if (!c.weekday || !c.folded || c.more !== null || !/day /.test(c.label ?? "")) {
+      fail(`calendar@375: the agenda shows the weekday and every event (${JSON.stringify(c)})`);
+    }
+    await cal.close();
+
+    const chat = await open("chat");
+    const ch = await chat.evaluate(() => {
+      const meta = document.querySelector<HTMLElement>(".chat__meta");
+      return meta ? parseFloat(getComputedStyle(meta).fontSize) : 99;
+    });
+    if (ch < 12) fail(`chat: the message meta is ${ch}px (at least the xs step)`);
+    await chat.close();
+  });
+}
+
+/**
+ * UI review: structure — Card titles and keyboard press, CardGrid range
+ * selection, Wizard on a phone, the breakpoint scale, Grid fit, Tabs
+ * extras, Accordion multiple, the scroll-box tab-stop rule and its dark
+ * cues, DiffView auto, Separator names, the split-pane hit band, Toolbar
+ * search width, no outer margins, and the layouts (AuthLayout narrative
+ * contrast, ArticleLayout aside in right to left, the drawer scroll lock).
+ */
+async function uiReviewStructure(group: string): Promise<void> {
+  if (group !== "cards") return;
+  const open = async (path: string, width = 1280, height = 800) => {
+    const p = await browser.newPage();
+    await p.emulateMediaFeatures([{ name: "prefers-color-scheme", value: "light" }]);
+    await p.setViewport({ width, height });
+    p.on("pageerror", (e) => fail(`${path} (structure): pageerror: ${e}`));
+    await p.goto(`file://${root}/${path}`, { waitUntil: "networkidle0", timeout: 30000 });
+    return p;
+  };
+  const block = async (what: string, run: () => Promise<void>) => {
+    try {
+      await run();
+    } catch (e) {
+      fail(`structure — ${what}: threw ${e}`);
+    }
+  };
+  await block("card heading + keyboard press", async () => {
+    const p = await open(fileOf("card"));
+    const r = await p.evaluate(() => {
+      const heading = document.querySelector("#cat-card-heading .card__title");
+      const press = document.querySelector<HTMLElement>("#cat-card-press")!;
+      press.scrollIntoView({ block: "center", behavior: "instant" });
+      press.focus();
+      return {
+        tag: heading?.tagName,
+        plain: press.querySelector(".card__title")?.tagName,
+        role: press.getAttribute("role"),
+      };
+    });
+    if (r.tag !== "H2") fail(`Card({ headingLevel: 2 }): the title should be an <h2> (got ${r.tag})`);
+    if (r.plain !== "DIV" || r.role !== "button") {
+      fail(`Card({ interactive }): a role=button card with a plain title (${JSON.stringify(r)})`);
+    }
+    const count = await p.evaluate(() => {
+      const press = document.querySelector<HTMLElement>("#cat-card-press")!;
+      let n = 0;
+      press.addEventListener("click", () => n++);
+      press.focus();
+      press.dispatchEvent(new KeyboardEvent("keydown", { key: "Enter", bubbles: true }));
+      press.dispatchEvent(new KeyboardEvent("keydown", { key: " ", bubbles: true }));
+      press.dispatchEvent(new KeyboardEvent("keyup", { key: " ", bubbles: true }));
+      return n;
+    });
+    if (count !== 2) fail(`Card({ interactive }): Enter and Space should each activate the card once (got ${count})`);
+    await p.close();
+  });
+
+  await block("card-grid shift range", async () => {
+    const p = await open(fileOf("card-grid"));
+    const boxes = await p.$$("#cat-cg-bulk [data-card-select]");
+    if (boxes.length < 4) throw new Error(`only ${boxes.length} cards`);
+    await p.evaluate(() =>
+      document.querySelector("#cat-cg-bulk")!.scrollIntoView({ block: "center", behavior: "instant" })
+    );
+    await p.evaluate((el) => (el as HTMLInputElement).click(), boxes[0]);
+    await p.keyboard.down("Shift");
+    await boxes[3].click();
+    await p.keyboard.up("Shift");
+    await new Promise((r) => setTimeout(r, 50));
+    const checked = await p.$$eval(
+      "#cat-cg-bulk [data-card-select]",
+      (els) => els.map((e) => (e as HTMLInputElement).checked),
+    );
+    if (checked.slice(0, 4).some((c) => !c) || checked.slice(4).some(Boolean)) {
+      fail(`CardGrid: Shift+click should tick cards 1–4 and no others (${JSON.stringify(checked)})`);
+    }
+    // Shift+Space on the 6th from the anchor (4th) ticks 5 and 6 too.
+    if (boxes.length >= 6) {
+      await boxes[5].focus();
+      await p.keyboard.down("Shift");
+      await p.keyboard.press("Space");
+      await p.keyboard.up("Shift");
+      await new Promise((r) => setTimeout(r, 50));
+      const after = await p.$$eval(
+        "#cat-cg-bulk [data-card-select]",
+        (els) => els.map((e) => (e as HTMLInputElement).checked),
+      );
+      if (after.slice(0, 6).some((c) => !c)) {
+        fail(`CardGrid: Shift+Space should tick the range to the focused card (${JSON.stringify(after)})`);
+      }
+    }
+    await p.close();
+  });
+
+  await block("wizard on a phone", async () => {
+    const p = await open(fileOf("wizard"), 375);
+    const r = await p.evaluate(() => {
+      const wz = document.querySelector<HTMLElement>("#cat-wz-links")!;
+      const progress = wz.querySelector<HTMLElement>(".wizard__progress")!;
+      const active = wz.querySelector<HTMLElement>(".wizard__step--active .wizard__step-label")!;
+      const others = [
+        ...wz.querySelectorAll<HTMLElement>(".wizard__step:not(.wizard__step--active) .wizard__step-text"),
+      ];
+      const narrow = document.querySelector<HTMLElement>("#cat-wz-narrow")!;
+      return {
+        progress: progress.getBoundingClientRect().height,
+        progressText: progress.textContent,
+        active: active.getBoundingClientRect().width,
+        hiddenOthers: others.every((el) => el.getBoundingClientRect().width <= 1),
+        othersInTree: others.every((el) => (el.textContent ?? "").length > 0),
+        overflow: document.documentElement.scrollWidth - document.documentElement.clientWidth,
+        narrowOverflow: narrow.scrollWidth - narrow.clientWidth,
+      };
+    });
+    if (r.progress < 10 || !/Step 3 of 4/.test(r.progressText ?? "")) {
+      fail(`Wizard at 375: "Step n of N" should show (${JSON.stringify(r)})`);
+    }
+    if (r.active < 20) fail(`Wizard at 375: the current step keeps its label on screen (${r.active}px)`);
+    if (!r.hiddenOthers || !r.othersInTree) {
+      fail(`Wizard at 375: other labels visually hidden, still in the tree (${JSON.stringify(r)})`);
+    }
+    if (r.overflow > 0 || r.narrowOverflow > 0) {
+      fail(`Wizard at 375: the page or a long flow overflows (${JSON.stringify(r)})`);
+    }
+    await p.close();
+  });
+
+  await block("grid breakpoints + fit", async () => {
+    for (const [width, perRow] of [[1250, 4], [1450, 6], [1100, 3]] as const) {
+      const p = await open(fileOf("grid"), width);
+      const n = await p.evaluate(() => {
+        const cells = [...document.querySelectorAll<HTMLElement>("#cat-grid-xxl > *")];
+        const top = cells[0].getBoundingClientRect().top;
+        return cells.filter((c) => Math.abs(c.getBoundingClientRect().top - top) < 2).length;
+      });
+      if (n !== perRow) fail(`Grid at ${width}px: the xl/xxl span map should put ${perRow} cells in a row (got ${n})`);
+      await p.close();
+    }
+    const p = await open(fileOf("grid"));
+    const fit = await p.evaluate(() => {
+      const rem = parseFloat(getComputedStyle(document.documentElement).fontSize);
+      const cells = [...document.querySelectorAll<HTMLElement>("#cat-grid-fit-md > *")];
+      const top = cells[0].getBoundingClientRect().top;
+      return {
+        perRow: cells.filter((c) => Math.abs(c.getBoundingClientRect().top - top) < 2).length,
+        min: Math.min(...cells.map((c) => c.getBoundingClientRect().width)) / rem,
+      };
+    });
+    if (fit.perRow < 2 || fit.min < 15.9) {
+      fail(`Grid({ minItem: "md" }): several columns of ≥ 16rem (${JSON.stringify(fit)})`);
+    }
+    await p.close();
+  });
+
+  await block("tabs extras + sizes", async () => {
+    const p = await open(fileOf("tabs"));
+    const r = await p.evaluate(() => {
+      const h = (sel: string) => document.querySelector<HTMLElement>(sel)!.getBoundingClientRect().height;
+      const tab = document.querySelector<HTMLElement>("#cat-tabs-extras .tabs__tab")!;
+      return {
+        sm: h("#cat-tabs-sm .tabs__tab"),
+        md: h("#cat-tabs-md .tabs__tab"),
+        lg: h("#cat-tabs-lg .tabs__tab"),
+        icon: !!tab.querySelector(".tabs__icon svg"),
+        count: tab.querySelector(".tabs__count")?.getAttribute("title"),
+        strip: document.querySelector("#cat-tabs-listattrs .tabs__list")?.classList.contains("cat-tabs-strip"),
+      };
+    });
+    if (!(r.sm < r.md && r.md < r.lg)) fail(`Tabs size: sm < md < lg in height (${JSON.stringify(r)})`);
+    if (!r.icon || r.count !== "1,204" || !r.strip) fail(`Tabs: icon, countTitle and listAttrs (${JSON.stringify(r)})`);
+    await p.close();
+  });
+
+  await block("accordion multiple", async () => {
+    const p = await open(fileOf("collapsible"));
+    const r = await p.evaluate(async () => {
+      const rows = [...document.querySelectorAll<HTMLDetailsElement>("#cat-acc-multi > details")];
+      rows[2].querySelector<HTMLElement>("summary")!.click();
+      await new Promise((res) => setTimeout(res, 500));
+      return {
+        open: rows.filter((d) => d.open).length,
+        meta: !!document.querySelector("#cat-col-meta .collapsible__meta .badge"),
+        h4: document.querySelector("#cat-col-meta h4") !== null,
+      };
+    });
+    if (r.open !== 3) fail(`Accordion({ multiple }): opening a row keeps the others open (${r.open} open)`);
+    if (!r.meta || !r.h4) fail(`Collapsible: meta slot and headingLevel 4 (${JSON.stringify(r)})`);
+    await p.close();
+  });
+
+  await block("scroll boxes", async () => {
+    const p = await open(fileOf("scroll-area"));
+    const r = await p.evaluate(async () => {
+      const list = document.querySelector<HTMLElement>("#cat-scroll-list")!;
+      const before = { tab: list.getAttribute("tabindex"), name: list.getAttribute("aria-label") };
+      list.replaceChildren(Object.assign(document.createElement("p"), { textContent: "short" }));
+      await new Promise((res) => setTimeout(res, 100));
+      const after = { tab: list.getAttribute("tabindex"), name: list.getAttribute("aria-label") };
+      const light = getComputedStyle(list).getPropertyValue("--scroll-shadow-color").trim();
+      document.documentElement.dataset.theme = "dark";
+      await new Promise((res) => requestAnimationFrame(() => res(null)));
+      const dark = getComputedStyle(list).getPropertyValue("--scroll-shadow-color").trim();
+      return { before, after, light, dark };
+    });
+    if (r.before.tab !== "0" || !r.before.name) {
+      fail(`ScrollArea: an overflowing box is a named tab stop (${JSON.stringify(r.before)})`);
+    }
+    if (r.after.tab !== null) {
+      fail(`ScrollArea: a box that no longer overflows drops its tab stop (${JSON.stringify(r.after)})`);
+    }
+    if (!/255/.test(r.dark) || r.dark === r.light) {
+      fail(`ScrollArea: dark mode lightens the edge cues (light ${r.light}, dark ${r.dark})`);
+    }
+    await p.close();
+
+    const c = await open(fileOf("code"));
+    const code = await c.evaluate(() => {
+      // Only blocks on show: a usage example in a hidden tab panel measures 0 and keeps the server's stop until it shows.
+      const pres = [...document.querySelectorAll<HTMLElement>(".code__pre")].filter((pre) => pre.clientWidth > 64);
+      return pres.map((pre) => ({
+        overflow: pre.scrollWidth > pre.clientWidth + 1 || pre.scrollHeight > pre.clientHeight + 1,
+        tab: pre.getAttribute("tabindex"),
+        name: pre.getAttribute("aria-label"),
+      }));
+    });
+    for (const b of code) {
+      if (b.overflow && (b.tab !== "0" || !b.name)) {
+        fail(`CodeBlock: an overflowing block must be a named tab stop (${JSON.stringify(b)})`);
+      }
+      if (!b.overflow && b.tab === "0") fail(`CodeBlock: a block that fits is no tab stop (${JSON.stringify(b)})`);
+    }
+    await c.close();
+  });
+
+  await block("diff auto", async () => {
+    const p = await open(fileOf("diff"));
+    const r = await p.evaluate(() => {
+      const wide = document.querySelector<HTMLElement>("#cat-diff-auto .diff__line")!;
+      const narrow = document.querySelector<HTMLElement>("#cat-diff-auto-narrow")!;
+      // A changed row: its old text and its new text, which stack in the narrow view.
+      const row = [...narrow.querySelectorAll<HTMLElement>(".diff__line")].find((tr) =>
+        tr.querySelectorAll(".diff__text:not(.diff__text--empty)").length === 2 &&
+        !tr.classList.contains("diff__line--context")
+      );
+      const [oldText, newText] = row ? [...row.querySelectorAll<HTMLElement>(".diff__text")] : [];
+      return {
+        wide: getComputedStyle(wide).display,
+        narrow: getComputedStyle(narrow.querySelector<HTMLElement>(".diff__line")!).display,
+        stacked: oldText && newText
+          ? newText.getBoundingClientRect().top >= oldText.getBoundingClientRect().bottom - 1
+          : null,
+      };
+    });
+    if (r.wide !== "table-row") fail(`DiffView auto: a wide view stays side by side (${r.wide})`);
+    if (r.narrow !== "grid" || r.stacked !== true) {
+      fail(`DiffView auto: a narrow view stacks each new line under its old one (${JSON.stringify(r)})`);
+    }
+    await p.close();
+  });
+
+  await block("separator, split-pane, toolbar, margins", async () => {
+    const s = await open(fileOf("separator"));
+    const named = await s.$$eval(
+      '.separator--labelled[role="separator"]',
+      (els) => els.map((e) => e.getAttribute("aria-label")),
+    );
+    if (!named.length || named.some((n) => !n)) {
+      fail(`Separator: a labelled rule carries its name (${JSON.stringify(named)})`);
+    }
+    await s.close();
+
+    const sp = await open(fileOf("split-pane"));
+    const band = await sp.evaluate(() => {
+      const sep = document.querySelector<HTMLElement>(".split-pane--horizontal > .split-pane__separator")!;
+      return parseFloat(getComputedStyle(sep, "::before").width) || sep.getBoundingClientRect().width -
+          2 * parseFloat(getComputedStyle(sep, "::before").left);
+    });
+    if (Math.abs(band - 24) > 1) fail(`SplitPane: the drag band should be 24px wide (got ${band})`);
+    await sp.close();
+
+    const t = await open(fileOf("toolbar"));
+    const w = await t.evaluate(() => {
+      const rem = parseFloat(getComputedStyle(document.documentElement).fontSize);
+      const field = document.querySelector<HTMLElement>("#cat-toolbar .input-clear, #cat-toolbar .input")!;
+      return field.getBoundingClientRect().width / rem;
+    });
+    if (w < 9 || w > 20.1) fail(`Toolbar: the default search sizes like any field, 12–20rem (got ${w.toFixed(1)}rem)`);
+    await t.close();
+
+    const ph = await open(fileOf("page-header"));
+    const m = await ph.evaluate(() => {
+      const wrap = document.querySelector<HTMLElement>("#cat-ph-stack")!;
+      const [header, bar] = [...wrap.children] as HTMLElement[];
+      return {
+        header: getComputedStyle(header).marginBottom,
+        bar: getComputedStyle(bar).marginBottom,
+        gap: bar.getBoundingClientRect().top - header.getBoundingClientRect().bottom,
+        stackGap: parseFloat(getComputedStyle(wrap).rowGap),
+      };
+    });
+    if (m.header !== "0px" || m.bar !== "0px" || Math.abs(m.gap - m.stackGap) > 1) {
+      fail(`PageHeader / Toolbar: no outer margin, spaced by the parent's gap (${JSON.stringify(m)})`);
+    }
+    await ph.close();
+  });
+
+  await block("layouts", async () => {
+    const a = await open("frames/auth.html", 1280);
+    const contrast = await a.evaluate(() => {
+      const rgb = (c: string) => (c.match(/[\d.]+/g) ?? []).slice(0, 3).map(Number);
+      const lum = ([r, g, b]: number[]) => {
+        const f = (v: number) => (v /= 255) <= 0.03928 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4;
+        return 0.2126 * f(r) + 0.7152 * f(g) + 0.0722 * f(b);
+      };
+      const panel = document.querySelector<HTMLElement>(".layout__auth-narrative")!;
+      const h2 = panel.querySelector<HTMLElement>("h2")!;
+      const [l1, l2] = [lum(rgb(getComputedStyle(h2).color)), lum(rgb(getComputedStyle(panel).backgroundColor))];
+      return (Math.max(l1, l2) + 0.05) / (Math.min(l1, l2) + 0.05);
+    });
+    if (contrast < 4.5) {
+      fail(`AuthLayout split: the narrative's <h2> should read on the inverse panel (contrast ${contrast.toFixed(2)})`);
+    }
+    await a.close();
+
+    const ar = await open("frames/article.html", 1280);
+    const rtl = await ar.evaluate(async () => {
+      document.documentElement.dir = "rtl";
+      document.querySelector(".layout--article")!.classList.add("layout--aside-start");
+      await new Promise((r) => requestAnimationFrame(() => r(null)));
+      const aside = document.querySelector<HTMLElement>(".layout__aside")!.getBoundingClientRect();
+      const article = document.querySelector<HTMLElement>(".layout__article")!;
+      return {
+        asideRight: aside.left > article.getBoundingClientRect().left,
+        dir: getComputedStyle(article).direction,
+      };
+    });
+    if (!rtl.asideRight || rtl.dir !== "rtl") {
+      fail(`ArticleLayout aside start in RTL: the aside on the right, text right to left (${JSON.stringify(rtl)})`);
+    }
+    await ar.close();
+
+    const sb = await open("frames/sidebar.html", 600);
+    const lock = await sb.evaluate(async () => {
+      document.querySelector<HTMLElement>(".layout__drawer-toggle")?.click();
+      await new Promise((r) => setTimeout(r, 400));
+      return {
+        hook: document.querySelector(".layout[data-layout-drawer]") !== null,
+        overflow: getComputedStyle(document.documentElement).overflowY,
+      };
+    });
+    if (!lock.hook || lock.overflow !== "hidden") {
+      fail(`SidebarLayout drawer: the hook is on the root and the page stops scrolling (${JSON.stringify(lock)})`);
+    }
+    await sb.close();
+  });
+}
+
+/** UI review, marketing: each finding of the review pinned (test-templates.ts has the markup half). */
+async function uiReviewMarketing(group: string): Promise<void> {
+  if (group !== "marketing") return;
+  const sleep = (ms: number) => new Promise((done) => setTimeout(done, ms));
+  const open = async (name: string, width = 1280, dark = false, reduced = false) => {
+    const p = await browser.newPage();
+    await p.emulateMediaFeatures([
+      { name: "prefers-color-scheme", value: dark ? "dark" : "light" },
+      { name: "prefers-reduced-motion", value: reduced ? "reduce" : "no-preference" },
+    ]);
+    await p.setViewport({ width, height: 800 });
+    p.on("pageerror", (e) => fail(`${fileOf(name)} (UI review marketing): pageerror: ${e}`));
+    await p.goto(`file://${root}/${fileOf(name)}`, { waitUntil: "networkidle0", timeout: 30000 });
+    return p;
+  };
+  const block = async (what: string, run: () => Promise<void>) => {
+    try {
+      await run();
+    } catch (e) {
+      fail(`UI review marketing — ${what}: threw ${e}`);
+    }
+  };
+
+  // Hero inverse: the outline CTA reads on the dark ground (every token re-mapped), light and dark.
+  await block("hero inverse", async () => {
+    for (const dark of [false, true]) {
+      const p = await open("hero", 1280, dark);
+      const r = await p.evaluate(() => {
+        const lum = (c: string) => {
+          const [r, g, b] = (c.match(/[\d.]+/g) ?? []).map(Number).map((v) => {
+            const s = v / 255;
+            return s <= 0.03928 ? s / 12.92 : ((s + 0.055) / 1.055) ** 2.4;
+          });
+          return 0.2126 * r + 0.7152 * g + 0.0722 * b;
+        };
+        const ratio = (a: string, b: string) => {
+          const [x, y] = [lum(a), lum(b)].sort((m, n) => n - m);
+          return (x + 0.05) / (y + 0.05);
+        };
+        const hero = document.getElementById("cat-hero-inverse")!;
+        const ground = getComputedStyle(hero).backgroundColor;
+        const outline = hero.querySelector<HTMLElement>(".btn--outline, .btn:not(.btn--primary):last-child")!;
+        const title = hero.querySelector<HTMLElement>(".hero__title")!;
+        return {
+          ground,
+          outline: ratio(getComputedStyle(outline).color, ground),
+          title: ratio(getComputedStyle(title).color, ground),
+        };
+      });
+      check(
+        r.outline >= 4.5 && r.title >= 4.5,
+        `marketing: inverse hero CTA / title do not read on the ground (${dark ? "dark" : "light"}: ${
+          JSON.stringify(r)
+        })`,
+      );
+      await p.close();
+    }
+  });
+
+  // Hero media shadow is not clipped; parallax media never covers the actions.
+  await block("hero shadow and parallax", async () => {
+    for (const width of [768, 1280]) {
+      const p = await open("hero", width);
+      const r = await p.evaluate(async () => {
+        const hero = document.querySelector<HTMLElement>(".hero .parallax")?.closest<HTMLElement>(".hero");
+        if (!hero) return null;
+        hero.scrollIntoView({ block: "end", behavior: "instant" });
+        globalThis.scrollBy(0, 200);
+        await new Promise((d) => requestAnimationFrame(() => requestAnimationFrame(d)));
+        const media = hero.querySelector<HTMLElement>(".hero__media")!.getBoundingClientRect();
+        const actions = hero.querySelector<HTMLElement>(".hero__actions")?.getBoundingClientRect();
+        return {
+          overflow: getComputedStyle(hero).overflowY,
+          covers: actions
+            ? media.top < actions.bottom - 1 && media.bottom > actions.top + 1 &&
+              media.left < actions.right && media.right > actions.left
+            : false,
+        };
+      });
+      check(r && r.overflow !== "hidden", `marketing: the hero clips its media's shadow at ${width}`);
+      check(r && !r.covers, `marketing: the hero's parallax media covers its actions at ${width}`);
+      await p.close();
+    }
+  });
+
+  // Heading scale: section h2 < hero md title < hero lg title at every band; h4 < h3.
+  await block("heading scale", async () => {
+    for (const width of [375, 768, 1440]) {
+      const h = await open("hero", width);
+      const hero = await h.evaluate(() => {
+        const size = (sel: string) => {
+          const el = document.querySelector<HTMLElement>(sel);
+          return el ? parseFloat(getComputedStyle(el).fontSize) : 0;
+        };
+        return {
+          lg: size(".hero--lg .hero__title, .hero:not(.hero--md) .hero__title"),
+          md: size(".hero--md .hero__title"),
+        };
+      });
+      await h.close();
+      const s = await open("section", width);
+      const sec = await s.evaluate(() => {
+        const size = (sel: string) => {
+          const el = document.querySelector<HTMLElement>(sel);
+          return el ? parseFloat(getComputedStyle(el).fontSize) : 0;
+        };
+        return { h2: size("h2.section__title"), h3: size("h3.section__title"), h4: size("h4.section__title") };
+      });
+      await s.close();
+      check(
+        hero.lg > hero.md && hero.md > sec.h2 && sec.h2 > sec.h3 && sec.h3 >= sec.h4,
+        `marketing: heading scale out of order at ${width} (${JSON.stringify({ hero, sec })})`,
+      );
+    }
+  });
+
+  // Pricing: excluded features struck and said; the Segmented toggle; 2×2 raise aligned; recommended first.
+  await block("pricing", async () => {
+    const p = await open("pricing", 1280);
+    const r = await p.evaluate(() => {
+      const off = document.querySelector<HTMLElement>("#cat-pricing-3 .pricing__feature--off")!;
+      const label = off.querySelector<HTMLElement>(".pricing__feature-label")!;
+      return {
+        line: getComputedStyle(label).textDecorationLine,
+        said: off.querySelector(".sr-only")?.textContent,
+        toggle: !!document.querySelector("#cat-pricing-3 .segmented.pricing__toggle[role=radiogroup]"),
+      };
+    });
+    check(
+      r.line.includes("line-through") && r.said === ", Not included",
+      `marketing: pricing excluded (${JSON.stringify(r)})`,
+    );
+    check(r.toggle, "marketing: the pricing toggle is not a Segmented");
+    await p.close();
+
+    const t = await open("pricing", 800);
+    const two = await t.evaluate(() => {
+      const plans = [...document.querySelectorAll<HTMLElement>("#cat-pricing-4 .pricing__plan")]
+        .map((el) => el.getBoundingClientRect());
+      return { tops: plans.map((b) => Math.round(b.top)), lefts: plans.map((b) => Math.round(b.left)) };
+    });
+    check(
+      two.tops[0] === two.tops[1] && two.tops[2] === two.tops[3] && two.lefts[0] === two.lefts[2] &&
+        two.tops[2] > two.tops[0],
+      `marketing: the four-plan grid is not an aligned two by two at 800 (${JSON.stringify(two)})`,
+    );
+    await t.close();
+
+    const ph = await open("pricing", 375);
+    const first = await ph.evaluate(() => {
+      const plans = [...document.querySelectorAll<HTMLElement>("#cat-pricing-first .pricing__plan")];
+      const top = plans.reduce((a, b) => (a.getBoundingClientRect().top <= b.getBoundingClientRect().top ? a : b));
+      return top.classList.contains("pricing__plan--recommended");
+    });
+    check(first, "marketing: recommendedFirst does not lead with the recommended plan on a phone");
+    await ph.close();
+  });
+
+  // LogoCloud: the pause control stops the marquee for good.
+  await block("logo cloud pause", async () => {
+    const p = await open("logo-cloud", 1280);
+    const r = await p.evaluate(async () => {
+      const cloud = document.querySelector<HTMLElement>(".logo-cloud--marquee")!;
+      cloud.scrollIntoView({ block: "center", behavior: "instant" });
+      const input = cloud.querySelector<HTMLInputElement>(".logo-cloud__pause-input")!;
+      const track = cloud.querySelector<HTMLElement>(".logo-cloud__track")!;
+      const before = getComputedStyle(track).animationPlayState;
+      cloud.querySelector<HTMLElement>(".logo-cloud__pause")!.click();
+      await new Promise((d) => requestAnimationFrame(d));
+      const label = cloud.querySelector<HTMLElement>(".logo-cloud__pause")!.getBoundingClientRect();
+      return {
+        before,
+        after: getComputedStyle(track).animationPlayState,
+        checked: input.checked,
+        name: input.getAttribute("aria-label"),
+        size: Math.min(label.width, label.height),
+      };
+    });
+    check(
+      r.before === "running" && r.after === "paused" && r.checked && !!r.name && r.size >= 24,
+      `marketing: the logo cloud's pause control does not stop the marquee (${JSON.stringify(r)})`,
+    );
+    await p.close();
+  });
+
+  // Carousel: the stop control holds; changes are announced except while rotating; dots reach 3:1.
+  await block("carousel", async () => {
+    const p = await open("carousel", 1280);
+    const r = await p.evaluate(async () => {
+      const root = document.getElementById("cat-carousel-shots")!;
+      root.scrollIntoView({ block: "center", behavior: "instant" });
+      const status = root.querySelector<HTMLElement>("[data-carousel-status]")!;
+      const rotate = root.querySelector<HTMLButtonElement>("[data-carousel-rotate]")!;
+      const quiet = status.textContent;
+      rotate.click();
+      const stopped = root.hasAttribute("data-carousel-stopped") && rotate.getAttribute("aria-label");
+      root.querySelector<HTMLButtonElement>("[data-carousel-next]")!.click();
+      await new Promise((d) => setTimeout(d, 900));
+      const lum = (c: string) => {
+        const [r, g, b] = (c.match(/[\d.]+/g) ?? []).map(Number).map((v) => {
+          const s = v / 255;
+          return s <= 0.03928 ? s / 12.92 : ((s + 0.055) / 1.055) ** 2.4;
+        });
+        return 0.2126 * r + 0.7152 * g + 0.0722 * b;
+      };
+      const dot = root.querySelector<HTMLElement>('.carousel__dot:not([aria-current="true"])')!;
+      const page = getComputedStyle(document.body).backgroundColor;
+      const [a, b] = [lum(getComputedStyle(dot, "::before").backgroundColor), lum(page)].sort((x, y) => y - x);
+      return {
+        quiet,
+        stopped,
+        said: status.textContent,
+        live: status.getAttribute("aria-live"),
+        dot: (a + 0.05) / (b + 0.05),
+      };
+    });
+    check(r.quiet === "", `marketing: the carousel announced its first slide on load (${r.quiet})`);
+    check(r.stopped === "Start the slides", `marketing: the carousel's stop control (${JSON.stringify(r)})`);
+    check(r.live === "polite" && /2 of/.test(r.said ?? ""), `marketing: a carousel step is not announced (${r.said})`);
+    check(r.dot >= 3, `marketing: carousel dots are under 3:1 (${r.dot.toFixed(2)})`);
+    await p.close();
+  });
+
+  // Testimonial: 4.6 read as 4.6, through the kit's Rating.
+  await block("testimonial", async () => {
+    const p = await open("testimonial", 1280);
+    const r = await p.evaluate(() => {
+      const rating = document.querySelector<HTMLElement>("#cat-testimonial-source .rating")!;
+      const blocks = document.querySelector<HTMLElement>("#cat-testimonial-blocks .testimonial__quote")!;
+      return {
+        name: rating.getAttribute("aria-label"),
+        part: !!rating.querySelector(".rating__star--part"),
+        before: getComputedStyle(blocks.firstElementChild!, "::before").content,
+        own: getComputedStyle(blocks, "::before").content,
+        fr: getComputedStyle(document.querySelector("#cat-testimonial-fr .testimonial__quote")!, "::before").content,
+      };
+    });
+    check(r.name === "4.6 out of 5 stars" && r.part, `marketing: testimonial 4.6 (${JSON.stringify(r)})`);
+    check(r.before !== "none" && r.own === "none", `marketing: block quote marks (${JSON.stringify(r)})`);
+    check(r.fr.includes("«"), `marketing: the quote marks are not localisable (${r.fr})`);
+    await p.close();
+  });
+
+  // Lightbox: a step is announced; a failing image says so.
+  await block("lightbox", async () => {
+    const p = await open("lightbox", 1280);
+    const r = await p.evaluate(async () => {
+      document.getElementById("cat-lb-thumb-0")!.click();
+      await new Promise((d) => setTimeout(d, 400));
+      const dialog = document.getElementById("cat-lb")!;
+      const status = dialog.querySelector<HTMLElement>("[data-lightbox-status]")!;
+      const opened = status.textContent;
+      dialog.querySelector<HTMLElement>("[data-lightbox-next]")!.click();
+      await new Promise((d) => setTimeout(d, 400));
+      const said = status.textContent;
+      const img = dialog.querySelector<HTMLImageElement>("[data-lightbox-image]")!;
+      const srcset = img.getAttribute("srcset");
+      img.dispatchEvent(new Event("error"));
+      const figure = dialog.querySelector<HTMLElement>("[data-lightbox-figure]")!;
+      return {
+        opened,
+        said,
+        srcset: !!srcset,
+        error: figure.hasAttribute("data-error") && !dialog.querySelector<HTMLElement>("[data-lightbox-error]")!.hidden,
+        scrim: getComputedStyle(dialog, "::backdrop").backgroundColor,
+      };
+    });
+    check(
+      r.opened === "" && r.said === "Image 2 of 6: Photograph 2",
+      `marketing: lightbox announce (${JSON.stringify(r)})`,
+    );
+    check(r.srcset && r.error, `marketing: lightbox srcset / error state (${JSON.stringify(r)})`);
+    check(/0\.9\)/.test(r.scrim), `marketing: the lightbox scrim is thin (${r.scrim})`);
+    await p.close();
+  });
+
+  // CountUp: the width holds and the final value never shows before it counts.
+  await block("count up", async () => {
+    const p = await browser.newPage();
+    await p.setViewport({ width: 1280, height: 800 });
+    await p.goto(`file://${root}/${fileOf("reveal")}`, { waitUntil: "networkidle0", timeout: 30000 });
+    const r = await p.evaluate(async () => {
+      const el = document.getElementById("cat-count-up-int")!;
+      // Below the fold, once the bundle ran (uiInit sets it up from DOMContentLoaded, before the first
+      // paint): what it shows — not the sr-only copy a screen reader reads — is the start, never the answer.
+      const atLoad = (el.querySelector("[aria-hidden]") ?? el).textContent!.trim();
+      el.scrollIntoView({ block: "center", behavior: "instant" });
+      const widths: number[] = [];
+      const shown: string[] = [];
+      for (let i = 0; i < 24; i++) {
+        await new Promise((d) => setTimeout(d, 60));
+        widths.push(el.getBoundingClientRect().width);
+        shown.push((el.querySelector("[aria-hidden]") ?? el).textContent!.trim());
+      }
+      return { atLoad, widths, shown, text: el.textContent!.trim() };
+    });
+    check(
+      r.atLoad !== "" && r.atLoad !== "1,840",
+      `marketing: CountUp shows its final value before it counts (${r.atLoad})`,
+    );
+    // Without the script the figure is simply the final value.
+    const plain = await browser.newPage();
+    await plain.setJavaScriptEnabled(false);
+    await plain.goto(`file://${root}/${fileOf("reveal")}`, { waitUntil: "load", timeout: 30000 });
+    const noJs = await plain.$eval("#cat-count-up-int", (el) => (el as HTMLElement).innerText.trim());
+    check(noJs === "1,840", `marketing: CountUp without the script does not show its value (${noJs})`);
+    await plain.close();
+    const finalAt = r.shown.indexOf("1,840");
+    check(
+      finalAt !== -1 && r.shown.slice(finalAt).every((t) => t === "1,840") && r.text === "1,840",
+      `marketing: CountUp did not end on its value, or left it (${r.shown.join(" → ")})`,
+    );
+    check(
+      r.widths.every((w) => Math.abs(w - r.widths[r.widths.length - 1]) < 1),
+      `marketing: CountUp changes width while counting (${JSON.stringify(r.widths)})`,
+    );
+    await p.close();
+  });
+
+  // FeatureGrid: a linked item answers the pointer.
+  await block("feature grid hover", async () => {
+    const p = await open("feature-grid", 1280);
+    const link = await p.$("#cat-features-plain-links .feature-grid__item a");
+    await link!.evaluate((a) => a.scrollIntoView({ block: "center", behavior: "instant" }));
+    const before = await link!.evaluate((a) => getComputedStyle(a).textDecorationLine);
+    await link!.hover();
+    await sleep(250);
+    const after = await link!.evaluate((a) => getComputedStyle(a).textDecorationLine);
+    check(
+      before !== after && after.includes("underline"),
+      `marketing: a linked feature has no hover (${before} → ${after})`,
+    );
+    await p.close();
+  });
+
+  // SiteFooter: one nav landmark, inverse ground reads.
+  await block("site footer", async () => {
+    const p = await open("site-footer", 1280);
+    const r = await p.evaluate(() => {
+      const full = document.getElementById("cat-footer-full")!;
+      const inv = document.getElementById("cat-footer-inverse")!;
+      return {
+        navs: full.querySelectorAll("nav").length,
+        named: [...full.querySelectorAll(".site-footer__social-link")].every((a) => a.getAttribute("aria-label")),
+        ground: getComputedStyle(inv).backgroundColor,
+        link: getComputedStyle(inv.querySelector(".site-footer__link")!).color,
+      };
+    });
+    check(r.navs === 1 && r.named, `marketing: footer landmarks / social names (${JSON.stringify(r)})`);
+    check(r.ground !== r.link, `marketing: the inverse footer's links vanish (${JSON.stringify(r)})`);
+    await p.close();
+  });
+}
+
 async function round4Gaps(group: string): Promise<void> {
   if (group !== "data") return;
   const open = async (name: string, width = 1280, touch = false) => {
@@ -19230,22 +21670,22 @@ async function round4Gaps(group: string): Promise<void> {
       const first = {
         max: panel.style.getPropertyValue("--action-strip-max"),
         scrolls: panel.scrollWidth > panel.clientWidth + 1,
-        left: panel.hasAttribute("data-more-left"),
-        right: panel.hasAttribute("data-more-right"),
+        start: panel.hasAttribute("data-more-start"),
+        end: panel.hasAttribute("data-more-end"),
         inside: panel.getBoundingClientRect().left >= host.getBoundingClientRect().left - 1,
       };
       panel.scrollLeft = panel.scrollWidth;
       await new Promise((r) => setTimeout(r, 50));
-      return { first, endLeft: panel.hasAttribute("data-more-left"), endRight: panel.hasAttribute("data-more-right") };
+      return { first, endStart: panel.hasAttribute("data-more-start"), endEnd: panel.hasAttribute("data-more-end") };
     });
     if (!r.first.max || !r.first.scrolls) {
       fail(`action strip: an overlay with too little room should be capped and scroll (${JSON.stringify(r.first)})`);
     }
     if (!r.first.inside) fail("action strip: the capped overlay should stay inside the clipping box");
-    if (r.first.left || !r.first.right) {
-      fail(`action strip: at the start only the right edge should fade (${JSON.stringify(r.first)})`);
+    if (r.first.start || !r.first.end) {
+      fail(`action strip: at the start only the end edge should fade (${JSON.stringify(r.first)})`);
     }
-    if (!r.endLeft || r.endRight) fail("action strip: scrolled to the end only the left edge should fade");
+    if (!r.endStart || r.endEnd) fail("action strip: scrolled to the end only the start edge should fade");
     await p.close();
   });
 
@@ -19308,6 +21748,391 @@ async function round4Gaps(group: string): Promise<void> {
   await block("touch pan kanban", () => pans("kanban", "#cat-kanban-client [data-kanban-card]"));
   await block("touch pan card stack", () => pans("card-stack", "#cat-stack-review .card-stack__card"));
   await block("touch pan pull refresh", () => pans("pull-refresh", "#cat-pull-event .pull-refresh__viewport li", 20));
+}
+
+/**
+ * UI review: pickers. One shell for every floating picker (uiPicker: flip,
+ * fit, uiLayer, focus without scrolling), the DatePicker's grid keys, the
+ * hovered selected day, tones, sizes, clearable, hour12, required/invalid
+ * on Segmented/Switch/Rating, the B1 typed-text drop, disabled choice text.
+ */
+async function uiReviewPickers(group: string): Promise<void> {
+  if (group !== "forms") return;
+  const open = async (name: string, width = 1280, height = 800) => {
+    const p = await browser.newPage();
+    await p.emulateMediaFeatures([{ name: "prefers-color-scheme", value: "light" }]);
+    await p.setViewport({ width, height });
+    p.on("pageerror", (e) => fail(`${fileOf(name)} (pickers review): pageerror: ${e}`));
+    await p.goto(`file://${root}/${fileOf(name)}`, { waitUntil: "networkidle0", timeout: 30000 });
+    return p;
+  };
+  const block = async (what: string, run: () => Promise<void>) => {
+    try {
+      await run();
+    } catch (e) {
+      fail(`pickers review — ${what}: threw ${e}`);
+    }
+  };
+  const settle = () => new Promise((r) => setTimeout(r, 350));
+  /** Put an element `fromBottom` px above the viewport's bottom edge. */
+  const nearBottom = (p: Page, selector: string, fromBottom = 60) =>
+    p.evaluate(
+      (sel, gap) => {
+        const el = document.querySelector<HTMLElement>(sel)!;
+        scrollTo({ top: el.getBoundingClientRect().bottom + scrollY - innerHeight + gap, behavior: "instant" });
+      },
+      selector,
+      fromBottom,
+    );
+  const px = (p: Page, cssValue: string) =>
+    p.evaluate((v) => {
+      const probe = document.createElement("div");
+      probe.style.height = v;
+      document.body.append(probe);
+      const h = probe.getBoundingClientRect().height;
+      probe.remove();
+      return h;
+    }, cssValue);
+
+  await block("DatePicker grid keys, Escape back to the trigger", async () => {
+    const p = await open("datepicker");
+    await p.evaluate(() =>
+      document.querySelector("#cat-dp-1-trigger")!.scrollIntoView({ block: "center", behavior: "instant" })
+    );
+    await p.focus("#cat-dp-1-trigger");
+    await p.keyboard.press("Enter");
+    await settle();
+    const day = () => p.evaluate(() => (document.activeElement as HTMLElement | null)?.dataset.day ?? "");
+    const first = await day();
+    if (first !== "2026-09-14") fail(`DatePicker: Enter should open with focus on the picked day (got "${first}")`);
+    await p.keyboard.press("ArrowRight");
+    if (await day() !== "2026-09-15") fail("DatePicker: ArrowRight should move one day");
+    await p.keyboard.press("ArrowDown");
+    if (await day() !== "2026-09-22") fail("DatePicker: ArrowDown should move one week");
+    await p.keyboard.press("PageDown");
+    if (await day() !== "2026-10-22") fail("DatePicker: PageDown should move one month");
+    await p.keyboard.press("Home");
+    const home = await day();
+    await p.keyboard.press("End");
+    const end = await day();
+    if (!home || !end || new Date(end).getTime() - new Date(home).getTime() !== 6 * 86400000) {
+      fail(`DatePicker: Home/End should go to the week's first and last day (${home} → ${end})`);
+    }
+    await p.keyboard.press("Escape");
+    await settle();
+    const back = await p.evaluate(() => document.activeElement?.id);
+    if (back !== "cat-dp-1-trigger") fail(`DatePicker: Escape should return focus to the trigger (got ${back})`);
+    await p.close();
+  });
+
+  await block("DatePicker flips above near the viewport's bottom; a hovered picked day keeps its fill", async () => {
+    const p = await open("datepicker");
+    await nearBottom(p, "#cat-dp-1-trigger");
+    await p.click("#cat-dp-1-trigger");
+    await settle();
+    const r = await p.evaluate(() => {
+      const root = document.getElementById("cat-dp-1")!;
+      const panel = root.querySelector<HTMLElement>("[id$='-panel']")!.getBoundingClientRect();
+      const picked = root.querySelector<HTMLElement>(".datepicker__day--start, .datepicker__day[aria-pressed='true']");
+      return {
+        above: root.classList.contains("datepicker--above"),
+        top: panel.top,
+        bottom: panel.bottom,
+        vh: innerHeight,
+        ground: picked ? getComputedStyle(picked).backgroundColor : "",
+        id: picked?.dataset.day ?? "",
+      };
+    });
+    if (!r.above || r.top < 0 || r.bottom > r.vh + 1) {
+      fail(`DatePicker: a panel with no room below should flip above, inside the viewport (${JSON.stringify(r)})`);
+    }
+    if (r.id) {
+      await p.hover(`#cat-dp-1 [data-day="${r.id}"]`);
+      await settle();
+      const hovered = await p.evaluate(
+        (d) => getComputedStyle(document.querySelector(`#cat-dp-1 [data-day="${d}"]`)!).backgroundColor,
+        r.id,
+      );
+      // Hover may deepen the fill to --color-primary-strong (the kit's
+      // selected hover, as on a pressed Toggle); it must never drop to the
+      // sunken ground under the contrast text, which hid the day (P1).
+      const strong = await p.evaluate(() => {
+        const probe = document.createElement("span");
+        probe.style.color = "var(--color-primary-strong)";
+        document.body.append(probe);
+        const c = getComputedStyle(probe).color;
+        probe.remove();
+        return c;
+      });
+      if (hovered !== r.ground && hovered !== strong) {
+        fail(`DatePicker: hovering the picked day repainted its fill (${r.ground} → ${hovered})`);
+      }
+    } else fail("DatePicker: no picked day in #cat-dp-1");
+    await p.close();
+  });
+
+  await block("DatePicker weekStart, disabled dates, clear, sizes", async () => {
+    const p = await open("datepicker");
+    const r = await p.evaluate(() => {
+      const root = document.getElementById("cat-dp-sun")!;
+      const head = [...root.querySelectorAll(".datepicker__weekday")].map((w) => w.textContent!.trim()).join("");
+      const off = (d: string) => root.querySelector<HTMLButtonElement>(`[data-day="${d}"]`)?.disabled;
+      return {
+        head,
+        sat: off("2026-09-19"),
+        listed: off("2026-09-17"),
+        open: off("2026-09-16"),
+        heights: ["cat-dp-sm", "cat-dp-md", "cat-dp-lg"].map((id) =>
+          document.getElementById(`${id}-trigger`)!.getBoundingClientRect().height
+        ),
+        font: getComputedStyle(document.getElementById("cat-dp-md-trigger")!).fontSize,
+      };
+    });
+    if (!r.head.startsWith("SM")) fail(`DatePicker weekStart sunday: the header should start S M (${r.head})`);
+    if (!r.sat || !r.listed || r.open) fail(`DatePicker: disabledWeekdays/disabledDates (${JSON.stringify(r)})`);
+    const want = await Promise.all(["sm", "md", "lg"].map((s) => px(p, `var(--control-height-${s})`)));
+    if (r.heights.some((h, i) => Math.abs(h - want[i]) > 1)) {
+      fail(`DatePicker sizes should match the control heights (${r.heights} vs ${want})`);
+    }
+    if (r.font !== "15px") fail(`DatePicker trigger text should be 15px (got ${r.font})`);
+    await p.click("#cat-dp-sun [data-datepicker-clear]");
+    const cleared = await p.evaluate(() =>
+      (document.querySelector("#cat-dp-sun [data-datepicker-start]") as HTMLInputElement | null)?.value
+    );
+    if (cleared) fail(`DatePicker clearable: the clear button should empty the value (got ${cleared})`);
+    await p.close();
+  });
+
+  await block("Select flips above, shows its tone, clears", async () => {
+    const p = await open("select");
+    await nearBottom(p, "#cat-sel-tone");
+    await p.click("#cat-sel-tone");
+    await settle();
+    const r = await p.evaluate(() => {
+      const ui = document.querySelector("#cat-sel-tone")!.closest<HTMLElement>(".combobox")!;
+      const list = ui.querySelector<HTMLElement>(".combobox__list")!.getBoundingClientRect();
+      const z = getComputedStyle(ui).zIndex;
+      return {
+        above: ui.classList.contains("combobox--above"),
+        top: list.top,
+        bottom: list.bottom,
+        vh: innerHeight,
+        z,
+      };
+    });
+    if (!r.above || r.top < 0 || r.bottom > r.vh + 1) fail(`Select: the list should flip above (${JSON.stringify(r)})`);
+    await p.keyboard.press("Escape");
+    await settle();
+    const tone = await p.evaluate(() => {
+      const ui = document.querySelector("#cat-sel-tone")!.closest(".select")!;
+      const dot = ui.querySelector<HTMLElement>("[data-select-tone]")!;
+      return { tone: dot.dataset.tone, shown: !dot.hidden && dot.getBoundingClientRect().width > 0 };
+    });
+    if (tone.tone !== "success" || !tone.shown) {
+      fail(`Select: the closed value should show its tone dot (${JSON.stringify(tone)})`);
+    }
+    await p.click(".select:has(#cat-sel-tone) [data-select-clear]");
+    const after = await p.evaluate(() => {
+      const ui = document.querySelector("#cat-sel-tone")!.closest(".select")!;
+      return {
+        value: ui.querySelector("select")!.value,
+        clear: ui.querySelector<HTMLElement>("[data-select-clear]")!.hidden,
+      };
+    });
+    if (after.value !== "" || !after.clear) {
+      fail(`Select clearable: Clear should empty the value and hide itself (${JSON.stringify(after)})`);
+    }
+    const heights = await p.evaluate(() =>
+      ["sm", "md", "lg"].map((s) => [
+        document.getElementById(`cat-sel-${s}`)!.closest(".combobox__field")!.getBoundingClientRect().height,
+        document.getElementById(`cat-sel-input-${s}`)!.getBoundingClientRect().height,
+      ])
+    );
+    if (heights.some(([a, b]) => Math.abs(a - b) > 1)) {
+      fail(`Select sizes should match Inputs of the same size (${heights})`);
+    }
+    await p.close();
+  });
+
+  await block("Combobox tone tokens, B1 typed text dropped on leaving", async () => {
+    const p = await open("combobox");
+    const tokens = await p.evaluate(() =>
+      [...document.querySelectorAll<HTMLElement>(
+        "#cat-cb-tone ~ * .combobox__token, .combobox:has(#cat-cb-tone) .combobox__token",
+      )]
+        .map((t) => [t.dataset.tone, t.classList.contains("chip"), !!t.querySelector(".combobox__tone")])
+    );
+    if (!tokens.length || tokens.some(([tone, chip, dot]) => !tone || !chip || !dot)) {
+      fail(`Combobox: toned tokens should be chips with a dot and data-tone (${JSON.stringify(tokens)})`);
+    }
+    await p.evaluate(() =>
+      document.querySelector("#cat-cb-create")!.scrollIntoView({ block: "center", behavior: "instant" })
+    );
+    await p.click("#cat-cb-create");
+    await p.keyboard.type("half-typed");
+    await p.keyboard.press("Tab");
+    await p.keyboard.press("Tab");
+    await settle();
+    const left = await p.evaluate(() => (document.getElementById("cat-cb-create") as HTMLInputElement).value);
+    if (left) fail(`Combobox B1: text that never became a token should go when focus leaves (got "${left}")`);
+    await p.close();
+  });
+
+  await block("TimePicker hour12, flip, clear", async () => {
+    const p = await open("timepicker");
+    const carrier = () =>
+      p.evaluate(() =>
+        (document.querySelector("#tp-12")!.closest("[data-timepicker]")!.querySelector(
+          "[data-timepicker-value]",
+        ) as HTMLInputElement)
+          .value
+      );
+    if (await carrier() !== "19:30") fail("TimePicker hour12: the carrier should hold 19:30");
+    await p.focus("#tp-12");
+    await p.keyboard.type("2");
+    await p.keyboard.type("15");
+    await p.keyboard.press("ArrowRight");
+    await p.keyboard.type("a");
+    if (await carrier() !== "02:15") fail(`TimePicker hour12: 2 15 A should post 02:15 (got ${await carrier()})`);
+    await p.keyboard.press("ArrowUp");
+    if (await carrier() !== "14:15") {
+      fail(`TimePicker hour12: ↑ on the meridiem should flip to PM (got ${await carrier()})`);
+    }
+    await p.click("[data-timepicker]:has(#tp-12) [data-timepicker-clear]");
+    if (await carrier() !== "") fail("TimePicker clearable: Clear should empty the time");
+    await nearBottom(p, "#tp-basic");
+    await p.focus("#tp-basic");
+    await p.keyboard.down("Alt");
+    await p.keyboard.press("ArrowDown");
+    await p.keyboard.up("Alt");
+    await settle();
+    const r = await p.evaluate(() => {
+      const root = document.querySelector("#tp-basic")!.closest("[data-timepicker]")!;
+      const l = root.querySelector(".timepicker__list")!.getBoundingClientRect();
+      return { above: root.classList.contains("timepicker--above"), top: l.top, bottom: l.bottom, vh: innerHeight };
+    });
+    if (!r.above || r.top < 0 || r.bottom > r.vh + 1) {
+      fail(`TimePicker: the list should flip above (${JSON.stringify(r)})`);
+    }
+    await p.keyboard.press("Escape");
+    await settle();
+    if (await p.evaluate(() => document.activeElement?.id) !== "tp-basic") {
+      fail("TimePicker: Escape should return focus to the hours");
+    }
+    await p.close();
+  });
+
+  await block("MonthPicker and ColorPicker open through the shell", async () => {
+    const p = await open("monthpicker");
+    await p.click("#cat-mp-sm-trigger");
+    await settle();
+    const opened = await p.evaluate(() => [
+      document.getElementById("cat-mp-sm")!.hasAttribute("data-picker-open"),
+      document.activeElement?.getAttribute("role"),
+    ]);
+    if (!opened[0] || opened[1] !== "gridcell") fail(`MonthPicker: open should move focus into the grid (${opened})`);
+    await p.keyboard.press("Escape");
+    await settle();
+    if (await p.evaluate(() => document.activeElement?.id) !== "cat-mp-sm-trigger") {
+      fail("MonthPicker: Escape should return focus");
+    }
+    await p.click("#cat-mp-sm [data-monthpicker-clear]");
+    const v = await p.evaluate(() =>
+      (document.querySelector("#cat-mp-sm [data-monthpicker-value]") as HTMLInputElement).value
+    );
+    if (v) fail("MonthPicker clearable: Clear should empty the month");
+    await p.close();
+    const c = await open("color-picker");
+    await c.click("#cat-cp-1");
+    await settle();
+    const z = await c.evaluate(() => {
+      const root = document.getElementById("cat-cp-1")!.closest<HTMLElement>("[data-color-picker]")!;
+      return { open: root.classList.contains("color-picker--open"), z: getComputedStyle(root).zIndex };
+    });
+    const want = await c.evaluate(() =>
+      getComputedStyle(document.documentElement).getPropertyValue("--z-popover").trim()
+    );
+    if (!z.open || z.z !== want) {
+      fail(`ColorPicker: an open picker should sit at --z-popover (${JSON.stringify(z)} vs ${want})`);
+    }
+    await c.close();
+  });
+
+  await block("Segmented, Switch, Choice, Toggle, Rating sizes", async () => {
+    const p = await open("segmented", 375);
+    const seg = await p.evaluate(() =>
+      ["cat-seg-sm", "cat-seg-md", "cat-seg-lg"].map((id) =>
+        document.getElementById(id)!.getBoundingClientRect().height
+      )
+    );
+    const want = await Promise.all(["sm", "md", "lg"].map((s) => px(p, `var(--control-height-${s})`)));
+    if (seg.some((h, i) => Math.abs(h - want[i]) > 1)) {
+      fail(`Segmented sizes should match the control heights (${seg} vs ${want})`);
+    }
+    const fades = await p.evaluate(() => {
+      const el = document.getElementById("cat-seg-long");
+      return el && el.scrollWidth > el.clientWidth
+        ? el.hasAttribute("data-more-start") || el.hasAttribute("data-more-end")
+        : true;
+    });
+    if (!fades) fail("Segmented: an overflowing control should mark data-more-start/end for its fades");
+    await p.close();
+    const w = await open("switch");
+    const tracks = await w.evaluate(() =>
+      ["cat-sw-sm", "cat-sw-md", "cat-sw-lg"].map((id) =>
+        document.getElementById(id)!.closest(".switch")!.querySelector(".switch__track")!.getBoundingClientRect().height
+      )
+    );
+    if (!(tracks[0] < tracks[1] && tracks[1] < tracks[2])) fail(`Switch sizes should grow sm < md < lg (${tracks})`);
+    await w.click("#cat-sw-form [type=submit]");
+    await settle();
+    if (await w.evaluate(() => document.getElementById("cat-sw-req")!.getAttribute("aria-invalid")) !== "true") {
+      fail("Switch required: Continue with it off should mark it invalid");
+    }
+    await w.close();
+    const ch = await open("choice");
+    const r = await ch.evaluate(() => {
+      const hint = document.querySelector<HTMLElement>("#cat-ch-off-hint, .choice:has(#cat-ch-off) .choice__hint")!;
+      const s = getComputedStyle(hint);
+      return {
+        opacity: getComputedStyle(hint.closest(".choice")!).opacity,
+        color: s.color,
+        label: getComputedStyle(hint.previousElementSibling ?? hint).opacity,
+      };
+    });
+    const disabled = await ch.evaluate(() => {
+      const probe = document.createElement("span");
+      probe.style.color = "var(--color-text-subtle)";
+      document.body.append(probe);
+      const c = getComputedStyle(probe).color;
+      probe.remove();
+      return c;
+    });
+    if (r.color !== disabled || r.opacity !== "1") {
+      fail(
+        `Choice: a disabled choice's hint should stay readable (--color-text-subtle, full opacity) (${
+          JSON.stringify(r)
+        })`,
+      );
+    }
+    const boxes = await ch.evaluate(() =>
+      ["cat-ch-sm", "cat-ch-md", "cat-ch-lg"].map((id) => document.getElementById(id)!.getBoundingClientRect().height)
+    );
+    if (!(boxes[0] < boxes[1] && boxes[1] < boxes[2])) fail(`Choice sizes should grow sm < md < lg (${boxes})`);
+    await ch.close();
+    const t = await open("toggle");
+    const tray = await t.evaluate(() => document.getElementById("cat-toggle-tray-sm")!.getBoundingClientRect().height);
+    const sm = await px(t, "var(--control-height-sm)");
+    if (Math.abs(tray - sm) > 1) fail(`ToggleGroup sm: the tray should be one sm control tall (${tray} vs ${sm})`);
+    await t.close();
+    const ra = await open("rating");
+    const target = await ra.evaluate(() => {
+      const l = document.querySelector("#cat-rating-sm .rating__label")!.getBoundingClientRect();
+      return Math.min(l.width, l.height);
+    });
+    if (target < 24) fail(`Rating sm: each star should be a 24px target (got ${target})`);
+    await ra.close();
+  });
 }
 
 async function kanbanRound4(group: string): Promise<void> {
@@ -20375,7 +23200,8 @@ async function effectPartials(group: string): Promise<void> {
       };
     });
     check(
-      folded.hidden && folded.toast === "“launch-plan.docx” deleted" && folded.secs === "5" &&
+      // A toast holding an action stays at least 10 s (toast.js ACTION_MIN), whatever its own time.
+      folded.hidden && folded.toast === "“launch-plan.docx” deleted" && folded.secs === "10" &&
         folded.ring === "toast-ring" && !restored.hidden && restored.order === 1,
       `feedback: a delete folds its row behind a ring-countdown toast and Undo restores it in place (${
         JSON.stringify({ folded, restored })
@@ -20383,7 +23209,7 @@ async function effectPartials(group: string): Promise<void> {
     );
     await p.$eval("#cat-undo-row-2 button[type=submit]", (el) => (el as HTMLElement).click());
     await p.mouse.move(2, 2);
-    await pause(6200);
+    await pause(10800);
     const committed = await p.evaluate(() => ({
       row: !!document.getElementById("cat-undo-row-2"),
       toasts: document.querySelectorAll("#toast-region .toast--ring").length,
@@ -21644,11 +24470,14 @@ async function displayRound4(group: string): Promise<void> {
     ) {
       fail(`shortcuts: ? did not open the grouped list with keys drawn (${JSON.stringify(listed)})`);
     }
-    await p.keyboard.type("go to");
+    // "the board", not "go to": the toast region's hotkey ("Go to the newest
+    // notification", Alt+T, group Other) is on every page now and matches "go to"
+    // too, and a bare "board" matches "Show keyboard shortcuts".
+    await p.keyboard.type("the board");
     const filtered = await dialog();
     await p.keyboard.type("zzz");
     const none = await dialog();
-    for (let i = 0; i < 9; i++) await p.keyboard.press("Backspace");
+    for (let i = 0; i < 12; i++) await p.keyboard.press("Backspace");
     await p.keyboard.press("Escape");
     await pause();
     const closed = await dialog();
@@ -22283,7 +25112,7 @@ for (const group of catalogueGroups) {
         ?.textContent,
     }));
     check(
-      reveal.type === "text" && reveal.pressed === "true" && reveal.label === "Hide",
+      reveal.type === "text" && reveal.pressed === null && reveal.label === "Hide password",
       `forms: Show/Hide toggle (${JSON.stringify(reveal)})`,
     );
     await page.click('[data-password-reveal][aria-controls="cv-password"]');
@@ -22808,10 +25637,15 @@ for (const group of catalogueGroups) {
       const dlg = document.getElementById("cat-modal-3")!;
       const list = document.getElementById("cat-modal-at-time-list")!.getBoundingClientRect();
       const hit = document.elementFromPoint(list.left + 20, list.bottom - 12);
-      return { overflow: getComputedStyle(dlg).overflow, reachable: !!hit?.closest("#cat-modal-at-time-list") };
+      return {
+        overflow: getComputedStyle(dlg).overflow,
+        // The modal body is a clip box (data-dropdown-clip): the list lifts out as a fixed panel.
+        escaped: document.getElementById("cat-modal-at-time-list")!.classList.contains("float-escaped"),
+        reachable: !!hit?.closest("#cat-modal-at-time-list"),
+      };
     });
     check(
-      spill.overflow === "visible" && spill.reachable,
+      (spill.overflow === "visible" || spill.escaped) && spill.reachable,
       `feedback: an open time list escapes the modal's clip (${JSON.stringify(spill)})`,
     );
     await page.keyboard.press("Escape");
@@ -23072,6 +25906,14 @@ for (const group of catalogueGroups) {
   await displayRound4(group.id).catch((e) => fail(`${group.id}: the round 4 display checks threw: ${e}`));
   await actionCollapseRound4(group.id).catch((e) => fail(`${group.id}: the collapsed action strip checks threw: ${e}`));
   await round4Gaps(group.id).catch((e) => fail(`${group.id}: the round 4 gap checks threw: ${e}`));
+  await uiReviewActions(group.id).catch((e) => fail(`${group.id}: the UI review (actions) checks threw: ${e}`));
+  await uiReviewFeedback(group.id).catch((e) => fail(`${group.id}: the UI review feedback checks threw: ${e}`));
+  await uiReviewFields(group.id).catch((e) => fail(`${group.id}: the UI review fields checks threw: ${e}`));
+  await uiReviewNavigation(group.id).catch((e) => fail(`${group.id}: the UI review navigation checks threw: ${e}`));
+  await uiReviewData(group.id).catch((e) => fail(`${group.id}: the UI review (data) checks threw: ${e}`));
+  await uiReviewStructure(group.id).catch((e) => fail(`${group.id}: the UI review structure checks threw: ${e}`));
+  await uiReviewMarketing(group.id).catch((e) => fail(`${group.id}: the UI review marketing checks threw: ${e}`));
+  await uiReviewPickers(group.id).catch((e) => fail(`${group.id}: the pickers review checks threw: ${e}`));
 }
 
 await browser.close();

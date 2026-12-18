@@ -17,6 +17,11 @@
  * leaving the row closes it. A plain action button (`[data-swipe-act]`)
  * dispatches `swipe:action` (`detail: { action }`); a link or a submit does
  * what it does. Mirrored right to left. Under reduced motion it snaps.
+ *
+ * A swipe is never the only way in (WCAG 2.5.1): the row's ⋮
+ * (`[data-swipe-toggle]`, visible on a touch screen) opens it — the end
+ * side, else the start — and closes it again, its `aria-expanded` kept in
+ * step; opened from the keyboard, focus moves to the first action.
  */
 (() => {
   const ROW = "[data-swipe-actions]";
@@ -71,6 +76,10 @@
     };
     card?.addEventListener("transitionend", end, { once: true });
     setTimeout(end, 500);
+    row.querySelector(":scope > [data-swipe-open] [data-swipe-toggle]")?.setAttribute(
+      "aria-expanded",
+      x ? "true" : "false",
+    );
     if (x) {
       row.setAttribute("data-swipe-opened", sideOf(row, x));
       if (open && open !== row) close(open);
@@ -190,6 +199,17 @@
   document.addEventListener("pointercancel", end);
 
   document.addEventListener("click", (event) => {
+    const toggle = event.target.closest?.("[data-swipe-toggle]");
+    const owner = toggle?.closest(ROW);
+    if (owner) {
+      if (xOf(owner)) close(owner);
+      else {
+        const side = boxOf(owner, "end") ? "end" : "start";
+        openSide(owner, side);
+        if (event.detail === 0) boxOf(owner, side)?.querySelector(ACTION)?.focus({ preventScroll: true });
+      }
+      return;
+    }
     const action = event.target.closest?.(ACTION);
     const row = action?.closest(ROW);
     if (row) {

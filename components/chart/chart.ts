@@ -166,12 +166,15 @@ export type ChartText = {
   legendVisible: string;
   /** Accessible name of a legend toggle whose series is hidden. @default "{name} — hidden. Press Enter or Space to toggle." */
   legendHidden: string;
+  /** The data table's caption when the chart has no `title`. @default "Chart data" */
+  data: string;
 };
 
 /** English defaults of {@link ChartText}. */
 export const CHART_TEXT: ChartText = {
   legendVisible: "{name} — visible. Press Enter or Space to toggle.",
   legendHidden: "{name} — hidden. Press Enter or Space to toggle.",
+  data: "Chart data",
 };
 
 export type ChartProps = {
@@ -211,6 +214,20 @@ export type ChartProps = {
    * with a warning — use `format` / `xFormat` for numbers.
    */
   options?: Readonly<Record<string, unknown>>;
+  /**
+   * One or two sentences saying what the chart shows and what to take from
+   * it ("Revenue rose 12% in Q3; costs stayed flat"). Rendered for screen
+   * readers and wired as the chart's description; the drawn chart itself
+   * carries no values a screen reader can reach.
+   */
+  summary?: string;
+  /**
+   * Render the series as a `<table>` too: hidden from sight while the chart
+   * is drawn (a screen reader can read every value), shown in its place
+   * when there is no script or the engine never loads (CSP, offline).
+   * @default true
+   */
+  table?: boolean;
   /** Built-in text, any subset replaced (see {@link ChartText}) — what other components call `labels`. */
   text?: Partial<ChartText>;
   attrs?: Attrs;
@@ -293,9 +310,97 @@ export function Chart(props: ChartProps): Html {
     : html`<svg class="chart__reserve" width="0" height="${
       String(height + offset)
     }" aria-hidden="true" focusable="false"></svg>`;
+  const summaryId = props.id && props.summary ? `${props.id}-summary` : undefined;
+  const tableId = props.id ? `${props.id}-data` : undefined;
+  const table = props.table === false ? undefined : dataTable(props, props.title ?? t.data, tableId);
+  const described = [summaryId, table && tableId].filter(Boolean).join(" ") || undefined;
   return html`
     <div class="chart" data-chart="${JSON.stringify(options)}" data-chart-type="${props
-      .type}" ${renderAttrs(attrs)}>${reserve}</div>
+      .type}"
+      ${renderAttrs(mergeAttrs(attrs, { "aria-describedby": described }))}>${reserve}${props.summary
+        ? html`
+          <p class="chart__summary sr-only" ${renderAttrs({ id: summaryId })}>${props.summary}</p>
+        `
+        : ""}${table ?? ""}</div>
+  `;
+}
+
+/** A cell's text: a number, a string, an `{ x, y }` point's y, a range's two ends. */
+function cellText(value: unknown): string {
+  if (value === null || value === undefined) return "";
+  if (typeof value === "number") return value.toLocaleString("en-US");
+  if (Array.isArray(value)) return value.map(cellText).join(" – ");
+  if (isObj(value)) {
+    if ("y" in value) return cellText(value.y);
+    if ("value" in value) return cellText(value.value);
+  }
+  return String(value);
+}
+
+/** Whether a data point is a shape a table cell can hold (a number, text, a range, an `{ x, y }`). */
+function tabular(value: unknown): boolean {
+  if (value === null || value === undefined) return true;
+  if (typeof value === "number" || typeof value === "string") return true;
+  if (Array.isArray(value)) return value.every((v) => typeof v === "number" || typeof v === "string");
+  return isObj(value) && ("y" in value || "value" in value) && !("data" in value) && !("children" in value) &&
+    tabular(value.y ?? value.value);
+}
+
+/** A data point's row name: its `x` when it carries one. */
+function pointName(value: unknown): string | undefined {
+  return isObj(value) && "x" in value ? cellText(value.x) : undefined;
+}
+
+/**
+ * The series as a table, in a `.chart__data` box (a table cannot be
+ * shrunk to a visually hidden 1px; its box can): one row per category (or per label for a
+ * circular chart), one column per series. Undefined when the series do
+ * not have a shape a table can hold.
+ */
+function dataTable(props: ChartProps, caption: string, id: string | undefined): Html | undefined {
+  const series = props.series;
+  if (!series.length) return undefined;
+  const attrs = renderAttrs({ id });
+  if (typeof series[0] === "number") {
+    const values = series as readonly number[];
+    return html`
+      <div class="chart__data" ${attrs}>
+        <table>
+          <caption>${caption}</caption>
+          <tbody>${values.map((value, i) =>
+            html`
+              <tr>
+                <th scope="row">${props.labels?.[i] ?? String(i + 1)}</th>
+                <td>${cellText(value)}</td>
+              </tr>
+            `
+          )}</tbody>
+        </table>
+      </div>
+    `;
+  }
+  const named = series as readonly { name?: string; data: readonly unknown[] }[];
+  if (!named.every((s) => isObj(s) && Array.isArray(s.data) && s.data.every(tabular))) return undefined;
+  const length = Math.max(...named.map((s) => s.data.length));
+  if (length === 0 || length > 400) return undefined;
+  const rowName = (i: number) =>
+    props.categories?.[i] !== undefined
+      ? String(props.categories[i])
+      : named.map((s) => pointName(s.data[i])).find((x) => x !== undefined) ?? String(i + 1);
+  return html`
+    <div class="chart__data" ${attrs}>
+      <table>
+        <caption>${caption}</caption>
+        <thead>
+          <tr><td></td>${named.map((s, i) => html`<th scope="col">${s.name ?? String(i + 1)}</th>`)}</tr>
+        </thead>
+        <tbody>${Array.from(
+          { length },
+          (_, i) =>
+            html`<tr><th scope="row">${rowName(i)}</th>${named.map((s) => html`<td>${cellText(s.data[i])}</td>`)}</tr>`,
+        )}</tbody>
+      </table>
+    </div>
   `;
 }
 

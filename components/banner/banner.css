@@ -95,29 +95,37 @@
   text-underline-offset: 0.2em;
   cursor: pointer;
 
-  &:hover {
+  &:hover:where(:not(:disabled, [aria-disabled="true"])) {
     text-decoration-thickness: 2px;
   }
 
   &:focus-visible {
-    outline: var(--ring-width) solid currentColor;
-    outline-offset: var(--ring-offset);
+    @mixin focus-ring var(--ring-offset);
   }
 }
 
+/* The × in the strip's own text colour (no fade: a faded one fell under
+   3:1); hover lays a tint of that colour behind it. The focus ring is the
+   kit's, in the strip's text colour on the accent strip. */
 .banner__close {
   @mixin close-button;
   color: inherit;
-  opacity: 0.7;
 
-  &:hover {
-    opacity: 1;
+  &:hover:where(:not(:disabled, [aria-disabled="true"])) {
+    background: var(--color-surface-alt);
+    @supports (color: color-mix(in oklab, red, blue)) {
+      background: color-mix(in oklab, currentColor 12%, transparent);
+    }
   }
 
   &:focus-visible {
-    outline: var(--ring-width) solid currentColor;
-    outline-offset: var(--ring-offset);
+    @mixin focus-ring var(--ring-offset);
   }
+}
+
+.banner--accent .banner__close:focus-visible,
+.banner--accent .banner__action:focus-visible {
+  outline-color: currentColor;
 }
 
 @media screen and (min-width: 768px) {

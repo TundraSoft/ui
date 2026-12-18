@@ -16,6 +16,9 @@ export type LikeButtonEffect = "liquid" | "pop" | "burst";
 /** What the button draws. */
 export type LikeButtonShape = "heart" | "star";
 
+/** The button's height and the shape's size (`--control-height-*`). */
+export type LikeButtonSize = "sm" | "md" | "lg";
+
 /** The text a `LikeButton` prints of its own. */
 export type LikeButtonLabels = {
   /** Its name, read with the pressed state ("Like, toggle button, pressed"). @default "Like" */
@@ -37,6 +40,10 @@ export type LikeButtonProps = {
   effect?: LikeButtonEffect;
   /** @default "heart" */
   shape?: LikeButtonShape;
+  /** @default "md" */
+  size?: LikeButtonSize;
+  /** Off: dimmed, no hover, a press does nothing (it is a disabled `<button>`). */
+  disabled?: boolean;
   /**
    * Make it a submit button of the form around it: it posts `name` with
    * "1" to like and "0" to unlike (the value is the change it asks for).
@@ -75,11 +82,13 @@ export function LikeButton(props: LikeButtonProps): Html {
     name: props.name,
     value: props.name ? (pressed ? "0" : "1") : undefined,
     "aria-pressed": String(pressed),
+    disabled: props.disabled ? "" : undefined,
     "data-like": "",
   });
+  const size = props.size && props.size !== "md" ? `like--${props.size}` : undefined;
   return inline(
     html`<button ${
-      classAttrs("like", attrs, `like--${effect}`, `like--${shape}`)
+      classAttrs("like", attrs, `like--${effect}`, `like--${shape}`, size)
     }><span class="like__mark" aria-hidden="true">${mark}</span>${label}${count}</button>`,
   );
 }

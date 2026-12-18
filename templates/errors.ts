@@ -90,7 +90,7 @@ function errorPage(e: ErrorData, l: ErrorLabels) {
   if (typeof e.part === "string") {
     return Empty({
       variant: "inline",
-      tone: "error",
+      tone: "danger",
       icon: "warning",
       title: heading(status, l),
       text: e.message,

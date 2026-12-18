@@ -47,6 +47,21 @@
  *    delete the server then refuses (rapid:error) unfolds its row again.
  *    `undo:delete` / `undo:restore` / `undo:commit` bubble from the form.
  *
+ * 8. Speech: a toast region is a polite live region in the markup (for a
+ *    page without this script); here it is turned off (`aria-live="off"`)
+ *    and each toast that lands is said through uiLive.announce instead —
+ *    a danger toast assertively, the rest politely, and through the open
+ *    modal dialog's own region when one is open (a modal dialog makes the
+ *    region behind it inert). Its text is the body and meta line; a toast
+ *    holding an action adds `data-label-reach` ("Press Alt+T to reach it.").
+ *
+ * 9. Keyboard: the region's `data-toast-hotkey` (ToastRegion({ hotkey }),
+ *    default Alt+T) moves focus to the newest toast's first control — or
+ *    the toast itself — which holds every clock in the region (focus is
+ *    inside); Escape in the region puts focus back where it was. A toast
+ *    with an action stays at least ACTION_MIN ms (10 s), whatever its own
+ *    time says.
+ *
  * 4. Top layer: where the Popover API exists the region is shown as a
  *    manual popover, so it paints above an open <dialog> (the top layer
  *    beats any z-index). It is re-raised whenever a toast lands, since a
@@ -61,6 +76,8 @@
   const timers = new WeakMap();
   const holds = new WeakMap(); // region → { hover, focus }
   const RESUME_MIN = 1500;
+  const ACTION_MIN = 10000;
+  const ACTIONS = ".toast__action, .toast__body a[href], .toast__body button";
 
   /** Leave with the exit animation (toast.css `.is-closing`), then go. */
   const leave = (el) => {
@@ -116,8 +133,10 @@
   }
 
   function autoDismiss(el) {
-    const ms = Number(el.dataset.toastAutodismiss);
+    let ms = Number(el.dataset.toastAutodismiss);
     if (!ms || timers.has(el)) return;
+    // Long enough to reach an Undo from the keyboard.
+    if (el.querySelector(ACTIONS)) ms = Math.max(ms, ACTION_MIN);
     el.style.setProperty("--toast-duration", `${ms}ms`);
     const region = el.closest(".toast-region");
     if (region) recheck(region);
@@ -223,7 +242,36 @@
     }
   }
 
+  /* -------------------------------------------------------------- speech */
+  const tidy = (text) => (text ?? "").replace(/\s+/g, " ").trim();
+
+  function speak(toast) {
+    const region = toast.closest(".toast-region");
+    if (!region || !globalThis.uiLive) return;
+    const body = toast.querySelector(".toast__body");
+    let text = tidy((body ?? toast).textContent);
+    if (!text) return;
+    const reach = region.getAttribute("data-label-reach");
+    const key = region.getAttribute("data-toast-hotkey");
+    if (reach && key && toast.querySelector(ACTIONS)) text = `${text} ${reach.replace("{key}", key)}`;
+    globalThis.uiLive.announce(text, { assertive: toast.matches(".toast--danger") });
+  }
+
+  // Regions speak through uiLive from here on; toasts on the page at load
+  // were part of the page, not news.
+  let booted = false;
+  function voice(region) {
+    if (region.getAttribute("aria-live") === "off") return;
+    region.setAttribute("aria-live", "off");
+    globalThis.uiLive?.announcer();
+  }
+
   function scan(root) {
+    root.querySelectorAll?.(".toast-region").forEach(voice);
+    if (booted) {
+      const landed = root.matches?.(".toast") ? [root] : [...(root.querySelectorAll?.(".toast-region > .toast") ?? [])];
+      landed.filter((t) => t.parentElement?.matches(".toast-region")).forEach(speak);
+    }
     root.querySelectorAll?.(".toast[data-toast-autodismiss]").forEach(autoDismiss);
     if (root.matches?.(".toast[data-toast-autodismiss]")) autoDismiss(root);
     root.querySelectorAll?.(".toast-region").forEach((region) => {
@@ -238,6 +286,60 @@
   }
 
   scan(document);
+  booted = true;
+
+  /* ---------------------------------------------------------------- hotkey */
+  const MODS = {
+    alt: "altKey",
+    option: "altKey",
+    ctrl: "ctrlKey",
+    control: "ctrlKey",
+    shift: "shiftKey",
+    meta: "metaKey",
+    cmd: "metaKey",
+  };
+  function pressed(spec, event) {
+    const parts = spec.split("+").map((p) => p.trim().toLowerCase()).filter(Boolean);
+    const key = parts.pop();
+    if (!key) return false;
+    for (const name of ["altKey", "ctrlKey", "shiftKey", "metaKey"]) {
+      if (event[name] !== parts.some((p) => MODS[p] === name)) return false;
+    }
+    // Alt (Option) turns a letter into another character on a Mac: the key's place counts.
+    if (/^[a-z]$/.test(key)) return event.code === `Key${key.toUpperCase()}` || event.key.toLowerCase() === key;
+    return event.key.toLowerCase() === key;
+  }
+
+  const returns = new WeakMap(); // region → where focus was before the hotkey
+
+  document.addEventListener("keydown", (event) => {
+    if (event.defaultPrevented || event.repeat || event.isComposing) return;
+    if (event.key === "Escape") {
+      const region = event.target.closest?.(".toast-region");
+      const back = region && returns.get(region);
+      if (back?.isConnected) {
+        event.preventDefault();
+        returns.delete(region);
+        back.focus();
+      }
+      return;
+    }
+    for (const region of document.querySelectorAll(".toast-region[data-toast-hotkey]")) {
+      if (!pressed(region.getAttribute("data-toast-hotkey"), event)) continue;
+      const toasts = live(region);
+      const newest = toasts[toasts.length - 1];
+      if (!newest) continue;
+      // A modal dialog makes the region inert: nothing there can take focus.
+      const dialog = globalThis.uiDialog?.top?.();
+      if (dialog && !dialog.contains(region)) return;
+      event.preventDefault();
+      const control = newest.querySelector(`${ACTIONS}, .toast__close`) ?? newest;
+      if (control === newest && !newest.hasAttribute("tabindex")) newest.setAttribute("tabindex", "-1");
+      if (!region.contains(document.activeElement)) returns.set(region, document.activeElement);
+      control.focus();
+      return;
+    }
+  });
 
   new MutationObserver((mutations) => {
     for (const mutation of mutations) {
@@ -291,8 +393,7 @@
       }
       passing.add(form);
       try {
-        if (typeof form.requestSubmit === "function") form.requestSubmit(submitter ?? undefined);
-        else (submitter ?? form).click?.();
+        form.requestSubmit(submitter ?? undefined);
       } finally {
         passing.delete(form);
       }

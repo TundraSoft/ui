@@ -4,9 +4,13 @@
  * there is no client-side index. combobox.js owns filtering, roving focus and picks.
  */
 .combobox {
-  /* The air above and below a token's text. */
-  --combobox-token-inset: calc(var(--space-1) / 2);
   position: relative;
+}
+
+/* While its list is open the whole control steps above its neighbours (a
+   later field, a sticky bar) — the list is inside it. */
+.combobox--open {
+  z-index: var(--z-popover);
 }
 
 /* The list anchors to the field, not the root, so a hint below the field
@@ -97,7 +101,7 @@
   position: absolute;
   inset-inline: 0;
   top: 100%;
-  z-index: var(--z-dropdown);
+  z-index: var(--z-popover);
   border: var(--border-width) solid var(--color-primary);
   border-top: none;
   border-end-start-radius: var(--radius-md);
@@ -120,6 +124,100 @@
 
 .combobox__list.is-closing {
   animation: ui-drop-out var(--duration-exit) var(--ease-exit) forwards;
+}
+
+/* No room under the field and more above it: the picker shell
+   (shared/js/picker.js) flips the list over the field, and the shared
+   frame turns with it — the field's top corners square, the list's open
+   edge is its bottom. */
+.combobox--above .combobox__list {
+  top: auto;
+  bottom: 100%;
+  border-top: var(--border-width) solid var(--color-primary);
+  border-bottom: none;
+  border-radius: var(--radius-md) var(--radius-md) 0 0;
+  transform-origin: bottom center;
+  animation-name: ui-float-up-in;
+}
+
+.combobox--above .combobox__list.is-closing {
+  animation-name: ui-float-up-out;
+}
+
+.combobox--open.combobox--above .combobox__field {
+  border-radius: 0 0 var(--radius-md) var(--radius-md);
+}
+
+.combobox--open.combobox--above .combobox__list {
+  border-color: var(--ring-color);
+}
+
+/* A server search on its way (combobox.js): the rows answer the older text. */
+.combobox[data-combobox-pending] .combobox__option {
+  opacity: 0.6;
+}
+
+/* `size`: the heights and type of `Input({ size })`. */
+.combobox--sm .combobox__field {
+  height: var(--control-height-sm);
+  border-radius: var(--radius-sm);
+}
+
+.combobox--sm .combobox__input {
+  font-size: var(--font-size-sm);
+}
+
+.combobox--lg .combobox__field {
+  height: var(--control-height-lg);
+}
+
+.combobox--lg .combobox__input {
+  font-size: var(--font-size-lg);
+}
+
+.combobox--multi.combobox--sm .combobox__field {
+  height: auto;
+  min-height: var(--control-height-sm);
+}
+
+.combobox--multi.combobox--lg .combobox__field {
+  height: auto;
+  min-height: var(--control-height-lg);
+}
+
+/* An option's tone (ComboboxOption.tone): a dot before its label, on the
+   option, its token and a Select's closed value. */
+.combobox__tone {
+  --combobox-tone: var(--color-text-subtle);
+  flex: 0 0 auto;
+  inline-size: var(--space-2);
+  block-size: var(--space-2);
+  border-radius: var(--radius-full);
+  background: var(--combobox-tone);
+}
+
+[data-tone="neutral"] > .combobox__tone {
+  --combobox-tone: var(--color-text-subtle);
+}
+
+[data-tone="accent"] > .combobox__tone {
+  --combobox-tone: var(--color-accent);
+}
+
+[data-tone="success"] > .combobox__tone {
+  --combobox-tone: var(--color-success);
+}
+
+[data-tone="warning"] > .combobox__tone {
+  --combobox-tone: var(--color-warning);
+}
+
+[data-tone="danger"] > .combobox__tone {
+  --combobox-tone: var(--color-danger);
+}
+
+[data-tone="info"] > .combobox__tone {
+  --combobox-tone: var(--color-info);
 }
 
 /* Select's popup: a search box that stays put above a listbox that
@@ -310,19 +408,14 @@
   padding: var(--space-1) var(--space-2);
 }
 
+/* A token is the kit's removable Chip (`.chip.chip--removable`, badge.css);
+   here it only fits the field: never wider than it, a long token breaking
+   inside itself, a step less air so a row of them sits in a control's height. */
 .combobox__token {
-  display: inline-flex;
-  align-items: center;
-  gap: var(--space-1);
-  /* Never wider than the field: a long token breaks inside itself. */
   min-width: 0;
   max-width: 100%;
   overflow-wrap: anywhere;
-  padding-block: var(--combobox-token-inset);
-  padding-inline: var(--space-2) var(--space-1);
-  border-radius: var(--radius-sm);
-  background: var(--color-surface-sunken);
-  font-size: var(--font-size-sm);
+  padding-block: 0;
 }
 
 /* The token whose button has focus is the selected one (Backspace or
@@ -336,36 +429,20 @@
   outline: none;
 }
 
+/* The remove button is a 24px target (badge.css): it must not shrink
+   when a long token wraps inside the field. */
+.combobox__token-remove {
+  flex-shrink: 0;
+}
+
+.combobox__token-remove:disabled {
+  cursor: not-allowed;
+}
+
 /* "This one, already": the token a duplicate was typed for (combobox.js). */
 .combobox__token[data-flash] {
   outline: var(--ring-width) solid var(--color-warning);
   outline-offset: var(--border-width);
-}
-
-.combobox__token-remove {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  min-width: 24px;
-  min-height: 24px;
-  margin-block: -6px;
-  padding: 0;
-  background: none;
-  border: none;
-  color: var(--color-text-muted);
-  cursor: pointer;
-
-  &:hover:where(:not(:disabled)) {
-    color: var(--color-danger);
-  }
-
-  &:focus-visible {
-    @mixin focus-ring 1px;
-  }
-
-  &:disabled {
-    cursor: not-allowed;
-  }
 }
 
 .combobox__option[aria-disabled="true"] {
@@ -379,7 +456,7 @@
   display: none;
 }
 
-/* Combobox({ creatable }) / TagInput: the "Create …" row. An option like
+/* Combobox({ creatable }): the "Create …" row. An option like
    the others (hover, the active highlight), set apart by its plus and a
    rule above it whenever a row precedes it. */
 .combobox__option--create {
@@ -395,7 +472,7 @@
   border-block-start: var(--border-width) solid var(--color-border-subtle);
 }
 
-/* TagInput: the text box keeps room to type in beside the tokens, and
+/* Combobox({ tags }): the text box keeps room to type in beside the tokens, and
    takes a line of its own when there is none. */
 .combobox--tags {
   --combobox-entry-min-width: var(--space-16);
@@ -405,7 +482,7 @@
   flex-basis: var(--combobox-entry-min-width);
 }
 
-/* Combobox({ disabled }) / TagInput({ disabled }). */
+/* Combobox({ disabled }). */
 .combobox--disabled .combobox__field {
   background: var(--color-surface-sunken);
   border-color: var(--color-border);
@@ -425,7 +502,6 @@
 .combobox__token-lead {
   display: inline-flex;
   align-items: center;
-  margin-inline-start: calc(var(--space-1) * -1);
 }
 
 /* createButton: a + beside the caret that opens the create form. */
@@ -459,7 +535,7 @@
 .combobox__create {
   @mixin float-surface;
   position: fixed;
-  z-index: var(--z-dropdown);
+  z-index: var(--z-popover);
   inline-size: max(var(--combobox-create-width, 18rem), 16rem);
   max-inline-size: calc(100vw - 2 * var(--space-4));
   display: flex;
@@ -475,7 +551,7 @@
 }
 
 .combobox__create.is-closing {
-  animation: ui-float-out var(--duration-exit) var(--ease-out) forwards;
+  animation: ui-float-out var(--duration-exit) var(--ease-exit) forwards;
 }
 
 .combobox__create[aria-busy="true"] .combobox__create-actions {
@@ -517,6 +593,12 @@
     outline-offset: calc(-1 * var(--ring-width));
   }
 
+  .combobox__tone {
+    forced-color-adjust: none;
+    background: CanvasText;
+  }
+
+  /* A token's ground is dropped: an outline keeps its edge. */
   .combobox__token {
     outline: var(--border-width) solid CanvasText;
   }

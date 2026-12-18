@@ -118,33 +118,8 @@
       display: none;
     }
 
-    /* The edge that holds more fades out (an alpha mask, not a colour). */
-    &[data-more-left] {
-      -webkit-mask-image: linear-gradient(to right, transparent, #000 var(--space-6));
-      mask-image: linear-gradient(to right, transparent, #000 var(--space-6));
-    }
-
-    &[data-more-right] {
-      -webkit-mask-image: linear-gradient(to left, transparent, #000 var(--space-6));
-      mask-image: linear-gradient(to left, transparent, #000 var(--space-6));
-    }
-
-    &[data-more-left][data-more-right] {
-      -webkit-mask-image: linear-gradient(
-        to right,
-        transparent,
-        #000 var(--space-6),
-        #000 calc(100% - var(--space-6)),
-        transparent
-      );
-      mask-image: linear-gradient(
-        to right,
-        transparent,
-        #000 var(--space-6),
-        #000 calc(100% - var(--space-6)),
-        transparent
-      );
-    }
+    /* The edge that holds more fades out. */
+    @mixin edge-fade var(--space-6);
   }
 }
 
@@ -285,13 +260,11 @@
   cursor: pointer;
   transition: background-color var(--transition-fast);
 
-  &:hover {
+  &:hover:where(:not(:disabled, [aria-disabled="true"])) {
     background: var(--color-surface-sunken);
   }
 
-  &:active {
-    scale: 0.99;
-  }
+  @mixin press 0.99;
 
   &:focus-visible {
     @mixin focus-ring calc(var(--ring-offset) * -1);
@@ -300,6 +273,16 @@
 
 .action-sheet__item--danger {
   color: var(--color-danger);
+}
+
+/* A disabled strip item is copied disabled: dimmed, no hover, no pointer. */
+.action-sheet__item:is(:disabled, [aria-disabled="true"]) {
+  color: var(--color-disabled-text);
+  cursor: not-allowed;
+
+  .action-sheet__icon {
+    color: inherit;
+  }
 }
 
 .action-sheet__icon {
@@ -327,6 +310,10 @@
   .action-strip__sep,
   .action-sheet__sep {
     background: CanvasText;
+  }
+
+  .action-sheet__item:disabled {
+    color: GrayText;
   }
 
   /* The overlay's ground and edge in system colours; the pressed ⋮ keeps

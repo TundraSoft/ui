@@ -135,7 +135,7 @@ export function entry(_routes: DemoRoutes, _state: CatalogueState): CatalogueEnt
         `,
       ),
       caseOf(
-        "CountUp — duration fast / base / slow · format number / compact / percent / currency · tag span / strong / b (#cat-count-up)",
+        "CountUp — duration fast / base / slow · format number / compact / percent / currency / integer / unit / an Intl object (Chart format names) · tag span / strong / b; the width holds and the final value is never shown before it counts (#cat-count-up)",
         caseRow(
           html`
             <span class="text-semibold">${CountUp({
@@ -148,6 +148,9 @@ export function entry(_routes: DemoRoutes, _state: CatalogueState): CatalogueEnt
           CountUp({ value: 0.42, format: "percent", duration: "slow", tag: "b" }),
           CountUp({ value: 99.5, format: "currency:EUR", locale: "de-DE", from: 50 }),
           CountUp({ value: 4.8, decimals: 1, tag: "span" }),
+          CountUp({ value: 1840, format: "integer", attrs: { id: "cat-count-up-int" } }),
+          CountUp({ value: 42, format: "unit:kilometer-per-hour" }),
+          CountUp({ value: 98.6, format: { intl: { maximumFractionDigits: 1 }, suffix: "%" }, from: 90 }),
         ),
       ),
       caseOf(
@@ -194,7 +197,7 @@ export function entry(_routes: DemoRoutes, _state: CatalogueState): CatalogueEnt
                 <div>
                   ${Carousel({
                     id: `cat-steps-carousel-${key}`,
-                    label: `Pictures for step ${key}`,
+                    ariaLabel: `Pictures for step ${key}`,
                     items: [stepMedia(`${key} one`), stepMedia(`${key} two`)],
                   })}
                   <label for="cat-steps-note-${key}">Note ${key}</label>

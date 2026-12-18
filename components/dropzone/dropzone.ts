@@ -3,6 +3,7 @@ import { renderAttrs } from "../../shared/attrs.ts";
 import { cx } from "../../shared/classnames.ts";
 import { Icon } from "../../shared/icons.ts";
 import { labelAttrs, resolveLabels } from "../../shared/labels.ts";
+import { type Attrs, classAttrs, mergeAttrs } from "../../shared/attrs.ts";
 
 export type DropzoneFile = {
   name: string;
@@ -21,7 +22,10 @@ export type DropzoneFile = {
    * `data-action` makes the POST swap; without it (or without JS) its
    * `formaction` posts the surrounding form's fields there instead
    * (urlencoded, so no file is uploaded, and unvalidated), which is how the
-   * form's CSRF field reaches the route.
+   * form's CSRF field reaches the route. FileInput differs on purpose: it
+   * holds one stored file that the next save replaces, so its removal is a
+   * `<name>-remove` field of that save; a Dropzone's rows are uploads
+   * already on the server, each removed on its own, at once.
    */
   removeHref?: string;
 };
@@ -46,6 +50,12 @@ export type DropzoneLabels = {
   sizeKb: string;
   /** The size of a larger picked file, one decimal. @default "{n} MB" */
   sizeMb: string;
+  /** Validation: a file over `maxSize`. `{name}`, `{size}`, `{max}`. @default "{name} is larger than {max}." */
+  tooLarge: string;
+  /** Validation: a file `accept` does not list (a drop gets past the picker's filter). `{name}`. @default "{name} is not an accepted file type." */
+  wrongType: string;
+  /** Validation: more files than `maxFiles`. `{max}`. @default "Choose at most {max} files." */
+  tooMany: string;
 };
 
 /** English defaults of {@link DropzoneLabels}. */
@@ -59,16 +69,40 @@ export const DROPZONE_LABELS: DropzoneLabels = {
   sizeBytes: "{n} B",
   sizeKb: "{n} KB",
   sizeMb: "{n} MB",
+  tooLarge: "{name} is larger than {max}.",
+  wrongType: "{name} is not an accepted file type.",
+  tooMany: "Choose at most {max} files.",
 };
 
 export type DropzoneProps = {
   id: string;
   name: string;
+  /**
+   * The native `accept` list. The picker filters by it, a drop does not:
+   * dropzone.js checks every dropped or picked file against it and refuses
+   * the rest with `labels.wrongType` (a custom validity the validator and a
+   * plain form both report). The server checks again.
+   */
   accept?: string;
   multiple?: boolean;
+  /** The largest file accepted, in bytes (`labels.tooLarge`). Checked in the page; the server checks again. */
+  maxSize?: number;
+  /** With `multiple`: the most files at once (`labels.tooMany`). */
+  maxFiles?: number;
+  /** A file must be chosen. The validator reports on the area (`requiredMessage`, else the browser's words). */
+  required?: boolean;
+  /** The message for an empty `required` dropzone. */
+  requiredMessage?: string;
+  disabled?: boolean;
+  /** The danger frame (a server error shown elsewhere, or `FormField({ error })` around it). */
+  invalid?: boolean;
+  /** Ids for the file input's `aria-describedby` (a FormField's help or error), after the hint. */
+  describedBy?: string;
   /** The area's prompt. @default `labels.prompt` with `labels.browse` underlined */
   label?: Html | string;
   hint?: string;
+  /** Attributes on the root (`class` merges). */
+  attrs?: Attrs;
   /** Built-in text, any subset replaced (see {@link DropzoneLabels}). */
   labels?: Partial<DropzoneLabels>;
   /**
@@ -142,8 +176,14 @@ export function Dropzone(props: DropzoneProps): Html {
   const prompt = after === undefined
     ? l.prompt
     : html`${before}<span class="dropzone__browse">${l.browse}</span>${after}`;
+  const describedBy = [props.hint ? `${props.id}-hint` : undefined, props.describedBy].filter(Boolean).join(" ");
   return html`
-    <div class="dropzone" id="${props.id}"
+    <div${classAttrs(
+      "dropzone",
+      mergeAttrs(props.attrs, { id: props.id }),
+      props.invalid && "dropzone--invalid",
+      props.disabled && "dropzone--disabled",
+    )}
       data-dropzone${renderAttrs(labelAttrs({
         uploading: l.uploading,
         failed: l.failed,
@@ -154,7 +194,16 @@ export function Dropzone(props: DropzoneProps): Html {
         .name}" aria-labelledby="${labelId}"${renderAttrs({
           accept: props.accept,
           multiple: props.multiple ? "" : undefined,
-          "aria-describedby": props.hint ? `${props.id}-hint` : undefined,
+          required: props.required ? "" : undefined,
+          disabled: props.disabled ? "" : undefined,
+          "aria-invalid": props.invalid ? "true" : undefined,
+          "aria-describedby": describedBy || undefined,
+          "data-max-size": props.maxSize === undefined ? undefined : String(props.maxSize),
+          "data-max-files": props.maxFiles === undefined ? undefined : String(props.maxFiles),
+          "data-msg-required": props.requiredMessage,
+          "data-msg-accept": props.accept ? l.wrongType : undefined,
+          "data-msg-max-size": props.maxSize === undefined ? undefined : l.tooLarge,
+          "data-msg-max-files": props.maxFiles === undefined ? undefined : l.tooMany,
         })}><span class="dropzone__icon">${Icon("upload", {
           size: 19,
         })}</span><span class="dropzone__label" id="${labelId}">${props.label ?? prompt}</span>${props.hint

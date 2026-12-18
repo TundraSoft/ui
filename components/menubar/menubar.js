@@ -4,7 +4,9 @@
  * this bar or another); while one is open, hovering another button
  * switches to it. Keys on a button: ← → move (and switch an open menu),
  * ↓ / Enter / Space open with focus on the first item, Home / End jump.
- * In a panel: ↑ ↓ walk the items, ← → switch to the neighbouring menu,
+ * In a panel: ↑ ↓ walk the items (Home / End, type-ahead: uiMenu), → on
+ * a submenu parent opens it and ← inside one comes back, otherwise ← →
+ * switch to the neighbouring menu,
  * Escape closes and returns focus to the button, Tab closes. An outside
  * press or a pick closes. Panels are fixed, placed under their button by
  * uiFloat.follow (re-placed on scroll, flipped above when there is no
@@ -18,10 +20,7 @@
   const panelOf = (button) => document.getElementById(button.getAttribute("aria-controls") ?? "");
   const buttonsOf = (bar) =>
     Array.from(bar.querySelectorAll("[data-menubar-button]")).filter((b) => b.getAttribute("aria-disabled") !== "true");
-  const itemsOf = (panel) =>
-    Array.from(panel.querySelectorAll("a[href], button:not([disabled])")).filter((el) =>
-      el.getClientRects().length > 0
-    );
+  const itemsOf = (panel) => globalThis.uiMenu.items(panel);
 
   function rove(bar, button) {
     bar.querySelectorAll("[data-menubar-button]").forEach((b) => b.setAttribute("tabindex", b === button ? "0" : "-1"));
@@ -56,7 +55,7 @@
     rove(button.closest("[data-menubar]"), button);
     panel.hidden = false;
     panel.querySelectorAll("ul:not([role]), li:not([role])").forEach((el) => el.setAttribute("role", "none"));
-    panel.querySelectorAll("a[href], button").forEach((el) => {
+    panel.querySelectorAll("a[href], button, [role^='menuitem']").forEach((el) => {
       if (!el.hasAttribute("role")) el.setAttribute("role", "menuitem");
       el.setAttribute("tabindex", "-1");
     });
@@ -161,6 +160,9 @@
     if (!openButton) return;
     const panel = panelOf(openButton);
     if (!panel?.contains(event.target)) return;
+    // The kit's menu keys first (menu.js): ↑ ↓ Home End, type-ahead, and
+    // → / ← into and out of a submenu; what they leave, the bar takes.
+    if (event.key !== "Escape" && event.key !== "Tab" && globalThis.uiMenu.key(event, panel, { wrap: true })) return;
     const items = itemsOf(panel);
     const i = items.indexOf(event.target);
     let next;

@@ -82,7 +82,7 @@ export function layoutSamples(hrefs: LayoutHrefs = staticHrefs): Record<LayoutNa
       header: navbar("stacked-nav", hrefs),
       subheader: TabLinks({
         id: "stacked-sections",
-        label: "Sections",
+        ariaLabel: "Sections",
         items: ["Overview", "Markets", "How it works", "Pricing", "Changelog", "Status"].map((label, i) => ({
           label,
           href: "#",
@@ -91,9 +91,13 @@ export function layoutSamples(hrefs: LayoutHrefs = staticHrefs): Record<LayoutNa
       }),
       width: "boxed",
       footer,
-      content: html`${PageHeader({ title: "Stacked", subtitle: "Header → content → footer. Boxed at 1400px." })}${
-        cards(6)
-      }`,
+      content: html`${
+        PageHeader({
+          attrs: { class: "mb-6" },
+          title: "Stacked",
+          subtitle: "Header → content → footer. Boxed at 1400px.",
+        })
+      }${cards(6)}`,
     }),
 
     sidebar: SidebarLayout({
@@ -110,7 +114,13 @@ export function layoutSamples(hrefs: LayoutHrefs = staticHrefs): Record<LayoutNa
         }),
       }),
       footer,
-      content: html`${PageHeader({ title: "Sidebar", subtitle: "Drawer below 992px, collapsible rail above." })}${
+      content: html`${
+        PageHeader({
+          attrs: { class: "mb-6" },
+          title: "Sidebar",
+          subtitle: "Drawer below 992px, collapsible rail above.",
+        })
+      }${
         Grid({
           items: ["Revenue", "Users", "Latency", "Errors"].map((l, i) =>
             GridCol({
@@ -119,7 +129,7 @@ export function layoutSamples(hrefs: LayoutHrefs = staticHrefs): Record<LayoutNa
                 body: Stat({
                   label: l,
                   value: String(1200 + i * 317),
-                  tone: "primary",
+                  tone: "accent",
                   icon: Icon("coin", { size: 20 }),
                 }),
               }),
@@ -143,6 +153,7 @@ export function layoutSamples(hrefs: LayoutHrefs = staticHrefs): Record<LayoutNa
       end: html`<a class="layout__rail-link" href="#" aria-label="Account">${Icon("user", { size: 20 })}</a>`,
       content: html`${
         PageHeader({
+          attrs: { class: "mb-6" },
           title: "Rail",
           subtitle: "Icon rail; on phones a labelled tab bar whose last tab, More, opens a sheet with the rest.",
         })
@@ -159,6 +170,7 @@ export function layoutSamples(hrefs: LayoutHrefs = staticHrefs): Record<LayoutNa
       }</div>`,
       content: html`${
         PageHeader({
+          attrs: { class: "mb-6" },
           title: "Split",
           subtitle: "Master/detail; one pane at a time on phones.",
           actions: Button({ label: "Back to list", variant: "outline", size: "sm", href: hrefs.page("split") }),
@@ -251,7 +263,13 @@ export function layoutIndex(hrefs: LayoutHrefs = staticHrefs): Html {
     header: navbar("index-nav", hrefs),
     width: "boxed",
     footer,
-    content: html`${PageHeader({ title: "Layouts", subtitle: "Eight frames, each defined at every viewport band." })}${
+    content: html`${
+      PageHeader({
+        attrs: { class: "mb-6" },
+        title: "Layouts",
+        subtitle: "Eight frames, each defined at every viewport band.",
+      })
+    }${
       Grid({
         items: layoutNames.map((name) =>
           GridCol({

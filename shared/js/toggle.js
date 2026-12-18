@@ -21,6 +21,18 @@
  * target from another script the way its trigger would (the navbar and
  * the sidebar close theirs on an outside press or a link pick);
  * `uiToggle.isOpen(target)` says whether a trigger has it open.
+ *
+ * A drawer — a class-only target that is a `.sidebar` (or carries
+ * `data-toggle-modal`, on it or its trigger) shown as an overlay (fixed
+ * positioning: the SidebarLayout / DocsLayout drawer below 992px) — is
+ * modal while open, like a dialog: it becomes `role="dialog"` +
+ * `aria-modal`, named by its trigger; focus moves in (its
+ * `[data-toggle-close]` × button, else its first link or control); every
+ * other region of the page is `inert` (the backdrop excepted, so a press
+ * there still closes it); the page stops scrolling (`html.has-drawer`);
+ * and on close all of that is undone, focus going back to the trigger
+ * when it was inside the drawer. Widening the window past the drawer's
+ * breakpoint while it is open releases it (it is a column again).
  */
 (() => {
   const classOnly = (trigger) => trigger.hasAttribute("data-toggle-class");
@@ -39,6 +51,7 @@
       else {
         target.classList.remove("is-closing");
         target.classList.add("is-open");
+        if (isDrawer(target, trigger)) trap(target, trigger, true);
       }
       return;
     }
@@ -58,9 +71,80 @@
     else done();
   }
 
+  /* ------------------------------------------------------------ drawers */
+  const trapped = new Map(); // drawer → { trigger, inerted: Element[], name }
+
+  const isDrawer = (target, trigger) =>
+    (target.matches(".sidebar, [data-toggle-modal]") || !!trigger?.hasAttribute("data-toggle-modal")) &&
+    getComputedStyle(target).position === "fixed";
+
+  const KEEP = ".layout__backdrop, [data-toggle-close], script, style, template, [aria-live], [data-toast-region], " +
+    "#toast-region";
+  const FOCUSABLE = "a[href], button:not([disabled]), input:not([disabled]):not([type=hidden]), select, textarea, " +
+    "[tabindex]:not([tabindex='-1'])";
+
+  function trap(target, trigger, moveFocus) {
+    if (trapped.has(target)) return;
+    const inerted = [];
+    for (let node = target; node && node !== document.body && node.parentElement; node = node.parentElement) {
+      for (const sibling of node.parentElement.children) {
+        if (sibling === node || sibling.inert || sibling.matches(KEEP)) continue;
+        sibling.inert = true;
+        inerted.push(sibling);
+      }
+    }
+    const had = { role: target.getAttribute("role"), modal: target.getAttribute("aria-modal") };
+    trapped.set(target, { trigger, inerted, had });
+    target.setAttribute("role", "dialog");
+    target.setAttribute("aria-modal", "true");
+    if (!target.hasAttribute("aria-label") && !target.hasAttribute("aria-labelledby")) {
+      const name = trigger?.getAttribute("aria-label") || trigger?.textContent.trim();
+      if (name) {
+        target.setAttribute("aria-label", name);
+        trapped.get(target).named = true;
+      }
+    }
+    document.documentElement.classList.add("has-drawer");
+    if (moveFocus) {
+      const first = target.querySelector("[data-toggle-close]") ?? target.querySelector(FOCUSABLE);
+      (first ?? target).focus({ preventScroll: true });
+    }
+  }
+
+  function release(target) {
+    const state = trapped.get(target);
+    if (!state) return;
+    trapped.delete(target);
+    state.inerted.forEach((el) => (el.inert = false));
+    if (state.had.role === null) target.removeAttribute("role");
+    else target.setAttribute("role", state.had.role);
+    if (state.had.modal === null) target.removeAttribute("aria-modal");
+    if (state.named) target.removeAttribute("aria-label");
+    if (!trapped.size) document.documentElement.classList.remove("has-drawer");
+    const focus = document.activeElement;
+    if ((!focus || focus === document.body || target.contains(focus)) && state.trigger?.isConnected) {
+      state.trigger.focus({ preventScroll: true });
+    }
+  }
+
+  // A drawer that became a column again (the window widened) is no longer
+  // modal; one that became a drawer again while open is modal again.
+  addEventListener("resize", () => {
+    trapped.forEach((_, target) => {
+      if (getComputedStyle(target).position !== "fixed") release(target);
+    });
+    document.querySelectorAll("[data-toggle-class][aria-expanded='true']").forEach((trigger) => {
+      const target = globalThis.uiFind(trigger.getAttribute("data-toggle"));
+      if (target?.classList.contains("is-open") && !trapped.has(target) && isDrawer(target, trigger)) {
+        trap(target, trigger, false);
+      }
+    });
+  }, { passive: true });
+
   /** A class-only close: `.is-closing` while the close transition runs. */
   function shut(target) {
     if (!target.classList.contains("is-open")) return;
+    release(target);
     target.classList.remove("is-open");
     target.classList.add("is-closing");
     const done = () => {

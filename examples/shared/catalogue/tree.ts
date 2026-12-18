@@ -1,5 +1,6 @@
 /** Catalogue cases for components/tree — see examples/shared/catalogue.ts. */
-import { Tree, type TreeNode } from "../../../components/tree/tree.ts";
+import { html } from "@tundralibs/rapid/ui";
+import { Tree, TreeBranch, type TreeNode } from "../../../components/tree/tree.ts";
 import { Icon } from "../../../shared/icons.ts";
 import { caseOf, type CatalogueEntryInput, type CatalogueState } from "../catalogue.ts";
 import type { DemoRoutes } from "../data.ts";
@@ -63,11 +64,34 @@ export function entry(_routes: DemoRoutes, _state: CatalogueState): CatalogueEnt
     cases: [
       caseOf(
         "a file tree — links, icons, one branch collapsed (#cat-tree-files: ↑↓←→ Home End Enter, type-ahead)",
-        Tree({ id: "cat-tree-files", label: "Files", items: files }),
+        Tree({ id: "cat-tree-files", ariaLabel: "Files", items: files }),
       ),
       caseOf(
         "no links — rows select, parents toggle on click",
-        Tree({ id: "cat-tree-list", label: "Checklist", items: checklist }),
+        Tree({ id: "cat-tree-list", ariaLabel: "Checklist", items: checklist }),
+      ),
+      caseOf(
+        "size md, a long badge that gives way to the name, and a lazy branch: its children come from the server on first expand (TreeBranch; #cat-tree-lazy)",
+        html`
+          <div
+            data-demo-runtime>${Tree({
+              id: "cat-tree-lazy",
+              ariaLabel: "Archive",
+              size: "md",
+              items: [
+                {
+                  label: "2026 reports and the very long folder name",
+                  icon: folder,
+                  badge: "7 here · 40 in all",
+                },
+                { label: "Older years", icon: folder, action: "/tree/older" },
+              ],
+            })}<template data-demo-fragment="/tree/older" data-demo-delay="300">${TreeBranch({
+              parentId: "cat-tree-lazy-1",
+              level: 1,
+              items: [{ label: "2025", icon: folder, href: "#" }, { label: "2024", icon: folder, href: "#" }],
+            })}</template></div>
+        `,
       ),
     ],
   };

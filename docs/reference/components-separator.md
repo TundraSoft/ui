@@ -14,7 +14,9 @@ Shown on its demo page (`deno task build:demos`, then `demo/components/separator
 Separator(props: SeparatorProps): Html
 ```
 
-A rule, optionally with a label in it; vertical for toolbars.
+A rule, optionally with a label in it; vertical for toolbars. It has no
+outer margin: the parent's gap spaces it (`.stack`, `.cluster`, a
+Toolbar), or a margin utility in `attrs.class`.
 
 ## Types
 
@@ -23,21 +25,13 @@ A rule, optionally with a label in it; vertical for toolbars.
 - `"horizontal"`
 - `"vertical"`
 
-### `SeparatorSpacing`
-
-Space around the rule.
-
-- `"sm"`
-- `"md"`
-- `"lg"`
-
 ### `SeparatorProps`
 
 | Prop | Type | Required | Description |
 | --- | --- | --- | --- |
-| `label` | `string | Html` |  | Text set into the rule ("or", "Today"). |
+| `label` | `string | Html` |  | Text set into the rule ("or", "Today"). A `separator` role hides its children from assistive technology, so a string label is also the rule's `aria-label`; for markup, say it in `ariaLabel`. |
+| `ariaLabel` | `string` |  | Accessible name of the rule. @default `label` when it is a string |
 | `orientation` | `SeparatorOrientation` |  |  |
-| `spacing` | `SeparatorSpacing` |  |  |
 | `decorative` | `boolean` |  | Purely visual: `aria-hidden` instead of `role="separator"`. |
 | `beam` | `boolean` |  | A soft light travels along the rule from the reading start, then rests; a label lights up as it passes (a masked, `aria-hidden` lit copy drawn over the rule). Horizontal only; off under reduced motion, in forced colours and on paper. Tune with `--separator-beam-color` (the lit rule), `--separator-beam-text` (the lit label) and `--separator-beam-duration`. |
 | `attrs` | `Attrs` |  |  |
@@ -48,20 +42,24 @@ Each example as the rAPId call and the HTML it renders — the markup a plain pa
 
 ### "or" between two ways to sign in
 
+A separator has no margin of its own: the `.stack` around it spaces the rule and the buttons.
+
 ```ts
 html`
-  ${Button({ label: "Continue with Google", variant: "outline", block: true })}${Separator({
+  <div class="stack">${Button({ label: "Continue with Google", variant: "outline", block: true })}${Separator({
     label: "or",
-  })}${Button({ label: "Email me a link", variant: "primary", block: true })}
+  })}${Button({ label: "Email me a link", variant: "primary", block: true })}</div>
 `
 ```
 
 ```html
-<button type="button" class="btn btn--outline btn--block">Continue with Google</button>
-<div class="separator separator--labelled" role="separator">
-  <span class="separator__label">or</span>
+<div class="stack">
+  <button type="button" class="btn btn--outline btn--block">Continue with Google</button>
+  <div class="separator separator--labelled" role="separator" aria-label="or">
+    <span class="separator__label">or</span>
+  </div>
+  <button type="button" class="btn btn--block">Email me a link</button>
 </div>
-<button type="button" class="btn btn--block">Email me a link</button>
 ```
 
 ### A rule with a passing light
@@ -73,7 +71,7 @@ html`${Separator({ label: "New since your last visit", beam: true })}`
 ```
 
 ```html
-<div class="separator separator--labelled separator--beam" role="separator">
+<div class="separator separator--labelled separator--beam" role="separator" aria-label="New since your last visit">
   <span class="separator__label">New since your last visit</span>
   <span class="separator__beam" aria-hidden="true">
     <span class="separator__label separator__beam-label">New since your last visit</span>
@@ -87,22 +85,23 @@ html`${Separator({ label: "New since your last visit", beam: true })}`
 
 ```ts
 html`
-  ${Button({ label: "Undo", variant: "ghost", size: "sm" })}${Separator({
+  <div class="cluster">${Button({ label: "Undo", variant: "ghost", size: "sm" })}${Separator({
     orientation: "vertical",
-    spacing: "sm",
     decorative: true,
-  })}${Button({ label: "Redo", variant: "ghost", size: "sm" })}
+  })}${Button({ label: "Redo", variant: "ghost", size: "sm" })}</div>
 `
 ```
 
 ```html
-<button type="button" class="btn btn--ghost btn--sm">Undo</button>
-<div class="separator separator--vertical separator--sm" aria-hidden="true"></div>
-<button type="button" class="btn btn--ghost btn--sm">Redo</button>
+<div class="cluster">
+  <button type="button" class="btn btn--ghost btn--sm">Undo</button>
+  <div class="separator separator--vertical" aria-hidden="true"></div>
+  <button type="button" class="btn btn--ghost btn--sm">Redo</button>
+</div>
 ```
 
 ## CSS hooks
 
 Classes defined by `components/separator/separator.css` — structural, token-driven; override from an unlayered stylesheet (see [Theming](../UI-Theming.md)):
 
-`.separator`, `.separator--beam`, `.separator--labelled`, `.separator--lg`, `.separator--sm`, `.separator--vertical`, `.separator__beam`, `.separator__beam-label`, `.separator__label`
+`.separator`, `.separator--beam`, `.separator--labelled`, `.separator--vertical`, `.separator__beam`, `.separator__beam-label`, `.separator__label`

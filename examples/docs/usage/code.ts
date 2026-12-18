@@ -37,7 +37,7 @@ export const usage: Record<string, UsageExample[]> = {
       render: () =>
         CodeBlock({
           title: "POST /v1/links",
-          aside: Badge({ variant: "success", label: "201 Created" }),
+          aside: Badge({ tone: "success", label: "201 Created" }),
           highlighted: codeHtml(
             '{ "id": <span class="tok-mark">"lnk_8Hq2"</span> } <span class="tok-quiet">// the new link</span>',
           ),
@@ -51,7 +51,7 @@ export const usage: Record<string, UsageExample[]> = {
           code: "deno task build\ndeno task build:demos\nCI=1 HERMETIC=1 deno task test\n",
           maxHeight: "sm",
           wrap: true,
-          copyLabel: "Copy commands",
+          labels: { copy: "Copy commands" },
         }),
     },
   ],

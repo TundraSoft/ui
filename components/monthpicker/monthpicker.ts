@@ -4,6 +4,7 @@ import { cx } from "../../shared/classnames.ts";
 import { Icon } from "../../shared/icons.ts";
 import { labelAttrs, resolveLabels } from "../../shared/labels.ts";
 import { DATE_PICKER_LABELS } from "../datepicker/datepicker.ts";
+import type { InputSize } from "../input/input.ts";
 
 /** Every piece of text a `MonthPicker` renders. */
 export type MonthPickerLabels = {
@@ -42,6 +43,8 @@ export type MonthPickerLabels = {
   monthsShort: string[];
   /** A month with its year — a cell's accessible name, the trigger's text. @default "{month} {year}" */
   month: string;
+  /** Accessible name of the × that empties the field (`clearable`). @default "Clear month" */
+  clear: string;
 };
 
 /** Every piece of text a `YearPicker` renders. */
@@ -58,6 +61,8 @@ export type YearPickerLabels = {
   next: string;
   /** The hint inside the no-script field. @default "YYYY" */
   format: string;
+  /** Accessible name of the × that empties the field (`clearable`). @default "Clear year" */
+  clear: string;
 };
 
 /** English defaults of {@link MonthPickerLabels}; the month names are `DATE_PICKER_LABELS`'. */
@@ -74,6 +79,7 @@ export const MONTH_PICKER_LABELS: MonthPickerLabels = {
   months: DATE_PICKER_LABELS.months,
   monthsShort: DATE_PICKER_LABELS.monthsShort,
   month: "{month} {year}",
+  clear: "Clear month",
 };
 
 /** English defaults of {@link YearPickerLabels}. */
@@ -84,6 +90,7 @@ export const YEAR_PICKER_LABELS: YearPickerLabels = {
   previous: "Previous 12 years",
   next: "Next 12 years",
   format: "YYYY",
+  clear: "Clear year",
 };
 
 /** The props `MonthPicker` and `YearPicker` share. */
@@ -108,6 +115,14 @@ export type PeriodPickerProps = {
   inline?: boolean;
   /** Disable the trigger, the field and every cell. */
   disabled?: boolean;
+  /** The trigger's height and type, as `Input({ size })`. @default "md" */
+  size?: InputSize;
+  /**
+   * A × beside the value while there is one: it empties the field (and a
+   * range's end), fires `change` and returns focus to the trigger. Hidden
+   * without the script (the native field is the control then). @default false
+   */
+  clearable?: boolean;
   /**
    * A value must be picked. The native field carries `required`, so a
    * page without the script enforces it; enhanced, the field stays in
@@ -222,7 +237,9 @@ type Shell = {
   view: number;
   heading: string;
   triggerText: string;
-  labels: { placeholder: string; panel: string; previous: string; next: string };
+  labels: { placeholder: string; panel: string; previous: string; next: string; clear: string };
+  /** Something is picked (the clear button shows). */
+  hasValue: boolean;
   /** The page before / after holds nothing pickable. */
   noPrevious: boolean;
   noNext: boolean;
@@ -285,6 +302,9 @@ function shell(s: Shell): Html {
         props.align === "end" && "datepicker--end",
         props.inline && "datepicker--inline",
         props.open && "datepicker--open",
+        props.size === "sm" && "datepicker--sm",
+        props.size === "lg" && "datepicker--lg",
+        props.clearable && "datepicker--clearable",
       ),
       mergeAttrs(props.attrs, {
         id: props.id,
@@ -313,14 +333,22 @@ function shell(s: Shell): Html {
         <span class="datepicker__trigger-icon">${Icon("calendar", {
           size: 15,
         })}</span><span data-monthpicker-label>${s.triggerText || s.labels.placeholder}</span>
-      </button>${s.fields}<div${renderAttrs({
-        class: "datepicker__panel monthpicker__panel",
-        id: `${props.id}-panel`,
-        role: "group",
-        "aria-label": s.labels.panel,
-        "data-monthpicker-panel": "",
-        hidden: props.open ? undefined : "",
-      })}>
+      </button>${props.clearable
+        ? html`
+          <button type="button" class="datepicker__clear" aria-label="${s.labels.clear}"
+            data-monthpicker-clear${renderAttrs({
+              hidden: s.hasValue && !props.disabled ? undefined : "",
+              disabled: props.disabled ? "" : undefined,
+            })}>${Icon("x", { size: 14 })}</button>
+        `
+        : ""}${s.fields}<div${renderAttrs({
+          class: "datepicker__panel monthpicker__panel",
+          id: `${props.id}-panel`,
+          role: "group",
+          "aria-label": s.labels.panel,
+          "data-monthpicker-panel": "",
+          hidden: props.open ? undefined : "",
+        })}>
         <div class="datepicker__header">${nav(
           "prev",
           s.labels.previous,
@@ -445,6 +473,7 @@ export function MonthPicker(props: MonthPickerProps): Html {
       }`
       : formatMonth(start, L.months, L.month),
     labels: L,
+    hasValue: Boolean(start),
     noPrevious: !within(`${pad(year - 1, 4)}-12`) || year <= 1,
     noNext: !within(`${pad(year + 1, 4)}-01`) || year >= 9999,
     fields,
@@ -512,6 +541,7 @@ export function YearPicker(props: YearPickerProps): Html {
     heading: `${pad(Math.max(first, 1), 4)} – ${pad(first + 11, 4)}`,
     triggerText: value ?? "",
     labels: L,
+    hasValue: Boolean(value),
     noPrevious: !within(first - 1),
     noNext: !within(first + 12),
     fields: field(props, {

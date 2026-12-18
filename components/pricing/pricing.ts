@@ -6,7 +6,9 @@ import { labelAttrs, resolveLabels } from "../../shared/labels.ts";
 import { Badge } from "../badge/badge.ts";
 import { NumberInput, type NumberInputLabels } from "../number-input/number-input.ts";
 import { RollingNumber } from "../rolling-number/rolling-number.ts";
+import { Segmented } from "../segmented/segmented.ts";
 import { Slider } from "../slider/slider.ts";
+import { InfoTip } from "../tooltip/tooltip.ts";
 
 /** The text `PricingTable` prints of its own. */
 export type PricingLabels = {
@@ -29,6 +31,12 @@ export type PricingLabels = {
   total: string;
   /** Words after a plan's seat total (a `seats.period` wins). Default "per month". */
   totalPeriod: string;
+  /** What a screen reader hears after a feature a plan lacks. Default "Not included". */
+  excluded: string;
+  /** The badge on a `recommended` plan that sets no `badge`. Default "Recommended". */
+  recommended: string;
+  /** Name of a feature's help button; `{feature}` is its label. Default "About {feature}". */
+  hint: string;
 };
 
 /** English defaults of `PricingLabels`. */
@@ -39,6 +47,9 @@ export const PRICING_LABELS: PricingLabels = {
   seats: "Seats",
   total: "Total",
   totalPeriod: "per month",
+  excluded: "Not included",
+  recommended: "Recommended",
+  hint: "About {feature}",
 };
 
 /** A billing period of the monthly / yearly switch. */
@@ -78,13 +89,24 @@ export type PricingSeats = {
   period?: string;
 };
 
-/** Plans per row from 768px up (they stack below). */
+/**
+ * Plans per row: one on a phone; two or three side by side from 768px;
+ * four are two by two from 768px and four across from 992px.
+ */
 export type PricingColumns = "2" | "3" | "4";
+
+/** The heading level of the plans' names. */
+export type PricingHeadingLevel = 2 | 3 | 4 | 5 | 6;
 
 export type PricingFeature = string | {
   label: string | Html;
-  /** `false` draws it struck through with an x — what this plan lacks. @default true */
+  /**
+   * `false` draws it struck through with an x — what this plan lacks —
+   * and a screen reader hears `labels.excluded` after it. @default true
+   */
   included?: boolean;
+  /** A sentence about the feature, in a tooltip on a help button beside it (as `CompareTable` rows have). */
+  hint?: string | Html;
 };
 
 export type PricingPlan = {
@@ -113,17 +135,22 @@ export type PricingPlan = {
   features: PricingFeature[];
   /** The call to action — a `Button({ href })`. */
   action: Html;
-  /** The plan to steer towards: raised, accent-framed, badged. */
-  featured?: boolean;
-  /** A label on the card's top edge — "Most popular". */
+  /**
+   * The plan to steer towards: raised, accent-framed, badged (`badge`,
+   * else `labels.recommended`). The same word `CompareTable` uses.
+   */
+  recommended?: boolean;
+  /** A label on the card's top edge — "Most popular". @default labels.recommended on a `recommended` plan */
   badge?: string;
 };
 
 export type PricingToggle = {
-  /** Label of the first option. @default "Monthly" */
+  /** Label of the first option. */
   monthly: string;
-  /** Label of the second option. @default "Yearly" */
+  /** Label of the second option. */
   yearly: string;
+  /** The switch's id (a `Segmented`). @default `<table id>-period`, else `<name>-period` */
+  id?: string;
   /** The radio group's name, if the choice should submit. @default "billing" */
   name?: string;
   /** A note beside the yearly option — "save 20%". Always shown. */
@@ -138,26 +165,39 @@ export type PricingToggle = {
    * A badge that pops in beside the switch while yearly is picked and
    * leaves when monthly is: its text, or `true` for `labels.save` with
    * the saving worked out from the plans' `amount` / `amountYearly` (the
-   * featured plan's, else the largest). Without the script it shows.
+   * recommended plan's, else the largest). Without the script it shows.
    */
   save?: string | true;
 };
 
 export type PricingTableProps = {
+  /** The table's id; also the base of its feature hints' ids (`<id>-hint-<plan>-<feature>`). */
+  id?: string;
   plans: PricingPlan[];
   /** @default "3" */
   columns?: PricingColumns;
+  /** The plans' names' heading level — one below the section's title. @default 3 */
+  headingLevel?: PricingHeadingLevel;
+  /** On a phone (below 768px, where plans stack), list the recommended plan first. */
+  recommendedFirst?: boolean;
   /**
-   * A monthly / yearly switch above the plans: real radios (they submit,
-   * they work without JS); pricing.js mirrors the choice to
-   * `data-billing` on the root and the stylesheet shows the matching
-   * price. Without JS both prices show, labelled.
+   * A monthly / yearly switch above the plans: the kit's `Segmented` —
+   * real radios (they submit, they work without JS) under a sliding
+   * thumb; pricing.js mirrors the choice to `data-billing` on the root
+   * and the stylesheet shows the matching price. Without JS both prices
+   * show, labelled.
    */
   toggle?: PricingToggle;
   /** ISO 4217 code every `amount` is in. @default "USD" */
   currency?: string;
-  /** The locale the server formats amounts in (pricing.js uses `<html lang>`). @default "en" */
+  /** The locale amounts are formatted in, on the server and when they roll in the browser. @default "en" */
   locale?: string;
+  /**
+   * How the currency is written (`Intl.NumberFormat`'s `currencyDisplay`):
+   * `"narrowSymbol"` always prints a plain "$", where `"symbol"` prints
+   * "US$" in a locale whose own dollar differs. @default "symbol"
+   */
+  currencyDisplay?: "symbol" | "narrowSymbol" | "code" | "name";
   /** Built-in text; see `PricingLabels`. */
   labels?: Partial<PricingLabels>;
   /** Built-in text of a `control: "number"` seat field's steppers. */
@@ -165,14 +205,20 @@ export type PricingTableProps = {
   attrs?: Attrs;
 };
 
-type Money = { currency: string; locale: string };
+type Money = { currency: string; locale: string; display?: Intl.NumberFormatOptions["currencyDisplay"] };
 
 /** `Intl.NumberFormat` options for a plan's amounts: whole numbers lose the fraction digits. */
 function moneyFormat(p: PricingPlan, m: Money): Intl.NumberFormatOptions {
   const whole = [p.amount, p.amountYearly].every((n) => n === undefined || Number.isInteger(n));
   return whole
-    ? { style: "currency", currency: m.currency, minimumFractionDigits: 0, maximumFractionDigits: 0 }
-    : { style: "currency", currency: m.currency };
+    ? {
+      style: "currency",
+      currency: m.currency,
+      currencyDisplay: m.display,
+      minimumFractionDigits: 0,
+      maximumFractionDigits: 0,
+    }
+    : { style: "currency", currency: m.currency, currencyDisplay: m.display };
 }
 
 const money = (n: number, format: Intl.NumberFormatOptions, m: Money): string =>
@@ -181,24 +227,36 @@ const money = (n: number, format: Intl.NumberFormatOptions, m: Money): string =>
 /** A seat total, kept to cents as pricing.js keeps it. */
 const totalOf = (amount: number, seats: number): number => Math.round(amount * seats * 100) / 100;
 
-/** The saving `toggle.save: true` prints: the featured plan's, else the largest. */
+/** The saving `toggle.save: true` prints: the recommended plan's, else the largest. */
 function savingPercent(plans: PricingPlan[]): number | undefined {
   const saving = (p: PricingPlan) =>
     p.amount && p.amountYearly !== undefined && p.amountYearly < p.amount
       ? Math.round((1 - p.amountYearly / p.amount) * 100)
       : undefined;
-  const featured = plans.find((p) => p.featured && saving(p) !== undefined);
-  if (featured) return saving(featured);
+  const recommended = plans.find((p) => p.recommended && saving(p) !== undefined);
+  if (recommended) return saving(recommended);
   const all = plans.map(saving).filter((n): n is number => n !== undefined);
   return all.length ? Math.max(...all) : undefined;
 }
 
-function feature(f: PricingFeature): Html {
+type FeatureContext = { l: PricingLabels; base: string; plan: number };
+
+function feature(f: PricingFeature, i: number, ctx: FeatureContext): Html {
   const label = typeof f === "string" ? f : f.label;
   const included = typeof f === "string" ? true : f.included !== false;
+  const hint = typeof f === "string" ? undefined : f.hint;
+  const tip = hint !== undefined && hint !== "" &&
+    InfoTip({
+      id: `${ctx.base}-hint-${ctx.plan + 1}-${i + 1}`,
+      content: hint,
+      ariaLabel: typeof label === "string" ? ctx.l.hint.replace("{feature}", () => label) : undefined,
+    });
   return html`
     <li class="${cx("pricing__feature", !included && "pricing__feature--off")}"><span class="pricing__feature-icon"
-        aria-hidden="true">${Icon(included ? "check" : "x", { size: 14 })}</span>${label}</li>
+        aria-hidden="true">${Icon(included ? "check" : "x", { size: 14 })}</span><span
+        class="pricing__feature-label">${label}${included
+          ? ""
+          : html`<span class="sr-only">, ${ctx.l.excluded}</span>`}</span>${tip || ""}</li>
   `;
 }
 
@@ -235,14 +293,37 @@ function seatsBlock(
   }</span> <span class="pricing__total-period">${seats.period ?? l.totalPeriod}</span></p></div>`;
 }
 
-function plan(
-  p: PricingPlan,
-  period: PricingPeriod | undefined,
-  l: PricingLabels,
-  m: Money,
-  numberLabels?: Partial<NumberInputLabels>,
-): Html {
+function planName(level: PricingHeadingLevel, name: string): Html {
+  if (level === 2) return html`<h2 class="pricing__name">${name}</h2>`;
+  if (level === 4) return html`<h4 class="pricing__name">${name}</h4>`;
+  if (level === 5) return html`<h5 class="pricing__name">${name}</h5>`;
+  if (level === 6) return html`<h6 class="pricing__name">${name}</h6>`;
+  return html`<h3 class="pricing__name">${name}</h3>`;
+}
+
+type PlanContext = {
+  period: PricingPeriod | undefined;
+  l: PricingLabels;
+  m: Money;
+  level: PricingHeadingLevel;
+  base: string;
+  index: number;
+  numberLabels?: Partial<NumberInputLabels>;
+};
+
+function plan(p: PricingPlan, ctx: PlanContext): Html {
+  const { period, l, m, numberLabels } = ctx;
   const yearly = period !== undefined;
+  const raised = p.recommended;
+  const badgeText = p.badge ?? (p.recommended ? l.recommended : undefined);
+  const badge = badgeText && html`<span class="pricing__badge">${badgeText}</span>`;
+  const head = html`<div class="pricing__head">${planName(ctx.level, p.name)}${
+    p.description &&
+    html`<p class="pricing__description">${p.description}</p>`
+  }</div>`;
+  const features = html`<ul class="pricing__features">${
+    p.features.map((f, i) => feature(f, i, { l, base: ctx.base, plan: ctx.index }))
+  }</ul>`;
   if (p.amount !== undefined) {
     const format = moneyFormat(p, m);
     const amountYearly = p.amountYearly ?? p.amount;
@@ -261,23 +342,20 @@ function plan(
       : "";
     return html`
       <div${renderAttrs({
-        class: cx("pricing__plan", p.featured && "pricing__plan--featured"),
+        class: cx("pricing__plan", raised && "pricing__plan--recommended"),
         "data-pricing-plan": "",
         // Under effectAttrs({ spotlight }) only the plans glow, not the toggle beside them.
         "data-spotlight-item": "",
         "data-amount-monthly": String(p.amount),
         "data-amount-yearly": p.amountYearly === undefined ? undefined : String(p.amountYearly),
-      })}>${p.badge && html`<span class="pricing__badge">${p.badge}</span>`}<div class="pricing__head"><h3
-          class="pricing__name">${p.name}</h3>${p.description &&
-            html`<p class="pricing__description">${p.description}</p>`}</div><div class="pricing__amount"><span
+      })}>${badge}${head}<div class="pricing__amount"><span
           class="pricing__price pricing__price--live" data-pricing-price>${RollingNumber({
             value: current,
             format,
             locale: m.locale,
           })}</span>${statics}${p.period && html`<span class="pricing__period">${p.period}</span>`}</div>${p.seats
             ? seatsBlock(p.seats, current, format, m, l, numberLabels)
-            : ""}<ul class="pricing__features">${p.features.map(feature)}</ul><div class="pricing__action">${p
-            .action}</div></div>
+            : ""}${features}<div class="pricing__action">${p.action}</div></div>
     `;
   }
   const prices = yearly && p.priceYearly !== undefined
@@ -290,12 +368,10 @@ function plan(
     : html`<span class="pricing__price">${p.price}</span>`;
   return html`
     <div
-      class="${cx("pricing__plan", p.featured && "pricing__plan--featured")}"
-      data-spotlight-item>${p.badge &&
-        html`<span class="pricing__badge">${p.badge}</span>`}<div class="pricing__head"><h3 class="pricing__name">${p
-        .name}</h3>${p.description && html`<p class="pricing__description">${p.description}</p>`}</div><div
-        class="pricing__amount">${prices}${p.period && html`<span class="pricing__period">${p.period}</span>`}</div><ul
-        class="pricing__features">${p.features.map(feature)}</ul><div class="pricing__action">${p.action}</div></div>
+      class="${cx("pricing__plan", raised && "pricing__plan--recommended")}"
+      data-spotlight-item>${badge}${head}<div class="pricing__amount">${prices}${p.period &&
+        html`<span class="pricing__period">${p.period}</span>`}</div>${features}<div class="pricing__action">${p
+        .action}</div></div>
   `;
 }
 
@@ -315,22 +391,15 @@ export function PricingTable(props: PricingTableProps): Html {
   const l = resolveLabels(PRICING_LABELS, props.labels);
   const period: PricingPeriod | undefined = props.toggle ? props.toggle.value ?? "monthly" : undefined;
   const name = props.toggle?.name ?? "billing";
-  const m: Money = { currency: props.currency ?? "USD", locale: props.locale ?? "en" };
+  const m: Money = {
+    currency: props.currency ?? "USD",
+    locale: props.locale ?? "en",
+    display: props.currencyDisplay,
+  };
   const attrs = mergeAttrs(props.attrs, {
     "data-pricing": "",
     "data-billing": period,
   });
-  const option = (value: PricingPeriod, label: string) =>
-    html`<label class="pricing__toggle-option"><input${
-      renderAttrs({
-        class: "pricing__toggle-input",
-        type: "radio",
-        name,
-        value,
-        checked: period === value ? "" : undefined,
-        "data-pricing-period": "",
-      })
-    }><span class="pricing__toggle-label">${label}</span></label>`;
   const percent = props.toggle?.save === true ? savingPercent(props.plans) : undefined;
   const saveText = typeof props.toggle?.save === "string"
     ? props.toggle.save
@@ -347,18 +416,32 @@ export function PricingTable(props: PricingTableProps): Html {
         "data-noscript-open": "",
         hidden: period === "yearly" ? undefined : "",
       })
-    }>${Badge({ label: saveText, variant: "success" })}</span>`;
+    }>${Badge({ label: saveText, tone: "success" })}</span>`;
+  // The switch is the kit's Segmented (its radios, thumb, keys, RTL and
+  // forced colours), wearing `.pricing__toggle` for a theme's rules; the
+  // note and the saving badge sit beside it, outside the radio group.
   const toggle = props.toggle &&
-    html`
-      <div class="pricing__toggle" role="radiogroup"
-        aria-label="${l.billingPeriod}">${option("monthly", props.toggle.monthly)}${option(
-          "yearly",
-          props.toggle.yearly,
-        )}${props.toggle.note &&
-          html`<span class="pricing__toggle-note">${props.toggle.note}</span>`}${save}</div>
-    `;
+    html`<div class="pricing__switch">${
+      Segmented({
+        id: props.toggle.id ?? (props.id ? `${props.id}-period` : `${name}-period`),
+        name,
+        value: period,
+        ariaLabel: l.billingPeriod,
+        options: [
+          { value: "monthly", label: props.toggle.monthly },
+          { value: "yearly", label: props.toggle.yearly },
+        ],
+        inputAttrs: { "data-pricing-period": "" },
+        attrs: { class: "pricing__toggle" },
+      })
+    }${props.toggle.note && html`<span class="pricing__toggle-note">${props.toggle.note}</span>`}${save}</div>`;
+  const level = props.headingLevel ?? 3;
+  const base = props.id ?? "pricing";
+  const cls = cx("pricing", `pricing--${props.columns ?? "3"}`, props.recommendedFirst && "pricing--recommended-first");
   return html`
-    <div${classAttrs(cx("pricing", `pricing--${props.columns ?? "3"}`), attrs)}>${toggle}<div
-        class="pricing__plans">${props.plans.map((p) => plan(p, period, l, m, props.numberLabels))}</div></div>
+    <div${classAttrs(cls, mergeAttrs(attrs, { id: props.id }))}>${toggle}<div class="pricing__plans">${props.plans.map((
+      p,
+      index,
+    ) => plan(p, { period, l, m, level, base, index, numberLabels: props.numberLabels }))}</div></div>
   `;
 }

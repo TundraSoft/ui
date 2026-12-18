@@ -5,7 +5,7 @@ import { caseOf, caseRow, type CatalogueEntryInput, type CatalogueState } from "
 import type { DemoRoutes } from "../data.ts";
 
 const variants: ToggleVariant[] = ["subtle", "outline"];
-const sizes: ToggleSize[] = ["sm", "md"];
+const sizes: ToggleSize[] = ["sm", "md", "lg"];
 
 export function entry(_routes: DemoRoutes, _state: CatalogueState): CatalogueEntryInput {
   return {
@@ -45,29 +45,44 @@ export function entry(_routes: DemoRoutes, _state: CatalogueState): CatalogueEnt
         )
       ),
       caseOf(
-        "group · exclusive (grid / list view)",
+        "group · subtle, multiple, each with name + value (filters)",
         ToggleGroup({
           id: "cat-toggle-view",
-          label: "View",
-          exclusive: true,
+          ariaLabel: "Show",
           items: [
             {
               id: "cat-toggle-view-grid",
-              label: "Grid",
-              icon: Icon("dashboard", { size: 16 }),
-              iconOnly: true,
+              label: "Starred",
+              icon: Icon("star", { size: 16 }),
               pressed: true,
-              name: "view",
-              value: "grid",
+              name: "show",
+              value: "starred",
             },
             {
               id: "cat-toggle-view-list",
-              label: "List",
+              label: "Shared",
               icon: Icon("list", { size: 16 }),
-              iconOnly: true,
-              name: "view",
-              value: "list",
+              name: "show",
+              value: "shared",
             },
+          ],
+        }),
+      ),
+      caseOf(
+        "group · subtle, size sm — the tray is one sm control tall (#cat-toggle-tray-sm)",
+        ToggleGroup({
+          id: "cat-toggle-tray-sm",
+          ariaLabel: "Text style",
+          size: "sm",
+          items: [
+            {
+              id: "cat-toggle-tray-sm-b",
+              label: "Bold",
+              icon: Icon("bold", { size: 14 }),
+              iconOnly: true,
+              pressed: true,
+            },
+            { id: "cat-toggle-tray-sm-i", label: "Italic", icon: Icon("italic", { size: 14 }), iconOnly: true },
           ],
         }),
       ),
@@ -75,7 +90,7 @@ export function entry(_routes: DemoRoutes, _state: CatalogueState): CatalogueEnt
         "group · outline, multiple (B / I / U)",
         ToggleGroup({
           id: "cat-toggle-format",
-          label: "Formatting",
+          ariaLabel: "Formatting",
           variant: "outline",
           items: [
             {

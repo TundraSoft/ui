@@ -17,7 +17,9 @@ NotificationBell(props: NotificationBellProps): Html
 A bell with an unread count. When the count goes up (a new `count` in a
 swap that keeps its `id`, a push on `channel`, `uiBell.set(el, n)`) the
 bell rings and the count rolls to the new number; going down it only
-rolls. The accessible name says how many are unread. Without the script
+rolls. The accessible name says how many are unread (the visible badge
+is hidden from it, so the count is said once), and a rise is announced
+unless `announce: false`. Without the script
 it is a bell with a number on it.
 
 ## Types
@@ -41,6 +43,7 @@ The text a `NotificationBell` prints of its own.
 | `href` | `string` |  | A link instead of a button (the notifications page). |
 | `bare` | `boolean` |  | Only the bell and its count, not a control: for a `Dropdown` or `Popover` trigger, which is the button. The name still travels inside as visually hidden text. |
 | `channel` | `string` |  | Follow a live channel: a `rapid:push` on it whose data carries `count` (a number) sets the count — the bell rings when it goes up. |
+| `announce` | `boolean` |  | Say a rise out loud (`uiLive.announce`, politely: "Notifications, 3 unread"). `false` for a busy feed that would be chatty; the name still carries the count. @default true |
 | `labels` | `Partial` |  | Built-in text; see `NotificationBellLabels`. |
 | `attrs` | `Attrs` |  |  |
 
@@ -63,7 +66,7 @@ NotificationBell({ id: "bell", count: 3, channel: "notifications", href: "/notif
   <span class="bell__icon" aria-hidden="true">
     <svg width="18" height="18" width="2" …>…</svg>
   </span>
-  <span class="bell__badge">
+  <span class="bell__badge" aria-hidden="true">
     <span class="rolling-number" id="bell-count" data-rolling-number="" data-value="3">3</span>
     <span class="bell__more" hidden>+</span>
   </span>
@@ -90,7 +93,7 @@ Dropdown({
       <span class="bell__icon" aria-hidden="true">
         <svg width="18" height="18" width="2" …>…</svg>
       </span>
-      <span class="bell__badge">
+      <span class="bell__badge" aria-hidden="true">
         <span class="rolling-number" id="bell-menu-count" data-rolling-number="" data-value="2">2</span>
         <span class="bell__more" hidden>+</span>
       </span>
@@ -115,6 +118,6 @@ Classes defined by `components/notification-bell/notification-bell.css` — stru
 
 `components/notification-bell/notification-bell.js` ships in `ui.js` (delegated on `document`, re-initialised after a rAPId swap).
 
-Attributes it reads or writes: `data-bell`, `data-bell-name`, `data-label-name`, `data-label-unread`, `data-live-channel`, `data-rolling-number`.
+Attributes it reads or writes: `data-bell`, `data-bell-announce`, `data-bell-name`, `data-label-name`, `data-label-unread`, `data-live-channel`, `data-rolling-number`.
 
 Events: `rapid:push`.

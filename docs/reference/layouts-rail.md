@@ -18,6 +18,23 @@ Icon rail + content; the rail becomes a bottom tab bar on phones.
 
 ## Types
 
+### `LayoutHeaderWidth`
+
+How wide the header's contents run: `full` spans the viewport (the
+default); `boxed` keeps the header's ground full width but lines its
+contents up with a boxed content column (`--layout-max-width`).
+
+- `"full"`
+- `"boxed"`
+
+### `LayoutWidth`
+
+How wide a frame's content column runs: `fluid` fills the frame (from
+1400px capped at `--layout-max-width`), `boxed` caps and centres it.
+
+- `"fluid"`
+- `"boxed"`
+
 ### `RailLayoutLabels`
 
 The text `RailLayout` prints of its own.
@@ -60,7 +77,9 @@ The phone (< 768px) tab bar.
 | `header` | `Html` |  |  |
 | `subheader` | `Html` |  | A full-width second row under the header: an announcement or ticker strip, a secondary nav. Content wider than the screen scrolls inside the strip instead of widening the page. |
 | `content` | `Html` | yes |  |
-| `width` | `"fluid" | "boxed"` |  |  |
+| `footer` | `Html` |  | Under the content, beside the rail (above the tab bar on a phone, which pads it clear of the bar instead of the content). |
+| `width` | `LayoutWidth` |  | Default: "fluid". |
+| `stickyHeader` | `boolean` |  | Header is sticky by default. |
 | `contentId` | `string` |  |  |
 | `tabBar` | `RailTabBar` |  | The phone tab bar: labels under the icons, and a "More" tab for what does not fit. Without it the bar shows every item, icons only. On a phone the bar sits above the home indicator either way (`env(safe-area-inset-bottom)`, which needs `viewport-fit=cover` in the viewport meta) and its height is `--layout-tabbar-height` on `.layout--rail`, for anything else pinned to the bottom (a form's save bar reads it). |
 | `labels` | `Partial` |  | Built-in text; see `RailLayoutLabels`. |
@@ -179,7 +198,7 @@ RailLayout({
             <svg width="16" height="16" width="2" …>…</svg>
           </button>
         </div>
-        <div class="sheet__body">
+        <div class="sheet__body" data-dropdown-clip>
           <ul class="layout__rail-more-list">
             <li>
               <a class="layout__rail-more-link" href="/team">
@@ -208,4 +227,4 @@ RailLayout({
 
 Classes defined by `layouts/rail/rail.css` — structural, token-driven; override from an unlayered stylesheet (see [Theming](../UI-Theming.md)):
 
-`.layout--rail`, `.layout--rail-labels`, `.layout--rail-more`, `.layout__body`, `.layout__content`, `.layout__header`, `.layout__rail`, `.layout__rail-brand`, `.layout__rail-end`, `.layout__rail-label`, `.layout__rail-link`, `.layout__rail-link--overflow`, `.layout__rail-more`, `.layout__rail-more-link`, `.layout__rail-more-list`
+`.is-current`, `.layout--has-footer`, `.layout--rail`, `.layout--rail-labels`, `.layout--rail-more`, `.layout__body`, `.layout__content`, `.layout__footer`, `.layout__header`, `.layout__rail`, `.layout__rail-brand`, `.layout__rail-end`, `.layout__rail-label`, `.layout__rail-link`, `.layout__rail-link--overflow`, `.layout__rail-more`, `.layout__rail-more-link`, `.layout__rail-more-list`

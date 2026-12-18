@@ -43,6 +43,8 @@
   --color-warning-soft: #fbefd9;
   --color-warning-soft-text: #6b4509;
   --color-danger: #b5303c;
+  /* Hover ground of a danger fill: darker, keeping the white text. */
+  --color-danger-strong: #932530;
   --color-danger-soft: #fbe5e8;
   --color-danger-soft-text: #7a1f28;
   --color-info: #1f5f8f;
@@ -84,6 +86,7 @@
     --color-warning-contrast: #101528;
     --color-danger: #d1655a;
     --color-danger-contrast: #101528;
+    --color-danger-strong: #e07a6f;
     --color-info: #5aa2c4;
     --color-info-contrast: #101528;
 
@@ -137,6 +140,7 @@
     --color-warning-contrast: #101528;
     --color-danger: #d1655a;
     --color-danger-contrast: #101528;
+    --color-danger-strong: #e07a6f;
     --color-info: #5aa2c4;
     --color-info-contrast: #101528;
 
