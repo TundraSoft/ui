@@ -93,7 +93,7 @@ function statusBadge(status: string): Html {
     : status === "In progress"
     ? "info"
     : "neutral";
-  return Badge({ label: status, variant, dot: variant !== "neutral" });
+  return Badge({ label: status, tone: variant, dot: variant !== "neutral" });
 }
 
 /** A bulk-bar button: a submit whose `op` tells the server what to do with `selected`. */
@@ -105,7 +105,7 @@ function bulkButton(label: string, op: string, variant?: "danger"): Html {
 function rowKebab(key: string): Html {
   return RowActions({
     id: `row-${key}`,
-    label: `Actions for ${key}`,
+    ariaLabel: `Actions for ${key}`,
     items: [{ label: "Edit", href: "#" }, { label: "Duplicate", href: "#" }, {
       label: "Remove",
       href: "#",
@@ -311,7 +311,7 @@ const statCards = Grid({
       trend: "+12.4%",
       up: true,
       icon: "coin" as const,
-      tone: "primary" as const,
+      tone: "accent" as const,
       sparkline: [31, 33, 36, 38, 37, 35, 36, 39, 42, 44, 43, 48],
       sparklineLabel: "Monthly revenue over the last twelve months, rising",
       sparklineLabels: ["Oct", "Nov", "Dec", "Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep"],
@@ -362,7 +362,7 @@ const statCards = Grid({
           value: stat.value,
           icon: Icon(stat.icon, { size: 20 }),
           tone: stat.tone,
-          trend: { label: stat.trend, up: stat.up },
+          trend: { label: stat.trend, direction: stat.up ? "up" : "down" },
           sparkline: stat.sparkline,
           sparklineLabel: stat.sparklineLabel,
           sparklineLabels: stat.sparklineLabels,
@@ -670,11 +670,11 @@ const profileContent = Card({
           label: "Overview",
           content: html`
             <p>Jamie has been with Acme since 2022, leading design for the billing and onboarding surfaces.</p><br>${Badge(
-              { label: "Design", variant: "primary" },
+              { label: "Design", tone: "accent" },
             )}
             ${Badge({ label: "Figma" })} ${Badge({ label: "Design systems" })} ${Badge({
               label: "v2.1 maintainer",
-              variant: "code",
+              mono: true,
             })}<br><br>${Timeline({
               items: [
                 { title: "Joined Acme", meta: "Mar 2022", status: "done" },
@@ -789,7 +789,7 @@ const profileContent = Card({
                     html`
                       ${r.device}${r.current
                         ? html`
-                          ${Badge({ label: "This device", variant: "accent" })}
+                          ${Badge({ label: "This device", tone: "accent" })}
                         `
                         : ""}
                     `,
@@ -2049,7 +2049,7 @@ const settingsContent = html`
                       <h3>Visa ending 4242</h3>
                       <p class="text-muted text-sm">Expires 04/28 · ${Badge({
                         label: "Default",
-                        variant: "accent",
+                        tone: "accent",
                       })}</p>
                     `,
                   }),

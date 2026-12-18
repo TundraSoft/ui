@@ -12,7 +12,7 @@
 import { type Html, html } from "@tundralibs/rapid/ui";
 import { Alert, FormErrorAlert } from "../../components/alert/alert.ts";
 import { Avatar, AvatarGroup } from "../../components/avatar/avatar.ts";
-import { Badge, Chip } from "../../components/badge/badge.ts";
+import { Badge, Chip, Count } from "../../components/badge/badge.ts";
 import { Breadcrumb } from "../../components/breadcrumb/breadcrumb.ts";
 import { Button, ButtonGroup, CopyButton } from "../../components/button/button.ts";
 import { Card, CardEdit } from "../../components/card/card.ts";
@@ -255,8 +255,8 @@ const ownUsage: Record<string, UsageExample[]> = {
     },
     {
       title: "Presence",
-      note: 'The dot carries sr-only text ("Online" by default); `statusLabel` words it.',
-      render: () => Avatar({ initials: "AL", status: "online", statusLabel: "Active now" }),
+      note: 'The dot carries sr-only text ("Online" by default); `labels` words it.',
+      render: () => Avatar({ initials: "AL", status: "online", labels: { online: "Active now" } }),
     },
     {
       title: "Who is on the project",
@@ -277,8 +277,13 @@ const ownUsage: Record<string, UsageExample[]> = {
     },
   ],
   "components/badge": [
-    { title: "A status with a dot", render: () => Badge({ label: "Overdue", variant: "danger", dot: true }) },
+    { title: "A status with a dot", render: () => Badge({ label: "Overdue", tone: "danger", dot: true }) },
     { title: "A removable filter chip", render: () => Chip({ label: "Status: Open", removable: true }) },
+    {
+      title: "A count beside a label",
+      note: "The one count pill every component uses: grouped, with the exact figure as a title behind a compact one.",
+      render: () => html`Inbox ${Count({ value: "1.2K", title: "1,204 unread", alert: true })}`,
+    },
   ],
   "components/breadcrumb": [
     {
@@ -353,7 +358,7 @@ const ownUsage: Record<string, UsageExample[]> = {
           body: html`
             <p>Last payment received 2 days ago.</p>
           `,
-          footer: Badge({ label: "Active", variant: "success", dot: true }),
+          footer: Badge({ label: "Active", tone: "success", dot: true }),
         }),
     },
     {
@@ -774,7 +779,7 @@ const ownUsage: Record<string, UsageExample[]> = {
           selectable: true,
           rowSelectable: (r) => r.client !== "Northwind",
           selectAll: { total: 312, fields: { q: "north" } },
-          countLabels: { one: "1 member selected", other: "{n} members selected" },
+          labels: { countOne: "1 member selected", countOther: "{n} members selected" },
           bulkAction: "/members/bulk",
           bulkActions: Button({ label: "Remove", size: "sm", type: "submit", attrs: { name: "op", value: "remove" } }),
           columns: [
@@ -786,7 +791,7 @@ const ownUsage: Record<string, UsageExample[]> = {
           rowActions: (r) =>
             RowActions({
               id: `members-${r.id}`,
-              label: `Actions for ${r.client}`,
+              ariaLabel: `Actions for ${r.client}`,
               csrfToken: "masked-token",
               items: [
                 { label: "Resend invite", post: `/members/${r.id}/resend`, target: "#members" },
@@ -814,7 +819,7 @@ const ownUsage: Record<string, UsageExample[]> = {
           rowActions: (r) =>
             RowActions({
               id: `ledger-${r.id}`,
-              label: `Actions for ${r.client}`,
+              ariaLabel: `Actions for ${r.client}`,
               items: [{ label: "Open", href: `/invoices/${r.id}` }],
             }),
         }),
@@ -849,7 +854,7 @@ const ownUsage: Record<string, UsageExample[]> = {
           rowActions: (r) =>
             RowActions({
               id: `inv-${r.id}`,
-              label: `Actions for ${r.id}`,
+              ariaLabel: `Actions for ${r.id}`,
               items: [{ label: "View", href: `/invoices/${r.id}` }, {
                 label: "Archive",
                 danger: true,
@@ -878,7 +883,7 @@ const ownUsage: Record<string, UsageExample[]> = {
             RowActions({
               id: `inv-${r.id}`,
               display: "menu",
-              label: `Actions for ${r.id}`,
+              ariaLabel: `Actions for ${r.id}`,
               items: [
                 { label: "View", href: `/invoices/${r.id}` },
                 { label: "Delete", post: `/invoices/${r.id}/delete`, danger: true, confirm: `Delete ${r.id}?` },
@@ -1224,7 +1229,8 @@ const ownUsage: Record<string, UsageExample[]> = {
     },
     {
       title: "A failed load, with the request id",
-      render: () => Empty({ variant: "inline", tone: "error", title: "Could not load invoices", code: "req_01J8ZK3Q" }),
+      render: () =>
+        Empty({ variant: "inline", tone: "danger", title: "Could not load invoices", code: "req_01J8ZK3Q" }),
     },
   ],
   "components/form": [
@@ -1955,7 +1961,7 @@ const ownUsage: Record<string, UsageExample[]> = {
           format: (value, _min, max) => `${value} of ${max} GB, nearly full`,
         }),
     },
-    { title: "Something is loading", render: () => Spinner({ label: "Loading invoices" }) },
+    { title: "Something is loading", render: () => Spinner({ ariaLabel: "Loading invoices" }) },
   ],
   "components/segmented": [
     {
@@ -2191,7 +2197,7 @@ const ownUsage: Record<string, UsageExample[]> = {
   "components/stat": [
     {
       title: "A KPI with its trend",
-      render: () => Stat({ label: "Revenue (30d)", value: "$48,200", trend: { label: "+12.4%", up: true } }),
+      render: () => Stat({ label: "Revenue (30d)", value: "$48,200", trend: { label: "+12.4%", direction: "up" } }),
     },
     {
       title: "With a sparkline",
@@ -2200,8 +2206,8 @@ const ownUsage: Record<string, UsageExample[]> = {
         Stat({
           label: "Signups (30d)",
           value: "1,284",
-          tone: "primary",
-          trend: { label: "+8.2%", up: true },
+          tone: "accent",
+          trend: { label: "+8.2%", direction: "up" },
           sparkline: [12, 18, 14, 22, 26, 24, 31, 29, 36, 40],
           sparklineLabel: "Daily signups over the last 30 days, rising",
           sparklineLabels: [

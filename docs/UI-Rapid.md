@@ -268,7 +268,7 @@ text, or an empty body when fine — the example app's route is three lines.
 
 ## Errors and empty states
 
-`Empty({ tone: "error", code: requestId })` is the in-page failure state. A failed swap fires `rapid:error` on the
+`Empty({ tone: "danger", code: requestId })` is the in-page failure state. A failed swap fires `rapid:error` on the
 target without touching it — show a toast from that event rather than swapping an error page over a half-filled form.
 Full-page errors go through `errorTemplates`.
 

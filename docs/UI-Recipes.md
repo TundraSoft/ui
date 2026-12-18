@@ -321,7 +321,7 @@ const statsRow = (s: Stats) =>
     items: [
       GridCol({
         span: 4,
-        content: Stat({ label: "Revenue (30d)", value: s.revenue, trend: { label: "+12.4%", up: true } }),
+        content: Stat({ label: "Revenue (30d)", value: s.revenue, trend: { label: "+12.4%", direction: "up" } }),
       }),
       GridCol({ span: 4, content: Stat({ label: "Open invoices", value: String(s.open) }) }),
       GridCol({ span: 4, content: Stat({ label: "Overdue", value: String(s.overdue), tone: "danger" }) }),
@@ -486,7 +486,7 @@ const invoicesTable = (rows: Invoice[], sort: Sort, page: number, totalPages: nu
         render: (r) =>
           Badge({
             label: r.status,
-            variant: r.status === "Paid" ? "success" : r.status === "Overdue" ? "danger" : "info",
+            tone: r.status === "Paid" ? "success" : r.status === "Overdue" ? "danger" : "info",
             dot: true,
           }),
       },
@@ -508,7 +508,7 @@ const invoicesTable = (rows: Invoice[], sort: Sort, page: number, totalPages: nu
     rowActions: (r) =>
       RowActions({
         id: `inv-${r.id}`,
-        label: `Actions for ${r.id}`,
+        ariaLabel: `Actions for ${r.id}`,
         items: [
           { label: "View", href: `/invoices/${r.id}` },
           {

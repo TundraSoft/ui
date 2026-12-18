@@ -1011,7 +1011,7 @@ DataTable<Invoice>({
   rowActions: (r) =>
     RowActions({
       id: `row-${r.id}`,
-      label: `Actions for ${r.id}`,
+      ariaLabel: `Actions for ${r.id}`,
       items: [
         { label: "View", href: `/invoices/${r.id}` },
         { label: "Duplicate", attrs: { "data-action": `/invoices/${r.id}/duplicate`, "data-method": "post" } },
@@ -1020,15 +1020,41 @@ DataTable<Invoice>({
     }),
   toolbar: Input({ type: "search", size: "sm", placeholder: "Filter" }),
   footer: Pagination({ page: 2, totalPages: 8, buildHref: (p) => `/invoices?page=${p}`, target: "#invoices" }),
-  emptyMessage: "No invoices yet.",
+  labels: { empty: "No invoices yet." },
 });
 ```
 
 The one table: sticky header, pinned/mono/numeric columns, selection with a bulk bar (`selectName`, default `selected`),
-row actions, height caps, `empty` (any `Html`, e.g. an `Empty`) or `emptyMessage`. Sort links are swaps that replace the
+row actions, height caps, `empty` (any `Html`, e.g. an `Empty`) or `labels.empty`. Sort links are swaps that replace the
 table and push history — make them point at the page route
 ([why](./UI-Rapid.md#a-pushable-regions-url-is-the-page-route)). Add `data-filter-scope` around it and
 `[data-table-search]` / `[data-table-filter]` controls for client-side filtering with no backend.
+
+**Named, announced, recoverable.** A `title` names the `<table>` (`aria-labelledby`), `ariaLabel` overrides it. Every
+sort link carries `id="<id>-sort-<key>"`, so focus comes back to it after the sort swap; an unsorted sortable heading
+shows a faint pair of chevrons. Selection counts and client-side filter results are announced politely
+(`labels.resultsOne` / `resultsOther` word the latter), and a select-all or a filter never leaves a hidden row ticked.
+Shift-click (or Shift+Space) on a checkbox ticks the whole range from the last one ticked. A swap of the table that
+fails (`rapid:error`) shows a notice above the rows with a Try again button that repeats the request; the next swap that
+works removes it.
+
+```ts
+DataTable<Invoice>({
+  id: "invoices",
+  title: "Invoices",
+  columns,
+  rows,
+  rowKey: (r) => r.id,
+  rowHref: (r) => `/invoices/${r.id}`, // the first column is a real link; a click anywhere on the row follows it
+  totals: { total: "$12,480" }, // a <tfoot> row, sticky at the bottom of a capped box, a summary line on a phone
+});
+```
+
+**On a phone.** With `responsive: "cards"` a selectable table keeps a visible "Select all rows" above the cards, every
+checkbox has a 40px touch target, a selected card is tinted, values start at the same line, and a card without a
+checkbox starts its title where the labels do. In scroll mode below 576px the pinned column scrolls with the rest and
+the actions cell keeps just the kebab, so the window between the sticky cells is wide enough to read; the sticky cells
+cast a shadow while there is more to scroll on their side.
 
 **The bulk bar overlays the header row** while rows are selected (sticky, inside the scroll box, the select-all cell
 kept above it), so starting or clearing a selection never moves the rows. The trade-off is deliberate: while a selection
@@ -1300,7 +1326,24 @@ Pagination({
 });
 ```
 
-Disabled prev/next are spans, not dead links. With `target` the links are swaps (outer, pushed).
+Disabled prev/next are `role="link" aria-disabled="true"` spans, not dead links. With `target` the links are swaps
+(outer, pushed), and every link has an id (`<id>-prev`, `<id>-next`, `<id>-page-<n>`; the base is `id`, else derived
+from `target`), so focus stays on the link that was used. On a phone the numbers fold to "Page 5 of 12", which a screen
+reader reads too.
+
+```ts
+// "21–40 of 1,204" and a rows-per-page Select (a GET form that submits on a pick; Apply without the script).
+Pagination({
+  page: 2,
+  totalPages: 61,
+  total: 1204,
+  pageSize: { value: 20, options: [10, 20, 50], fields: { sort: "name" } }, // keep the rest of the query
+  buildHref: (p) => withQuery("/list", view.query, { page: p }),
+  target: "#list",
+});
+// Cursor paging: only ‹ and ›, for an API with no page count.
+Pagination({ cursor: { prev: page.before && `?before=${page.before}`, next: page.after && `?after=${page.after}` } });
+```
 
 ### [Sortable](./reference/components-sortable.md)
 
@@ -1459,16 +1502,25 @@ is shut is reported on the text).
 ### [Badge](./reference/components-badge.md), [Avatar](./reference/components-avatar.md), [Stat](./reference/components-stat.md)
 
 ```ts
-Badge({ label: "Live", variant: "success", dot: true });
-Badge({ label: "v2.1.0", variant: "code" });
+Badge({ label: "Live", tone: "success", dot: true });
+Badge({ label: "v2.1.0", mono: true });
+Badge({ label: "Beta", tone: "accent", size: "sm" });
+Count({ value: 1204 }); // the one count pill: tabs, segments, menus and board columns all draw it
+Count({ value: "99+", title: "143 unread", alert: true });
 Chip({ label: "Design", removable: true });
-Chip({ label: "Read-only", static: true });
+Chip({ label: "Read-only" });
 Avatar({ initials: "GH", size: "sm" });
 Avatar({ src, alt: "Grace" });
 Avatar({ initials: "JS", status: "online" }); // presence dot: online | away | busy | offline
 AvatarGroup({ avatars: [a, b, c] });
 AvatarGroup({ avatars: [a, b, c], fanout: true, names: ["Ada", "Grace", ""] }); // spreads and names on hover / focus / tap
-Stat({ label: "Revenue", value: "$48.2k", icon: Icon("coin"), tone: "success", trend: { label: "+12.4%", up: true } });
+Stat({
+  label: "Revenue",
+  value: "$48.2k",
+  icon: Icon("coin"),
+  tone: "success",
+  trend: { label: "+12.4%", direction: "up" },
+});
 Stat({
   label: "Signups",
   value: "1,284",
@@ -1483,6 +1535,17 @@ Stat({ label: "Suspended", value: "12", note: "+3 this month", href: "/organisat
 unlabelled (the "+3"). The group is a `role="group"` named by `ariaLabel`, else the names joined. The gap and the
 stagger are `--avatar-group-spread` and `--avatar-group-step`; reduced motion spreads without moving through the steps.
 
+A badge's `tone` is the kit's set (`neutral`, `accent`, `success`, `warning`, `danger`, `info`), `size` is `sm` / `md` /
+`lg`, and `mono` sets an id or a version in the monospace face. `Count` is the one count pill: a figure beside a label
+(a board column, a tab, a menu item), grouped when it is a number, `title` for the exact figure behind a compact one,
+`alert` for one that needs attention. `Chip` is the removable pill, the same look as a Combobox token; when its label is
+markup, `ariaLabel` names it for its remove button.
+
+A stat's `trend` keeps two things apart: `direction` (`up`, `down`, `flat`: the arrow, and the words a screen reader
+hears) and `tone` (`positive`, `negative`, `neutral`: the colour). Churn that rose is
+`{ direction: "up", tone:
+"negative" }`; without a tone, up is positive and down negative.
+
 `note` is a line under the value. `href` turns the label into a link whose hit area covers the tile, or the whole card
 when the stat is a `Card`'s body. The link's accessible name stays the label.
 
@@ -1492,7 +1555,7 @@ when the stat is a `Card`'s body. The link's accessible name stays the label.
 RollingNumber({ id: "clicks-today", value: 12480, channel: "stats", key: "clicks" });
 RollingNumber({ id: "mrr", value: 4210.5, format: { style: "currency", currency: "USD" } });
 RollingNumber({ id: "visitors", value: 1280, effect: "odometer" });
-Badge({ label: RollingNumber({ id: "inbox-count", value: 7 }), variant: "danger" });
+Badge({ label: RollingNumber({ id: "inbox-count", value: 7 }), tone: "danger" });
 LiquidGauge({
   id: "storage",
   value: 6.4,
@@ -1583,7 +1646,7 @@ Empty({
   text: "Import a CSV to start.",
   actions: Button({ label: "Import", size: "sm" }),
 });
-Empty({ variant: "inline", tone: "error", icon: "warning", title: "Couldn't load", code: `502 · ${requestId}` });
+Empty({ variant: "inline", tone: "danger", icon: "warning", title: "Couldn't load", code: `502 · ${requestId}` });
 Skeleton({ variant: "title", width: "half" });
 SkeletonTable({ rows: 3 });
 SkeletonCard();
@@ -1594,8 +1657,14 @@ Progress({ indeterminate: true, label: "Connecting" }); // no value: the fill tr
 ProgressRing({ value: 62, size: "lg", tone: "success", showValue: true, label: "Storage" });
 ProgressRing({ indeterminate: true, size: "sm", ariaLabel: "Syncing" });
 Meter({ value: 91, low: 60, high: 85, optimum: 0, label: "Disk", showValue: true });
-Spinner({ label: "Loading rows" });
+Spinner({ ariaLabel: "Loading rows" });
 ```
+
+A `status` on a timeline item is said as well as drawn ("Done:", "Current step:", "Upcoming:" before the title, `labels`
+words them) and the current step is `aria-current="step"`; leave `status` unset in an activity feed. `tone` changes only
+the marker's colour.
+
+`SkeletonTable` and `SkeletonCard` are a polite `role="status"` that says "Loading…" (`labels.loading`).
 
 Skeletons pair with `data-load` regions: render them as the placeholder, the lazy GET swaps the real content in. Widths
 are a step scale, never inline. When the fragment of a `data-load` region, or of a composed part (`[data-part]`), lands,
@@ -1649,9 +1718,10 @@ Calendar({
 ```
 
 A description list is a real `<dl>`: `stacked`, `inline` (term in a fixed column) or `columns` (a responsive grid of
-pairs). The calendar is a month grid with event chips (multi-day spans fill each day, `+N more` folds the overflow,
-today is ringed), prev/next as links — or swaps with `target` — and it becomes a list of the days that have events below
-768px.
+pairs), in three sizes. The calendar is a month grid with event chips (multi-day spans fill each day, `+N more` folds
+the overflow, today is ringed), prev/next as links — or swaps with `target` — and it becomes a list of the days that
+have events below 768px, each with its weekday and every event (nothing folds there). A day's accessible name includes
+the weekday (`labels.weekdayNames`); `headingLevel` sets the month heading's level (default 2).
 
 ### [CodeBlock](./reference/components-code.md), [DiffView](./reference/components-diff.md)
 
@@ -3280,3 +3350,12 @@ the viewport, so a fade block is never left invisible.
 ## Charts
 
 See [Charts](./UI-Charts.md) — `Chart({ type, series, … })` for all 28 ApexCharts types on the library's tokens.
+
+A drawn chart carries no values a screen reader can reach, so every chart also renders its series as a `<table>` (off
+screen while the chart is drawn; in its place without script or when the engine never loads), and `summary` adds a
+sentence saying what to take from it. Both describe the chart (`aria-describedby`, given an `id`). `table: false` drops
+the table; series that do not fit a table (a treemap's nesting) render none.
+
+```ts
+Chart({ id: "revenue", type: "line", series, categories, summary: "Revenue rose 12% in Q3; costs stayed flat." });
+```

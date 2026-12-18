@@ -6,13 +6,13 @@ import { caseOf, caseRow, type CatalogueEntryInput, type CatalogueState } from "
 import type { DemoRoutes } from "../data.ts";
 
 const layouts = ["stacked", "inline", "columns"] as const;
-const sizes = ["sm", "md"] as const;
+const sizes = ["sm", "md", "lg"] as const;
 
 const invoice = [
   { term: "Invoice", description: "INV-2048" },
   { term: "Client", description: "Northwind Traders" },
   { term: "Issued", description: "1 Sep 2026" },
-  { term: "Status", description: Badge({ label: "Paid", variant: "success", dot: true }) },
+  { term: "Status", description: Badge({ label: "Paid", tone: "success", dot: true }) },
   { term: "Total", description: "$12,400.00" },
 ];
 

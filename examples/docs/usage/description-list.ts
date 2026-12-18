@@ -14,7 +14,7 @@ export const usage: Record<string, UsageExample[]> = {
           items: [
             { term: "Invoice", description: "INV-2048" },
             { term: "Client", description: "Northwind Traders" },
-            { term: "Status", description: Badge({ label: "Paid", variant: "success", dot: true }) },
+            { term: "Status", description: Badge({ label: "Paid", tone: "success", dot: true }) },
             { term: "Total", description: "$12,400.00" },
           ],
         }),

@@ -36,7 +36,7 @@ export function overviewPage(counts: { components: number; cases: number; tokens
   const stat = (label: string, value: number, icon: Parameters<typeof Icon>[0]) =>
     GridCol({
       span: { xs: 6, md: 4, xl: 2 },
-      content: Card({ body: Stat({ label, value: String(value), tone: "primary", icon: Icon(icon, { size: 20 }) }) }),
+      content: Card({ body: Stat({ label, value: String(value), tone: "accent", icon: Icon(icon, { size: 20 }) }) }),
     });
   const principle = (title: string, text: string, icon: Parameters<typeof Icon>[0]) =>
     GridCol({

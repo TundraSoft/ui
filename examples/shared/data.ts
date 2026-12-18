@@ -215,8 +215,7 @@ export function projectsTable(routes: DemoRoutes, state?: ProjectsState): Html {
         key: "status",
         label: "Status",
         sortable: true,
-        render: (row) =>
-          Badge({ label: row.status as string, variant: row.status === "Active" ? "success" : "neutral" }),
+        render: (row) => Badge({ label: row.status as string, tone: row.status === "Active" ? "success" : "neutral" }),
       },
     ],
     rows,
@@ -366,10 +365,10 @@ export function invoicesTable(
         key: "status",
         label: "Status",
         render: (row) =>
-          html`${Badge({ label: row.status, variant: statusVariant(row.status), dot: row.status !== "Draft" })}${
+          html`${Badge({ label: row.status, tone: statusVariant(row.status), dot: row.status !== "Draft" })}${
             assigned.has(row.id)
               ? html`
-                ${Badge({ label: "Assigned to you", variant: "accent" })}
+                ${Badge({ label: "Assigned to you", tone: "accent" })}
               `
               : ""
           }`,
@@ -386,7 +385,7 @@ export function invoicesTable(
     rowActions: (row) =>
       RowActions({
         id: `inv-row-${row.id}`,
-        label: `Actions for ${row.id}`,
+        ariaLabel: `Actions for ${row.id}`,
         items: [
           { label: "View", href: "#" },
           { label: "Duplicate", href: "#" },
@@ -398,7 +397,7 @@ export function invoicesTable(
           },
         ],
       }),
-    emptyMessage: "Every invoice is gone. Reload the app to get them back.",
+    labels: { empty: "Every invoice is gone. Reload the app to get them back." },
     footer: html`<span>Showing ${rows.length} of 1,204 · scroll the body, the header stays</span>`,
   });
 }
@@ -534,7 +533,7 @@ export function ordersTable(routes: DemoRoutes, state: OrdersState = {}): Html {
         render: (order) =>
           Badge({
             label: order.status,
-            variant: order.status === "Shipped" ? "success" : order.status === "Open" ? "info" : "neutral",
+            tone: order.status === "Shipped" ? "success" : order.status === "Open" ? "info" : "neutral",
           }),
       },
       { key: "region", label: "Region" },
@@ -542,7 +541,7 @@ export function ordersTable(routes: DemoRoutes, state: OrdersState = {}): Html {
     ],
     rows,
     rowKey: (order) => order.id,
-    emptyMessage: "No order matches these filters.",
+    labels: { empty: "No order matches these filters." },
     // The server knows how many it kept; a static page's rows are filtered in the browser.
     footer: server
       ? html`<span data-orders-count>${String(rows.length)} of ${String(orders.length)} orders</span>`
@@ -639,7 +638,7 @@ const TAG_KIND_VARIANT = { custom: "neutral", person: "info", company: "success"
 export const tagKindChip = (kind: string): Html =>
   Badge({
     label: tagKinds.find((k) => k.value === kind)?.label ?? kind,
-    variant: TAG_KIND_VARIANT[kind as keyof typeof TAG_KIND_VARIANT] ?? "neutral",
+    tone: TAG_KIND_VARIANT[kind as keyof typeof TAG_KIND_VARIANT] ?? "neutral",
   });
 
 /** The tags the picker starts with, grouped by kind. */

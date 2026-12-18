@@ -29,7 +29,7 @@ export const section = (id: string, title: string, body: Html, intro?: string | 
 
 /** A wrapping row of code-styled chips (class names, attributes, events). */
 export const chips = (items: string[]): Html =>
-  html`<div class="site-chips">${items.map((label) => Badge({ label, variant: "code" }))}</div>`;
+  html`<div class="site-chips">${items.map((label) => Badge({ label, mono: true }))}</div>`;
 
 type Fn = { name: string; doc: string };
 
@@ -150,7 +150,7 @@ export async function componentPage(
     PageHeader({
       title: info.label,
       subtitle: info.blurb,
-      badge: Badge({ label: context.group, variant: "neutral" }),
+      badge: Badge({ label: context.group, tone: "neutral" }),
     })
   }${CodeBlock({ code: importLine, language: "ts", attrs: { class: "site-import" } })}${casesHtml(entry)}${
     usageHtml(entry.name, usage, snippets)

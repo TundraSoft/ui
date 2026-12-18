@@ -1,7 +1,7 @@
 /** Catalogue cases for components/kanban — see examples/shared/catalogue.ts. */
 import { html } from "@tundralibs/rapid/ui";
 import { Avatar } from "../../../components/avatar/avatar.ts";
-import { Badge, type BadgeVariant } from "../../../components/badge/badge.ts";
+import { Badge, type BadgeTone } from "../../../components/badge/badge.ts";
 import {
   Kanban,
   KanbanCard,
@@ -13,8 +13,8 @@ import {
 import { caseOf, type CatalogueEntryInput, type CatalogueState } from "../catalogue.ts";
 import type { DemoRoutes } from "../data.ts";
 
-const meta = (tag: string, variant?: BadgeVariant, who?: string) =>
-  html`${Badge({ label: tag, variant })}${who ? Avatar({ initials: who, size: "sm" }) : ""}`;
+const meta = (tag: string, tone?: BadgeTone, who?: string) =>
+  html`${Badge({ label: tag, tone })}${who ? Avatar({ initials: who, size: "sm" }) : ""}`;
 
 /** The release board every case starts from. */
 export const releaseColumns = (): KanbanColumnData[] => [

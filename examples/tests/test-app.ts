@@ -1188,7 +1188,7 @@ for (
     return {
       // rAPId ≥ 0.11 names the part in the error data: ErrorTemplate draws a
       // compact inline Empty; before, the page-shaped template is compacted by CSS.
-      compact: !!broken.querySelector(".empty.empty--inline.empty--error") && !h1,
+      compact: !!broken.querySelector(".empty.empty--inline.empty--danger") && !h1,
       busy: document.querySelectorAll("[data-part][aria-busy=true]").length,
       brokenStatus: broken.getAttribute("data-status"),
       h1Size: h1 ? parseFloat(getComputedStyle(h1).fontSize) : 0,

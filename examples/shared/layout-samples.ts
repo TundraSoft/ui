@@ -119,7 +119,7 @@ export function layoutSamples(hrefs: LayoutHrefs = staticHrefs): Record<LayoutNa
                 body: Stat({
                   label: l,
                   value: String(1200 + i * 317),
-                  tone: "primary",
+                  tone: "accent",
                   icon: Icon("coin", { size: 20 }),
                 }),
               }),

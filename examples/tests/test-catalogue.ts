@@ -78,7 +78,7 @@ for await (const dir of readDir("components", { includeFiles: false })) {
   // whitespace around their markup renders as a gap (shared/inline.ts).
   const { render } = await import("@tundralibs/rapid/ui");
   const { Avatar, AvatarGroup } = await import("../../components/avatar/avatar.ts");
-  const { Badge, Chip } = await import("../../components/badge/badge.ts");
+  const { Badge, Chip, Count } = await import("../../components/badge/badge.ts");
   const { Button, ButtonGroup, CopyButton } = await import("../../components/button/button.ts");
   const { InfoTip, Tooltip } = await import("../../components/tooltip/tooltip.ts");
   const { Meter, Progress, ProgressRing, Spinner } = await import("../../components/progress/progress.ts");
@@ -98,6 +98,7 @@ for await (const dir of readDir("components", { includeFiles: false })) {
     StatusMark: StatusMark({ tone: "success", caption: "x" }),
     Badge: Badge({ label: "x" }),
     Chip: Chip({ label: "x" }),
+    Count: Count({ value: 3 }),
     Button: Button({ label: "x" }),
     ButtonLink: Button({ label: "x", href: "#" }),
     ButtonGroup: ButtonGroup({ buttons: [] }),
@@ -11023,7 +11024,8 @@ async function consoleGaps(page: Page, group: string): Promise<void> {
         const status = row.querySelector("td[data-label='Status']") as HTMLElement;
         // Chrome reports `attr(data-label)` as the computed content; "none" means no label drawn.
         const label = getComputedStyle(status, "::before").content;
-        const thead = t.querySelector("thead")!.getBoundingClientRect();
+        // The column headings are out of sight; a selectable table keeps its select-all (UI review).
+        const thead = t.querySelector("thead th:not(.data-table__select)")!.getBoundingClientRect();
         const pag = t.querySelector(".pagination")!;
         const visiblePages = [...pag.querySelectorAll(".pagination__item--page")].filter((li) =>
           (li as HTMLElement).offsetParent !== null
@@ -19043,6 +19045,311 @@ async function editorMocksA(group: string): Promise<void> {
  * through the browser's touch pipeline, unlike DOM-dispatched events) over the kanban board, the card stack and
  * pull to refresh.
  */
+/**
+ * UI review (data group): the fixes the data review asked for, each one
+ * failing against the bundle before it. Phone checks run at 375.
+ */
+async function uiReviewData(group: string): Promise<void> {
+  if (group !== "data" && group !== "charts") return;
+  const open = async (name: string, width = 1280, options: { touch?: boolean; js?: boolean } = {}) => {
+    const p = await browser.newPage();
+    await p.emulateMediaFeatures([{ name: "prefers-color-scheme", value: "light" }]);
+    await p.setViewport({ width, height: 800, hasTouch: !!options.touch, isMobile: !!options.touch });
+    if (options.js === false) await p.setJavaScriptEnabled(false);
+    p.on("pageerror", (e) => fail(`${fileOf(name)} (UI review data): pageerror: ${e}`));
+    await p.goto(`file://${root}/${fileOf(name)}`, { waitUntil: "networkidle0", timeout: 30000 });
+    return p;
+  };
+  const block = async (what: string, run: () => Promise<void>) => {
+    try {
+      await run();
+    } catch (e) {
+      fail(`UI review data — ${what}: threw ${e}`);
+    }
+  };
+
+  if (group === "charts") {
+    await block("chart text alternative", async () => {
+      const p = await open("chart");
+      const r = await p.evaluate(() => {
+        const el = document.getElementById("cat-chart-summary")!;
+        const table = el.querySelector<HTMLTableElement>("table.chart__data");
+        const summary = document.getElementById("cat-chart-summary-summary");
+        return {
+          described: el.getAttribute("aria-describedby"),
+          rows: table?.tBodies[0]?.rows.length ?? 0,
+          heads: [...(table?.tHead?.rows[0]?.cells ?? [])].map((c) => c.textContent),
+          width: table?.getBoundingClientRect().width ?? -1,
+          summary: summary?.textContent,
+          legendHeights: [...document.querySelectorAll<HTMLElement>(".apexcharts-legend-series")].map((l) =>
+            l.getBoundingClientRect().height
+          ).filter((h) => h > 0),
+        };
+      });
+      if (r.described !== "cat-chart-summary-summary cat-chart-summary-data") {
+        fail(`chart: the summary and table must describe the chart (${r.described})`);
+      }
+      if (r.rows !== 6 || r.heads.join("|") !== "|Revenue|Costs") fail(`chart: the data table (${JSON.stringify(r)})`);
+      if (r.width > 1) fail(`chart: the data table must be hidden from sight while the chart draws (${r.width}px)`);
+      if (!r.summary?.includes("Revenue rose")) fail("chart: the summary text is missing");
+      if (r.legendHeights.some((h) => h < 24)) fail(`chart: legend toggles under 24px (${r.legendHeights})`);
+      await p.close();
+      // Without script, the table takes the chart's place.
+      const nojs = await open("chart", 1280, { js: false });
+      const shown = await nojs.evaluate(() =>
+        document.querySelector<HTMLElement>("#cat-chart-summary .chart__data")!.getBoundingClientRect().width
+      );
+      if (shown < 200) fail(`chart: without script the data table must show (${shown}px)`);
+      await nojs.close();
+    });
+    return;
+  }
+
+  await block("data table: name, sort hints and ids, row link, totals", async () => {
+    const p = await open("data-table");
+    const r = await p.evaluate(() => {
+      const root = document.getElementById("cat-dt-review")!;
+      const table = root.querySelector("table")!;
+      const sorts = [...root.querySelectorAll<HTMLAnchorElement>(".data-table__sort")];
+      return {
+        labelledby: table.getAttribute("aria-labelledby"),
+        title: document.getElementById(table.getAttribute("aria-labelledby") ?? "")?.textContent?.trim(),
+        ids: sorts.map((a) => a.id),
+        hints: sorts.map((a) => !!a.querySelector(".data-table__sort-hint")),
+        current: sorts.map((a) => a.closest("th")!.hasAttribute("aria-sort")),
+        headText: sorts[1]?.textContent?.trim(),
+        foot: table.tFoot?.textContent?.replace(/\s+/g, " ").trim(),
+        link: root.querySelector<HTMLAnchorElement>("tbody .data-table__row-link")?.getAttribute("href"),
+        template: !!root.querySelector(":scope > template[data-table-error-template]"),
+      };
+    });
+    if (r.labelledby !== "cat-dt-review-title" || r.title !== "Accounts") {
+      fail(`data-table: a titled table must be named by its title (${JSON.stringify(r)})`);
+    }
+    if (r.ids.join() !== "cat-dt-review-sort-name,cat-dt-review-sort-plan,cat-dt-review-sort-seats") {
+      fail(`data-table: sort links need stable ids for focus restore (${r.ids})`);
+    }
+    if (r.hints.join() !== "false,true,true" || r.current.join() !== "true,false,false") {
+      fail(`data-table: inactive sortable headings must carry a hint (${JSON.stringify(r)})`);
+    }
+    if (r.headText !== "Plan") fail(`data-table: a heading keeps its own case (${r.headText})`);
+    if (!r.foot?.startsWith("Total") || !r.foot.includes("147")) fail(`data-table: totals foot (${r.foot})`);
+    if (r.link !== "#account-a1") fail(`data-table: rowHref link (${r.link})`);
+    if (!r.template) fail("data-table: the failed-swap notice template is missing");
+
+    // A click on a row's empty space follows its link; one on the checkbox does not.
+    const followed = await p.evaluate(() => {
+      location.hash = "";
+      const row = document.querySelector<HTMLElement>("#cat-dt-review tbody tr.data-table__row")!;
+      row.querySelectorAll("td")[3]!.click();
+      const after = location.hash;
+      location.hash = "";
+      row.querySelector<HTMLInputElement>("input[data-select-row]")!.click();
+      return { after, box: location.hash };
+    });
+    if (followed.after !== "#account-a1" || followed.box !== "") {
+      fail(`data-table: rowHref row click (${JSON.stringify(followed)})`);
+    }
+
+    // Shift-click ticks the range from the last box ticked.
+    const range = await p.evaluate(() => {
+      const boxes = [...document.querySelectorAll<HTMLInputElement>("#cat-dt-review tbody input[data-select-row]")];
+      boxes.forEach((b) => b.checked && b.click());
+      boxes[0].click();
+      const hit = boxes[3].closest<HTMLElement>(".data-table__select-hit")!;
+      hit.dispatchEvent(new MouseEvent("click", { bubbles: true, cancelable: true, shiftKey: true }));
+      return boxes.map((b) => b.checked);
+    });
+    if (range.join() !== "true,true,true,true") fail(`data-table: shift-click range selection (${range})`);
+
+    // A failed swap shows the notice above the rows, a swap that works removes it.
+    const notice = await p.evaluate(() => {
+      const root = document.getElementById("cat-dt-review")!;
+      root.dispatchEvent(new CustomEvent("rapid:error", { bubbles: true, detail: { status: 500, body: "" } }));
+      const box = root.querySelector<HTMLElement>(":scope > [data-table-error]");
+      const shown = !!box && box.getBoundingClientRect().height > 0 && box.getAttribute("role") === "alert";
+      root.dispatchEvent(new CustomEvent("rapid:swapped", { bubbles: true, detail: {} }));
+      return { shown, gone: !root.querySelector(":scope > [data-table-error]") };
+    });
+    if (!notice.shown || !notice.gone) fail(`data-table: the failed swap notice (${JSON.stringify(notice)})`);
+    await p.close();
+  });
+
+  await block("data table at 375", async () => {
+    const p = await open("data-table", 375, { touch: true });
+    const r = await p.evaluate(() => {
+      const root = document.getElementById("cat-dt-review")!;
+      root.scrollIntoView({ block: "start", behavior: "instant" });
+      const all = root.querySelector<HTMLElement>("thead .data-table__select-hit");
+      const allBox = all?.getBoundingClientRect();
+      const hit = root.querySelector<HTMLElement>("tbody .data-table__select-hit")!.getBoundingClientRect();
+      const row = root.querySelector<HTMLElement>("tbody tr.data-table__row")!;
+      const title = row.querySelector<HTMLElement>("td:not(.data-table__select)")!.getBoundingClientRect();
+      const num = row.querySelector<HTMLElement>("td.data-table__num");
+      return {
+        allWidth: allBox?.width ?? 0,
+        allText: all?.textContent?.trim(),
+        hit: [hit.width, hit.height],
+        numAlign: num ? getComputedStyle(num).textAlign : "",
+        titleLeft: Math.round(title.left - row.getBoundingClientRect().left),
+      };
+    });
+    if (r.allWidth < 24 || !r.allText?.includes("Select all")) {
+      fail(`data-table@375: a visible select-all (${JSON.stringify(r)})`);
+    }
+    if (r.hit[0] < 24 || r.hit[1] < 24) fail(`data-table@375: checkbox target under 24px (${r.hit})`);
+    if (r.numAlign !== "start") fail(`data-table@375: card values start-aligned (${r.numAlign})`);
+    // A table with no selection column: the title starts where the labels do.
+    const plain = await p.evaluate(() => {
+      const row = document.querySelector<HTMLElement>("#cat-dt-cards tbody tr.data-table__row");
+      if (!row) return null;
+      const first = row.querySelector<HTMLElement>("td:not(.data-table__select):not(:empty)")!;
+      return getComputedStyle(first).gridColumnStart;
+    });
+    if (plain !== null && plain !== "1") fail(`data-table@375: card title column (${plain})`);
+    await p.close();
+  });
+
+  await block("pagination ids, range, size, cursor, phone status", async () => {
+    const p = await open("pagination");
+    const r = await p.evaluate(() => {
+      const size = document.getElementById("cat-pg-size")!;
+      return {
+        ids: [...document.querySelectorAll<HTMLElement>("#cat-pg-1 .pagination__link[id]")].map((a) => a.id),
+        disabled: document.querySelector(".pagination__link--disabled")?.getAttribute("role"),
+        range: size.querySelector(".pagination__range")?.textContent,
+        select: !!size.querySelector(".pagination__size .select button[role=combobox]"),
+        hidden: [...size.querySelectorAll<HTMLInputElement>(".pagination__size input[type=hidden]")].map((i) =>
+          `${i.name}=${i.value}`
+        ),
+        apply: getComputedStyle(size.querySelector(".pagination__size-apply")!).display,
+        cursor: [...document.querySelectorAll("#cat-pg-cursor .pagination__item")].length,
+        nextHref: document.querySelector<HTMLAnchorElement>("#cat-pg-cursor-next")?.getAttribute("href"),
+      };
+    });
+    if (!r.ids.includes("cat-pg-1-prev") || !r.ids.includes("cat-pg-1-page-5") || !r.ids.includes("cat-pg-1-next")) {
+      fail(`pagination: stable link ids (${r.ids})`);
+    }
+    if (r.disabled !== "link") fail(`pagination: a disabled arrow says what it is (${r.disabled})`);
+    if (r.range !== "21–40 of 1,204") fail(`pagination: range text (${r.range})`);
+    if (!r.select || !r.hidden.includes("sort=name") || r.apply !== "none") {
+      fail(`pagination: the rows-per-page form (${JSON.stringify(r)})`);
+    }
+    if (r.cursor !== 2 || r.nextHref !== "?after=c_20") fail(`pagination: cursor mode (${JSON.stringify(r)})`);
+    await p.setViewport({ width: 375, height: 800 });
+    const status = await p.evaluate(() => {
+      const s = document.querySelector<HTMLElement>("#cat-pg-1 .pagination__status")!;
+      return { shown: s.offsetParent !== null, hidden: s.getAttribute("aria-hidden") };
+    });
+    if (!status.shown || status.hidden !== null) fail(`pagination@375: the status is read (${JSON.stringify(status)})`);
+    await p.close();
+  });
+
+  await block("badge, count, stat, timeline, skeleton, avatar, calendar, chat", async () => {
+    const badge = await open("badge");
+    const b = await badge.evaluate(() => {
+      const counts = [...document.querySelectorAll<HTMLElement>("#cat-count .count")];
+      const chip = document.querySelector<HTMLElement>(".chip--removable:has(svg) .chip__remove");
+      return {
+        counts: counts.map((c) => c.textContent),
+        title: counts[2]?.title,
+        alert: counts.at(-1)?.classList.contains("count--alert"),
+        sizes: [...document.querySelectorAll(".badge--sm, .badge--lg")].length,
+        chipName: [...document.querySelectorAll<HTMLElement>(".chip__remove")].map((x) => x.getAttribute("aria-label"))
+          .find((n) => n?.includes("Billing")),
+        chipIcon: !!chip,
+      };
+    });
+    if (b.counts[1] !== "1,204" || b.title !== "1,204" || !b.alert) fail(`badge: Count (${JSON.stringify(b)})`);
+    if (b.sizes < 2) fail("badge: sizes");
+    if (b.chipName !== "Remove Billing") fail(`badge: an Html chip's remove button is named (${b.chipName})`);
+    await badge.close();
+
+    const stat = await open("stat");
+    const st = await stat.evaluate(() =>
+      [...document.querySelectorAll<HTMLElement>("#cat-stat-trends .stat__trend-badge")].map((t) => ({
+        tone: [...t.classList].find((c) => /^badge--(success|danger|neutral)$/.test(c)),
+        said: t.querySelector(".sr-only")?.textContent,
+      }))
+    );
+    if (
+      JSON.stringify(st) !==
+        JSON.stringify([
+          { tone: "badge--danger", said: "Up" },
+          { tone: "badge--success", said: "Down" },
+          { tone: "badge--neutral", said: "No change" },
+          { tone: "badge--neutral", said: "No change" },
+        ])
+    ) fail(`stat: trend direction and tone are separate (${JSON.stringify(st)})`);
+    await stat.close();
+
+    const tl = await open("timeline");
+    const t = await tl.evaluate(() => {
+      const current = document.querySelector<HTMLElement>(".timeline__item--current");
+      return {
+        aria: current?.getAttribute("aria-current"),
+        said: document.querySelector(".timeline__item--done .timeline__title .sr-only")?.textContent,
+      };
+    });
+    if ((t.aria !== undefined && t.aria !== null && t.aria !== "step") || t.said !== "Done: ") {
+      fail(`timeline: status for assistive technology (${JSON.stringify(t)})`);
+    }
+    await tl.close();
+
+    const sk = await open("skeleton");
+    const k = await sk.evaluate(() =>
+      [...document.querySelectorAll<HTMLElement>(".skeleton-card, .skeleton-table")].every((el) =>
+        el.getAttribute("role") === "status" && !!el.querySelector(".sr-only")?.textContent
+      )
+    );
+    if (!k) fail("skeleton: a table or card placeholder is a status that says it is loading");
+    await sk.close();
+
+    const av = await open("avatar");
+    const fan = await av.evaluate(async () => {
+      const group = document.querySelector<HTMLElement>("#cat-avatar-fan .avatar-group--fanout, #cat-avatar-fan")!;
+      const g = group.matches(".avatar-group--fanout")
+        ? group
+        : group.querySelector<HTMLElement>(".avatar-group--fanout")!;
+      const before = g.getBoundingClientRect().width;
+      g.classList.add("is-open");
+      await new Promise((r) => setTimeout(r, 600));
+      return { before, after: g.getBoundingClientRect().width };
+    });
+    if (Math.abs(fan.after - fan.before) > 1) {
+      fail(`avatar: the fan-out must not change the group's width (${JSON.stringify(fan)})`);
+    }
+    await av.close();
+
+    const cal = await open("calendar", 375);
+    const c = await cal.evaluate(() => {
+      const day = [...document.querySelectorAll<HTMLElement>(".calendar__day")].find((d) =>
+        d.querySelector(".calendar__event--folded")
+      );
+      return {
+        weekday: day?.querySelector<HTMLElement>(".calendar__day-weekday")?.offsetParent !== null,
+        folded: day
+          ? [...day.querySelectorAll<HTMLElement>(".calendar__event--folded")].every((e) => e.offsetParent !== null)
+          : false,
+        more: day?.querySelector<HTMLElement>(".calendar__more")?.offsetParent ?? null,
+        label: day?.querySelector(".calendar__day-number")?.getAttribute("aria-label"),
+      };
+    });
+    if (!c.weekday || !c.folded || c.more !== null || !/day /.test(c.label ?? "")) {
+      fail(`calendar@375: the agenda shows the weekday and every event (${JSON.stringify(c)})`);
+    }
+    await cal.close();
+
+    const chat = await open("chat");
+    const ch = await chat.evaluate(() => {
+      const meta = document.querySelector<HTMLElement>(".chat__meta");
+      return meta ? parseFloat(getComputedStyle(meta).fontSize) : 99;
+    });
+    if (ch < 12) fail(`chat: the message meta is ${ch}px (at least the xs step)`);
+    await chat.close();
+  });
+}
+
 async function round4Gaps(group: string): Promise<void> {
   if (group !== "data") return;
   const open = async (name: string, width = 1280, touch = false) => {
@@ -23072,6 +23379,7 @@ for (const group of catalogueGroups) {
   await displayRound4(group.id).catch((e) => fail(`${group.id}: the round 4 display checks threw: ${e}`));
   await actionCollapseRound4(group.id).catch((e) => fail(`${group.id}: the collapsed action strip checks threw: ${e}`));
   await round4Gaps(group.id).catch((e) => fail(`${group.id}: the round 4 gap checks threw: ${e}`));
+  await uiReviewData(group.id).catch((e) => fail(`${group.id}: the UI review (data) checks threw: ${e}`));
 }
 
 await browser.close();

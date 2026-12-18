@@ -139,7 +139,7 @@ export function entry(routes: DemoRoutes, _state: CatalogueState): CatalogueEntr
             <div class="cat-plan cat-narrow" id="cat-fx-beam"
               ${renderAttrs(effectAttrs({ beam: true }))}>${Badge({
                 label: "Recommended",
-                variant: "accent",
+                tone: "accent",
               })}<strong>Team</strong><span>$24 per seat, billed yearly</span></div>
           `,
           Card({

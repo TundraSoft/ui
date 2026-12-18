@@ -15,7 +15,7 @@ const board: KanbanProps = {
       id: "todo",
       title: "To do",
       cards: [
-        { id: "t1", title: "Write the migration guide", meta: html`${Badge({ label: "Docs", variant: "info" })}` },
+        { id: "t1", title: "Write the migration guide", meta: html`${Badge({ label: "Docs", tone: "info" })}` },
         { id: "t2", title: "Pin ApexCharts 7.5", href: "/tasks/t2" },
       ],
     },

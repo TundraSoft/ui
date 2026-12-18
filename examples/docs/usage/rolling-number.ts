@@ -21,7 +21,7 @@ export const usage: Record<string, UsageExample[]> = {
     },
     {
       title: "A count in a badge",
-      render: () => Badge({ label: RollingNumber({ id: "inbox-count", value: 7 }), variant: "danger" }),
+      render: () => Badge({ label: RollingNumber({ id: "inbox-count", value: 7 }), tone: "danger" }),
     },
   ],
 };

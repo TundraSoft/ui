@@ -137,7 +137,7 @@ export function entry(_routes: DemoRoutes, _state: CatalogueState): CatalogueEnt
           ...sizes.map((size) => Meter({ id: `cat-meter-${size}`, value: 60, size, ariaLabel: `Signal, ${size}` })),
         ),
       ),
-      caseOf("Spinner", caseRow(Spinner(), Spinner({ label: "Loading rows" }))),
+      caseOf("Spinner", caseRow(Spinner(), Spinner({ ariaLabel: "Loading rows" }))),
     ],
   };
 }
