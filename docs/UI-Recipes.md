@@ -113,7 +113,7 @@ history push needs.
     </aside>
     <div class="layout__backdrop" data-toggle-close="#nav"></div>
     <main class="layout__content" id="main-content">
-      <div class="page-header">
+      <div class="page-header mb-6">
         <div class="page-header__heading">
           <h1 class="page-header__title">Dashboard</h1>
         </div>
@@ -332,7 +332,7 @@ const StatsFragment = template<Stats>(statsRow, "StatsFragment");
 const Dashboard = template<Record<never, never>>(
   () =>
     html`${
-      PageHeader({ title: "Dashboard", subtitle: "The last 30 days." })
+      PageHeader({ attrs: { class: "mb-6" }, title: "Dashboard", subtitle: "The last 30 days." })
     }<div id="stats" data-load data-action="/fragments/stats">${
       SkeletonTable({ rows: 1, columns: [["lg", "sm"], ["lg", "sm"], ["lg", "sm"]] })
     }</div>${
@@ -380,7 +380,7 @@ Charts follow the theme and the dark toggle automatically.
 ### Plain HTML
 
 ```html
-<div class="page-header">
+<div class="page-header mb-6">
   <div class="page-header__heading">
     <h1 class="page-header__title">Dashboard</h1>
     <p class="page-header__subtitle">The last 30 days.</p>
@@ -551,11 +551,13 @@ const invoicesTable = (rows: Invoice[], sort: Sort, page: number, totalPages: nu
 type InvoicesData = { rows: Invoice[]; sort: Sort; page: number; totalPages: number; fragment: boolean };
 const InvoicesPage = template<InvoicesData>(
   (d) =>
-    d.fragment
-      ? invoicesTable(d.rows, d.sort, d.page, d.totalPages)
-      : html`${PageHeader({ title: "Invoices", actions: Button({ label: "New invoice", href: "/invoices/new" }) })}${
-        invoicesTable(d.rows, d.sort, d.page, d.totalPages)
-      }`,
+    d.fragment ? invoicesTable(d.rows, d.sort, d.page, d.totalPages) : html`${
+      PageHeader({
+        attrs: { class: "mb-6" },
+        title: "Invoices",
+        actions: Button({ label: "New invoice", href: "/invoices/new" }),
+      })
+    }${invoicesTable(d.rows, d.sort, d.page, d.totalPages)}`,
   "InvoicesPage",
 );
 

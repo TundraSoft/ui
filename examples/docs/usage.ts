@@ -1456,7 +1456,7 @@ const ownUsage: Record<string, UsageExample[]> = {
     {
       title: "A span per breakpoint",
       note:
-        "An object span is mobile first: `{ xs: 6, md: 4, xl: 3 }` is two-up on a phone, three across from 768px and four from 1400px (`col-xs-6 col-md-4 col-xl-3`). A main column and an aside: `{ sm: 6, lg: 8 }` beside `{ sm: 6, lg: 4 }`.",
+        "An object span is mobile first: `{ xs: 6, md: 4, xl: 3 }` is two-up on a phone, three across from 768px and four from 1200px (`col-xs-6 col-md-4 col-xl-3`). A main column and an aside: `{ sm: 6, lg: 8 }` beside `{ sm: 6, lg: 4 }`.",
       render: () =>
         Grid({
           gap: "sm",
@@ -2286,7 +2286,7 @@ const ownUsage: Record<string, UsageExample[]> = {
         'Each tab is a link to its own URL; the page below is that URL\'s. The current one is `aria-current="page"`.',
       render: () =>
         TabLinks({
-          label: "Analytics",
+          ariaLabel: "Analytics",
           items: [
             { label: "Clicks", href: "/analytics", current: true },
             { label: "Conversions", href: "/conversions", count: 12 },
@@ -2358,7 +2358,7 @@ const ownUsage: Record<string, UsageExample[]> = {
       note: "`TabLinks` takes the same `orientation` and `variant`.",
       render: () =>
         TabLinks({
-          label: "Account",
+          ariaLabel: "Account",
           orientation: "vertical",
           items: [{ label: "Profile", href: "/account", current: true }, {
             label: "Security",
@@ -2689,7 +2689,7 @@ const ownUsage: Record<string, UsageExample[]> = {
             items: [{ label: "Dashboard", href: "/", active: true }, { label: "Invoices", href: "/invoices" }],
           }),
           content: html`
-            ${PageHeader({ title: "Dashboard" })}<p>…</p>
+            ${PageHeader({ attrs: { class: "mb-6" }, title: "Dashboard" })}<p>…</p>
           `,
         }),
     },

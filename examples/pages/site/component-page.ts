@@ -148,6 +148,7 @@ export async function componentPage(
   const importLine = `import { ${fns.join(", ")} } from "@tundralibs/ui/${entry.name}";`;
   return html`${
     PageHeader({
+      attrs: { class: "mb-6" },
       title: info.label,
       subtitle: info.blurb,
       badge: Badge({ label: context.group, variant: "neutral" }),

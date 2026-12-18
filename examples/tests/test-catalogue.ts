@@ -19043,6 +19043,362 @@ async function editorMocksA(group: string): Promise<void> {
  * through the browser's touch pipeline, unlike DOM-dispatched events) over the kanban board, the card stack and
  * pull to refresh.
  */
+/**
+ * UI review: structure — Card titles and keyboard press, CardGrid range
+ * selection, Wizard on a phone, the breakpoint scale, Grid fit, Tabs
+ * extras, Accordion multiple, the scroll-box tab-stop rule and its dark
+ * cues, DiffView auto, Separator names, the split-pane hit band, Toolbar
+ * search width, no outer margins, and the layouts (AuthLayout narrative
+ * contrast, ArticleLayout aside in right to left, the drawer scroll lock).
+ */
+async function uiReviewStructure(group: string): Promise<void> {
+  if (group !== "cards") return;
+  const open = async (path: string, width = 1280, height = 800) => {
+    const p = await browser.newPage();
+    await p.emulateMediaFeatures([{ name: "prefers-color-scheme", value: "light" }]);
+    await p.setViewport({ width, height });
+    p.on("pageerror", (e) => fail(`${path} (structure): pageerror: ${e}`));
+    await p.goto(`file://${root}/${path}`, { waitUntil: "networkidle0", timeout: 30000 });
+    return p;
+  };
+  const block = async (what: string, run: () => Promise<void>) => {
+    try {
+      await run();
+    } catch (e) {
+      fail(`structure — ${what}: threw ${e}`);
+    }
+  };
+  await block("card heading + keyboard press", async () => {
+    const p = await open(fileOf("card"));
+    const r = await p.evaluate(() => {
+      const heading = document.querySelector("#cat-card-heading .card__title");
+      const press = document.querySelector<HTMLElement>("#cat-card-press")!;
+      press.scrollIntoView({ block: "center", behavior: "instant" });
+      press.focus();
+      return {
+        tag: heading?.tagName,
+        plain: press.querySelector(".card__title")?.tagName,
+        role: press.getAttribute("role"),
+      };
+    });
+    if (r.tag !== "H2") fail(`Card({ headingLevel: 2 }): the title should be an <h2> (got ${r.tag})`);
+    if (r.plain !== "DIV" || r.role !== "button") {
+      fail(`Card({ interactive }): a role=button card with a plain title (${JSON.stringify(r)})`);
+    }
+    const count = await p.evaluate(() => {
+      const press = document.querySelector<HTMLElement>("#cat-card-press")!;
+      let n = 0;
+      press.addEventListener("click", () => n++);
+      press.focus();
+      press.dispatchEvent(new KeyboardEvent("keydown", { key: "Enter", bubbles: true }));
+      press.dispatchEvent(new KeyboardEvent("keydown", { key: " ", bubbles: true }));
+      press.dispatchEvent(new KeyboardEvent("keyup", { key: " ", bubbles: true }));
+      return n;
+    });
+    if (count !== 2) fail(`Card({ interactive }): Enter and Space should each activate the card once (got ${count})`);
+    await p.close();
+  });
+
+  await block("card-grid shift range", async () => {
+    const p = await open(fileOf("card-grid"));
+    const boxes = await p.$$("#cat-cg-bulk [data-card-select]");
+    if (boxes.length < 4) throw new Error(`only ${boxes.length} cards`);
+    await p.evaluate(() =>
+      document.querySelector("#cat-cg-bulk")!.scrollIntoView({ block: "center", behavior: "instant" })
+    );
+    await p.evaluate((el) => (el as HTMLInputElement).click(), boxes[0]);
+    await p.keyboard.down("Shift");
+    await boxes[3].click();
+    await p.keyboard.up("Shift");
+    await new Promise((r) => setTimeout(r, 50));
+    const checked = await p.$$eval(
+      "#cat-cg-bulk [data-card-select]",
+      (els) => els.map((e) => (e as HTMLInputElement).checked),
+    );
+    if (checked.slice(0, 4).some((c) => !c) || checked.slice(4).some(Boolean)) {
+      fail(`CardGrid: Shift+click should tick cards 1–4 and no others (${JSON.stringify(checked)})`);
+    }
+    // Shift+Space on the 6th from the anchor (4th) ticks 5 and 6 too.
+    if (boxes.length >= 6) {
+      await boxes[5].focus();
+      await p.keyboard.down("Shift");
+      await p.keyboard.press("Space");
+      await p.keyboard.up("Shift");
+      await new Promise((r) => setTimeout(r, 50));
+      const after = await p.$$eval(
+        "#cat-cg-bulk [data-card-select]",
+        (els) => els.map((e) => (e as HTMLInputElement).checked),
+      );
+      if (after.slice(0, 6).some((c) => !c)) {
+        fail(`CardGrid: Shift+Space should tick the range to the focused card (${JSON.stringify(after)})`);
+      }
+    }
+    await p.close();
+  });
+
+  await block("wizard on a phone", async () => {
+    const p = await open(fileOf("wizard"), 375);
+    const r = await p.evaluate(() => {
+      const wz = document.querySelector<HTMLElement>("#cat-wz-links")!;
+      const progress = wz.querySelector<HTMLElement>(".wizard__progress")!;
+      const active = wz.querySelector<HTMLElement>(".wizard__step--active .wizard__step-label")!;
+      const others = [
+        ...wz.querySelectorAll<HTMLElement>(".wizard__step:not(.wizard__step--active) .wizard__step-text"),
+      ];
+      const narrow = document.querySelector<HTMLElement>("#cat-wz-narrow")!;
+      return {
+        progress: progress.getBoundingClientRect().height,
+        progressText: progress.textContent,
+        active: active.getBoundingClientRect().width,
+        hiddenOthers: others.every((el) => el.getBoundingClientRect().width <= 1),
+        othersInTree: others.every((el) => (el.textContent ?? "").length > 0),
+        overflow: document.documentElement.scrollWidth - document.documentElement.clientWidth,
+        narrowOverflow: narrow.scrollWidth - narrow.clientWidth,
+      };
+    });
+    if (r.progress < 10 || !/Step 3 of 4/.test(r.progressText ?? "")) {
+      fail(`Wizard at 375: "Step n of N" should show (${JSON.stringify(r)})`);
+    }
+    if (r.active < 20) fail(`Wizard at 375: the current step keeps its label on screen (${r.active}px)`);
+    if (!r.hiddenOthers || !r.othersInTree) {
+      fail(`Wizard at 375: other labels visually hidden, still in the tree (${JSON.stringify(r)})`);
+    }
+    if (r.overflow > 0 || r.narrowOverflow > 0) {
+      fail(`Wizard at 375: the page or a long flow overflows (${JSON.stringify(r)})`);
+    }
+    await p.close();
+  });
+
+  await block("grid breakpoints + fit", async () => {
+    for (const [width, perRow] of [[1250, 4], [1450, 6], [1100, 3]] as const) {
+      const p = await open(fileOf("grid"), width);
+      const n = await p.evaluate(() => {
+        const cells = [...document.querySelectorAll<HTMLElement>("#cat-grid-xxl > *")];
+        const top = cells[0].getBoundingClientRect().top;
+        return cells.filter((c) => Math.abs(c.getBoundingClientRect().top - top) < 2).length;
+      });
+      if (n !== perRow) fail(`Grid at ${width}px: the xl/xxl span map should put ${perRow} cells in a row (got ${n})`);
+      await p.close();
+    }
+    const p = await open(fileOf("grid"));
+    const fit = await p.evaluate(() => {
+      const rem = parseFloat(getComputedStyle(document.documentElement).fontSize);
+      const cells = [...document.querySelectorAll<HTMLElement>("#cat-grid-fit-md > *")];
+      const top = cells[0].getBoundingClientRect().top;
+      return {
+        perRow: cells.filter((c) => Math.abs(c.getBoundingClientRect().top - top) < 2).length,
+        min: Math.min(...cells.map((c) => c.getBoundingClientRect().width)) / rem,
+      };
+    });
+    if (fit.perRow < 2 || fit.min < 15.9) {
+      fail(`Grid({ minItem: "md" }): several columns of ≥ 16rem (${JSON.stringify(fit)})`);
+    }
+    await p.close();
+  });
+
+  await block("tabs extras + sizes", async () => {
+    const p = await open(fileOf("tabs"));
+    const r = await p.evaluate(() => {
+      const h = (sel: string) => document.querySelector<HTMLElement>(sel)!.getBoundingClientRect().height;
+      const tab = document.querySelector<HTMLElement>("#cat-tabs-extras .tabs__tab")!;
+      return {
+        sm: h("#cat-tabs-sm .tabs__tab"),
+        md: h("#cat-tabs-md .tabs__tab"),
+        lg: h("#cat-tabs-lg .tabs__tab"),
+        icon: !!tab.querySelector(".tabs__icon svg"),
+        count: tab.querySelector(".tabs__count")?.getAttribute("title"),
+        strip: document.querySelector("#cat-tabs-listattrs .tabs__list")?.classList.contains("cat-tabs-strip"),
+      };
+    });
+    if (!(r.sm < r.md && r.md < r.lg)) fail(`Tabs size: sm < md < lg in height (${JSON.stringify(r)})`);
+    if (!r.icon || r.count !== "1,204" || !r.strip) fail(`Tabs: icon, countTitle and listAttrs (${JSON.stringify(r)})`);
+    await p.close();
+  });
+
+  await block("accordion multiple", async () => {
+    const p = await open(fileOf("collapsible"));
+    const r = await p.evaluate(async () => {
+      const rows = [...document.querySelectorAll<HTMLDetailsElement>("#cat-acc-multi > details")];
+      rows[2].querySelector<HTMLElement>("summary")!.click();
+      await new Promise((res) => setTimeout(res, 500));
+      return {
+        open: rows.filter((d) => d.open).length,
+        meta: !!document.querySelector("#cat-col-meta .collapsible__meta .badge"),
+        h4: document.querySelector("#cat-col-meta h4") !== null,
+      };
+    });
+    if (r.open !== 3) fail(`Accordion({ multiple }): opening a row keeps the others open (${r.open} open)`);
+    if (!r.meta || !r.h4) fail(`Collapsible: meta slot and headingLevel 4 (${JSON.stringify(r)})`);
+    await p.close();
+  });
+
+  await block("scroll boxes", async () => {
+    const p = await open(fileOf("scroll-area"));
+    const r = await p.evaluate(async () => {
+      const list = document.querySelector<HTMLElement>("#cat-scroll-list")!;
+      const before = { tab: list.getAttribute("tabindex"), name: list.getAttribute("aria-label") };
+      list.replaceChildren(Object.assign(document.createElement("p"), { textContent: "short" }));
+      await new Promise((res) => setTimeout(res, 100));
+      const after = { tab: list.getAttribute("tabindex"), name: list.getAttribute("aria-label") };
+      const light = getComputedStyle(list).getPropertyValue("--scroll-shadow-color").trim();
+      document.documentElement.dataset.theme = "dark";
+      await new Promise((res) => requestAnimationFrame(() => res(null)));
+      const dark = getComputedStyle(list).getPropertyValue("--scroll-shadow-color").trim();
+      return { before, after, light, dark };
+    });
+    if (r.before.tab !== "0" || !r.before.name) {
+      fail(`ScrollArea: an overflowing box is a named tab stop (${JSON.stringify(r.before)})`);
+    }
+    if (r.after.tab !== null) {
+      fail(`ScrollArea: a box that no longer overflows drops its tab stop (${JSON.stringify(r.after)})`);
+    }
+    if (!/255/.test(r.dark) || r.dark === r.light) {
+      fail(`ScrollArea: dark mode lightens the edge cues (light ${r.light}, dark ${r.dark})`);
+    }
+    await p.close();
+
+    const c = await open(fileOf("code"));
+    const code = await c.evaluate(() => {
+      // Only blocks on show: a usage example in a hidden tab panel measures 0 and keeps the server's stop until it shows.
+      const pres = [...document.querySelectorAll<HTMLElement>(".code__pre")].filter((pre) => pre.clientWidth > 64);
+      return pres.map((pre) => ({
+        overflow: pre.scrollWidth > pre.clientWidth + 1 || pre.scrollHeight > pre.clientHeight + 1,
+        tab: pre.getAttribute("tabindex"),
+        name: pre.getAttribute("aria-label"),
+      }));
+    });
+    for (const b of code) {
+      if (b.overflow && (b.tab !== "0" || !b.name)) {
+        fail(`CodeBlock: an overflowing block must be a named tab stop (${JSON.stringify(b)})`);
+      }
+      if (!b.overflow && b.tab === "0") fail(`CodeBlock: a block that fits is no tab stop (${JSON.stringify(b)})`);
+    }
+    await c.close();
+  });
+
+  await block("diff auto", async () => {
+    const p = await open(fileOf("diff"));
+    const r = await p.evaluate(() => {
+      const wide = document.querySelector<HTMLElement>("#cat-diff-auto .diff__line")!;
+      const narrow = document.querySelector<HTMLElement>("#cat-diff-auto-narrow")!;
+      // A changed row: its old text and its new text, which stack in the narrow view.
+      const row = [...narrow.querySelectorAll<HTMLElement>(".diff__line")].find((tr) =>
+        tr.querySelectorAll(".diff__text:not(.diff__text--empty)").length === 2 &&
+        !tr.classList.contains("diff__line--context")
+      );
+      const [oldText, newText] = row ? [...row.querySelectorAll<HTMLElement>(".diff__text")] : [];
+      return {
+        wide: getComputedStyle(wide).display,
+        narrow: getComputedStyle(narrow.querySelector<HTMLElement>(".diff__line")!).display,
+        stacked: oldText && newText
+          ? newText.getBoundingClientRect().top >= oldText.getBoundingClientRect().bottom - 1
+          : null,
+      };
+    });
+    if (r.wide !== "table-row") fail(`DiffView auto: a wide view stays side by side (${r.wide})`);
+    if (r.narrow !== "grid" || r.stacked !== true) {
+      fail(`DiffView auto: a narrow view stacks each new line under its old one (${JSON.stringify(r)})`);
+    }
+    await p.close();
+  });
+
+  await block("separator, split-pane, toolbar, margins", async () => {
+    const s = await open(fileOf("separator"));
+    const named = await s.$$eval(
+      '.separator--labelled[role="separator"]',
+      (els) => els.map((e) => e.getAttribute("aria-label")),
+    );
+    if (!named.length || named.some((n) => !n)) {
+      fail(`Separator: a labelled rule carries its name (${JSON.stringify(named)})`);
+    }
+    await s.close();
+
+    const sp = await open(fileOf("split-pane"));
+    const band = await sp.evaluate(() => {
+      const sep = document.querySelector<HTMLElement>(".split-pane--horizontal > .split-pane__separator")!;
+      return parseFloat(getComputedStyle(sep, "::before").width) || sep.getBoundingClientRect().width -
+          2 * parseFloat(getComputedStyle(sep, "::before").left);
+    });
+    if (Math.abs(band - 24) > 1) fail(`SplitPane: the drag band should be 24px wide (got ${band})`);
+    await sp.close();
+
+    const t = await open(fileOf("toolbar"));
+    const w = await t.evaluate(() => {
+      const rem = parseFloat(getComputedStyle(document.documentElement).fontSize);
+      const field = document.querySelector<HTMLElement>("#cat-toolbar .input-clear, #cat-toolbar .input")!;
+      return field.getBoundingClientRect().width / rem;
+    });
+    if (w < 9 || w > 20.1) fail(`Toolbar: the default search sizes like any field, 12–20rem (got ${w.toFixed(1)}rem)`);
+    await t.close();
+
+    const ph = await open(fileOf("page-header"));
+    const m = await ph.evaluate(() => {
+      const wrap = document.querySelector<HTMLElement>("#cat-ph-stack")!;
+      const [header, bar] = [...wrap.children] as HTMLElement[];
+      return {
+        header: getComputedStyle(header).marginBottom,
+        bar: getComputedStyle(bar).marginBottom,
+        gap: bar.getBoundingClientRect().top - header.getBoundingClientRect().bottom,
+        stackGap: parseFloat(getComputedStyle(wrap).rowGap),
+      };
+    });
+    if (m.header !== "0px" || m.bar !== "0px" || Math.abs(m.gap - m.stackGap) > 1) {
+      fail(`PageHeader / Toolbar: no outer margin, spaced by the parent's gap (${JSON.stringify(m)})`);
+    }
+    await ph.close();
+  });
+
+  await block("layouts", async () => {
+    const a = await open("frames/auth.html", 1280);
+    const contrast = await a.evaluate(() => {
+      const rgb = (c: string) => (c.match(/[\d.]+/g) ?? []).slice(0, 3).map(Number);
+      const lum = ([r, g, b]: number[]) => {
+        const f = (v: number) => (v /= 255) <= 0.03928 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4;
+        return 0.2126 * f(r) + 0.7152 * f(g) + 0.0722 * f(b);
+      };
+      const panel = document.querySelector<HTMLElement>(".layout__auth-narrative")!;
+      const h2 = panel.querySelector<HTMLElement>("h2")!;
+      const [l1, l2] = [lum(rgb(getComputedStyle(h2).color)), lum(rgb(getComputedStyle(panel).backgroundColor))];
+      return (Math.max(l1, l2) + 0.05) / (Math.min(l1, l2) + 0.05);
+    });
+    if (contrast < 4.5) {
+      fail(`AuthLayout split: the narrative's <h2> should read on the inverse panel (contrast ${contrast.toFixed(2)})`);
+    }
+    await a.close();
+
+    const ar = await open("frames/article.html", 1280);
+    const rtl = await ar.evaluate(async () => {
+      document.documentElement.dir = "rtl";
+      document.querySelector(".layout--article")!.classList.add("layout--aside-start");
+      await new Promise((r) => requestAnimationFrame(() => r(null)));
+      const aside = document.querySelector<HTMLElement>(".layout__aside")!.getBoundingClientRect();
+      const article = document.querySelector<HTMLElement>(".layout__article")!;
+      return {
+        asideRight: aside.left > article.getBoundingClientRect().left,
+        dir: getComputedStyle(article).direction,
+      };
+    });
+    if (!rtl.asideRight || rtl.dir !== "rtl") {
+      fail(`ArticleLayout aside start in RTL: the aside on the right, text right to left (${JSON.stringify(rtl)})`);
+    }
+    await ar.close();
+
+    const sb = await open("frames/sidebar.html", 600);
+    const lock = await sb.evaluate(async () => {
+      document.querySelector<HTMLElement>(".layout__drawer-toggle")?.click();
+      await new Promise((r) => setTimeout(r, 400));
+      return {
+        hook: document.querySelector(".layout[data-layout-drawer]") !== null,
+        overflow: getComputedStyle(document.documentElement).overflowY,
+      };
+    });
+    if (!lock.hook || lock.overflow !== "hidden") {
+      fail(`SidebarLayout drawer: the hook is on the root and the page stops scrolling (${JSON.stringify(lock)})`);
+    }
+    await sb.close();
+  });
+}
+
 async function round4Gaps(group: string): Promise<void> {
   if (group !== "data") return;
   const open = async (name: string, width = 1280, touch = false) => {
@@ -23072,6 +23428,7 @@ for (const group of catalogueGroups) {
   await displayRound4(group.id).catch((e) => fail(`${group.id}: the round 4 display checks threw: ${e}`));
   await actionCollapseRound4(group.id).catch((e) => fail(`${group.id}: the collapsed action strip checks threw: ${e}`));
   await round4Gaps(group.id).catch((e) => fail(`${group.id}: the round 4 gap checks threw: ${e}`));
+  await uiReviewStructure(group.id).catch((e) => fail(`${group.id}: the UI review structure checks threw: ${e}`));
 }
 
 await browser.close();

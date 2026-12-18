@@ -1041,7 +1041,7 @@ function doubledAttributes(markup: string, name: string): string[] {
   // the constants only with a deliberate change to that markup).
   const fresh = { tabs: fnv(tabs()), seg: fnv(seg()), reveals: fnv(reveals), fx: fnv(fx) };
   check(
-    fresh.tabs === "e8b133e6" && fresh.seg === "5e69550a" && fresh.reveals === "d2a34cb5" && fresh.fx === "fa249c06",
+    fresh.tabs === "28ac5e46" && fresh.seg === "5e69550a" && fresh.reveals === "d2a34cb5" && fresh.fx === "fa249c06",
     `Tabs / Segmented / Reveal / effectAttrs without the round-4 options changed their markup (${
       JSON.stringify(fresh)
     })`,
@@ -1649,7 +1649,8 @@ function doubledAttributes(markup: string, name: string): string[] {
       actions: () => ({ menu: items }),
     }),
   ].map((h) => out(h)).join("\n----\n");
-  check(fnv(legacy) === "15afaa23", `collapse: the markup without it changed (hash ${fnv(legacy)})`);
+  // 4eb61f6b (UI review: structure): a Card's title is an <h3>.
+  check(fnv(legacy) === "4eb61f6b", `collapse: the markup without it changed (hash ${fnv(legacy)})`);
 
   // Folded by default: no js-only, a toggle naming the strip and its items, no dialog popup in the markup.
   const folded = out(ActionStrip({ id: "f", items, ariaLabel: "Actions for INV-2048", collapse: true }));
@@ -1720,13 +1721,14 @@ function doubledAttributes(markup: string, name: string): string[] {
   const legacy = out(html`${[
     Card({ title: "T", subtitle: "S", body: "B", footer: "F", footerSplit: true, avatar: "A", actions: "X" }),
     Card({ href: "/x", body: "B", variant: "elevated", interactive: true, selected: true }),
-    Card({ href: "/x", title: "T", media: { src: "/i.png", alt: "", ratio: "square", overlay: "O" } }),
+    Card({ href: "/x", title: "T", media: { src: "/i.png", alt: "", ratio: "1x1", overlay: "O" } }),
     Card({ as: "a", href: "/x", title: "T", orientation: "horizontal", attrs: { class: "mine", "data-x": "1" } }),
     Card({ as: "button", interactive: true, body: "B", id: "c1", flush: true }),
     Card({ interactive: true, body: "B", variant: "danger", labels: { view: "Voir" } }),
     CardHeader({ title: "Only" }),
   ]}`);
-  check(fnv(legacy) === "99afcfbb", `Card: the markup of a card without the new props changed (hash ${fnv(legacy)})`);
+  // de666a70 (UI review: structure): the title is an <h3>, media ratio classes are the Ratio names.
+  check(fnv(legacy) === "de666a70", `Card: the markup of a card without the new props changed (hash ${fnv(legacy)})`);
   for (const added of ["data-card-", "card--status", "card__select", "data-morph", "card__edit"]) {
     check(!legacy.includes(added), `Card: "${added}" appears in a card that asked for none of it`);
   }
@@ -2065,7 +2067,7 @@ function doubledAttributes(markup: string, name: string): string[] {
   const diffs = out(html`${DiffView({ lines, title: "t" })}${DiffView({ lines, view: "split", maxHeight: "sm" })}`);
   const fresh = { editors: fnv(editors), diffs: fnv(diffs) };
   check(
-    fresh.editors === "5df546eb" && fresh.diffs === "2d7010e7",
+    fresh.editors === "5df546eb" && fresh.diffs === "aa94ebce",
     `Editor / DiffView without the new props no longer render their original markup (${JSON.stringify(fresh)})`,
   );
   for (const added of ["data-suggest", "editor__suggest", "mention"]) {
@@ -4219,7 +4221,6 @@ if (await pathExists("dist/ui.js") && await pathExists("dist/ui.css")) {
     check(!named.includes('aria-label="old"'), "Editor: ariaLabel must win over label");
     has("Avatar statusLabel", Avatar({ initials: "1", status: "busy", statusLabel: "old" }), ">old<");
     has("CopyButton doneLabel", CopyButton({ value: "1", doneLabel: "old" }), "old</span>", 'data-copy-announce="old"');
-    has("CodeBlock copyLabel", CodeBlock({ code: "1", copyLabel: "old" }), 'aria-label="old"');
     has(
       "ConsentBanner accept / reject",
       ConsentBanner({ title: "1", body: "2", accept: "yes", reject: "no" }),
@@ -4280,7 +4281,6 @@ if (await pathExists("dist/ui.js") && await pathExists("dist/ui.css")) {
   const { PRICING_LABELS, PricingTable } = await import("../../components/pricing/pricing.ts");
   const { Rating, RATING_LABELS } = await import("../../components/rating/rating.ts");
   const { SCROLL_STEPS_LABELS, ScrollSteps } = await import("../../components/reveal/reveal.ts");
-  const { ScrollArea } = await import("../../components/scroll-area/scroll-area.ts");
   const { SCROLL_SPY_LABELS, ScrollSpy } = await import("../../components/scrollspy/scrollspy.ts");
   const { Segmented } = await import("../../components/segmented/segmented.ts");
   const { Select, SELECT_LABELS } = await import("../../components/select/select.ts");
@@ -4539,7 +4539,11 @@ if (await pathExists("dist/ui.js") && await pathExists("dist/ui.css")) {
     TRANSFER_LABELS,
     (labels) => Transfer({ id: "tf", name: "tf", options: [{ value: "1", label: "1" }], labels }),
   );
-  labelled("Wizard", WIZARD_LABELS, (labels) => Wizard({ steps: [{ label: "1", status: "done" }], labels }));
+  labelled(
+    "Wizard",
+    WIZARD_LABELS,
+    (labels) => Wizard({ steps: [{ label: "1", status: "done" }, { label: "2", status: "error" }], labels }),
+  );
   labelled("DocsLayout", DOCS_LAYOUT_LABELS, (labels) =>
     DocsLayout({
       nav: side.Sidebar({ id: "nav", items: links, labels: marked(side.SIDEBAR_LABELS) }),
@@ -4681,7 +4685,6 @@ if (await pathExists("dist/ui.js") && await pathExists("dist/ui.css")) {
         (p) => Popover({ id: "p", trigger: html`<button></button>`, ariaLabel: p.ariaLabel, label: p.old }),
       ],
       ["Rating.label", (p) => Rating({ id: "r", ariaLabel: p.ariaLabel, label: p.old })],
-      ["ScrollArea.label", (p) => ScrollArea({ content: html`<p></p>`, ariaLabel: p.ariaLabel, label: p.old })],
       ["ScrollSpy.label", (p) => ScrollSpy({ id: "s", items: [], ariaLabel: p.ariaLabel, label: p.old })],
       ["ScrollSteps.label", (p) => ScrollSteps({ id: "s", steps: [], ariaLabel: p.ariaLabel, label: p.old })],
       [
@@ -4692,7 +4695,6 @@ if (await pathExists("dist/ui.js") && await pathExists("dist/ui.css")) {
       ["TimePicker.label", (p) => time.TimePicker({ id: "t", name: "t", ariaLabel: p.ariaLabel, label: p.old })],
       ["ToggleGroup.label", (p) => ToggleGroup({ id: "t", items: [], ariaLabel: p.ariaLabel, label: p.old })],
       ["Tour.label", (p) => Tour({ id: "t", steps: [], ariaLabel: p.ariaLabel, label: p.old })],
-      ["Wizard.label", (p) => Wizard({ steps: [], ariaLabel: p.ariaLabel, label: p.old })],
       [
         "SiteFooterSocial.label",
         (p) =>
@@ -4736,7 +4738,6 @@ if (await pathExists("dist/ui.js") && await pathExists("dist/ui.css")) {
 
   // One-off text props from before `labels`: still honoured, and an explicit prop beats `labels`.
   {
-    const step = [{ label: "1", status: "done" as const }];
     const option = [{ value: "1", label: "1" }];
     const older: [string, Html][] = [
       ["Sidebar.navLabel", side.Sidebar({ id: "s", navLabel: "«prop»", labels: { nav: "«label»" } })],
@@ -4747,16 +4748,6 @@ if (await pathExists("dist/ui.js") && await pathExists("dist/ui.css")) {
       ],
       ["Select.searchLabel", Select({ id: "s", options: [], searchLabel: "«prop»", labels: { search: "«label»" } })],
       ["Select.emptyText", Select({ id: "s", options: [], emptyText: "«prop»", labels: { empty: "«label»" } })],
-      [
-        "SplitPane.label",
-        SplitPane({
-          id: "s",
-          start: html`<p></p>`,
-          end: html`<p></p>`,
-          label: "«prop»",
-          labels: { separator: "«label»" },
-        }),
-      ],
       ["Tour.progress", Tour({ id: "t", steps: [], progress: "«prop»", labels: { progress: "«label»" } })],
       [
         "Transfer.searchPlaceholder",
@@ -4784,7 +4775,6 @@ if (await pathExists("dist/ui.js") && await pathExists("dist/ui.css")) {
         "Transfer.targetTitle",
         Transfer({ id: "t", name: "t", options: option, targetTitle: "«prop»", labels: { targetTitle: "«label»" } }),
       ],
-      ["Wizard.doneLabel", Wizard({ steps: step, doneLabel: "«prop»", labels: { done: "«label»" } })],
       ["ConfirmModal.title", ConfirmModal({ title: "«prop»", labels: { title: "«label»" } })],
       ["ConfirmModal.confirmLabel", ConfirmModal({ confirmLabel: "«prop»", labels: { confirm: "«label»" } })],
       ["ConfirmModal.cancelLabel", ConfirmModal({ cancelLabel: "«prop»", labels: { cancel: "«label»" } })],
@@ -5105,7 +5095,7 @@ if (await pathExists("dist/ui.js") && await pathExists("dist/ui.css")) {
   const plain = render(Separator({ label: "Today" }));
   check(
     plain ===
-      '<div class="separator separator--labelled" role="separator"><span class="separator__label">Today</span></div>',
+      '<div class="separator separator--labelled" role="separator" aria-label="Today"><span class="separator__label">Today</span></div>',
     `Separator without beam changed its markup: ${plain}`,
   );
   const lit = render(Separator({ label: "Today", beam: true }));
@@ -5120,6 +5110,292 @@ if (await pathExists("dist/ui.js") && await pathExists("dist/ui.css")) {
     !render(Separator({ orientation: "vertical", beam: true })).includes("beam"),
     "a vertical Separator takes no beam",
   );
+}
+
+// UI review: structure
+{
+  const { Card } = await import("../../components/card/card.ts");
+  const { Collapsible, Accordion } = await import("../../components/collapsible/collapsible.ts");
+  const { Wizard, WIZARD_LABELS } = await import("../../components/wizard/wizard.ts");
+  const { Grid, GridCol } = await import("../../components/grid/grid.ts");
+  const { CardGrid } = await import("../../components/card-grid/card-grid.ts");
+  const { DiffView, diffLines, DIFF_VIEW_LABELS } = await import("../../components/diff/diff.ts");
+  const { CodeBlock } = await import("../../components/code/code.ts");
+  const { Prose, PROSE_LABELS } = await import("../../components/prose/prose.ts");
+  const { ScrollArea } = await import("../../components/scroll-area/scroll-area.ts");
+  const { PageHeader } = await import("../../components/page-header/page-header.ts");
+  const { Toolbar } = await import("../../components/toolbar/toolbar.ts");
+  const { Ratio } = await import("../../components/ratio/ratio.ts");
+  const { TAB_LINKS_LABELS } = await import("../../components/tabs/tabs.ts");
+  const { StackedLayout } = await import("../../layouts/stacked/stacked.ts");
+  const { SidebarLayout } = await import("../../layouts/sidebar/sidebar.ts");
+  const { DocsLayout } = await import("../../layouts/docs/docs.ts");
+  const { RailLayout } = await import("../../layouts/rail/rail.ts");
+  const read = (path: string) => readTextFile(path);
+  const links = [{ label: "1", href: "#1" }];
+
+  // Card titles are headings (h3 by default, headingLevel picks), never in a button-like card.
+  check(/<h3 class="card__title">T<\/h3>/.test(out(Card({ title: "T", body: "B" }))), "Card: the title is not an <h3>");
+  check(
+    /<h2 class="card__title">T<\/h2>/.test(out(Card({ title: "T", headingLevel: 2, body: "B" }))),
+    "Card({ headingLevel: 2 }): the title is not an <h2>",
+  );
+  for (
+    const [name, card] of [
+      ["as button", Card({ as: "button", title: "T" })],
+      ["interactive div", Card({ interactive: true, title: "T" })],
+    ] as const
+  ) {
+    check(!/<h\d class="card__title"/.test(out(card)), `Card (${name}): a button-like card must keep a plain title`);
+  }
+  check(
+    out(Card({ title: html`<h2 class="mine">T</h2>` })).includes('<div class="card__title"><h2 class="mine">'),
+    "Card: a title that is already a heading must not be wrapped in another",
+  );
+  check(
+    out(Card({ media: { src: "/i.png", alt: "", ratio: "4x3" } })).includes("card__media--4x3") &&
+      !out(Card({ media: { src: "/i.png", alt: "" } })).includes("card__media--"),
+    "CardMedia: ratio classes follow the Ratio vocabulary (16x9 the default, no class)",
+  );
+  check(out(Ratio({ ratio: "4x3", content: html`<i></i>` })).includes("4x3"), "Ratio: 4x3 renders");
+
+  // Collapsible / Accordion: headingLevel, meta, multiple.
+  const col = out(Collapsible({ id: "c", title: "T", meta: "3", headingLevel: 4, content: html`<p></p>` }));
+  check(
+    /<h4 class="collapsible__heading">T<\/h4><span class="collapsible__meta">3<\/span>/.test(col),
+    `Collapsible: headingLevel 4 + meta (${col})`,
+  );
+  const single = out(Accordion({ id: "a", items: [{ title: "1", content: html`` }, { title: "2", content: html`` }] }));
+  const multi = out(
+    Accordion({
+      id: "a",
+      multiple: true,
+      headingLevel: 2,
+      items: [{ title: "1", content: html`` }, { title: "2", content: html`` }],
+    }),
+  );
+  check(single.includes('name="a"') && single.includes("data-accordion-group"), "Accordion: rows share a name");
+  check(
+    !multi.includes('name="a"') && !multi.includes("data-accordion-group") && multi.includes("accordion--multiple") &&
+      (multi.match(/<h2 class="collapsible__heading">/g) ?? []).length === 2,
+    `Accordion({ multiple, headingLevel: 2 }): no shared name, no group, h2 rows (${multi})`,
+  );
+
+  // Wizard: progress line, error step in words, links on settled steps only, the check icon, vertical.
+  const wz = out(Wizard({
+    ariaLabel: "Steps",
+    orientation: "vertical",
+    steps: [
+      { label: "A", status: "done", href: "/a" },
+      { label: "B", status: "error", href: "/b" },
+      { label: "C", status: "active", href: "/c" },
+      { label: "D", href: "/d", description: "Last" },
+    ],
+  }));
+  check(wz.includes('<p class="wizard__progress">Step 3 of 4</p>'), `Wizard: "Step n of N" line (${wz})`);
+  check(wz.includes("wizard--vertical") && wz.includes("wizard__step--error"), "Wizard: vertical + error classes");
+  check(
+    wz.includes('href="/a"') && wz.includes('href="/b"') && !wz.includes('href="/c"') && !wz.includes('href="/d"'),
+    "Wizard: only a done or error step links back",
+  );
+  check(wz.includes("<svg") && !wz.includes("&#10003;"), "Wizard: a done step draws the check icon, not a glyph");
+  check(
+    wz.includes(`${WIZARD_LABELS.error}: `) && wz.includes("wizard__step-description"),
+    "Wizard: error words + description",
+  );
+
+  // Grid: minItem fit mode; xxl spans; CardGrid gap.
+  const fit = out(Grid({ minItem: "md", items: [GridCol({ content: html`1` })] }));
+  check(fit.includes("grid--fit grid--fit-md"), `Grid({ minItem }): fit classes (${fit})`);
+  check(
+    out(GridCol({ span: { xs: 12, xl: 4, xxl: 3 }, content: html`` })).includes("col-xs-12 col-xl-4 col-xxl-3"),
+    "GridCol: an xxl span renders",
+  );
+  check(
+    out(CardGrid({ id: "g", ariaLabel: "G", gap: "lg", items: [{ key: "a", label: "A", title: "A" }] })).includes(
+      "card-grid--gap-lg",
+    ),
+    "CardGrid({ gap }): gap class",
+  );
+
+  // Scroll boxes: data-scroll-focus, named, tab stop only where the props can make them scroll.
+  const diffAuto = out(DiffView({ lines: diffLines("a", "b"), view: "auto", title: "f.txt" }));
+  check(
+    diffAuto.includes("diff--split diff--auto"),
+    "DiffView({ view: auto }) renders the split rows with the auto class",
+  );
+  check(
+    /class="diff__scroll" tabindex="0" role="group" aria-label="f.txt" data-scroll-focus/.test(diffAuto),
+    `DiffView: an unwrapped view is a named tab stop (${diffAuto.slice(0, 400)})`,
+  );
+  const diffWrapped = out(DiffView({ lines: diffLines("a", "b"), wrap: true, labels: { region: "«region»" } }));
+  check(
+    !/diff__scroll" tabindex/.test(diffWrapped) && diffWrapped.includes('aria-label="«region»"') &&
+      DIFF_VIEW_LABELS.region === "Changes",
+    "DiffView: a wrapped, uncapped view is no tab stop, and labels.region names it",
+  );
+  const code = out(CodeBlock({ code: "x", wrap: true, labels: { region: "«region»" } }));
+  check(
+    code.includes("data-scroll-focus") && code.includes('aria-label="«region»"') && !/code__pre" tabindex/.test(code),
+    `CodeBlock: data-scroll-focus, labels.region, no tab stop when it cannot scroll (${code})`,
+  );
+  check(
+    out(Prose({ content: html`<pre>x</pre>`, labels: { region: "«region»" } })).includes(
+      'data-label-region="«region»"',
+    ) &&
+      PROSE_LABELS.region === "Code",
+    "Prose: labels.region travels as data-label-region (scroll-area.js names its <pre>s)",
+  );
+  const sa = out(ScrollArea({ content: html`<p></p>`, maxHeight: "md" }));
+  check(
+    sa.includes('tabindex="0"') && sa.includes("data-scroll-focus") && sa.includes("data-label-region") &&
+      sa.includes("data-scroll-named"),
+    `ScrollArea: capped → tab stop, named by labels.region, marked for the script (${sa})`,
+  );
+  const sjs = await read("components/scroll-area/scroll-area.js");
+  check(
+    sjs.includes("[data-scroll-focus]") && sjs.includes("data-label-region") &&
+      sjs.includes('removeAttribute("tabindex")'),
+    "scroll-area.js: one rule for every scroll box (adds and drops the tab stop, names from data-label-region)",
+  );
+  for (
+    const [path, from, to] of [
+      ["components/scroll-area/scroll-area.css", "--max-height-sm", "--max-height-lg"],
+      ["components/code/code.css", "--max-height-sm", "--max-height-lg"],
+      ["components/diff/diff.css", "--max-height-sm", "--max-height-lg"],
+    ]
+  ) {
+    const css = await read(path);
+    check(css.includes(from) && css.includes(to), `${path}: maxHeight reads the shared --max-height-* scale`);
+  }
+  const tokens = await read("tokens/default.css");
+  check(
+    /--max-height-sm:\s*15rem/.test(tokens) && /--max-height-md:\s*24rem/.test(tokens) &&
+      /--max-height-lg:\s*36rem/.test(tokens),
+    "tokens: --max-height-sm/md/lg are 15 / 24 / 36rem",
+  );
+  check(
+    (tokens.match(/--scroll-shadow-color:/g) ?? []).length === 3,
+    "tokens: --scroll-shadow-color in the light palette and both dark blocks (ScrollArea edge cues show in dark)",
+  );
+
+  // TabLinks: ariaLabel names it; labels.nav is the default.
+  check(
+    out(TabLinks({ ariaLabel: "Sections of the report", items: links })).includes(
+      'aria-label="Sections of the report"',
+    ) &&
+      out(TabLinks({ items: links, labels: { nav: "«nav»" } })).includes('aria-label="«nav»"') &&
+      TAB_LINKS_LABELS.nav === "Sections",
+    "TabLinks: ariaLabel names the nav, labels.nav is the default",
+  );
+  const tabsX = out(Tabs({
+    size: "sm",
+    listAttrs: { class: "strip" },
+    items: [{ id: "x1", label: "One", count: 3, countTitle: "3 items", icon: html`<i></i>`, content: html`` }],
+  }));
+  check(
+    tabsX.includes("tabs--sm") && /class="tabs__list strip" role="tablist"/.test(tabsX) &&
+      tabsX.includes('<span class="tabs__icon">') && tabsX.includes('title="3 items"'),
+    `Tabs: size, listAttrs, icon and count (${tabsX})`,
+  );
+
+  // No outer margins: PageHeader, Toolbar, Separator space by their parent's gap.
+  for (const name of ["page-header", "toolbar", "separator"]) {
+    const css = (await read(`components/${name}/${name}.css`)).replace(/\/\*[\s\S]*?\*\//g, "");
+    const roots = [...css.matchAll(new RegExp(`(?:^|\\n)\\.${name}(?:--[a-z-]+)?\\s*\\{([^}]*)\\}`, "g"))]
+      .map((m) => m[1]);
+    check(
+      roots.length > 0 && roots.every((body) => !/(?:^|[\s;])margin(?:-block|-bottom|-top)?\s*:/.test(body)),
+      `components/${name}/${name}.css: no outer margin on the component's root`,
+    );
+  }
+  check(
+    /<h2 class="page-header__title/.test(out(PageHeader({ title: "T", headingLevel: 2 }))),
+    "PageHeader({ headingLevel: 2 }) renders an <h2>",
+  );
+  check(out(Toolbar({ start: html`x` })).includes("toolbar"), "Toolbar renders");
+  check(
+    out(Separator({ label: html`<b>or</b>`, ariaLabel: "or continue with" })).includes('aria-label="or continue with"'),
+    "Separator: ariaLabel names a rule whose label is markup",
+  );
+
+  // Breakpoints agree: grid, utilities and layouts on sm 576 · md 768 · lg 992 · xl 1200 · xxl 1400.
+  const grid = await read("components/grid/grid.css");
+  const utils = await read("styles/utilities.css");
+  check(/min-width: 1200px\)\s*\{\s*\.grid > \.col-xl-1/.test(grid), "grid.css: col-xl-* starts at 1200px");
+  check(/min-width: 1400px\)\s*\{\s*\.grid > \.col-xxl-1/.test(grid), "grid.css: col-xxl-* starts at 1400px");
+  check(/min-width: 1200px\)\s*\{\s*\.d-xl-none/.test(utils), "utilities.css: d-xl-* starts at 1200px");
+  check(/\.d-xxl-none/.test(utils), "utilities.css: d-xxl-* exists");
+  for (
+    const path of [
+      "components/grid/grid.css",
+      "styles/utilities.css",
+      "layouts/layout.css",
+      "layouts/rail/rail.css",
+      "layouts/split/split.css",
+      "layouts/docs/docs.css",
+      "layouts/sidebar/sidebar.css",
+      "components/wizard/wizard.css",
+      "components/toolbar/toolbar.css",
+    ]
+  ) {
+    const css = await read(path);
+    check(
+      !/max-width:\s*(575|767|991|1199|1399)px/.test(css),
+      `${path}: a max-width query ends .98px below the next band`,
+    );
+  }
+
+  // Layouts: boxed header, footers, drawer hook, the auth narrative's inverse re-map, article RTL.
+  const one = html`<p>x</p>`;
+  check(
+    out(StackedLayout({ content: one, header: one, headerWidth: "boxed" })).includes("layout--header-boxed") &&
+      out(SidebarLayout({ sidebarId: "sb", sidebar: one, content: one, headerWidth: "boxed" })).includes(
+        "layout--header-boxed",
+      ),
+    "Stacked / SidebarLayout({ headerWidth: boxed })",
+  );
+  check(
+    out(SidebarLayout({ sidebarId: "sb", sidebar: one, content: one })).includes('data-layout-drawer="#sb"') &&
+      out(DocsLayout({ navId: "dn", nav: one, content: one })).includes('data-layout-drawer="#dn"'),
+    "Sidebar / DocsLayout: the drawer hook on the root",
+  );
+  const rail = out(RailLayout({ items: [{ href: "/", label: "Home", icon: one }], content: one, footer: html`F` }));
+  check(
+    rail.includes("layout--has-footer") &&
+      /<div class="layout__column"><main[^>]*>.*<\/main><footer class="layout__footer">F<\/footer><\/div>/s
+        .test(rail),
+    `RailLayout({ footer }): the footer under the content in one column (${rail.slice(-300)})`,
+  );
+  check(
+    !out(RailLayout({ items: [], content: one })).includes("layout__column"),
+    "RailLayout without a footer keeps its markup",
+  );
+  check(
+    out(SplitLayout({ pane: one, content: one, footer: html`F` })).includes(
+      '<footer class="layout__footer">F</footer>',
+    ),
+    "SplitLayout({ footer })",
+  );
+  const auth = await read("layouts/auth/auth.css");
+  check(
+    auth.includes("@mixin inverse-capture") && auth.includes("@mixin inverse-remap"),
+    "auth.css: the split narrative re-maps the palette (inverse-capture + inverse-remap)",
+  );
+  const mixins = await read("styles/mixins.css");
+  check(
+    mixins.includes("@define-mixin inverse-capture") && mixins.includes("@define-mixin inverse-remap"),
+    "mixins.css: the inverse ground mixins",
+  );
+  const bundle = await read("dist/ui.css");
+  check(
+    bundle.includes("--inverse-ground") && !bundle.includes("@mixin inverse"),
+    "dist/ui.css: the inverse mixins expanded",
+  );
+  const article = await read("layouts/article/article.css");
+  check(!article.includes("direction: rtl"), "article.css: aside-start uses grid order, not the direction trick");
+  const rcss = await read("layouts/rail/rail.css");
+  check(rcss.includes(":root:has(.layout--rail)"), "rail.css: --layout-tabbar-height published on :root");
 }
 
 console.log(`\n${issues.length} issue(s) in the template and bundle rules.`);

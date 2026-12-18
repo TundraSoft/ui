@@ -61,7 +61,7 @@ const PROSE_BEFORE = "Reports refresh hourly and are emailed on Fridays.\nThe ar
 const PROSE_AFTER =
   "Reports refresh every 15 minutes and are emailed on Fridays to the whole team.\nThe archive keeps ninety days.";
 const granularities: DiffGranularity[] = ["line", "word"];
-const views: DiffViewMode[] = ["unified", "split", "inline"];
+const views: DiffViewMode[] = ["unified", "split", "inline", "auto"];
 
 export function entry(_routes: DemoRoutes, _state: CatalogueState): CatalogueEntryInput {
   const lines = diffLines(BEFORE, AFTER);
@@ -75,6 +75,14 @@ export function entry(_routes: DemoRoutes, _state: CatalogueState): CatalogueEnt
       caseOf(
         "split — the same change, old beside new (#cat-diff-split)",
         DiffView({ id: "cat-diff-split", title: "deno.json", lines, view: "split" }),
+      ),
+      caseOf(
+        "auto — split while the view is 40rem or wider; in a narrow box each old line stacks above its new one (#cat-diff-auto, here in a narrow column)",
+        html`<div class="stack">${
+          DiffView({ id: "cat-diff-auto", title: "deno.json", lines, view: "auto", maxHeight: "sm" })
+        }<div class="cat-narrow">${
+          DiffView({ id: "cat-diff-auto-narrow", title: "deno.json", lines, view: "auto" })
+        }</div></div>`,
       ),
       caseOf(
         "a parsed patch with hunk headers (meta lines) · stats: false · wrap: true",

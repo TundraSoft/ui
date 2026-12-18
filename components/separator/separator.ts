@@ -2,14 +2,17 @@ import { type Html, html } from "@tundralibs/rapid/ui";
 import { type Attrs, classAttrs, mergeAttrs } from "../../shared/attrs.ts";
 
 export type SeparatorOrientation = "horizontal" | "vertical";
-/** Space around the rule. */
-export type SeparatorSpacing = "sm" | "md" | "lg";
 
 export type SeparatorProps = {
-  /** Text set into the rule ("or", "Today"). */
+  /**
+   * Text set into the rule ("or", "Today"). A `separator` role hides its
+   * children from assistive technology, so a string label is also the
+   * rule's `aria-label`; for markup, say it in `ariaLabel`.
+   */
   label?: string | Html;
+  /** Accessible name of the rule. @default `label` when it is a string */
+  ariaLabel?: string;
   orientation?: SeparatorOrientation;
-  spacing?: SeparatorSpacing;
   /** Purely visual: `aria-hidden` instead of `role="separator"`. */
   decorative?: boolean;
   /**
@@ -23,7 +26,11 @@ export type SeparatorProps = {
   attrs?: Attrs;
 };
 
-/** A rule, optionally with a label in it; vertical for toolbars. */
+/**
+ * A rule, optionally with a label in it; vertical for toolbars. It has no
+ * outer margin: the parent's gap spaces it (`.stack`, `.cluster`, a
+ * Toolbar), or a margin utility in `attrs.class`.
+ */
 export function Separator(props: SeparatorProps): Html {
   const vertical = props.orientation === "vertical";
   const attrs = classAttrs(
@@ -32,9 +39,11 @@ export function Separator(props: SeparatorProps): Html {
       role: props.decorative ? undefined : "separator",
       "aria-orientation": props.decorative || !vertical ? undefined : "vertical",
       "aria-hidden": props.decorative ? "true" : undefined,
+      "aria-label": props.decorative
+        ? undefined
+        : props.ariaLabel ?? (typeof props.label === "string" ? props.label : undefined),
     }),
     vertical && "separator--vertical",
-    props.spacing && props.spacing !== "md" && `separator--${props.spacing}`,
     props.label && "separator--labelled",
     props.beam && !vertical && "separator--beam",
   );

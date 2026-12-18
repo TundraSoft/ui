@@ -1,7 +1,17 @@
 import { type Html, html, raw } from "@tundralibs/rapid/ui";
-import { type Attrs, classAttrs } from "../../shared/attrs.ts";
+import { type Attrs, classAttrs, mergeAttrs } from "../../shared/attrs.ts";
+import { labelAttrs, resolveLabels } from "../../shared/labels.ts";
 
 export type ProseSize = "sm" | "md" | "lg";
+
+/** The words a `Prose` block hands its script. */
+export type ProseLabels = {
+  /** The name a code block (`<pre>`) gets while it is a tab stop (its lines overflow). @default "Code" */
+  region: string;
+};
+
+/** English defaults of {@link ProseLabels}. */
+export const PROSE_LABELS: ProseLabels = { region: "Code" };
 
 export type ProseProps = {
   /** Rendered content — a document body, a Markdown preview, help text. */
@@ -10,6 +20,8 @@ export type ProseProps = {
   size?: ProseSize;
   /** Cap the line length at `--layout-measure` (70ch). */
   measure?: boolean;
+  /** Built-in text, any subset replaced — see {@link ProseLabels}. */
+  labels?: Partial<ProseLabels>;
   /** Extra attributes on the wrapper; a `class` merges. */
   attrs?: Attrs;
 };
@@ -18,14 +30,17 @@ export type ProseProps = {
  * Typography for flowing content the kit did not build — the HTML a
  * Markdown renderer or a CMS hands back: headings, paragraphs, lists,
  * quotes, code, tables, images, rules. Everything under `.prose` is
- * styled by element, so the content needs no classes of its own.
+ * styled by element, so the content needs no classes of its own. A code
+ * block whose lines run past the edge becomes a named tab stop
+ * (scroll-area.js), so the keyboard can scroll it.
  */
 export function Prose(props: ProseProps): Html {
+  const l = resolveLabels(PROSE_LABELS, props.labels);
   const size = props.size ?? "md";
   return html`
     <div ${classAttrs(
       "prose",
-      props.attrs,
+      mergeAttrs(props.attrs, labelAttrs({ region: l.region })),
       size !== "md" && `prose--${size}`,
       props.measure && "prose--measure",
     )}>${props

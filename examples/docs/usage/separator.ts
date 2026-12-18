@@ -8,11 +8,12 @@ export const usage: Record<string, UsageExample[]> = {
   "components/separator": [
     {
       title: '"or" between two ways to sign in',
+      note: "A separator has no margin of its own: the `.stack` around it spaces the rule and the buttons.",
       render: () =>
         html`
-          ${Button({ label: "Continue with Google", variant: "outline", block: true })}${Separator({
+          <div class="stack">${Button({ label: "Continue with Google", variant: "outline", block: true })}${Separator({
             label: "or",
-          })}${Button({ label: "Email me a link", variant: "primary", block: true })}
+          })}${Button({ label: "Email me a link", variant: "primary", block: true })}</div>
         `,
     },
     {
@@ -25,11 +26,10 @@ export const usage: Record<string, UsageExample[]> = {
       note: "`decorative` hides it from assistive tech; the buttons already read as groups.",
       render: () =>
         html`
-          ${Button({ label: "Undo", variant: "ghost", size: "sm" })}${Separator({
+          <div class="cluster">${Button({ label: "Undo", variant: "ghost", size: "sm" })}${Separator({
             orientation: "vertical",
-            spacing: "sm",
             decorative: true,
-          })}${Button({ label: "Redo", variant: "ghost", size: "sm" })}
+          })}${Button({ label: "Redo", variant: "ghost", size: "sm" })}</div>
         `,
     },
   ],

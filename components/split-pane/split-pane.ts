@@ -32,11 +32,6 @@ export type SplitPaneProps = {
   max?: number;
   /** Persist the position in localStorage under this key. */
   storageKey?: string;
-  /**
-   * Older form of `labels.separator`: still honoured, and wins over it when both are set.
-   * @deprecated Use `labels.separator`.
-   */
-  label?: string;
   /** Built-in text; see `SplitPaneLabels`. */
   labels?: Partial<SplitPaneLabels>;
   /** Keep the panes side by side on a phone (by default they stack below 768px). */
@@ -57,7 +52,7 @@ export type SplitPaneProps = {
  * `initial`.
  */
 export function SplitPane(props: SplitPaneProps): Html {
-  const l = resolveLabels(SPLIT_PANE_LABELS, props.labels, { separator: props.label });
+  const l = resolveLabels(SPLIT_PANE_LABELS, props.labels);
   const orientation = props.orientation ?? "horizontal";
   const initial = props.initial ?? 50;
   const min = props.min ?? 20;

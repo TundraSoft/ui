@@ -116,16 +116,24 @@
   border-end-start-radius: inherit;
 }
 
-.card__media--square {
+.card__media--1x1 {
   aspect-ratio: 1 / 1;
 }
 
-.card__media--tall {
+.card__media--3x4 {
   aspect-ratio: 3 / 4;
 }
 
-.card__media--banner {
+.card__media--21x9 {
   aspect-ratio: 21 / 9;
+}
+
+.card__media--4x3 {
+  aspect-ratio: 4 / 3;
+}
+
+.card__media--9x16 {
+  aspect-ratio: 9 / 16;
 }
 
 .card__media-overlay {
@@ -173,10 +181,17 @@
   min-width: 0;
 }
 
+/* The title is a heading (h3 by default, `headingLevel` picks another):
+   the card's own type, whatever the level — the global heading rules'
+   display face, tracking, colour and margins stop here. */
 .card__title {
+  margin: 0;
+  font-family: inherit;
   font-size: var(--font-size-lg);
   font-weight: var(--font-weight-semibold);
   line-height: var(--line-height-tight);
+  letter-spacing: inherit;
+  color: inherit;
   overflow-wrap: break-word;
 }
 

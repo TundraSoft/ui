@@ -134,7 +134,7 @@ export function tokensPage(page: SitePage, tokens: Token[]): Html {
   );
 
   return html`
-    ${PageHeader({ title: page.label, subtitle: page.blurb })}
+    ${PageHeader({ attrs: { class: "mb-6" }, title: page.label, subtitle: page.blurb })}
         ${Alert({
           variant: "info",
           title: "Values are live",
@@ -200,7 +200,7 @@ export async function typographyPage(page: SitePage, tokens: Token[]): Promise<H
   const css = await readTextFile("styles/typography.css");
   const classes = [...new Set([...css.matchAll(/^\.([a-z0-9-]+)/gm)].map((m) => m[1]!))].sort();
   const sizes = tokens.filter((t) => has(t, "--font-size-")).reverse();
-  return html`${PageHeader({ title: page.label, subtitle: page.blurb })}
+  return html`${PageHeader({ attrs: { class: "mb-6" }, title: page.label, subtitle: page.blurb })}
     ${
     section(
       "headings",
@@ -277,7 +277,7 @@ export async function typographyPage(page: SitePage, tokens: Token[]): Promise<H
 /* ------------------------------------------------------------- icons */
 
 export function iconsPage(page: SitePage): Html {
-  return html`${PageHeader({ title: page.label, subtitle: page.blurb })}
+  return html`${PageHeader({ attrs: { class: "mb-6" }, title: page.label, subtitle: page.blurb })}
     ${
     section(
       "set",
@@ -331,7 +331,7 @@ export async function utilitiesPage(page: SitePage): Promise<Html> {
     groups.push({ label: parts[i]!.trim(), classes });
   }
   const cell = (label: string) => html`<div class="site-cell">${label}</div>`;
-  return html`${PageHeader({ title: page.label, subtitle: page.blurb })}
+  return html`${PageHeader({ attrs: { class: "mb-6" }, title: page.label, subtitle: page.blurb })}
     ${
     section(
       "grid",
@@ -427,7 +427,7 @@ export function motionPage(page: SitePage, tokens: Token[], keyframes: string[])
         <span class="site-token__meta"><code>${t.name}</code>${liveValue(t)}</span>
       </li>
     `;
-  return html`${PageHeader({ title: page.label, subtitle: page.blurb })}
+  return html`${PageHeader({ attrs: { class: "mb-6" }, title: page.label, subtitle: page.blurb })}
     ${
     Alert({
       variant: "neutral",
@@ -497,7 +497,7 @@ export function themingPage(page: SitePage): Html {
         <div class="d-flex gap-2">${Button({ label: "Save" })}${Button({ label: "Cancel", variant: "outline" })}</div>
       </div>
     `;
-  return html`${PageHeader({ title: page.label, subtitle: page.blurb })}
+  return html`${PageHeader({ attrs: { class: "mb-6" }, title: page.label, subtitle: page.blurb })}
     ${
     section(
       "themes",
@@ -587,5 +587,7 @@ export function themingPage(page: SitePage): Html {
 /* ------------------------------------------------------ theme builder */
 
 export function themeBuilderPage(page: SitePage): Html {
-  return html`${PageHeader({ title: page.label, subtitle: page.blurb })}${themeBuilderContent()}`;
+  return html`${
+    PageHeader({ attrs: { class: "mb-6" }, title: page.label, subtitle: page.blurb })
+  }${themeBuilderContent()}`;
 }

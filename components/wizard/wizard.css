@@ -1,7 +1,28 @@
+/*
+ * Wizard: numbered steps above (or, vertical, beside) the current step's
+ * body. The wizard is an inline-size container: where it is narrow (a
+ * phone, a card, a side panel) only the current step keeps its label on
+ * screen and the "Step n of N" line shows; the other labels are hidden
+ * with the visually-hidden technique, never `display: none`, so a screen
+ * reader still reads every step. Labels that do not fit end in an
+ * ellipsis, so a long flow never widens the page.
+ */
+.wizard {
+  /* An inline-size container has no content width of its own, so it
+     takes its container's: in a flex row it would otherwise shrink to 0. */
+  width: 100%;
+  container: wizard / inline-size;
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-6);
+}
+
 .wizard__steps {
   display: flex;
+  min-width: 0;
+  margin: 0;
+  padding: 0;
   list-style: none;
-  margin-bottom: var(--space-6);
 }
 
 .wizard__step {
@@ -9,16 +30,36 @@
   display: flex;
   align-items: center;
   gap: var(--space-2);
+  min-width: 0;
   color: var(--color-text-muted);
   font-size: var(--font-size-sm);
 }
 
 .wizard__step:not(:last-child)::after {
   content: "";
-  flex: 1 1 auto;
+  flex: 1 1 var(--space-4);
+  min-width: var(--space-4);
   height: var(--border-width);
   background: var(--color-border);
   margin-inline: var(--space-2);
+}
+
+.wizard__step-link {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  min-width: 0;
+  border-radius: var(--radius-sm);
+  color: inherit;
+  text-decoration: none;
+
+  &:hover .wizard__step-label {
+    text-decoration: underline;
+  }
+
+  &:focus-visible {
+    @mixin focus-ring var(--ring-offset);
+  }
 }
 
 .wizard__step-index {
@@ -33,8 +74,22 @@
   font-weight: var(--font-weight-semibold);
 }
 
-.wizard__step-label {
+.wizard__step-text {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.wizard__step-label,
+.wizard__step-description {
+  overflow: hidden;
   white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+.wizard__step-description {
+  font-size: var(--font-size-xs);
+  color: var(--color-text-subtle);
 }
 
 .wizard__step--active {
@@ -52,13 +107,100 @@
   color: var(--color-primary-contrast);
 }
 
-@media screen and (max-width: 575px) {
-  .wizard__step-label {
-    display: none;
+.wizard__step--error {
+  color: var(--color-danger);
+}
+
+.wizard__step--error .wizard__step-index {
+  background: var(--color-danger-soft);
+  border-color: var(--color-danger);
+  color: var(--color-danger-soft-text);
+}
+
+/* "Step n of N": read by screen readers everywhere, shown where the strip is narrow. */
+.wizard__progress {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  margin: -1px;
+  padding: 0;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+  white-space: nowrap;
+  border: 0;
+}
+
+/* Vertical: the steps run down, the connector between the marks. */
+.wizard--vertical .wizard__steps {
+  flex-direction: column;
+}
+
+.wizard--vertical .wizard__step {
+  flex: 0 0 auto;
+  flex-wrap: wrap;
+  align-items: flex-start;
+}
+
+.wizard--vertical .wizard__step:not(:last-child)::after {
+  flex: 0 0 100%;
+  width: var(--border-width);
+  min-width: 0;
+  height: var(--space-4);
+  margin: var(--space-1) 0;
+  margin-inline-start: calc(0.875rem - var(--border-width) / 2);
+  max-width: var(--border-width);
+}
+
+.wizard--vertical .wizard__step-label,
+.wizard--vertical .wizard__step-description {
+  white-space: normal;
+  overflow-wrap: break-word;
+}
+
+.wizard--vertical .wizard__step-text {
+  padding-top: 0.25rem;
+  flex: 1 1 0;
+}
+
+@container wizard (max-width: 36rem) {
+  .wizard:not(.wizard--vertical) .wizard__progress {
+    position: static;
+    width: auto;
+    height: auto;
+    margin: 0 0 calc(-1 * var(--space-4));
+    overflow: visible;
+    clip: auto;
+    color: var(--color-text-muted);
+    font-size: var(--font-size-sm);
+  }
+
+  .wizard:not(.wizard--vertical) .wizard__step:not(.wizard__step--active) .wizard__step-text {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    margin: -1px;
+    overflow: hidden;
+    clip: rect(0 0 0 0);
+    white-space: nowrap;
+  }
+
+  /* The current step's label takes the room the others gave up. */
+  .wizard:not(.wizard--vertical) .wizard__step--active {
+    flex-grow: 3;
   }
 }
 
-/* The step strip alone (no content): no gap under it. */
-.wizard--steps-only .wizard__steps {
-  margin-bottom: 0;
+/* Forced colours drop the fills: the current, done and error marks keep a ground of their own. */
+@media (forced-colors: active) {
+  .wizard__step--done .wizard__step-index,
+  .wizard__step--error .wizard__step-index {
+    forced-color-adjust: none;
+    background: Highlight;
+    border-color: Highlight;
+    color: HighlightText;
+  }
+
+  .wizard__step--active .wizard__step-index {
+    border-color: Highlight;
+  }
 }

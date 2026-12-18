@@ -147,7 +147,8 @@ as it arrives, with no re-wiring.
 
 The grid is 12 columns. A cell's span is a number (`col-N`, applied from 768px; every cell is full width below that, or
 two-up with `phoneColumns: "2"`) or a span per breakpoint, mobile first — `xs` at every width, `sm` from 576px, `md`
-from 768px, `lg` from 992px, `xl` from 1400px:
+from 768px, `lg` from 992px, `xl` from 1200px, `xxl` from 1400px (the same scale as `d-*-*` utilities and the layouts'
+bands):
 
 ```ts
 Grid({
@@ -155,6 +156,9 @@ Grid({
   items: tiles.map((tile) => GridCol({ span: { xs: 6, md: 4, xl: 3 }, content: tile })),
 });
 // → <div class="grid grid--gap-sm"><div class="col-xs-6 col-md-4 col-xl-3">…
+
+// No spans at all: as many columns as fit at a minimum item width (12 / 16 / 20rem).
+Grid({ minItem: "md", items: tiles.map((tile) => GridCol({ content: tile })) });
 ```
 
 `styles/utilities.css` is a token-driven set of about 200 single-purpose classes with Bootstrap-shaped names, so a page

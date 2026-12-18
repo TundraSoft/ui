@@ -19,6 +19,11 @@
  *   comes back after Save or Cancel, focus returns to its Edit button.
  *   Escape inside the form follows Cancel, unless something inside the
  *   form took the key first or holds a list open.
+ * - `Card({ interactive })` on a `<div>` renders `role="button"` +
+ *   `tabindex="0"`: Enter presses it on keydown and Space on keyup (the
+ *   keydown's scroll prevented), the way a real button behaves, so the
+ *   click handler or `data-action` on the card runs for the keyboard too.
+ *   A key from a control inside the card is that control's.
  */
 (() => {
   const FIELD = "input, textarea, select, [contenteditable]:not([contenteditable='false'])";
@@ -57,6 +62,37 @@
     if (event.defaultPrevented || event.target.closest?.(FIELD)) return;
     const card = cardOf(event.target);
     if (card && openMenu(card)) event.preventDefault();
+  });
+
+  /* ------------------------------------------------------- interactive */
+  /** The `role="button"` card a key on `target` presses: the card itself, never a control inside it. */
+  const pressable = (target) =>
+    target instanceof Element && target.matches(".card[role='button']") && !target.matches("[aria-disabled='true']")
+      ? target
+      : null;
+  /** The card a Space went down on, pressed when it comes back up there. */
+  let spaceDown = null;
+
+  document.addEventListener("keydown", (event) => {
+    const card = pressable(event.target);
+    if (!card || event.defaultPrevented || event.altKey || event.ctrlKey || event.metaKey) return;
+    if (event.key === "Enter") {
+      event.preventDefault();
+      if (!event.repeat) card.click();
+    } else if (event.key === " " || event.key === "Spacebar") {
+      event.preventDefault();
+      spaceDown = card;
+    }
+  });
+
+  document.addEventListener("keyup", (event) => {
+    if (event.key !== " " && event.key !== "Spacebar") return;
+    const card = spaceDown;
+    spaceDown = null;
+    if (card && pressable(event.target) === card) {
+      event.preventDefault();
+      card.click();
+    }
   });
 
   /* ------------------------------------------------------------ select */

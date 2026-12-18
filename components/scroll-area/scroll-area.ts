@@ -1,11 +1,24 @@
 import { type Html, html } from "@tundralibs/rapid/ui";
 import { type Attrs, classAttrs, mergeAttrs } from "../../shared/attrs.ts";
+import { labelAttrs, resolveLabels } from "../../shared/labels.ts";
 
 /** Which way the area scrolls. */
 export type ScrollAreaAxis = "y" | "x" | "both";
 
-/** Height steps: 240 / 400 / 600px (themes retune `--scroll-area-max-height`). */
+/**
+ * Height steps: the kit's one `maxHeight` scale, 15 / 24 / 36rem
+ * (`--max-height-sm|md|lg`; `--scroll-area-max-height` retunes one area).
+ */
 export type ScrollAreaSize = "sm" | "md" | "lg";
+
+/** The words a `ScrollArea` prints of its own. */
+export type ScrollAreaLabels = {
+  /** The area's name while it is a tab stop and has no `ariaLabel`. @default "Scrollable content" */
+  region: string;
+};
+
+/** English defaults of {@link ScrollAreaLabels}. */
+export const SCROLL_AREA_LABELS: ScrollAreaLabels = { region: "Scrollable content" };
 
 export type ScrollAreaProps = {
   content: Html;
@@ -18,36 +31,46 @@ export type ScrollAreaProps = {
   /** A thinner scrollbar track. */
   thin?: boolean;
   /**
-   * Names the region (`role="region"` + `aria-label`) and makes it
-   * keyboard-scrollable (`tabindex="0"`) — needed when the content holds
-   * nothing focusable, or a keyboard user could never scroll it.
+   * Names the area as a region (`role="region"` + `aria-label`). Without
+   * it, an area that overflows is still a named tab stop: a group called
+   * `labels.region`.
    */
   ariaLabel?: string;
-  /**
-   * Older name of `ariaLabel`: still honoured, and `ariaLabel` wins when both are set.
-   * @deprecated Use `ariaLabel`.
-   */
-  label?: string;
+  /** Built-in text, any subset replaced — see {@link ScrollAreaLabels}. */
+  labels?: Partial<ScrollAreaLabels>;
   attrs?: Attrs;
 };
 
 /**
  * A scroll container with a styled scrollbar (thin, token colours, on
  * every engine) and edge shadows that appear only where there is more to
- * scroll — pure CSS (`background-attachment: local`), no script. Give it an
- * `ariaLabel` when its content has no focusable children, so the keyboard
- * can reach and scroll it.
+ * scroll — pure CSS (`background-attachment: local`); the shadow is
+ * `--scroll-shadow-color`, light in dark mode. While its content
+ * overflows it is a tab stop with a name (scroll-area.js), so the
+ * keyboard can reach and scroll it even when it holds nothing focusable;
+ * an area that fits is no stop. The kit's other scroll boxes (CodeBlock,
+ * DiffView, Prose code) follow the same rule. For a box a person must
+ * scroll, use this rather than the `.overflow-auto` utility.
  */
 export function ScrollArea(props: ScrollAreaProps): Html {
+  const l = resolveLabels(SCROLL_AREA_LABELS, props.labels);
   const axis = props.axis ?? "y";
-  const name = props.ariaLabel ?? props.label;
+  const name = props.ariaLabel;
+  // Capped, sideways or named: it can scroll by its own props, so the
+  // server renders the tab stop (no-JS keyboards get in); the script drops
+  // it while nothing spills. An uncapped area is set up by the script alone.
+  const capped = Boolean(props.maxHeight) || axis !== "y" || Boolean(name);
   return html`<div${
     classAttrs(
       "scroll-area",
       mergeAttrs(props.attrs, {
-        role: name ? "region" : undefined,
-        "aria-label": name,
-        tabindex: name ? "0" : undefined,
+        role: name ? "region" : capped ? "group" : undefined,
+        "aria-label": name ?? (capped ? l.region : undefined),
+        tabindex: capped ? "0" : undefined,
+        "data-scroll-focus": "",
+        // The fallback name is the script's to drop while the area fits.
+        "data-scroll-named": !name && capped ? "" : undefined,
+        ...labelAttrs({ region: l.region }),
       }),
       `scroll-area--${axis}`,
       props.maxHeight && `scroll-area--${props.maxHeight}`,

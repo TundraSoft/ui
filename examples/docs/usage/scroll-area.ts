@@ -25,7 +25,7 @@ export const usage: Record<string, UsageExample[]> = {
       render: () =>
         ScrollArea({
           axis: "x",
-          label: "Monthly figures",
+          ariaLabel: "Monthly figures",
           content: html`
             <table>
               <tr>

@@ -280,6 +280,7 @@ function adminPage(opts: PageOpts) {
           width: "boxed",
           content: html`
             ${PageHeader({
+              attrs: { class: "mb-6" },
               title: opts.title,
               actions: html`
                 ${opts.actions ?? ""}${Button({

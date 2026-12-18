@@ -134,7 +134,7 @@ import { PageHeader } from "@tundralibs/ui/page-header";
 
 const Projects = template<{ items: { name: string; owner: string }[] }>(
   (data) =>
-    html`${PageHeader({ title: "Projects" })}${
+    html`${PageHeader({ title: "Projects", attrs: { class: "mb-6" } })}${
       Grid({
         items: data.items.map((p) =>
           GridCol({ span: 4, content: Card({ title: p.name, subtitle: p.owner, href: `/projects/${p.name}` }) })

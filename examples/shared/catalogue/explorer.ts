@@ -298,7 +298,7 @@ export function entry(_routes: DemoRoutes, _state: CatalogueState): CatalogueEnt
             search: { action: "?", name: "q", value: "", fields: { show: "list" } },
             viewHref: (view) => `?show=${view}`,
             toolbar: TabLinks({
-              label: "Status",
+              ariaLabel: "Status",
               variant: "pills",
               items: [
                 { label: "All", href: "?", current: true, count: 4 },
