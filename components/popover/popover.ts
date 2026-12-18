@@ -1,6 +1,7 @@
 import { type Html, html } from "@tundralibs/rapid/ui";
-import { type Attrs, renderAttrs } from "../../shared/attrs.ts";
+import { type Attrs, mergeAttrs, renderAttrs } from "../../shared/attrs.ts";
 import { cx } from "../../shared/classnames.ts";
+import { Button, type ButtonSize, type ButtonVariant } from "../button/button.ts";
 
 export type PopoverProps = {
   /** Required: the panel can be lazily loaded into, so it needs an id. */
@@ -20,11 +21,6 @@ export type PopoverProps = {
   /** Accessible name for the dialog panel. */
   ariaLabel?: string;
   /**
-   * Older name of `ariaLabel`: still honoured, and `ariaLabel` wins when both are set.
-   * @deprecated Use `ariaLabel`.
-   */
-  label?: string;
-  /**
    * Extra attributes on the panel, after its own (which they cannot
    * replace: `id`, `role`, `hidden`, the lazy-load pair); a `class` merges.
    */
@@ -43,7 +39,7 @@ export function Popover(props: PopoverProps): Html {
     )}" data-popover>
       ${props.trigger ?? ""}<div class="${cx("popover__panel", panelClass)}" id="${props
         .id}" role="dialog" ${renderAttrs({
-          "aria-label": props.ariaLabel ?? props.label,
+          "aria-label": props.ariaLabel,
           hidden: props.open ? undefined : "",
           // rAPId reads the URL from data-action; data-load is only the marker.
           "data-action": props.loadFrom,
@@ -59,7 +55,12 @@ export type PopoverTriggerProps = {
   controls: string;
   label: string;
   open?: boolean;
-  className?: string;
+  /** @default "outline" */
+  variant?: ButtonVariant;
+  /** @default "sm" */
+  size?: ButtonSize;
+  /** Attributes on the button; a `class` merges with the button's own. */
+  attrs?: Attrs;
   /**
    * Outside the popover: name the panel (`data-popover-trigger="#<controls>"`)
    * so this button opens it from anywhere — one panel, many triggers.
@@ -67,14 +68,17 @@ export type PopoverTriggerProps = {
   detached?: boolean;
 };
 
-/** Convenience trigger; any element with data-popover-trigger works. */
+/** Convenience trigger (a `Button`); any element with data-popover-trigger works. */
 export function PopoverTrigger(props: PopoverTriggerProps): Html {
-  return html`
-    <button type="button" class="${props.className ?? "btn btn--outline btn--sm"}" aria-expanded="${props.open
-      ? "true"
-      : "false"}" aria-controls="${props.controls}"
-      data-popover-trigger${props.detached ? html`="#${props.controls}"` : ""}>
-      ${props.label}
-    </button>
-  `;
+  const own: Attrs = {
+    "aria-expanded": props.open ? "true" : "false",
+    "aria-controls": props.controls,
+    "data-popover-trigger": props.detached ? `#${props.controls}` : "",
+  };
+  return Button({
+    label: props.label,
+    variant: props.variant ?? "outline",
+    size: props.size ?? "sm",
+    attrs: mergeAttrs(props.attrs, own),
+  });
 }

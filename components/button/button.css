@@ -44,8 +44,10 @@
      (no added specificity): a variant's hover rule ties with this one and
      comes later, so without the exclusion a disabled ghost lit up and a
      disabled accent or danger button answered the pointer. */
+  /* A loading button is aria-disabled too, but keeps its variant's look:
+     the spinner is drawn in the variant's text colour. */
   &:disabled,
-  &[aria-disabled="true"] {
+  &[aria-disabled="true"]:where(:not(.btn--loading)) {
     background: var(--color-disabled);
     border-color: transparent;
     color: var(--color-disabled-text);
@@ -126,9 +128,26 @@
   border-color: var(--color-danger);
   color: var(--color-danger-contrast);
 
+  /* Its own darker red, not the primary hover of .btn (which this rule
+     ties with and must outrank by declaring the ground itself). */
   &:hover:where(:not(:disabled, [aria-disabled="true"])) {
-    filter: brightness(0.92);
+    background: var(--color-danger-strong);
+    border-color: var(--color-danger-strong);
   }
+}
+
+/* Disabled ghost, subtle and outline buttons keep their shape: a disabled
+   ghost or subtle button stays transparent, an outline one keeps a quiet
+   frame — not the filled grey pill of a disabled primary, which made a
+   waiting Resend look more like a button than the ready one. */
+.btn:is(.btn--ghost, .btn--subtle):is(:disabled, [aria-disabled="true"]:where(:not(.btn--loading))) {
+  background: transparent;
+  border-color: transparent;
+}
+
+.btn.btn--outline:is(:disabled, [aria-disabled="true"]:where(:not(.btn--loading))) {
+  background: var(--color-surface);
+  border-color: var(--color-border-subtle);
 }
 
 .btn--sm {
@@ -228,6 +247,83 @@
 
   > .btn + .dropdown {
     margin-inline-start: calc(var(--border-width) * -1);
+  }
+}
+
+/* ButtonGroup({ size }): every button in the group at one size. */
+.btn-group--sm > .btn,
+.btn-group--sm > .dropdown > .btn {
+  height: var(--control-height-sm);
+  padding-inline: var(--space-3);
+  font-size: var(--font-size-sm);
+}
+
+.btn-group--sm > .btn--icon,
+.btn-group--sm > .dropdown > .btn--icon {
+  width: var(--control-height-sm);
+  padding-inline: 0;
+}
+
+.btn-group--lg > .btn,
+.btn-group--lg > .dropdown > .btn {
+  height: var(--control-height-lg);
+  padding-inline: var(--space-5);
+  font-size: var(--font-size-base);
+}
+
+.btn-group--lg > .btn--icon,
+.btn-group--lg > .dropdown > .btn--icon {
+  width: var(--control-height-lg);
+  padding-inline: 0;
+}
+
+.btn-group--sm {
+  border-radius: var(--radius-sm);
+
+  > .btn:first-child {
+    border-start-start-radius: var(--radius-sm);
+    border-end-start-radius: var(--radius-sm);
+  }
+
+  > .btn:last-child,
+   > .dropdown:last-child > .btn {
+    border-start-end-radius: var(--radius-sm);
+    border-end-end-radius: var(--radius-sm);
+  }
+}
+
+/* ButtonGroup({ orientation: "vertical" }): stacked, fused top to bottom,
+   every button as wide as the widest. */
+.btn-group.btn-group--vertical {
+  flex-direction: column;
+  align-items: stretch;
+
+  > .btn,
+   > .dropdown > .btn {
+    border-radius: 0;
+  }
+
+  > .dropdown > .btn {
+    width: 100%;
+  }
+
+  > .btn + .btn,
+   > .btn + .dropdown,
+   > .dropdown + .btn {
+    margin-inline-start: 0;
+    margin-block-start: calc(var(--border-width) * -1);
+  }
+
+  > :first-child,
+   > .dropdown:first-child > .btn {
+    border-start-start-radius: var(--radius-md);
+    border-start-end-radius: var(--radius-md);
+  }
+
+  > :last-child,
+   > .dropdown:last-child > .btn {
+    border-end-start-radius: var(--radius-md);
+    border-end-end-radius: var(--radius-md);
   }
 }
 
@@ -501,6 +597,12 @@
 
   .btn__progress {
     background: Highlight;
+  }
+
+  /* Disabled: GrayText, with a frame, so it reads as a button that is off. */
+  .btn:is(:disabled, [aria-disabled="true"]) {
+    border-color: GrayText;
+    color: GrayText;
   }
 
   /* The outcome is drawn by its words and icon; keep a frame round it. */

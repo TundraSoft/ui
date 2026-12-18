@@ -187,7 +187,9 @@
     }
     if (hover) hovered.set(strip, performance.now());
     else hovered.delete(strip);
-    if (focus) moving(strip).find((el) => el.matches(".action-strip__item"))?.focus({ preventScroll: true });
+    if (focus) {
+      moving(strip).find((el) => el.matches(".action-strip__item:not(:disabled)"))?.focus({ preventScroll: true });
+    }
   }
 
   /** Fold the icons back; focus returns to the kebab when it was on one of them. */
@@ -251,7 +253,7 @@
     const item = event.target.closest?.("[data-action-strip-item]");
     const strip = item?.closest("[data-action-strip-collapse]");
     if (!strip || !isOpen(strip) || !folds()) return;
-    const list = moving(strip).filter((el) => el.matches(".action-strip__item"));
+    const list = moving(strip).filter((el) => el.matches(".action-strip__item:not(:disabled)"));
     const i = list.indexOf(item);
     const rtl = getComputedStyle(strip).direction === "rtl";
     const step = event.key === "ArrowRight" ? (rtl ? -1 : 1) : event.key === "ArrowLeft" ? (rtl ? 1 : -1) : 0;
@@ -313,7 +315,7 @@
       if (strip && sheet instanceof HTMLDialogElement && globalThis.uiDialog && fill(sheet, strip)) {
         opened.set(sheet, { strip, more });
         globalThis.uiDialog.open(sheet, more);
-        sheet.querySelector(".action-sheet__item")?.focus();
+        sheet.querySelector(".action-sheet__item:not(:disabled)")?.focus();
       } else if (strip) {
         strip.classList.toggle("action-strip--expanded");
       }

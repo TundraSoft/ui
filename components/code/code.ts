@@ -164,7 +164,8 @@ export function CodeBlock(props: CodeBlockProps): Html {
         ? html`<span class="code__copy">${
           CopyButton({
             value: plain,
-            label: false,
+            iconOnly: true,
+            label: l.copy,
             ariaLabel: l.copy,
             labels: { copied: l.copied },
           })

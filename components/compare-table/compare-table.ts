@@ -3,7 +3,7 @@ import { type Attrs, classAttrs, mergeAttrs, renderAttrs } from "../../shared/at
 import { cx } from "../../shared/classnames.ts";
 import { Icon } from "../../shared/icons.ts";
 import { resolveLabels } from "../../shared/labels.ts";
-import { Tooltip } from "../tooltip/tooltip.ts";
+import { InfoTip } from "../tooltip/tooltip.ts";
 
 /**
  * What a table with more than two plans does where it cannot fit (below
@@ -40,7 +40,7 @@ export type CompareValue = boolean | string | Html;
 export type CompareFeature = {
   /** The row's header. */
   label: string;
-  /** A sentence about the feature, in a `Tooltip` on a help button beside the label. */
+  /** A sentence about the feature, in an `InfoTip` (a help button) beside the label. */
   hint?: string | Html;
   /** Makes the label a link — to the feature's own page. */
   href?: string;
@@ -187,15 +187,12 @@ export function CompareTable(props: CompareTableProps): Html {
   const row = (f: CompareFeature, g: number, r: number) => {
     const tipId = `${props.id}-hint-${g + 1}-${r + 1}`;
     const label = f.href ? html`<a class="compare-table__link" href="${f.href}">${f.label}</a>` : f.label;
-    const hint = f.hint && Tooltip({
+    const hint = f.hint && InfoTip({
       id: tipId,
-      trigger: html`
-        <button type="button" class="compare-table__hint" aria-label="${labels.hint.replace(
-          "{feature}",
-          () => f.label,
-        )}"
-          aria-describedby="${tipId}">${Icon("help", { size: 15 })}</button>
-      `,
+      icon: Icon("help", { size: 15 }),
+      ariaLabel: labels.hint.replace("{feature}", () => f.label),
+      buttonAttrs: { class: "compare-table__hint" },
+      delay: 150,
       content: f.hint,
     });
     return html`

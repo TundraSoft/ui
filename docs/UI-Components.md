@@ -2309,13 +2309,13 @@ behind it fills in from the side it uncovers, turning the danger colour with "Re
 row is past; let go there and it flies off and folds away. With a mouse a × shows on hover, and Delete (or Backspace) on
 the focused row does the same, focus moving to the next row. A row with `dismissAction` (and a `rowId`) posts the
 dismissal: its × is a real submit, so without script it still works, and with the runtime the reply replaces the hidden
-row. Every route ends in a bubbling `swipe:dismiss`. Any other row gets the same through `SwipeRow({ content, item })`
-from `@tundralibs/ui/effects`; its words (`dismiss`, `dismissItem`, `release`) are `labels`. A scroll spy is a nav of
-hash links that lights up (`aria-current`, a parent opens for its child) as the page scrolls past the sections — any
-element with `data-scrollspy` gets the behaviour, and the DocsLayout's TOC carries it. Back-to-top appears past
-`threshold` pixels, scrolls up and moves focus to the main content. A menubar is desktop-app chrome: `role="menubar"`
-buttons whose panels are `Menu`s, with hover switching while one is open, Left/Right between menus, Down to open, Escape
-to close.
+row. On a touch screen the × stays visible, so dismissing never needs the swipe. Every route ends in a bubbling
+`swipe:dismiss`. Any other row gets the same through `SwipeRow({ content, item })` from `@tundralibs/ui/effects`; its
+words (`dismiss`, `dismissItem`, `release`) are `labels`. A scroll spy is a nav of hash links that lights up
+(`aria-current`, a parent opens for its child) as the page scrolls past the sections — any element with `data-scrollspy`
+gets the behaviour, and the DocsLayout's TOC carries it. Back-to-top appears past `threshold` pixels, scrolls up and
+moves focus to the main content. A menubar is desktop-app chrome: `role="menubar"` buttons whose panels are `Menu`s,
+with hover switching while one is open, Left/Right between menus, Down to open, Escape to close.
 
 ### [LoadMore](./reference/components-load-more.md)
 
@@ -2354,9 +2354,24 @@ Button({ label: "Small", size: "sm" }); // sm | md | lg
 Button({ label: "Saving", loading: true });
 Button({ label: "Docs", href: "/docs" });
 Button({ label: "Wide", block: true });
-Button({ iconOnly: true, iconStart: Icon("search"), attrs: { "aria-label": "Search" } });
-ButtonGroup({ buttons: [Button({ label: "Day", variant: "outline" }), Button({ label: "Week", variant: "outline" })] });
+Button({ iconOnly: true, iconStart: Icon("search"), label: "Search" }); // the label is read, not shown
+Button({ iconOnly: true, iconStart: Icon("trash"), label: "Delete", ariaLabel: "Delete invoice INV-2048" });
+ButtonGroup({
+  ariaLabel: "Range",
+  size: "sm", // sm | md | lg — every button in the group follows it
+  orientation: "vertical", // horizontal (default) | vertical
+  buttons: [Button({ label: "Day", variant: "outline" }), Button({ label: "Week", variant: "outline" })],
+});
 ```
+
+`iconOnly` is a square button: the icon is `iconStart` (or `iconEnd`) and `label` is visually hidden but read;
+`ariaLabel` replaces the name when the label alone is not enough. `loading` shows a spinner over the label and makes the
+button `aria-disabled` + `aria-busy` — not `disabled`, so it keeps its place in the Tab order and keyboard focus — while
+the script stops every click on it (pointer, Enter, Space); a screen reader hears its label followed by "loading"
+(`labels.loading`). A disabled `ghost` or `subtle` button stays transparent and a disabled `outline` keeps a frame, so
+each still reads as the kind of button it is; no disabled or loading button answers the pointer. A `danger` button
+hovers to `--color-danger-strong` (a theme that sets `--color-danger` sets it too, in each palette). `ButtonGroup` is a
+`role="group"`; name it with `ariaLabel` when the buttons alone do not say what they choose between.
 
 Any button can be a swap:
 `attrs: { "data-action": "/fragments/toast",
@@ -2371,7 +2386,7 @@ Form({
   content: html`${fileField}${Button({ label: "Upload", type: "submit", progress: true })}`,
 });
 CopyButton({ value: "https://go.acme.com/spring" });
-CopyButton({ value: "brv_ak_7f2c", label: false, ariaLabel: "Copy key id" });
+CopyButton({ value: "brv_ak_7f2c", iconOnly: true, label: "Copy key id" });
 ```
 
 `hold` makes a button press-and-hold: a fill sweeps across while it is held (pointer, Space or Enter), and the click
@@ -2379,9 +2394,9 @@ goes through only when the fill is full, so it submits, swaps or opens a `data-c
 Letting go early cancels and the fill snaps back. A click no hold earned is stopped before the rAPId runtime or any
 other script sees it. A number is the hold in milliseconds (1200 by default). Assistive technology activates a button
 with a click and no key or pointer down first; that click goes straight through, so pair a destructive hold button with
-`data-confirm` if it must still ask. The button reads its label followed by "press and hold to confirm" (`labels.hold`).
-Without the script it is a plain button. Under reduced motion the fill is drawn at once instead of sweeping, but the
-hold still has to last its full time.
+`data-confirm` if it must still ask. The button's name stays its label; "Press and hold to confirm" (`labels.hold`) is
+its description (`aria-describedby`, an id derived from the button's). Without the script it is a plain button. Under
+reduced motion the fill is drawn at once instead of sweeping, but the hold still has to last its full time.
 
 `progress` draws the request the button starts — the submit of its `form[data-action]`, or its own `data-action` — as a
 bar along its bottom edge. Nothing shows until the runtime's `rapid:request` says the request really left (a click the
@@ -2391,7 +2406,7 @@ work calls `uiButton.progress(button, fraction)`, with `null` for indeterminate 
 
 `CopyButton` copies `value` and says so: the label turns into "Copied" with a tick for two seconds, announced through
 the toast region. The two labels share one grid cell, so the button keeps its width and nothing beside it moves.
-`label: false` is icon-only, its copy icon turning into the tick.
+`iconOnly: true` is icon-only, its copy icon turning into the tick; `label` (default "Copy") is then read, not shown.
 
 `progress: true` follows the request the button starts (its own `data-action`, or the submit of its
 `form[data-action]`): a bar fills along its bottom edge from rAPId's `rapid:progress` (indeterminate while the size is
@@ -2404,7 +2419,7 @@ Without the runtime nothing fills. `hold` asks for a press and hold before the c
 label turns into "Copied" (`labels.copied`) at the same width, and after two seconds both ease back. Under reduced
 motion the icon and the words simply swap.
 
-### [Dropdown](./reference/components-dropdown.md), [Popover](./reference/components-popover.md), [Tooltip](./reference/components-tooltip.md)
+### [Dropdown](./reference/components-dropdown.md), [Popover](./reference/components-popover.md), [InfoTip, tipAttrs](./reference/components-tooltip.md)
 
 ```ts
 Dropdown({ id: "opts", trigger: "Options", align: "end", content: Menu({ items }) }); // a text trigger is a button with a caret
@@ -2417,15 +2432,11 @@ ButtonGroup({
 Popover({ id: "gh", trigger: PopoverTrigger({ controls: "gh", label: "Grace Hopper" }), content, align: "start" });
 Popover({
   id: "profile",
+  ariaLabel: "Profile",
   loadFrom: "/fragments/profile",
-  trigger: PopoverTrigger({ controls: "profile", label: "Profile" }),
+  trigger: PopoverTrigger({ controls: "profile", label: "Profile", variant: "subtle", size: "md" }), // outline, sm by default
 });
-Tooltip({
-  id: "tip",
-  trigger: Button({ label: "Hover", attrs: { "aria-describedby": "tip" } }),
-  content: "Helpful context",
-  side: "bottom",
-});
+Button({ label: "Archive", attrs: tipAttrs("Archive this invoice", "bottom") });
 ```
 
 Dropdowns close on pick, Escape and outside click, and switch to fixed positioning inside a scrolling table. A panel
@@ -2436,9 +2447,15 @@ rather than from the panel's own middle. They are **searchable by default**: a s
 the items, Enter takes the first match, and closing clears it. A panel with nothing to filter (a notifications feed)
 hides the box — or pass `searchable: false`. The panel caps at `--dropdown-max-height` and scrolls under the box.
 Popovers restore focus and only claim Escape when open; `loadFrom` fetches content lazily; a popover that would run off
-the viewport is shifted back in and flips above its trigger when there is no room below. Tooltips show after `delay`
-(150ms) on hover and at once on focus, wrap at a readable measure, flip when there is no room on their `side`, and fall
-back to a CSS-only bubble without the script.
+the viewport is shifted back in (it keeps `--space-4` clear of the edge) and flips above its trigger when there is no
+room below. `PopoverTrigger` is a kit `Button` (`variant`, `size`, `attrs`).
+
+There is **one tooltip mechanism with two forms**: `tipAttrs(text, side?)` on any element (one shared bubble, the
+element's own name shown on hover and keyboard focus) and `InfoTip` (an (i) button with a bubble of its own, rich
+content, describing the button). Both show after a short delay on hover and at once on focus, wrap at a readable
+measure, flip when there is no room on their `side`, and keep `--space-4` clear of the viewport edge. Both follow WCAG
+1.4.13: the pointer can move from the trigger onto the bubble and it stays, and Escape hides it (an InfoTip's Escape is
+consumed, so a dialog around it stays open). An InfoTip still shows from CSS alone without the script.
 
 ```ts
 // One panel, opened from triggers anywhere on the page: it moves to whichever asked.
@@ -2450,7 +2467,8 @@ InfoTip({
   content: "Clicks from the same browser in a day count once.",
   ariaLabel: "About unique clicks",
 });
-Button({ label: "Edit", icon: Icon("edit"), iconOnly: true, attrs: tipAttrs("Edit") }); // the shared [data-tip] bubble
+InfoTip({ id: "tip-cvc", icon: "help", content: "Three digits on the back.", buttonAttrs: { class: "my-hint" } });
+Button({ label: "Edit", iconStart: Icon("edit"), iconOnly: true, attrs: tipAttrs("Edit") }); // the shared [data-tip] bubble
 html`<div data-tip-adopt>${chartFromElsewhere}</div>`; // its title attributes and SVG <title>s become tips
 ```
 
@@ -2458,7 +2476,7 @@ A popover without `trigger` is opened by any `PopoverTrigger({ detached: true })
 panel floats beside the trigger that opened it, Escape returns focus there. `InfoTip` is the (i) beside a label: a real
 button, 24px target, its bubble on focus as well as hover. For icon buttons and other dense controls, `tipAttrs(text)`
 (`data-tip`) shows one shared bubble the script makes once, so a toolbar of thirty buttons holds no thirty bubbles; once
-a tip has shown, the next within 400ms shows at once and without a fade (the same warm window applies to `Tooltip`).
+a tip has shown, the next within 400ms shows at once and without a fade (the same warm window applies to `InfoTip`).
 `[data-tip-adopt]` turns the `title`s inside markup you do not control (a chart, a third-party widget) into tips, and
 keeps their words for assistive technology (`aria-label` when nothing else names the element, else `aria-description`).
 
@@ -2488,9 +2506,10 @@ createCoreTemplate({ actionSheet: true }); // the one ActionSheet every strip on
 
 Icon buttons with tips from 768px; below that one kebab opens the page's single `ActionSheet` (a bottom `Sheet`) listing
 the same actions as rows, so a list of fifty rows holds one sheet, not fifty menus. A pick runs the real item (its link,
-its POST form, its `data-confirm`), so every behaviour is written once. `always: true` keeps the icons on a phone.
-Without the script the strip shows its icons and wraps. `RowActions({ display: "icons" })` puts one in a `DataTable`
-row; it works the same on a card.
+its POST form, its `data-confirm`), so every behaviour is written once. `always: true` keeps the icons on a phone. An
+item with `disabled: true` renders as a disabled button (a link or POST item too) and is copied into the sheet dimmed
+and skipped by the arrow keys. Without the script the strip shows its icons and wraps.
+`RowActions({ display: "icons" })` puts one in a `DataTable` row; it works the same on a card.
 
 ```ts
 RowActions({ id: `links-${row.id}`, display: "icons", collapse: true, ariaLabel: `Actions for ${row.slug}`, items });
@@ -2530,7 +2549,16 @@ ToggleGroup({
 });
 Toggle({ label: "Bold", icon: Icon("bold"), iconOnly: true, variant: "outline" });
 Fab({ icon: Icon("plus"), label: "New message", href: "/compose", hideOnScroll: true });
-Fab({ icon: Icon("plus"), label: "Compose", extended: true, variant: "accent" });
+Fab({ icon: Icon("plus"), label: "Compose", extended: true, variant: "accent", size: "sm" }); // sm | md | lg
+Fab({
+  id: "create",
+  icon: Icon("plus"),
+  label: "Create",
+  actions: [
+    { label: "New invoice", icon: Icon("file"), href: "/invoices/new" },
+    { label: "Upload", icon: Icon("download"), attrs: { "data-sheet-open": "#upload" } },
+  ],
+});
 ContextMenu({ id: "row-menu", content: Menu({ items: [{ label: "Rename", href: "#" }] }) });
 html`<tr data-context-menu="#row-menu">…</tr>`;
 ```
@@ -2538,8 +2566,13 @@ html`<tr data-context-menu="#row-menu">…</tr>`;
 A toggle is a `<button aria-pressed>`; with `name` and `value` a hidden mirror input submits it only while pressed. An
 `exclusive` group behaves like radios (arrow keys move within the group) and fires `toggle:change`. The FAB is a fixed
 round action in a corner (`position`, `extended` for a pill with its label, `hideOnScroll` tucks it away while scrolling
-down). A context menu opens on right-click, Shift+F10 or a long press on any element pointing at it, placed at the
-pointer and flipped to stay on screen, with arrow keys over its items and focus returned on close.
+down and brings it back the moment it takes focus). It sits above a RailLayout's phone tab bar
+(`--layout-tabbar-height`) and the device's safe area, and `position: "center"` is centred in either direction. With two
+to five `actions` it is a speed dial: the button opens a menu of labelled actions above it (`aria-haspopup="menu"`,
+focus on the first; ↑/↓ walk them, Home/End, Escape or a click outside closes and focus returns to the button). Without
+the script the actions are listed open. A context menu opens on right-click, Shift+F10 or a long press on any element
+pointing at it, placed at the pointer and flipped to stay on screen, with arrow keys over its items and focus returned
+on close.
 
 ### [LikeButton](./reference/components-like-button.md)
 
@@ -2556,7 +2589,8 @@ A toggle button (`aria-pressed`) for a like, a favourite or a save. A press flip
 the `count` by one, and fires `like:change` (`detail: { pressed }`). With a `name` it is a submit button posting `1` to
 like and `0` to unlike (the change it asks for), so inside a `form[data-action]` rAPId posts it without a reload and the
 server's reply has the last word; without the script the same form posts by a reload. `labels.like` is its name, hidden
-unless `showLabel`; under reduced motion the shape fills without the pour.
+unless `showLabel`; under reduced motion the shape fills without the pour. `size` is `sm | md | lg` (the control
+heights), and `disabled` renders a disabled button that ignores presses and hover.
 
 ### [Effects](./reference/components-effects.md)
 
@@ -2650,8 +2684,10 @@ Scripts reach three of them directly: `uiEffects.ripple(el, x?, y?)`, `uiEffects
 `start` or `end` buttons, which stay open past a third of their width or after a flick. With `fullSwipe`, dragging past
 half the row stretches the outer button across it and lets go into it. Each action is a link (`href`), a POST form that
 swaps the row (`action`, `fields`, the row's `csrfToken`), or a button that fires `swipe:action`
-(`detail: { row, action }`). Nothing needs the gesture: ←/→ on the focused row open and close its sides, Tab into a
-button opens its side, Escape or a click elsewhere closes it, and one row is open at a time. Tones are
+(`detail: { row, action }`). Nothing needs the gesture: a ⋮ on the row (`[data-swipe-toggle]`, shown on a touch screen
+and on hover or focus with a mouse, named "Actions for <item>", `labels.actions` / `labels.actionsItem`) opens the end
+side (else the start) and closes it again, ←/→ on the focused row open and close its sides, Tab into a button opens its
+side, Escape or a click elsewhere closes it, and one row is open at a time. Tones are
 `neutral | accent | success | warning | danger`; the width is `--swipe-action-width`. Without the script the buttons sit
 beside the row.
 

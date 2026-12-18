@@ -80,7 +80,7 @@ for await (const dir of readDir("components", { includeFiles: false })) {
   const { Avatar, AvatarGroup } = await import("../../components/avatar/avatar.ts");
   const { Badge, Chip } = await import("../../components/badge/badge.ts");
   const { Button, ButtonGroup, CopyButton } = await import("../../components/button/button.ts");
-  const { InfoTip, Tooltip } = await import("../../components/tooltip/tooltip.ts");
+  const { InfoTip } = await import("../../components/tooltip/tooltip.ts");
   const { Meter, Progress, ProgressRing, Spinner } = await import("../../components/progress/progress.ts");
   const { Switch } = await import("../../components/switch/switch.ts");
   const { LiveStatus } = await import("../../components/live-status/live-status.ts");
@@ -102,7 +102,6 @@ for await (const dir of readDir("components", { includeFiles: false })) {
     ButtonLink: Button({ label: "x", href: "#" }),
     ButtonGroup: ButtonGroup({ buttons: [] }),
     CopyButton: CopyButton({ value: "x" }),
-    Tooltip: Tooltip({ id: "t", trigger: "x", content: "y" }),
     Progress: Progress({ value: 1 }),
     ProgressField: Progress({ value: 1, label: "x", showValue: true }),
     ProgressInline: Progress({ value: 1, showValue: true, inline: true }),
@@ -126,8 +125,10 @@ for await (const dir of readDir("components", { includeFiles: false })) {
     const text = render(markup);
     if (text !== text.trim()) fail(`inline: ${name}() emits whitespace around its markup`);
   }
-  const tip = render(Tooltip({ id: "t2", trigger: "x", content: "y", attrs: { class: "own" } }));
-  if (!/^<span class="tooltip own"/.test(tip)) fail(`inline: Tooltip does not merge attrs.class (${tip.slice(0, 40)})`);
+  const tip = render(InfoTip({ id: "t2", content: "y", attrs: { class: "own" } }));
+  if (!/^<span class="tooltip info-tip own"/.test(tip)) {
+    fail(`inline: InfoTip does not merge attrs.class (${tip.slice(0, 40)})`);
+  }
 }
 
 /* --------------------------------------------- chart: JSON-only options */
@@ -892,9 +893,9 @@ async function brevilyDesignFixes(group: string): Promise<void> {
     for (const key of ["1", "3"]) {
       await place(key, "middle");
       await pause(100);
-      await floats.hover(`#cat-dt-float [data-row-key="${key}"] .tooltip`);
+      await floats.hover(`#cat-dt-float [data-row-key="${key}"] [data-tip]`);
       await pause(400);
-      const bubble = `#cat-dt-float-tip-${key}`;
+      const bubble = "#ui-tip";
       const tip = await painted(bubble);
       check(tip === "25/25", `data: a table tooltip on row ${key} is painted over (${tip} of the bubble shows)`);
       const arrow = await floats.$eval(bubble, (el) => getComputedStyle(el).overflow);
@@ -3923,7 +3924,7 @@ async function perfFixes(group: string): Promise<void> {
   if (group === "actions") {
     const p = await open("tooltip");
     // A trigger large enough that 15px of scroll keeps the pointer on it.
-    const trigger = (await p.$(".tooltip:not(.info-tip)"))!;
+    const trigger = (await p.$("#cat-tip-big"))!;
     await trigger.evaluate((el) => el.scrollIntoView({ block: "center", behavior: "instant" }));
     await trigger.hover();
     await pause(500);
@@ -19043,6 +19044,309 @@ async function editorMocksA(group: string): Promise<void> {
  * through the browser's touch pipeline, unlike DOM-dispatched events) over the kanban board, the card stack and
  * pull to refresh.
  */
+/** UI review, actions group: buttons, like, action strip, FAB, tooltip, popover, swipe rows. */
+async function uiReviewActions(group: string): Promise<void> {
+  if (group !== "actions") return;
+  const open = async (name: string, width = 1280, opts: { touch?: boolean; dark?: boolean } = {}) => {
+    const p = await browser.newPage();
+    await p.emulateMediaFeatures([{ name: "prefers-color-scheme", value: opts.dark ? "dark" : "light" }]);
+    await p.setViewport({ width, height: 800, hasTouch: !!opts.touch, isMobile: !!opts.touch });
+    p.on("pageerror", (e) => fail(`${fileOf(name)} (UI review actions): pageerror: ${e}`));
+    await p.goto(`file://${root}/${fileOf(name)}`, { waitUntil: "networkidle0", timeout: 30000 });
+    return p;
+  };
+  const block = async (what: string, run: () => Promise<void>) => {
+    try {
+      await run();
+    } catch (e) {
+      fail(`UI review actions — ${what}: threw ${e}`);
+    }
+  };
+  const wait = (ms: number) => new Promise((r) => setTimeout(r, ms));
+  const centre = (p: Page, sel: string) =>
+    p.$eval(sel, (el) => el.scrollIntoView({ block: "center", behavior: "instant" }));
+
+  await block("danger hover", async () => {
+    for (const dark of [false, true]) {
+      const p = await open("button", 1280, { dark });
+      const sel = ".btn--danger:not(:disabled):not(.btn--loading)";
+      await centre(p, sel);
+      const strong = await p.evaluate(() => {
+        const probe = document.createElement("span");
+        probe.style.color = "var(--color-danger-strong)";
+        document.body.append(probe);
+        const c = getComputedStyle(probe).color;
+        probe.remove();
+        return c;
+      });
+      await p.hover(sel);
+      await wait(300);
+      const bg = await p.$eval(sel, (el) => getComputedStyle(el).backgroundColor);
+      if (bg !== strong) {
+        fail(`button: a danger button should hover to --color-danger-strong (${bg} vs ${strong}, dark ${dark})`);
+      }
+      await p.close();
+    }
+  });
+
+  await block("disabled variants and loading", async () => {
+    const p = await open("button");
+    const r = await p.evaluate(() => {
+      const cs = (id: string) => getComputedStyle(document.getElementById(id)!);
+      const loading = document.getElementById("cat-btn-loading")!;
+      return {
+        ghost: cs("cat-btn-off-ghost").backgroundColor,
+        subtle: cs("cat-btn-off-subtle").backgroundColor,
+        outline: [cs("cat-btn-off-outline").borderColor, cs("cat-btn-off-primary").borderColor],
+        loading: [loading.getAttribute("aria-disabled"), loading.getAttribute("aria-busy"), loading.textContent],
+      };
+    });
+    if (r.ghost !== "rgba(0, 0, 0, 0)" || r.subtle !== "rgba(0, 0, 0, 0)") {
+      fail(`button: disabled ghost and subtle should stay transparent (${r.ghost}, ${r.subtle})`);
+    }
+    if (r.outline[0] === r.outline[1]) {
+      fail(`button: a disabled outline button should keep its own frame (${r.outline[0]})`);
+    }
+    if (r.loading[0] !== "true" || r.loading[1] !== "true" || !/loading/.test(r.loading[2] ?? "")) {
+      fail(
+        `button: a loading button should be aria-disabled + aria-busy and read "loading" (${r.loading.join(" | ")})`,
+      );
+    }
+    await p.evaluate(() => {
+      const b = document.getElementById("cat-btn-loading")!;
+      (window as unknown as { loadingClicks: number }).loadingClicks = 0;
+      b.addEventListener("click", () => (window as unknown as { loadingClicks: number }).loadingClicks++);
+      b.focus();
+    });
+    await p.keyboard.press("Enter");
+    await p.keyboard.press("Space");
+    await p.click("#cat-btn-loading");
+    const clicks = await p.evaluate(() => (window as unknown as { loadingClicks: number }).loadingClicks);
+    if (clicks !== 0) fail(`button: a loading button should ignore clicks and keys (${clicks} reached it)`);
+    const name = (await p.accessibility.snapshot({ root: (await p.$("#cat-btn-icon-name"))! }))?.name;
+    if (name !== "Delete invoice INV-2048") fail(`button: ariaLabel should name an icon-only button (${name})`);
+    const hidden = await p.$eval("#cat-btn-icon-name .sr-only", (el) => el.getBoundingClientRect().width <= 1);
+    if (!hidden) fail("button: an icon-only label should be visually hidden");
+    const hold = (await p.accessibility.snapshot({ root: (await p.$("#cat-btn-hold"))! }))?.name;
+    const desc = await p.$eval("#cat-btn-hold", (el) => {
+      const ids = (el.getAttribute("aria-describedby") ?? "").split(/\s+/);
+      return ids.map((id) => document.getElementById(id)?.textContent ?? "").join(" ");
+    });
+    if (hold !== "Delete project" || !/hold/i.test(desc)) {
+      fail(`button: the hold hint belongs in the description, not the name (name "${hold}", description "${desc}")`);
+    }
+    const groups = await p.evaluate(() =>
+      ["cat-btn-group", "cat-btn-group-sm", "cat-btn-group-lg", "cat-btn-group-v"].map((id) => {
+        const g = document.getElementById(id)!;
+        const kids = [...g.children].map((c) => c.getBoundingClientRect());
+        return {
+          id,
+          role: g.getAttribute("role"),
+          name: g.getAttribute("aria-label"),
+          h: Math.round(kids[0].height),
+          stacked: kids[1].top >= kids[0].bottom - 2,
+        };
+      })
+    );
+    for (const g of groups) {
+      if (g.role !== "group" || !g.name) fail(`button: ${g.id} should be a named role="group"`);
+    }
+    const [plain, sm, lg, v] = groups;
+    if (!(sm.h < plain.h && lg.h > plain.h)) {
+      fail(`button: ButtonGroup size should size its buttons (${sm.h}/${plain.h}/${lg.h})`);
+    }
+    if (!v.stacked || plain.stacked) {
+      fail("button: ButtonGroup vertical should stack its buttons, horizontal should not");
+    }
+    await p.close();
+  });
+
+  await block("action sheet disabled items", async () => {
+    const p = await open("action-strip", 375);
+    await p.click("#cat-as-off .action-strip__more");
+    await wait(500);
+    const items = await p.evaluate(() =>
+      [...document.querySelectorAll<HTMLButtonElement>(".action-sheet__item")].map((b) => ({
+        text: b.textContent?.trim(),
+        disabled: b.disabled,
+        cursor: getComputedStyle(b).cursor,
+        focused: document.activeElement === b,
+      }))
+    );
+    const off = items.filter((i) => i.disabled);
+    if (off.length !== 2 || off.some((i) => i.cursor !== "not-allowed" || i.focused)) {
+      fail(
+        `action-strip: the sheet should copy disabled items dimmed and skip them for focus (${JSON.stringify(items)})`,
+      );
+    }
+    await p.close();
+  });
+
+  await block("like button", async () => {
+    const p = await open("like-button");
+    const r = await p.evaluate(() => {
+      const b = document.getElementById("cat-like-off") as HTMLButtonElement;
+      b.click();
+      const h = (s: string) => document.getElementById(`cat-like-size-${s}`)!.getBoundingClientRect().height;
+      return { disabled: b.disabled, pressed: b.getAttribute("aria-pressed"), sizes: [h("sm"), h("md"), h("lg")] };
+    });
+    if (!r.disabled || r.pressed !== "false") {
+      fail(`like-button: a disabled like should ignore presses (${JSON.stringify(r)})`);
+    }
+    if (!(r.sizes[0] < r.sizes[1] && r.sizes[1] < r.sizes[2])) fail(`like-button: sizes should grow (${r.sizes})`);
+    await p.close();
+  });
+
+  await block("fab", async () => {
+    const p = await open("fab");
+    await centre(p, "#cat-fab-dial");
+    await p.focus("#cat-fab-dial");
+    await p.keyboard.press("Enter");
+    await wait(300);
+    const opened = await p.evaluate(() => ({
+      expanded: document.getElementById("cat-fab-dial")!.getAttribute("aria-expanded"),
+      focus: document.activeElement?.textContent?.trim(),
+    }));
+    await p.keyboard.press("ArrowUp");
+    const next = await p.evaluate(() => document.activeElement?.textContent?.trim());
+    await p.keyboard.press("Escape");
+    await wait(400);
+    const closed = await p.evaluate(() => ({
+      hidden: document.getElementById("cat-fab-dial-menu")!.hidden,
+      focus: document.activeElement?.id,
+    }));
+    if (opened.expanded !== "true" || opened.focus !== "New invoice" || next !== "Upload") {
+      fail(
+        `fab: the dial should open on Enter with focus on the first action, ↑ to the next (${
+          JSON.stringify([opened, next])
+        })`,
+      );
+    }
+    if (!closed.hidden || closed.focus !== "cat-fab-dial") {
+      fail(`fab: Escape should close the dial and return focus to its button (${JSON.stringify(closed)})`);
+    }
+    await p.evaluate(() => scrollTo(0, 0));
+    await wait(100);
+    await p.evaluate(() => scrollTo(0, 600));
+    await wait(200);
+    await p.evaluate(() => scrollTo(0, 1200));
+    await wait(400);
+    const hid = await p.$eval("#cat-fab-fixed", (el) => el.classList.contains("fab--hidden"));
+    await p.focus("#cat-fab-fixed");
+    await wait(400);
+    const shown = await p.$eval("#cat-fab-fixed", (el) => Number(getComputedStyle(el).opacity));
+    if (hid && shown < 0.9) fail(`fab: a FAB hidden on scroll must show again when it takes focus (opacity ${shown})`);
+    const geo = await p.evaluate(() => {
+      const el = document.createElement("button");
+      el.className = "fab fab--center";
+      document.body.append(el);
+      document.documentElement.dir = "rtl";
+      const r = el.getBoundingClientRect();
+      document.documentElement.dir = "ltr";
+      document.documentElement.style.setProperty("--layout-tabbar-height", "60px");
+      const lifted = innerHeight - el.getBoundingClientRect().bottom;
+      document.documentElement.style.removeProperty("--layout-tabbar-height");
+      const rest = innerHeight - el.getBoundingClientRect().bottom;
+      el.remove();
+      return { mid: r.left + r.width / 2, half: innerWidth / 2, lift: lifted - rest };
+    });
+    if (Math.abs(geo.mid - geo.half) > 2) {
+      fail(`fab: a centred FAB should be centred in RTL (${geo.mid} vs ${geo.half})`);
+    }
+    if (Math.abs(geo.lift - 60) > 1) {
+      fail(`fab: the FAB should sit above --layout-tabbar-height (lifted ${geo.lift}px)`);
+    }
+    await p.close();
+  });
+
+  await block("tooltip hoverable and Escape", async () => {
+    const p = await open("tooltip");
+    await centre(p, "#cat-tip-big");
+    await p.hover("#cat-tip-big");
+    await wait(400);
+    const bub = await p.$eval("#ui-tip", (el) => {
+      const r = el.getBoundingClientRect();
+      return { x: r.left + r.width / 2, y: r.top + r.height / 2 };
+    });
+    await p.mouse.move(bub.x, bub.y, { steps: 8 });
+    await wait(400);
+    const still = await p.$eval("#ui-tip", (el) => el.classList.contains("is-open"));
+    if (!still) fail("tooltip: the bubble should stay open while the pointer is on it (WCAG 1.4.13)");
+    await p.keyboard.press("Escape");
+    await wait(400);
+    const after = await p.$eval("#ui-tip", (el) => el.classList.contains("is-open"));
+    if (after) fail("tooltip: Escape should hide the bubble (WCAG 1.4.13)");
+    await p.mouse.move(1270, 790);
+    await centre(p, '[aria-describedby="cat-tip"]');
+    await p.hover('[aria-describedby="cat-tip"]');
+    await wait(300);
+    const ib = await p.$eval("#cat-tip", (el) => {
+      const r = el.getBoundingClientRect();
+      return { x: r.left + r.width / 2, y: r.top + r.height / 2 };
+    });
+    await p.mouse.move(ib.x, ib.y, { steps: 8 });
+    await wait(400);
+    if (!(await p.$eval("#cat-tip", (el) => el.classList.contains("is-open")))) {
+      fail("tooltip: an InfoTip bubble should stay open while the pointer is on it");
+    }
+    await p.close();
+  });
+
+  await block("popover edge", async () => {
+    const p = await open("popover", 390);
+    const edges = await p.evaluate(async () => {
+      const out: [string, number, number][] = [];
+      for (const t of document.querySelectorAll<HTMLElement>("[data-popover-trigger]")) {
+        t.scrollIntoView({ block: "center", behavior: "instant" });
+        t.click();
+        await new Promise((r) => setTimeout(r, 400));
+        const panel = document.getElementById(t.getAttribute("aria-controls")!)!;
+        const b = panel.getBoundingClientRect();
+        if (b.width) out.push([panel.id, Math.round(b.left), Math.round(innerWidth - b.right)]);
+        document.body.click();
+        await new Promise((r) => setTimeout(r, 300));
+      }
+      return out;
+    });
+    for (const [id, l, r] of edges) {
+      if (l < 15 || r < 15) {
+        fail(`popover: #${id} at 390 should keep 16px off the viewport edge (left ${l}, right ${r})`);
+      }
+    }
+    await p.close();
+  });
+
+  await block("swipe row on touch", async () => {
+    const p = await open("effects", 375, { touch: true });
+    const r = await p.evaluate(() => {
+      const size = (el: Element | null) => el ? el.getBoundingClientRect().width : 0;
+      return {
+        toggle: size(document.querySelector("[data-swipe-toggle]")),
+        close: size(document.querySelector(".swipe-row__close")),
+      };
+    });
+    if (r.toggle < 24 || r.close < 24) {
+      fail(`effects: a swipe row needs visible non-swipe controls on touch (⋮ ${r.toggle}px, × ${r.close}px)`);
+    }
+    const t = await p.$("[data-swipe-toggle]");
+    if (t) {
+      await t.evaluate((el) => el.scrollIntoView({ block: "center", behavior: "instant" }));
+      await t.tap();
+      await wait(600);
+      const state = await t.evaluate((el) => [
+        el.getAttribute("aria-expanded"),
+        el.closest("[data-swipe-actions]")?.getAttribute("data-swipe-opened"),
+      ]);
+      if (state[0] !== "true" || !state[1]) fail(`effects: the swipe row's ⋮ should open its actions (${state})`);
+      await t.tap();
+      await wait(600);
+      const shut = await t.evaluate((el) => el.getAttribute("aria-expanded"));
+      if (shut !== "false") fail("effects: a second tap on the ⋮ should close the actions");
+    }
+    await p.close();
+  });
+}
+
 async function round4Gaps(group: string): Promise<void> {
   if (group !== "data") return;
   const open = async (name: string, width = 1280, touch = false) => {
@@ -23072,6 +23376,7 @@ for (const group of catalogueGroups) {
   await displayRound4(group.id).catch((e) => fail(`${group.id}: the round 4 display checks threw: ${e}`));
   await actionCollapseRound4(group.id).catch((e) => fail(`${group.id}: the collapsed action strip checks threw: ${e}`));
   await round4Gaps(group.id).catch((e) => fail(`${group.id}: the round 4 gap checks threw: ${e}`));
+  await uiReviewActions(group.id).catch((e) => fail(`${group.id}: the UI review (actions) checks threw: ${e}`));
 }
 
 await browser.close();

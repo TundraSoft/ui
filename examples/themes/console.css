@@ -60,6 +60,7 @@
     --color-warning-soft-text: #e5bf78;
     --color-danger: #d1655a;
     --color-danger-contrast: #0f1115;
+    --color-danger-strong: #e07a6f;
     --color-danger-soft: #351a16;
     --color-danger-soft-text: #f0a49b;
     --color-info: #5aa2c4;
@@ -126,6 +127,7 @@
   --color-warning-soft-text: #6e4600;
   --color-danger: #b8342a;
   --color-danger-contrast: #ffffff;
+  --color-danger-strong: #9a2b22;
   --color-danger-soft: #fae7e4;
   --color-danger-soft-text: #7d2620;
   --color-info: #1f6a84;

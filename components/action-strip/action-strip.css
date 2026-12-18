@@ -285,11 +285,11 @@
   cursor: pointer;
   transition: background-color var(--transition-fast);
 
-  &:hover {
+  &:hover:where(:not(:disabled, [aria-disabled="true"])) {
     background: var(--color-surface-sunken);
   }
 
-  &:active {
+  &:active:where(:not(:disabled, [aria-disabled="true"])) {
     scale: 0.99;
   }
 
@@ -300,6 +300,16 @@
 
 .action-sheet__item--danger {
   color: var(--color-danger);
+}
+
+/* A disabled strip item is copied disabled: dimmed, no hover, no pointer. */
+.action-sheet__item:is(:disabled, [aria-disabled="true"]) {
+  color: var(--color-disabled-text);
+  cursor: not-allowed;
+
+  .action-sheet__icon {
+    color: inherit;
+  }
 }
 
 .action-sheet__icon {
@@ -327,6 +337,10 @@
   .action-strip__sep,
   .action-sheet__sep {
     background: CanvasText;
+  }
+
+  .action-sheet__item:disabled {
+    color: GrayText;
   }
 
   /* The overlay's ground and edge in system colours; the pressed ⋮ keeps

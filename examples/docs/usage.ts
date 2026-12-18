@@ -56,7 +56,7 @@ import { Timeline } from "../../components/timeline/timeline.ts";
 import { TimePicker } from "../../components/timepicker/timepicker.ts";
 import { Toast, ToastRegion, undoAttrs, UndoToast } from "../../components/toast/toast.ts";
 import { Toolbar } from "../../components/toolbar/toolbar.ts";
-import { Tooltip } from "../../components/tooltip/tooltip.ts";
+import { InfoTip, tipAttrs } from "../../components/tooltip/tooltip.ts";
 import { Wizard } from "../../components/wizard/wizard.ts";
 import { ArticleLayout } from "../../layouts/article/article.ts";
 import { AuthLayout } from "../../layouts/auth/auth.ts";
@@ -319,7 +319,7 @@ const ownUsage: Record<string, UsageExample[]> = {
           iconOnly: true,
           variant: "ghost",
           iconStart: Icon("x", { size: 16 }),
-          attrs: { "aria-label": "Close" },
+          label: "Close",
         }),
     },
     {
@@ -2510,35 +2510,31 @@ const ownUsage: Record<string, UsageExample[]> = {
   ],
   "components/tooltip": [
     {
-      title: "A hint on an icon button",
+      title: "An icon button's name on hover",
       note:
-        "Point the trigger's `aria-describedby` at the tooltip's id. tooltip.js keeps the bubble on screen; without JS it still shows on hover and focus.",
+        "`tipAttrs` shows the name the button already has in the shared bubble, on hover and keyboard focus. tooltip.js keeps it on screen; the pointer can move onto it and Escape hides it.",
       render: () =>
-        Tooltip({
-          id: "archive-tip",
-          trigger: Button({
-            iconOnly: true,
-            variant: "ghost",
-            iconStart: Icon("folder", { size: 16 }),
-            attrs: { "aria-label": "Archive", "aria-describedby": "archive-tip" },
-          }),
-          content: "Archive this invoice",
+        Button({
+          iconOnly: true,
+          variant: "ghost",
+          iconStart: Icon("folder", { size: 16 }),
+          label: "Archive",
+          attrs: tipAttrs("Archive"),
         }),
     },
     {
       title: "Why a control is disabled",
-      note: "`side` picks the edge; it flips when there is no room. A longer sentence wraps.",
+      note:
+        "An `InfoTip` beside it explains, in a bubble that describes its (i) button. `side` picks the edge; it flips when there is no room. A longer sentence wraps.",
       render: () =>
-        Tooltip({
-          id: "delete-tip",
-          side: "bottom",
-          trigger: Button({
-            label: "Delete",
-            variant: "danger",
-            attrs: { disabled: "", "aria-describedby": "delete-tip" },
-          }),
-          content: "Sent invoices cannot be deleted — void it and the client gets a credit note.",
-        }),
+        html`<span class="cluster">${Button({ label: "Delete", variant: "danger", disabled: true })}${
+          InfoTip({
+            id: "delete-tip",
+            side: "bottom",
+            ariaLabel: "Why delete is off",
+            content: "Sent invoices cannot be deleted — void it and the client gets a credit note.",
+          })
+        }</span>`,
     },
   ],
   "components/wizard": [

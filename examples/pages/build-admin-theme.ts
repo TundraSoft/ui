@@ -213,8 +213,9 @@ function adminNavbar() {
       })}${Button({
         iconOnly: true,
         variant: "ghost",
-        label: Icon("moon", { size: 18 }),
-        attrs: { "data-theme-toggle": "", "aria-label": "Toggle dark mode" },
+        iconStart: Icon("moon", { size: 18 }),
+        label: "Toggle dark mode",
+        attrs: { "data-theme-toggle": "" },
       })}${Dropdown({
         id: "admin-user-menu",
         align: "end",
@@ -864,7 +865,7 @@ const invoiceContent = Grid({
                     trigger: PopoverTrigger({
                       controls: "client-card",
                       label: "Blue Bottle Co.",
-                      className: "btn btn--subtle btn--sm",
+                      variant: "subtle",
                     }),
                     content: html`
                       <div

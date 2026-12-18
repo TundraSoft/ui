@@ -66,6 +66,51 @@ html:not(.js) .tooltip:focus-within .tooltip__content {
   animation: ui-fade-out var(--duration-exit) var(--ease-exit) forwards;
 }
 
+/* Hoverable (WCAG 1.4.13): an open bubble takes the pointer, so it can be
+   moved onto and read; one that is fading out does not. */
+.js .tooltip__content.is-open,
+.tooltip__content--shared.is-open {
+  pointer-events: auto;
+}
+
+.js .tooltip__content.is-closing,
+.tooltip__content--shared.is-closing {
+  pointer-events: none;
+}
+
+/* A transparent bridge over the gap between the bubble and its trigger, on
+   the side facing it (data-side, from float.js), so the pointer crossing
+   it never leaves both. */
+.js .tooltip__content.is-open::before,
+.tooltip__content--shared.is-open::before {
+  content: "";
+  position: absolute;
+}
+
+.js .tooltip__content[data-side="top"]::before,
+.tooltip__content--shared[data-side="top"]::before {
+  inset: 100% 0 auto;
+  height: var(--space-2);
+}
+
+.js .tooltip__content[data-side="bottom"]::before,
+.tooltip__content--shared[data-side="bottom"]::before {
+  inset: auto 0 100%;
+  height: var(--space-2);
+}
+
+.js .tooltip__content[data-side="left"]::before,
+.tooltip__content--shared[data-side="left"]::before {
+  inset: 0 auto 0 100%;
+  width: var(--space-2);
+}
+
+.js .tooltip__content[data-side="right"]::before,
+.tooltip__content--shared[data-side="right"]::before {
+  inset: 0 100% 0 auto;
+  width: var(--space-2);
+}
+
 /* Warm (tooltip.js): a bubble shown within 400 ms of the last one closing
    appears at once, so a pointer moving along a toolbar sees one tooltip
    follow it instead of a fade per button. */
@@ -159,8 +204,6 @@ html:not(.js) .tooltip--end .tooltip__content {
   inset-inline-start: calc(100% + var(--space-1));
 }
 
-/* Forced colours drop the bubble's inverse ground, which was its only edge:
-   the text floated over whatever sat behind it. */
 /* InfoTip: an (i) beside a label. 24px target around a 14px glyph. */
 .info-tip {
   vertical-align: middle;
@@ -180,7 +223,7 @@ html:not(.js) .tooltip--end .tooltip__content {
   cursor: help;
   transition: color var(--transition-fast);
 
-  &:hover {
+  &:hover:where(:not(:disabled, [aria-disabled="true"])) {
     color: var(--color-text);
   }
 
@@ -189,6 +232,8 @@ html:not(.js) .tooltip--end .tooltip__content {
   }
 }
 
+/* Forced colours drop the bubble's inverse ground, which was its only edge:
+   the text floated over whatever sat behind it. */
 @media (forced-colors: active) {
   .tooltip__content {
     border: var(--border-width) solid CanvasText;

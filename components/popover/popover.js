@@ -10,6 +10,14 @@
  * table cell, a toolbar or a card opens one shared panel.
  */
 (() => {
+  /** The viewport gutter the panel's CSS clamp uses (--space-4), in px: float.js's own is 8. */
+  const gutter = () => {
+    const root = document.documentElement;
+    const v = getComputedStyle(root).getPropertyValue("--space-4").trim();
+    const n = parseFloat(v);
+    if (!Number.isFinite(n)) return 16;
+    return v.endsWith("rem") ? n * parseFloat(getComputedStyle(root).fontSize) : n;
+  };
   const following = new WeakMap();
   const detachedTrigger = new WeakMap();
   /** The trigger that opened a popover: a detached one, else the popover's own. */
@@ -33,7 +41,10 @@
       if (trigger && !pop.contains(trigger) && globalThis.uiFloat) {
         panel.classList.add("popover__panel--detached");
         following.get(panel)?.();
-        following.set(panel, globalThis.uiFloat.follow(trigger, panel, { align: "center", offset: 8 }));
+        following.set(
+          panel,
+          globalThis.uiFloat.follow(trigger, panel, { align: "center", offset: 8, gutter: gutter() }),
+        );
         return;
       }
       const escaped = globalThis.uiFloat?.escape(trigger ?? pop, panel, {
@@ -44,7 +55,7 @@
       if (escaped) return;
       // Keep it on screen: shifted sideways into the viewport, flipped
       // above the trigger when the room below runs out (shared/js/float.js).
-      const fit = globalThis.uiFloat?.fit(panel, { anchor: trigger ?? pop, flip: true });
+      const fit = globalThis.uiFloat?.fit(panel, { anchor: trigger ?? pop, flip: true, gutter: gutter() });
       if (fit && !fit.below) pop.classList.add("popover--above");
       return;
     }
@@ -72,6 +83,7 @@
       const fit = globalThis.uiFloat?.fit(panel, {
         anchor: pop.querySelector("[data-popover-trigger]") ?? pop,
         flip: true,
+        gutter: gutter(),
       });
       pop.classList.toggle("popover--above", !!fit && !fit.below);
     });

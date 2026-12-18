@@ -51,6 +51,12 @@ export type ActionStripItem = ActionConfirm & {
   target?: string;
   /** Rendered last, after a separator, in the danger colour. */
   danger?: boolean;
+  /**
+   * Off: a disabled `<button>` (an `href` item is rendered as one too, since
+   * a link cannot be disabled), shown dimmed in the strip and in the phone
+   * sheet, which copies it.
+   */
+  disabled?: boolean;
   /** Attributes on the button or link (a bare button needs its hook here). */
   attrs?: Attrs;
 };
@@ -140,12 +146,13 @@ function stripItem(i: ActionStripItem, props: ActionStripProps): Html {
     "data-confirm-tone": i.danger && i.confirm !== undefined ? "danger" : undefined,
     "data-tip": iconOnly ? i.label : undefined,
     "data-action-strip-item": "",
+    disabled: i.disabled ? "" : undefined,
   });
   const body = iconOnly
     ? html`${iconOf(i.icon!)}<span class="sr-only" data-action-strip-label>${i.label}</span>`
     : html`<span data-action-strip-label>${i.label}</span>`;
-  if (i.href) return html`<a ${classAttrs(cls, { ...attrs, href: i.href })}>${body}</a>`;
-  if (!i.post) return html`<button type="button" ${classAttrs(cls, attrs)}>${body}</button>`;
+  if (i.href && !i.disabled) return html`<a ${classAttrs(cls, { ...attrs, href: i.href })}>${body}</a>`;
+  if (!i.post || i.disabled) return html`<button type="button" ${classAttrs(cls, attrs)}>${body}</button>`;
   const fields = Object.entries(i.fields ?? {}).map(([name, value]) =>
     html`<input type="hidden" name="${name}" value="${value}">`
   );
