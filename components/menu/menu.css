@@ -1,3 +1,15 @@
+/*
+ * Menu: the rows of a Sidebar, a Menubar panel, a Dropdown or ContextMenu
+ * built from items. Row height follows `--control-height-*`, so
+ * `data-density` retunes it.
+ *
+ * The current page is drawn the same way across the navigation components
+ * (Menu, Tree, ListGroup, ScrollSpy): `--nav-current-bg` (an accent tint),
+ * `--nav-current-color` (the text) and `--nav-current-indicator` (a bar on
+ * the inline-start edge). Hover is a quieter, different step, and never
+ * repaints the current row. A theme retunes the three knobs, on `:root` or
+ * on any region (an always-dark sidebar).
+ */
 .menu__list,
 .menu__sublist {
   display: flex;
@@ -11,22 +23,41 @@
   margin-top: var(--space-1);
 }
 
+/* A parent with an icon: its children's labels start under its label
+   (the icon's width plus its gap), not between the icon and the label. */
+.menu__link:has(> .menu__icon) ~ .menu__sublist {
+  padding-inline-start: calc(1.1em + var(--space-2));
+}
+
 .menu__link {
   display: flex;
   align-items: center;
   gap: var(--space-2);
   width: 100%;
-  padding: var(--space-2) var(--space-3);
+  min-height: var(--control-height-md);
+  padding: var(--space-1) var(--space-3);
   border-radius: var(--radius-sm);
   background: none;
   border: none;
   color: var(--color-text);
   font: inherit;
   text-align: start;
+  text-decoration: none;
   cursor: pointer;
 }
 
-.menu__link:hover {
+.menu__list--sm .menu__link {
+  min-height: var(--control-height-sm);
+  padding-block: 0;
+  font-size: var(--font-size-sm);
+}
+
+.menu__list--lg .menu__link {
+  min-height: var(--control-height-lg);
+  padding-block: var(--space-2);
+}
+
+.menu__link:hover:where(:not(:disabled, [aria-disabled="true"], [aria-current], .menu__link--active, .is-active)) {
   background: var(--color-surface-alt);
 }
 
@@ -34,32 +65,61 @@
   @mixin focus-ring -2px;
 }
 
+/* The current page: tint, text and an inline-start bar. */
 .menu__link--active,
 .menu__link.is-active {
-  background: var(--color-surface-alt);
-  color: var(--color-primary);
+  background: var(--nav-current-bg, var(--color-surface-sunken));
+  color: var(--nav-current-color, var(--color-text));
   font-weight: var(--font-weight-medium);
+  box-shadow: inset var(--border-width-thick) 0 0 0 var(--nav-current-indicator, var(--color-accent));
+
+  @supports (color: color-mix(in oklab, red, blue)) {
+    background: var(--nav-current-bg, color-mix(in oklab, var(--color-accent) 10%, var(--color-surface)));
+  }
+}
+
+[dir="rtl"] .menu__link--active,
+[dir="rtl"] .menu__link.is-active {
+  box-shadow: inset calc(-1 * var(--border-width-thick)) 0 0 0 var(--nav-current-indicator, var(--color-accent));
 }
 
 /* menu.js marks the parent of the current child: expanded it is a quiet
-   hint, in the collapsed rail (sidebar.css) it is the only mark left. */
+   hint (the weight), in the collapsed rail (sidebar.css) the only mark. */
 .menu__link--current-parent {
-  color: var(--color-primary);
+  color: var(--color-text);
+  font-weight: var(--font-weight-medium);
+}
+
+.menu__link--danger {
+  color: var(--color-danger);
+}
+
+.menu__link--disabled,
+.menu__link[aria-disabled="true"] {
+  color: var(--color-disabled-text);
+  cursor: not-allowed;
 }
 
 .menu__icon {
+  position: relative;
   flex: 0 0 auto;
   width: 1.1em;
   height: 1.1em;
 }
 
 .menu__caret {
+  display: inline-flex;
   margin-inline-start: auto;
   flex: 0 0 auto;
   transition: transform var(--transition-fast);
 }
 
-.menu__link[aria-expanded="true"] .menu__caret {
+/* Right to left a closed parent points at the inline end, which is left. */
+[dir="rtl"] .menu__caret {
+  transform: scaleX(-1);
+}
+
+[aria-expanded="true"] > .menu__caret {
   transform: rotate(90deg);
 }
 
@@ -72,10 +132,123 @@
   margin-inline-start: auto;
 }
 
-.menu__badge + .menu__caret {
+.menu__badge + .menu__caret,
+.menu__badge + .menu__current-note + .menu__caret,
+.menu__badge + .menu__shortcut {
   margin-inline-start: 0;
 }
 
-.menu__icon {
-  position: relative;
+/* A shortcut hint at the row's end. */
+.menu__shortcut {
+  flex: 0 0 auto;
+  display: inline-flex;
+  margin-inline-start: auto;
+  padding-inline-start: var(--space-3);
+}
+
+/* A parent that is also a link: the link, and its disclosure beside it. */
+.menu__item--split {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  column-gap: var(--space-1);
+
+  & > .menu__sublist {
+    grid-column: 1 / -1;
+  }
+}
+
+.menu__disclosure {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: var(--control-height-sm);
+  min-height: var(--control-height-sm);
+  padding: 0;
+  border: none;
+  border-radius: var(--radius-sm);
+  background: none;
+  color: var(--color-text-muted);
+  cursor: pointer;
+
+  & .menu__caret {
+    margin-inline-start: 0;
+  }
+}
+
+.menu__disclosure:hover {
+  background: var(--color-surface-alt);
+  color: var(--color-text);
+}
+
+.menu__disclosure:focus-visible {
+  @mixin focus-ring -2px;
+}
+
+/* A rule between groups. */
+.menu__separator {
+  height: 0;
+  margin-block: var(--space-1);
+  border-top: var(--border-width) solid var(--color-border-subtle);
+}
+
+/* A POST item's form is layout-neutral: the button is the row. */
+.menu__form {
+  display: contents;
+}
+
+/* A checkbox / radio choice: a tick before the label when it is on. */
+.menu__check {
+  flex: 0 0 auto;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 1.1em;
+  height: 1.1em;
+
+  &::before {
+    content: "";
+    width: 0.35em;
+    height: 0.65em;
+    border: solid currentColor;
+    border-width: 0 var(--border-width-thick) var(--border-width-thick) 0;
+    transform: translateY(-15%) rotate(45deg);
+    visibility: hidden;
+  }
+}
+
+.menu__link--check[data-menu-check="radio"] .menu__check::before {
+  width: 0.45em;
+  height: 0.45em;
+  border: none;
+  border-radius: var(--radius-full);
+  background: currentColor;
+  transform: none;
+}
+
+.menu__link[aria-checked="true"] .menu__check::before,
+.menu__link[aria-pressed="true"] .menu__check::before {
+  visibility: visible;
+}
+
+@media (forced-colors: active) {
+  .menu__link--active,
+  .menu__link.is-active,
+  .menu__link[aria-current="page"] {
+    forced-color-adjust: none;
+    background: Highlight;
+    color: HighlightText;
+  }
+
+  .menu__link--current-parent {
+    text-decoration: underline;
+  }
+
+  .menu__link[aria-disabled="true"] {
+    color: GrayText;
+  }
+
+  .menu__separator {
+    border-color: CanvasText;
+  }
 }

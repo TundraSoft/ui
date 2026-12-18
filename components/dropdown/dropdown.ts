@@ -3,6 +3,8 @@ import { type Attrs, classAttrs, mergeAttrs, renderAttrs } from "../../shared/at
 import { cx } from "../../shared/classnames.ts";
 import { Icon } from "../../shared/icons.ts";
 import { resolveLabels } from "../../shared/labels.ts";
+import type { ButtonSize } from "../button/button.ts";
+import { Menu, type MenuItem } from "../menu/menu.ts";
 
 /** The words a `Dropdown` prints of its own. */
 export type DropdownLabels = {
@@ -24,7 +26,23 @@ export const DROPDOWN_LABELS: DropdownLabels = {
 export type DropdownProps = {
   id: string;
   trigger: string | Html;
-  content: Html;
+  /** The panel's content: any markup. Give `items` instead for a menu of actions. */
+  content?: Html;
+  /**
+   * The panel as a menu (`role="menu"`) of the kit's shared item model —
+   * links, buttons with `attrs`, POSTs (`post`, with `csrfToken`), `danger`
+   * and `disabled` items, choices (`type: "checkbox" | "radio"`),
+   * separators and `shortcut` hints (see `MenuItem`). Wins over `content`.
+   */
+  items?: MenuItem[];
+  /** Accessible name of the `items` menu. @default the trigger's text, when it is a string */
+  menuLabel?: string;
+  /** `view.csrfToken`, for `items` that `post`. */
+  csrfToken?: string;
+  /** The form field rAPId's `csrf()` middleware reads. @default "_csrf" */
+  csrfField?: string;
+  /** Size of a plain-text trigger (`btn--sm` / `btn--lg`). @default "md" */
+  size?: ButtonSize;
   align?: "start" | "end";
   /** Extra classes on the trigger, e.g. `btn btn--outline btn--icon` to
    * make it the caret half of a split button inside a `ButtonGroup`. */
@@ -37,21 +55,6 @@ export type DropdownProps = {
    * no form and is unnamed, so it never submits. @default true
    */
   searchable?: boolean;
-  /**
-   * Placeholder of the search box. Deprecated: use `labels.searchPlaceholder`.
-   * @deprecated Use `labels.searchPlaceholder`.
-   */
-  searchPlaceholder?: string;
-  /**
-   * Accessible name of the search box. Deprecated: use `labels.search`.
-   * @deprecated Use `labels.search`.
-   */
-  searchLabel?: string;
-  /**
-   * Shown when nothing matches the search. Deprecated: use `labels.empty`.
-   * @deprecated Use `labels.empty`.
-   */
-  emptyText?: string;
   /** Built-in text, any subset replaced (see {@link DropdownLabels}). */
   labels?: Partial<DropdownLabels>;
   /**
@@ -63,8 +66,9 @@ export type DropdownProps = {
   /** Extra attributes on the panel (a `role` and `aria-label`, a `data-*` hook); `class` merges. */
   panelAttrs?: Attrs;
   /**
-   * Opened from the keyboard, move focus to the panel's first item (when
-   * there is no search box to take it). @default false
+   * Opened from the keyboard (Enter or Space), move focus to the panel's
+   * first item even when a search box could take it. ↓ / ↑ on the trigger
+   * always open the panel with focus on the first / last item. @default false
    */
   focusFirst?: boolean;
   attrs?: Attrs;
@@ -74,13 +78,16 @@ export type DropdownProps = {
  * A trigger button and a floating panel. The panel caps at
  * `--dropdown-max-height` and scrolls its content (the search box stays on
  * top); every Dropdown is searchable unless `searchable: false`.
+ *
+ * Keyboard (APG menu button): ↓ / ↑ on the trigger open the panel with
+ * focus on the first / last item; in the panel ↑ ↓ walk the items, Home /
+ * End jump, a letter jumps to the next item starting with it (or goes to
+ * the search box), → / ← open and close a submenu, Escape closes with
+ * focus back on the trigger, and the panel closes once focus moves out of
+ * the dropdown.
  */
 export function Dropdown(props: DropdownProps): Html {
-  const l = resolveLabels(DROPDOWN_LABELS, props.labels, {
-    search: props.searchLabel,
-    searchPlaceholder: props.searchPlaceholder,
-    empty: props.emptyText,
-  });
+  const l = resolveLabels(DROPDOWN_LABELS, props.labels);
   const panelId = `${props.id}-panel`;
   const panelClass = cx(
     "dropdown__panel",
@@ -90,7 +97,8 @@ export function Dropdown(props: DropdownProps): Html {
   // A plain-text trigger is a real button with a caret; a custom trigger
   // (an icon, a split-button half) styles itself via `triggerClass`.
   const plain = typeof props.trigger === "string";
-  const triggerClass = props.triggerClass ?? (plain ? "btn btn--outline" : undefined);
+  const size = props.size && props.size !== "md" ? `btn--${props.size}` : undefined;
+  const triggerClass = props.triggerClass ?? (plain ? cx("btn btn--outline", size) : undefined);
   const trigger = plain ? html`${props.trigger}${Icon("chevronDown", { size: 14 })}` : props.trigger;
 
   // Extra attributes go after the dropdown's own, which they cannot replace.
@@ -117,7 +125,19 @@ export function Dropdown(props: DropdownProps): Html {
   const empty = props.searchable === false
     ? ""
     : html`<p class="dropdown__empty" data-dropdown-empty hidden>${l.empty}</p>`;
-  const body = html`${search(props, l)}<div class="dropdown__body">${props.content}</div>${empty}`;
+  const menuName = props.menuLabel ?? (typeof props.trigger === "string" ? props.trigger : undefined);
+  const content = props.items
+    ? html`
+      <div class="dropdown__body" ${renderAttrs({ role: "menu", "aria-label": menuName })}>${Menu({
+        items: props.items,
+        id: `${props.id}-menu`,
+        menu: true,
+        csrfToken: props.csrfToken,
+        csrfField: props.csrfField,
+      })}</div>
+    `
+    : html`<div class="dropdown__body">${props.content ?? ""}</div>`;
+  const body = html`${search(props, l)}${content}${empty}`;
   const panel = html`<div${panelAttrs} data-toggle-panel${focusFirst} hidden>${body}</div>`;
   return html`<div${classAttrs("dropdown", mergeAttrs(props.attrs, { id: props.id }))}>${button}${panel}</div>`;
 }

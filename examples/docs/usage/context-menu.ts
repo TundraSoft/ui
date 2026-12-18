@@ -19,7 +19,7 @@ export const usage: Record<string, UsageExample[]> = {
             attrs: { "data-context-menu": "#file-menu", tabindex: "0" },
           })}${ContextMenu({
             id: "file-menu",
-            label: "File actions",
+            ariaLabel: "File actions",
             content: Menu({
               items: [
                 { label: "Open", href: "/files/42" },
