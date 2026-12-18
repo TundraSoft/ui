@@ -14,6 +14,15 @@ Shown on its demo page (`deno task build:demos`, then `demo/components/wizard.ht
 Wizard(props: WizardProps): Html
 ```
 
+Numbered steps of a multi-step flow, the current one marked
+`aria-current="step"`, done ones with a check and an error one with a
+"!" (their state also in words, for screen readers). A done or error
+step with `href` links back to its page. "Step n of N" is always in the
+markup: shown where the strip is narrow — there only the current step
+keeps its label on screen (the others' labels stay readable to
+assistive technology) — and read to screen readers everywhere. Labels
+that do not fit end in an ellipsis instead of widening the page.
+
 ## Types
 
 ### `WizardLabels`
@@ -22,13 +31,25 @@ The text `Wizard` prints of its own.
 
 | Prop | Type | Required | Description |
 | --- | --- | --- | --- |
-| `done` | `string` | yes | Read before a done step's label by screen readers (the visible mark is a check). Default "Done". |
+| `done` | `string` | yes | Read before a done step's label by screen readers (the visible mark is a check). @default "Done" |
+| `error` | `string` | yes | Read before a step with a problem (the visible mark is a "!"). @default "Needs attention" |
+| `progress` | `string` | yes | The "where am I" line; `{n}` is the current step's number, `{total}` how many there are. @default "Step {n} of {total}" |
 
 ### `WizardStepStatus`
+
+A step's state: still to come, the current one, finished, or finished with a problem to fix.
 
 - `"pending"`
 - `"active"`
 - `"done"`
+- `"error"`
+
+### `WizardOrientation`
+
+`horizontal`: a strip across the top; `vertical`: a list down the side (long flows, a narrow column).
+
+- `"horizontal"`
+- `"vertical"`
 
 ### `WizardStep`
 
@@ -36,6 +57,8 @@ The text `Wizard` prints of its own.
 | --- | --- | --- | --- |
 | `label` | `string | Html` | yes |  |
 | `status` | `WizardStepStatus` |  |  |
+| `href` | `string` |  | Makes the step a link back to its page — a done (or error) step a person may revisit. The current step and the steps still to come are never links, whatever this says. |
+| `description` | `string | Html` |  | A line under the label ("Name, email and password"). |
 
 ### `WizardProps`
 
@@ -44,9 +67,8 @@ The text `Wizard` prints of its own.
 | `id` | `string` |  |  |
 | `steps` | `WizardStep[]` | yes |  |
 | `content` | `Html` |  | The current step's body. Leave it out to draw the step strip alone — a multi-page flow whose pages carry their own content. |
+| `orientation` | `WizardOrientation` |  | Default: "horizontal". |
 | `ariaLabel` | `string` |  | The step list's accessible name ("Import steps"). |
-| `label` | `string` |  | Older name of `ariaLabel`: still honoured, and `ariaLabel` wins when both are set. **Deprecated.** Use `ariaLabel`. |
-| `doneLabel` | `string` |  | Older form of `labels.done`: still honoured, and wins over it when both are set. **Deprecated.** Use `labels.done`. |
 | `labels` | `Partial` |  | Built-in text; see `WizardLabels`. |
 | `listAttrs` | `Attrs` |  | Attributes on the `<ol>` itself (a class merges). |
 | `attrs` | `Attrs` |  |  |
@@ -73,21 +95,30 @@ Wizard({
 
 ```html
 <div class="wizard" id="checkout">
+  <p class="wizard__progress">Step 2 of 3</p>
   <ol class="wizard__steps">
     <li class="wizard__step wizard__step--done">
-      <span class="wizard__step-index" aria-hidden="true">&#10003;</span>
-      <span class="wizard__step-label">
-        <span class="sr-only">Done:</span>
-        Cart
+      <span class="wizard__step-index" aria-hidden="true">
+        <svg width="14" height="14" width="2" …>…</svg>
+      </span>
+      <span class="wizard__step-text">
+        <span class="wizard__step-label">
+          <span class="sr-only">Done:</span>
+          Cart
+        </span>
       </span>
     </li>
     <li class="wizard__step wizard__step--active" aria-current="step">
       <span class="wizard__step-index" aria-hidden="true">2</span>
-      <span class="wizard__step-label">Payment</span>
+      <span class="wizard__step-text">
+        <span class="wizard__step-label">Payment</span>
+      </span>
     </li>
     <li class="wizard__step">
       <span class="wizard__step-index" aria-hidden="true">3</span>
-      <span class="wizard__step-label">Review</span>
+      <span class="wizard__step-text">
+        <span class="wizard__step-label">Review</span>
+      </span>
     </li>
   </ol>
   <div class="wizard__content">
@@ -100,4 +131,4 @@ Wizard({
 
 Classes defined by `components/wizard/wizard.css` — structural, token-driven; override from an unlayered stylesheet (see [Theming](../UI-Theming.md)):
 
-`.wizard--steps-only`, `.wizard__step`, `.wizard__step--active`, `.wizard__step--done`, `.wizard__step-index`, `.wizard__step-label`, `.wizard__steps`
+`.wizard`, `.wizard--vertical`, `.wizard__progress`, `.wizard__step`, `.wizard__step--active`, `.wizard__step--done`, `.wizard__step--error`, `.wizard__step-description`, `.wizard__step-index`, `.wizard__step-label`, `.wizard__step-link`, `.wizard__step-text`, `.wizard__steps`

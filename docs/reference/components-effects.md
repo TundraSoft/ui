@@ -28,8 +28,9 @@ A row of a list that can be dismissed (shared/js/swipe.js): dragged or
 flicked sideways it reveals a layer behind it that fills in, turns the
 danger colour with "Release to dismiss" past a third of the row's
 width, and flies off when let go there; the row then folds away. With a
-mouse a × button shows on hover; Delete (or Backspace) on the focused
-row dismisses it too. Every route ends in a bubbling `swipe:dismiss` on
+mouse a × button shows on hover or focus; on a touch screen it is always
+shown, so a swipe is never the only way (WCAG 2.5.1). Delete (or
+Backspace) on the focused row dismisses it too. Every route ends in a bubbling `swipe:dismiss` on
 the moving part. Without the script it is the plain row (and, with
 `action`, a × that posts).
 
@@ -44,7 +45,9 @@ row slides to uncover the buttons on that side, resisting past them, and
 stays open on them when let go past a third of their width (or flicked);
 otherwise it springs back. ←/→ on the focused row open and close it,
 Tab into a button opens its side, Escape or a tap elsewhere closes it,
-and one row is open at a time. `fullSwipe` lets a long drag run the
+and one row is open at a time. A ⋮ button on the row (`labels.actions`,
+shown on a touch screen always and with a mouse on hover or focus) opens
+and closes it without a swipe: the end side, else the start. `fullSwipe` lets a long drag run the
 outermost action. Hand-written: `[data-swipe-actions]` on the row, the
 moving part `[data-swipe-open]`, the buttons `.swipe-row__action` inside
 `[data-swipe-actions-side="start|end"]` boxes, `data-swipe-full` for the
@@ -92,6 +95,8 @@ The words a `SwipeRow` shows or names of its own.
 | `dismiss` | `string` | yes | The hint on the layer behind a row while it is dragged, and the × button's name without `item`. @default "Dismiss" |
 | `dismissItem` | `string` | yes | The × button's accessible name when the row names its `item`. @default "Dismiss {item}" |
 | `release` | `string` | yes | The hint once letting go would dismiss the row. @default "Release to dismiss" |
+| `actions` | `string` | yes | The ⋮ button that opens a row of swipe actions without a swipe, without `item`. @default "Actions" |
+| `actionsItem` | `string` | yes | The same, when the row names its `item`. @default "Actions for {item}" |
 
 ### `SwipeActionTone`
 
@@ -177,7 +182,7 @@ Card({ title: "Pro", body: "$24 / month", attrs: effectAttrs({ tilt: 8 }) })
   <div class="card__content">
     <div class="card__header">
       <div class="card__heading">
-        <div class="card__title">Pro</div>
+        <h3 class="card__title">Pro</h3>
       </div>
     </div>
     <div class="card__body">$24 / month</div>
@@ -218,7 +223,7 @@ Card({ title: "Team", body: "$24 per seat, billed yearly", attrs: effectAttrs({ 
   <div class="card__content">
     <div class="card__header">
       <div class="card__heading">
-        <div class="card__title">Team</div>
+        <h3 class="card__title">Team</h3>
       </div>
     </div>
     <div class="card__body">$24 per seat, billed yearly</div>
@@ -330,13 +335,16 @@ html`<ul class="stack">${
           <div class="card__content">
             <div class="card__header">
               <div class="card__heading">
-                <div class="card__title">Invoice from Northwind</div>
+                <h3 class="card__title">Invoice from Northwind</h3>
               </div>
             </div>
             <div class="card__body">Due on the 30th</div>
           </div>
         </div>
       </div>
+      <button type="button" class="swipe-row__toggle js-only" data-swipe-toggle aria-expanded="false" tabindex="-1" aria-label="Actions">
+        <svg width="16" height="16" width="2" …>…</svg>
+      </button>
     </div>
     <div class="swipe-row__actions swipe-row__actions--start" data-swipe-actions-side="start">
       <button class="swipe-row__action swipe-row__action--accent" type="button" data-swipe-act="">
@@ -400,7 +408,7 @@ html`<ul class="stack">${
           <div class="card__content">
             <div class="card__header">
               <div class="card__heading">
-                <div class="card__title">Draft saved</div>
+                <h3 class="card__title">Draft saved</h3>
               </div>
             </div>
             <div class="card__body">2 min ago</div>
@@ -419,7 +427,7 @@ html`<ul class="stack">${
 
 Classes defined by `components/effects/effects.css` — structural, token-driven; override from an unlayered stylesheet (see [Theming](../UI-Theming.md)):
 
-`.btn--ghost`, `.btn--outline`, `.btn--subtle`, `.effect-beam`, `.effect-burst`, `.effect-burst__bit`, `.effect-decode__glyphs`, `.effect-decode__rest`, `.effect-decode__text`, `.effect-dock`, `.effect-dock-item`, `.effect-glide`, `.effect-positioned`, `.effect-ripple`, `.effect-shine`, `.effect-spotlight`, `.has-beam`, `.has-ripple`, `.input`, `.input--invalid`, `.is-decoding`, `.is-dock-entering`, `.is-dock-settling`, `.is-gliding`, `.is-swipe-armed`, `.is-swipe-settling`, `.is-swiping`, `.swipe-row`, `.swipe-row--actions`, `.swipe-row__action`, `.swipe-row__action--accent`, `.swipe-row__action--danger`, `.swipe-row__action--success`, `.swipe-row__action--warning`, `.swipe-row__actions`, `.swipe-row__actions--end`, `.swipe-row__actions--start`, `.swipe-row__card`, `.swipe-row__close`, `.swipe-row__content`, `.swipe-row__form`, `.swipe-row__hint`, `.swipe-row__under`, `.toast`
+`.btn--ghost`, `.btn--outline`, `.btn--subtle`, `.effect-beam`, `.effect-burst`, `.effect-burst__bit`, `.effect-decode__glyphs`, `.effect-decode__rest`, `.effect-decode__text`, `.effect-dock`, `.effect-dock-item`, `.effect-glide`, `.effect-positioned`, `.effect-ripple`, `.effect-shine`, `.effect-spotlight`, `.has-beam`, `.has-ripple`, `.input`, `.input--invalid`, `.is-decoding`, `.is-dock-entering`, `.is-dock-settling`, `.is-gliding`, `.is-swipe-armed`, `.is-swipe-settling`, `.is-swiping`, `.swipe-row`, `.swipe-row--actions`, `.swipe-row__action`, `.swipe-row__action--accent`, `.swipe-row__action--danger`, `.swipe-row__action--success`, `.swipe-row__action--warning`, `.swipe-row__actions`, `.swipe-row__actions--end`, `.swipe-row__actions--start`, `.swipe-row__card`, `.swipe-row__close`, `.swipe-row__content`, `.swipe-row__form`, `.swipe-row__hint`, `.swipe-row__toggle`, `.swipe-row__under`, `.toast`
 
 ## Behaviour
 

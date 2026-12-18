@@ -21,9 +21,10 @@ live bridge `ui.live: true` loads) and for the browser's own `offline` /
 `online`, so it is useful on a plain page too. It never opens a socket.
 Rendered empty: after `delay` ms of a lost connection it shows
 `labels.lost` (or `labels.offline`), and on reconnect `labels.restored`
-for `linger` ms before it leaves. The root is a polite `role="status"`
-that is in the page from the start, so a screen reader hears each
-change. `live-status:change` (`detail: { state }`, one of `lost`,
+for `linger` ms before it leaves. Each change is said through
+`uiLive.announce` — a lost connection at once (assertive), the return
+politely — so a screen reader hears it even while a modal dialog is
+open (everything outside one is inert). `live-status:change` (`detail: { state }`, one of `lost`,
 `offline`, `restored`, `idle`) bubbles from it. Without the script it
 stays empty.
 
@@ -32,6 +33,10 @@ container: render it first in `<body>` or in a layout's header slot.
 The `inline` variant sits in a row of navbar actions and takes no room
 while there is nothing to say. A deliberate `rapid.live.disconnect()`
 reads as a lost connection too: the bridge emits the same event.
+
+Which to use: LiveStatus is only about the connection; a `Banner` is a
+page-level notice the server decides on (maintenance, a plan nudge); an
+`Alert` is a notice inside the content it is about.
 
 ## Types
 
@@ -80,7 +85,7 @@ LiveStatus()
 ```
 
 ```html
-<div class="live-status live-status--bar" id="live-status" role="status" aria-live="polite" aria-atomic="true" data-live-status="" data-live-status-delay="1500" data-live-status-linger="2500" data-label-lost="Connection lost. Reconnecting…" data-label-offline="You are offline." data-label-restored="Back online">
+<div class="live-status live-status--bar" id="live-status" data-live-status="" data-live-status-delay="1500" data-live-status-linger="2500" data-label-lost="Connection lost. Reconnecting…" data-label-offline="You are offline." data-label-restored="Back online">
   <span class="live-status__body" data-live-status-body hidden>
     <span class="live-status__dot" aria-hidden="true"></span>
     <span class="live-status__text" data-live-status-text></span>
@@ -100,7 +105,7 @@ LiveStatus({
 ```
 
 ```html
-<span class="live-status live-status--inline" id="nav-live" role="status" aria-live="polite" aria-atomic="true" data-live-status="" data-live-status-delay="3000" data-live-status-linger="2500" data-label-lost="Reconnecting…" data-label-offline="You are offline." data-label-restored="Live again">
+<span class="live-status live-status--inline" id="nav-live" data-live-status="" data-live-status-delay="3000" data-live-status-linger="2500" data-label-lost="Reconnecting…" data-label-offline="You are offline." data-label-restored="Live again">
   <span class="live-status__body" data-live-status-body hidden>
     <span class="live-status__dot" aria-hidden="true"></span>
     <span class="live-status__text" data-live-status-text></span>

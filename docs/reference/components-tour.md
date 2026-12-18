@@ -71,10 +71,8 @@ Where the card sits relative to the step's target; flipped by the script when th
 | `id` | `string` | yes | Required: `data-tour-start="#<id>"` on any element starts it. |
 | `steps` | `TourStep[]` | yes |  |
 | `ariaLabel` | `string` |  | Accessible name of the dialog. @default `labels.name` ("Tour") |
-| `label` | `string` |  | Older name of `ariaLabel`: still honoured, and `ariaLabel` wins when both are set. **Deprecated.** Use `ariaLabel`. |
 | `startOn` | `TourStart` |  | Default: "manual". |
 | `storageKey` | `string` |  | A `localStorage` key under which finishing (or skipping) is recorded, so a `load` tour runs once per browser. Omit it and a `load` tour runs on every visit. |
-| `progress` | `string` |  | Older form of `labels.progress`: still honoured, and wins over it when both are set. **Deprecated.** Use `labels.progress`. |
 | `labels` | `Partial` |  | Built-in text — the buttons, the progress line, the dialog's name; see `TourLabels`. |
 | `attrs` | `Attrs` |  |  |
 
@@ -95,7 +93,7 @@ Tour({
   id: "first-run",
   startOn: "load",
   storageKey: "tour:first-run",
-  label: "Welcome tour",
+  ariaLabel: "Welcome tour",
   steps: [
     { target: "#new-project", title: "Create a project", body: "Everything starts here." },
     { target: "#search", placement: "end", title: "Find anything", body: "Or press ⌘K anywhere." },
@@ -112,15 +110,15 @@ Tour({
     <ol class="tour__steps">
       <li class="tour__step" data-tour-step="" data-target="#new-project" data-placement="bottom" hidden="" id="first-run-step-1">
         <h3 class="tour__title" id="first-run-step-1-title">Create a project</h3>
-        <div class="tour__body">Everything starts here.</div>
+        <div class="tour__body" id="first-run-step-1-body">Everything starts here.</div>
       </li>
       <li class="tour__step" data-tour-step="" data-target="#search" data-placement="end" hidden="" id="first-run-step-2">
         <h3 class="tour__title" id="first-run-step-2-title">Find anything</h3>
-        <div class="tour__body">Or press ⌘K anywhere.</div>
+        <div class="tour__body" id="first-run-step-2-body">Or press ⌘K anywhere.</div>
       </li>
       <li class="tour__step" data-tour-step="" data-placement="bottom" hidden="" id="first-run-step-3">
         <h3 class="tour__title" id="first-run-step-3-title">That is it</h3>
-        <div class="tour__body">Replay this tour from the help menu at any time.</div>
+        <div class="tour__body" id="first-run-step-3-body">Replay this tour from the help menu at any time.</div>
       </li>
     </ol>
     <div class="tour__footer">

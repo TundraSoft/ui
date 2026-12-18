@@ -59,7 +59,7 @@ AuthLayout({
 
 ```html
 <div class="layout layout--auth layout--auth-split">
-  <section class="layout__auth-narrative">
+  <section class="layout__auth-narrative" data-ground="inverse">
     <h2>Welcome back</h2>
     <p>Invoices, payments and reports in one place.</p>
   </section>

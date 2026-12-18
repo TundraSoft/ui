@@ -67,12 +67,11 @@ Where the desktop collapse toggle sits.
 | `items` | `MenuItem[]` |  | The main links. |
 | `sections` | `SidebarSection[]` |  | Labelled groups after `items`, in the same nav. |
 | `foot` | `Html` |  | Above the collapse toggle, pinned to the bottom: a usage card, a help link. Hidden on the collapsed rail — a theme's unlayered `.sidebar--collapsed .sidebar__foot` rule restyles it there instead. |
-| `navLabel` | `string` |  | Older form of `labels.nav`: still honoured, and wins over it when both are set. **Deprecated.** Use `labels.nav`. |
 | `collapsible` | `boolean | { position?: SidebarTogglePosition; shortcut?: string }` |  | Adds a desktop-only "collapse to icons" toggle (§ mini sidebar). Needs `id` set — the toggle targets it by selector. `true` puts it at the foot; `{ position: "edge" }` makes it a small round button straddling the sidebar's end border at the top (Linear/Notion style), and the nav scrolls between a fixed head and foot. |
 | `collapsed` | `boolean` |  | Render the sidebar collapsed (`true`) or expanded (`false`) and make that the stored choice: a value given here wins over the one collapse-sidebar.js keeps in localStorage, so there is no snap from full width to the rail after the first paint. Pair with the `sidebar:collapse` event (`detail.collapsed`): store it in a cookie and pass it back here on the next render. Unset, the stored choice applies once the script runs. Needs `collapsible`. |
-| `resizable` | `boolean` |  | From 992px, a handle on the sidebar's end edge drags its width between `--sidebar-min-width` and `--sidebar-max-width` (also the arrow keys, Home and End; a double-click goes back to the theme's width). The width is `--layout-sidebar-width` on the sidebar, kept in localStorage per sidebar id; `sidebar:resize` (`detail.width`, px) fires on a change. Not while collapsed. Needs `id`. |
+| `resizable` | `boolean` |  | From 992px, a handle on the sidebar's end edge drags its width between `--sidebar-min-width` and `--sidebar-max-width` (also the arrow keys, Home and End; a double-click goes back to the theme's width). The width is `--layout-sidebar-width` on the sidebar, kept in localStorage per sidebar id; `sidebar:resize` (`detail.width`, px) fires on a change. Not while collapsed. Needs `id`. A pointer can only drag it (the keys and collapsing to the rail are the single-press ways), so keep it an enhancement over a width that already works. |
+| `size` | `MenuSize` |  | Row height of the links (`Menu`'s size; `data-density` retunes it). @default "md" |
 | `closeButton` | `boolean` |  | A close (×) button at the top of the off-canvas drawer (below 992px, with script), after the brand: a `[data-toggle-close]` that closes the drawer and returns focus to the toggle that opened it. Needs `id`. Never shown on desktop. @default true |
-| `closeLabel` | `string` |  | Older form of `labels.close`: still honoured, and wins over it when both are set. **Deprecated.** Use `labels.close`. |
 | `labels` | `Partial` |  | Built-in text; see `SidebarLabels`. |
 | `attrs` | `Attrs` |  |  |
 
@@ -154,7 +153,7 @@ Sidebar({
 
 ### An app console: an action and a switcher on top, groups, a usage card, the toggle on the edge
 
-Text in `.sidebar__label` folds to its icon on the collapsed rail; `foot` hides there; `navLabel` names the nav.
+Text in `.sidebar__label` folds to its icon on the collapsed rail; `foot` hides there; `labels.nav` names the nav.
 
 ```ts
 Sidebar({
@@ -190,7 +189,7 @@ Sidebar({
         attrs: { "aria-label": "Links used" },
       })}<a class="text-sm" href="/billing">Upgrade</a></div>
   `,
-  navLabel: "Console",
+  labels: { nav: "Console" },
   collapsible: { position: "edge" },
 })
 ```
@@ -319,7 +318,7 @@ Sidebar({
       </li>
     </ul>
   </nav>
-  <button type="button" class="sidebar__collapse-toggle js-only" data-collapse="#app-nav" aria-expanded="false" aria-controls="app-nav" aria-label="Expand sidebar" data-label-collapse="Collapse sidebar" data-label-expand="Expand sidebar" data-collapse-key="[" aria-keyshortcuts="[">
+  <button type="button" class="sidebar__collapse-toggle js-only" data-collapse="#app-nav" aria-expanded="false" aria-controls="app-nav" aria-label="Expand sidebar" data-label-collapse="Collapse sidebar" data-label-expand="Expand sidebar" data-shortcut="[" data-shortcut-label="Collapse sidebar" data-shortcut-activate="" aria-keyshortcuts="[">
     <span class="sidebar__collapse-icon" aria-hidden="true">
       <svg width="16" height="16" width="2" …>…</svg>
     </span>
@@ -333,4 +332,4 @@ Sidebar({
 
 Classes defined by `components/sidebar/sidebar.css` — structural, token-driven; override from an unlayered stylesheet (see [Theming](../UI-Theming.md)):
 
-`.btn`, `.is-closing`, `.is-open`, `.js`, `.layout__body`, `.menu__badge`, `.menu__caret`, `.menu__flyout-title`, `.menu__icon`, `.menu__link`, `.menu__link--alert`, `.menu__link--current-parent`, `.menu__link-label`, `.menu__list`, `.menu__sublist`, `.menu__sublist--flyout`, `.sidebar`, `.sidebar--collapsed`, `.sidebar--has-close`, `.sidebar--resizable`, `.sidebar--toggle-edge`, `.sidebar__brand`, `.sidebar__brand-label`, `.sidebar__brand-mark`, `.sidebar__close`, `.sidebar__close--flow`, `.sidebar__collapse-icon`, `.sidebar__collapse-label`, `.sidebar__collapse-toggle`, `.sidebar__collapse-toggle--edge`, `.sidebar__foot`, `.sidebar__head`, `.sidebar__label`, `.sidebar__nav`, `.sidebar__resize`, `.sidebar__section`, `.sidebar__section-label`
+`.btn`, `.is-closing`, `.is-open`, `.js`, `.layout__body`, `.menu__badge`, `.menu__caret`, `.menu__disclosure`, `.menu__flyout-title`, `.menu__icon`, `.menu__item--split`, `.menu__link`, `.menu__link--alert`, `.menu__link--current-parent`, `.menu__link-label`, `.menu__list`, `.menu__shortcut`, `.menu__sublist`, `.menu__sublist--flyout`, `.sidebar`, `.sidebar--collapsed`, `.sidebar--has-close`, `.sidebar--resizable`, `.sidebar--toggle-edge`, `.sidebar__brand`, `.sidebar__brand-label`, `.sidebar__brand-mark`, `.sidebar__close`, `.sidebar__close--flow`, `.sidebar__collapse-icon`, `.sidebar__collapse-label`, `.sidebar__collapse-toggle`, `.sidebar__collapse-toggle--edge`, `.sidebar__foot`, `.sidebar__head`, `.sidebar__label`, `.sidebar__nav`, `.sidebar__resize`, `.sidebar__section`, `.sidebar__section-label`

@@ -14,7 +14,9 @@ Shown on its demo page (`deno task build:demos`, then `demo/layouts/docs.html`).
 DocsLayout(props: DocsLayoutProps): Html
 ```
 
-Nav · content · table of contents.
+Nav · content · table of contents. Below 992px the nav is an off-canvas
+drawer: the root carries `data-layout-drawer="#<navId>"` (the hook drawer
+behaviour keys off) and the page under an open drawer does not scroll.
 
 ## Types
 
@@ -70,7 +72,7 @@ DocsLayout({
 ```
 
 ```html
-<div class="layout layout--docs">
+<div class="layout layout--docs" data-layout-drawer="#docs-nav">
   <header class="layout__header">
     <button type="button" class="navbar__toggle navbar__toggle--sidebar js-only layout__drawer-toggle" data-toggle="#docs-nav" data-toggle-class="" aria-expanded="false" aria-controls="docs-nav" aria-label="Open navigation">
       <span class="navbar__toggle-icon" aria-hidden="true">

@@ -108,23 +108,32 @@ Whether changed lines are marked whole (`line`) or down to the words that change
 
 ### `DiffViewMode`
 
-One column of changes (`unified`), old beside new (`split`), or one
-column where a changed line and its replacement are drawn once with the
-removed words struck and the added words underlined in place
-(`inline`, for prose: two versions of a note or a post). `inline` needs
-{@link DiffLine.words}; a line without them is drawn as in `unified`.
+`unified`: one column of changes. `split`: old beside new, always (a
+narrow box scrolls sideways). `inline`: a changed line once, its words
+marked. `auto`: split while the view is at least 40rem wide, and below
+that the same rows stacked into one column (each old line above its
+new one) — the choice for a page a phone also opens.
 
 - `"unified"`
 - `"split"`
 - `"inline"`
+- `"auto"`
 
 ### `DiffViewSize`
 
-How tall the view may grow before it scrolls inside itself: 12 / 20 / 32 rem.
+How tall the view may grow before it scrolls inside itself: the kit's `maxHeight` scale, 15 / 24 / 36rem.
 
 - `"sm"`
 - `"md"`
 - `"lg"`
+
+### `DiffViewLabels`
+
+The words a `DiffView` prints of its own.
+
+| Prop | Type | Required | Description |
+| --- | --- | --- | --- |
+| `region` | `string` | yes | The scroll box's name while it is a tab stop: the view's `title` wins. @default "Changes" |
 
 ### `DiffViewProps`
 
@@ -137,7 +146,12 @@ How tall the view may grow before it scrolls inside itself: 12 / 20 / 32 rem.
 | `stats` | `boolean` |  | Show `+N −M` in the header. @default true |
 | `wrap` | `boolean` |  | Wrap long lines instead of scrolling sideways. |
 | `maxHeight` | `DiffViewSize` |  | Cap the height; the view scrolls inside itself past it. |
+| `labels` | `Partial` |  | Built-in text, any subset replaced — see {@link DiffViewLabels}. |
 | `attrs` | `Attrs` |  |  |
+
+## Constants
+
+- `DIFF_VIEW_LABELS`: `DiffViewLabels` — English defaults of {@link DiffViewLabels}.
 
 ## Usage
 
@@ -166,7 +180,7 @@ DiffView({
       <span class="diff__stat diff__stat--remove">&minus;2</span>
     </span>
   </div>
-  <div class="diff__scroll">
+  <div class="diff__scroll" tabindex="0" role="group" aria-label="deno.json" data-scroll-focus="">
     <table class="diff__table">
       <tbody>
         <tr class="diff__line diff__line--context">
@@ -234,7 +248,7 @@ DiffView({
       <span class="diff__stat diff__stat--remove">&minus;1</span>
     </span>
   </div>
-  <div class="diff__scroll" tabindex="0">
+  <div class="diff__scroll" tabindex="0" role="group" aria-label="Changes" data-scroll-focus="">
     <table class="diff__table">
       <tbody>
         <tr class="diff__line diff__line--meta">
@@ -290,7 +304,7 @@ DiffView({
       <span class="diff__stat diff__stat--remove">&minus;1</span>
     </span>
   </div>
-  <div class="diff__scroll">
+  <div class="diff__scroll" role="group" aria-label="v3 → v4" data-scroll-focus="">
     <table class="diff__table">
       <tbody>
         <tr class="diff__line diff__line--change">
@@ -335,7 +349,7 @@ return DiffView({
 
 ```html
 <div class="diff diff--unified" data-diff>
-  <div class="diff__scroll">
+  <div class="diff__scroll" tabindex="0" role="group" aria-label="Changes" data-scroll-focus="">
     <table class="diff__table">
       <tbody>
         <tr class="diff__line diff__line--remove">
@@ -366,4 +380,4 @@ return DiffView({
 
 Classes defined by `components/diff/diff.css` — structural, token-driven; override from an unlayered stylesheet (see [Theming](../UI-Theming.md)):
 
-`.diff`, `.diff--inline`, `.diff--lg`, `.diff--md`, `.diff--sm`, `.diff--split`, `.diff--wrap`, `.diff__header`, `.diff__line--add`, `.diff__line--change`, `.diff__line--meta`, `.diff__line--remove`, `.diff__no`, `.diff__no--add`, `.diff__no--empty`, `.diff__no--remove`, `.diff__scroll`, `.diff__stat--add`, `.diff__stat--remove`, `.diff__stats`, `.diff__table`, `.diff__text`, `.diff__text--add`, `.diff__text--empty`, `.diff__text--remove`, `.diff__title`, `.diff__word`, `.diff__word--add`, `.diff__word--remove`
+`.diff`, `.diff--auto`, `.diff--inline`, `.diff--lg`, `.diff--md`, `.diff--sm`, `.diff--split`, `.diff--wrap`, `.diff__header`, `.diff__line`, `.diff__line--add`, `.diff__line--change`, `.diff__line--context`, `.diff__line--meta`, `.diff__line--remove`, `.diff__no`, `.diff__no--add`, `.diff__no--empty`, `.diff__no--remove`, `.diff__scroll`, `.diff__stat--add`, `.diff__stat--remove`, `.diff__stats`, `.diff__table`, `.diff__text`, `.diff__text--add`, `.diff__text--empty`, `.diff__text--remove`, `.diff__title`, `.diff__word`, `.diff__word--add`, `.diff__word--remove`

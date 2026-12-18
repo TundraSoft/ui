@@ -23,13 +23,26 @@ swap in the real fragment. Match the real content's box or it will jump.
 SkeletonTable(props = …: SkeletonTableProps): Html
 ```
 
+A table-shaped placeholder: a polite `role="status"` that says
+"Loading…" to a screen reader, the shapes hidden from it.
+
 ### `SkeletonCard`
 
 ```ts
-SkeletonCard(): Html
+SkeletonCard(props = …: SkeletonCardProps): Html
 ```
 
+A card-shaped placeholder, a `role="status"` like {@link SkeletonTable}.
+
 ## Types
+
+### `SkeletonLabels`
+
+What a skeleton block says while it stands in for content.
+
+| Prop | Type | Required | Description |
+| --- | --- | --- | --- |
+| `loading` | `string` | yes | Read by a screen reader in place of the shimmering shapes. @default "Loading…" |
 
 ### `SkeletonWidth`
 
@@ -58,6 +71,19 @@ ever emitted (CSP). Pick the step closest to the content's box.
 | --- | --- | --- | --- |
 | `rows` | `number` |  |  |
 | `columns` | `SkeletonWidth[][]` |  |  |
+| `labels` | `Partial` |  | Built-in text (see {@link SkeletonLabels}). |
+| `attrs` | `Attrs` |  | Attributes for the block; a `class` merges. |
+
+### `SkeletonCardProps`
+
+| Prop | Type | Required | Description |
+| --- | --- | --- | --- |
+| `labels` | `Partial` |  | Built-in text (see {@link SkeletonLabels}). |
+| `attrs` | `Attrs` |  | Attributes for the block; a `class` merges. |
+
+## Constants
+
+- `SKELETON_LABELS`: `SkeletonLabels` — English defaults of {@link SkeletonLabels}.
 
 ## Usage
 
@@ -78,7 +104,8 @@ html`
 
 ```html
 <div id="orders" data-load data-action="/fragments/orders">
-  <div class="skeleton-table" aria-busy="true">
+  <div class="skeleton-table" role="status" aria-busy="true">
+    <span class="sr-only">Loading…</span>
     <div class="skeleton-table__head">
       <span class="skeleton skeleton--text skeleton--w-sm" aria-hidden="true"></span>
       <span class="skeleton skeleton--text skeleton--w-xs" aria-hidden="true"></span>
@@ -109,7 +136,8 @@ SkeletonCard()
 ```
 
 ```html
-<div class="skeleton-card" aria-busy="true">
+<div class="skeleton-card" role="status" aria-busy="true">
+  <span class="sr-only">Loading…</span>
   <span class="skeleton skeleton--block" aria-hidden="true"></span>
   <span class="skeleton skeleton--title" aria-hidden="true"></span>
   <span class="skeleton skeleton--text skeleton--w-full" aria-hidden="true"></span>

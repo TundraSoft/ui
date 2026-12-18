@@ -18,7 +18,7 @@ A menu that opens at the pointer on right-click (or a long press on
 touch, Shift+F10 / the Menu key from the keyboard) on any element
 carrying `data-context-menu="#<id>"` (context-menu.js). It is placed at
 the pointer, flips to stay on screen, walks its items with the arrow
-keys, and closes on a pick, Escape, an outside click, a scroll or a
+keys, Home / End and type-ahead (→ / ← for a submenu), and closes on a pick, Escape, an outside click, a scroll or a
 resize — focus returns to the element it opened on. Rendered hidden;
 without the script the browser's own context menu stays.
 
@@ -29,9 +29,11 @@ without the script the browser's own context menu stays.
 | Prop | Type | Required | Description |
 | --- | --- | --- | --- |
 | `id` | `string` | yes | Required: triggers point at it with `data-context-menu="#<id>"`. |
-| `content` | `Html` | yes | The items — a `Menu({ items })`, or any list of `.menu__link` links and buttons. |
+| `content` | `Html` |  | The items — a `Menu({ items, menu: true })`, or any list of `.menu__link` links and buttons. |
+| `items` | `MenuItem[]` |  | The items in the kit's shared model (links, buttons with `attrs`, POSTs, `danger`, `disabled`, choices, separators, `shortcut` hints — see `MenuItem`). Wins over `content`. |
+| `csrfToken` | `string` |  | `view.csrfToken`, for `items` that `post`. |
+| `csrfField` | `string` |  | The form field rAPId's `csrf()` middleware reads. @default "_csrf" |
 | `ariaLabel` | `string` |  | Accessible name of the menu. |
-| `label` | `string` |  | The old name of `ariaLabel`, which wins when both are set. **Deprecated.** Use `ariaLabel`. |
 | `attrs` | `Attrs` |  |  |
 
 ## Usage
@@ -50,7 +52,7 @@ html`
     attrs: { "data-context-menu": "#file-menu", tabindex: "0" },
   })}${ContextMenu({
     id: "file-menu",
-    label: "File actions",
+    ariaLabel: "File actions",
     content: Menu({
       items: [
         { label: "Open", href: "/files/42" },
@@ -67,7 +69,7 @@ html`
   <div class="card__content">
     <div class="card__header">
       <div class="card__heading">
-        <div class="card__title">Quarterly report.pdf</div>
+        <h3 class="card__title">Quarterly report.pdf</h3>
       </div>
     </div>
     <div class="card__body">

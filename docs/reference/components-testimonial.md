@@ -14,7 +14,7 @@ Shown on its demo page (`deno task build:demos`, then `demo/components/testimoni
 Testimonial(props: TestimonialProps): Html
 ```
 
-One customer's words, with who said them.
+One customer's words, with who said them — and where, when `source` or `href` says.
 
 ### `TestimonialGrid`
 
@@ -32,7 +32,10 @@ The text `Testimonial` prints of its own.
 
 | Prop | Type | Required | Description |
 | --- | --- | --- | --- |
-| `rating` | `string` | yes | Accessible name of the star rating; `{n}` and `{max}` are filled. Default "{n} out of {max} stars". |
+| `rating` | `string` | yes | Accessible name of the star rating; `{value}` and `{max}` are filled (`{value}` exactly as given: 4.6 reads "4.6"). Default "{value} out of {max} stars". |
+| `openQuote` | `string` | yes | The opening mark of a text quote (testimonial.css reads it). A quote of paragraphs takes the page language's own marks (`quotes: auto`). Default "“". |
+| `closeQuote` | `string` | yes | The quote's closing mark. Default "”". |
+| `source` | `string` | yes | The link's text when `href` is set without a `source`. Default "Source". |
 
 ### `TestimonialVariant`
 
@@ -46,22 +49,33 @@ A bordered card, a plain quote on the page ground, or one large pull quote.
 
 | Prop | Type | Required | Description |
 | --- | --- | --- | --- |
-| `quote` | `string | Html` | yes |  |
+| `id` | `string` |  | Its id; the rating's derives from it (`<id>-rating`). Give one when a page shows two testimonials by the same name with fractional ratings. |
+| `quote` | `string | Html` | yes | Text, or block markup (`<p>`s) — the marks hang on its first and last paragraph. |
 | `name` | `string` | yes |  |
 | `role` | `string` |  | Title and company — "CTO, Northwind". |
 | `avatar` | `Html` |  | An `Avatar(...)`. |
 | `logo` | `Html` |  | The customer's logo (an `<img>` or an inline SVG), shown at the top. |
-| `rating` | `number` |  | 1–5, drawn as stars. |
+| `rating` | `number` |  | 0–5, drawn as a read-only `Rating` — a fraction drawn and read as it is (4.6 fills six tenths of the fifth star and reads "4.6 out of 5"). |
+| `source` | `string` |  | Where the quote was published — "G2", "Trustpilot". A link with `href`, plain text without. |
+| `href` | `string` |  | The page the quote was published on. |
+| `date` | `string` |  | When it was said, as shown — "March 2026". |
 | `variant` | `TestimonialVariant` |  | Default: "card". |
 | `labels` | `Partial` |  | Built-in text; see `TestimonialLabels`. |
 | `attrs` | `Attrs` |  |  |
+
+### `TestimonialGridColumns`
+
+Testimonials per row: one on a phone, two from 576px, `columns` from 992px.
+
+- `"2"`
+- `"3"`
 
 ### `TestimonialGridProps`
 
 | Prop | Type | Required | Description |
 | --- | --- | --- | --- |
 | `items` | `TestimonialProps[]` | yes |  |
-| `columns` | `"2" | "3"` |  | Columns from 768px up. @default "3" |
+| `columns` | `TestimonialGridColumns` |  | Default: "3". |
 | `labels` | `Partial` |  | Built-in text of every item (an item's own `labels` win); see `TestimonialLabels`. |
 | `attrs` | `Attrs` |  |  |
 
@@ -87,7 +101,7 @@ Testimonial({
 
 ```html
 <figure class="testimonial testimonial--large">
-  <blockquote class="testimonial__quote">We stopped chasing. The reminders go out, the money comes in.</blockquote>
+  <blockquote class="testimonial__quote" data-label-open-quote="“" data-label-close-quote="”">We stopped chasing. The reminders go out, the money comes in.</blockquote>
   <figcaption class="testimonial__by">
     <span class="testimonial__avatar">
       <span class="avatar avatar--sm">PN</span>
@@ -125,24 +139,24 @@ TestimonialGrid({
 ```html
 <div class="testimonial-grid testimonial-grid--3">
   <figure class="testimonial testimonial--card">
-    <span class="testimonial__rating" role="img" aria-label="5 out of 5 stars">
-      <span class="testimonial__star testimonial__star--on">
+    <span class="rating rating--readonly rating--sm testimonial__rating" id="testimonial-marcus-thorne-rating" role="img" aria-label="5 out of 5 stars">
+      <span class="rating__star rating__star--full" aria-hidden="true">
         <svg width="14" height="14" width="2" …>…</svg>
       </span>
-      <span class="testimonial__star testimonial__star--on">
+      <span class="rating__star rating__star--full" aria-hidden="true">
         <svg width="14" height="14" width="2" …>…</svg>
       </span>
-      <span class="testimonial__star testimonial__star--on">
+      <span class="rating__star rating__star--full" aria-hidden="true">
         <svg width="14" height="14" width="2" …>…</svg>
       </span>
-      <span class="testimonial__star testimonial__star--on">
+      <span class="rating__star rating__star--full" aria-hidden="true">
         <svg width="14" height="14" width="2" …>…</svg>
       </span>
-      <span class="testimonial__star testimonial__star--on">
+      <span class="rating__star rating__star--full" aria-hidden="true">
         <svg width="14" height="14" width="2" …>…</svg>
       </span>
     </span>
-    <blockquote class="testimonial__quote">Days-sales-outstanding went from 41 to 19.</blockquote>
+    <blockquote class="testimonial__quote" data-label-open-quote="“" data-label-close-quote="”">Days-sales-outstanding went from 41 to 19.</blockquote>
     <figcaption class="testimonial__by">
       <span class="testimonial__who">
         <span class="testimonial__name">Marcus Thorne</span>
@@ -151,24 +165,24 @@ TestimonialGrid({
     </figcaption>
   </figure>
   <figure class="testimonial testimonial--card">
-    <span class="testimonial__rating" role="img" aria-label="4 out of 5 stars">
-      <span class="testimonial__star testimonial__star--on">
+    <span class="rating rating--readonly rating--sm testimonial__rating" id="testimonial-jamie-sun-rating" role="img" aria-label="4 out of 5 stars">
+      <span class="rating__star rating__star--full" aria-hidden="true">
         <svg width="14" height="14" width="2" …>…</svg>
       </span>
-      <span class="testimonial__star testimonial__star--on">
+      <span class="rating__star rating__star--full" aria-hidden="true">
         <svg width="14" height="14" width="2" …>…</svg>
       </span>
-      <span class="testimonial__star testimonial__star--on">
+      <span class="rating__star rating__star--full" aria-hidden="true">
         <svg width="14" height="14" width="2" …>…</svg>
       </span>
-      <span class="testimonial__star testimonial__star--on">
+      <span class="rating__star rating__star--full" aria-hidden="true">
         <svg width="14" height="14" width="2" …>…</svg>
       </span>
-      <span class="testimonial__star">
+      <span class="rating__star" aria-hidden="true">
         <svg width="14" height="14" width="2" …>…</svg>
       </span>
     </span>
-    <blockquote class="testimonial__quote">The first tool our accountant kept.</blockquote>
+    <blockquote class="testimonial__quote" data-label-open-quote="“" data-label-close-quote="”">The first tool our accountant kept.</blockquote>
     <figcaption class="testimonial__by">
       <span class="testimonial__who">
         <span class="testimonial__name">Jamie Sun</span>
@@ -177,24 +191,24 @@ TestimonialGrid({
     </figcaption>
   </figure>
   <figure class="testimonial testimonial--card">
-    <span class="testimonial__rating" role="img" aria-label="5 out of 5 stars">
-      <span class="testimonial__star testimonial__star--on">
+    <span class="rating rating--readonly rating--sm testimonial__rating" id="testimonial-alex-rivera-rating" role="img" aria-label="5 out of 5 stars">
+      <span class="rating__star rating__star--full" aria-hidden="true">
         <svg width="14" height="14" width="2" …>…</svg>
       </span>
-      <span class="testimonial__star testimonial__star--on">
+      <span class="rating__star rating__star--full" aria-hidden="true">
         <svg width="14" height="14" width="2" …>…</svg>
       </span>
-      <span class="testimonial__star testimonial__star--on">
+      <span class="rating__star rating__star--full" aria-hidden="true">
         <svg width="14" height="14" width="2" …>…</svg>
       </span>
-      <span class="testimonial__star testimonial__star--on">
+      <span class="rating__star rating__star--full" aria-hidden="true">
         <svg width="14" height="14" width="2" …>…</svg>
       </span>
-      <span class="testimonial__star testimonial__star--on">
+      <span class="rating__star rating__star--full" aria-hidden="true">
         <svg width="14" height="14" width="2" …>…</svg>
       </span>
     </span>
-    <blockquote class="testimonial__quote">Set up in an afternoon.</blockquote>
+    <blockquote class="testimonial__quote" data-label-open-quote="“" data-label-close-quote="”">Set up in an afternoon.</blockquote>
     <figcaption class="testimonial__by">
       <span class="testimonial__who">
         <span class="testimonial__name">Alex Rivera</span>
@@ -209,4 +223,4 @@ TestimonialGrid({
 
 Classes defined by `components/testimonial/testimonial.css` — structural, token-driven; override from an unlayered stylesheet (see [Theming](../UI-Theming.md)):
 
-`.testimonial`, `.testimonial--card`, `.testimonial--large`, `.testimonial-grid`, `.testimonial-grid--2`, `.testimonial-grid--3`, `.testimonial__avatar`, `.testimonial__by`, `.testimonial__logo`, `.testimonial__name`, `.testimonial__quote`, `.testimonial__rating`, `.testimonial__role`, `.testimonial__star`, `.testimonial__star--on`, `.testimonial__who`
+`.testimonial`, `.testimonial--card`, `.testimonial--large`, `.testimonial-grid`, `.testimonial-grid--3`, `.testimonial__avatar`, `.testimonial__by`, `.testimonial__logo`, `.testimonial__meta`, `.testimonial__name`, `.testimonial__quote`, `.testimonial__quote--blocks`, `.testimonial__rating`, `.testimonial__role`, `.testimonial__source`, `.testimonial__who`

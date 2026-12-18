@@ -82,6 +82,18 @@ reveal.js animates from `from` once on first sight, writing the same
 `Intl.NumberFormat` output each frame, and ends on the exact text it
 was given. `format: "percent"` takes a fraction (0.42 → 42%).
 
+It never shows the answer and then snaps down: a figure the script
+finds off screen is set to `from` at once and counts on its first
+pixel in view, one already on screen counts straight away. While it
+counts it keeps the final figure's width (tabular figures, the width
+reserved), so nothing beside it moves, and a screen reader reads the
+final figure, never the running one.
+
+CountUp or `RollingNumber`? CountUp is a landing-page figure that
+arrives once, on first sight. RollingNumber is a live value that rolls
+from one figure to the next whenever it changes (a price, a count
+pushed by the server).
+
 ### `ScrollSteps`
 
 ```ts
@@ -176,12 +188,22 @@ How far a parallax block drifts against the scroll: a tenth, a fifth or a third 
 - `"medium"`
 - `"fast"`
 
+### `ParallaxDirection`
+
+Which way a parallax block may drift: either way, or only down from
+where it rests (it never rises over what sits above it).
+
+- `"both"`
+- `"down"`
+
 ### `ParallaxProps`
 
 | Prop | Type | Required | Description |
 | --- | --- | --- | --- |
 | `content` | `Html` | yes |  |
 | `speed` | `ParallaxSpeed` |  | Default: "medium". |
+| `minWidth` | `number` |  | The narrowest viewport, in px, the block drifts at; below it it rests (a picture that sits beside text only from 992px, say). |
+| `direction` | `ParallaxDirection` |  | Default: "both". |
 | `attrs` | `Attrs` |  |  |
 
 ### `LazySectionProps`
@@ -220,12 +242,16 @@ How long a counted number takes to arrive: 600 / 1200 / 2000 ms.
 
 ### `CountUpFormat`
 
-How a counted number is written: with a locale's grouping, compacted (1.2K), as a percent, or as money.
+How a counted number is written — the same vocabulary as a `Chart`'s
+`format` (`ChartFormat`): with a locale's grouping (`number`), whole
+(`integer`), compacted (`compact`, 1.2K), as a percent of a fraction
+(`percent`, 0.42 → 42%), as money (`currency:EUR`), with a unit
+(`unit:kilometer`), or `{ intl, prefix, suffix }` — `Intl.NumberFormat`
+options plus text either side.
 
-- `"number"`
-- `"compact"`
-- `"percent"`
-- `currency:${string}`
+```ts
+type CountUpFormat = ChartFormat
+```
 
 ### `CountUpTag`
 
@@ -386,7 +412,7 @@ RevealGroup({
       <div class="card__content">
         <div class="card__header">
           <div class="card__heading">
-            <div class="card__title">Send</div>
+            <h3 class="card__title">Send</h3>
           </div>
         </div>
         <div class="card__body">
@@ -400,7 +426,7 @@ RevealGroup({
       <div class="card__content">
         <div class="card__header">
           <div class="card__heading">
-            <div class="card__title">Chase</div>
+            <h3 class="card__title">Chase</h3>
           </div>
         </div>
         <div class="card__body">
@@ -414,7 +440,7 @@ RevealGroup({
       <div class="card__content">
         <div class="card__header">
           <div class="card__heading">
-            <div class="card__title">Collect</div>
+            <h3 class="card__title">Collect</h3>
           </div>
         </div>
         <div class="card__body">
@@ -446,7 +472,8 @@ html`
   <img src="/img/texture.png" width="1200" height="400" alt="">
 </div>
 <section class="lazy-section" id="customers" data-lazy-section="" data-action="/fragments/customers">
-  <div class="skeleton-card" aria-busy="true">
+  <div class="skeleton-card" role="status" aria-busy="true">
+    <span class="sr-only">Loading…</span>
     <span class="skeleton skeleton--block" aria-hidden="true"></span>
     <span class="skeleton skeleton--title" aria-hidden="true"></span>
     <span class="skeleton skeleton--text skeleton--w-full" aria-hidden="true"></span>
@@ -554,4 +581,4 @@ Classes defined by `components/reveal/reveal.css` — structural, token-driven; 
 
 `components/reveal/reveal.js` ships in `ui.js` (delegated on `document`, re-initialised after a rAPId swap).
 
-Attributes it reads or writes: `data-action`, `data-count-decimals`, `data-count-duration`, `data-count-format`, `data-count-from`, `data-count-locale`, `data-count-up`, `data-counting`, `data-lazy-inert`, `data-lazy-loading`, `data-lazy-margin`, `data-lazy-section`, `data-parallax`, `data-reveal`, `data-reveal-repeat`, `data-reveal-stagger`, `data-scroll-progress`, `data-scroll-step`, `data-scroll-step-media`, `data-scroll-steps`.
+Attributes it reads or writes: `data-action`, `data-count-decimals`, `data-count-duration`, `data-count-format`, `data-count-from`, `data-count-locale`, `data-count-up`, `data-counting`, `data-lazy-inert`, `data-lazy-loading`, `data-lazy-margin`, `data-lazy-section`, `data-parallax`, `data-parallax-dir`, `data-parallax-min`, `data-reveal`, `data-reveal-repeat`, `data-reveal-stagger`, `data-scroll-progress`, `data-scroll-step`, `data-scroll-step-media`, `data-scroll-steps`.

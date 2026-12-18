@@ -369,13 +369,19 @@ DataTable<Step>({
 
 ```html
 <div class="data-table" data-sortable="" data-sortable-orientation="vertical" data-label-instructions="Press Space or Enter to lift, the arrow keys to move, Space or Enter to drop, Escape to cancel." data-label-lifted="{item} lifted. Position {position} of {total}." data-label-moved="{item} moved to position {position} of {total}." data-label-dropped="{item} dropped at position {position} of {total}." data-label-cancelled="Reorder cancelled. {item} is back at position {position} of {total}." id="release-steps">
+  <template data-table-error-template>
+    <div class="data-table__error" role="alert" data-table-error>
+      <span class="data-table__error-text">The table could not be updated.</span>
+      <button type="button" class="btn btn--sm data-table__retry" data-table-retry>Try again</button>
+    </div>
+  </template>
   <div class="data-table__scroll">
     <table class="data-table__table">
       <thead>
         <tr>
-          <th class="">ORDER</th>
-          <th class="">STEP</th>
-          <th class="">OWNER</th>
+          <th class="">Order</th>
+          <th class="">Step</th>
+          <th class="">Owner</th>
         </tr>
       </thead>
       <tbody>

@@ -15,9 +15,14 @@ FeatureGrid(props: FeatureGridProps): Html
 ```
 
 "Why us" in three columns: an icon chip, a short title, a sentence.
-One column on a phone, two on a tablet, `columns` from a laptop up. A
-linked item is clickable as a whole (its title link stretches over it),
+One column on a phone, two from 576px, `columns` from 992px. A linked
+item is clickable as a whole (its title link stretches over it) and
+says so — an arrow after the title, an underline on hover or focus —
 so a card never carries a second "Learn more".
+
+The grid has no heading of its own: put it in a `Section` (its title,
+eyebrow, lead and actions) and give the items' titles the level under
+the section's (`headingLevel`).
 
 ## Types
 
@@ -36,6 +41,23 @@ Plain items on the page ground, or each in its own bordered card.
 - `"plain"`
 - `"cards"`
 
+### `FeatureGridAlign`
+
+Text alignment inside each item.
+
+- `"start"`
+- `"center"`
+
+### `FeatureGridHeadingLevel`
+
+The heading level of each item's title.
+
+- `"2"`
+- `"3"`
+- `"4"`
+- `"5"`
+- `"6"`
+
 ### `FeatureItem`
 
 | Prop | Type | Required | Description |
@@ -43,63 +65,74 @@ Plain items on the page ground, or each in its own bordered card.
 | `icon` | `Html` |  | An `Icon(...)`, drawn in a chip above the title. |
 | `title` | `string | Html` | yes |  |
 | `text` | `string | Html` | yes |  |
-| `href` | `string` |  | Makes the whole item a link (stretched over the card). |
+| `href` | `string` |  | Makes the whole item a link (stretched over the card), marked by an arrow after the title. |
 
 ### `FeatureGridProps`
 
 | Prop | Type | Required | Description |
 | --- | --- | --- | --- |
-| `title` | `string | Html` |  | A heading over the grid. |
-| `text` | `string | Html` |  | A line under the heading. |
 | `items` | `FeatureItem[]` | yes |  |
 | `columns` | `FeatureGridColumns` |  | Default: "3". |
 | `variant` | `FeatureGridVariant` |  | Default: "plain". |
-| `align` | `"start" | "center"` |  | Text alignment inside each item (and of the heading). @default "start" |
+| `align` | `FeatureGridAlign` |  | Default: "start". |
+| `headingLevel` | `FeatureGridHeadingLevel` |  | The items' titles' heading level — one below the heading the grid sits under. @default 3 |
 | `attrs` | `Attrs` |  |  |
 
 ## Usage
 
 Each example as the rAPId call and the HTML it renders — the markup a plain page writes by hand. Icons are inline SVG in the real output; they are shortened to `<svg …>…</svg>` here.
 
-### Three reasons, with icons
+### Three reasons, with icons, in a Section
+
+The Section carries the heading (an h2); the items' titles are h3s under it.
 
 ```ts
-FeatureGrid({
+Section({
   title: "Everything a month end needs",
-  items: [
-    { icon: Icon("send"), title: "Send in seconds", text: "Pick a customer, add the lines, send." },
-    { icon: Icon("clock"), title: "Chases itself", text: "Reminders go out until it is paid." },
-    { icon: Icon("shield"), title: "Bank-grade safety", text: "Payments run through a regulated provider." },
-  ],
+  content: FeatureGrid({
+    items: [
+      { icon: Icon("send"), title: "Send in seconds", text: "Pick a customer, add the lines, send." },
+      { icon: Icon("clock"), title: "Chases itself", text: "Reminders go out until it is paid." },
+      { icon: Icon("shield"), title: "Bank-grade safety", text: "Payments run through a regulated provider." },
+    ],
+  }),
 })
 ```
 
 ```html
-<section class="feature-grid feature-grid--3">
-  <div class="feature-grid__head">
-    <h2 class="feature-grid__heading">Everything a month end needs</h2>
-  </div>
-  <div class="feature-grid__items">
-    <div class="feature-grid__item">
-      <span class="feature-grid__icon" aria-hidden="true">
-        <svg width="20" height="20" width="2" …>…</svg>
-      </span>
-      <h3 class="feature-grid__title">Send in seconds</h3>
-      <p class="feature-grid__text">Pick a customer, add the lines, send.</p>
-    </div>
-    <div class="feature-grid__item">
-      <span class="feature-grid__icon" aria-hidden="true">
-        <svg width="20" height="20" width="2" …>…</svg>
-      </span>
-      <h3 class="feature-grid__title">Chases itself</h3>
-      <p class="feature-grid__text">Reminders go out until it is paid.</p>
-    </div>
-    <div class="feature-grid__item">
-      <span class="feature-grid__icon" aria-hidden="true">
-        <svg width="20" height="20" width="2" …>…</svg>
-      </span>
-      <h3 class="feature-grid__title">Bank-grade safety</h3>
-      <p class="feature-grid__text">Payments run through a regulated provider.</p>
+<section class="section">
+  <div class="section__inner">
+    <header class="section__header">
+      <div class="section__heading">
+        <h2 class="section__title">Everything a month end needs</h2>
+      </div>
+    </header>
+    <div class="section__content">
+      <div class="feature-grid feature-grid--3">
+        <div class="feature-grid__items">
+          <div class="feature-grid__item">
+            <span class="feature-grid__icon" aria-hidden="true">
+              <svg width="20" height="20" width="2" …>…</svg>
+            </span>
+            <h3 class="feature-grid__title">Send in seconds</h3>
+            <p class="feature-grid__text">Pick a customer, add the lines, send.</p>
+          </div>
+          <div class="feature-grid__item">
+            <span class="feature-grid__icon" aria-hidden="true">
+              <svg width="20" height="20" width="2" …>…</svg>
+            </span>
+            <h3 class="feature-grid__title">Chases itself</h3>
+            <p class="feature-grid__text">Reminders go out until it is paid.</p>
+          </div>
+          <div class="feature-grid__item">
+            <span class="feature-grid__icon" aria-hidden="true">
+              <svg width="20" height="20" width="2" …>…</svg>
+            </span>
+            <h3 class="feature-grid__title">Bank-grade safety</h3>
+            <p class="feature-grid__text">Payments run through a regulated provider.</p>
+          </div>
+        </div>
+      </div>
     </div>
   </div>
 </section>
@@ -107,7 +140,7 @@ FeatureGrid({
 
 ### Linked cards
 
-A linked item is clickable as a whole; the title carries the link.
+A linked item is clickable as a whole; the title carries the link and an arrow, and underlines on hover.
 
 ```ts
 FeatureGrid({
@@ -121,26 +154,36 @@ FeatureGrid({
 ```
 
 ```html
-<section class="feature-grid feature-grid--2 feature-grid--cards">
+<div class="feature-grid feature-grid--2 feature-grid--cards">
   <div class="feature-grid__items">
     <div class="feature-grid__item feature-grid__item--link">
       <h3 class="feature-grid__title">
-        <a class="feature-grid__link" href="/docs">Docs</a>
+        <a class="feature-grid__link" href="/docs">
+          Docs
+          <span class="feature-grid__arrow" aria-hidden="true">
+            <svg width="16" height="16" width="2" …>…</svg>
+          </span>
+        </a>
       </h3>
       <p class="feature-grid__text">Every endpoint, every field.</p>
     </div>
     <div class="feature-grid__item feature-grid__item--link">
       <h3 class="feature-grid__title">
-        <a class="feature-grid__link" href="/changelog">Changelog</a>
+        <a class="feature-grid__link" href="/changelog">
+          Changelog
+          <span class="feature-grid__arrow" aria-hidden="true">
+            <svg width="16" height="16" width="2" …>…</svg>
+          </span>
+        </a>
       </h3>
       <p class="feature-grid__text">What shipped this week.</p>
     </div>
   </div>
-</section>
+</div>
 ```
 
 ## CSS hooks
 
 Classes defined by `components/feature-grid/feature-grid.css` — structural, token-driven; override from an unlayered stylesheet (see [Theming](../UI-Theming.md)):
 
-`.feature-grid`, `.feature-grid--2`, `.feature-grid--3`, `.feature-grid--4`, `.feature-grid--cards`, `.feature-grid--center`, `.feature-grid__head`, `.feature-grid__heading`, `.feature-grid__icon`, `.feature-grid__item`, `.feature-grid__item--link`, `.feature-grid__items`, `.feature-grid__lead`, `.feature-grid__link`, `.feature-grid__text`, `.feature-grid__title`
+`.feature-grid`, `.feature-grid--2`, `.feature-grid--3`, `.feature-grid--4`, `.feature-grid--cards`, `.feature-grid--center`, `.feature-grid__arrow`, `.feature-grid__icon`, `.feature-grid__item`, `.feature-grid__item--link`, `.feature-grid__items`, `.feature-grid__link`, `.feature-grid__text`, `.feature-grid__title`

@@ -29,15 +29,48 @@ The text `Stat` prints of its own.
 | --- | --- | --- | --- |
 | `point` | `string` | yes | What a sparkline point is called when `sparklineLabels` has no name for it; `{n}` and `{total}` are filled. Default "{n} of {total}". |
 | `tip` | `string` | yes | The tooltip of a sparkline point; `{label}` and `{value}` are filled. Default "{label}: {value}". |
+| `up` | `string` | yes | Read before a trend that went up (the arrow is decorative). Default "Up". |
+| `down` | `string` | yes | Read before a trend that went down. Default "Down". |
+| `flat` | `string` | yes | Read before a trend that did not move. Default "No change". |
 
 ### `StatTone`
 
 - `"neutral"`
-- `"primary"`
+- `"accent"`
 - `"success"`
 - `"warning"`
 - `"danger"`
 - `"info"`
+
+### `StatTrendDirection`
+
+Which way a trend went: the arrow, and the words read before it.
+
+- `"up"`
+- `"down"`
+- `"flat"`
+
+### `StatTrendTone`
+
+Whether a trend is good news, which is not the same as its direction:
+churn going up is `negative`, costs going down `positive`.
+
+- `"positive"`
+- `"negative"`
+- `"neutral"`
+
+### `StatTrend`
+
+A change beside the value: `{ label: "+12.4%", direction: "up" }`. The
+colour says whether it is good news (`tone`), the arrow which way it
+went (`direction`) — two separate things, so a churn that rose reads as
+an up arrow in the danger colour.
+
+| Prop | Type | Required | Description |
+| --- | --- | --- | --- |
+| `label` | `string` | yes |  |
+| `direction` | `StatTrendDirection` |  | Default: "flat". |
+| `tone` | `StatTrendTone` |  | Default: `positive` for up, `negative` for down, `neutral` for flat. |
 
 ### `StatProps`
 
@@ -47,7 +80,7 @@ The text `Stat` prints of its own.
 | `value` | `string | Html` | yes |  |
 | `icon` | `Html` |  |  |
 | `tone` | `StatTone` |  |  |
-| `trend` | `{ label: string; up: boolean }` |  | e.g. `{ label: "+12.4%", up: true }` — rendered as a status badge beside the value. |
+| `trend` | `StatTrend` |  | A change beside the value, as a badge with an arrow — see {@link StatTrend}. |
 | `sparkline` | `number[]` |  | A small trend line under the value, drawn on the server as an inline SVG (a polyline and a soft fill) from these points — no chart engine, the same bytes on every render. Two or more numbers; the line fills the tile's width. Say what it shows in `sparklineLabel`. |
 | `sparklineLabel` | `string` |  | Accessible name of the sparkline, e.g. "Daily signups, rising". Without it the drawing is decorative. |
 | `sparklineLabels` | `string[]` |  | One label per point ("Mar", "Week 12"), shown with the value in the tooltip of that point's column (a native `<title>`, so no script). Without labels the tooltip reads "3 of 12: 48" (`labels.point`). |
@@ -67,7 +100,7 @@ Each example as the rAPId call and the HTML it renders — the markup a plain pa
 ### A KPI with its trend
 
 ```ts
-Stat({ label: "Revenue (30d)", value: "$48,200", trend: { label: "+12.4%", up: true } })
+Stat({ label: "Revenue (30d)", value: "$48,200", trend: { label: "+12.4%", direction: "up" } })
 ```
 
 ```html
@@ -76,7 +109,11 @@ Stat({ label: "Revenue (30d)", value: "$48,200", trend: { label: "+12.4%", up: t
   <span class="stat__row">
     <span class="stat__value">$48,200</span>
     <span class="stat__trend">
-      <span class="badge badge--success">+12.4%</span>
+      <span class="badge badge--success stat__trend-badge stat__trend-badge--up" data-trend="positive">
+        <svg width="12" height="12" width="2" …>…</svg>
+        <span class="sr-only">Up</span>
+        +12.4%
+      </span>
     </span>
   </span>
 </div>
@@ -90,8 +127,8 @@ The line is an inline SVG the server draws from the numbers — no chart engine 
 Stat({
   label: "Signups (30d)",
   value: "1,284",
-  tone: "primary",
-  trend: { label: "+8.2%", up: true },
+  tone: "accent",
+  trend: { label: "+8.2%", direction: "up" },
   sparkline: [12, 18, 14, 22, 26, 24, 31, 29, 36, 40],
   sparklineLabel: "Daily signups over the last 30 days, rising",
   sparklineLabels: [
@@ -110,12 +147,16 @@ Stat({
 ```
 
 ```html
-<div class="stat stat--primary">
+<div class="stat stat--accent">
   <span class="stat__label">Signups (30d)</span>
   <span class="stat__row">
     <span class="stat__value">1,284</span>
     <span class="stat__trend">
-      <span class="badge badge--success">+8.2%</span>
+      <span class="badge badge--success stat__trend-badge stat__trend-badge--up" data-trend="positive">
+        <svg width="12" height="12" width="2" …>…</svg>
+        <span class="sr-only">Up</span>
+        +8.2%
+      </span>
     </span>
   </span>
   <svg width="2" height="32" height="32" height="32" height="32" height="32" height="32" height="32" height="32" height="32" height="32" …>…</svg>
@@ -163,7 +204,7 @@ Card({
 
 Classes defined by `components/stat/stat.css` — structural, token-driven; override from an unlayered stylesheet (see [Theming](../UI-Theming.md)):
 
-`.card__body`, `.stat`, `.stat--danger`, `.stat--info`, `.stat--link`, `.stat--primary`, `.stat--success`, `.stat--warning`, `.stat--with-note`, `.stat__icon`, `.stat__label`, `.stat__link`, `.stat__link-icon`, `.stat__note`, `.stat__row`, `.stat__spark`, `.stat__spark-area`, `.stat__spark-hit`, `.stat__spark-line`, `.stat__spark-tip`, `.stat__trend`, `.stat__value`
+`.card__body`, `.stat`, `.stat--accent`, `.stat--danger`, `.stat--info`, `.stat--link`, `.stat--success`, `.stat--warning`, `.stat--with-note`, `.stat__icon`, `.stat__label`, `.stat__link`, `.stat__link-icon`, `.stat__note`, `.stat__row`, `.stat__spark`, `.stat__spark-area`, `.stat__spark-hit`, `.stat__spark-line`, `.stat__spark-tip`, `.stat__trend`, `.stat__value`
 
 ## Behaviour
 

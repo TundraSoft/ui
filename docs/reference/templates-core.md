@@ -76,8 +76,7 @@ nothing. Build it with `html` like any template (values stay escaped).
 | `scripts` | `typeOperator` |  | Extra scripts after ui.js, same path rules as `stylesheets`. An object form carries a subresource-integrity hash for a third-party CDN script (e.g. `APEXCHARTS` from `@tundralibs/ui/chart`). |
 | `head` | `DocumentSlot` |  | Extra `<head>` markup for every page (preconnects, icons, analytics), fixed or per request; see {@link DocumentSlot}. It follows this library's stylesheets, and a route's own `head` (rAPId's route `template` option, `RapidCoreData.head`) follows it. |
 | `bodyEnd` | `DocumentSlot` |  | Markup just before `</body>` for every page, after every script the core loads — embeds, deferred third-party tags — fixed or per request; see {@link DocumentSlot}. A route's own `bodyEnd` (`RapidCoreData.bodyEnd`) follows it. |
-| `toastRegion` | `boolean` |  | Render the shared `ToastRegion` every page gets. @default true |
-| `toastPosition` | `ToastPosition` |  | Where that region stacks its toasts. @default "bottom-end" |
+| `toastRegion` | `boolean | ToastRegionProps` |  | The shared `ToastRegion` every page gets: `false` for none, or its props (`position`, `stack`, `hotkey`, `labels`…). @default true |
 | `history` | `boolean` |  | Also load rAPId's opt-in history module (`/__rapid/history.js`) — pair with `ui: { history: true }`. @default false |
 | `live` | `boolean` |  | Also load rAPId's live bridge (`/__rapid/live.js`) — pair with `ui: { live: true }`. @default false |
 | `viewport` | `string` |  | The viewport meta's content — `"width=device-width, initial-scale=1, viewport-fit=cover"` for a layout that reads `env(safe-area-inset-*)`. Default: "width=device-width, initial-scale=1". |

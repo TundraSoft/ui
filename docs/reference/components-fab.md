@@ -15,8 +15,10 @@ Fab(props: FabProps): Html
 ```
 
 Floating action button: the one primary action a screen keeps within
-thumb's reach — fixed to a bottom corner, above the content. Add
-`attrs: { class: "fab--static" }` to show it in flow (docs, a catalogue).
+thumb's reach — fixed to a bottom corner, above the content, clear of a
+phone's home indicator and of a `RailLayout` tab bar
+(`--layout-tabbar-height`). Add `attrs: { class: "fab--static" }` to show
+it in flow (docs, a catalogue). With `actions` it is a speed dial.
 
 ## Types
 
@@ -35,8 +37,23 @@ Which bottom corner (or the centre) the button sits in.
 
 ### `FabSize`
 
+`sm` 40px, `md` 56px, `lg` 64px (`--fab-size`).
+
+- `"sm"`
 - `"md"`
 - `"lg"`
+
+### `FabAction`
+
+One action of a speed dial (`Fab({ actions })`).
+
+| Prop | Type | Required | Description |
+| --- | --- | --- | --- |
+| `label` | `string` | yes | Shown beside the action's round button, and its accessible name. |
+| `icon` | `Html` | yes |  |
+| `href` | `string` |  | A link; otherwise a button (hook it up through `attrs`). |
+| `disabled` | `boolean` |  | Off: announced as unavailable, dimmed, a press does nothing. |
+| `attrs` | `Attrs` |  | Attributes on the action's link or button. |
 
 ### `FabProps`
 
@@ -46,11 +63,12 @@ Which bottom corner (or the centre) the button sits in.
 | `icon` | `Html` | yes |  |
 | `label` | `string` | yes | The accessible name; shown beside the icon when `extended`. |
 | `extended` | `boolean` |  | A pill with the label visible. |
-| `href` | `string` |  | Makes it a link. |
+| `href` | `string` |  | Makes it a link. Ignored with `actions`. |
 | `position` | `FabPosition` |  |  |
 | `variant` | `FabVariant` |  |  |
-| `size` | `FabSize` |  |  |
-| `hideOnScroll` | `boolean` |  | fab.js hides it while the page scrolls down and shows it on the way up. |
+| `size` | `FabSize` |  | Default: "md". |
+| `hideOnScroll` | `boolean` |  | fab.js hides it while the page scrolls down and shows it on the way up; keyboard focus brings it back. |
+| `actions` | `FabAction[]` |  | A speed dial: two to five secondary actions the button opens, stacked above it, each a labelled round button (`items[0]` nearest the FAB). The FAB is then a menu button (`aria-haspopup="menu"`, `aria-expanded`): a click, Enter, Space or ↑/↓ opens the menu with focus on the first action; ↑/↓ walk it (wrapping), Home/End jump, Escape or a press outside closes it and focus returns to the FAB, Tab closes it and moves on. Its icon turns 45° while open (a plus becomes a ×; `--fab-dial-turn` retunes it). Without the script the actions are shown as a plain list of links and buttons. `attrs` (and `fab--static`) then go on the `.fab-dial` wrapper, which is what sits in the corner. Needs `id`. |
 | `attrs` | `Attrs` |  |  |
 
 ## Usage
@@ -104,10 +122,10 @@ Fab({
 
 Classes defined by `components/fab/fab.css` — structural, token-driven; override from an unlayered stylesheet (see [Theming](../UI-Theming.md)):
 
-`.fab`, `.fab--accent`, `.fab--center`, `.fab--extended`, `.fab--hidden`, `.fab--lg`, `.fab--start`, `.fab--static`, `.fab__icon`
+`.fab`, `.fab--accent`, `.fab--center`, `.fab--extended`, `.fab--hidden`, `.fab--lg`, `.fab--sm`, `.fab--start`, `.fab--static`, `.fab-dial`, `.fab-dial__icon`, `.fab-dial__item`, `.fab-dial__label`, `.fab-dial__menu`, `.fab__icon`
 
 ## Behaviour
 
 `components/fab/fab.js` ships in `ui.js` (delegated on `document`, re-initialised after a rAPId swap).
 
-Attributes it reads or writes: `data-fab-hide-on-scroll`.
+Attributes it reads or writes: `data-fab-dial`, `data-fab-dial-trigger`, `data-fab-hide-on-scroll`.

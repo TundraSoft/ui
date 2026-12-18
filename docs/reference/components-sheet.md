@@ -18,20 +18,22 @@ A side panel for a secondary task — a detail view, an edit form, a
 filter rail — that keeps the page behind it in sight. A native
 `<dialog>` opened with `.showModal()` (focus trap and `::backdrop` for
 free) by any element carrying `data-sheet-open="#<id>"`; closed by
-`[data-sheet-close]`, a click on the backdrop, or Escape. Slides in from
-`side` on a wide screen; below 768px it is always a bottom sheet with a
-drag handle, capped at 85vh, scrolling inside. The header and footer
-stay put while the body scrolls.
+`[data-sheet-close]`, a click on the backdrop, or Escape (`closable`,
+`dismissible` and `guard` narrow that). Slides in from `side` on a wide
+screen; below 768px it is always a bottom sheet with a drag handle,
+capped at 85% of the small viewport, scrolling inside, its footer clear
+of the home indicator. The header and footer stay put while the body
+scrolls. `sheet:open` (detail.opener) and `sheet:close` bubble from it.
 
 ## Types
 
 ### `SheetLabels`
 
-The text `Sheet` prints of its own.
+The text `Sheet` prints of its own: the same words as `Modal`'s.
 
-| Prop | Type | Required | Description |
-| --- | --- | --- | --- |
-| `close` | `string` | yes | Accessible name of the × button in the header. Default "Close". |
+```ts
+type SheetLabels = ModalLabels
+```
 
 ### `SheetSide`
 
@@ -60,10 +62,14 @@ Panel width (height for a bottom sheet): sm 20rem, md 28rem, lg 40rem.
 | `side` | `SheetSide` |  | Edge it slides in from. @default "end" |
 | `size` | `SheetSize` |  | Default: "md". |
 | `ariaLabel` | `string` |  | Accessible name when there is no visible title. |
-| `label` | `string` |  | Older name of `ariaLabel`: still honoured, and `ariaLabel` wins when both are set. **Deprecated.** Use `ariaLabel`. |
+| `describedBy` | `string` |  | Ids (space-separated) of what describes the sheet (`aria-describedby`), read after its name. |
+| `headingLevel` | `DialogHeadingLevel` |  | The title's heading level. @default 2 |
 | `labels` | `Partial` |  | Built-in text; see `SheetLabels`. |
 | `open` | `boolean` |  | Open as soon as it is on the page — on load, and when a swap puts it there (sheet.js). Re-render a form's sheet with `open` after a failed submit so its errors are in front of the person. |
-| `closable` | `boolean` |  | Draw no close button in the header (a flow that must finish). |
+| `closable` | `boolean` |  | `false`: a flow that must finish — no × in the header, and the backdrop and Escape do nothing either. Its own buttons (a footer's Cancel, `[data-sheet-close]`) are the only way out, so give it one. Default: true. |
+| `dismissible` | `boolean` |  | `false`: the × stays, but the backdrop and Escape do nothing, so a misclick never throws away a half-filled form. @default true |
+| `guard` | `boolean` |  | Ask before closing it while it holds unsaved input; see `Modal`'s `guard`. |
+| `resetOnClose` | `boolean` |  | Reset the forms inside whenever it closes; see `Modal`'s `resetOnClose`. |
 | `attrs` | `Attrs` |  |  |
 
 ## Constants
@@ -114,7 +120,7 @@ html`
         <svg width="16" height="16" width="2" …>…</svg>
       </button>
     </div>
-    <div class="sheet__body">
+    <div class="sheet__body" data-dropdown-clip>
       <form id="edit-member-form" method="post" action="/members/42" data-action="/members/42" data-target="#members">
         <div class="form-field">
           <label class="form-field__label" for="name">Name</label>
@@ -160,7 +166,7 @@ Sheet({
         <svg width="16" height="16" width="2" …>…</svg>
       </button>
     </div>
-    <div class="sheet__body">
+    <div class="sheet__body" data-dropdown-clip>
       <div class="form-field">
         <label class="form-field__label" for="email">Email</label>
         <input type="email" class="input input--invalid" id="email" name="email" value="grace@acme.com" aria-invalid="true">
@@ -178,7 +184,7 @@ Sheet({
 
 Classes defined by `components/sheet/sheet.css` — structural, token-driven; override from an unlayered stylesheet (see [Theming](../UI-Theming.md)):
 
-`.combobox--open`, `.datepicker--open`, `.sheet`, `.sheet--bottom`, `.sheet--end`, `.sheet--lg`, `.sheet--sm`, `.sheet--start`, `.sheet__body`, `.sheet__close`, `.sheet__footer`, `.sheet__handle`, `.sheet__header`, `.sheet__panel`, `.sheet__title`, `.timepicker--open`
+`.combobox--creating`, `.float-escaped`, `.sheet`, `.sheet--bottom`, `.sheet--end`, `.sheet--lg`, `.sheet--sm`, `.sheet--start`, `.sheet__body`, `.sheet__close`, `.sheet__footer`, `.sheet__handle`, `.sheet__header`, `.sheet__panel`, `.sheet__title`
 
 ## Behaviour
 

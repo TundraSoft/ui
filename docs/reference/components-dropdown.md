@@ -18,6 +18,13 @@ A trigger button and a floating panel. The panel caps at
 `--dropdown-max-height` and scrolls its content (the search box stays on
 top); every Dropdown is searchable unless `searchable: false`.
 
+Keyboard (APG menu button): ↓ / ↑ on the trigger open the panel with
+focus on the first / last item; in the panel ↑ ↓ walk the items, Home /
+End jump, a letter jumps to the next item starting with it (or goes to
+the search box), → / ← open and close a submenu, Escape closes with
+focus back on the trigger, and the panel closes once focus moves out of
+the dropdown.
+
 ## Types
 
 ### `DropdownLabels`
@@ -36,17 +43,19 @@ The words a `Dropdown` prints of its own.
 | --- | --- | --- | --- |
 | `id` | `string` | yes |  |
 | `trigger` | `string | Html` | yes |  |
-| `content` | `Html` | yes |  |
+| `content` | `Html` |  | The panel's content: any markup. Give `items` instead for a menu of actions. |
+| `items` | `MenuItem[]` |  | The panel as a menu (`role="menu"`) of the kit's shared item model — links, buttons with `attrs`, POSTs (`post`, with `csrfToken`), `danger` and `disabled` items, choices (`type: "checkbox" \| "radio"`), separators and `shortcut` hints (see `MenuItem`). Wins over `content`. |
+| `menuLabel` | `string` |  | Accessible name of the `items` menu. @default the trigger's text, when it is a string |
+| `csrfToken` | `string` |  | `view.csrfToken`, for `items` that `post`. |
+| `csrfField` | `string` |  | The form field rAPId's `csrf()` middleware reads. @default "_csrf" |
+| `size` | `ButtonSize` |  | Size of a plain-text trigger (`btn--sm` / `btn--lg`). @default "md" |
 | `align` | `"start" | "end"` |  |  |
 | `triggerClass` | `string` |  | Extra classes on the trigger, e.g. `btn btn--outline btn--icon` to make it the caret half of a split button inside a `ButtonGroup`. |
 | `searchable` | `boolean` |  | A search box above the content that filters its items as you type — the `<li>`s of a `Menu` (a parent stays while any child matches) or any `[data-dropdown-item]`. dropdown.js hides the box when the panel holds nothing to filter (a notifications panel, a form). It belongs to no form and is unnamed, so it never submits. @default true |
-| `searchPlaceholder` | `string` |  | Placeholder of the search box. Deprecated: use `labels.searchPlaceholder`. **Deprecated.** Use `labels.searchPlaceholder`. |
-| `searchLabel` | `string` |  | Accessible name of the search box. Deprecated: use `labels.search`. **Deprecated.** Use `labels.search`. |
-| `emptyText` | `string` |  | Shown when nothing matches the search. Deprecated: use `labels.empty`. **Deprecated.** Use `labels.empty`. |
 | `labels` | `Partial` |  | Built-in text, any subset replaced (see {@link DropdownLabels}). |
 | `triggerAttrs` | `Attrs` |  | Extra attributes on the trigger button (an `aria-label` for an icon trigger, a `data-*` hook). The trigger's own `data-toggle`, `aria-expanded` and `aria-controls` cannot be replaced; `class` merges. |
 | `panelAttrs` | `Attrs` |  | Extra attributes on the panel (a `role` and `aria-label`, a `data-*` hook); `class` merges. |
-| `focusFirst` | `boolean` |  | Opened from the keyboard, move focus to the panel's first item (when there is no search box to take it). @default false |
+| `focusFirst` | `boolean` |  | Opened from the keyboard (Enter or Space), move focus to the panel's first item even when a search box could take it. ↓ / ↑ on the trigger always open the panel with focus on the first / last item. @default false |
 | `attrs` | `Attrs` |  |  |
 
 ## Constants
@@ -65,8 +74,7 @@ Every Dropdown has a search box (`searchable: false` drops it); the panel caps a
 Dropdown({
   id: "jump",
   trigger: "Jump to project",
-  searchPlaceholder: "Filter projects…",
-  emptyText: "No project matches.",
+  labels: { searchPlaceholder: "Filter projects…", empty: "No project matches." },
   content: Menu({
     items: ["Atlas", "Borealis", "Cirrus", "Dynamo", "Ember", "Fjord"].map((label) => ({
       label,

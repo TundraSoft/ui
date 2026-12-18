@@ -28,7 +28,8 @@ ShortcutKeys(props: ShortcutKeysProps): Html
 A key spec drawn as keycaps, the `Kbd` component's markup: chords joined
 by `+`, the steps of a sequence by "then", alternatives by "or". The
 keyboard-shortcut dialog draws every entry this way; use it in a menu
-item, a tooltip or a help page so they read the same.
+item, a tooltip or a help page so they read the same. It is the kit's
+one key renderer: `Kbd` and the command palette's chips draw through it.
 
 ### `shortcutAttrs`
 
@@ -78,11 +79,19 @@ The text the keyboard-shortcut list prints of its own.
 | `help` | `string` | yes | The group of the dialog's own entry (`?`). @default "Help" |
 | `show` | `string` | yes | The dialog's own entry. @default "Show keyboard shortcuts" |
 
+### `ShortcutKeysSize`
+
+Keycap size: `sm` for a menu row or a tooltip.
+
+- `"sm"`
+- `"md"`
+
 ### `ShortcutKeysProps`
 
 | Prop | Type | Required | Description |
 | --- | --- | --- | --- |
 | `keys` | `string` | yes | A key spec: `"?"`, `"⌘+K"`, `"g b"` (g then b), `"j / k"` (j or k). |
+| `size` | `ShortcutKeysSize` |  | Default: "md". |
 | `labels` | `Partial` |  | Built-in text (`then`, `or`); see `ShortcutsLabels`. |
 | `attrs` | `Attrs` |  |  |
 
@@ -94,6 +103,7 @@ The text the keyboard-shortcut list prints of its own.
 | `label` | `string` | yes | What the shortcut does, as the dialog lists it ("Go to the board"). |
 | `group` | `string` |  | The dialog's heading it is listed under ("Navigation"). @default the dialog's `labels.other` |
 | `activate` | `boolean` |  | Press the element (`click()`) when its keys are typed: a link follows, a button runs. Never while typing in a field, never with a modifier the spec does not name; a sequence's next key must come within a second. shortcuts.js dispatches a cancelable `shortcut:activate` first (`detail.keys` is the alternative typed); preventing it keeps the click, for an element whose script handles the keys itself. |
+| `whenHidden` | `boolean` |  | With `activate`: also press the element while it is not rendered — a menu item in a closed Dropdown, a command in the closed palette. A disabled element, or one in an inert region or a closed dialog, still never fires. |
 
 ### `ShortcutsDialogProps`
 
@@ -139,7 +149,7 @@ html`<a${
       <svg width="16" height="16" width="2" …>…</svg>
     </button>
   </div>
-  <div class="modal__body">
+  <div class="modal__body" data-dropdown-clip>
     <input class="input shortcuts__filter" type="search" autocomplete="off" spellcheck="false" placeholder="Filter shortcuts" aria-label="Filter shortcuts" aria-controls="shortcuts-groups" data-shortcuts-filter>
     <div class="shortcuts__groups" id="shortcuts-groups" data-shortcuts-groups></div>
     <p class="shortcuts__empty" data-shortcuts-empty hidden>No shortcut matches.</p>
@@ -205,7 +215,7 @@ html`<button type="button" class="btn btn--ghost" data-shortcuts-open>Shortcuts 
 
 Classes defined by `components/shortcuts/shortcuts.css` — structural, token-driven; override from an unlayered stylesheet (see [Theming](../UI-Theming.md)):
 
-`.modal`, `.shortcut-keys`, `.shortcut-keys__word`, `.shortcuts__empty`, `.shortcuts__filter`, `.shortcuts__group`, `.shortcuts__groups`, `.shortcuts__heading`, `.shortcuts__keys`, `.shortcuts__label`, `.shortcuts__list`, `.shortcuts__row`
+`.kbd`, `.kbd--sm`, `.kbd__key`, `.kbd__plus`, `.modal`, `.shortcut-keys`, `.shortcut-keys__word`, `.shortcuts__empty`, `.shortcuts__filter`, `.shortcuts__group`, `.shortcuts__groups`, `.shortcuts__heading`, `.shortcuts__keys`, `.shortcuts__label`, `.shortcuts__list`, `.shortcuts__row`
 
 ## Behaviour
 

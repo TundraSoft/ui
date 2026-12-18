@@ -21,6 +21,10 @@ its `data-value` changes, through `uiGauge.set(el, value)`, a push on
 `channel`, or a swap that keeps its `id` (it pours from the old level).
 It is a `role="meter"`; without the script it is drawn at its level.
 
+An effect skin over the same meaning as `Meter`: prefer `Meter` for a
+plain dashboard figure, and reach for this one when the liquid is the
+point (a hero figure, a playful goal).
+
 ## Types
 
 ### `LiquidGaugeShape`

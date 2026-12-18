@@ -51,7 +51,6 @@ Side by side (`horizontal`, the divider is vertical) or stacked (`vertical`).
 | `min` | `number` |  | Smallest start share, in percent. @default 20 |
 | `max` | `number` |  | Largest start share, in percent. @default 80 |
 | `storageKey` | `string` |  | Persist the position in localStorage under this key. |
-| `label` | `string` |  | Older form of `labels.separator`: still honoured, and wins over it when both are set. **Deprecated.** Use `labels.separator`. |
 | `labels` | `Partial` |  | Built-in text; see `SplitPaneLabels`. |
 | `keep` | `boolean` |  | Keep the panes side by side on a phone (by default they stack below 768px). |
 | `padded` | `boolean` |  | Pad both panes (content that is not already a card or a list). |
@@ -102,7 +101,7 @@ SplitPane({
   initial: 30,
   min: 20,
   max: 50,
-  label: "Resize the message list",
+  labels: { separator: "Resize the message list" },
   start: html`
     <ul class="menu__list">
       <li><a class="menu__link" href="/mail/1">Welcome</a></li>

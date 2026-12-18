@@ -25,6 +25,12 @@ A section with a title is a labelled landmark (`aria-labelledby`). An
 focus-ring tokens, so buttons, links, cards and inputs placed inside
 follow without a rule of their own; status colours are left alone.
 
+The section's header is the one to use for a block inside it: a
+`FeatureGrid`, `PricingTable` or `TestimonialGrid` placed in `content`
+takes no title of its own (its `title` would print a second header and
+nest a landmark), and its items' headings take `headingLevel` one
+below this section's.
+
 Anchor links land under the sticky header through the page's own
 `scroll-padding-top`; `--section-scroll-margin` adds to it where the
 scroller is not the page.
@@ -67,14 +73,17 @@ none (the content runs edge to edge; the header keeps the page column).
 - `"wide"`
 - `"bleed"`
 
-### `SectionLevel`
+### `SectionHeadingLevel`
 
-The title's heading level.
+The title's heading level: 2–6 as on every kit component that prints a
+title, plus 1 for a section that is the page's opening band.
 
 - `"1"`
 - `"2"`
 - `"3"`
 - `"4"`
+- `"5"`
+- `"6"`
 
 ### `SectionProps`
 
@@ -83,7 +92,7 @@ The title's heading level.
 | `id` | `string` |  | The section's id — what an anchor link (`#pricing`) points at. The title's id is derived from it (`<id>-title`), and the `<section>` is labelled by that title. |
 | `eyebrow` | `string | Html` |  | A short line above the title — a category, a step. |
 | `title` | `string | Html` |  | The section's heading. |
-| `level` | `SectionLevel` |  | The title's heading level; its size follows the level, a step under the page's `Hero`. @default 2 |
+| `headingLevel` | `SectionHeadingLevel` |  | The title's heading level; its size follows the level, a step under the page's `Hero` (5 and 6 are set like 4). @default 2 |
 | `lead` | `string | Html` |  | A sentence or two under the title. |
 | `actions` | `Html` |  | Buttons or links: beside the title from 768px when `align` is `start`, under the lead otherwise. |
 | `content` | `Html` |  | What the section holds: a grid, a table, prose. |
@@ -134,7 +143,7 @@ Section({
       </div>
     </header>
     <div class="section__content">
-      <section class="feature-grid feature-grid--3">
+      <div class="feature-grid feature-grid--3">
         <div class="feature-grid__items">
           <div class="feature-grid__item">
             <h3 class="feature-grid__title">Send in one click</h3>
@@ -149,7 +158,7 @@ Section({
             <p class="feature-grid__text">Every payment is matched to its invoice as it arrives.</p>
           </div>
         </div>
-      </section>
+      </div>
     </div>
   </div>
 </section>
@@ -175,7 +184,7 @@ Section({
 
 ```html
 <section class="section section--center section--lg section--inverse" id="start" aria-labelledby="start-title">
-  <div class="section__inner">
+  <div class="section__inner" data-ground="inverse">
     <header class="section__header">
       <div class="section__heading">
         <h2 class="section__title" id="start-title">Send your first invoice today</h2>
@@ -202,7 +211,7 @@ Section({
 Section({
   title: "How reminders are timed",
   titleId: "reminders-title",
-  level: 3,
+  headingLevel: 3,
   width: "narrow",
   ground: "sunken",
   content: html`<p>The first reminder goes out three days before an invoice falls due.</p>`,

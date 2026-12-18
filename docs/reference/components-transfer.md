@@ -72,12 +72,9 @@ Height of each list: sm 12rem, md 16rem, lg 24rem.
 | `sourceTitle` | `string` |  | Heading of the available list. @default `labels.sourceTitle` ("Available") |
 | `targetTitle` | `string` |  | Heading of the chosen list. @default `labels.targetTitle` ("Chosen") |
 | `searchable` | `boolean` |  | A search box above each list that filters its items. @default true |
-| `searchPlaceholder` | `string` |  | Older form of `labels.searchPlaceholder`: still honoured, and wins over it when both are set. **Deprecated.** Use `labels.searchPlaceholder`. |
 | `size` | `TransferSize` |  | Default: "md". |
 | `required` | `boolean` |  | At least one item must be chosen. |
 | `requiredMessage` | `string` |  | Text for `required` (→ `data-msg-required` on the native select). |
-| `emptyText` | `string` |  | Older form of `labels.empty`: still honoured, and wins over it when both are set. **Deprecated.** Use `labels.empty`. |
-| `noMatchText` | `string` |  | Older form of `labels.noMatch`: still honoured, and wins over it when both are set. **Deprecated.** Use `labels.noMatch`. |
 | `disabled` | `boolean` |  |  |
 | `labels` | `Partial` |  | Built-in text; see `TransferLabels`. |
 | `attrs` | `Attrs` |  |  |

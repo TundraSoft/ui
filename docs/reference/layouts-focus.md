@@ -57,17 +57,24 @@ FocusLayout({
   </header>
   <main class="layout__content" id="main-content">
     <div class="wizard" id="checkout">
+      <p class="wizard__progress">Step 2 of 2</p>
       <ol class="wizard__steps">
         <li class="wizard__step wizard__step--done">
-          <span class="wizard__step-index" aria-hidden="true">&#10003;</span>
-          <span class="wizard__step-label">
-            <span class="sr-only">Done:</span>
-            Cart
+          <span class="wizard__step-index" aria-hidden="true">
+            <svg width="14" height="14" width="2" …>…</svg>
+          </span>
+          <span class="wizard__step-text">
+            <span class="wizard__step-label">
+              <span class="sr-only">Done:</span>
+              Cart
+            </span>
           </span>
         </li>
         <li class="wizard__step wizard__step--active" aria-current="step">
           <span class="wizard__step-index" aria-hidden="true">2</span>
-          <span class="wizard__step-label">Payment</span>
+          <span class="wizard__step-text">
+            <span class="wizard__step-label">Payment</span>
+          </span>
         </li>
       </ol>
       <div class="wizard__content">

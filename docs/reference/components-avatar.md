@@ -50,7 +50,6 @@ Presence, shown as a dot on the avatar's corner.
 | `initials` | `string | Html` |  | Shown without `src`: initials, or markup (an icon for a pending invite, a removed person). |
 | `size` | `AvatarSize` |  |  |
 | `status` | `AvatarStatus` |  | A presence dot — green, amber, red or grey — with its name for screen readers. |
-| `statusLabel` | `string` |  | What a screen reader hears for the dot. Deprecated: use `labels.<status>`. **Deprecated.** Use `labels.<status>` (`labels: { busy: "In a meeting" }`). |
 | `labels` | `Partial` |  | Built-in text, any subset replaced (see {@link AvatarLabels}). |
 | `attrs` | `Attrs` |  |  |
 
@@ -97,10 +96,10 @@ Avatar({ src: "/photos/ada.jpg", alt: "Ada Lovelace", size: "md" })
 
 ### Presence
 
-The dot carries sr-only text ("Online" by default); `statusLabel` words it.
+The dot carries sr-only text ("Online" by default); `labels` words it.
 
 ```ts
-Avatar({ initials: "AL", status: "online", statusLabel: "Active now" })
+Avatar({ initials: "AL", status: "online", labels: { online: "Active now" } })
 ```
 
 ```html

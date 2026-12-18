@@ -61,9 +61,9 @@ The words a `ColorPicker` prints of its own (all of them for screen readers and 
 | `presets` | `string[]` |  | Swatches under the picker, any parseable colour each. |
 | `inline` | `boolean` |  | Draw the panel in the flow, always open, with no trigger. |
 | `ariaLabel` | `string` |  | Accessible name of the trigger and the panel. @default `labels.label`, "Colour" |
-| `label` | `string` |  | The old name of `ariaLabel`, which wins when both are set. **Deprecated.** Use `ariaLabel`. |
 | `labels` | `Partial` |  | Built-in text, any subset replaced (see {@link ColorPickerLabels}). |
 | `disabled` | `boolean` |  |  |
+| `size` | `InputSize` |  | The trigger's height and type, as `Input({ size })`. @default "md" |
 | `attrs` | `Attrs` |  |  |
 
 ## Constants
@@ -200,7 +200,7 @@ ColorPicker({ id: "accent", name: "accent", value: "#8b5cf6", inline: true })
 
 Classes defined by `components/color-picker/color-picker.css` — structural, token-driven; override from an unlayered stylesheet (see [Theming](../UI-Theming.md)):
 
-`.color-picker`, `.color-picker--above`, `.color-picker--inline`, `.color-picker__alpha`, `.color-picker__area`, `.color-picker__contrast`, `.color-picker__field`, `.color-picker__fields`, `.color-picker__hue`, `.color-picker__native`, `.color-picker__panel`, `.color-picker__preset`, `.color-picker__presets`, `.color-picker__slider`, `.color-picker__sliders`, `.color-picker__swatch`, `.color-picker__thumb`, `.color-picker__trigger`, `.color-picker__ui`, `.js`
+`.color-picker`, `.color-picker--above`, `.color-picker--inline`, `.color-picker--lg`, `.color-picker--open`, `.color-picker--sm`, `.color-picker__alpha`, `.color-picker__area`, `.color-picker__contrast`, `.color-picker__field`, `.color-picker__fields`, `.color-picker__hue`, `.color-picker__native`, `.color-picker__panel`, `.color-picker__preset`, `.color-picker__presets`, `.color-picker__slider`, `.color-picker__sliders`, `.color-picker__swatch`, `.color-picker__thumb`, `.color-picker__trigger`, `.color-picker__ui`, `.js`
 
 ## Behaviour
 

@@ -15,9 +15,11 @@ NumberInput(props: NumberInputProps): Html
 ```
 
 A native `<input type="number">` between a − and a + stepper. The
-browser's own spin buttons are hidden; the steppers call `stepDown()`/
-`stepUp()` (number-input.js), hold to repeat, and grey out at `min`/`max`.
-Without JS the input is still a number field with keyboard stepping.
+browser's own spin buttons are hidden; the steppers (and ArrowUp /
+ArrowDown in the field) add or take away `step` from the current value,
+clamped to `min`/`max` (number-input.js), hold to repeat, and grey out
+at a bound. Without JS the input is still a number field the browser
+steps from the keyboard (by its own rule).
 
 ## Types
 
@@ -35,6 +37,18 @@ The text `NumberInput` prints of its own.
 - `"sm"`
 - `"md"`
 - `"lg"`
+
+### `NumberInputMessages`
+
+Messages the validator shows instead of the browser's (form.js reads them as `data-msg-*`).
+
+| Prop | Type | Required | Description |
+| --- | --- | --- | --- |
+| `required` | `string` |  |  |
+| `type` | `string` |  | Not a number. |
+| `min` | `string` |  |  |
+| `max` | `string` |  |  |
+| `step` | `string` |  | Off the grid, with `snap`. |
 
 ### `NumberInputFormat`
 
@@ -55,11 +69,17 @@ number, and without JS the field is plain).
 | `value` | `number` |  |  |
 | `min` | `number` |  |  |
 | `max` | `number` |  |  |
-| `step` | `number | "any"` |  | Default: 1. |
+| `step` | `number | "any"` |  | How far − / + and ArrowDown / ArrowUp move the value: from the value that is there, clamped to `min`/`max` (with `min: 1, step: 1000`, 600 and + gives 1600). PageUp / PageDown move ten steps. Any value can be typed: the native field carries `step="any"`, so a typed 600 is not refused. `snap: true` makes `step` a grid instead (see there). `"any"` steps by 1. @default 1 |
+| `snap` | `boolean` |  | Make `step` the native grid, counted from `min` (the browser's rule): a value off it is refused (`stepMismatch`) and the steppers land on it (600 + with `min: 1, step: 1000` gives 1001). For quantities sold in packs, not for amounts. @default false |
 | `placeholder` | `string` |  |  |
 | `disabled` | `boolean` |  |  |
+| `readonly` | `boolean` |  | The value is shown, not edited: the steppers are disabled and the field is read-only. |
 | `required` | `boolean` |  |  |
 | `invalid` | `boolean` |  | Reported invalid by the server — draws the danger frame. |
+| `describedBy` | `string` |  | Ids for the field's `aria-describedby` (a FormField's help or error). |
+| `messages` | `NumberInputMessages` |  | Per-rule messages for the validator (`required`, `min`, `max`, `step`, `type`), as `Input({ messages })`. |
+| `autocomplete` | `string` |  |  |
+| `inputAttrs` | `Attrs` |  | Attributes on the native `<input>` (`attrs` goes on the root); a `class` merges. |
 | `size` | `NumberInputSize` |  | Default: "md". |
 | `unit` | `string` |  | A suffix addon after the field: `"kg"`, `"%"`, `"seats"`. |
 | `format` | `NumberInputFormat` |  | Default: "plain". |
@@ -125,10 +145,10 @@ NumberInput({ id: "budget", name: "budget", value: 125000, step: 500, min: 0, un
 
 Classes defined by `components/number-input/number-input.css` — structural, token-driven; override from an unlayered stylesheet (see [Theming](../UI-Theming.md)):
 
-`.input-group`, `.number-input`, `.number-input--disabled`, `.number-input--invalid`, `.number-input--lg`, `.number-input--scrubbing`, `.number-input--sm`, `.number-input__field`, `.number-input__step`, `.number-input__unit`
+`.input-group`, `.number-input`, `.number-input--disabled`, `.number-input--invalid`, `.number-input--lg`, `.number-input--readonly`, `.number-input--scrubbing`, `.number-input--sm`, `.number-input__field`, `.number-input__step`, `.number-input__unit`
 
 ## Behaviour
 
 `components/number-input/number-input.js` ships in `ui.js` (delegated on `document`, re-initialised after a rAPId swap).
 
-Attributes it reads or writes: `data-number-group`, `data-number-input`, `data-number-scrub`, `data-number-scrub-handle`, `data-number-step`.
+Attributes it reads or writes: `data-number-group`, `data-number-input`, `data-number-scrub`, `data-number-scrub-handle`, `data-number-snap`, `data-number-step`, `data-number-step-by`.

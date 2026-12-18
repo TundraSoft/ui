@@ -14,7 +14,11 @@ Shown on its demo page (`deno task build:demos`, then `demo/layouts/sidebar.html
 SidebarLayout(props: SidebarLayoutProps): Html
 ```
 
-Header + side navigation + content. The app frame.
+Header + side navigation + content. The app frame. Below 992px the
+sidebar is an off-canvas drawer: the root carries
+`data-layout-drawer="#<sidebarId>"` (the hook drawer behaviour keys off),
+the backdrop closes it, and the page under an open drawer does not
+scroll.
 
 ## Types
 
@@ -38,8 +42,9 @@ The text `SidebarLayout` prints of its own.
 | `aside` | `Html` |  | Secondary column beside the content (activity feed, filters). |
 | `footer` | `Html` |  |  |
 | `side` | `"start" | "end"` |  |  |
-| `width` | `"fluid" | "boxed"` |  |  |
-| `stickyHeader` | `boolean` |  |  |
+| `width` | `LayoutWidth` |  | Default: "fluid". |
+| `headerWidth` | `LayoutHeaderWidth` |  | Default: "full". |
+| `stickyHeader` | `boolean` |  | Header is sticky by default. |
 | `drawerToggle` | `boolean` |  | Set false if the header already contains its own `SidebarToggle`. |
 | `contentId` | `string` |  |  |
 | `labels` | `Partial` |  | Built-in text; see `SidebarLayoutLabels`. |
@@ -70,13 +75,13 @@ SidebarLayout({
     items: [{ label: "Dashboard", href: "/", active: true }, { label: "Invoices", href: "/invoices" }],
   }),
   content: html`
-    ${PageHeader({ title: "Dashboard" })}<p>…</p>
+    ${PageHeader({ attrs: { class: "mb-6" }, title: "Dashboard" })}<p>…</p>
   `,
 })
 ```
 
 ```html
-<div class="layout layout--sidebar">
+<div class="layout layout--sidebar" data-layout-drawer="#nav">
   <header class="layout__header">
     <button type="button" class="navbar__toggle navbar__toggle--sidebar js-only layout__drawer-toggle" data-toggle="#nav" data-toggle-class="" aria-expanded="false" aria-controls="nav" aria-label="Open navigation">
       <span class="navbar__toggle-icon" aria-hidden="true">
@@ -120,7 +125,7 @@ SidebarLayout({
     </aside>
     <div class="layout__backdrop" data-toggle-close="#nav"></div>
     <main class="layout__content" id="main-content">
-      <div class="page-header">
+      <div class="page-header mb-6">
         <div class="page-header__heading">
           <h1 class="page-header__title">Dashboard</h1>
         </div>

@@ -16,8 +16,11 @@ Hero(props: HeroProps): Html
 
 The opening band of a landing page. Full-bleed friendly: put it in a
 `StackedLayout({ width: "bleed" })` and its own `.container` keeps the
-text on the page's column. The title balances its lines; the vertical
-padding is `--hero-padding-block`, a theme's to retune.
+text on the page column. The title balances its lines; the vertical
+padding is `--hero-padding-block`, a theme's to retune. Its `ground`
+is a Section's: an inverse hero re-maps every colour token (the shared
+`inverse-remap` rule), so a primary button inside reads as the
+strongest shape on the dark band, not a hole in it.
 
 ## Types
 
@@ -42,13 +45,27 @@ The title's scale.
 - `"md"`
 - `"lg"`
 
-### `HeroTone`
+### `HeroGround`
 
-The ground: the page's, the inverse surface, or a soft accent wash.
+The band's ground — the same vocabulary as `Section({ ground })`: the
+page's, the sunken surface, a soft accent wash, or the inverse surface
+(every colour token re-mapped for what is inside, exactly as an
+inverse Section does).
 
-- `"default"`
-- `"inverse"`
-- `"accent"`
+```ts
+type HeroGround = SectionGround
+```
+
+### `HeroHeadingLevel`
+
+The title's heading level. A hero further down a page (a second one) takes 2.
+
+- `"1"`
+- `"2"`
+- `"3"`
+- `"4"`
+- `"5"`
+- `"6"`
 
 ### `HeroProps`
 
@@ -59,11 +76,13 @@ The ground: the page's, the inverse surface, or a soft accent wash.
 | `text` | `string | Html` |  |  |
 | `actions` | `Html` |  | Buttons, usually a primary and an outline one. |
 | `media` | `Html` |  | An `<img>`, a `<video>`, an illustration — anything that fills a box. |
+| `mediaFrame` | `boolean` |  | Draw the media in a frame: rounded, shadowed and clipped. `false` places it as it is — a transparent product render, an illustration, a device mockup that brings its own edge. @default true |
 | `align` | `HeroAlign` |  | Default: "start". |
 | `layout` | `HeroLayout` |  | Default: "stacked". |
 | `size` | `HeroSize` |  | Default: "lg". |
-| `tone` | `HeroTone` |  | Default: "default". |
-| `parallax` | `boolean` |  | The media drifts against the scroll (see `Parallax`); still under reduced motion and on phones. |
+| `ground` | `HeroGround` |  | Default: "default". |
+| `headingLevel` | `HeroHeadingLevel` |  | The title's heading level. @default 1 |
+| `parallax` | `boolean` |  | The media drifts against the scroll (see `Parallax`); still under reduced motion and on touch screens. It never covers the actions: a split hero drifts only from 992px (where media and text sit side by side), a stacked one only downwards, away from the text above it. |
 | `fill` | `boolean` |  | Fill the first screen: at least the small viewport's height (`svh`, so a phone's collapsing toolbar never pushes the bottom off) minus `--hero-fill-offset` (default `--scroll-padding-top`, the sticky header's height), the text centred in the room. With a `footer`, hero and footer together are exactly that first screen. |
 | `footer` | `Html` |  | A strip at the hero's foot — a facts row, logos — inside the band, so `fill` counts it. |
 | `attrs` | `Attrs` |  |  |
@@ -109,7 +128,7 @@ Hero({
         <a class="btn btn--outline btn--lg" href="/demo">See a demo</a>
       </div>
     </div>
-    <div class="hero__media parallax" data-parallax="0.15">
+    <div class="hero__media parallax" data-parallax="0.15" data-parallax-min="992">
       <img src="/img/app.png" width="960" height="640" alt="The invoices screen" loading="eager">
     </div>
   </div>
@@ -123,14 +142,14 @@ Hero({
   title: "One place for every invoice",
   text: "A calmer month end.",
   align: "center",
-  tone: "inverse",
+  ground: "inverse",
   size: "md",
 })
 ```
 
 ```html
 <section class="hero hero--center hero--md hero--inverse">
-  <div class="container hero__inner">
+  <div class="container hero__inner" data-ground="inverse">
     <div class="hero__body">
       <h1 class="hero__title">One place for every invoice</h1>
       <p class="hero__text">A calmer month end.</p>
@@ -183,4 +202,4 @@ Hero({
 
 Classes defined by `components/hero/hero.css` — structural, token-driven; override from an unlayered stylesheet (see [Theming](../UI-Theming.md)):
 
-`.btn--outline`, `.hero`, `.hero--accent`, `.hero--center`, `.hero--fill`, `.hero--inverse`, `.hero--md`, `.hero--split`, `.hero__actions`, `.hero__body`, `.hero__eyebrow`, `.hero__footer`, `.hero__inner`, `.hero__media`, `.hero__text`, `.hero__title`
+`.hero`, `.hero--accent`, `.hero--center`, `.hero--fill`, `.hero--inverse`, `.hero--md`, `.hero--split`, `.hero--sunken`, `.hero__actions`, `.hero__body`, `.hero__eyebrow`, `.hero__footer`, `.hero__inner`, `.hero__media`, `.hero__media--plain`, `.hero__text`, `.hero__title`

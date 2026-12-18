@@ -14,6 +14,10 @@ Shown on its demo page (`deno task build:demos`, then `demo/components/breadcrum
 Breadcrumb(props: BreadcrumbProps): Html
 ```
 
+The path to the current page. The separators are drawn by CSS and read
+as nothing; with `collapse`, the folded "…" menu closes on an outside
+press, Escape (focus back on the "…") or a pick (shared/js/details.js).
+
 ## Types
 
 ### `BreadcrumbItem`
@@ -22,6 +26,7 @@ Breadcrumb(props: BreadcrumbProps): Html
 | --- | --- | --- | --- |
 | `label` | `string` | yes |  |
 | `href` | `string` |  |  |
+| `attrs` | `Attrs` |  | Extra attributes on the crumb's link (a rAPId swap: `data-action`, `data-target`, `data-push`); `class` merges. |
 
 ### `BreadcrumbLabels`
 
@@ -39,7 +44,7 @@ The words a `Breadcrumb` prints of its own.
 | `items` | `BreadcrumbItem[]` | yes |  |
 | `collapse` | `boolean` |  | When the trail does not fit its container, fold the middle crumbs into a "…" disclosure listing them, keeping the first and the current page whole. A container query, no script: give the breadcrumb a width to measure (it is a block; in a flex row, let it grow). |
 | `labels` | `Partial` |  | Built-in text, any subset replaced (see {@link BreadcrumbLabels}). |
-| `attrs` | `Attrs` |  |  |
+| `attrs` | `Attrs` |  | Extra attributes on the `<nav>` landmark (the root); `class` merges. |
 
 ## Constants
 
@@ -56,7 +61,7 @@ Breadcrumb({ items: [{ label: "Invoices", href: "/invoices" }, { label: "INV-204
 ```
 
 ```html
-<nav aria-label="Breadcrumb">
+<nav class="breadcrumb-nav" aria-label="Breadcrumb">
   <ol class="breadcrumb">
     <li class="breadcrumb__item">
       <a class="breadcrumb__link" href="/invoices">Invoices</a>

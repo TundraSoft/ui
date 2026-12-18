@@ -18,6 +18,7 @@ An application menu bar (File · Edit · View …): `role="menubar"` of
 buttons, each opening a `Menu` panel beneath it. menubar.js opens on
 click, switches on hover while one is open, moves between menus with
 ← →, opens with ↓ / Enter / Space, walks a panel's items with ↑ ↓,
+Home / End and type-ahead, opens a submenu with → (← comes back),
 closes on Escape (focus back on the button), an outside press or a pick,
 and shifts a panel sideways to stay on screen. Below 768px the bar
 scrolls sideways. Without the script every panel is open in flow, so
@@ -32,7 +33,7 @@ One top-level menu of the bar: a button and the panel it opens.
 | Prop | Type | Required | Description |
 | --- | --- | --- | --- |
 | `label` | `string | Html` | yes |  |
-| `items` | `MenuItem[]` | yes | The panel's entries — rendered with `Menu({ items })`. |
+| `items` | `MenuItem[]` | yes | The panel's entries, in the kit's shared item model (links, buttons with `attrs`, POSTs, `danger`, `disabled`, choices, separators, `shortcut` hints, submenus) — rendered with `Menu({ items, menu: true })`. |
 | `disabled` | `boolean` |  |  |
 | `attrs` | `Attrs` |  | Attributes on the button. |
 
@@ -50,8 +51,9 @@ The text `Menubar` prints of its own.
 | --- | --- | --- | --- |
 | `id` | `string` | yes | Required: panel ids derive from it. |
 | `ariaLabel` | `string` |  | Accessible name of the bar. @default `labels.name` ("Application") |
-| `label` | `string` |  | Older name of `ariaLabel`: still honoured, and `ariaLabel` wins when both are set. **Deprecated.** Use `ariaLabel`. |
 | `items` | `MenubarItem[]` | yes |  |
+| `csrfToken` | `string` |  | `view.csrfToken`, for items that `post`. |
+| `csrfField` | `string` |  | The form field rAPId's `csrf()` middleware reads. @default "_csrf" |
 | `labels` | `Partial` |  | Built-in text; see `MenubarLabels`. |
 | `attrs` | `Attrs` |  |  |
 
@@ -70,7 +72,7 @@ Each entry's `items` is a `Menu` — links, or parents with `children` for a sub
 ```ts
 Menubar({
   id: "editor-menu",
-  label: "Editor",
+  ariaLabel: "Editor",
   items: [
     {
       label: "File",
@@ -94,30 +96,32 @@ Menubar({
   <div class="menubar__item">
     <button type="button" class="menubar__button" role="menuitem" aria-haspopup="menu" aria-expanded="false" aria-controls="editor-menu-menu-0" tabindex="0" data-menubar-button="">File</button>
     <div class="menubar__panel" id="editor-menu-menu-0" role="menu" data-menubar-panel data-noscript-open hidden>
-      <ul class="menu__list">
-        <li>
-          <a class="menu__link" href="/docs/new">
+      <ul class="menu__list" role="none">
+        <li role="none">
+          <a class="menu__link" href="/docs/new" role="menuitem">
             <span class="menu__link-label">New</span>
           </a>
         </li>
-        <li>
-          <a class="menu__link" href="/docs">
+        <li role="none">
+          <a class="menu__link" href="/docs" role="menuitem">
             <span class="menu__link-label">Open…</span>
           </a>
         </li>
-        <li>
-          <button type="button" class="menu__link" data-toggle="#editor-menu-menu-0-list-sub-2" aria-expanded="false" aria-controls="editor-menu-menu-0-list-sub-2">
+        <li role="none">
+          <button class="menu__link" type="button" data-toggle="#editor-menu-menu-0-list-sub-2" aria-expanded="false" aria-controls="editor-menu-menu-0-list-sub-2" role="menuitem" aria-haspopup="menu">
             <span class="menu__link-label">Export</span>
-            <span class="menu__caret">&#8250;</span>
+            <span class="menu__caret" aria-hidden="true">
+              <svg width="14" height="14" width="2" …>…</svg>
+            </span>
           </button>
-          <ul class="menu__sublist" id="editor-menu-menu-0-list-sub-2" hidden>
-            <li>
-              <a class="menu__link" href="/docs/1.pdf">
+          <ul class="menu__sublist" id="editor-menu-menu-0-list-sub-2" role="menu" hidden="" aria-label="Export">
+            <li role="none">
+              <a class="menu__link" href="/docs/1.pdf" role="menuitem">
                 <span class="menu__link-label">PDF</span>
               </a>
             </li>
-            <li>
-              <a class="menu__link" href="/docs/1.md">
+            <li role="none">
+              <a class="menu__link" href="/docs/1.md" role="menuitem">
                 <span class="menu__link-label">Markdown</span>
               </a>
             </li>
@@ -129,14 +133,14 @@ Menubar({
   <div class="menubar__item">
     <button type="button" class="menubar__button" role="menuitem" aria-haspopup="menu" aria-expanded="false" aria-controls="editor-menu-menu-1" tabindex="-1" data-menubar-button="">Edit</button>
     <div class="menubar__panel" id="editor-menu-menu-1" role="menu" data-menubar-panel data-noscript-open hidden>
-      <ul class="menu__list">
-        <li>
-          <a class="menu__link" href="#">
+      <ul class="menu__list" role="none">
+        <li role="none">
+          <a class="menu__link" href="#" role="menuitem">
             <span class="menu__link-label">Undo</span>
           </a>
         </li>
-        <li>
-          <a class="menu__link" href="#">
+        <li role="none">
+          <a class="menu__link" href="#" role="menuitem">
             <span class="menu__link-label">Redo</span>
           </a>
         </li>
@@ -146,9 +150,9 @@ Menubar({
   <div class="menubar__item">
     <button type="button" class="menubar__button" role="menuitem" aria-haspopup="menu" aria-expanded="false" aria-controls="editor-menu-menu-2" tabindex="-1" data-menubar-button="">Help</button>
     <div class="menubar__panel" id="editor-menu-menu-2" role="menu" data-menubar-panel data-noscript-open hidden>
-      <ul class="menu__list">
-        <li>
-          <a class="menu__link" href="/help">
+      <ul class="menu__list" role="none">
+        <li role="none">
+          <a class="menu__link" href="/help" role="menuitem">
             <span class="menu__link-label">Documentation</span>
           </a>
         </li>

@@ -38,6 +38,14 @@ What the button draws.
 - `"heart"`
 - `"star"`
 
+### `LikeButtonSize`
+
+The button's height and the shape's size (`--control-height-*`).
+
+- `"sm"`
+- `"md"`
+- `"lg"`
+
 ### `LikeButtonLabels`
 
 The text a `LikeButton` prints of its own.
@@ -56,6 +64,8 @@ The text a `LikeButton` prints of its own.
 | `showLabel` | `boolean` |  | Show `labels.like` as visible text too (otherwise it is the hidden name). |
 | `effect` | `LikeButtonEffect` |  | Default: "liquid". |
 | `shape` | `LikeButtonShape` |  | Default: "heart". |
+| `size` | `LikeButtonSize` |  | Default: "md". |
+| `disabled` | `boolean` |  | Off: dimmed, no hover, a press does nothing (it is a disabled `<button>`). |
 | `name` | `string` |  | Make it a submit button of the form around it: it posts `name` with "1" to like and "0" to unlike (the value is the change it asks for). Inside a `form[data-action]` rAPId posts it without a reload; the button flips at once and the server's reply has the last word. |
 | `labels` | `Partial` |  | Built-in text; see `LikeButtonLabels`. |
 | `attrs` | `Attrs` |  |  |
@@ -110,7 +120,7 @@ LikeButton({ id: "save-7", effect: "burst", shape: "star", showLabel: true, labe
 
 Classes defined by `components/like-button/like-button.css` — structural, token-driven; override from an unlayered stylesheet (see [Theming](../UI-Theming.md)):
 
-`.like`, `.like--liquid`, `.like--star`, `.like__count`, `.like__label`, `.like__mark`, `.liquid`, `.liquid__bubble`, `.liquid__level`, `.liquid__slosh`, `.liquid__stream`, `.liquid__wave--back`, `.liquid__wave--front`
+`.like`, `.like--lg`, `.like--liquid`, `.like--sm`, `.like--star`, `.like__count`, `.like__label`, `.like__mark`, `.liquid`, `.liquid__bubble`, `.liquid__level`, `.liquid__slosh`, `.liquid__stream`, `.liquid__wave--back`, `.liquid__wave--front`
 
 ## Behaviour
 

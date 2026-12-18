@@ -152,7 +152,15 @@ Form({
             </div>
             <div class="form-field form-grid__col-6">
               <label class="form-field__label" for="lines-0-qty">Qty</label>
-              <input type="number" class="input" id="lines-0-qty" name="lines-0-qty" value="2" min="1">
+              <div class="number-input" data-number-input>
+                <button type="button" class="number-input__step" data-number-step="down" aria-label="Decrease" tabindex="-1">
+                  <svg width="14" height="14" width="2" …>…</svg>
+                </button>
+                <input class="input number-input__field" type="number" inputmode="decimal" id="lines-0-qty" name="lines-0-qty" value="2" min="1">
+                <button type="button" class="number-input__step" data-number-step="up" aria-label="Increase" tabindex="-1">
+                  <svg width="14" height="14" width="2" …>…</svg>
+                </button>
+              </div>
             </div>
           </div>
         </div>
@@ -173,7 +181,15 @@ Form({
             </div>
             <div class="form-field form-grid__col-6">
               <label class="form-field__label" for="lines-__i__-qty">Qty</label>
-              <input type="number" class="input" id="lines-__i__-qty" name="lines-__i__-qty" min="1">
+              <div class="number-input" data-number-input>
+                <button type="button" class="number-input__step" data-number-step="down" aria-label="Decrease" tabindex="-1">
+                  <svg width="14" height="14" width="2" …>…</svg>
+                </button>
+                <input class="input number-input__field" type="number" inputmode="decimal" id="lines-__i__-qty" name="lines-__i__-qty" min="1">
+                <button type="button" class="number-input__step" data-number-step="up" aria-label="Increase" tabindex="-1">
+                  <svg width="14" height="14" width="2" …>…</svg>
+                </button>
+              </div>
             </div>
           </div>
         </div>

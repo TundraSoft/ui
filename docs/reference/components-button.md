@@ -17,10 +17,12 @@ Button(props: ButtonProps): Html
 ### `ButtonGroup`
 
 ```ts
-ButtonGroup(props: { buttons: Html[]; attrs?: Attrs }): Html
+ButtonGroup(props: ButtonGroupProps): Html
 ```
 
-Buttons fused into one segmented control (e.g. "Export" + a caret).
+Buttons fused into one segmented control (e.g. "Export" + a caret). It
+is a `role="group"`; give it an `ariaLabel` when the buttons alone do
+not say what they act on.
 
 ### `CopyButton`
 
@@ -62,13 +64,14 @@ inert button — pair it with the visible text it copies.
 | `label` | `string | Html` |  |  |
 | `iconStart` | `Html` |  |  |
 | `iconEnd` | `Html` |  |  |
-| `iconOnly` | `boolean` |  | No visible label — pass an accessible name via `attrs["aria-label"]`. |
+| `iconOnly` | `boolean` |  | A square icon button: the icon is `iconStart` (or `iconEnd`), and `label` is kept for screen readers only (visually hidden) — it is the button's name unless `ariaLabel` is given. |
+| `ariaLabel` | `string` |  | The accessible name, when the visible label is not enough or there is none (an icon-only button). Wins over `attrs["aria-label"]`. |
 | `variant` | `ButtonVariant` |  |  |
 | `size` | `ButtonSize` |  |  |
 | `type` | `"button" | "submit" | "reset"` |  |  |
 | `href` | `string` |  |  |
 | `disabled` | `boolean` |  |  |
-| `loading` | `boolean` |  |  |
+| `loading` | `boolean` |  | Busy: a spinner over the label, which stays (transparent) so the width does not change. The button is `aria-disabled` and `aria-busy`, a click or key press on it does nothing (button.js stops it in the capture phase — no second submit), and `labels.loading` is read after its name. It keeps its variant's colours. |
 | `block` | `boolean` |  |  |
 | `hold` | `boolean | number` |  | Press and hold to confirm: a fill sweeps across while the button is held (pointer, Space or Enter) and the click goes through only when it is full; letting go early cancels. A number is the hold in ms. @default 1200 A click from assistive technology (no key or pointer down) goes straight through — pair a destructive one with `data-confirm` if it must still ask. Without the script it is a plain button. |
 | `progress` | `boolean` |  | The button shows the progress of the request it starts — the submit of its `form[data-action]`, or its own `data-action` — as a bar along its bottom edge, filled from rAPId's `rapid:progress` (an upload) and indeterminate while the total is unknown. When the reply lands it pops and shows `labels.done` with a tick that draws itself for a moment, then its own label again; a failed request (`rapid:error`, a 4xx/5xx) shows `labels.failed` instead. The three faces share one grid cell, so the button never changes width, and the outcome is announced through the toast region. Without the runtime nothing fills: it is a plain button. Scripts doing their own work call `uiButton.progress()` and `uiButton.state(button, "done" \| "failed")`. |
@@ -81,9 +84,27 @@ The text a `Button` prints of its own.
 
 | Prop | Type | Required | Description |
 | --- | --- | --- | --- |
-| `hold` | `string` | yes | Read after the label of a `hold` button (visually hidden). @default "press and hold to confirm" |
+| `hold` | `string` | yes | The description of a `hold` button (`aria-describedby`, visually hidden; not part of its name). @default "Press and hold to confirm" |
+| `loading` | `string` | yes | Read after the name of a `loading` button (visually hidden). @default "loading" |
 | `done` | `string` | yes | What a `progress` button says, with a tick, once its request succeeded. @default "Done" |
 | `failed` | `string` | yes | What a `progress` button says once its request failed. @default "Failed" |
+
+### `ButtonGroupOrientation`
+
+How a `ButtonGroup` lays its buttons out.
+
+- `"horizontal"`
+- `"vertical"`
+
+### `ButtonGroupProps`
+
+| Prop | Type | Required | Description |
+| --- | --- | --- | --- |
+| `buttons` | `Html[]` | yes |  |
+| `ariaLabel` | `string` |  | Names the group (`role="group"`): say what the buttons act on ("Text alignment"). |
+| `size` | `ButtonSize` |  | Sizes every `.btn` in the group (their own size classes are overridden). |
+| `orientation` | `ButtonGroupOrientation` |  | `"vertical"`: stacked, fused top to bottom. @default "horizontal" |
+| `attrs` | `Attrs` |  |  |
 
 ### `CopyButtonLabels`
 
@@ -100,13 +121,13 @@ The words a `CopyButton` prints of its own.
 | --- | --- | --- | --- |
 | `id` | `string` |  |  |
 | `value` | `string` | yes | The text copied. |
-| `label` | `string | "false"` |  | The visible text. `false`: icon-only — the copy icon turns into a check for two seconds, and `ariaLabel` names the button. @default `labels.copy`, "Copy" |
-| `doneLabel` | `string` |  | Shown for two seconds after a copy. Deprecated: use `labels.copied`. **Deprecated.** Use `labels.copied`. |
+| `label` | `string` |  | The text, visible unless `iconOnly`. @default `labels.copy`, "Copy" |
+| `iconOnly` | `boolean` |  | Icon-only: the copy icon turns into a check for two seconds; `label` (or `ariaLabel`) names the button for screen readers. |
 | `labels` | `Partial` |  | Built-in text, any subset replaced (see {@link CopyButtonLabels}). |
-| `icon` | `Html | "false"` |  | Leading icon. @default the copy icon |
+| `icon` | `Html | "false"` |  | Leading icon; `false` for none (not with `iconOnly`). @default the copy icon |
 | `variant` | `ButtonVariant` |  |  |
 | `size` | `ButtonSize` |  | Default: "sm". |
-| `ariaLabel` | `string` |  | Accessible name when the label alone is not enough ("Copy short link"); an icon-only button falls back to `labels.copy`. |
+| `ariaLabel` | `string` |  | Accessible name when the label alone is not enough ("Copy short link"). |
 | `attrs` | `Attrs` |  |  |
 
 ## Constants
@@ -128,7 +149,7 @@ Button({ label: "Delete project", variant: "danger", hold: true })
 <button type="button" class="btn btn--danger btn--hold" data-hold-confirm="1200">
   Delete project
   <span class="btn__hold" aria-hidden="true">Delete project</span>
-  <span class="sr-only">, press and hold to confirm</span>
+  <span class="btn__hold-hint" data-hold-hint hidden>Press and hold to confirm</span>
 </button>
 ```
 
@@ -219,13 +240,14 @@ Button({
   iconOnly: true,
   variant: "ghost",
   iconStart: Icon("x", { size: 16 }),
-  attrs: { "aria-label": "Close" },
+  label: "Close",
 })
 ```
 
 ```html
-<button type="button" class="btn btn--ghost btn--icon" aria-label="Close">
+<button type="button" class="btn btn--ghost btn--icon">
   <svg width="16" height="16" width="2" …>…</svg>
+  <span class="sr-only">Close</span>
 </button>
 ```
 
@@ -249,7 +271,7 @@ ButtonGroup({
 ```
 
 ```html
-<span class="btn-group">
+<span class="btn-group" role="group">
   <button type="button" class="btn btn--outline">Export</button>
   <div class="dropdown" id="export-more">
     <button type="button" class="dropdown__trigger btn btn--outline btn--icon" data-toggle="#export-more-panel" aria-expanded="false" aria-controls="export-more-panel">
@@ -285,10 +307,10 @@ ButtonGroup({
 
 Classes defined by `components/button/button.css` — structural, token-driven; override from an unlayered stylesheet (see [Theming](../UI-Theming.md)):
 
-`.btn`, `.btn--accent`, `.btn--block`, `.btn--copy`, `.btn--danger`, `.btn--ghost`, `.btn--hold`, `.btn--icon`, `.btn--lg`, `.btn--loading`, `.btn--outline`, `.btn--progress`, `.btn--secondary`, `.btn--sm`, `.btn--subtle`, `.btn-group`, `.btn__copy-done`, `.btn__copy-glyph`, `.btn__copy-icon`, `.btn__copy-label`, `.btn__copy-text`, `.btn__face`, `.btn__hold`, `.btn__outcome`, `.btn__outcome--done`, `.btn__outcome--failed`, `.btn__progress`, `.btn__tick`, `.dropdown`
+`.btn`, `.btn--accent`, `.btn--block`, `.btn--copy`, `.btn--danger`, `.btn--ghost`, `.btn--hold`, `.btn--icon`, `.btn--lg`, `.btn--loading`, `.btn--outline`, `.btn--progress`, `.btn--secondary`, `.btn--sm`, `.btn--subtle`, `.btn-group`, `.btn-group--lg`, `.btn-group--sm`, `.btn__copy-done`, `.btn__copy-glyph`, `.btn__copy-icon`, `.btn__copy-label`, `.btn__copy-text`, `.btn__face`, `.btn__hold`, `.btn__outcome`, `.btn__outcome--done`, `.btn__outcome--failed`, `.btn__progress`, `.btn__tick`, `.dropdown`
 
 ## Behaviour
 
 `components/button/button.js` ships in `ui.js` (delegated on `document`, re-initialised after a rAPId swap).
 
-Attributes it reads or writes: `data-action`, `data-button-progress`, `data-button-state`, `data-confirm`, `data-hold-confirm`, `data-label-done`, `data-label-failed`.
+Attributes it reads or writes: `data-action`, `data-button-progress`, `data-button-state`, `data-confirm`, `data-hold-confirm`, `data-hold-hint`, `data-label-done`, `data-label-failed`.

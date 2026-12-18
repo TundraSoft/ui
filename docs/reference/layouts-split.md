@@ -14,7 +14,8 @@ Shown on its demo page (`deno task build:demos`, then `demo/layouts/split.html`)
 SplitLayout(props: SplitLayoutProps): Html
 ```
 
-Master/detail two-pane frame; one pane at a time on phones.
+Master/detail two-pane frame; one pane at a time on phones. A skip link
+aimed at `#<contentId>` (the detail) lets a keyboard pass a long list.
 
 ## Types
 
@@ -29,7 +30,8 @@ Master/detail two-pane frame; one pane at a time on phones.
 | `content` | `Html` | yes | The detail. |
 | `contentId` | `string` |  |  |
 | `mobileView` | `"pane" | "detail"` |  | Which pane a phone shows — a route decision (e.g. `/inbox` → list, `/inbox/42` → detail). The detail should carry its own back link. |
-| `stickyHeader` | `boolean` |  |  |
+| `footer` | `Html` |  | Under both panes, the full width: a status line, legal links. The page scrolls to it past the panes. |
+| `stickyHeader` | `boolean` |  | Header is sticky by default. |
 | `attrs` | `Attrs` |  |  |
 
 ## Usage

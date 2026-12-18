@@ -67,7 +67,7 @@ The words `CardFields` prints of its own.
 | `required` | `boolean | Partial` |  | Required for every rendered part (default), or per part. |
 | `luhn` | `boolean` |  | Also check the number's Luhn checksum (offline; catches a mistyped digit, says nothing about whether the card exists). Off by default — the format rules are length, digits, expiry range and CVC length. |
 | `labels` | `Partial` |  | Built-in text, any subset replaced: field labels, placeholders, the script's messages, brand names (see {@link CardFieldsLabels}). |
-| `messages` | `Partial & { expired?: string; luhn?: string }` |  | Validator messages per part (shown for a missing or malformed value). `expired` and `luhn` are deprecated here: use `labels.expired` and `labels.luhn`. |
+| `messages` | `Partial` |  | Validator messages per part (shown for a missing or malformed value). The checksum and expired messages are `labels.luhn` / `labels.expired`. |
 | `errors` | `Partial` |  | Server-side errors per part (`RapidFormError.fields[<name>-number]` etc.), rendered like any FormField error. |
 | `values` | `Partial` |  | Values to re-render — name and expiry only. The number and CVC are never echoed back into markup, whatever is passed. |
 | `disabled` | `boolean` |  |  |
@@ -89,7 +89,7 @@ Format checks only; `luhn: true` adds the offline checksum. The number reaches y
 CardFields({
   name: "card",
   luhn: true,
-  messages: { luhn: "Check the card number.", expired: "This card has expired." },
+  labels: { luhn: "Check the card number.", expired: "This card has expired." },
 })
 ```
 
@@ -102,7 +102,7 @@ CardFields({
         <span class="form-field__required" aria-hidden="true">*</span>
       </label>
       <div class="input-group card-fields__number-group">
-        <input type="text" class="input input-group__control card-fields__number" inputmode="numeric" data-card-number="" data-msg-luhn="Check the card number." id="card-number" name="card-number" placeholder="1234 5678 9012 3456" required="" maxlength="23" pattern="[0-9 ]{13,23}" autocomplete="cc-number">
+        <input type="text" class="input input-group__control card-fields__number" inputmode="numeric" data-card-number="" id="card-number" name="card-number" placeholder="1234 5678 9012 3456" required="" maxlength="23" pattern="[0-9 ]{13,23}" autocomplete="cc-number">
         <span class="input-group__addon card-fields__brand" data-card-brand aria-live="polite"></span>
       </div>
     </div>
@@ -111,7 +111,7 @@ CardFields({
         Expiry
         <span class="form-field__required" aria-hidden="true">*</span>
       </label>
-      <input type="text" class="input" inputmode="numeric" data-card-expiry="" data-msg-expired="This card has expired." id="card-expiry" name="card-expiry" placeholder="MM/YY" required="" maxlength="5" pattern="(0[1-9]|1[0-2])/[0-9]{2}" autocomplete="cc-exp">
+      <input type="text" class="input" inputmode="numeric" data-card-expiry="" id="card-expiry" name="card-expiry" placeholder="MM/YY" required="" maxlength="5" pattern="(0[1-9]|1[0-2])/[0-9]{2}" autocomplete="cc-exp">
     </div>
     <div class="form-field">
       <label class="form-field__label" for="card-name">

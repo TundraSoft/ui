@@ -29,6 +29,8 @@ Textarea(props: TextareaProps): Html
 | `readonly` | `boolean` |  |  |
 | `required` | `boolean` |  |  |
 | `invalid` | `boolean` |  |  |
+| `describedBy` | `string` |  | Ids for the control's `aria-describedby` (a FormField's help or error), joined with the counter's. |
+| `size` | `InputSize` |  | Text size and padding, matching `Input({ size })`. @default "md" |
 | `minLength` | `number` |  | Native constraints; `Form({ validate: true })` shows them inline. |
 | `maxLength` | `number` |  |  |
 | `messages` | `ValidationMessages` |  | Per-rule messages for the validator. |
@@ -36,6 +38,7 @@ Textarea(props: TextareaProps): Html
 | `counter` | `boolean` |  | With `maxLength`: a live "12 / 280" counter under the control. Needs an `id` or `name`. |
 | `labels` | `Partial` |  | The counter's wording — `{n}` typed, `{max}` allowed — as in `InputLabels`. |
 | `autosize` | `boolean` |  | Grow with the content instead of scrolling (`field-sizing: content`, with a script fallback). |
+| `maxRows` | `number` |  | With `autosize`: grow up to this many lines, then scroll. Without it the box grows without limit (or up to `--textarea-autosize-max`). |
 | `extraClass` | `string` |  |  |
 | `attrs` | `Attrs` |  |  |
 
@@ -58,8 +61,8 @@ Textarea({
 ```
 
 ```html
-<textarea class="input textarea textarea--autosize" maxlength="280" id="memo" name="memo" placeholder="Anything the customer should know…" rows="2" data-counter="" data-autosize=""></textarea>
-<span class="input__counter js-only" data-counter-for="memo" aria-live="polite">0 / 280</span>
+<textarea class="input textarea textarea--autosize" maxlength="280" id="memo" name="memo" placeholder="Anything the customer should know…" rows="2" data-counter="" data-autosize="" aria-describedby="memo-counter"></textarea>
+<span class="input__counter js-only" id="memo-counter" data-counter-for="memo" aria-live="off">0 / 280</span>
 ```
 
 ### A note

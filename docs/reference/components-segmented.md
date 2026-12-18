@@ -17,6 +17,12 @@ Segmented(props: SegmentedProps): Html
 A real radiogroup with visually-hidden inputs — it submits inside a
 form and works with no JS. Never rebuild this out of <button>s.
 
+When to use: one choice out of two to five short options that all fit
+on a line (a view, a period, a filter). A longer list, or options that
+need a sentence each, is a `ChoiceGroup` of radios or a
+`ChoiceCardGroup`; toolbar state that is not a form value (bold, a
+panel shown) is a `ToggleGroup`.
+
 To submit-on-change through rAPId, wrap it in a
 `<form data-action data-target method="get">`; the runtime intercepts
 the form's submit, not clicks on the radios (which it would cancel).
@@ -55,11 +61,14 @@ without the script both look the same and the radios still submit).
 | `name` | `string` | yes |  |
 | `options` | `SegmentedOption[]` | yes |  |
 | `value` | `string` |  |  |
-| `size` | `"sm" | "md"` |  |  |
+| `size` | `InputSize` |  | The control's height, as `Input({ size })`: exactly `--control-height-<size>`. @default "md" |
 | `block` | `boolean` |  |  |
+| `required` | `boolean` |  | One option must be picked: every radio carries `required`, so the browser (or `Form({ validate: true })`) reports an empty group. Give the group no `value` for it to mean anything. |
+| `requiredMessage` | `string` |  | Text shown when `required` fails, instead of the browser's wording. |
+| `invalid` | `boolean` |  | Paint the error state (a server-side `RapidFormError` for this field): a danger edge and `aria-invalid`. |
+| `describedBy` | `string` |  | Id of the text that describes the group (a `FormField`'s help or error) → `aria-describedby`. |
 | `indicator` | `SegmentedIndicator` |  | Default: "glide". |
 | `ariaLabel` | `string` |  | The group's accessible name when no visible label names it. |
-| `legend` | `string` |  | Older name of `ariaLabel`: still honoured, and `ariaLabel` wins when both are set. **Deprecated.** Use `ariaLabel`. |
 | `inputAttrs` | `Attrs` |  | Extra attributes on every radio, e.g. `data-table-filter` for filter.js or `data-view-target` for view-switch.js. |
 | `attrs` | `Attrs` |  |  |
 
@@ -75,7 +84,7 @@ A real radio group that submits under `name`; `inputAttrs: { "data-table-filter"
 Segmented({
   id: "status",
   name: "status",
-  legend: "Status",
+  ariaLabel: "Status",
   value: "",
   options: [{ value: "", label: "All" }, { value: "open", label: "Open" }, { value: "paid", label: "Paid" }],
   inputAttrs: { "data-table-filter": "" },
@@ -138,7 +147,7 @@ Segmented({
 
 Classes defined by `components/segmented/segmented.css` — structural, token-driven; override from an unlayered stylesheet (see [Theming](../UI-Theming.md)):
 
-`.js`, `.segmented`, `.segmented--block`, `.segmented--clip`, `.segmented--icon`, `.segmented--sm`, `.segmented__clip`, `.segmented__clip-label`, `.segmented__count`, `.segmented__count--alert`, `.segmented__input`, `.segmented__item`, `.segmented__label`
+`.count`, `.count--danger`, `.js`, `.segmented`, `.segmented--block`, `.segmented--clip`, `.segmented--icon`, `.segmented--invalid`, `.segmented--lg`, `.segmented--sm`, `.segmented__clip`, `.segmented__clip-label`, `.segmented__count`, `.segmented__count--alert`, `.segmented__input`, `.segmented__item`, `.segmented__label`
 
 ## Behaviour
 

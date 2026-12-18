@@ -360,8 +360,8 @@ placeholders in braces (`{n}`, `{name}`); a plural is two keys (`countOne`, `cou
 parameter (`DataTable<T>`) loses it when wrapped, so pass `labels` at its call sites or wrap it in a function of your
 own.
 
-Older one-off props (`closeLabel`, `searchLabel`, `emptyText`, …) still work and win over `labels`; they are marked
-deprecated in the reference.
+The older one-off props (`closeLabel`, `searchLabel`, `emptyText`, a `label` that only named an element, …) are gone:
+built-in words are `labels`, an element's accessible name is `ariaLabel`, and `label` is always visible text.
 
 ## Icons
 

@@ -173,6 +173,11 @@ the column filters.
 | `liveAddedOne` | `string` | yes | `live`: announced when one pushed row lands (data-table.js). @default "1 new row" |
 | `liveAddedOther` | `string` | yes | `live`: announced when several land at once; `{n}` is the number. @default "{n} new rows" |
 | `liveUpdated` | `string` | yes | `live`: announced when a push replaced a row that was showing. @default "A row was updated" |
+| `resultsOne` | `string` | yes | Client-side filters: announced (politely, once typing pauses) when one row is left — shared/js/filter.js reads it. @default "1 result" |
+| `resultsOther` | `string` | yes | The same for any other count; `{n}` is the number. @default "{n} results" |
+| `total` | `string` | yes | `totals`: the footer row's heading, in the first column. @default "Total" |
+| `error` | `string` | yes | Shown in the table when one of its swaps fails (a sort, a page, a bulk operation, a filter: rAPId's `rapid:error` on the region). @default "The table could not be updated." |
+| `retry` | `string` | yes | The button beside that message: sends the failed request again. @default "Try again" |
 
 ### `DataTableChartType`
 
@@ -260,9 +265,6 @@ button again ("Clear selection"), goes back to the ticked rows.
 | --- | --- | --- | --- |
 | `total` | `number` | yes | How many rows the server would act on (cap it yourself if it caps). |
 | `fields` | `Readonly` |  | Hidden fields the bulk form carries with `all=1` — the current filter. |
-| `label` | `string` |  | The offer, as written (no placeholder is filled). Still honoured, and wins over `labels.selectAll`. **Deprecated.** Use `labels.selectAll` (`"Select all {n}"`). |
-| `selectedLabel` | `string` |  | The bar's count once taken, as written. Still honoured, and wins over `labels.allSelected`. **Deprecated.** Use `labels.allSelected` (`"All {n} selected"`). |
-| `clearLabel` | `string` |  | The button once taken. Still honoured, and wins over `labels.clearSelection`. **Deprecated.** Use `labels.clearSelection`. |
 
 ### `DataTableResponsive`
 
@@ -342,13 +344,14 @@ Row height and padding of a {@link DataTable}: `default` 34px rows, `compact` 28
 | --- | --- | --- | --- |
 | `id` | `string` | yes | Required: history push refuses a region with no id. |
 | `responsive` | `DataTableResponsive` |  | Phone layout — see {@link DataTableResponsive}. @default "scroll" |
-| `title` | `string` |  |  |
+| `title` | `string` |  | The visible heading in the toolbar. It also names the `<table>` for assistive technology (`aria-labelledby`), so a screen reader's list of tables says "Invoices", not "table"; `ariaLabel` overrides the name. |
 | `columns` | `DataTableColumn[]` | yes |  |
 | `rows` | `T[]` | yes |  |
 | `rowKey` | `(row: T) => string` | yes |  |
 | `selectable` | `boolean` |  |  |
 | `rowSelectable` | `(row: T) => boolean` |  | With `selectable`: whether this row gets a checkbox (default every row). A row no bulk operation can act on keeps an empty cell, so the columns stay aligned; when no row on the page is selectable the table draws no selection column and no bulk bar at all. |
 | `rowAttrs` | `(row: T) => Attrs` |  | Extra attributes on a row's `<tr>` (a class merges; `data-row-key` stays the table's). |
+| `rowHref` | `(row: T) => string | undefined` |  | The whole row is a way into the record: the first column's value becomes a real link to this URL (`a.data-table__row-link` — what the keyboard, a screen reader and a page without the script use), and data-table.js follows it on a click anywhere else in the row that is not a control of its own (a checkbox, a row action, a link, an editable cell) and not the end of a text selection; Ctrl/Cmd+click opens it in a new tab. Return `undefined` for a row that has no page. The first column's `render` must not return a link of its own (links cannot nest); a column with `edit` or `chart` is not wrapped. |
 | `rowGroup` | `(row: T) => string | Html | undefined` |  | Group heading rows: when this returns a label different from the previous row's, a full-width heading row (`.data-table__group`, a `<th scope="colgroup">`) is drawn before the row — days in a click log, sections in a settings list. Rows are drawn in the order given. |
 | `selected` | `string[]` |  |  |
 | `selectName` | `string` |  | Form field name the row checkboxes submit under (default "selected"). |
@@ -360,18 +363,16 @@ Row height and padding of a {@link DataTable}: `default` 34px rows, `compact` 28
 | `csrfToken` | `string` |  | `view.csrfToken`: a hidden CSRF field in the bulk form and in every editable cell's form, for a submit without the runtime (which sends the header). |
 | `csrfField` | `string` |  | The form field rAPId's `csrf()` middleware reads. @default "_csrf" |
 | `selectAll` | `DataTableSelectAll` |  | Offer every row the server matched, not just this page — see {@link DataTableSelectAll}. |
-| `countLabels` | `{ one: string; other: string }` |  | The bar's count, `{n}` standing for the number. Still honoured, and wins over `labels.countOne` / `labels.countOther`. **Deprecated.** Use `labels.countOne` and `labels.countOther`. |
 | `toolbar` | `Html` |  |  |
 | `footer` | `Html` |  |  |
+| `totals` | `DataTableSubtotal` |  | A totals row at the foot of the table (`<tfoot>`, `.data-table__totals`): values by column key, `labels.total` in the first column when it has none, a column with none an empty cell. Numbers are grouped. It sits under the last row (sticky at the bottom of a capped box); on a phone with `responsive: "cards"` it is a line of label–value pairs under the cards. Group subtotals are `groups.subtotal`. |
 | `density` | `DataTableDensity` |  | Row height and cell padding. `compact` is 28px rows with tighter padding (a dashboard card, a side panel). @default "default" |
 | `flush` | `boolean` |  | No border, radius or ground of its own: the table is part of what holds it. A table that is a card's direct child (`Card({ content })`, beside its header and footer) is flush without this. @default false |
 | `rowActions` | `(row: T) => Html` |  |  |
-| `maxHeight` | `"sm" | "md" | "lg"` |  | Caps the scroll body (sm 240px / md 400px / lg 600px) so the sticky header has something to stick to. A step, not a length: it maps to `.data-table__scroll--*`, so no inline style is emitted (CSP). A theme can retune the steps via `--data-table-max-height` on that class. |
+| `maxHeight` | `"sm" | "md" | "lg"` |  | Caps the scroll body (sm 15rem / md 24rem / lg 36rem, the kit's one `maxHeight` scale) so the sticky header has something to stick to. A step, not a length: it maps to `.data-table__scroll--*`, so no inline style is emitted (CSP). A theme can retune the steps via `--data-table-max-height` on that class. |
 | `pinEnd` | `boolean` |  | From 768px, pin the last column (the row actions, or the last of `columns` when there are none) and its header to the box's end while the rest scrolls sideways inside the box. While it overflows, the box is a tab stop, so the keyboard can scroll it, and the pinned cell draws an edge. Below 768px nothing is pinned, so a phone layout is untouched. |
-| `ariaLabel` | `string` |  | Accessible name of the table's scroll box — a named group with `pinEnd` — when the `title` is not the name it should have. Default: `title`, else `labels.scroll` ("Table"). |
-| `scrollLabel` | `string` |  | Older name of `ariaLabel`: still honoured, and `ariaLabel` wins when both are set. **Deprecated.** Use `ariaLabel`. |
-| `empty` | `Html` |  | Shown instead of the body when `rows` is empty — an `Empty`, or anything. |
-| `emptyMessage` | `string` |  | Plain-text alternative to `empty`. Still honoured, and wins over `labels.empty`. **Deprecated.** Use `labels.empty`. |
+| `ariaLabel` | `string` |  | Accessible name of the table — the `<table>` itself, and its scroll box when that is a named group (`pinEnd`, a capped `maxHeight`) — when the `title` is not the name it should have (or there is no title). Default: the `title` (by `aria-labelledby`), else none on the table and `labels.scroll` ("Table") on the scroll box. |
+| `empty` | `Html` |  | Shown instead of the body when `rows` is empty — an `Empty`, or anything (plain text: `labels.empty`). |
 | `rowDetail` | `(row: T) => Html | undefined` |  | A detail for a row, drawn in a row of its own under it and opened by a chevron button in a leading cell (`aria-expanded`, `aria-controls`). Return `undefined` for a row that has none: it keeps an empty cell, so the columns stay aligned. The detail row is `<tr class="data-table__detail" id="<id>-detail-<key>">` holding one cell that spans the table; it is no `data-table__row` and carries no `data-row-key`. On a page without the script every detail is shown. |
 | `rowDetailAction` | `(row: T) => string | undefined` |  | A detail the server renders when the row is first opened: the URL of its fragment. The detail holds a placeholder (`data-action`, a `Skeleton` inside) which the rAPId runtime replaces (`outer`) with the reply: data-table.js asks for it the first time the row opens, and a row rendered open (`expanded`) carries `data-load` as well, so the runtime fetches it on mount. With `rowDetail` too, that content is the placeholder instead of the skeleton. Where nothing can fetch it (no script, no runtime, a failed request) the placeholder shows a link to the URL, so answer a plain GET there with a page. |
 | `expanded` | `(row: T) => boolean` |  | Rows the server renders with their detail open. |
@@ -433,7 +434,6 @@ The text `RowActions` prints of its own.
 | `display` | `RowActionsDisplay` |  | Default: "strip" — see {@link RowActionsDisplay}.. |
 | `collapse` | `boolean | ActionStripCollapse` |  | `display: "icons"`: fold the icons behind one ⋮ from 768px that slides them out over the row's cells — see `ActionStripCollapse` (start collapsed or expanded, open on click or also on hover). Below 768 the ⋮ opens the ActionSheet as before. |
 | `ariaLabel` | `string` |  | Accessible name of the kebab and of the group it opens, e.g. "Actions for INV-2048" — say which row. @default `labels.actions` |
-| `label` | `string` |  | Older name of `ariaLabel` (it was never visible text): still honoured, and `ariaLabel` wins when both are set. **Deprecated.** Use `ariaLabel`. |
 | `items` | `RowAction[]` | yes |  |
 | `csrfToken` | `string` |  | `view.csrfToken`, for the items that `post`. |
 | `csrfField` | `string` |  | The form field rAPId's `csrf()` middleware reads. @default "_csrf" |
@@ -469,7 +469,7 @@ DataTable<Invoice>({
   selectable: true,
   rowSelectable: (r) => r.client !== "Northwind",
   selectAll: { total: 312, fields: { q: "north" } },
-  countLabels: { one: "1 member selected", other: "{n} members selected" },
+  labels: { countOne: "1 member selected", countOther: "{n} members selected" },
   bulkAction: "/members/bulk",
   bulkActions: Button({ label: "Remove", size: "sm", type: "submit", attrs: { name: "op", value: "remove" } }),
   columns: [
@@ -481,7 +481,7 @@ DataTable<Invoice>({
   rowActions: (r) =>
     RowActions({
       id: `members-${r.id}`,
-      label: `Actions for ${r.client}`,
+      ariaLabel: `Actions for ${r.client}`,
       csrfToken: "masked-token",
       items: [
         { label: "Resend invite", post: `/members/${r.id}/resend`, target: "#members" },
@@ -492,7 +492,13 @@ DataTable<Invoice>({
 ```
 
 ```html
-<div class="data-table data-table--cards" id="members">
+<div class="data-table data-table--cards data-table--selectable" id="members">
+  <template data-table-error-template>
+    <div class="data-table__error" role="alert" data-table-error>
+      <span class="data-table__error-text">The table could not be updated.</span>
+      <button type="button" class="btn btn--sm data-table__retry" data-table-retry>Try again</button>
+    </div>
+  </template>
   <div class="data-table__scroll">
     <form class="data-table__form" id="members-bulk" method="post" action="/members/bulk" data-action="/members/bulk" data-target="#members" data-swap="outer">
       <div class="data-table__bulk" hidden data-bulk-bar>
@@ -510,10 +516,13 @@ DataTable<Invoice>({
       <thead>
         <tr>
           <th class="data-table__select">
-            <input type="checkbox" aria-label="Select all rows" data-select-all>
+            <label class="data-table__select-hit">
+              <input type="checkbox" id="members-select-all" aria-label="Select all rows" data-select-all>
+              <span class="data-table__select-all-text" aria-hidden="true">Select all rows</span>
+            </label>
           </th>
-          <th class="">NAME</th>
-          <th class="data-table__num">SEATS</th>
+          <th class="">Name</th>
+          <th class="data-table__num">Seats</th>
           <th class="data-table__actions">
             <span class="sr-only">Actions</span>
           </th>
@@ -522,7 +531,9 @@ DataTable<Invoice>({
       <tbody>
         <tr class="data-table__row" data-row-key="INV-2048">
           <td class="data-table__select">
-            <input type="checkbox" name="selected" aria-label="Select row INV-2048" form="members-bulk" data-select-row value="INV-2048">
+            <label class="data-table__select-hit">
+              <input type="checkbox" name="selected" aria-label="Select row INV-2048" form="members-bulk" data-select-row value="INV-2048">
+            </label>
           </td>
           <td class="" data-label="Name" data-card="primary">Northwind Traders</td>
           <td class="data-table__num" data-label="Seats" data-card="meta">$12,400.00</td>
@@ -560,7 +571,9 @@ DataTable<Invoice>({
         </tr>
         <tr class="data-table__row" data-row-key="INV-2047">
           <td class="data-table__select">
-            <input type="checkbox" name="selected" aria-label="Select row INV-2047" form="members-bulk" data-select-row value="INV-2047">
+            <label class="data-table__select-hit">
+              <input type="checkbox" name="selected" aria-label="Select row INV-2047" form="members-bulk" data-select-row value="INV-2047">
+            </label>
           </td>
           <td class="" data-label="Name" data-card="primary">Contoso Ltd</td>
           <td class="data-table__num" data-label="Seats" data-card="meta">$3,120.00</td>
@@ -621,7 +634,7 @@ DataTable<Invoice>({
   rowActions: (r) =>
     RowActions({
       id: `ledger-${r.id}`,
-      label: `Actions for ${r.client}`,
+      ariaLabel: `Actions for ${r.client}`,
       items: [{ label: "Open", href: `/invoices/${r.id}` }],
     }),
 })
@@ -630,15 +643,21 @@ DataTable<Invoice>({
 ```html
 <div class="data-table data-table--pin-end" id="ledger">
   <div class="data-table__toolbar">
-    <span class="data-table__title">Ledger</span>
+    <span class="data-table__title" id="ledger-title">Ledger</span>
   </div>
+  <template data-table-error-template>
+    <div class="data-table__error" role="alert" data-table-error>
+      <span class="data-table__error-text">The table could not be updated.</span>
+      <button type="button" class="btn btn--sm data-table__retry" data-table-retry>Try again</button>
+    </div>
+  </template>
   <div class="data-table__scroll" tabindex="0" role="group" aria-label="Ledger">
-    <table class="data-table__table">
+    <table class="data-table__table" aria-labelledby="ledger-title">
       <thead>
         <tr>
-          <th class="">INVOICE</th>
-          <th class="">CLIENT</th>
-          <th class="data-table__num">TOTAL</th>
+          <th class="">Invoice</th>
+          <th class="">Client</th>
+          <th class="data-table__num">Total</th>
           <th class="data-table__actions">
             <span class="sr-only">Actions</span>
           </th>
@@ -737,7 +756,7 @@ DataTable<Invoice>({
   rowActions: (r) =>
     RowActions({
       id: `inv-${r.id}`,
-      label: `Actions for ${r.id}`,
+      ariaLabel: `Actions for ${r.id}`,
       items: [{ label: "View", href: `/invoices/${r.id}` }, {
         label: "Archive",
         danger: true,
@@ -754,10 +773,16 @@ DataTable<Invoice>({
 ```
 
 ```html
-<div class="data-table" id="invoices">
+<div class="data-table data-table--selectable" id="invoices">
   <div class="data-table__toolbar">
-    <span class="data-table__title">Invoices</span>
+    <span class="data-table__title" id="invoices-title">Invoices</span>
   </div>
+  <template data-table-error-template>
+    <div class="data-table__error" role="alert" data-table-error>
+      <span class="data-table__error-text">The table could not be updated.</span>
+      <button type="button" class="btn btn--sm data-table__retry" data-table-retry>Try again</button>
+    </div>
+  </template>
   <div class="data-table__scroll">
     <form class="data-table__form" id="invoices-bulk" method="post" action="/invoices/bulk" data-action="/invoices/bulk" data-target="#invoices" data-swap="outer">
       <div class="data-table__bulk" hidden data-bulk-bar>
@@ -767,22 +792,28 @@ DataTable<Invoice>({
         <button type="button" class="btn btn--sm" data-bulk-clear="">Clear</button>
       </div>
     </form>
-    <table class="data-table__table">
+    <table class="data-table__table" aria-labelledby="invoices-title">
       <thead>
         <tr>
           <th class="data-table__select">
-            <input type="checkbox" aria-label="Select all rows" data-select-all>
+            <label class="data-table__select-hit">
+              <input type="checkbox" id="invoices-select-all" aria-label="Select all rows" data-select-all>
+              <span class="data-table__select-all-text" aria-hidden="true">Select all rows</span>
+            </label>
           </th>
           <th class="data-table__cell--pinned" aria-sort="descending">
-            <a class="data-table__sort" href="/invoices?sort=id&amp;dir=asc" data-action="/invoices?sort=id&amp;dir=asc" data-target="#invoices" data-swap="outer" data-push>
-              INVOICE
+            <a class="data-table__sort" id="invoices-sort-id" href="/invoices?sort=id&amp;dir=asc" data-action="/invoices?sort=id&amp;dir=asc" data-target="#invoices" data-swap="outer" data-push>
+              Invoice
               <svg width="11" height="11" width="2" …>…</svg>
             </a>
           </th>
           <th class="">
-            <a class="data-table__sort" href="/invoices?sort=client&amp;dir=asc" data-action="/invoices?sort=client&amp;dir=asc" data-target="#invoices" data-swap="outer" data-push>CLIENT</a>
+            <a class="data-table__sort" id="invoices-sort-client" href="/invoices?sort=client&amp;dir=asc" data-action="/invoices?sort=client&amp;dir=asc" data-target="#invoices" data-swap="outer" data-push>
+              Client
+              <svg width="11" height="11" …>…</svg>
+            </a>
           </th>
-          <th class="data-table__num">TOTAL</th>
+          <th class="data-table__num">Total</th>
           <th class="data-table__actions">
             <span class="sr-only">Actions</span>
           </th>
@@ -791,7 +822,9 @@ DataTable<Invoice>({
       <tbody>
         <tr class="data-table__row" data-row-key="INV-2048">
           <td class="data-table__select">
-            <input type="checkbox" name="selected" aria-label="Select row INV-2048" form="invoices-bulk" data-select-row value="INV-2048">
+            <label class="data-table__select-hit">
+              <input type="checkbox" name="selected" aria-label="Select row INV-2048" form="invoices-bulk" data-select-row value="INV-2048">
+            </label>
           </td>
           <td class="data-table__cell--pinned data-table__mono">INV-2048</td>
           <td class="">Northwind Traders</td>
@@ -824,7 +857,9 @@ DataTable<Invoice>({
         </tr>
         <tr class="data-table__row" data-row-key="INV-2047">
           <td class="data-table__select">
-            <input type="checkbox" name="selected" aria-label="Select row INV-2047" form="invoices-bulk" data-select-row value="INV-2047">
+            <label class="data-table__select-hit">
+              <input type="checkbox" name="selected" aria-label="Select row INV-2047" form="invoices-bulk" data-select-row value="INV-2047">
+            </label>
           </td>
           <td class="data-table__cell--pinned data-table__mono">INV-2047</td>
           <td class="">Contoso Ltd</td>
@@ -862,23 +897,29 @@ DataTable<Invoice>({
     <nav aria-label="Pagination">
       <ul class="pagination">
         <li class="pagination__item pagination__item--nav">
-          <span class="pagination__link pagination__link--disabled" aria-disabled="true" aria-label="Previous page">&#8249;</span>
+          <span class="pagination__link pagination__link--disabled" role="link" aria-disabled="true">
+            <svg width="16" height="16" width="2" …>…</svg>
+            <span class="sr-only">Previous page</span>
+          </span>
         </li>
         <li class="pagination__item pagination__item--page pagination__item--current">
-          <a href="/invoices?page=1" class="pagination__link" aria-current="page" aria-label="Page 1" data-action="/invoices?page=1" data-target="#invoices" data-swap="outer" data-push="">1</a>
+          <a href="/invoices?page=1" class="pagination__link" id="invoices-pagination-page-1" aria-current="page" aria-label="Page 1" data-action="/invoices?page=1" data-target="#invoices" data-swap="outer" data-push="">1</a>
         </li>
         <li class="pagination__item pagination__item--page">
-          <a href="/invoices?page=2" class="pagination__link" aria-label="Page 2" data-action="/invoices?page=2" data-target="#invoices" data-swap="outer" data-push="">2</a>
+          <a href="/invoices?page=2" class="pagination__link" id="invoices-pagination-page-2" aria-label="Page 2" data-action="/invoices?page=2" data-target="#invoices" data-swap="outer" data-push="">2</a>
         </li>
         <li class="pagination__item pagination__item--ellipsis">
           <span class="pagination__ellipsis" aria-hidden="true">&hellip;</span>
         </li>
         <li class="pagination__item pagination__item--page">
-          <a href="/invoices?page=4" class="pagination__link" aria-label="Page 4" data-action="/invoices?page=4" data-target="#invoices" data-swap="outer" data-push="">4</a>
+          <a href="/invoices?page=4" class="pagination__link" id="invoices-pagination-page-4" aria-label="Page 4" data-action="/invoices?page=4" data-target="#invoices" data-swap="outer" data-push="">4</a>
         </li>
-        <li class="pagination__status" aria-hidden="true">Page 1 of 4</li>
+        <li class="pagination__status">Page 1 of 4</li>
         <li class="pagination__item pagination__item--nav">
-          <a href="/invoices?page=2" class="pagination__link" aria-label="Next page" data-action="/invoices?page=2" data-target="#invoices" data-swap="outer" data-push="">&#8250;</a>
+          <a href="/invoices?page=2" class="pagination__link" id="invoices-pagination-next" rel="next" data-action="/invoices?page=2" data-target="#invoices" data-swap="outer" data-push="">
+            <svg width="16" height="16" width="2" …>…</svg>
+            <span class="sr-only">Next page</span>
+          </a>
         </li>
       </ul>
     </nav>
@@ -900,7 +941,7 @@ DataTable<Invoice>({
     RowActions({
       id: `inv-${r.id}`,
       display: "menu",
-      label: `Actions for ${r.id}`,
+      ariaLabel: `Actions for ${r.id}`,
       items: [
         { label: "View", href: `/invoices/${r.id}` },
         { label: "Delete", post: `/invoices/${r.id}/delete`, danger: true, confirm: `Delete ${r.id}?` },
@@ -911,12 +952,18 @@ DataTable<Invoice>({
 
 ```html
 <div class="data-table" id="invoices">
+  <template data-table-error-template>
+    <div class="data-table__error" role="alert" data-table-error>
+      <span class="data-table__error-text">The table could not be updated.</span>
+      <button type="button" class="btn btn--sm data-table__retry" data-table-retry>Try again</button>
+    </div>
+  </template>
   <div class="data-table__scroll">
     <table class="data-table__table">
       <thead>
         <tr>
-          <th class="">INVOICE</th>
-          <th class="">CLIENT</th>
+          <th class="">Invoice</th>
+          <th class="">Client</th>
           <th class="data-table__actions">
             <span class="sr-only">Actions</span>
           </th>
@@ -1004,6 +1051,12 @@ DataTable<Invoice>({
 
 ```html
 <div class="data-table data-table--expandable" id="invoices">
+  <template data-table-error-template>
+    <div class="data-table__error" role="alert" data-table-error>
+      <span class="data-table__error-text">The table could not be updated.</span>
+      <button type="button" class="btn btn--sm data-table__retry" data-table-retry>Try again</button>
+    </div>
+  </template>
   <div class="data-table__scroll">
     <table class="data-table__table">
       <thead>
@@ -1011,9 +1064,9 @@ DataTable<Invoice>({
           <th class="data-table__expand">
             <span class="sr-only">Details</span>
           </th>
-          <th class="">INVOICE</th>
-          <th class="">CLIENT</th>
-          <th class="data-table__num">TOTAL</th>
+          <th class="">Invoice</th>
+          <th class="">Client</th>
+          <th class="data-table__num">Total</th>
         </tr>
       </thead>
       <tbody>
@@ -1125,7 +1178,7 @@ return DataTable<Invoice>({
 ```html
 <div class="data-table data-table--filters" id="invoices">
   <div class="data-table__toolbar">
-    <span class="data-table__title">Invoices</span>
+    <span class="data-table__title" id="invoices-title">Invoices</span>
     <div class="dropdown data-table__columns" id="invoices-columns">
       <button type="button" class="dropdown__trigger btn btn--outline btn--sm" data-toggle="#invoices-columns-panel" aria-expanded="false" aria-controls="invoices-columns-panel">
         <svg width="14" height="14" width="2" width="18" height="16" …>…</svg>
@@ -1175,6 +1228,12 @@ return DataTable<Invoice>({
       </div>
     </div>
   </div>
+  <template data-table-error-template>
+    <div class="data-table__error" role="alert" data-table-error>
+      <span class="data-table__error-text">The table could not be updated.</span>
+      <button type="button" class="btn btn--sm data-table__retry" data-table-retry>Try again</button>
+    </div>
+  </template>
   <div class="data-table__scroll">
     <form class="data-table__filter-form" id="invoices-filters" method="get" action="/invoices" data-action="/invoices" data-method="get" data-target="#invoices" data-swap="outer" data-push>
       <input type="hidden" name="sort" value="id">
@@ -1184,20 +1243,23 @@ return DataTable<Invoice>({
       <input type="hidden" name="cols" value="status">
       <button type="submit" class="btn btn--sm data-table__filter-apply">Apply filters</button>
     </form>
-    <table class="data-table__table">
+    <table class="data-table__table" aria-labelledby="invoices-title">
       <thead>
         <tr>
           <th class="" aria-sort="descending" data-col="id">
-            <a class="data-table__sort" href="/invoices?sort=id&amp;dir=asc&amp;q=north&amp;status=Open" data-action="/invoices?sort=id&amp;dir=asc&amp;q=north&amp;status=Open" data-target="#invoices" data-swap="outer" data-push>
-              INVOICE
+            <a class="data-table__sort" id="invoices-sort-id" href="/invoices?sort=id&amp;dir=asc&amp;q=north&amp;status=Open" data-action="/invoices?sort=id&amp;dir=asc&amp;q=north&amp;status=Open" data-target="#invoices" data-swap="outer" data-push>
+              Invoice
               <svg width="11" height="11" width="2" …>…</svg>
             </a>
           </th>
           <th class="" data-col="client">
-            <a class="data-table__sort" href="/invoices?sort=client&amp;dir=asc&amp;q=north&amp;status=Open" data-action="/invoices?sort=client&amp;dir=asc&amp;q=north&amp;status=Open" data-target="#invoices" data-swap="outer" data-push>CLIENT</a>
+            <a class="data-table__sort" id="invoices-sort-client" href="/invoices?sort=client&amp;dir=asc&amp;q=north&amp;status=Open" data-action="/invoices?sort=client&amp;dir=asc&amp;q=north&amp;status=Open" data-target="#invoices" data-swap="outer" data-push>
+              Client
+              <svg width="11" height="11" …>…</svg>
+            </a>
           </th>
-          <th class="" data-col="status">STATUS</th>
-          <th class="data-table__num" data-col="total" hidden="">TOTAL</th>
+          <th class="" data-col="status">Status</th>
+          <th class="data-table__num" data-col="total" hidden="">Total</th>
         </tr>
         <tr class="data-table__filters">
           <td class="data-table__filter" data-col="id"></td>
@@ -1310,7 +1372,9 @@ DataTable<Invoice>({
   <div class="data-table__toolbar">
     <span class="input-clear" data-input-clear>
       <input type="search" class="input input--sm" data-table-search="" placeholder="Search">
-      <button type="button" class="input-clear__button js-only" data-input-clear-button aria-label="Clear" hidden>&times;</button>
+      <button type="button" class="input-clear__button js-only" data-input-clear-button aria-label="Clear" hidden>
+        <svg width="14" height="14" width="2" …>…</svg>
+      </button>
     </span>
     <div class="dropdown data-table__columns" id="invoices-columns">
       <button type="button" class="dropdown__trigger btn btn--outline btn--sm" data-toggle="#invoices-columns-panel" aria-expanded="false" aria-controls="invoices-columns-panel">
@@ -1357,6 +1421,12 @@ DataTable<Invoice>({
       </div>
     </div>
   </div>
+  <template data-table-error-template>
+    <div class="data-table__error" role="alert" data-table-error>
+      <span class="data-table__error-text">The table could not be updated.</span>
+      <button type="button" class="btn btn--sm data-table__retry" data-table-retry>Try again</button>
+    </div>
+  </template>
   <div class="data-table__scroll">
     <table class="data-table__table">
       <thead>
@@ -1364,10 +1434,10 @@ DataTable<Invoice>({
           <th class="data-table__expand">
             <span class="sr-only">Details</span>
           </th>
-          <th class="" data-col="id">INVOICE</th>
-          <th class="" data-col="client">CLIENT</th>
-          <th class="" data-col="status">STATUS</th>
-          <th class="data-table__num" data-col="total" hidden="">TOTAL</th>
+          <th class="" data-col="id">Invoice</th>
+          <th class="" data-col="client">Client</th>
+          <th class="" data-col="status">Status</th>
+          <th class="data-table__num" data-col="total" hidden="">Total</th>
         </tr>
         <tr class="data-table__filters data-table__filters--client">
           <td class="data-table__expand"></td>
@@ -1375,7 +1445,9 @@ DataTable<Invoice>({
           <td class="data-table__filter" data-col="client">
             <span class="input-clear" data-input-clear>
               <input type="search" class="input input--sm" aria-label="Filter Client" data-col-filter="client" data-table-search="" data-filter-col="client" id="invoices-filter-client" name="client" placeholder="Any client">
-              <button type="button" class="input-clear__button js-only" data-input-clear-button aria-controls="invoices-filter-client" aria-label="Clear" hidden>&times;</button>
+              <button type="button" class="input-clear__button js-only" data-input-clear-button aria-controls="invoices-filter-client" aria-label="Clear" hidden>
+                <svg width="14" height="14" width="2" …>…</svg>
+              </button>
             </span>
           </td>
           <td class="data-table__filter" data-col="status">
@@ -1496,12 +1568,18 @@ DataTable<Invoice>({
 
 ```html
 <div class="data-table" id="invoices">
+  <template data-table-error-template>
+    <div class="data-table__error" role="alert" data-table-error>
+      <span class="data-table__error-text">The table could not be updated.</span>
+      <button type="button" class="btn btn--sm data-table__retry" data-table-retry>Try again</button>
+    </div>
+  </template>
   <div class="data-table__scroll">
     <table class="data-table__table">
       <thead>
         <tr>
-          <th class="">INVOICE</th>
-          <th class="">CLIENT</th>
+          <th class="">Invoice</th>
+          <th class="">Client</th>
         </tr>
       </thead>
       <tbody></tbody>
@@ -1554,13 +1632,19 @@ return DataTable<Link>({
 
 ```html
 <div class="data-table data-table--cards data-table--groups data-table--sticky-groups" id="links">
-  <div class="data-table__scroll data-table__scroll--md" tabindex="0">
+  <template data-table-error-template>
+    <div class="data-table__error" role="alert" data-table-error>
+      <span class="data-table__error-text">The table could not be updated.</span>
+      <button type="button" class="btn btn--sm data-table__retry" data-table-retry>Try again</button>
+    </div>
+  </template>
+  <div class="data-table__scroll data-table__scroll--md" tabindex="0" role="group" aria-label="Table">
     <table class="data-table__table">
       <thead>
         <tr>
-          <th class="">LINK</th>
-          <th class="">LAST 7 DAYS</th>
-          <th class="data-table__num">CLICKS</th>
+          <th class="">Link</th>
+          <th class="">Last 7 days</th>
+          <th class="data-table__num">Clicks</th>
         </tr>
       </thead>
       <tbody class="data-table__section" id="links-group-0" data-group="Marketing">
@@ -1675,12 +1759,18 @@ return html`
 
 ```html
 <div class="data-table data-table--live" id="live-links" data-live-channel="links" data-live-action="/links/row?key={key}" data-live-key="key" data-live-insert="prepend" data-live-max="50" data-label-live-one="1 new row" data-label-live-other="{n} new rows" data-label-live-updated="A row was updated">
+  <template data-table-error-template>
+    <div class="data-table__error" role="alert" data-table-error>
+      <span class="data-table__error-text">The table could not be updated.</span>
+      <button type="button" class="btn btn--sm data-table__retry" data-table-retry>Try again</button>
+    </div>
+  </template>
   <div class="data-table__scroll">
     <table class="data-table__table">
       <thead>
         <tr>
-          <th class="">NAME</th>
-          <th class="data-table__num">CLICKS</th>
+          <th class="">Name</th>
+          <th class="data-table__num">Clicks</th>
         </tr>
       </thead>
       <tbody>
@@ -1772,12 +1862,12 @@ return html`
 
 Classes defined by `components/data-table/data-table.css` — structural, token-driven; override from an unlayered stylesheet (see [Theming](../UI-Theming.md)):
 
-`.btn`, `.btn--danger`, `.btn--icon`, `.card__body--flush`, `.card__footer`, `.card__header`, `.choice`, `.choice__label`, `.data-table`, `.data-table--cards`, `.data-table--compact`, `.data-table--filters`, `.data-table--flush`, `.data-table--pin-end`, `.data-table--sticky-groups`, `.data-table__actions`, `.data-table__bulk`, `.data-table__bulk-all`, `.data-table__bulk-all-button`, `.data-table__bulk-count`, `.data-table__bulk-sep`, `.data-table__cell--pinned`, `.data-table__chart`, `.data-table__chart--bars`, `.data-table__chart-fill`, `.data-table__chart-svg`, `.data-table__chart-track`, `.data-table__chart-value`, `.data-table__columns`, `.data-table__columns-apply`, `.data-table__columns-form`, `.data-table__columns-list`, `.data-table__detail`, `.data-table__detail-body`, `.data-table__detail-inner`, `.data-table__detail-link`, `.data-table__detail-skeleton`, `.data-table__detail-wrap`, `.data-table__empty`, `.data-table__expand`, `.data-table__expand-toggle`, `.data-table__filter`, `.data-table__filter-form`, `.data-table__filters`, `.data-table__filters--client`, `.data-table__footer`, `.data-table__form`, `.data-table__group`, `.data-table__group-count`, `.data-table__group-label`, `.data-table__group-toggle`, `.data-table__mono`, `.data-table__num`, `.data-table__row`, `.data-table__row--arrived`, `.data-table__row--expanded`, `.data-table__row--selected`, `.data-table__row-action-form`, `.data-table__row-actions`, `.data-table__row-actions-items`, `.data-table__row-actions-more`, `.data-table__row-actions-sep`, `.data-table__row-actions-view`, `.data-table__row-menu`, `.data-table__row-menu-item`, `.data-table__row-menu-item--danger`, `.data-table__row-menu-list`, `.data-table__row-menu-sep`, `.data-table__scroll`, `.data-table__scroll--lg`, `.data-table__scroll--md`, `.data-table__scroll--sm`, `.data-table__section`, `.data-table__select`, `.data-table__sort`, `.data-table__subtotal`, `.data-table__table`, `.data-table__title`, `.data-table__toolbar`, `.dropdown__panel`, `.dropdown__trigger`, `.empty`, `.float-escaped`, `.is-closing`, `.is-opening`, `.js`, `.popover__arrow`, `.select`, `.table`
+`.btn`, `.btn--danger`, `.btn--icon`, `.card__body--flush`, `.card__footer`, `.card__header`, `.choice`, `.choice__label`, `.data-table`, `.data-table--cards`, `.data-table--compact`, `.data-table--filters`, `.data-table--flush`, `.data-table--pin-end`, `.data-table--sticky-groups`, `.data-table__actions`, `.data-table__bulk`, `.data-table__bulk-all`, `.data-table__bulk-all-button`, `.data-table__bulk-count`, `.data-table__bulk-sep`, `.data-table__cell--pinned`, `.data-table__chart`, `.data-table__chart--bars`, `.data-table__chart-fill`, `.data-table__chart-svg`, `.data-table__chart-track`, `.data-table__chart-value`, `.data-table__columns`, `.data-table__columns-apply`, `.data-table__columns-form`, `.data-table__columns-list`, `.data-table__detail`, `.data-table__detail-body`, `.data-table__detail-inner`, `.data-table__detail-link`, `.data-table__detail-skeleton`, `.data-table__detail-wrap`, `.data-table__empty`, `.data-table__error`, `.data-table__expand`, `.data-table__expand-toggle`, `.data-table__filter`, `.data-table__filter-form`, `.data-table__filters`, `.data-table__filters--client`, `.data-table__footer`, `.data-table__form`, `.data-table__group`, `.data-table__group-count`, `.data-table__group-label`, `.data-table__group-toggle`, `.data-table__mono`, `.data-table__num`, `.data-table__retry`, `.data-table__row`, `.data-table__row--arrived`, `.data-table__row--expanded`, `.data-table__row--link`, `.data-table__row--selected`, `.data-table__row-action-form`, `.data-table__row-actions`, `.data-table__row-actions-items`, `.data-table__row-actions-more`, `.data-table__row-actions-sep`, `.data-table__row-actions-view`, `.data-table__row-link`, `.data-table__row-menu`, `.data-table__row-menu-item`, `.data-table__row-menu-item--danger`, `.data-table__row-menu-list`, `.data-table__row-menu-sep`, `.data-table__scroll`, `.data-table__scroll--lg`, `.data-table__scroll--md`, `.data-table__scroll--sm`, `.data-table__section`, `.data-table__select`, `.data-table__select-all-text`, `.data-table__select-hit`, `.data-table__sort`, `.data-table__sort-hint`, `.data-table__subtotal`, `.data-table__table`, `.data-table__title`, `.data-table__toolbar`, `.data-table__totals`, `.dropdown__panel`, `.dropdown__trigger`, `.empty`, `.float-escaped`, `.is-closing`, `.is-opening`, `.js`, `.popover__arrow`, `.select`, `.table`
 
 ## Behaviour
 
 `components/data-table/data-table.js` ships in `ui.js` (delegated on `document`, re-initialised after a rAPId swap).
 
-Attributes it reads or writes: `data-action`, `data-autosubmit`, `data-bulk-all`, `data-bulk-bar`, `data-bulk-clear`, `data-bulk-count`, `data-bulk-select-all`, `data-clear`, `data-col`, `data-col-filter`, `data-col-toggle`, `data-collapsed`, `data-columns-chosen`, `data-detail-for`, `data-detail-inert`, `data-detail-load`, `data-editing`, `data-filter-empty`, `data-group`, `data-group-toggle`, `data-inline-edit-open`, `data-label`, `data-label-live-one`, `data-label-live-other`, `data-label-live-updated`, `data-live-action`, `data-live-channel`, `data-live-insert`, `data-live-key`, `data-live-max`, `data-load`, `data-more-end`, `data-more-start`, `data-one`, `data-open`, `data-other`, `data-pin-fits`, `data-row-actions`, `data-row-actions-close`, `data-row-actions-menu`, `data-row-actions-more`, `data-row-expand`, `data-row-key`, `data-select-all`, `data-select-row`, `data-selected`, `data-table`, `data-table--expandable`, `data-table--pin-end`, `data-table--sticky-groups`, `data-table-columns`, `data-table-glow-duration`, `data-table-head-height`, `data-table-pin-end-width`, `data-table-view-width`, `data-total`.
+Attributes it reads or writes: `data-action`, `data-autosubmit`, `data-bulk-all`, `data-bulk-bar`, `data-bulk-clear`, `data-bulk-count`, `data-bulk-select-all`, `data-clear`, `data-col`, `data-col-filter`, `data-col-toggle`, `data-collapsed`, `data-columns-chosen`, `data-detail-for`, `data-detail-inert`, `data-detail-load`, `data-editing`, `data-filter-empty`, `data-group`, `data-group-toggle`, `data-inline-edit`, `data-inline-edit-open`, `data-label`, `data-label-live-one`, `data-label-live-other`, `data-label-live-updated`, `data-live-action`, `data-live-channel`, `data-live-insert`, `data-live-key`, `data-live-max`, `data-load`, `data-more-end`, `data-more-start`, `data-one`, `data-open`, `data-other`, `data-pin-fits`, `data-row-actions`, `data-row-actions-close`, `data-row-actions-menu`, `data-row-actions-more`, `data-row-expand`, `data-row-key`, `data-row-link`, `data-select-all`, `data-select-row`, `data-selected`, `data-table`, `data-table--expandable`, `data-table--pin-end`, `data-table--sticky-groups`, `data-table-columns`, `data-table-error`, `data-table-error-template`, `data-table-glow-duration`, `data-table-head-height`, `data-table-pin-end-width`, `data-table-retry`, `data-table-view-width`, `data-total`.
 
-Events: `data-table:columns`, `data-table:expand`, `data-table:group`, `rapid:error`, `rapid:push`, `rapid:swapped`.
+Events: `data-table:columns`, `data-table:expand`, `data-table:group`, `filter:applied`, `rapid:error`, `rapid:push`, `rapid:swapped`.

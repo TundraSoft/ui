@@ -16,9 +16,13 @@ ScrollArea(props: ScrollAreaProps): Html
 
 A scroll container with a styled scrollbar (thin, token colours, on
 every engine) and edge shadows that appear only where there is more to
-scroll — pure CSS (`background-attachment: local`), no script. Give it an
-`ariaLabel` when its content has no focusable children, so the keyboard
-can reach and scroll it.
+scroll — pure CSS (`background-attachment: local`); the shadow is
+`--scroll-shadow-color`, light in dark mode. While its content
+overflows it is a tab stop with a name (shared/js/scroll.js), so the
+keyboard can reach and scroll it even when it holds nothing focusable;
+an area that fits is no stop. The kit's other scroll boxes (CodeBlock,
+DiffView, Prose code) follow the same rule. For a box a person must
+scroll, use this rather than the `.overflow-auto` utility.
 
 ## Types
 
@@ -32,11 +36,20 @@ Which way the area scrolls.
 
 ### `ScrollAreaSize`
 
-Height steps: 240 / 400 / 600px (themes retune `--scroll-area-max-height`).
+Height steps: the kit's one `maxHeight` scale, 15 / 24 / 36rem
+(`--max-height-sm|md|lg`; `--scroll-area-max-height` retunes one area).
 
 - `"sm"`
 - `"md"`
 - `"lg"`
+
+### `ScrollAreaLabels`
+
+The words a `ScrollArea` prints of its own.
+
+| Prop | Type | Required | Description |
+| --- | --- | --- | --- |
+| `region` | `string` | yes | The area's name while it is a tab stop and has no `ariaLabel`. @default "Scrollable content" |
 
 ### `ScrollAreaProps`
 
@@ -47,9 +60,13 @@ Height steps: 240 / 400 / 600px (themes retune `--scroll-area-max-height`).
 | `maxHeight` | `ScrollAreaSize` |  | Caps the height (a vertical or both-axis area); without it the area fills its box. |
 | `shadows` | `boolean` |  | Edge shadows that show there is more to scroll. @default true |
 | `thin` | `boolean` |  | A thinner scrollbar track. |
-| `ariaLabel` | `string` |  | Names the region (`role="region"` + `aria-label`) and makes it keyboard-scrollable (`tabindex="0"`) — needed when the content holds nothing focusable, or a keyboard user could never scroll it. |
-| `label` | `string` |  | Older name of `ariaLabel`: still honoured, and `ariaLabel` wins when both are set. **Deprecated.** Use `ariaLabel`. |
+| `ariaLabel` | `string` |  | Names the area as a region (`role="region"` + `aria-label`). Without it, an area that overflows is still a named tab stop: a group called `labels.region`. |
+| `labels` | `Partial` |  | Built-in text, any subset replaced — see {@link ScrollAreaLabels}. |
 | `attrs` | `Attrs` |  |  |
+
+## Constants
+
+- `SCROLL_AREA_LABELS`: `ScrollAreaLabels` — English defaults of {@link ScrollAreaLabels}.
 
 ## Usage
 
@@ -71,7 +88,7 @@ ScrollArea({
 ```
 
 ```html
-<div class="scroll-area scroll-area--y scroll-area--sm">
+<div class="scroll-area scroll-area--y scroll-area--sm" role="group" aria-label="Scrollable content" tabindex="0" data-scroll-focus="" data-scroll-named="" data-label-region="Scrollable content">
   <ul class="menu__list">
     <li>
       <a class="menu__link" href="/tags/ui">ui</a>
@@ -87,7 +104,7 @@ Give an area whose content has nothing focusable a `label`: it becomes a named r
 ```ts
 ScrollArea({
   axis: "x",
-  label: "Monthly figures",
+  ariaLabel: "Monthly figures",
   content: html`
     <table>
       <tr>
@@ -101,7 +118,7 @@ ScrollArea({
 ```
 
 ```html
-<div class="scroll-area scroll-area--x" role="region" aria-label="Monthly figures" tabindex="0">
+<div class="scroll-area scroll-area--x" role="region" aria-label="Monthly figures" tabindex="0" data-scroll-focus="" data-label-region="Scrollable content">
   <table>
     <tr>
       <td>Jan</td>

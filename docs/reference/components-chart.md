@@ -136,6 +136,7 @@ toolbar, "No data" — is the engine's: set it through `options`
 | --- | --- | --- | --- |
 | `legendVisible` | `string` | yes | Accessible name of a legend toggle whose series is shown; `{name}` is the series. @default "{name} — visible. Press Enter or Space to toggle." |
 | `legendHidden` | `string` | yes | Accessible name of a legend toggle whose series is hidden. @default "{name} — hidden. Press Enter or Space to toggle." |
+| `data` | `string` | yes | The data table's caption when the chart has no `title`. @default "Chart data" |
 
 ### `ChartProps`
 
@@ -155,6 +156,8 @@ toolbar, "No data" — is the engine's: set it through `options`
 | `format` | `ChartFormat` |  | How values read: the value axis (the y axis; the x axis of horizontal bars), the tooltip and the data labels; for a circular chart, the tooltip and a donut's centre value. Without it the value axis still uses `"number"`. See {@link ChartFormat}. |
 | `xFormat` | `ChartFormat` |  | How a numeric x axis reads (scatter, bubble, histogram) — its labels and the tooltip's x. |
 | `options` | `Readonly` |  | Anything else, verbatim ApexCharts options (apexcharts.com/docs/ options) — deep-merged over what the props above produce, so a key here always wins. Colours, fonts and light/dark mode come from the library's tokens (chart.css maps `--apx-*` to them) and should not normally be set. JSON only: a function (an ApexCharts `formatter`, an event handler) cannot reach the page and is dropped, with a warning — use `format` / `xFormat` for numbers. |
+| `summary` | `string` |  | One or two sentences saying what the chart shows and what to take from it ("Revenue rose 12% in Q3; costs stayed flat"). Rendered for screen readers and wired as the chart's description; the drawn chart itself carries no values a screen reader can reach. |
+| `table` | `boolean` |  | Render the series as a `<table>` too: hidden from sight while the chart is drawn (a screen reader can read every value), shown in its place when there is no script or the engine never loads (CSP, offline). Default: true. |
 | `text` | `Partial` |  | Built-in text, any subset replaced (see {@link ChartText}) — what other components call `labels`. |
 | `attrs` | `Attrs` |  |  |
 
@@ -185,8 +188,41 @@ html`
 
 ```html
 <script src="https://cdn.jsdelivr.net/npm/apexcharts@7.4.0/dist/apexcharts.min.js" integrity="sha384-fnhrfzODrKsQTTXTYoDIc5f/SIP1KuiO4hz6PmkcIBHYVaAj8QpSOtByqodkU2iO" crossorigin="anonymous" defer></script>
-<div class="chart" data-chart="{&quot;chart&quot;:{&quot;type&quot;:&quot;area&quot;,&quot;height&quot;:240,&quot;stacked&quot;:false,&quot;toolbar&quot;:{&quot;show&quot;:false},&quot;sparkline&quot;:{&quot;enabled&quot;:false}},&quot;series&quot;:[{&quot;name&quot;:&quot;Revenue&quot;,&quot;data&quot;:[12,19,14,22,28]}],&quot;xaxis&quot;:{&quot;categories&quot;:[&quot;May&quot;,&quot;Jun&quot;,&quot;Jul&quot;,&quot;Aug&quot;,&quot;Sep&quot;]}}" data-chart-type="area" id="revenue" data-label-legend-visible="{name} — visible. Press Enter or Space to toggle." data-label-legend-hidden="{name} — hidden. Press Enter or Space to toggle.">
+<div class="chart" data-chart="{&quot;chart&quot;:{&quot;type&quot;:&quot;area&quot;,&quot;height&quot;:240,&quot;stacked&quot;:false,&quot;toolbar&quot;:{&quot;show&quot;:false},&quot;sparkline&quot;:{&quot;enabled&quot;:false}},&quot;series&quot;:[{&quot;name&quot;:&quot;Revenue&quot;,&quot;data&quot;:[12,19,14,22,28]}],&quot;xaxis&quot;:{&quot;categories&quot;:[&quot;May&quot;,&quot;Jun&quot;,&quot;Jul&quot;,&quot;Aug&quot;,&quot;Sep&quot;]}}" data-chart-type="area" id="revenue" data-label-legend-visible="{name} — visible. Press Enter or Space to toggle." data-label-legend-hidden="{name} — hidden. Press Enter or Space to toggle." aria-describedby="revenue-data">
   <svg width="0" height="255" …>…</svg>
+  <div class="chart__data" id="revenue-data">
+    <table>
+      <caption>Chart data</caption>
+      <thead>
+        <tr>
+          <td></td>
+          <th scope="col">Revenue</th>
+        </tr>
+      </thead>
+      <tbody>
+        <tr>
+          <th scope="row">May</th>
+          <td>12</td>
+        </tr>
+        <tr>
+          <th scope="row">Jun</th>
+          <td>19</td>
+        </tr>
+        <tr>
+          <th scope="row">Jul</th>
+          <td>14</td>
+        </tr>
+        <tr>
+          <th scope="row">Aug</th>
+          <td>22</td>
+        </tr>
+        <tr>
+          <th scope="row">Sep</th>
+          <td>28</td>
+        </tr>
+      </tbody>
+    </table>
+  </div>
 </div>
 ```
 
@@ -205,8 +241,37 @@ Chart({
 ```
 
 ```html
-<div class="chart" data-chart="{&quot;chart&quot;:{&quot;type&quot;:&quot;line&quot;,&quot;height&quot;:240,&quot;stacked&quot;:false,&quot;toolbar&quot;:{&quot;show&quot;:false},&quot;sparkline&quot;:{&quot;enabled&quot;:false}},&quot;series&quot;:[{&quot;name&quot;:&quot;Equity&quot;,&quot;data&quot;:[12000,12450.5,12210,12890]}],&quot;xaxis&quot;:{&quot;categories&quot;:[&quot;Q1&quot;,&quot;Q2&quot;,&quot;Q3&quot;,&quot;Q4&quot;]}}" data-chart-type="line" id="equity" data-chart-format="{&quot;value&quot;:&quot;currency:USD&quot;}" data-label-legend-visible="{name} — visible. Press Enter or Space to toggle." data-label-legend-hidden="{name} — hidden. Press Enter or Space to toggle.">
+<div class="chart" data-chart="{&quot;chart&quot;:{&quot;type&quot;:&quot;line&quot;,&quot;height&quot;:240,&quot;stacked&quot;:false,&quot;toolbar&quot;:{&quot;show&quot;:false},&quot;sparkline&quot;:{&quot;enabled&quot;:false}},&quot;series&quot;:[{&quot;name&quot;:&quot;Equity&quot;,&quot;data&quot;:[12000,12450.5,12210,12890]}],&quot;xaxis&quot;:{&quot;categories&quot;:[&quot;Q1&quot;,&quot;Q2&quot;,&quot;Q3&quot;,&quot;Q4&quot;]}}" data-chart-type="line" id="equity" data-chart-format="{&quot;value&quot;:&quot;currency:USD&quot;}" data-label-legend-visible="{name} — visible. Press Enter or Space to toggle." data-label-legend-hidden="{name} — hidden. Press Enter or Space to toggle." aria-describedby="equity-data">
   <svg width="0" height="255" …>…</svg>
+  <div class="chart__data" id="equity-data">
+    <table>
+      <caption>Chart data</caption>
+      <thead>
+        <tr>
+          <td></td>
+          <th scope="col">Equity</th>
+        </tr>
+      </thead>
+      <tbody>
+        <tr>
+          <th scope="row">Q1</th>
+          <td>12,000</td>
+        </tr>
+        <tr>
+          <th scope="row">Q2</th>
+          <td>12,450.5</td>
+        </tr>
+        <tr>
+          <th scope="row">Q3</th>
+          <td>12,210</td>
+        </tr>
+        <tr>
+          <th scope="row">Q4</th>
+          <td>12,890</td>
+        </tr>
+      </tbody>
+    </table>
+  </div>
 </div>
 ```
 
@@ -225,8 +290,37 @@ Chart({
 ```
 
 ```html
-<div class="chart" data-chart="{&quot;chart&quot;:{&quot;type&quot;:&quot;bar&quot;,&quot;height&quot;:240,&quot;stacked&quot;:false,&quot;toolbar&quot;:{&quot;show&quot;:false},&quot;sparkline&quot;:{&quot;enabled&quot;:false}},&quot;series&quot;:[{&quot;name&quot;:&quot;Flags&quot;,&quot;data&quot;:[0,1,0,1]}],&quot;xaxis&quot;:{&quot;categories&quot;:[&quot;20 Nov&quot;,&quot;21 Nov&quot;,&quot;22 Nov&quot;,&quot;23 Nov&quot;]}}" data-chart-type="bar" id="flags" data-chart-format="{&quot;value&quot;:&quot;integer&quot;}" data-label-legend-visible="{name} — visible. Press Enter or Space to toggle." data-label-legend-hidden="{name} — hidden. Press Enter or Space to toggle.">
+<div class="chart" data-chart="{&quot;chart&quot;:{&quot;type&quot;:&quot;bar&quot;,&quot;height&quot;:240,&quot;stacked&quot;:false,&quot;toolbar&quot;:{&quot;show&quot;:false},&quot;sparkline&quot;:{&quot;enabled&quot;:false}},&quot;series&quot;:[{&quot;name&quot;:&quot;Flags&quot;,&quot;data&quot;:[0,1,0,1]}],&quot;xaxis&quot;:{&quot;categories&quot;:[&quot;20 Nov&quot;,&quot;21 Nov&quot;,&quot;22 Nov&quot;,&quot;23 Nov&quot;]}}" data-chart-type="bar" id="flags" data-chart-format="{&quot;value&quot;:&quot;integer&quot;}" data-label-legend-visible="{name} — visible. Press Enter or Space to toggle." data-label-legend-hidden="{name} — hidden. Press Enter or Space to toggle." aria-describedby="flags-data">
   <svg width="0" height="255" …>…</svg>
+  <div class="chart__data" id="flags-data">
+    <table>
+      <caption>Chart data</caption>
+      <thead>
+        <tr>
+          <td></td>
+          <th scope="col">Flags</th>
+        </tr>
+      </thead>
+      <tbody>
+        <tr>
+          <th scope="row">20 Nov</th>
+          <td>0</td>
+        </tr>
+        <tr>
+          <th scope="row">21 Nov</th>
+          <td>1</td>
+        </tr>
+        <tr>
+          <th scope="row">22 Nov</th>
+          <td>0</td>
+        </tr>
+        <tr>
+          <th scope="row">23 Nov</th>
+          <td>1</td>
+        </tr>
+      </tbody>
+    </table>
+  </div>
 </div>
 ```
 
@@ -234,7 +328,7 @@ Chart({
 
 Classes defined by `components/chart/chart.css` — structural, token-driven; override from an unlayered stylesheet (see [Theming](../UI-Theming.md)):
 
-`.apexcharts-datalabels-group`, `.apexcharts-grid-borders`, `.apexcharts-gridline`, `.apexcharts-legend-text`, `.apexcharts-menu`, `.apexcharts-menu-item`, `.apexcharts-pie`, `.apexcharts-radar-series`, `.apexcharts-subtitle-text`, `.apexcharts-title-text`, `.apexcharts-tooltip`, `.apexcharts-tooltip-title`, `.apexcharts-waterfall-connector`, `.apexcharts-xaxis-label`, `.apexcharts-xaxis-tick`, `.apexcharts-xaxis-title-text`, `.apexcharts-xaxistooltip`, `.apexcharts-yaxis`, `.apexcharts-yaxis-label`, `.apexcharts-yaxis-title-text`, `.apexcharts-yaxistooltip`, `.chart`, `.chart__reserve`
+`.apexcharts-datalabels-group`, `.apexcharts-grid-borders`, `.apexcharts-gridline`, `.apexcharts-legend-series`, `.apexcharts-legend-text`, `.apexcharts-menu`, `.apexcharts-menu-item`, `.apexcharts-pie`, `.apexcharts-radar-series`, `.apexcharts-subtitle-text`, `.apexcharts-title-text`, `.apexcharts-tooltip`, `.apexcharts-tooltip-title`, `.apexcharts-waterfall-connector`, `.apexcharts-xaxis-label`, `.apexcharts-xaxis-tick`, `.apexcharts-xaxis-title-text`, `.apexcharts-xaxistooltip`, `.apexcharts-yaxis`, `.apexcharts-yaxis-label`, `.apexcharts-yaxis-title-text`, `.apexcharts-yaxistooltip`, `.chart`, `.chart--fallback`, `.chart__data`, `.chart__reserve`
 
 ## Behaviour
 

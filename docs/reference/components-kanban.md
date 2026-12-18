@@ -186,7 +186,7 @@ Kanban(board)
     <section class="kanban__column" id="sprint-col-todo" data-kanban-column="todo" data-kanban-column-title="To do" aria-labelledby="sprint-col-todo-title">
       <header class="kanban__head">
         <h3 class="kanban__title" id="sprint-col-todo-title">To do</h3>
-        <span class="kanban__count" data-kanban-count="2">
+        <span class="count kanban__count" data-kanban-count="2">
           <span aria-hidden="true" data-kanban-count-text>2</span>
           <span class="sr-only" data-kanban-count-spoken>Cards: 2</span>
         </span>
@@ -233,7 +233,7 @@ Kanban(board)
     <section class="kanban__column" id="sprint-col-doing" data-kanban-column="doing" data-kanban-column-title="In progress" aria-labelledby="sprint-col-doing-title">
       <header class="kanban__head">
         <h3 class="kanban__title" id="sprint-col-doing-title">In progress</h3>
-        <span class="kanban__count" data-kanban-count="1" data-kanban-limit="3">
+        <span class="count kanban__count" data-kanban-count="1" data-kanban-limit="3">
           <span aria-hidden="true" data-kanban-count-text>1 / 3</span>
           <span class="sr-only" data-kanban-count-spoken>Cards: 1 of 3</span>
         </span>
@@ -265,7 +265,7 @@ Kanban(board)
     <section class="kanban__column" id="sprint-col-done" data-kanban-column="done" data-kanban-column-title="Done" aria-labelledby="sprint-col-done-title">
       <header class="kanban__head">
         <h3 class="kanban__title" id="sprint-col-done-title">Done</h3>
-        <span class="kanban__count" data-kanban-count="128">
+        <span class="count kanban__count" data-kanban-count="128">
           <span aria-hidden="true" data-kanban-count-text>128</span>
           <span class="sr-only" data-kanban-count-spoken>Cards: 128</span>
         </span>
@@ -307,7 +307,7 @@ Kanban({
     <section class="kanban__column" id="ideas-col-new" data-kanban-column="new" data-kanban-column-title="New" aria-labelledby="ideas-col-new-title">
       <header class="kanban__head">
         <h3 class="kanban__title" id="ideas-col-new-title">New</h3>
-        <span class="kanban__count" data-kanban-count="1">
+        <span class="count kanban__count" data-kanban-count="1">
           <span aria-hidden="true" data-kanban-count-text>1</span>
           <span class="sr-only" data-kanban-count-spoken>Cards: 1</span>
         </span>
@@ -322,7 +322,7 @@ Kanban({
     <section class="kanban__column" id="ideas-col-kept" data-kanban-column="kept" data-kanban-column-title="Kept" aria-labelledby="ideas-col-kept-title">
       <header class="kanban__head">
         <h3 class="kanban__title" id="ideas-col-kept-title">Kept</h3>
-        <span class="kanban__count" data-kanban-count="0">
+        <span class="count kanban__count" data-kanban-count="0">
           <span aria-hidden="true" data-kanban-count-text>0</span>
           <span class="sr-only" data-kanban-count-spoken>Cards: 0</span>
         </span>
@@ -347,7 +347,7 @@ KanbanColumn(board, "doing")
 <section class="kanban__column" id="sprint-col-doing" data-kanban-column="doing" data-kanban-column-title="In progress" aria-labelledby="sprint-col-doing-title">
   <header class="kanban__head">
     <h3 class="kanban__title" id="sprint-col-doing-title">In progress</h3>
-    <span class="kanban__count" data-kanban-count="1" data-kanban-limit="3">
+    <span class="count kanban__count" data-kanban-count="1" data-kanban-limit="3">
       <span aria-hidden="true" data-kanban-count-text>1 / 3</span>
       <span class="sr-only" data-kanban-count-spoken>Cards: 1 of 3</span>
     </span>

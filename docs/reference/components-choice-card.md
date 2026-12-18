@@ -19,7 +19,11 @@ a real `<input>`, which stays in the tab order and submits as usual: the
 arrow keys move through a radio set and Space toggles a checkbox with no
 script. The checked, focused, disabled and invalid looks hang off the
 input (`input:checked + .choice-card__box`), and the corner mark changes
-shape as well as colour.
+shape as well as colour (an invalid card's frame is dashed).
+
+When to use: options that each need a description, a price or a
+picture. Short single choices are a `Segmented`; a plain list is a
+`ChoiceGroup`.
 
 ### `ChoiceCardGroup`
 
