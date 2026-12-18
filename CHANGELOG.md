@@ -1,5 +1,24 @@
 # Changelog
 
+## [0.39.0](https://github.com/TundraSoft/ui/compare/v0.38.0...v0.39.0) (2026-12-18)
+
+
+### ⚠ BREAKING CHANGES
+
+* TagInput (+ props, labels) is removed: use Combobox({ multi: true, creatable: true, tags }). ToggleGroup exclusive is removed (use Segmented). Deprecated aliases are removed: Combobox createLabel/selectedText/moreText/emptyText, Select searchPlaceholder/ searchLabel/emptyText, Transfer searchPlaceholder/emptyText/noMatchText, ToggleGroup/TimePicker/ColorPicker/Rating label, Segmented legend, DateTimePicker clearLabel and messages.date, Rating labels as an array.
+
+### Features
+
+* **logo-cloud:** rel, referrerPolicy and a grayscale tone ([#168](https://github.com/TundraSoft/ui/issues/168)) ([f8082eb](https://github.com/TundraSoft/ui/commit/f8082ebe590ed94b873246adede292182b612963))
+* Otp result states and Select({ fit }) for narrow cells ([#167](https://github.com/TundraSoft/ui/issues/167)) ([0cb2c4f](https://github.com/TundraSoft/ui/commit/0cb2c4fc75f91211822d817e620df4422bb39e26))
+* ten motion effects from the round 3 mock (wipe, odometer, decode, fold, lift, fanout, swipe actions, StatusMark, depth, coverflow) ([#169](https://github.com/TundraSoft/ui/issues/169)) ([46f4f25](https://github.com/TundraSoft/ui/commit/46f4f253bba67322daa98f0bc8b058be24ace85b))
+* UI review round — one vocabulary, one picker shell, accessibility and phone fixes, duplicates removed ([#173](https://github.com/TundraSoft/ui/issues/173)) ([40d0c1a](https://github.com/TundraSoft/ui/commit/40d0c1aa540de62f0bf3edb3745a13e2a08371bb))
+
+
+### Bug Fixes
+
+* separator beam, toggle hover, confirm dialog scrollbar, busy shimmer clip ([#172](https://github.com/TundraSoft/ui/issues/172)) ([d88c08c](https://github.com/TundraSoft/ui/commit/d88c08c8872beb5071f8eb3fa03425d9bb30ebfb))
+
 ## [0.38.0](https://github.com/TundraSoft/ui/compare/v0.37.0...v0.38.0) (2026-12-17)
 
 
