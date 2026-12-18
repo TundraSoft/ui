@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.40.0](https://github.com/TundraSoft/ui/compare/v0.39.0...v0.40.0) (2026-12-18)
+
+
+### Features
+
+* **forms:** NumberInput decimals; summary links reach a hidden field's control ([#174](https://github.com/TundraSoft/ui/issues/174)) ([426e153](https://github.com/TundraSoft/ui/commit/426e153a36697b526de5235cf658cff84f5a222d))
+
 ## [0.39.0](https://github.com/TundraSoft/ui/compare/v0.38.0...v0.39.0) (2026-12-18)
 
 
