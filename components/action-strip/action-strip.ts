@@ -64,6 +64,39 @@ export type ActionStripLabels = {
 /** English defaults of {@link ActionStripLabels}. */
 export const ACTION_STRIP_LABELS: ActionStripLabels = { actions: "Actions" };
 
+/** Where a collapsible strip starts: folded behind its ⋮, or with its icons showing. */
+export type ActionStripCollapseStart = "collapsed" | "expanded";
+
+/** What expands a folded strip: its ⋮ alone, or also a pointer resting on the row or card. */
+export type ActionStripCollapseOpen = "click" | "hover";
+
+/**
+ * `ActionStrip({ collapse })` spelled out. `true` is `{ start: "collapsed",
+ * open: "click" }`.
+ */
+export type ActionStripCollapse = {
+  /**
+   * `"collapsed"`: from 768px only the ⋮ shows; pressing it slides the
+   * icons out over the row's or card's content towards its start (an
+   * overlay with its own ground, so nothing beside it moves), and Escape,
+   * a press outside, running an action, focus leaving or another strip
+   * opening fold them back. `"expanded"`: the icons show in their own room
+   * from the first paint (`is-open` and `aria-expanded="true"` are in the
+   * markup) and the ⋮ folds and unfolds them in place — their room is
+   * kept, so nothing moves either way, and since they cover nothing only
+   * the ⋮ folds them. @default "collapsed"
+   */
+  start?: ActionStripCollapseStart;
+  /**
+   * `"hover"`: a fine pointer resting on the row or card (the nearest
+   * `tr`, `.card` or `[data-action-strip-scope]`) also expands a folded
+   * strip, after a short intent delay, and leaving folds what the hover
+   * opened after a grace period. Never the only way in: the ⋮ and the
+   * keyboard work the same. @default "click"
+   */
+  open?: ActionStripCollapseOpen;
+};
+
 export type ActionStripProps = {
   /** Base id; derive it from the row or card key (§4). */
   id: string;
@@ -76,8 +109,15 @@ export type ActionStripProps = {
   csrfToken?: string;
   /** @default "_csrf" */
   csrfField?: string;
-  /** Show the icons at every width, never the kebab (a toolbar with room for them). */
+  /** Show the icons at every width, never the kebab (a toolbar with room for them). No effect with `collapse`. */
   always?: boolean;
+  /**
+   * From 768px, fold the icons behind one ⋮ that expands them in place —
+   * see {@link ActionStripCollapse}. Below 768 nothing changes: the same ⋮
+   * opens the page's ActionSheet. Without the script the icons show and
+   * the ⋮ is hidden, as for a plain strip.
+   */
+  collapse?: boolean | ActionStripCollapse;
   /** Built-in text, any subset replaced — see {@link ActionStripLabels}. */
   labels?: Partial<ActionStripLabels>;
   attrs?: Attrs;
@@ -136,6 +176,10 @@ function stripItem(i: ActionStripItem, props: ActionStripProps): Html {
  * confirmation, a swap or a script hooked on that item runs exactly as it
  * would from the icon. Without the script the strip shows its items at
  * every width and the kebab is hidden.
+ *
+ * `collapse` folds the icons behind the same ⋮ from 768px too (see
+ * {@link ActionStripCollapse}): one button that expands the strip in place
+ * on a desktop and opens the sheet on a phone.
  */
 export function ActionStrip(props: ActionStripProps): Html {
   const l = resolveLabels(ACTION_STRIP_LABELS, props.labels);
@@ -143,6 +187,8 @@ export function ActionStrip(props: ActionStripProps): Html {
   const plain = props.items.filter((i) => !i.danger);
   const danger = props.items.filter((i) => i.danger);
   const item = (i: ActionStripItem) => stripItem(i, props);
+  const collapse = props.collapse === true ? {} : props.collapse || undefined;
+  const expanded = collapse?.start === "expanded";
   const root = classAttrs(
     "action-strip",
     mergeAttrs(props.attrs, {
@@ -150,9 +196,26 @@ export function ActionStrip(props: ActionStripProps): Html {
       role: "group",
       "aria-label": name,
       "data-action-strip": props.sheet ?? "#action-sheet",
+      "data-action-strip-collapse": collapse ? collapse.open ?? "click" : undefined,
     }),
-    props.always && "action-strip--always",
+    props.always && !collapse && "action-strip--always",
+    collapse && "action-strip--collapse",
+    expanded && "action-strip--start-expanded is-open",
   );
+  const items = html`${plain.map(item)}${
+    danger.length ? html`<span class="action-strip__sep" aria-hidden="true"></span>${danger.map(item)}` : ""
+  }`;
+  if (collapse) {
+    const itemsId = `${props.id}-items`;
+    return html`
+      <div ${root}><div class="action-strip__items" id="${itemsId}">${items}</div><button type="button"
+          class="btn btn--ghost btn--sm btn--icon action-strip__more" aria-expanded="${expanded
+            ? "true"
+            : "false"}" aria-controls="${itemsId}" data-action-strip-more>${Icon("kebab", {
+            size: 16,
+          })}<span class="sr-only">${name}</span></button></div>
+    `;
+  }
   return html`
     <div
       ${root}><div class="action-strip__items">${plain.map(item)}${danger.length

@@ -42,7 +42,9 @@
   .tooltip__content,
   .popover__panel,
   .dropdown__panel,
-  .context-menu {
+  .context-menu,
+  .action-strip__more,
+  .action-strip--collapse:not(.action-strip--start-expanded) > .action-strip__items {
     display: none;
   }
 

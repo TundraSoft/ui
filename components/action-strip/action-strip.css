@@ -57,6 +57,169 @@
   }
 }
 
+/* ------------------------------------------- ActionStrip({ collapse })
+   From 768px the icons fold behind the ⋮ (`.action-strip__more`), which
+   action-strip.js turns into a toggle: `.is-open` shows them, `.is-opening`
+   plays the swipe out, `.is-closing` plays it back (uiMotion.exit).
+   Folded items are `visibility: hidden`: out of the tab order and of hit
+   testing, and — for a strip that starts expanded, whose icons sit in
+   their own room — still holding that room, so nothing moves either way.
+   A strip that starts collapsed lays its items over the content before
+   the ⋮ (towards the row's or card's start) on a ground of its own, the
+   height of its buttons so it stays inside a compact row.
+
+   Without the script the icons show and the ⋮ is hidden, like a plain
+   strip. The folded layout applies once `.js` is on <html>, and already
+   under `@media (scripting: enabled)` so the icons never flash in and out
+   while the deferred bundle loads. Below 768px nothing changes: the ⋮
+   opens the ActionSheet (the rules above). */
+@define-mixin action-strip-folded {
+  .action-strip--collapse {
+    position: relative;
+
+    > .action-strip__more {
+      display: inline-flex;
+    }
+
+    > .action-strip__items {
+      visibility: hidden;
+    }
+
+    &.is-open > .action-strip__items,
+    &.is-closing > .action-strip__items {
+      visibility: visible;
+    }
+  }
+
+  .action-strip--collapse:not(.action-strip--start-expanded) > .action-strip__items {
+    position: absolute;
+    inset-block-start: 50%;
+    inset-inline-end: 100%;
+    z-index: 2;
+    translate: 0 -50%;
+    margin-inline-end: var(--space-1);
+    padding-inline: var(--space-1);
+    border: var(--border-width) solid var(--color-border);
+    border-radius: var(--radius-md);
+    background: var(--color-surface);
+  }
+}
+
+@media (min-width: 768px) {
+  .js {
+    @mixin action-strip-folded;
+  }
+}
+
+@media (scripting: enabled) and (min-width: 768px) {
+  @mixin action-strip-folded;
+}
+
+/* The ⋮ reads as pressed while the icons are out. */
+.action-strip--collapse > .action-strip__more[aria-expanded="true"] {
+  background: var(--color-surface-sunken);
+  color: var(--color-text);
+}
+
+/* The swipe out: the ground's edge sweeps from the ⋮ towards the start
+   (a clip, so the box never grows the scrollable overflow of a table)
+   while each icon slides out from behind the ⋮, the nearest first, a few
+   ms apart (--action-strip-k is an item's place counted from the ⋮,
+   --action-strip-in / -out its delays; action-strip.js writes them).
+   The fold plays it back, faster, on the exit curve. */
+@keyframes action-strip-reveal {
+  from {
+    clip-path: inset(0 0 0 100%);
+  }
+}
+
+@keyframes action-strip-unreveal {
+  to {
+    clip-path: inset(0 0 0 100%);
+  }
+}
+
+@keyframes action-strip-reveal-rtl {
+  from {
+    clip-path: inset(0 100% 0 0);
+  }
+}
+
+@keyframes action-strip-unreveal-rtl {
+  to {
+    clip-path: inset(0 100% 0 0);
+  }
+}
+
+@keyframes action-strip-item-in {
+  from {
+    opacity: 0;
+    translate: calc(var(--action-strip-dir) * (var(--action-strip-k, 0) * var(--space-2) + var(--space-3))) 0;
+  }
+}
+
+@keyframes action-strip-item-out {
+  to {
+    opacity: 0;
+    translate: calc(var(--action-strip-dir) * (var(--action-strip-k, 0) * var(--space-2) + var(--space-3))) 0;
+  }
+}
+
+.action-strip--collapse {
+  --action-strip-dir: 1;
+}
+
+[dir="rtl"] .action-strip--collapse {
+  --action-strip-dir: -1;
+}
+
+.action-strip--collapse.is-opening > .action-strip__items {
+  animation: action-strip-reveal var(--duration-base) var(--ease-out);
+
+  > :is(.action-strip__item, .action-strip__sep),
+  > .action-strip__form > .action-strip__item {
+    animation: action-strip-item-in var(--duration-base) var(--ease-out) var(--action-strip-in, 0ms) both;
+  }
+}
+
+.action-strip--collapse.is-closing > .action-strip__items {
+  pointer-events: none;
+  animation: action-strip-unreveal var(--duration-exit) var(--ease-exit) forwards;
+
+  > :is(.action-strip__item, .action-strip__sep),
+  > .action-strip__form > .action-strip__item {
+    animation: action-strip-item-out var(--duration-fast) var(--ease-exit) var(--action-strip-out, 0ms)
+      forwards;
+  }
+}
+
+[dir="rtl"] .action-strip--collapse.is-opening > .action-strip__items {
+  animation-name: action-strip-reveal-rtl;
+}
+
+[dir="rtl"] .action-strip--collapse.is-closing > .action-strip__items {
+  animation-name: action-strip-unreveal-rtl;
+}
+
+/* Reduced motion: the strip fades in and out as one, nothing slides
+   (reset.css gives .action-strip__items its short fade back). */
+@media (prefers-reduced-motion: reduce) {
+  .action-strip--collapse.is-opening > .action-strip__items {
+    animation: ui-fade-in var(--duration-enter) var(--ease-out);
+  }
+
+  .action-strip--collapse.is-closing > .action-strip__items {
+    animation: ui-fade-out var(--duration-exit) var(--ease-exit) forwards;
+  }
+
+  .action-strip--collapse:is(.is-opening, .is-closing) > .action-strip__items {
+    > :is(.action-strip__item, .action-strip__sep),
+    > .action-strip__form > .action-strip__item {
+      animation: none;
+    }
+  }
+}
+
 /* ------------------------------------------------------- the sheet */
 .action-sheet__list {
   display: flex;
@@ -124,5 +287,16 @@
   .action-strip__sep,
   .action-sheet__sep {
     background: CanvasText;
+  }
+
+  /* The overlay's ground and edge in system colours; the pressed ⋮ keeps
+     an edge (its fill is dropped). */
+  .action-strip--collapse > .action-strip__items {
+    border-color: CanvasText;
+    background: Canvas;
+  }
+
+  .action-strip--collapse > .action-strip__more[aria-expanded="true"] {
+    outline: var(--border-width) solid Highlight;
   }
 }

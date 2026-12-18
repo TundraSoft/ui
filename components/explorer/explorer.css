@@ -283,7 +283,7 @@
   gap: 2px;
 }
 
-/* ------------------------------------------------- actionsDisplay: "strip"
+/* ---------------------------------------- actionsDisplay: "strip" | "icons"
    A row holds the strip and the menu; the list from 768px shows the strip,
    a tile and a phone card the menu (a strip spans a table row). */
 .explorer__strip,
@@ -291,21 +291,21 @@
   display: contents;
 }
 
-.explorer--strip .explorer__menu,
-.explorer--strip[data-view="grid"] .explorer__strip {
+:is(.explorer--strip, .explorer--icons) .explorer__menu,
+:is(.explorer--strip, .explorer--icons)[data-view="grid"] .explorer__strip {
   display: none;
 }
 
-.explorer--strip[data-view="grid"] .explorer__menu {
+:is(.explorer--strip, .explorer--icons)[data-view="grid"] .explorer__menu {
   display: contents;
 }
 
 @media (max-width: 767px) {
-  .explorer--strip .explorer__strip {
+  :is(.explorer--strip, .explorer--icons) .explorer__strip {
     display: none;
   }
 
-  .explorer--strip .explorer__menu {
+  :is(.explorer--strip, .explorer--icons) .explorer__menu {
     display: contents;
   }
 }

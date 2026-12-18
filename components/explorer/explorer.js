@@ -8,7 +8,8 @@
  * - In an explorer marked `data-explorer-context`, right-clicking a row, or
  *   Shift+F10 / the context-menu key inside it, opens that row's ⋮ menu
  *   (`[data-row-actions]`, the shown one: the in-row strip in a list with
- *   `actionsDisplay: "strip"`) — the same items, so there is one set to keep
+ *   `actionsDisplay: "strip"`, the folded icon strip's ⋮ with "icons" and
+ *   `actionsCollapse`) — the same items, so there is one set to keep
  *   right. Text fields keep the browser's own menu.
  */
 (() => {
@@ -32,10 +33,16 @@
   function openMenu(row) {
     // With actionsDisplay "strip" a row holds a strip kebab and a menu
     // kebab, one of them hidden by the view or the width: take the shown one.
-    const trigger = [...row.querySelectorAll("[data-row-actions]")].find((el) => el.getClientRects().length > 0);
+    // With "icons" + actionsCollapse the shown one is the icon strip's ⋮:
+    // a click from script (detail 0) expands it with focus on the first
+    // icon; one already expanded takes focus on that icon.
+    const trigger = [...row.querySelectorAll("[data-row-actions], [data-action-strip-more]")]
+      .find((el) => el.getClientRects().length > 0);
     if (!trigger) return false;
-    if (trigger.getAttribute("aria-expanded") === "true") trigger.focus();
-    else trigger.click();
+    if (trigger.getAttribute("aria-expanded") !== "true") trigger.click();
+    else if (trigger.hasAttribute("data-action-strip-more")) {
+      (trigger.closest(".action-strip")?.querySelector("[data-action-strip-item]") ?? trigger).focus();
+    } else trigger.focus();
     return true;
   }
 
