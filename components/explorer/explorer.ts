@@ -220,13 +220,6 @@ export type ExplorerSelection<T extends ExplorerItem = ExplorerItem> = {
   selectAll?: DataTableSelectAll;
   /** Which rows carry a checkbox (bulk actions for links only, not folders). Every row when unset. */
   rowSelectable?: (row: T) => boolean;
-  /**
-   * The bulk form's CSRF field.
-   * @deprecated Set `csrfToken` on the Explorer, which the row menus' `post` items need as well. Still honoured, and wins.
-   */
-  csrfToken?: string;
-  /** @deprecated Set `csrfField` on the Explorer. Still honoured, and wins. */
-  csrfField?: string;
 };
 
 export type ExplorerProps<T extends ExplorerItem> = {
@@ -415,6 +408,9 @@ function viewSwitch<T extends ExplorerItem>(props: ExplorerProps<T>, view: Explo
     return props.viewHref
       ? html`<a${
         classAttrs("explorer__view", {
+          // A stable id: the swap replaces the explorer, and rAPId puts
+          // focus back on the link that asked by its id.
+          id: `${props.id}-view-${value}`,
           href: props.viewHref(value),
           title: label,
           "aria-current": on ? "true" : undefined,
@@ -579,8 +575,8 @@ export function Explorer<T extends ExplorerItem>(props: ExplorerProps<T>): Html 
       // The table swaps the whole explorer: the server cannot tell which
       // region asked, and answers with the explorer.
       swapTarget: `#${props.id}`,
-      csrfToken: selection?.csrfToken ?? props.csrfToken,
-      csrfField: selection?.csrfField ?? props.csrfField,
+      csrfToken: props.csrfToken,
+      csrfField: props.csrfField,
       rowActions: actions
         ? (row) => {
           const { quick = [], menu = [] } = actions(row);

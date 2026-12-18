@@ -77,6 +77,27 @@
  * row of a table — glows (`.data-table__row--arrived`, for
  * `--data-table-glow-duration`), and the change is announced through
  * `uiLive.announce` in the words of `data-label-live-one|other|updated`.
+ *
+ * Selection only ever counts the rows a person can see: "Select all"
+ * ticks the rows a client filter (shared/js/filter.js, `filter:applied`)
+ * left and the rows of open sections, and a row a filter hides or a
+ * section folds is unticked, so a bulk operation never reaches rows
+ * nobody saw. Shift+click (or Shift+Space) on a row's checkbox sets every
+ * visible row between it and the last one changed to the same state. A
+ * change of the count is announced politely (`uiLive.announce`).
+ *
+ * Row links (`rowHref`): a click in a `.data-table__row--link` that lands
+ * on nothing interactive follows its `[data-row-link]`.
+ *
+ * A failed swap of the table (`rapid:error` on the table or on a region
+ * holding it) clones its [data-table-error] box from the table's own
+ * <template data-table-error-template>; [data-table-retry] sends
+ * the request again by activating what started it (the link, or the form
+ * with its submitter), remembered per table as it happens.
+ *
+ * Phones in scroll mode: the scroll box carries `data-more-start` /
+ * `data-more-end` while there is more to that side, so the sticky cells
+ * draw the edge shadow the box's own fade cannot show under them.
  */
 (() => {
   /** table id → Set of checked row keys, as of the last change. */
@@ -87,6 +108,29 @@
     const keys = new Set();
     table.querySelectorAll("[data-select-row]:checked").forEach((box) => keys.add(box.value));
     memory.set(table.id, keys);
+  }
+
+  /** A row a person can see: not hidden by a filter, not in a folded section. */
+  const shownRow = (box) => {
+    const row = box.closest("tr");
+    return Boolean(row) && !row.hidden && !row.closest("tbody[data-collapsed]");
+  };
+  /** This table's own row checkboxes (a table inside a detail keeps its own), visible ones only by default. */
+  const rowBoxes = (table, all = false) =>
+    [...table.querySelectorAll("[data-select-row]")].filter((box) =>
+      box.closest(".data-table") === table && (all || shownRow(box))
+    );
+
+  /** Unticks the rows nobody can see any more; true when one was. */
+  function dropHidden(table) {
+    let dropped = false;
+    rowBoxes(table, true).forEach((box) => {
+      if (box.checked && !shownRow(box)) {
+        setRow(box, false);
+        dropped = true;
+      }
+    });
+    return dropped;
   }
 
   function restore(table) {
@@ -104,8 +148,8 @@
 
   function refresh(table) {
     const bar = table.querySelector("[data-bulk-bar]");
-    const rows = table.querySelectorAll("[data-select-row]");
-    const checked = table.querySelectorAll("[data-select-row]:checked").length;
+    const rows = rowBoxes(table);
+    const checked = rowBoxes(table, true).filter((box) => box.checked).length;
 
     if (bar) {
       bar.hidden = checked === 0;
@@ -129,7 +173,48 @@
       all.checked = checked > 0 && checked === rows.length;
       all.indeterminate = checked > 0 && checked < rows.length;
     }
+    return checked;
   }
+
+  /* The count, said once the ticking pauses: the bar's own words. */
+  const sayTimers = new WeakMap();
+  function sayCount(table) {
+    const count = table.querySelector("[data-bulk-count]");
+    if (!count || !globalThis.uiLive) return;
+    clearTimeout(sayTimers.get(table));
+    sayTimers.set(
+      table,
+      setTimeout(() => {
+        const bar = count.closest("[data-bulk-bar]");
+        globalThis.uiLive.announce(bar?.hidden ? countText(count, 0) : count.textContent.trim());
+      }, 350),
+    );
+  }
+
+  /* Shift+click / Shift+Space: a range. The last box changed is the anchor. */
+  const anchors = new WeakMap();
+  let shiftSpace = false;
+  document.addEventListener("keydown", (event) => {
+    if (event.key === " " && event.target.matches?.("[data-select-row]")) shiftSpace = event.shiftKey;
+  });
+  /** Sets every visible box between the anchor and `box` to `on`; true when it did. */
+  function selectRange(table, box, on) {
+    const anchor = anchors.get(table);
+    if (!anchor || anchor === box || !anchor.isConnected) return false;
+    const boxes = rowBoxes(table);
+    const from = boxes.indexOf(anchor);
+    const to = boxes.indexOf(box);
+    if (from < 0 || to < 0) return false;
+    const [a, b] = from < to ? [from, to] : [to, from];
+    boxes.slice(a, b + 1).forEach((one) => setRow(one, on));
+    return true;
+  }
+  let shiftClick = false;
+  // A press on the label around a box forwards a click to the box, which
+  // may not carry the modifier: either click with Shift held counts.
+  document.addEventListener("click", (event) => {
+    if (event.target.closest?.(".data-table__select-hit") && event.shiftKey) shiftClick = true;
+  }, true);
 
   function setRow(box, on) {
     box.checked = on;
@@ -140,14 +225,39 @@
     const table = event.target.closest?.(".data-table");
     if (!table) return;
     if (event.target.matches("[data-select-all]")) {
-      table.querySelectorAll("[data-select-row]").forEach((box) => setRow(box, event.target.checked));
+      // Only what can be seen: the rows a filter left, in open sections.
+      dropHidden(table);
+      rowBoxes(table).forEach((box) => setRow(box, event.target.checked));
     } else if (event.target.matches("[data-select-row]")) {
-      setRow(event.target, event.target.checked);
+      const ranged = (shiftClick || shiftSpace) && selectRange(table, event.target, event.target.checked);
+      if (!ranged) setRow(event.target, event.target.checked);
+      anchors.set(table, event.target);
     } else {
+      return;
+    }
+    shiftClick = shiftSpace = false;
+    refresh(table);
+    remember(table);
+    sayCount(table);
+  });
+
+  /* A client filter hid rows, or a section folded: what is out of sight
+     is no longer selected. */
+  function settleHidden(table) {
+    if (!dropHidden(table)) {
+      refresh(table);
       return;
     }
     refresh(table);
     remember(table);
+    sayCount(table);
+  }
+  document.addEventListener("filter:applied", (event) => {
+    const scope = event.target;
+    const tables = scope.matches?.(".data-table") ? [scope] : [...(scope.querySelectorAll?.(".data-table") ?? [])];
+    const around = scope.closest?.(".data-table");
+    if (around && !tables.includes(around)) tables.push(around);
+    tables.forEach(settleHidden);
   });
 
   function clearAll(table) {
@@ -732,7 +842,10 @@
     const folded = !section.hasAttribute("data-collapsed");
     if (!setFolded(section, folded, true)) return;
     const table = section.closest(".data-table");
-    if (table) captureGroups(table);
+    if (table) {
+      captureGroups(table);
+      settleHidden(table);
+    }
     section.dispatchEvent(
       new CustomEvent("data-table:group", {
         bubbles: true,
@@ -916,11 +1029,154 @@
     globalThis.uiLive?.announcer();
   });
 
+  /* -------------------------------------------------------------- row links */
+  // What in a row is a control of its own: a click there is that control's.
+  const OWN = "a, button, input, select, textarea, label, summary, [role='button'], [tabindex], " +
+    ".data-table__row-actions, .data-table__select, [data-inline-edit], .dropdown, .action-strip";
+  document.addEventListener("click", (event) => {
+    if (event.defaultPrevented || event.button !== 0) return;
+    const row = event.target.closest?.("tr.data-table__row--link");
+    if (!row) return;
+    const own = event.target.closest(OWN);
+    if (own && row.contains(own)) return;
+    // The end of a text selection is not a click on the row.
+    if (String(getSelection?.() ?? "").length) return;
+    const link = row.querySelector("[data-row-link]");
+    if (!link || link.closest("tr") !== row) return;
+    if (event.ctrlKey || event.metaKey) {
+      globalThis.open(link.href, "_blank", "noopener");
+      return;
+    }
+    link.click();
+  });
+
+  /* ------------------------------------------------------- failed swaps */
+  /** table → what started its last swap: { el, submitter }. */
+  const lastTrigger = new WeakMap();
+  const SWAPPER = "[data-action]";
+  // Remembered as it happens: a link or button with data-action inside a
+  // table, or a form[data-action] submitted from inside one (its bulk
+  // form, its filter form, a pager in its footer).
+  document.addEventListener("click", (event) => {
+    const el = event.target.closest?.(SWAPPER);
+    const table = el?.closest(".data-table");
+    if (!table || el.matches("form") || el.matches("[data-detail-load]")) return;
+    lastTrigger.set(table, { el });
+  }, true);
+  document.addEventListener("submit", (event) => {
+    const form = event.target;
+    if (!form.matches?.("form[data-action]")) return;
+    const table = form.closest(".data-table") ?? event.submitter?.closest(".data-table");
+    if (table) lastTrigger.set(table, { el: form, submitter: event.submitter ?? null });
+  }, true);
+
+  /** The tables a failed swap of `target` concerns: the target itself, or those inside it. */
+  function tablesOf(target) {
+    if (target.matches?.(".data-table")) return [target];
+    return [...(target.querySelectorAll?.(".data-table") ?? [])].filter((t) =>
+      !t.parentElement?.closest(".data-table")
+    );
+  }
+  document.addEventListener("rapid:error", (event) => {
+    const target = event.target;
+    if (!(target instanceof Element) || target.matches("[data-detail-load]")) return;
+    tablesOf(target).forEach((table) => {
+      // The notice is drawn once by the template; a new failure replaces
+      // the box, so a screen reader hears the alert as it appears.
+      const template = table.querySelector(":scope > template[data-table-error-template]");
+      if (!template) return;
+      table.querySelector(":scope > [data-table-error]")?.remove();
+      const box = template.content.firstElementChild?.cloneNode(true);
+      if (!box) return;
+      const retry = box.querySelector("[data-table-retry]");
+      const trigger = lastTrigger.get(table);
+      if (retry) retry.hidden = !trigger?.el?.isConnected;
+      template.after(box);
+    });
+  });
+  document.addEventListener("click", (event) => {
+    const retry = event.target.closest?.("[data-table-retry]");
+    const table = retry?.closest(".data-table");
+    if (!table) return;
+    retry.closest("[data-table-error]")?.remove();
+    const trigger = lastTrigger.get(table);
+    if (!trigger?.el?.isConnected) return;
+    if (trigger.el.matches("form")) {
+      const submitter = trigger.submitter?.isConnected ? trigger.submitter : undefined;
+      if (typeof trigger.el.requestSubmit === "function") trigger.el.requestSubmit(submitter);
+      else trigger.el.submit();
+    } else trigger.el.click();
+  });
+  // A swap that worked: any message left from an earlier failure goes.
+  document.addEventListener("rapid:swapped", (event) => {
+    const target = event.target;
+    if (!(target instanceof Element)) return;
+    tablesOf(target).forEach((table) => table.querySelector(":scope > [data-table-error]")?.remove());
+  });
+
+  /* ---------------------------------------------------------- scroll edges */
+  /* Which ends of a scroll box hold more: the sticky cells (selection,
+     pinned, actions) are opaque, so they draw the edge shadow themselves.
+     RTL's scrollLeft runs negative, hence abs. */
+  function markEdges(box) {
+    if (box.clientWidth < MIN_DETAIL_WIDTH) return;
+    const room = box.scrollWidth - box.clientWidth;
+    const at = Math.abs(box.scrollLeft);
+    box.toggleAttribute("data-more-start", room > 1 && at > 1);
+    box.toggleAttribute("data-more-end", room > 1 && room - at > 1);
+  }
+  document.addEventListener("scroll", (event) => {
+    if (event.target.matches?.(".data-table__scroll")) markEdges(event.target);
+  }, true);
+  const edgeWatched = new WeakSet();
+  const edgeObserver = "ResizeObserver" in window
+    ? new ResizeObserver((entries) =>
+      entries.forEach((entry) => {
+        const box = entry.target.closest(".data-table__scroll");
+        if (box) requestAnimationFrame(() => markEdges(box));
+      })
+    )
+    : null;
+  function watchEdges() {
+    document.querySelectorAll(".data-table__scroll").forEach((box) => {
+      markEdges(box);
+      if (!edgeObserver || edgeWatched.has(box)) return;
+      edgeWatched.add(box);
+      edgeObserver.observe(box);
+      const grid = box.querySelector("table");
+      if (grid) edgeObserver.observe(grid);
+    });
+  }
+
+  /* ------------------------------------------------- strip arrow keys
+     A row's action strip is a toolbar: ←/→ walk its controls (Home/End the
+     ends), as well as Tab. */
+  document.addEventListener("keydown", (event) => {
+    if (!["ArrowLeft", "ArrowRight", "Home", "End"].includes(event.key) || event.defaultPrevented) return;
+    const items = event.target.closest?.(".data-table__row-actions");
+    if (!items || event.target.matches("input, textarea, select")) return;
+    const controls = [...items.querySelectorAll("a[href], button:not([disabled])")].filter((c) =>
+      !c.closest("[hidden]")
+    );
+    const at = controls.indexOf(event.target);
+    if (at < 0) return;
+    const rtl = getComputedStyle(items).direction === "rtl";
+    const step = event.key === "ArrowRight" ? (rtl ? -1 : 1) : event.key === "ArrowLeft" ? (rtl ? 1 : -1) : 0;
+    const next = event.key === "Home"
+      ? controls[0]
+      : event.key === "End"
+      ? controls[controls.length - 1]
+      : controls[(at + step + controls.length) % controls.length];
+    event.preventDefault();
+    next?.focus();
+  });
+
   function initAll(keepSelection) {
     // Columns first: hiding one changes the widths everything below fits to.
     initColumns();
     watchPinned();
     watchDetails();
+    watchEdges();
     fitHeads();
     document.querySelectorAll(".data-table").forEach(nameRows);
     document.querySelectorAll(".data-table").forEach((table) => {

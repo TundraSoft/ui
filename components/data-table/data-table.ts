@@ -163,6 +163,22 @@ export type DataTableLabels = {
   liveAddedOther: string;
   /** `live`: announced when a push replaced a row that was showing. @default "A row was updated" */
   liveUpdated: string;
+  /**
+   * Client-side filters: announced (politely, once typing pauses) when one
+   * row is left — shared/js/filter.js reads it. @default "1 result"
+   */
+  resultsOne: string;
+  /** The same for any other count; `{n}` is the number. @default "{n} results" */
+  resultsOther: string;
+  /** `totals`: the footer row's heading, in the first column. @default "Total" */
+  total: string;
+  /**
+   * Shown in the table when one of its swaps fails (a sort, a page, a bulk
+   * operation, a filter: rAPId's `rapid:error` on the region). @default "The table could not be updated."
+   */
+  error: string;
+  /** The button beside that message: sends the failed request again. @default "Try again" */
+  retry: string;
 };
 
 /** English defaults of {@link DataTableLabels}. */
@@ -198,6 +214,11 @@ export const DATA_TABLE_LABELS: DataTableLabels = {
   liveAddedOne: "1 new row",
   liveAddedOther: "{n} new rows",
   liveUpdated: "A row was updated",
+  resultsOne: "1 result",
+  resultsOther: "{n} results",
+  total: "Total",
+  error: "The table could not be updated.",
+  retry: "Try again",
 };
 
 /**
@@ -321,21 +342,6 @@ export type DataTableSelectAll = {
   total: number;
   /** Hidden fields the bulk form carries with `all=1` — the current filter. */
   fields?: Readonly<Record<string, string>>;
-  /**
-   * The offer, as written (no placeholder is filled). Still honoured, and wins over `labels.selectAll`.
-   * @deprecated Use `labels.selectAll` (`"Select all {n}"`).
-   */
-  label?: string;
-  /**
-   * The bar's count once taken, as written. Still honoured, and wins over `labels.allSelected`.
-   * @deprecated Use `labels.allSelected` (`"All {n} selected"`).
-   */
-  selectedLabel?: string;
-  /**
-   * The button once taken. Still honoured, and wins over `labels.clearSelection`.
-   * @deprecated Use `labels.clearSelection`.
-   */
-  clearLabel?: string;
 };
 
 /**
@@ -426,6 +432,11 @@ export type DataTableProps<T> = {
   id: string;
   /** Phone layout — see {@link DataTableResponsive}. @default "scroll" */
   responsive?: DataTableResponsive;
+  /**
+   * The visible heading in the toolbar. It also names the `<table>` for
+   * assistive technology (`aria-labelledby`), so a screen reader's list of
+   * tables says "Invoices", not "table"; `ariaLabel` overrides the name.
+   */
   title?: string;
   columns: DataTableColumn<T>[];
   rows: T[];
@@ -440,6 +451,18 @@ export type DataTableProps<T> = {
   rowSelectable?: (row: T) => boolean;
   /** Extra attributes on a row's `<tr>` (a class merges; `data-row-key` stays the table's). */
   rowAttrs?: (row: T) => Attrs;
+  /**
+   * The whole row is a way into the record: the first column's value
+   * becomes a real link to this URL (`a.data-table__row-link` — what the
+   * keyboard, a screen reader and a page without the script use), and
+   * data-table.js follows it on a click anywhere else in the row that is
+   * not a control of its own (a checkbox, a row action, a link, an
+   * editable cell) and not the end of a text selection; Ctrl/Cmd+click
+   * opens it in a new tab. Return `undefined` for a row that has no page.
+   * The first column's `render` must not return a link of its own (links
+   * cannot nest); a column with `edit` or `chart` is not wrapped.
+   */
+  rowHref?: (row: T) => string | undefined;
   /**
    * Group heading rows: when this returns a label different from the
    * previous row's, a full-width heading row (`.data-table__group`, a
@@ -489,14 +512,17 @@ export type DataTableProps<T> = {
   csrfField?: string;
   /** Offer every row the server matched, not just this page — see {@link DataTableSelectAll}. */
   selectAll?: DataTableSelectAll;
-  /**
-   * The bar's count, `{n}` standing for the number. Still honoured, and
-   * wins over `labels.countOne` / `labels.countOther`.
-   * @deprecated Use `labels.countOne` and `labels.countOther`.
-   */
-  countLabels?: { one: string; other: string };
   toolbar?: Html;
   footer?: Html;
+  /**
+   * A totals row at the foot of the table (`<tfoot>`, `.data-table__totals`):
+   * values by column key, `labels.total` in the first column when it has
+   * none, a column with none an empty cell. Numbers are grouped. It sits
+   * under the last row (sticky at the bottom of a capped box); on a phone
+   * with `responsive: "cards"` it is a line of label–value pairs under the
+   * cards. Group subtotals are `groups.subtotal`.
+   */
+  totals?: DataTableSubtotal;
   /**
    * Row height and cell padding. `compact` is 28px rows with tighter
    * padding (a dashboard card, a side panel). @default "default"
@@ -510,8 +536,8 @@ export type DataTableProps<T> = {
   flush?: boolean;
   rowActions?: (row: T) => Html;
   /**
-   * Caps the scroll body (sm 240px / md 400px / lg 600px) so the sticky
-   * header has something to stick to. A step, not a length: it maps to
+   * Caps the scroll body (sm 15rem / md 24rem / lg 36rem, the kit's one
+   * `maxHeight` scale) so the sticky header has something to stick to. A step, not a length: it maps to
    * `.data-table__scroll--*`, so no inline style is emitted (CSP). A theme
    * can retune the steps via `--data-table-max-height` on that class.
    */
@@ -525,23 +551,15 @@ export type DataTableProps<T> = {
    */
   pinEnd?: boolean;
   /**
-   * Accessible name of the table's scroll box — a named group with
-   * `pinEnd` — when the `title` is not the name it should have.
-   * @default `title`, else `labels.scroll` ("Table")
+   * Accessible name of the table — the `<table>` itself, and its scroll
+   * box when that is a named group (`pinEnd`, a capped `maxHeight`) — when
+   * the `title` is not the name it should have (or there is no title).
+   * @default the `title` (by `aria-labelledby`), else none on the table
+   * and `labels.scroll` ("Table") on the scroll box
    */
   ariaLabel?: string;
-  /**
-   * Older name of `ariaLabel`: still honoured, and `ariaLabel` wins when both are set.
-   * @deprecated Use `ariaLabel`.
-   */
-  scrollLabel?: string;
-  /** Shown instead of the body when `rows` is empty — an `Empty`, or anything. */
+  /** Shown instead of the body when `rows` is empty — an `Empty`, or anything (plain text: `labels.empty`). */
   empty?: Html;
-  /**
-   * Plain-text alternative to `empty`. Still honoured, and wins over `labels.empty`.
-   * @deprecated Use `labels.empty`.
-   */
-  emptyMessage?: string;
   /**
    * A detail for a row, drawn in a row of its own under it and opened by a
    * chevron button in a leading cell (`aria-expanded`, `aria-controls`).
@@ -613,6 +631,21 @@ export type DataTableProps<T> = {
   attrs?: Attrs;
 };
 
+/**
+ * The hint an unsorted sortable column shows: a faint up-and-down pair of
+ * chevrons (straight lines only, like the icon set), so a touch user sees
+ * which headings sort without a cursor to tell them. Decorative: the
+ * sorted column says its order through `aria-sort`.
+ */
+const SORT_HINT = html`
+  <svg class="data-table__sort-hint" width="11" height="11" viewBox="0 0 12 12" fill="none"
+    stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"
+    focusable="false">
+    <polyline points="3.5,4.5 6,2 8.5,4.5"></polyline>
+    <polyline points="3.5,7.5 6,10 8.5,7.5"></polyline>
+  </svg>
+`;
+
 function header<T>(
   col: DataTableColumn<T>,
   /** The sort link's swap target, a selector. */
@@ -620,11 +653,15 @@ function header<T>(
   sort: DataTableProps<T>["sort"],
   buildSortHref: DataTableProps<T>["buildSortHref"],
   colAttrs: Attrs = {},
+  /** The table's id: the sort link's id derives from it (focus survives the swap). */
+  baseId = "",
 ): Html {
   const { class: extraClass, ...extra } = col.headAttrs ?? {};
   const cls = cx(col.pinned && "data-table__cell--pinned", col.numeric && "data-table__num", extraClass);
   const active = sort?.key === col.key;
-  const label = col.label.toUpperCase();
+  // The heading as written: CSS sets the caps, so a screen reader reads
+  // the word and not the letters, and a theme can turn them off.
+  const label = col.label;
 
   if (!col.sortable || !buildSortHref) {
     return html`
@@ -643,9 +680,11 @@ function header<T>(
           "aria-sort": active ? `${dir}ending` : undefined,
         },
         colAttrs,
-      ))}><a class="data-table__sort" href="${href}" data-action="${href}" data-target="${tableId}" data-swap="outer" data-push>${label}${active
+      ))}><a class="data-table__sort" id="${baseId}-sort-${idPart(
+        col.key,
+      )}" href="${href}" data-action="${href}" data-target="${tableId}" data-swap="outer" data-push>${label}${active
         ? Icon(dir === "asc" ? "chevronUp" : "chevronDown", { size: 11 })
-        : ""}</a></th>
+        : SORT_HINT}</a></th>
   `;
 }
 
@@ -729,11 +768,6 @@ export type RowActionsProps = {
    * for INV-2048" — say which row. @default `labels.actions`
    */
   ariaLabel?: string;
-  /**
-   * Older name of `ariaLabel` (it was never visible text): still honoured, and `ariaLabel` wins when both are set.
-   * @deprecated Use `ariaLabel`.
-   */
-  label?: string;
   items: RowAction[];
   /** `view.csrfToken`, for the items that `post`. */
   csrfToken?: string;
@@ -792,7 +826,7 @@ function rowItem(i: RowAction, props: RowActionsProps, menu = false): Html {
  */
 export function RowActions(props: RowActionsProps): Html {
   const l = resolveLabels(ROW_ACTIONS_LABELS, props.labels);
-  const name = props.ariaLabel ?? props.label ?? l.actions;
+  const name = props.ariaLabel ?? l.actions;
   if (props.display === "menu") return rowMenu(props, name);
   if (props.display === "icons") {
     return ActionStrip({
@@ -1143,13 +1177,7 @@ function renderTable<T extends Record<string, unknown>>(
 
   const selectName = props.selectName ?? "selected";
   const cards = props.responsive === "cards";
-  // The older one-off props are the last word (`selectAll`'s three are
-  // read where the offer is built: they are printed as written).
-  const L = resolveLabels(DATA_TABLE_LABELS, props.labels, {
-    countOne: props.countLabels?.one,
-    countOther: props.countLabels?.other,
-    empty: props.emptyMessage,
-  });
+  const L = resolveLabels(DATA_TABLE_LABELS, props.labels);
 
   // Column visibility. The menu lists the hideable columns; a choice the
   // request carried (`visible`) decides for those, a column's own `hidden`
@@ -1197,14 +1225,23 @@ function renderTable<T extends Record<string, unknown>>(
   const rowLabel = (row: T, key: string) => L.expand.replace("{row}", () => props.rowLabel?.(row) ?? key);
   const selectRow = (key: string) => L.selectRow.replace("{key}", () => key);
 
+  // The checkboxes sit in a label that fills the cell, so the target is
+  // the cell (24px at least), not the 16px box. The select-all one carries
+  // its words too: hidden in the grid (the input has its name), shown above
+  // the cards on a phone, where the header row is otherwise out of sight.
   const head = html`<tr>${
     selectable
-      ? html`<th class="data-table__select"><input type="checkbox" aria-label="${L.selectAllRows}"${
-        renderAttrs({ checked: allSelected ? "" : undefined })
-      } data-select-all></th>`
+      ? html`
+        <th
+          class="data-table__select"><label class="data-table__select-hit"><input type="checkbox" id="${props
+            .id}-select-all" aria-label="${L.selectAllRows}"${renderAttrs({
+              checked: allSelected ? "" : undefined,
+            })} data-select-all><span class="data-table__select-all-text" aria-hidden="true">${L
+            .selectAllRows}</span></label></th>
+      `
       : ""
   }${expandable ? html`<th class="data-table__expand"><span class="sr-only">${L.expandColumn}</span></th>` : ""}${
-    props.columns.map((c, i) => header(c, swapTarget, props.sort, props.buildSortHref, colAttrs[i]))
+    props.columns.map((c, i) => header(c, swapTarget, props.sort, props.buildSortHref, colAttrs[i], props.id))
   }${
     props.rowActions ? html`<th class="data-table__actions"><span class="sr-only">${L.actions}</span></th>` : ""
   }</tr>`;
@@ -1287,12 +1324,24 @@ function renderTable<T extends Record<string, unknown>>(
       }),
     );
   });
-  const cellHtml = (col: DataTableColumn<T>, row: T, i: number): Html => {
+  const cellHtml = (col: DataTableColumn<T>, row: T, i: number, href?: string): Html => {
     if (col.chart) {
       return cellOf(col, row, cards, colAttrs[i], chartHtml(col, row, chartMax[i], L), "data-table__cell--chart");
     }
     if (col.edit && (col.edit.editable?.(row) ?? true)) {
       return cellOf(col, row, cards, colAttrs[i], DataTableCellEditor(props, col.key, row), "data-table__cell--edit");
+    }
+    // `rowHref`: the first column's value is the row's real link.
+    if (href !== undefined && i === 0) {
+      return cellOf(
+        col,
+        row,
+        cards,
+        colAttrs[i],
+        html`<a class="data-table__row-link" href="${href}" data-row-link>${
+          col.render ? col.render(row) : cell(row[col.key])
+        }</a>`,
+      );
     }
     return cellOf(col, row, cards, colAttrs[i]);
   };
@@ -1303,10 +1352,12 @@ function renderTable<T extends Record<string, unknown>>(
     const own = props.rowAttrs?.(row) ?? {};
     const { class: rowClass, ...rowRest } = own;
     const detail = detailOf(row);
+    const href = props.rowHref?.(row);
     const rowCls = cx(
       "data-table__row",
       isSelected && "data-table__row--selected",
       detail?.open && "data-table__row--expanded",
+      href !== undefined && "data-table__row--link",
       rowClass,
     );
     const expandCell = !expandable
@@ -1323,12 +1374,12 @@ function renderTable<T extends Record<string, unknown>>(
       )} data-row-key="${key}">${!selectable ? "" : canSelect(row)
         ? html`
           <td
-            class="data-table__select"><input type="checkbox" name="${selectName}" aria-label="${selectRow(key)}"${renderAttrs(
+            class="data-table__select"><label class="data-table__select-hit"><input type="checkbox" name="${selectName}" aria-label="${selectRow(key)}"${renderAttrs(
               { checked: isSelected ? "" : undefined, form: bulkFormId },
-            )} data-select-row value="${key}"></td>
+            )} data-select-row value="${key}"></label></td>
         `
         : html`<td class="data-table__select"></td>`}${expandCell}${props.columns.map((col, i) =>
-          cellHtml(col, row, i)
+          cellHtml(col, row, i, href)
         )}${props.rowActions ? html`<td class="data-table__actions">${props.rowActions(row)}</td>` : ""}</tr>${after}
     `;
   };
@@ -1368,10 +1419,10 @@ function renderTable<T extends Record<string, unknown>>(
   // A subtotal row: the column's value under each column, `labels.subtotal`
   // in the first one when it has none; the leading and trailing cells keep
   // the selection, toggle and actions columns aligned.
-  const subtotalRow = (values: DataTableSubtotal) =>
-    html`<tr class="data-table__subtotal" data-filter-skip>${
-      selectable ? html`<td class="data-table__select"></td>` : ""
-    }${expandable ? html`<td class="data-table__expand"></td>` : ""}${
+  const subtotalRow = (values: DataTableSubtotal, rowClass = "data-table__subtotal", heading = L.subtotal) =>
+    html`<tr class="${rowClass}" data-filter-skip>${selectable ? html`<td class="data-table__select"></td>` : ""}${
+      expandable ? html`<td class="data-table__expand"></td>` : ""
+    }${
       props.columns.map((col, i) => {
         const value = values[col.key];
         const cls = cx(
@@ -1382,7 +1433,7 @@ function renderTable<T extends Record<string, unknown>>(
         if (value === undefined && i === 0) {
           return html`<th${
             classAttrs("data-table__subtotal-label", { scope: "row", ...colAttrs[i] }, cls)
-          }>${L.subtotal}</th>`;
+          }>${heading}</th>`;
         }
         const label = cards && value !== undefined ? col.label : undefined;
         return html`<td${classAttrs(cls, mergeAttrs({ "data-label": label }, colAttrs[i]))}>${
@@ -1421,12 +1472,16 @@ function renderTable<T extends Record<string, unknown>>(
   const bodies = sectioned
     ? runs.length ? html`${runs.map(sectionHtml)}` : html`<tbody></tbody>`
     : html`<tbody>${props.rows.length ? body : ""}</tbody>`;
+  // `totals`: the same cells as a subtotal, in the table's own foot.
+  const foot = props.totals && props.rows.length
+    ? html`<tfoot>${subtotalRow(props.totals, "data-table__subtotal data-table__totals", L.total)}</tfoot>`
+    : "";
 
-  const count = selected.size === 1 ? L.countOne : L.countOther.replace("{n}", fmtCount(selected.size));
+  const count = selected.size === 1 ? L.countOne : L.countOther.replace("{n}", () => fmtCount(selected.size));
   const all = props.selectAll;
-  // `{n}` in a label is the total; the older props are text as written.
+  // `{n}` in a label is the total.
   const ofAll = (label: string) => label.replace("{n}", () => fmtCount(all?.total ?? 0));
-  const offerLabel = all?.label ?? ofAll(L.selectAll);
+  const offerLabel = ofAll(L.selectAll);
   const offer = all && all.total > 0
     ? html`
       <span
@@ -1437,8 +1492,8 @@ function renderTable<T extends Record<string, unknown>>(
         )}<button type="button" class="data-table__bulk-all-button" data-bulk-select-all${renderAttrs({
           "data-total": String(all.total),
           "data-label": offerLabel,
-          "data-selected": all.selectedLabel ?? ofAll(L.allSelected),
-          "data-clear": all.clearLabel ?? L.clearSelection,
+          "data-selected": ofAll(L.allSelected),
+          "data-clear": L.clearSelection,
         })} hidden>${offerLabel}</button></span>
     `
     : "";
@@ -1451,13 +1506,18 @@ function renderTable<T extends Record<string, unknown>>(
         data-bulk-bar><span class="data-table__bulk-count" data-bulk-count${renderAttrs({
           // What data-table.js writes as rows are ticked: only wording
           // that is not its own default needs to travel.
-          "data-one": props.countLabels?.one ?? props.labels?.countOne,
-          "data-other": props.countLabels?.other ?? props.labels?.countOther,
+          "data-one": props.labels?.countOne,
+          "data-other": props.labels?.countOther,
         })}>${count}</span>${offer}<span class="data-table__bulk-sep"></span>${props.bulkActions}</div>
     `
     : "";
 
   const scrollCls = cx("data-table__scroll", props.maxHeight && `data-table__scroll--${props.maxHeight}`);
+  // The table's name: the visible title, else `ariaLabel`. The scroll box,
+  // when it is a named group, takes the same words.
+  const titleId = props.title ? `${props.id}-title` : undefined;
+  const tableName = props.ariaLabel;
+  const named = Boolean(props.pinEnd || props.maxHeight);
 
   // The bulk form holds the bar and nothing else. The row checkboxes join
   // it through their `form` attribute, so the rows are in no form at all:
@@ -1498,6 +1558,18 @@ function renderTable<T extends Record<string, unknown>>(
     ? html`<div class="data-table__empty" data-filter-empty hidden>${L.noMatches}</div>`
     : "";
 
+  // A swap of the table that failed (rapid:error on the region): the
+  // message and a retry, shown by data-table.js. Hidden until then.
+  // A failed swap's notice, drawn once here: data-table.js clones it in
+  // above the rows on `rapid:error` and takes it out on the next swap.
+  const errorBox = html`
+    <template data-table-error-template>
+      <div class="data-table__error" role="alert"
+        data-table-error><span class="data-table__error-text">${L.error}</span><button type="button"
+          class="btn btn--sm data-table__retry" data-table-retry>${L.retry}</button></div>
+    </template>
+  `;
+
   // The bulk bar lives inside the scroll box, sticky over the header row,
   // so it never takes up flow space: rows stay put when a selection starts.
   // A capped box scrolls, so it is focusable: the keyboard can scroll it.
@@ -1506,10 +1578,13 @@ function renderTable<T extends Record<string, unknown>>(
     <div
       class="${scrollCls}"
       ${renderAttrs({
-        tabindex: props.maxHeight || props.pinEnd ? "0" : undefined,
-        role: props.pinEnd ? "group" : undefined,
-        "aria-label": props.pinEnd ? props.ariaLabel ?? props.scrollLabel ?? props.title ?? L.scroll : undefined,
-      })}>${filterForm}${bulkForm}<table class="data-table__table"><thead>${head}${filterRow}</thead>${bodies}</table>${props
+        tabindex: named ? "0" : undefined,
+        role: named ? "group" : undefined,
+        "aria-label": named ? tableName ?? props.title ?? L.scroll : undefined,
+      })}>${filterForm}${bulkForm}<table class="data-table__table"${renderAttrs({
+        "aria-labelledby": tableName ? undefined : titleId,
+        "aria-label": tableName,
+      })}><thead>${head}${filterRow}</thead>${bodies}${foot}</table>${props
           .rows.length
         ? noMatches
         : html`<div class="data-table__empty">${props.empty ?? L.empty}</div>`}</div>
@@ -1568,9 +1643,20 @@ function renderTable<T extends Record<string, unknown>>(
       ...labelAttrs({ liveOne: L.liveAddedOne, liveOther: L.liveAddedOther, liveUpdated: L.liveUpdated }),
     }
     : {};
+  // Client-side filters: the words filter.js announces the count in, on
+  // the scope it filters (the table root) — only when they are not the
+  // English defaults filter.js holds.
+  const resultAttrs: Attrs = clientFilters
+    ? labelAttrs({ resultsOne: props.labels?.resultsOne, resultsOther: props.labels?.resultsOther })
+    : {};
   const rootAttrs = classAttrs(
     "data-table",
-    mergeAttrs(props.attrs, { id: props.id, "data-filter-scope": clientFilters ? "" : undefined, ...liveAttrs }),
+    mergeAttrs(props.attrs, {
+      id: props.id,
+      "data-filter-scope": clientFilters ? "" : undefined,
+      ...liveAttrs,
+      ...resultAttrs,
+    }),
     cards && "data-table--cards",
     props.pinEnd && "data-table--pin-end",
     expandable && "data-table--expandable",
@@ -1578,14 +1664,15 @@ function renderTable<T extends Record<string, unknown>>(
     sectioned && "data-table--groups",
     sectioned && groups?.sticky && "data-table--sticky-groups",
     live && "data-table--live",
+    selectable && "data-table--selectable",
     props.density === "compact" && "data-table--compact",
     props.flush && "data-table--flush",
   );
   return html`<div ${rootAttrs}>${
     props.title || props.toolbar || toggle
       ? html`<div class="data-table__toolbar">${
-        props.title ? html`<span class="data-table__title">${props.title}</span>` : ""
+        props.title ? html`<span class="data-table__title" id="${titleId!}">${props.title}</span>` : ""
       }${props.toolbar ?? ""}${columnsMenu}</div>`
       : ""
-  }${region}${props.footer ? html`<div class="data-table__footer">${props.footer}</div>` : ""}</div>`;
+  }${errorBox}${region}${props.footer ? html`<div class="data-table__footer">${props.footer}</div>` : ""}</div>`;
 }
