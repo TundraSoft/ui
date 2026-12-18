@@ -352,7 +352,8 @@ function pointName(value: unknown): string | undefined {
 }
 
 /**
- * The series as a table: one row per category (or per label for a
+ * The series as a table, in a `.chart__data` box (a table cannot be
+ * shrunk to a visually hidden 1px; its box can): one row per category (or per label for a
  * circular chart), one column per series. Undefined when the series do
  * not have a shape a table can hold.
  */
@@ -363,17 +364,19 @@ function dataTable(props: ChartProps, caption: string, id: string | undefined): 
   if (typeof series[0] === "number") {
     const values = series as readonly number[];
     return html`
-      <table class="chart__data" ${attrs}>
-        <caption>${caption}</caption>
-        <tbody>${values.map((value, i) =>
-          html`
-            <tr>
-              <th scope="row">${props.labels?.[i] ?? String(i + 1)}</th>
-              <td>${cellText(value)}</td>
-            </tr>
-          `
-        )}</tbody>
-      </table>
+      <div class="chart__data" ${attrs}>
+        <table>
+          <caption>${caption}</caption>
+          <tbody>${values.map((value, i) =>
+            html`
+              <tr>
+                <th scope="row">${props.labels?.[i] ?? String(i + 1)}</th>
+                <td>${cellText(value)}</td>
+              </tr>
+            `
+          )}</tbody>
+        </table>
+      </div>
     `;
   }
   const named = series as readonly { name?: string; data: readonly unknown[] }[];
@@ -385,17 +388,19 @@ function dataTable(props: ChartProps, caption: string, id: string | undefined): 
       ? String(props.categories[i])
       : named.map((s) => pointName(s.data[i])).find((x) => x !== undefined) ?? String(i + 1);
   return html`
-    <table class="chart__data" ${attrs}>
-      <caption>${caption}</caption>
-      <thead>
-        <tr><td></td>${named.map((s, i) => html`<th scope="col">${s.name ?? String(i + 1)}</th>`)}</tr>
-      </thead>
-      <tbody>${Array.from(
-        { length },
-        (_, i) =>
-          html`<tr><th scope="row">${rowName(i)}</th>${named.map((s) => html`<td>${cellText(s.data[i])}</td>`)}</tr>`,
-      )}</tbody>
-    </table>
+    <div class="chart__data" ${attrs}>
+      <table>
+        <caption>${caption}</caption>
+        <thead>
+          <tr><td></td>${named.map((s, i) => html`<th scope="col">${s.name ?? String(i + 1)}</th>`)}</tr>
+        </thead>
+        <tbody>${Array.from(
+          { length },
+          (_, i) =>
+            html`<tr><th scope="row">${rowName(i)}</th>${named.map((s) => html`<td>${cellText(s.data[i])}</td>`)}</tr>`,
+        )}</tbody>
+      </table>
+    </div>
   `;
 }
 

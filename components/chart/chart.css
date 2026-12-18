@@ -37,60 +37,66 @@
 }
 
 /* The engine's own tooltip/menu chrome, on our tokens. */
-/* The series as a table (Chart's `table`): for screen readers while the
-   chart is drawn, and in its place when there is no script or the engine
-   never loaded (chart.js marks .chart--fallback on `load`). */
+/* The series as a table (Chart's `table`), in a .chart__data box: for
+   screen readers while the chart is drawn, and in its place when there is
+   no script or the engine never loaded (chart.js marks .chart--fallback on
+   `load`). In its place it fills the height the box reserved, scrolling
+   if it needs more, so the page does not move either way. */
 .chart__data {
   @mixin visually-hidden;
 }
 
-.chart--fallback .chart__data {
-  position: static;
+.chart__data table {
   width: 100%;
-  height: auto;
-  margin: 0;
-  overflow: visible;
-  clip: auto;
-  white-space: normal;
   border-collapse: collapse;
   font-size: var(--font-size-sm);
   font-variant-numeric: tabular-nums;
 }
 
-.chart--fallback .chart__reserve {
-  display: none;
-}
-
-.chart--fallback .chart__data caption {
+.chart__data caption {
   padding-block-end: var(--space-2);
   font-weight: var(--font-weight-semibold);
   text-align: start;
 }
 
-.chart--fallback .chart__data :is(th, td) {
+.chart__data :is(th, td) {
   padding: var(--space-1) var(--space-2);
   border-block-end: var(--border-width) solid var(--color-border-subtle);
   text-align: start;
 }
 
-.chart--fallback .chart__data td {
+.chart__data td {
   text-align: end;
+}
+
+.chart--fallback .chart__data {
+  inset: 0;
+  width: auto;
+  height: auto;
+  margin: 0;
+  overflow: auto;
+  clip: auto;
+  white-space: normal;
+}
+
+/* No reserved height (a % height): the table takes its own room. */
+.chart--fallback:not(:has(.chart__reserve)) .chart__data {
+  position: static;
 }
 
 @media (scripting: none) {
   .chart .chart__data {
-    position: static;
-    width: 100%;
+    inset: 0;
+    width: auto;
     height: auto;
     margin: 0;
-    overflow: visible;
+    overflow: auto;
     clip: auto;
     white-space: normal;
-    font-size: var(--font-size-sm);
   }
 
-  .chart .chart__reserve {
-    display: none;
+  .chart:not(:has(.chart__reserve)) .chart__data {
+    position: static;
   }
 }
 

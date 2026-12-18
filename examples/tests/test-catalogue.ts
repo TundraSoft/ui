@@ -20487,13 +20487,14 @@ async function uiReviewData(group: string): Promise<void> {
       const p = await open("chart");
       const r = await p.evaluate(() => {
         const el = document.getElementById("cat-chart-summary")!;
-        const table = el.querySelector<HTMLTableElement>("table.chart__data");
+        const box = el.querySelector<HTMLElement>(".chart__data");
+        const table = box?.querySelector("table");
         const summary = document.getElementById("cat-chart-summary-summary");
         return {
           described: el.getAttribute("aria-describedby"),
           rows: table?.tBodies[0]?.rows.length ?? 0,
           heads: [...(table?.tHead?.rows[0]?.cells ?? [])].map((c) => c.textContent),
-          width: table?.getBoundingClientRect().width ?? -1,
+          width: box?.getBoundingClientRect().width ?? -1,
           summary: summary?.textContent,
           legendHeights: [...document.querySelectorAll<HTMLElement>(".apexcharts-legend-series")].map((l) =>
             l.getBoundingClientRect().height
@@ -20508,12 +20509,18 @@ async function uiReviewData(group: string): Promise<void> {
       if (!r.summary?.includes("Revenue rose")) fail("chart: the summary text is missing");
       if (r.legendHeights.some((h) => h < 24)) fail(`chart: legend toggles under 24px (${r.legendHeights})`);
       await p.close();
-      // Without script, the table takes the chart's place.
+      // Without script, the table takes the chart's place, inside the height the box reserved.
       const nojs = await open("chart", 1280, { js: false });
-      const shown = await nojs.evaluate(() =>
-        document.querySelector<HTMLElement>("#cat-chart-summary .chart__data")!.getBoundingClientRect().width
-      );
-      if (shown < 200) fail(`chart: without script the data table must show (${shown}px)`);
+      const shown = await nojs.evaluate(() => {
+        const el = document.getElementById("cat-chart-summary")!;
+        return {
+          width: el.querySelector<HTMLElement>(".chart__data")!.getBoundingClientRect().width,
+          box: Math.round(el.getBoundingClientRect().height),
+        };
+      });
+      if (shown.width < 200 || shown.box !== 215) {
+        fail(`chart: without script the data table must show in the reserved box (${JSON.stringify(shown)})`);
+      }
       await nojs.close();
     });
     return;
@@ -20615,7 +20622,7 @@ async function uiReviewData(group: string): Promise<void> {
     if (r.numAlign !== "start") fail(`data-table@375: card values start-aligned (${r.numAlign})`);
     // A table with no selection column: the title starts where the labels do.
     const plain = await p.evaluate(() => {
-      const row = document.querySelector<HTMLElement>("#cat-dt-cards tbody tr.data-table__row");
+      const row = document.querySelector<HTMLElement>("#cat-dt-pin-cards-false tbody tr.data-table__row");
       if (!row) return null;
       const first = row.querySelector<HTMLElement>("td:not(.data-table__select):not(:empty)")!;
       return getComputedStyle(first).gridColumnStart;
