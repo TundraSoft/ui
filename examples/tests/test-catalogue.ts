@@ -4472,7 +4472,9 @@ async function issueAsks(group: string): Promise<void> {
     );
     // Hand-written source with everything a whitelist must stop.
     const hostile = '<p>Hi <b onclick="window.__owned=1">there</b></p><script>window.__owned=2<\/script>' +
-      '<img src="x" onerror="window.__owned=3"><a href="javascript:window.__owned=4">link</a>';
+      '<img src="x" onerror="window.__owned=3"><a href="javascript:window.__owned=4">link</a>' +
+      // A tag named after an Object.prototype key is not on the whitelist (it threw here once).
+      '<p><constructor title="x">kept text</constructor></p>';
     await ed.$eval("#cat-ed-source-editor textarea.editor__source", (el, hostile) => {
       (el as HTMLTextAreaElement).value = hostile;
       el.dispatchEvent(new Event("input", { bubbles: true }));
@@ -4489,7 +4491,8 @@ async function issueAsks(group: string): Promise<void> {
     const owned = await ed.evaluate(() => (window as unknown as { __owned?: number }).__owned ?? null);
     check(
       afterKey === hostile && back.view === null && back.surface !== "none" && back.tools > 0 &&
-        back.live.includes("there") && !/<script|onerror|onclick|javascript:/i.test(back.live) &&
+        back.live.includes("there") && back.live.includes("kept text") && !/<constructor/i.test(back.live) &&
+        !/<script|onerror|onclick|javascript:/i.test(back.live) &&
         !/<script|onerror|onclick|javascript:/i.test(back.text) && owned === null,
       `forms: hand-written HTML came back into the editor uncleaned (${
         JSON.stringify({ afterKey: afterKey === hostile, back, owned }).slice(0, 700)
