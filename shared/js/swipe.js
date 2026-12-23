@@ -58,8 +58,20 @@
     samples.push({ v, t });
     while (samples.length > 2 && t - samples[0].t > WINDOW * 2) samples.shift();
   }
-  // Shared with sheet.js's drag-down.
-  globalThis.uiSwipe = { FLICK, speed, track };
+  // The click that ends a drag is not a click on `el`: the next click
+  // inside it, in this task, is cancelled.
+  function swallow(el) {
+    const eat = (e) => {
+      if (el.contains(e.target)) {
+        e.preventDefault();
+        e.stopPropagation();
+      }
+    };
+    document.addEventListener("click", eat, { capture: true, once: true });
+    setTimeout(() => document.removeEventListener("click", eat, true), 0);
+  }
+  // Shared with sheet.js's drag-down, swipe-actions.js and card-stack.js.
+  globalThis.uiSwipe = { FLICK, speed, track, swallow };
 
   const rowOf = (el) => (el.matches(ROW) ? el.closest("[data-swipe-row]") : null);
 
@@ -116,11 +128,10 @@
       if (!card) return null;
       return card.hasAttribute("tabindex") ? card : card.querySelector("a[href], button:not([data-swipe-close])");
     };
-    for (let r = row.nextElementSibling; r; r = r.nextElementSibling) {
-      if (r.matches("[data-swipe-row]:not([hidden])")) return pick(r);
-    }
-    for (let r = row.previousElementSibling; r; r = r.previousElementSibling) {
-      if (r.matches("[data-swipe-row]:not([hidden])")) return pick(r);
+    for (const step of ["nextElementSibling", "previousElementSibling"]) {
+      for (let r = row[step]; r; r = r[step]) {
+        if (r.matches("[data-swipe-row]:not([hidden])")) return pick(r);
+      }
     }
     return null;
   }
@@ -151,7 +162,7 @@
   function flyOff(el, dir) {
     if (el.dataset.swipeGone !== undefined) return;
     el.dataset.swipeGone = "";
-    if (globalThis.uiMotion?.reduced()) {
+    if (globalThis.uiMotion.reduced()) {
       clear(el);
       dismiss(el);
       return;
@@ -220,31 +231,21 @@
       } catch { /* a synthetic pointer */ }
     }
     const threshold = drag.width / 3;
-    const over = Math.max(0, Math.abs(dx) - threshold);
+    const far = Math.abs(dx);
     // Past the threshold it moves at a third of the pointer's pace.
-    const x = Math.sign(dx) * (Math.min(Math.abs(dx), threshold) + over / 3);
-    arm(drag.el, Math.abs(dx) >= threshold);
-    set(drag.el, x, Math.min(1, Math.abs(dx) / threshold));
-    drag.last = { dx };
+    const x = Math.sign(dx) * (Math.min(far, threshold) + Math.max(0, far - threshold) / 3);
+    arm(drag.el, far >= threshold);
+    set(drag.el, x, Math.min(1, far / threshold));
+    drag.dx = dx;
     track(drag.samples, dx);
   });
 
   function end(event) {
     if (!drag || event.pointerId !== drag.id) return;
-    const { el, moved, samples } = drag;
-    const last = drag.last;
+    const { el, moved, samples, dx = 0 } = drag;
     drag = null;
     if (!moved) return;
-    // The click that ends a drag is not a click on the toast.
-    const swallow = (e) => {
-      if (el.contains(e.target)) {
-        e.preventDefault();
-        e.stopPropagation();
-      }
-    };
-    document.addEventListener("click", swallow, { capture: true, once: true });
-    setTimeout(() => document.removeEventListener("click", swallow, true), 0);
-    const dx = last?.dx ?? 0;
+    swallow(el); // the click that ends a drag is not a click on the toast
     const v = speed(samples);
     // In the direction it was dragged, and far enough not to be a wobble.
     const flick = Math.abs(v) > FLICK && Math.sign(v) === Math.sign(dx) && Math.abs(dx) > 16;

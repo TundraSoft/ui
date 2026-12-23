@@ -86,12 +86,15 @@
     ["stepMismatch", "step"],
   ];
 
+  // Shared scripts load before every component script (scripts/build-js.ts),
+  // so these helpers are always there.
+  const { uiFind, uiMotion, uiPointer, uiInit, uiNet, uiRequests } = globalThis;
   const formOf = (el) => el.closest?.("form[data-validate]");
   /** The visible element a hidden control reports on, if it has one. */
-  const proxyOf = (control) => {
-    const sel = control.getAttribute?.("data-validate-proxy");
-    return globalThis.uiFind(sel);
-  };
+  const proxyOf = (control) => uiFind(control.getAttribute?.("data-validate-proxy"));
+  /** The first control of the form the browser would refuse. */
+  const firstInvalid = (control) =>
+    Array.from(control.form?.elements ?? []).find((el) => el.willValidate && !el.validity.valid);
   const shown = (el) => el.type === "checkbox" || el.type === "radio" || el.offsetParent !== null;
   const visible = (control) => shown(proxyOf(control) ?? control);
   /**
@@ -236,21 +239,18 @@
       }
       if (error.textContent !== text) error.textContent = text;
       target.setAttribute("aria-invalid", "true");
-      target.classList.add(`${base}--invalid`);
-      target.closest("[data-combobox]")?.classList.add("combobox--invalid");
       describe(target, [error.id], []);
-      control.dataset.validated = "invalid";
     } else {
       const gone = mine.map((slot) => slot.id).filter(Boolean);
       mine.forEach((slot) => slot.remove());
       target.removeAttribute("aria-invalid");
       if (target !== control) control.removeAttribute("aria-invalid");
-      target.classList.remove(`${base}--invalid`);
-      target.closest("[data-combobox]")?.classList.remove("combobox--invalid");
       target.closest(".select--invalid")?.classList.remove("select--invalid"); // a server-rendered error, now edited
       describe(target, [], [...gone, errorId(control)]);
-      control.dataset.validated = "valid";
     }
+    target.classList.toggle(`${base}--invalid`, !!text);
+    target.closest("[data-combobox]")?.classList.toggle("combobox--invalid", !!text);
+    control.dataset.validated = text ? "invalid" : "valid";
     syncHelp(box);
   }
 
@@ -285,7 +285,7 @@
   // Focus moving between a control's parts, or (Safari, which focuses no
   // clicked button) to nowhere because one of its own buttons was pressed.
   const staying = (group, event) =>
-    group.contains(event.relatedTarget) || (!event.relatedTarget && !!globalThis.uiPointer?.pressedIn(group));
+    group.contains(event.relatedTarget) || (!event.relatedTarget && !!uiPointer.pressedIn(group));
 
   // First blur marks the field; from then on it is live.
   document.addEventListener("focusout", (event) => {
@@ -317,24 +317,22 @@
   document.addEventListener("invalid", (event) => {
     const control = event.target;
     const proxy = proxyOf(control);
+    if (formOf(control)) return;
     // A plain form (the browser reports): its first refused field shakes.
-    if (!proxy && !formOf(control)) {
-      const first = Array.from(control.form?.elements ?? []).find((el) => el.willValidate && !el.validity.valid);
-      if (first === control) globalThis.uiMotion?.shake(control);
+    if (!proxy) {
+      if (firstInvalid(control) === control) uiMotion.shake(control);
       return;
     }
-    if (!proxy || formOf(control)) return;
     event.preventDefault();
     control.dataset.touched = "";
     render(control, message(control), true);
     // Focus it when it is the form's first problem; a later native field
     // that is also invalid is left to the browser (it focuses the first
     // report it was not stopped from making).
-    const first = Array.from(control.form?.elements ?? []).find((el) => el.willValidate && !el.validity.valid);
-    if (first === control) {
+    if (firstInvalid(control) === control) {
       proxy.scrollIntoView({ block: "center" });
       proxy.focus();
-      globalThis.uiMotion?.shake(proxy);
+      uiMotion.shake(proxy);
     }
   }, true);
 
@@ -368,10 +366,6 @@
 
   /* -------------------------------------------- async validation */
   const inflight = new WeakMap();
-  const cookie = (name) => {
-    const m = document.cookie.match(new RegExp("(?:^|; )" + name.replace(/[.*+?^${}()|[\]\\]/g, "\\$&") + "=([^;]*)"));
-    return m ? decodeURIComponent(m[1]) : undefined;
-  };
   async function remoteCheck(control) {
     const url = control.getAttribute("data-validate-action");
     if (!url || !control.value || !control.validity.valid) return;
@@ -379,19 +373,11 @@
     const controller = new AbortController();
     inflight.set(control, controller);
     control.setAttribute("aria-busy", "true");
-    const cfg = document.body?.dataset ?? {};
-    // The swap header makes rAPId answer with the fragment alone, not the page.
-    const headers = { "content-type": "application/x-www-form-urlencoded", [cfg.swapHeader || "rapid-swap"]: "1" };
-    const token = cookie(cfg.csrfCookie || "csrf");
-    if (token) headers[cfg.csrfHeader || "x-csrf-token"] = token;
     const value = control.value;
     try {
-      const res = await fetch(url, {
-        method: "POST",
-        headers,
-        body: new URLSearchParams({ [control.name || "value"]: value }).toString(),
+      // uiNet sends the swap header: rAPId answers with the fragment alone, not the page.
+      const res = await uiNet.post(url, new URLSearchParams({ [control.name || "value"]: value }).toString(), {
         signal: controller.signal,
-        credentials: "same-origin",
       });
       // The reply is an HTML fragment (a template's output): take its text.
       const raw = res.ok ? await res.text() : "";
@@ -521,7 +507,7 @@
     if (!unloadArmed) syncUnload();
   }
   // A form the server rendered unsaved (Form({ guard, error })).
-  globalThis.uiInit("form[data-guard][data-dirty]", syncUnload);
+  uiInit("form[data-guard][data-dirty]", syncUnload);
   // A form something else marked unsaved — a Repeater adding, removing or
   // moving a row, an app's own script — arms the prompt as well.
   new MutationObserver(syncUnload).observe(document.documentElement, {
@@ -534,7 +520,11 @@
   // listener, so an invalid form never leaves the page.
   document.addEventListener("submit", (event) => {
     const form = event.target;
-    if (!form?.matches?.("form[data-validate]")) return;
+    if (!form?.matches?.("form[data-validate]")) {
+      // A guarded form that submits natively (no data-validate) is not unsaved either.
+      if (form?.matches?.("form[data-guard]")) saving(form);
+      return;
+    }
     // A submit button that opts out (`formnovalidate`: Cancel, Save draft,
     // a Dropzone row's Remove) is not validated, as in a native form.
     if (event.submitter?.formNoValidate) return;
@@ -553,12 +543,7 @@
     focusable.scrollIntoView({ block: "center" });
     focusable.focus();
     // The refused field shakes once, so the "no" is felt where the eye is.
-    globalThis.uiMotion?.shake(focusable);
-  }, true);
-  // A guarded form that submits natively (no data-validate) is not unsaved either.
-  document.addEventListener("submit", (event) => {
-    const form = event.target;
-    if (form?.matches?.("form[data-guard]:not([data-validate])")) saving(form);
+    uiMotion.shake(focusable);
   }, true);
 
   // A submit clears the mark at once, so a reply that redirects (rAPId's
@@ -574,7 +559,7 @@
     syncUnload();
     if (!had || !form.matches("[data-action]")) return;
     const sel = form.getAttribute("data-target");
-    const target = sel ? globalThis.uiFind(sel) : form;
+    const target = sel ? uiFind(sel) : form;
     if (!target) return;
     inFlight.set(form, target);
     // The runtime starts its request in this same task (`rapid:request` on
@@ -632,7 +617,7 @@
       if (record.target.matches?.("form.form--savebar")) announce(record.target);
     }
   }).observe(document.documentElement, { subtree: true, attributes: true, attributeFilter: ["data-dirty"] });
-  globalThis.uiInit("form.form--savebar[data-dirty]", announce);
+  uiInit("form.form--savebar[data-dirty]", announce);
 
   // Capture phase, after the validation listener above (a refused submit
   // never gets here) and before the runtime's bubbling listener starts the
@@ -643,8 +628,8 @@
     const form = event.target;
     if (!form?.matches?.("form.form--savebar[data-action]") || event.defaultPrevented) return;
     const save = form.querySelector(":scope > [data-form-savebar] [data-form-savebar-save]");
-    const watch = globalThis.uiRequests?.watch(event.submitter ?? save ?? form, form);
-    if (!watch || !save) return;
+    if (!save) return;
+    const watch = uiRequests.watch(event.submitter ?? save, form);
     watch.start = () => {
       form.dataset.saving = "";
       save.classList.add("btn--loading");
@@ -692,7 +677,7 @@
   }
   let loaded = document.readyState === "complete";
   addEventListener("load", () => (loaded = true), { once: true });
-  globalThis.uiInit("[data-form-errors]", (banner) => {
+  uiInit("[data-form-errors]", (banner) => {
     const scope = banner.closest("form") ?? document;
     banner.querySelectorAll("[data-field]").forEach((item) => {
       const control = controlNamed(scope, item.getAttribute("data-field"));
@@ -714,12 +699,12 @@
     const item = link.closest("[data-field]");
     const scope = banner.closest("form") ?? document;
     const control = (item && controlNamed(scope, item.getAttribute("data-field"))) ??
-      globalThis.uiFind(link.getAttribute("href"));
+      uiFind(link.getAttribute("href"));
     if (!control) return;
     event.preventDefault();
     control.scrollIntoView({ block: "center" });
     control.focus();
   });
 
-  globalThis.uiInit("form[data-validate]", (form) => form.setAttribute("novalidate", ""));
+  uiInit("form[data-validate]", (form) => form.setAttribute("novalidate", ""));
 })();

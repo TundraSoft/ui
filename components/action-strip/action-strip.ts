@@ -275,6 +275,9 @@ export function ActionSheet(props: ActionSheetProps = {}): Html {
             type="button" class="action-sheet__item"><span class="action-sheet__icon" aria-hidden="true"></span><span
               class="action-sheet__label"></span></button></li>
       </template>
+      <template data-action-sheet-sep>
+        <li class="action-sheet__sep" aria-hidden="true"></li>
+      </template>
     `,
   });
 }

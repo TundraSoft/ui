@@ -467,7 +467,7 @@
     const toward = drag.rtl ? dx : -dx;
     drag.shut = toward >= 0 ? toward : -Math.min(24, -toward / 4);
     drag.sidebar.style.setProperty("--sidebar-drag-x", `${drag.rtl ? drag.shut : -drag.shut}px`);
-    globalThis.uiSwipe?.track(drag.samples, toward);
+    globalThis.uiSwipe.track(drag.samples, toward);
   });
 
   function endDrag(event) {
@@ -475,16 +475,8 @@
     const { sidebar, moved, samples, shut, width } = drag;
     drag = null;
     if (!moved) return;
-    // The click that ends a drag is not a pick of the link under it.
-    const swallow = (e) => {
-      if (sidebar.contains(e.target)) {
-        e.preventDefault();
-        e.stopPropagation();
-      }
-    };
-    document.addEventListener("click", swallow, { capture: true, once: true });
-    setTimeout(() => document.removeEventListener("click", swallow, true), 0);
-    const flick = (globalThis.uiSwipe?.speed(samples) ?? 0) > (globalThis.uiSwipe?.FLICK ?? 0.11);
+    globalThis.uiSwipe.swallow(sidebar); // the click that ends a drag is not a pick of the link under it
+    const flick = globalThis.uiSwipe.speed(samples) > globalThis.uiSwipe.FLICK;
     // Both land in one style change, so the offset and the close (or the
     // spring back) transition together from where the finger let go.
     sidebar.classList.remove("is-dragging");

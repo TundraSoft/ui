@@ -124,6 +124,8 @@
   const REAL = `${OPTION}:not(${CREATE})`;
   const ENTRY = "input[role='combobox'], input[data-combobox-entry]";
   const TUCKED = "data-combobox-tucked";
+  // A row added to the list goes before these.
+  const BEFORE = `${CREATE}, .combobox__more, .combobox__hints`;
   // The remove button's icon, for a token built here (hand-written markup
   // with no <template data-combobox-token> to clone).
   const X_ICON =
@@ -139,15 +141,29 @@
     selected: ["data-label-selected", "{count} selected: {list}."],
   };
 
+  const ROOT = "[data-combobox]";
+  // Shared scripts load before every component script (scripts/build-js.ts),
+  // so these helpers are always there.
+  const { uiListbox: listbox, uiPicker, uiFloat, uiLayer, uiMotion, uiInit, uiNet, uiKeys, uiPointer } = globalThis;
+
   const fill = (text, vars) => text.replace(/\{(\w+)\}/g, (whole, key) => (key in vars ? String(vars[key]) : whole));
   /** How text is compared with options and tokens: trimmed, case ignored. */
-  const fold = (text) => {
-    const s = String(text ?? "");
-    return (typeof s.normalize === "function" ? s.normalize("NFC") : s).trim().toLowerCase();
-  };
+  const fold = (text) => String(text ?? "").normalize("NFC").trim().toLowerCase();
   const labelOf = (root, key) => root.getAttribute(LABELS[key][0]) ?? LABELS[key][1];
+  const emit = (root, type, detail, cancelable = false) =>
+    root.dispatchEvent(new CustomEvent(type, { bubbles: true, cancelable, detail }));
+  /** Tell form.js (and the page) the field's state moved. */
+  const notify = (input) => input.dispatchEvent(new Event("change", { bubbles: true }));
+  /** A decorative span (a tone dot, a lead chip, the tick). */
+  function mark(className) {
+    const span = document.createElement("span");
+    span.className = className;
+    span.setAttribute("aria-hidden", "true");
+    return span;
+  }
 
   const inputOf = (root) => root.querySelector("[role='combobox'], [data-combobox-entry]");
+  const valueOf = (root) => root.querySelector("[data-combobox-value]");
   const searchOf = (root) => root.querySelector("[data-combobox-search]");
   /** The element that scrolls: a Select's listbox under its search box, else the list. */
   const scrollerOf = (root) => root.querySelector(".combobox__options") ?? root.querySelector(".combobox__list");
@@ -164,6 +180,7 @@
     slot.classList.remove("select__text--placeholder");
   }
   const shown = (o) => !o.hidden && !o.hasAttribute(TUCKED);
+  const usable = (o) => o.getAttribute("aria-disabled") !== "true";
   const options = (root) => Array.from(root.querySelectorAll(OPTION)).filter(shown);
   /** An option's text: its label, or — the create row — the text it would add. */
   const optionLabel = (opt) =>
@@ -204,7 +221,7 @@
     if (isMulti(root)) {
       return new Set(Array.from(root.querySelectorAll(".combobox__field .combobox__token input"), (h) => h.value));
     }
-    const value = root.querySelector("[data-combobox-value]")?.value;
+    const value = valueOf(root)?.value;
     return new Set(value ? [value] : []);
   }
 
@@ -219,8 +236,8 @@
     return tokensOf(root).find((t) => fold(tokenLabel(t)) === key) ?? null;
   }
 
-  const listbox = globalThis.uiListbox;
   const activeIndex = (root) => listbox.activeIndex(options(root));
+  const activeOption = (root) => options(root)[activeIndex(root)];
   const clearActive = (root) => listbox.clear(root, [inputOf(root), searchOf(root)]);
   function setActive(root, index) {
     const list = scrollerOf(root);
@@ -240,18 +257,18 @@
   // A token the field would not take: the message, until the text is edited.
   const refusals = new WeakMap();
 
-  function syncValidity(root, notify) {
+  function syncValidity(root, announceChange) {
     const input = inputOf(root);
-    if (!input || typeof input.setCustomValidity !== "function") return;
+    if (!input) return;
     const required = input.getAttribute("data-combobox-required");
     const refused = refusals.get(root);
-    if (required == null && refused === undefined && !input.validity?.customError) return;
+    if (required == null && refused === undefined && !input.validity.customError) return;
     // Text waiting in a tag field counts: it becomes a token on the way out.
     const picked = isMulti(root)
       ? tokensOf(root).length > 0 || (isTags(root) && input.value.trim() !== "")
-      : !!root.querySelector("[data-combobox-value]")?.value;
+      : !!valueOf(root)?.value;
     input.setCustomValidity(refused ?? (required != null && !picked ? required : ""));
-    if (notify) input.dispatchEvent(new Event("change", { bubbles: true }));
+    if (announceChange) notify(input);
   }
 
   /**
@@ -265,8 +282,8 @@
     if (!input || !refusals.has(root)) return;
     if (input.closest("form[data-validate]")) {
       input.dataset.touched = "";
-      input.dispatchEvent(new Event("change", { bubbles: true }));
-    } else if (interactive && typeof input.reportValidity === "function") input.reportValidity();
+      notify(input);
+    } else if (interactive) input.reportValidity();
   }
 
   /* ------------------------------------------------------- announcements */
@@ -299,14 +316,12 @@
   function changed(root) {
     describe(root);
     syncValidity(root, true);
-    root.dispatchEvent(
-      new CustomEvent("combobox:change", { bubbles: true, detail: { values: tokensOf(root).map(tokenValue) } }),
-    );
+    emitChange(root);
   }
 
-  /* ---------------------------------------------------------------- list */
-  /** The first option a search lands on: the first visible, pickable one. */
+  const emitChange = (root) => emit(root, "combobox:change", { values: tokensOf(root).map(tokenValue) });
 
+  /* ---------------------------------------------------------------- list */
   function open(root, on, { focusSearch = true } = {}) {
     const list = root.querySelector(".combobox__list");
     if (!list) return; // a tag field without suggestions has nothing to open
@@ -330,9 +345,9 @@
       layer: false,
       close: () => open(root, false),
     };
-    if (on && !was) globalThis.uiPicker.open(root, shell);
-    else if (on) globalThis.uiPicker.place(root, shell);
-    else globalThis.uiPicker.close(root, shell);
+    if (on && !was) uiPicker.open(root, shell);
+    else if (on) uiPicker.place(root, shell);
+    else uiPicker.close(root, shell);
     if (!on) {
       clearActive(root);
       // Focus was in the popup's search box: hand it back to the field.
@@ -447,9 +462,8 @@
     const entry = searchOf(root) ?? inputOf(root);
     const text = entry && !selectOnly(entry) ? fold(entry.value) : "";
     if (!text) return;
-    const pickable = (o) => o.getAttribute("aria-disabled") !== "true";
-    const exact = opts.findIndex((o) => pickable(o) && fold(optionLabel(o)) === text);
-    const index = exact >= 0 ? exact : opts.findIndex(pickable);
+    const exact = opts.findIndex((o) => usable(o) && fold(optionLabel(o)) === text);
+    const index = exact >= 0 ? exact : opts.findIndex(usable);
     if (index >= 0) setActive(root, index);
   }
 
@@ -466,14 +480,11 @@
     });
     const creating = !!list.querySelector(`${CREATE}:not([hidden])`);
 
+    // A group heading shows while a row under it (up to the next heading) does.
     root.querySelectorAll(".combobox__group").forEach((group) => {
-      let el = group.nextElementSibling;
       let any = false;
-      while (el && !el.classList.contains("combobox__group") && !el.classList.contains("combobox__hints")) {
-        if (el.matches(REAL) && shown(el)) {
-          any = true;
-          break;
-        }
+      for (let el = group.nextElementSibling; el && !el.matches(".combobox__group, .combobox__hints") && !any;) {
+        any = el.matches(REAL) && shown(el);
         el = el.nextElementSibling;
       }
       group.hidden = !any;
@@ -499,7 +510,7 @@
         el.setAttribute("aria-disabled", "true");
         if (attr === "data-combobox-selected-text") el.setAttribute("data-combobox-note", "");
         el.textContent = list.getAttribute(attr) ?? fallback;
-        list.insertBefore(el, list.querySelector(`${CREATE}, .combobox__more, .combobox__hints`));
+        list.insertBefore(el, list.querySelector(BEFORE));
       }
       return el;
     };
@@ -571,10 +582,10 @@
    */
   function dropQuery(root) {
     const input = inputOf(root);
-    if (!input || isTags(root) || input.tagName !== "INPUT" || input.readOnly) return;
+    if (!input || isTags(root) || selectOnly(input)) return;
     if (!input.value) {
       // Emptied on purpose: the field holds nothing now, and that sticks.
-      if (!isMulti(root) && !root.querySelector("[data-combobox-value]")?.value) remember(root);
+      if (!isMulti(root) && !valueOf(root)?.value) remember(root);
       return;
     }
     if (isMulti(root)) {
@@ -583,29 +594,22 @@
       syncValidity(root, false);
       return;
     }
-    const hidden = root.querySelector("[data-combobox-value]");
-    if (hidden?.value || twinOf(root)?.value) return; // the text is the pick
+    if (valueOf(root)?.value || twinOf(root)?.value) return; // the text is the pick
     if (!input.value.trim()) {
       input.value = "";
       remember(root);
       return;
     }
     const match = optionFor(root, input.value);
-    if (match && match.getAttribute("aria-disabled") !== "true") {
+    if (match && usable(match)) {
       pickSingle(root, match);
       return;
     }
     const was = picks.get(root);
-    if (hidden) hidden.value = was?.value ?? "";
-    const twin = twinOf(root);
-    if (twin) twin.value = was?.twin ?? "";
+    putSingle(root, was?.value ?? "", was?.twin ?? "");
     input.value = was?.value || was?.twin ? was.label : "";
     if (serverFiltered(root)) listbox.cancel(root);
-    else {
-      root.querySelectorAll(REAL).forEach((o) => (o.hidden = false));
-      const row = scrollerOf(root)?.querySelector(CREATE);
-      if (row) row.hidden = true;
-    }
+    else showAll(root);
     markPicks(root);
     refresh(root);
     syncValidity(root, true);
@@ -616,36 +620,51 @@
   function remember(root) {
     const input = inputOf(root);
     if (!input || isMulti(root) || input.tagName !== "INPUT") return;
-    const value = root.querySelector("[data-combobox-value]")?.value ?? "";
+    const value = valueOf(root)?.value ?? "";
     const twin = twinOf(root)?.value ?? "";
     picks.set(root, { value, twin, label: value || twin ? input.value : "" });
   }
 
+  /** A single field's value and its created-text twin. */
+  function putSingle(root, value, twin) {
+    const hidden = valueOf(root);
+    if (hidden) hidden.value = value;
+    const el = twinOf(root);
+    if (el) el.value = twin;
+  }
+
+  const unhide = (root) => root.querySelectorAll(REAL).forEach((o) => (o.hidden = false));
+  /** Every row back and no "Create …" row: the list is whole again. */
+  function showAll(root) {
+    unhide(root);
+    const row = scrollerOf(root)?.querySelector(CREATE);
+    if (row) row.hidden = true;
+  }
+
   /* --------------------------------------------------------------- picks */
   function pickSingle(root, opt) {
-    if (opt.matches(CREATE) && openCreate(root, optionLabel(opt))) return;
-    const input = inputOf(root);
-    const hidden = root.querySelector("[data-combobox-value]");
-    const twin = twinOf(root);
-    const label = optionLabel(opt);
-    // The create row's value is its text — unless the list holds that
-    // text after all (a row from an older reply): then that option is it.
-    const existing = opt.matches(CREATE) ? optionFor(root, label) : null;
-    if (existing) {
-      if (existing.getAttribute("aria-disabled") !== "true") pickSingle(root, existing);
-      return;
-    }
     const created = opt.matches(CREATE);
-    if (created && !label) return;
+    const label = optionLabel(opt);
+    if (created) {
+      if (openCreate(root, label)) return;
+      // The create row's value is its text — unless the list holds that
+      // text after all (a row from an older reply): then that option is it.
+      const existing = optionFor(root, label);
+      if (existing) {
+        if (usable(existing)) pickSingle(root, existing);
+        return;
+      }
+      if (!label) return;
+    }
+    const input = inputOf(root);
     const value = created ? label : opt.getAttribute("data-value") ?? label;
     if (input) showLabel(input, label);
-    if (hidden) hidden.value = value;
-    if (twin) twin.value = created ? value : "";
+    putSingle(root, value, created ? value : "");
     root.querySelectorAll(REAL).forEach((o) => o.setAttribute("aria-selected", String(o === opt)));
     if (created) {
       // It is the value now, not an offer; the list is whole again.
       opt.hidden = true;
-      if (!serverFiltered(root)) root.querySelectorAll(REAL).forEach((o) => (o.hidden = false));
+      if (!serverFiltered(root)) unhide(root);
       refresh(root);
     }
     // A pointer pick from a searchable popup leaves focus nowhere (an
@@ -658,9 +677,7 @@
     remember(root);
     if (created) emitCreate(root, value);
     // Wrappers (the Select) mirror the pick into their own control.
-    root.dispatchEvent(
-      new CustomEvent("combobox:pick", { bubbles: true, detail: { value: hidden?.value ?? value, label, created } }),
-    );
+    emit(root, "combobox:pick", { value, label, created });
   }
 
   /* -------------------------------------------------------------- tokens */
@@ -696,22 +713,17 @@
     const hidden = token.querySelector("input[type='hidden']:not([data-combobox-new])");
     const twin = token.querySelector("input[data-combobox-new]");
     // The text comes first: tokenLabel() reads it, and the button follows it.
-    token.insertBefore(document.createTextNode(label), token.firstChild);
+    token.prepend(label);
     // tokenLead: the option's lead (a kind chip) goes before the text.
     if (lead && root.hasAttribute("data-combobox-token-lead")) {
-      const chip = document.createElement("span");
-      chip.className = "combobox__token-lead";
-      chip.setAttribute("aria-hidden", "true");
+      const chip = mark("combobox__token-lead");
       chip.append(...Array.from(lead.childNodes, (n) => n.cloneNode(true)));
-      token.insertBefore(chip, token.firstChild);
+      token.prepend(chip);
     }
     // The option's tone: its dot, and `data-tone` for the page's own styling.
     if (tone) {
       token.setAttribute("data-tone", tone);
-      const dot = document.createElement("span");
-      dot.className = "combobox__tone";
-      dot.setAttribute("aria-hidden", "true");
-      token.insertBefore(dot, token.firstChild);
+      token.prepend(mark("combobox__tone"));
     }
     if (remove) {
       remove.setAttribute("aria-label", fill(labelOf(root, "remove"), { label }));
@@ -791,7 +803,7 @@
       // Never a second spelling of something the list already holds.
       const existing = optionFor(root, label);
       if (existing) {
-        if (existing.getAttribute("aria-disabled") === "true") return "refused";
+        if (!usable(existing)) return "refused";
         opt = existing;
         created = false;
         value = existing.getAttribute("data-value") ?? label;
@@ -829,8 +841,7 @@
   }
 
   /** Text became a value: tell the page, which may want to persist it. */
-  const emitCreate = (root, text) =>
-    root.dispatchEvent(new CustomEvent("combobox:create", { bubbles: true, detail: { value: text, label: text } }));
+  const emitCreate = (root, text) => emit(root, "combobox:create", { value: text, label: text });
 
   /** A click (or Enter) on a row of a multi list. */
   function pickToken(root, opt) {
@@ -869,8 +880,12 @@
     }
     if (status === "created") emitCreate(root, label);
     changed(root);
-    announce(root, fill(labelOf(root, "added"), { label: tokenLabel(tokensOf(root).pop()) }));
+    announceAdded(root);
   }
+
+  /** "<the last token> added." */
+  const announceAdded = (root) =>
+    announce(root, fill(labelOf(root, "added"), { label: tokenLabel(tokensOf(root).pop()) }));
 
   function removeToken(root, value) {
     let label = "";
@@ -895,8 +910,8 @@
   function separatorsOf(root) {
     try {
       const list = JSON.parse(root.getAttribute("data-tag-separators") ?? "");
-      const usable = Array.isArray(list) ? list.filter((s) => typeof s === "string" && s !== "") : [];
-      if (usable.length) return usable;
+      const seps = Array.isArray(list) ? list.filter((s) => typeof s === "string" && s !== "") : [];
+      if (seps.length) return seps;
     } catch {
       // not JSON: the default
     }
@@ -939,12 +954,8 @@
     if (added.length) {
       added.forEach((a) => a.status === "created" && emitCreate(root, a.tag));
       changed(root);
-      announce(
-        root,
-        added.length === 1
-          ? fill(labelOf(root, "added"), { label: tokenLabel(tokensOf(root).pop()) })
-          : fill(labelOf(root, "addedMany"), { count: added.length }),
-      );
+      if (added.length === 1) announceAdded(root);
+      else announce(root, fill(labelOf(root, "addedMany"), { count: added.length }));
     }
     report(root, interactive);
     if (!upkeep || !root.querySelector(".combobox__list")) return;
@@ -976,7 +987,7 @@
   const backKey = (root) => (getComputedStyle(root).direction === "rtl" ? "ArrowRight" : "ArrowLeft");
 
   document.addEventListener("keydown", (event) => {
-    const root = event.target.closest?.("[data-combobox]");
+    const root = event.target.closest?.(ROOT);
     if (!root) return;
     // An IME is composing: Enter and the arrows are its own.
     if (event.isComposing || event.keyCode === 229) return;
@@ -1031,31 +1042,29 @@
       // in a text box Home/End stay the caret's (the APG's editable
       // combobox), except in a Select's search box, where the caret has
       // nothing to travel.
-      const to = globalThis.uiPicker?.step(activeIndex(root), options(root).length, event.key);
+      const to = uiPicker.step(activeIndex(root), options(root).length, event.key);
       if (to === undefined) return;
       event.preventDefault();
       setActive(root, to);
     } else if (event.key === " " && selectOnly(event.target)) {
       // Space on a select-only control: pick the highlighted option while
       // open; otherwise the button's own click toggles the list.
-      const i = activeIndex(root);
-      const opts = options(root);
-      if (isOpen(root) && i >= 0 && opts[i]) {
+      const active = activeOption(root);
+      if (isOpen(root) && active) {
         event.preventDefault();
-        opts[i].click();
+        active.click();
         inputOf(root)?.focus();
         // Firefox clicks a button on Space's keyup even when its keydown was
         // prevented, which would open the list this pick just closed.
-        globalThis.uiKeys?.swallowSpaceUp();
+        uiKeys.swallowSpaceUp();
       }
     } else if (event.key === "Enter") {
-      const i = activeIndex(root);
-      const opts = options(root);
-      if (i >= 0 && opts[i]) {
+      const active = activeOption(root);
+      if (active) {
         // Only swallow Enter when it picks something; otherwise a form
         // around the combobox still submits normally.
         event.preventDefault();
-        opts[i].click();
+        active.click();
         if (selectOnly(event.target)) inputOf(root)?.focus();
       } else if (entry && isTags(root) && entry.value.trim()) {
         // Text in a tag field: Enter makes the token, it never submits it.
@@ -1083,7 +1092,7 @@
   });
 
   document.addEventListener("input", (event) => {
-    const root = event.target.closest?.("[data-combobox]");
+    const root = event.target.closest?.(ROOT);
     if (!root) return;
     if (event.target.matches("[data-combobox-search]")) {
       // Filters only — the picked value stays until a new pick. The match
@@ -1093,10 +1102,7 @@
       return;
     }
     if (!event.target.matches(ENTRY)) return;
-    const hidden = root.querySelector("[data-combobox-value]");
-    if (hidden) hidden.value = ""; // typing un-picks; a pick sets it again
-    const twin = twinOf(root);
-    if (twin) twin.value = "";
+    putSingle(root, "", ""); // typing un-picks; a pick sets it again
     refusals.delete(root); // the text is being put right
     // A separator just typed ends a token — not while an IME is composing
     // (compositionend below takes it from there).
@@ -1147,7 +1153,7 @@
   // clicked or arrowed, like a native select — so a dialog that focuses it
   // on open does not unfold it, and the first click is not a close.
   document.addEventListener("focusin", (event) => {
-    const root = event.target.closest?.("[data-combobox]");
+    const root = event.target.closest?.(ROOT);
     if (!root) return;
     // A field that arrived after load without a swap (cloned from a
     // template, say) is set up when it is first used.
@@ -1169,7 +1175,7 @@
   // that is the outside-click handler's job, and leaving it there is what
   // keeps a press on an option from closing the list before the click lands.
   document.addEventListener("focusout", (event) => {
-    const root = event.target?.closest?.("[data-combobox]");
+    const root = event.target?.closest?.(ROOT);
     const to = event.relatedTarget;
     if (!root || !to || root.contains(to) || to.contains(root)) return;
     // Text left in a tag field is a tag (form.js, listening after this,
@@ -1207,7 +1213,7 @@
       // was still only text. Stop here and say why.
       event.preventDefault();
       event.stopImmediatePropagation();
-      if (typeof input.reportValidity === "function") input.reportValidity();
+      input.reportValidity();
       return;
     }
   }, true);
@@ -1217,11 +1223,11 @@
     // on the input — let that one act, or the sweep below would close the
     // list and the input click reopen it.
     const label = event.target.closest?.("label");
-    if (label && !event.target.closest("[data-combobox]") && label.control?.closest("[data-combobox]")) return;
+    if (label && !event.target.closest(ROOT) && label.control?.closest(ROOT)) return;
 
     // Any click closes every other open list.
     document.querySelectorAll("[data-combobox].combobox--open").forEach((root) => {
-      if (event.target.closest?.("[data-combobox]") !== root) open(root, false);
+      if (event.target.closest?.(ROOT) !== root) open(root, false);
     });
 
     // A click on the input: a read-only one (Select) toggles like a native
@@ -1230,11 +1236,11 @@
     // A finger tap does not move focus into a search box: the phone's
     // keyboard would cover the list it just opened.
     // (Asked of uiPointer: a click carries no pointerType in Safari.)
-    const touch = globalThis.uiPointer ? globalThis.uiPointer.touch(event) : event.pointerType === "touch";
+    const touch = uiPointer.touch(event);
     const focusSearch = !touch;
     const input = event.target.closest?.("[data-combobox] [role='combobox']");
     if (input && !input.disabled) {
-      const root = input.closest("[data-combobox]");
+      const root = input.closest(ROOT);
       // Safari focuses no clicked button: a Select's arrows, Enter and
       // Escape would go to the page.
       if (selectOnly(input) && !root.contains(document.activeElement)) input.focus({ preventScroll: true });
@@ -1246,7 +1252,7 @@
     // input or a token button — focuses the input and toggles the list.
     const field = event.target.closest?.("[data-combobox] .combobox__field");
     if (field && !event.target.closest("input, button, [role='combobox']")) {
-      const root = field.closest("[data-combobox]");
+      const root = field.closest(ROOT);
       const input = inputOf(root);
       if (input && !input.disabled) {
         if (isOpen(root)) open(root, false);
@@ -1261,7 +1267,7 @@
     const opt = event.target.closest?.("[data-combobox] [role='option']");
     if (opt) {
       if (opt.getAttribute("aria-disabled") === "true") return;
-      const root = opt.closest("[data-combobox]");
+      const root = opt.closest(ROOT);
       if (inputOf(root)?.disabled) return;
       if (isMulti(root)) pickToken(root, opt);
       else pickSingle(root, opt);
@@ -1270,7 +1276,7 @@
 
     const remove = event.target.closest?.("[data-combobox-remove]");
     if (remove) {
-      const root = remove.closest("[data-combobox]");
+      const root = remove.closest(ROOT);
       if (!root || remove.disabled) return;
       const chips = chipsOf(root);
       const at = chips.indexOf(remove);
@@ -1295,7 +1301,7 @@
     return ref ? document.getElementById(ref.slice(1)) : null;
   };
   const rootOfPanel = (panel) =>
-    document.getElementById(panel.getAttribute("data-combobox-create-for") ?? "")?.closest("[data-combobox]") ?? null;
+    document.getElementById(panel.getAttribute("data-combobox-create-for") ?? "")?.closest(ROOT) ?? null;
   const fieldsOf = (panel) => panel.querySelector("[data-combobox-create-fields]");
   const textFieldOf = (panel) =>
     fieldsOf(panel)?.querySelector("[data-combobox-create-text]") ??
@@ -1324,7 +1330,7 @@
     const fields = fieldsOf(panel);
     detach(panel, root);
     if (fields) fields.disabled = false;
-    globalThis.uiInit?.scan(panel);
+    uiInit.scan(panel);
     const target = textFieldOf(panel);
     if (target && text) target.value = text;
     createError(panel, "");
@@ -1334,10 +1340,8 @@
     const anchor = root.querySelector(".combobox__anchor") ?? input;
     panel.style.setProperty("--combobox-create-width", `${anchor.getBoundingClientRect().width}px`);
     following.get(panel)?.();
-    if (globalThis.uiFloat) {
-      following.set(panel, globalThis.uiFloat.follow(anchor, panel, { align: "start", offset: 4 }));
-    }
-    globalThis.uiLayer?.open(panel, {
+    following.set(panel, uiFloat.follow(anchor, panel, { align: "start", offset: 4 }));
+    uiLayer.open(panel, {
       close: () => closeCreate(root, { focus: false }),
       trigger: input,
       inside: [root],
@@ -1353,16 +1357,14 @@
     if (!panel || panel.hidden) return;
     following.get(panel)?.();
     following.delete(panel);
-    globalThis.uiLayer?.closed(panel);
+    uiLayer.closed(panel);
     root.classList.remove("combobox--creating");
     panel.removeAttribute("aria-busy");
-    const done = () => {
+    uiMotion.exit(panel, () => {
       panel.hidden = true;
       const fields = fieldsOf(panel);
       if (fields) fields.disabled = true;
-    };
-    if (globalThis.uiMotion) globalThis.uiMotion.exit(panel, done);
-    else done();
+    });
     // Cancelled or dismissed: what was typed for it never became a token.
     dropQuery(root);
     if (focus) inputOf(root)?.focus();
@@ -1427,12 +1429,9 @@
     const text = document.createElement("span");
     text.className = "combobox__option-label";
     text.textContent = label;
-    const check = document.createElement("span");
-    check.className = "combobox__check";
-    check.setAttribute("aria-hidden", "true");
-    opt.append(text, check);
+    opt.append(text, mark("combobox__check"));
     list.querySelector(".combobox__empty")?.remove();
-    list.insertBefore(opt, list.querySelector(`${CREATE}, .combobox__more, .combobox__hints`));
+    list.insertBefore(opt, list.querySelector(BEFORE));
     return opt;
   }
 
@@ -1467,16 +1466,14 @@
       if (twin && local) twin.value = value;
       filterLocalOrRefetch(root);
     }
-    root.dispatchEvent(new CustomEvent("combobox:create", { bubbles: true, detail: { value, label } }));
+    emit(root, "combobox:create", { value, label });
   }
 
   /** After a create: a server-searched list is fetched again; a local one shows every row. */
   function filterLocalOrRefetch(root) {
     if (serverFiltered(root)) filter(root);
     else {
-      root.querySelectorAll(REAL).forEach((o) => (o.hidden = false));
-      const row = scrollerOf(root)?.querySelector(CREATE);
-      if (row) row.hidden = true;
+      showAll(root);
       refresh(root);
     }
   }
@@ -1490,10 +1487,18 @@
     const data = fieldData(panel);
     const failMessage = panel.getAttribute("data-label-create-failed") ?? "Could not create it. Try again.";
     let settled = false;
-    const finish = (option) => {
-      if (settled) return;
+    /** The first answer ends the wait; any later one is ignored (false). */
+    const settle = () => {
+      if (settled) return false;
       settled = true;
       panel.removeAttribute("aria-busy");
+      return true;
+    };
+    const fail = (message) => {
+      if (settle()) createError(panel, message || failMessage);
+    };
+    const finish = (option) => {
+      if (!settle()) return;
       if (!option || !(option.label ?? option.value)) {
         createError(panel, failMessage);
         return;
@@ -1502,38 +1507,16 @@
       closeCreate(root);
       resetFields(panel);
     };
-    const fail = (message) => {
-      if (settled) return;
-      settled = true;
-      panel.removeAttribute("aria-busy");
-      createError(panel, message || failMessage);
-    };
     panel.setAttribute("aria-busy", "true");
-    const event = new CustomEvent("combobox:creating", {
-      bubbles: true,
-      cancelable: true,
-      detail: { text, data, done: finish, fail },
-    });
-    if (!root.dispatchEvent(event)) return; // the page handles it: done() or fail()
+    // The page handles it: done() or fail().
+    if (!emit(root, "combobox:creating", { text, data, done: finish, fail }, true)) return;
     const action = panel.getAttribute("data-combobox-create-action");
     if (!action) {
       finish({ value: text, label: text, local: true });
       return;
     }
-    const cfg = document.body?.dataset ?? {};
-    const headers = { "content-type": "application/x-www-form-urlencoded", [cfg.swapHeader || "rapid-swap"]: "1" };
-    const m = document.cookie.match(
-      new RegExp("(?:^|; )" + (cfg.csrfCookie || "csrf").replace(/[.*+?^${}()|[\]\\]/g, "\\$&") + "=([^;]*)"),
-    );
-    if (m) headers[cfg.csrfHeader || "x-csrf-token"] = decodeURIComponent(m[1]);
     try {
-      const res = await fetch(action, {
-        method: "POST",
-        headers,
-        body: new URLSearchParams(data).toString(),
-        credentials: "same-origin",
-        redirect: "error",
-      });
+      const res = await uiNet.post(action, new URLSearchParams(data).toString(), { redirect: "error" });
       const doc = new DOMParser().parseFromString(await res.text(), "text/html");
       const made = doc.querySelector("[data-combobox-created]");
       if (res.ok && made) {
@@ -1547,12 +1530,11 @@
       // Anything else is the fields again, with their errors: same trust
       // as a swap (the server rendered it).
       if (doc.body.childElementCount) {
-        settled = true;
-        panel.removeAttribute("aria-busy");
+        settle();
         const fields = fieldsOf(panel);
         fields?.replaceChildren(...Array.from(doc.body.childNodes, (n) => document.importNode(n, true)));
         detach(panel, root);
-        globalThis.uiInit?.scan(panel);
+        uiInit.scan(panel);
         (fields?.querySelector("[aria-invalid='true']") ?? textFieldOf(panel))?.focus();
         return;
       }
@@ -1565,7 +1547,7 @@
   document.addEventListener("click", (event) => {
     const openBtn = event.target.closest?.("[data-combobox-create-open]");
     if (openBtn) {
-      const root = openBtn.closest("[data-combobox]");
+      const root = openBtn.closest(ROOT);
       if (root && !openBtn.disabled) openCreate(root, inputOf(root)?.value.trim() ?? "");
       return;
     }
@@ -1585,7 +1567,7 @@
     if (!panel || !event.target.matches("input:not([type='checkbox']):not([type='radio']):not([type='hidden'])")) {
       return;
     }
-    if (event.target.closest("[data-combobox]")) return;
+    if (event.target.closest(ROOT)) return;
     event.preventDefault();
     const root = rootOfPanel(panel);
     if (root) saveCreate(root);
@@ -1629,7 +1611,7 @@
     }
     if (isTags(root)) seed(root);
     initial.set(root, {
-      value: root.querySelector("[data-combobox-value]")?.value ?? "",
+      value: valueOf(root)?.value ?? "",
       twin: twinOf(root)?.value ?? "",
       tokens: tokensOf(root).map((t) => ({
         value: tokenValue(t),
@@ -1658,32 +1640,17 @@
         field?.insertBefore(makeToken(root, t.value, t.label, t.created, t.lead, t.tone), input)
       );
       if (isTags(root)) input.value = "";
-    } else {
-      const hidden = root.querySelector("[data-combobox-value]");
-      if (hidden) hidden.value = was.value;
-      const twin = twinOf(root);
-      if (twin) twin.value = was.twin;
-    }
-    root.querySelectorAll(REAL).forEach((o) => {
-      o.hidden = false;
-      o.removeAttribute(TUCKED);
-    });
-    const row = scrollerOf(root)?.querySelector(CREATE);
-    if (row) row.hidden = true;
+    } else putSingle(root, was.value, was.twin);
+    root.querySelectorAll(REAL).forEach((o) => o.removeAttribute(TUCKED));
+    showAll(root);
     markPicks(root);
     refresh(root);
     remember(root);
     describe(root);
     syncValidity(root, false);
     // An error on show that no longer holds goes (form.js re-checks on `change`).
-    if (input.getAttribute("aria-invalid") === "true" && input.validity.valid) {
-      input.dispatchEvent(new Event("change", { bubbles: true }));
-    }
-    if (isMulti(root)) {
-      root.dispatchEvent(
-        new CustomEvent("combobox:change", { bubbles: true, detail: { values: tokensOf(root).map(tokenValue) } }),
-      );
-    }
+    if (input.getAttribute("aria-invalid") === "true" && input.validity.valid) notify(input);
+    if (isMulti(root)) emitChange(root);
   }
 
   document.addEventListener("reset", (event) => {
@@ -1695,5 +1662,5 @@
     }, 0);
   });
 
-  globalThis.uiInit("[data-combobox]", init);
+  uiInit(ROOT, init);
 })();

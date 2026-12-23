@@ -375,18 +375,17 @@
     if (!area || !root || root.hasAttribute("data-color-picker-disabled")) return;
     event.preventDefault();
     area.focus({ preventScroll: true });
-    area.setPointerCapture?.(event.pointerId);
+    area.setPointerCapture(event.pointerId);
     pick(root, area, event);
-    const move = (e) => pick(root, area, e);
+    const gesture = new AbortController();
+    const { signal } = gesture;
     const up = () => {
-      area.removeEventListener("pointermove", move);
-      area.removeEventListener("pointerup", up);
-      area.removeEventListener("pointercancel", up);
+      gesture.abort();
       if (pending.has(root)) commit(root);
     };
-    area.addEventListener("pointermove", move);
-    area.addEventListener("pointerup", up);
-    area.addEventListener("pointercancel", up);
+    area.addEventListener("pointermove", (e) => pick(root, area, e), { signal });
+    area.addEventListener("pointerup", up, { signal });
+    area.addEventListener("pointercancel", up, { signal });
   });
 
   /* ------------------------------------------------ sliders and field */

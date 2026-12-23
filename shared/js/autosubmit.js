@@ -13,10 +13,6 @@
 (() => {
   const TYPED = new Set(["text", "search", "email", "url", "tel", "password", "number"]);
 
-  function submit(form) {
-    form.requestSubmit();
-  }
-
   document.addEventListener("change", (event) => {
     const control = event.target;
     const form = control?.closest?.("form[data-autosubmit]");
@@ -32,7 +28,7 @@
       waiting.set(typing, form);
       return;
     }
-    submit(form);
+    form.requestSubmit();
   });
 
   // A time being typed: the picker (a DateTimePicker around a TimePicker
@@ -48,11 +44,11 @@
     for (const [root, form] of waiting) {
       if (!root.contains(event.target) || root.contains(event.relatedTarget)) continue;
       // Safari: a press on the picker's own toggle leaves focus nowhere.
-      if (!event.relatedTarget && globalThis.uiPointer?.pressedIn(root)) continue;
+      if (!event.relatedTarget && globalThis.uiPointer.pressedIn(root)) continue;
       waiting.delete(root);
       // After the picker's own blur (it pads the segments, closes its list).
       setTimeout(() => {
-        if (form.isConnected) submit(form);
+        if (form.isConnected) form.requestSubmit();
       }, 0);
     }
   });
@@ -79,6 +75,6 @@
     const root = event.target;
     if (root?.closest?.("[data-select]")) return;
     const form = root?.closest?.("form[data-autosubmit]");
-    if (form) submit(form);
+    form?.requestSubmit();
   });
 })();

@@ -101,6 +101,10 @@
  * under them.
  */
 (() => {
+  // Shared scripts load before every component script (scripts/build-js.ts),
+  // so these helpers are always there.
+  const { uiInit, uiLive, uiMotion, uiScroll, uiFind } = globalThis;
+
   /** table id → Set of checked row keys, as of the last change. */
   const memory = new Map();
 
@@ -116,11 +120,11 @@
     const row = box.closest("tr");
     return Boolean(row) && !row.hidden && !row.closest("tbody[data-collapsed]");
   };
-  /** This table's own row checkboxes (a table inside a detail keeps its own), visible ones only by default. */
-  const rowBoxes = (table, all = false) =>
-    [...table.querySelectorAll("[data-select-row]")].filter((box) =>
-      box.closest(".data-table") === table && (all || shownRow(box))
-    );
+  /** What matches inside this table and not inside a table nested in one of its details. */
+  const own = (table, selector) =>
+    [...table.querySelectorAll(selector)].filter((el) => el.closest(".data-table") === table);
+  /** This table's own row checkboxes, visible ones only by default. */
+  const rowBoxes = (table, all = false) => own(table, "[data-select-row]").filter((box) => all || shownRow(box));
 
   /** Unticks the rows nobody can see any more; true when one was. */
   function dropHidden(table) {
@@ -181,13 +185,13 @@
   const sayTimers = new WeakMap();
   function sayCount(table) {
     const count = table.querySelector("[data-bulk-count]");
-    if (!count || !globalThis.uiLive) return;
+    if (!count) return;
     clearTimeout(sayTimers.get(table));
     sayTimers.set(
       table,
       setTimeout(() => {
         const bar = count.closest("[data-bulk-bar]");
-        globalThis.uiLive.announce(bar?.hidden ? countText(count, 0) : count.textContent.trim());
+        uiLive.announce(bar?.hidden ? countText(count, 0) : count.textContent.trim());
       }, 350),
     );
   }
@@ -245,11 +249,9 @@
   /* A client filter hid rows, or a section folded: what is out of sight
      is no longer selected. */
   function settleHidden(table) {
-    if (!dropHidden(table)) {
-      refresh(table);
-      return;
-    }
+    const dropped = dropHidden(table);
     refresh(table);
+    if (!dropped) return;
     remember(table);
     sayCount(table);
   }
@@ -273,18 +275,12 @@
     const clear = event.target.closest?.("[data-bulk-clear]");
     const table = (clear ?? event.target.closest?.("[data-bulk-select-all]"))?.closest(".data-table");
     if (!table) return;
-    if (clear) {
-      clearAll(table);
-      return;
-    }
     const everything = table.querySelector("[data-bulk-all]");
-    if (!everything) return;
-    if (everything.value === "1") {
-      clearAll(table);
-      return;
+    if (clear || everything?.value === "1") clearAll(table);
+    else if (everything) {
+      everything.value = "1";
+      refresh(table);
     }
-    everything.value = "1";
-    refresh(table);
   });
 
   /* Row action strips: one open at a time, Escape / close / outside click
@@ -295,8 +291,8 @@
 
   /* Long strips: the items scroll inside the view, and the view says which
      ends hold more. */
-  const markStrip = (items) => globalThis.uiScroll.edges(items, items.parentElement);
-  globalThis.uiScroll.track(".data-table__row-actions-items", { host: (items) => items.parentElement });
+  const markStrip = (items) => uiScroll.edges(items, items.parentElement);
+  uiScroll.track(".data-table__row-actions-items", { host: (items) => items.parentElement });
   addEventListener("resize", () => {
     strips().forEach((strip) => {
       const items = strip.querySelector(".data-table__row-actions-items");
@@ -327,8 +323,7 @@
       clearance(items, control) * (forward ? 1 : -1) > 1
     );
     if (!next) return;
-    const behavior = globalThis.uiMotion?.reduced() ? "auto" : "smooth";
-    items.scrollBy({ left: clearance(items, next), behavior });
+    items.scrollBy({ left: clearance(items, next), behavior: uiMotion.reduced() ? "auto" : "smooth" });
   }
   // Tab: the focused control comes clear of the fades whatever the browser did.
   document.addEventListener("focusin", (event) => {
@@ -374,7 +369,7 @@
       return;
     }
     if (opener) {
-      const strip = globalThis.uiFind(opener.getAttribute("data-row-actions"));
+      const strip = uiFind(opener.getAttribute("data-row-actions"));
       // RowActions({ display: "menu" }): a Dropdown — toggle.js and
       // dropdown.js open it; the attribute is only there for scripts that
       // read a row's actions (the same items, in the panel).
@@ -438,19 +433,33 @@
    * whole table. Set after every swap too: the names must be on the new
    * rows before the browser captures the new state.
    */
+  const nameSafe = (text) => (text || "").replace(/[^a-zA-Z0-9_-]/g, "_");
   function nameRows(table) {
     if (!("viewTransitionName" in document.documentElement.style)) return;
-    const id = (table.id || "table").replace(/[^a-zA-Z0-9_-]/g, "_");
-    table.querySelectorAll("tr[data-row-key]").forEach((row) => {
-      const key = (row.getAttribute("data-row-key") || "").replace(/[^a-zA-Z0-9_-]/g, "_");
-      row.style.viewTransitionName = `${id}-${key}`;
-    });
+    const id = nameSafe(table.id || "table");
     // A detail row gets a name of its own (never its row's: two elements
     // with one name cancel the whole transition), so an open detail moves
     // with its row when a sort re-orders them.
-    table.querySelectorAll("tr[data-detail-for]").forEach((row) => {
-      const key = (row.getAttribute("data-detail-for") || "").replace(/[^a-zA-Z0-9_-]/g, "_");
-      row.style.viewTransitionName = `${id}--detail-${key}`;
+    for (const [attr, infix] of [["data-row-key", "-"], ["data-detail-for", "--detail-"]]) {
+      table.querySelectorAll(`tr[${attr}]`).forEach((row) => {
+        row.style.viewTransitionName = id + infix + nameSafe(row.getAttribute(attr));
+      });
+    }
+  }
+
+  /* What a person opened or folded, remembered per table id and put back
+     after a GET swap: `store` maps a table id to a Map(key → boolean). */
+  function capture(store, table, items, keyAttr, state) {
+    if (!table.id) return;
+    if (!items.length) return store.delete(table.id);
+    store.set(table.id, new Map(items.map((el) => [el.getAttribute(keyAttr), state(el)])));
+  }
+  function recall(store, table, items, keyAttr, apply) {
+    const memory = table.id && store.get(table.id);
+    if (!memory) return;
+    items.forEach((el) => {
+      const value = memory.get(el.getAttribute(keyAttr));
+      if (typeof value === "boolean") apply(el, value);
     });
   }
 
@@ -461,16 +470,9 @@
   const toggleFor = (detail) =>
     detail.id ? document.querySelector(`[data-row-expand][aria-controls="${CSS.escape(detail.id)}"]`) : null;
   const wrapOf = (detail) => detail.querySelector(":scope > td > .data-table__detail-wrap");
-  /** This table's own detail rows (not those of a table inside a detail). */
-  const detailsOf = (table) =>
-    [...table.querySelectorAll("tr[data-detail-for]")].filter((row) => row.closest(".data-table") === table);
+  const detailsOf = (table) => own(table, "tr[data-detail-for]");
 
-  function captureDetails(table) {
-    if (!table.id) return;
-    const rows = detailsOf(table);
-    if (!rows.length) return detailMemory.delete(table.id);
-    detailMemory.set(table.id, new Map(rows.map((row) => [row.getAttribute("data-detail-for"), isOpen(row)])));
-  }
+  const captureDetails = (table) => capture(detailMemory, table, detailsOf(table), "data-detail-for", isOpen);
 
   /** Runs `done` when the element's animation is over, or at once when none plays. */
   function afterAnimation(el, done) {
@@ -523,7 +525,7 @@
 
   const isOpen = (detail) => {
     const wrap = wrapOf(detail);
-    return detail.hasAttribute("data-open") && !(wrap && globalThis.uiMotion?.isExiting(wrap));
+    return detail.hasAttribute("data-open") && !(wrap && uiMotion.isExiting(wrap));
   };
 
   function setDetail(toggle, open, animate) {
@@ -534,7 +536,7 @@
     toggle.setAttribute("aria-expanded", String(open));
     if (open) {
       if (wrap) {
-        globalThis.uiMotion?.cancelExit(wrap);
+        uiMotion.cancelExit(wrap);
         wrap.classList.toggle("is-opening", animate);
       }
       row?.classList.add("data-table__row--expanded");
@@ -550,7 +552,7 @@
       row?.classList.remove("data-table__row--expanded");
       wrap?.classList.remove("is-opening");
     };
-    if (wrap && animate && globalThis.uiMotion) globalThis.uiMotion.exit(wrap, done);
+    if (wrap && animate) uiMotion.exit(wrap, done);
     else done();
     return true;
   }
@@ -573,15 +575,11 @@
 
   // After a sort or page swap: the rows the person had open (or shut) are
   // put back as they were, without the animation.
-  function restoreDetails(table) {
-    const memory = table.id && detailMemory.get(table.id);
-    if (!memory) return;
-    detailsOf(table).forEach((detail) => {
-      const open = memory.get(detail.getAttribute("data-detail-for"));
+  const restoreDetails = (table) =>
+    recall(detailMemory, table, detailsOf(table), "data-detail-for", (detail, open) => {
       const toggle = toggleFor(detail);
-      if (toggle && typeof open === "boolean") setDetail(toggle, open, false);
+      if (toggle) setDetail(toggle, open, false);
     });
-  }
 
   /* The detail's wrap sticks to the scroll box's start; while the table is
      wider than the box, it is told how wide the box is (CSSOM), so a detail
@@ -602,23 +600,6 @@
     } else box.style.removeProperty("--data-table-view-width");
   }
   const DETAIL_BOX = ".data-table--expandable .data-table__scroll";
-  const detailWatched = new WeakSet();
-  const detailObserver = new ResizeObserver((entries) =>
-    entries.forEach((entry) => {
-      const box = entry.target.closest(DETAIL_BOX);
-      if (box) fitDetails(box);
-    })
-  );
-  function watchDetails() {
-    document.querySelectorAll(DETAIL_BOX).forEach((box) => {
-      fitDetails(box);
-      if (detailWatched.has(box)) return;
-      detailWatched.add(box);
-      detailObserver.observe(box);
-      const grid = box.querySelector("table");
-      if (grid) detailObserver.observe(grid);
-    });
-  }
 
   /* ------------------------------------------------------ column visibility */
   const columnsKey = (id) => `ui-data-table-columns:${id}`;
@@ -719,9 +700,6 @@
   });
 
   /* ------------------------------------------- column filters, server mode */
-  function submitForm(form) {
-    form.requestSubmit();
-  }
   const filterForm = (control) => (control.hasAttribute("form") ? control.form : null);
 
   // A pick submits, like form[data-autosubmit] — which cannot do it here:
@@ -731,7 +709,7 @@
     const control = event.target;
     if (!control.matches?.("select[data-col-filter]")) return;
     const form = filterForm(control);
-    if (form) submitForm(form);
+    form?.requestSubmit();
   });
 
   // Enter submits. Not left to the browser: the form's default button is
@@ -745,7 +723,7 @@
     const form = filterForm(control);
     if (!form) return;
     event.preventDefault();
-    submitForm(form);
+    form.requestSubmit();
   });
 
   /* pinEnd: the scroll box is a tab stop only while there is something to
@@ -762,43 +740,21 @@
     if (pin) box.style.setProperty("--data-table-pin-end-width", `${pin.offsetWidth}px`);
   }
   const PIN_BOX = ".data-table--pin-end .data-table__scroll";
-  const watched = new WeakSet();
-  const pinObserver = new ResizeObserver((entries) =>
-    entries.forEach((entry) => {
-      const box = entry.target.closest(PIN_BOX);
-      if (box) fitPinned(box);
-    })
-  );
-  function watchPinned() {
-    document.querySelectorAll(PIN_BOX).forEach((box) => {
-      fitPinned(box);
-      if (watched.has(box)) return;
-      watched.add(box);
-      pinObserver.observe(box);
-      const table = box.querySelector("table");
-      if (table) pinObserver.observe(table);
-    });
-  }
 
   /* ------------------------------------------------------------- sections */
   /** table id → Map(group key → folded?), as of the last fold or swap. */
   const groupMemory = new Map();
-  /** This table's own sections (not those of a table inside a detail). */
-  const sectionsOf = (table) =>
-    [...table.querySelectorAll("tbody.data-table__section")].filter((section) =>
-      section.closest(".data-table") === table
-    );
+  const sectionsOf = (table) => own(table, "tbody.data-table__section");
   const groupToggleOf = (section) => section.querySelector(":scope > .data-table__group [data-group-toggle]");
 
-  function captureGroups(table) {
-    if (!table.id) return;
-    const sections = sectionsOf(table).filter(groupToggleOf);
-    if (!sections.length) return groupMemory.delete(table.id);
-    groupMemory.set(
-      table.id,
-      new Map(sections.map((section) => [section.getAttribute("data-group"), section.hasAttribute("data-collapsed")])),
+  const captureGroups = (table) =>
+    capture(
+      groupMemory,
+      table,
+      sectionsOf(table).filter(groupToggleOf),
+      "data-group",
+      (section) => section.hasAttribute("data-collapsed"),
     );
-  }
 
   function setFolded(section, folded, animate) {
     if (section.hasAttribute("data-collapsed") === folded) return false;
@@ -843,14 +799,10 @@
   });
 
   // After a sort or page swap: the groups the person had folded stay folded.
-  function restoreGroups(table) {
-    const memory = table.id && groupMemory.get(table.id);
-    if (!memory) return;
-    sectionsOf(table).forEach((section) => {
-      const folded = memory.get(section.getAttribute("data-group"));
-      if (typeof folded === "boolean" && groupToggleOf(section)) setFolded(section, folded, false);
+  const restoreGroups = (table) =>
+    recall(groupMemory, table, sectionsOf(table), "data-group", (section, folded) => {
+      if (groupToggleOf(section)) setFolded(section, folded, false);
     });
-  }
 
   /* A heading sticks under the header, which a filter row makes taller
      than its token: the measured height goes on the scroll box. Measured
@@ -918,7 +870,7 @@
   function liveUrl(action, data) {
     let complete = true;
     const url = action.replace(/\{([A-Za-z0-9_-]+)\}/g, (_, field) => {
-      const value = globalThis.uiLive ? globalThis.uiLive.value(data, field) : null;
+      const value = uiLive.value(data, field);
       if (value === null) {
         complete = false;
         return "";
@@ -928,9 +880,7 @@
     return complete && url ? url : null;
   }
 
-  /** This table's own data rows (a table inside a detail keeps its own). */
-  const ownRows = (table) =>
-    [...table.querySelectorAll("tr[data-row-key]")].filter((row) => row.closest(".data-table") === table);
+  const ownRows = (table) => own(table, "tr[data-row-key]");
 
   async function swapInto(url, target, swap) {
     try {
@@ -954,14 +904,16 @@
     while (rows.length > max) {
       const old = fromEnd ? rows.pop() : rows.shift();
       // Focus never falls to <body> with the row it was in.
-      if (old.contains(document.activeElement)) table.querySelector(".data-table__scroll")?.focus?.();
+      if (old.contains(document.activeElement)) table.querySelector(".data-table__scroll")?.focus();
       removeRow(old);
     }
   }
 
+  const rowWith = (table, key) => ownRows(table).find((row) => row.getAttribute("data-row-key") === key);
+
   async function landRow(table, url, key) {
     if (!table.isConnected) return;
-    const existing = key === null ? undefined : ownRows(table).find((row) => row.getAttribute("data-row-key") === key);
+    const existing = key === null ? undefined : rowWith(table, key);
     if (existing) {
       // An outer swap of the row: the reply brings the row (and its detail
       // row, which replaces the old one). The glow comes from rapid:swapped.
@@ -969,9 +921,9 @@
         ? existing.nextElementSibling
         : null;
       if (!(await swapInto(url, existing, "outer"))) return;
-      const fresh = ownRows(table).find((row) => row.getAttribute("data-row-key") === key);
+      const fresh = rowWith(table, key);
       if (oldDetail && fresh && fresh.nextElementSibling !== oldDetail) oldDetail.remove();
-      globalThis.uiLive?.announce(liveWords(table, "updated", 1));
+      uiLive.announce(liveWords(table, "updated", 1));
       return;
     }
     const grid = table.querySelector(".data-table__table");
@@ -985,12 +937,8 @@
     added.forEach(glow);
     trimRows(table, !append);
     // The empty state of a table that had no rows goes with the first one.
-    table.querySelectorAll(".data-table__empty:not([data-filter-empty])").forEach((empty) => {
-      if (empty.closest(".data-table") === table) empty.hidden = true;
-    });
-    globalThis.uiLive?.announce(
-      added.length === 1 ? liveWords(table, "one", 1) : liveWords(table, "other", added.length),
-    );
+    own(table, ".data-table__empty:not([data-filter-empty])").forEach((empty) => (empty.hidden = true));
+    uiLive.announce(added.length === 1 ? liveWords(table, "one", 1) : liveWords(table, "other", added.length));
   }
 
   /** table → the pushes in flight, one after another. */
@@ -999,7 +947,7 @@
     if (typeof globalThis.rapid?.swap !== "function") return;
     const url = liveUrl(table.getAttribute("data-live-action") || "", data);
     if (!url) return;
-    const key = globalThis.uiLive?.value(data, table.getAttribute("data-live-key") || "key") ?? null;
+    const key = uiLive.value(data, table.getAttribute("data-live-key") || "key") ?? null;
     const chain = (liveChains.get(table) || Promise.resolve()).then(() => landRow(table, url, key)).catch(() => {});
     liveChains.set(table, chain);
   }
@@ -1012,9 +960,9 @@
     });
   });
 
-  globalThis.uiInit(".data-table[data-live-channel]", (table) => {
-    globalThis.uiLive?.connect(table.getAttribute("data-live-channel"));
-    globalThis.uiLive?.announcer();
+  uiInit(".data-table[data-live-channel]", (table) => {
+    uiLive.connect(table.getAttribute("data-live-channel"));
+    uiLive.announcer();
   });
 
   /* -------------------------------------------------------------- row links */
@@ -1028,7 +976,7 @@
     const own = event.target.closest(OWN);
     if (own && row.contains(own)) return;
     // The end of a text selection is not a click on the row.
-    if (String(getSelection?.() ?? "").length) return;
+    if (String(getSelection() ?? "").length) return;
     const link = row.querySelector("[data-row-link]");
     if (!link || link.closest("tr") !== row) return;
     if (event.ctrlKey || event.metaKey) {
@@ -1106,25 +1054,38 @@
      pinned, actions) are opaque, so they draw the edge shadow themselves.
      A squeezed box (a full-page screenshot) is a passing state. */
   function markEdges(box) {
-    if (box.clientWidth >= MIN_DETAIL_WIDTH) globalThis.uiScroll.edges(box);
+    if (box.clientWidth >= MIN_DETAIL_WIDTH) uiScroll.edges(box);
   }
-  globalThis.uiScroll.track(".data-table__scroll", { min: MIN_DETAIL_WIDTH });
-  const edgeObserver = new ResizeObserver((entries) =>
+  uiScroll.track(".data-table__scroll", { min: MIN_DETAIL_WIDTH });
+
+  /* One observer for every measurement that follows a scroll box's size or
+     its table's: the detail width, the pinned edge, the scroll edges. */
+  const boxObserver = new ResizeObserver((entries) =>
     entries.forEach((entry) => {
       const box = entry.target.closest(".data-table__scroll");
-      if (box) requestAnimationFrame(() => markEdges(box));
+      if (!box) return;
+      if (box.matches(DETAIL_BOX)) fitDetails(box);
+      if (box.matches(PIN_BOX)) fitPinned(box);
+      requestAnimationFrame(() => markEdges(box));
     })
   );
-  globalThis.uiInit(".data-table__scroll", (box) => {
+  uiInit(".data-table__scroll", (box) => {
     markEdges(box);
-    edgeObserver.observe(box);
+    boxObserver.observe(box);
     const grid = box.querySelector("table");
-    if (grid) edgeObserver.observe(grid);
+    if (grid) boxObserver.observe(grid);
   });
 
   /* ------------------------------------------------- strip arrow keys
      A row's action strip is a toolbar: ←/→ walk its controls (Home/End the
      ends), as well as Tab. */
+  /** The index ←/→ (mirrored in RTL), Home or End moves to from `at` in a ring of `length`. */
+  function roving(key, at, length, rtl) {
+    if (key === "Home") return 0;
+    if (key === "End") return length - 1;
+    const forward = (key === "ArrowRight") !== rtl;
+    return (at + (forward ? 1 : -1) + length) % length;
+  }
   document.addEventListener("keydown", (event) => {
     if (!["ArrowLeft", "ArrowRight", "Home", "End"].includes(event.key) || event.defaultPrevented) return;
     const items = event.target.closest?.(".data-table__row-actions");
@@ -1134,25 +1095,18 @@
     );
     const at = controls.indexOf(event.target);
     if (at < 0) return;
-    const rtl = getComputedStyle(items).direction === "rtl";
-    const step = event.key === "ArrowRight" ? (rtl ? -1 : 1) : event.key === "ArrowLeft" ? (rtl ? 1 : -1) : 0;
-    const next = event.key === "Home"
-      ? controls[0]
-      : event.key === "End"
-      ? controls[controls.length - 1]
-      : controls[(at + step + controls.length) % controls.length];
     event.preventDefault();
-    next?.focus();
+    controls[roving(event.key, at, controls.length, getComputedStyle(items).direction === "rtl")].focus();
   });
 
   function initAll(keepSelection) {
     // Columns first: hiding one changes the widths everything below fits to.
     initColumns();
-    watchPinned();
-    watchDetails();
+    document.querySelectorAll(PIN_BOX).forEach(fitPinned);
+    document.querySelectorAll(DETAIL_BOX).forEach(fitDetails);
     fitHeads();
-    document.querySelectorAll(".data-table").forEach(nameRows);
     document.querySelectorAll(".data-table").forEach((table) => {
+      nameRows(table);
       if (keepSelection) {
         restore(table);
         restoreDetails(table);
@@ -1165,7 +1119,7 @@
     });
   }
 
-  globalThis.uiInit.ready(() => initAll(false));
+  uiInit.ready(() => initAll(false));
   document.addEventListener("rapid:swapped", (event) => {
     const method = String(event.detail?.method ?? "get").toLowerCase();
     initAll(method === "get");

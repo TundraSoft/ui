@@ -50,13 +50,8 @@
   // A press on one of these inside a handle-less item is theirs, not a drag.
   const CONTROLS =
     "a[href], button, input, select, textarea, label, summary, [contenteditable], [data-sortable-ignore]";
-  const THRESHOLD = 5; // px a press travels before it is a drag
-  const HOLD = 300; // ms a finger rests on a handle-less item before it lifts
-  const EDGE = 48; // px from a scroll box's edge where it starts to scroll
-  const SPEED = 16; // px per frame at the edge itself
+  const { uiDrag } = globalThis;
 
-  /** A pointer is down on something draggable; not a drag yet. */
-  let press = null;
   /** An item is following a pointer. */
   let drag = null;
   /** An item is lifted by the keyboard. */
@@ -64,7 +59,6 @@
   /** The click a handled Space is about to produce on keyup. */
   let keyed = false;
   let helps = 0;
-  const running = new WeakMap();
 
   const rootOf = (el) => el?.closest?.(ROOT) ?? null;
   const itemOf = (el) => el?.closest?.(ITEM) ?? null;
@@ -76,15 +70,9 @@
   const idOf = (item) => item.getAttribute("data-sortable-item") || item.id || "";
   const labelOf = (item) =>
     item.getAttribute("data-sortable-label") || item.textContent.trim().replace(/\s+/g, " ").slice(0, 80);
-  const reduced = () =>
-    globalThis.uiMotion?.reduced?.() ??
-      (typeof matchMedia === "function" && matchMedia("(prefers-reduced-motion: reduce)").matches);
   const clamp = (value, lo, hi) => Math.max(lo, Math.min(hi, value));
   /** Where the items' own coordinates start: the parent's corner, scrolled content included. */
-  const originOf = (parent) => {
-    const r = parent.getBoundingClientRect();
-    return { x: r.left - parent.scrollLeft, y: r.top - parent.scrollTop, rect: r };
-  };
+  const originOf = uiDrag.origin;
 
   /* ------------------------------------------------ live region, help */
   // In the dialog when the list is in one: everything outside a modal is inert.
@@ -147,11 +135,6 @@
     return id;
   }
 
-  function describe(el, id) {
-    const ids = (el.getAttribute("aria-describedby") || "").split(/\s+/).filter(Boolean);
-    if (!ids.includes(id)) el.setAttribute("aria-describedby", [...ids, id].join(" "));
-  }
-
   function init(root) {
     const help = helpOf(root);
     const on = enabled(root);
@@ -160,12 +143,12 @@
       const handle = handleOf(item);
       if (handle) {
         if (!handle.hasAttribute("aria-pressed")) handle.setAttribute("aria-pressed", "false");
-        if (help) describe(handle, help);
+        if (help) uiDrag.describe(handle, help);
       } else {
         // No handle: the item itself is what the pointer grabs and the keyboard focuses.
         item.toggleAttribute("data-sortable-grab", on);
         if (on && !item.hasAttribute("tabindex")) item.setAttribute("tabindex", "0");
-        if (on && help) describe(item, help);
+        if (on && help) uiDrag.describe(item, help);
       }
     });
     root.setAttribute("data-sortable-ready", "");
@@ -186,57 +169,17 @@
     for (const el of passed) parent.insertBefore(el, before);
   }
 
-  function timing(root) {
-    const style = getComputedStyle(root);
-    const raw = style.getPropertyValue("--sortable-duration").trim();
-    const ms = raw.endsWith("ms") ? parseFloat(raw) : parseFloat(raw) * 1000;
-    return {
-      duration: Number.isFinite(ms) ? ms : 200,
-      easing: style.getPropertyValue("--sortable-ease").trim() || "ease-out",
-    };
-  }
-
-  function stop(el) {
-    running.get(el)?.cancel();
-    running.delete(el);
-  }
-
   /**
-   * FLIP: where each element is drawn now, the change, where layout puts it
-   * after — then each one slides from the old place to the new. `mutate`
-   * runs with nothing animating, so it may measure layout. A scroll inside
-   * `mutate` is taken out of the distance.
+   * FLIP, the others slide to where `mutate` puts them; `settling` (the
+   * dropped item) is marked while it slides home.
    */
   function flip(els, root, parent, mutate, settling) {
-    const play = !reduced() && typeof Element.prototype.animate === "function";
-    const first = play ? els.map((el) => el.getBoundingClientRect()) : [];
-    const before = originOf(parent);
-    els.forEach(stop);
-    mutate();
-    if (!play) return;
-    const after = originOf(parent);
-    const { duration, easing } = timing(root);
-    els.forEach((el, i) => {
-      const last = el.getBoundingClientRect();
-      const dx = first[i].left - last.left + (after.x - before.x);
-      const dy = first[i].top - last.top + (after.y - before.y);
-      if (Math.abs(dx) < 0.5 && Math.abs(dy) < 0.5) return;
-      const frames = [{ translate: `${dx}px ${dy}px` }, { translate: "0px 0px" }];
-      let animation;
-      try {
-        animation = el.animate(frames, { duration, easing });
-      } catch {
-        animation = el.animate(frames, { duration }); // a theme's easing the engine cannot parse
-      }
-      running.set(el, animation);
-      if (el === settling) el.setAttribute("data-sortable-settling", "");
-      const done = () => {
-        if (running.get(el) === animation) running.delete(el);
-        if (el === settling) el.removeAttribute("data-sortable-settling");
-      };
-      animation.addEventListener("finish", done);
-      animation.addEventListener("cancel", done);
-    });
+    const slide = uiDrag.flip(els, mutate, { root, vars: "--sortable", frame: parent }).get(settling);
+    if (!slide) return;
+    settling.setAttribute("data-sortable-settling", "");
+    const done = () => settling.removeAttribute("data-sortable-settling");
+    slide.addEventListener("finish", done);
+    slide.addEventListener("cancel", done);
   }
 
   /** A drop that changed the order: tell the page, and submit when asked to. */
@@ -257,25 +200,6 @@
   }
 
   /* ------------------------------------------------------ pointer */
-  const blockScroll = (event) => {
-    if (drag) event.preventDefault();
-  };
-
-  function listen(on) {
-    const act = on ? "addEventListener" : "removeEventListener";
-    document[act]("pointermove", onMove, true);
-    document[act]("pointerup", onUp, true);
-    document[act]("pointercancel", onCancel, true);
-    if (!on) document.removeEventListener("touchmove", blockScroll);
-  }
-
-  function abortPress() {
-    if (!press) return;
-    clearTimeout(press.timer);
-    press = null;
-    if (!drag) listen(false);
-  }
-
   /** Layout boxes of the items, in the parent's own coordinates. */
   function measure(d) {
     const o = originOf(d.parent);
@@ -305,34 +229,28 @@
   }
 
   function start(p) {
-    clearTimeout(p.timer);
-    press = null;
     endLift(false); // dragging takes over from a keyboard lift
-    const { item, root, grip } = p;
+    const { item, root } = p;
     const parent = item.parentElement;
     const rect = item.getBoundingClientRect();
-    itemsOf(item).forEach(stop);
+    const items = itemsOf(item);
+    items.forEach(uiDrag.stop);
     const boxes = scrollBoxes(parent);
     drag = {
-      id: p.id,
       item,
       root,
-      grip,
       parent,
       orientation: orientationOf(root),
-      from: itemsOf(item).indexOf(item),
+      from: items.indexOf(item),
       gx: p.x - rect.left,
       gy: p.y - rect.top,
       px: p.x,
       py: p.y,
       tx: 0,
       ty: 0,
-      items: [],
-      slots: [],
       boxes,
       clip: boxes.find((box) => box !== document.scrollingElement) ?? null,
-      frame: 0,
-      lift: root.hasAttribute("data-sortable-lift") && !reduced(),
+      lift: root.hasAttribute("data-sortable-lift") && !globalThis.uiMotion.reduced(),
       seen: { x: p.x, y: p.y, t: performance.now() },
       aim: 0,
       tilt: 0,
@@ -345,19 +263,13 @@
       item.style.setProperty("--sortable-pitch-x", `${(drag.ny * 2).toFixed(2)}deg`);
       item.style.setProperty("--sortable-pitch-y", `${(-drag.nx * 2).toFixed(2)}deg`);
     }
-    try {
-      grip.setPointerCapture(p.id);
-    } catch {
-      // The pointer is already gone: the next event ends the drag.
-    }
-    document.documentElement.classList.add("is-sorting");
-    getSelection()?.removeAllRanges();
     item.removeAttribute("data-sortable-settling");
     item.setAttribute("data-sortable-dragging", "");
     root.setAttribute("data-sortable-active", "");
     measure(drag);
     follow();
     drag.frame = requestAnimationFrame(tick);
+    return true;
   }
 
   /** The index the dragged item should take, from where it is drawn. */
@@ -432,30 +344,6 @@
     draw(); // its own box moved: stay under the pointer
   }
 
-  function nudge(box, d) {
-    const page = box === document.scrollingElement;
-    const r = page ? { left: 0, top: 0, right: innerWidth, bottom: innerHeight } : box.getBoundingClientRect();
-    const lo = { x: Math.max(r.left, 0), y: Math.max(r.top, 0) };
-    const hi = { x: Math.min(r.right, innerWidth), y: Math.min(r.bottom, innerHeight) };
-    const pace = (at, from, to) => {
-      if (at < from + EDGE) return -Math.ceil(SPEED * Math.min(1, (from + EDGE - at) / EDGE));
-      if (at > to - EDGE) return Math.ceil(SPEED * Math.min(1, (at - (to - EDGE)) / EDGE));
-      return 0;
-    };
-    const left = d.orientation === "vertical" ? 0 : pace(d.px, lo.x, hi.x);
-    const top = d.orientation === "horizontal" ? 0 : pace(d.py, lo.y, hi.y);
-    if (!left && !top) return false;
-    const was = [box.scrollLeft, box.scrollTop];
-    // "instant": the page's own smooth scrolling would lag a frame-by-frame scroll.
-    try {
-      box.scrollBy({ left, top, behavior: "instant" });
-    } catch {
-      box.scrollLeft += left; // an engine without "instant"
-      box.scrollTop += top;
-    }
-    return box.scrollLeft !== was[0] || box.scrollTop !== was[1];
-  }
-
   /** Drag lift: the lean eases towards the pointer's pull and decays to level. */
   function lean(d) {
     if (!d.lift) return;
@@ -470,7 +358,9 @@
     if (!d) return;
     lean(d);
     let scrolled = false;
-    for (const box of d.boxes) scrolled = nudge(box, d) || scrolled;
+    const x = d.orientation === "vertical" ? null : d.px;
+    const y = d.orientation === "horizontal" ? null : d.py;
+    for (const box of d.boxes) scrolled = uiDrag.nudge(box, x, y) || scrolled;
     if (scrolled) follow();
     d.frame = requestAnimationFrame(tick);
   }
@@ -481,14 +371,8 @@
     if (!d) return;
     drag = null;
     cancelAnimationFrame(d.frame);
-    listen(false);
-    document.documentElement.classList.remove("is-sorting");
+    pointer.done();
     d.root.removeAttribute("data-sortable-active");
-    try {
-      d.grip.releasePointerCapture(d.id);
-    } catch {
-      // Already released.
-    }
     const rest = () => {
       d.item.removeAttribute("data-sortable-dragging");
       d.item.style.removeProperty("--sortable-x");
@@ -508,14 +392,26 @@
     if (commit) changed(d.root, d.item, d.from);
   }
 
-  function onMove(event) {
-    if (press && event.pointerId === press.id) {
-      if (Math.hypot(event.clientX - press.x, event.clientY - press.y) < THRESHOLD) return;
-      // A finger that travels before the hold is a scroll, not a drag.
-      if (press.hold) return abortPress();
-      start(press);
-    }
-    if (drag && event.pointerId === drag.id) {
+  const pointer = uiDrag.watch({
+    rootClass: "is-sorting",
+    down(event) {
+      // A press anywhere but on the lifted item puts it back (a tap moves no focus on some phones).
+      if (lift && !lift.item.contains(event.target)) endLift(false);
+      const item = itemOf(event.target);
+      const root = rootOf(item);
+      if (!item || !enabled(root)) return;
+      const handle = handleOf(item);
+      if (handle) {
+        if (!handle.contains(event.target) || handle.disabled) return;
+      } else {
+        const control = event.target.closest(CONTROLS);
+        if (control && control !== item && item.contains(control)) return;
+      }
+      // Only a handle sets touch-action: a finger on a handle-less item has to rest first.
+      return { item, root, grip: handle ?? item, hold: !handle && event.pointerType === "touch" };
+    },
+    start,
+    move(event) {
       if (drag.lift) {
         // The item hangs from the pointer: the far end trails the move, so
         // a pull down held near the start tips the end up, and a pull
@@ -530,70 +426,8 @@
       drag.px = event.clientX;
       drag.py = event.clientY;
       follow();
-    }
-  }
-
-  function onUp(event) {
-    if (press && event.pointerId === press.id) abortPress();
-    if (!drag || event.pointerId !== drag.id) return;
-    // The click this release is about to produce belongs to the drag.
-    const swallow = (click) => {
-      click.preventDefault();
-      click.stopPropagation();
-    };
-    document.addEventListener("click", swallow, true);
-    setTimeout(() => document.removeEventListener("click", swallow, true), 0);
-    finish(true);
-  }
-
-  function onCancel(event) {
-    if (press && event.pointerId === press.id) abortPress();
-    if (drag && event.pointerId === drag.id) finish(false);
-  }
-
-  document.addEventListener("pointerdown", (event) => {
-    if (drag || !event.isPrimary || (event.pointerType === "mouse" && event.button !== 0)) return;
-    abortPress(); // a press whose release never arrived
-    // A press anywhere but on the lifted item puts it back (a tap moves no focus on some phones).
-    if (lift && !lift.item.contains(event.target)) endLift(false);
-    const item = itemOf(event.target);
-    const root = rootOf(item);
-    if (!item || !enabled(root)) return;
-    const handle = handleOf(item);
-    let grip = item;
-    if (handle) {
-      if (!handle.contains(event.target) || handle.disabled) return;
-      grip = handle;
-    } else {
-      const control = event.target.closest(CONTROLS);
-      if (control && control !== item && item.contains(control)) return;
-    }
-    const hold = !handle && event.pointerType === "touch";
-    press = { id: event.pointerId, item, root, grip, x: event.clientX, y: event.clientY, hold, timer: 0 };
-    if (hold) {
-      press.timer = setTimeout(() => press && start(press), HOLD);
-      // Only a handle sets touch-action: once this item lifts, its finger must not pan the page.
-      document.addEventListener("touchmove", blockScroll, { passive: false });
-    }
-    listen(true);
-  });
-
-  // Taking the capture moves it off the element the press began on, which
-  // loses it too: only the grip losing it means the pointer is gone.
-  document.addEventListener("lostpointercapture", (event) => {
-    if (drag && event.pointerId === drag.id && event.target === drag.grip) finish(false);
-  });
-  addEventListener("blur", () => {
-    abortPress();
-    finish(false);
-  });
-  for (const type of ["dragstart", "selectstart"]) {
-    document.addEventListener(type, (event) => {
-      if (drag || (press && type === "dragstart")) event.preventDefault();
-    });
-  }
-  document.addEventListener("contextmenu", (event) => {
-    if (drag || press?.hold) event.preventDefault();
+    },
+    end: finish,
   });
 
   /* ----------------------------------------------------- keyboard */
@@ -625,7 +459,7 @@
 
   /** In a grid, the item a row up or down, nearest in column. */
   function rowMate(items, i, dir) {
-    items.forEach((el) => running.get(el)?.finish());
+    items.forEach(uiDrag.settle);
     const rects = items.map((el) => el.getBoundingClientRect());
     const me = rects[i];
     let best = i;
@@ -682,7 +516,7 @@
   document.addEventListener("keydown", (event) => {
     if (event.key === "Escape") {
       // Claimed only when there is something to put back.
-      if (!drag && !lift) return abortPress();
+      if (!drag && !lift) return pointer.abort();
       event.preventDefault();
       event.stopPropagation();
       if (drag) finish(false);
@@ -708,11 +542,7 @@
     const { item, root } = lift;
     flip(items, root, item.parentElement, () => {
       place(item, items, to);
-      try {
-        item.scrollIntoView({ block: "nearest", inline: "nearest", behavior: "instant" });
-      } catch {
-        item.scrollIntoView(false); // an engine without "instant"
-      }
+      uiDrag.reveal(item);
     });
     announce(root, "moved", item);
   }, true);
