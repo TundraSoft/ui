@@ -61,8 +61,7 @@
   const monthOf = (key) => [Number(key.slice(0, 4)), Number(key.slice(5, 7)) - 1];
   /** "2026-8" (a view, a nav button's data-month) as [year, month]. */
   const viewOf = (text) => text.split("-").map(Number);
-  const fill = (text, values) =>
-    text.replace(/\{(\w+)\}/g, (all, key) => (Object.hasOwn(values, key) ? String(values[key]) : all));
+  const { fill } = globalThis.uiFormat;
   /** A label the template rendered on the picker; the English is for markup that left it out. */
   const label = (dp, name, fallback) => dp.getAttribute(name) || fallback;
 
@@ -336,7 +335,7 @@
       (again.find((btn) => btn.getAttribute("data-day") === focused) ?? again[0])?.focus({ preventScroll: true });
     }
     // Six weeks take more room than five: the panel is placed again (it may now need to open above).
-    if (dp.classList.contains("datepicker--open")) globalThis.uiPicker?.place(dp);
+    if (dp.classList.contains("datepicker--open")) globalThis.uiPicker.place(dp);
   }
 
   /* Every nav button's target moves with the view. */

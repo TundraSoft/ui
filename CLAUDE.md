@@ -2141,6 +2141,30 @@ merged the additive test and docs regions by keeping both sides.
   when the form lists it in `data-swap-status`.
 - `CSS_BUNDLE_CEILING` 565,248; `FOCUS_RING_MIXINS` 42 (the stretched ListGroup link's ring on `::after`).
 
+**The JS rewrite (2026-12-23, branch `feat/js-rewrite`, twelve builders).** The owner asked for every behaviour script
+to be rewritten smaller without changing behaviour. Each batch was checked by a before/after Puppeteer probe (DOM, ARIA,
+focus, events with `detail`) on top of the suites. New shared helpers: **`uiNet`** (`shared/js/net.js`: CSRF cookie and
+swap/CSRF header names read from `<body data-*>` exactly as the runtime reads them — URI-decoded with a raw fallback, an
+empty token sends no header; `uiNet.post(url, body, opts)`); never read `document.cookie` for the token or build those
+headers by hand again. **`uiDrag`** (`shared/js/drag.js`: press-to-drag, long press, edge scroll, FLIP — Kanban and
+Sortable). **`uiReset(selector, restore)`** (`shared/js/form-reset.js`: one tick after an uncancelled form reset, once
+per root holding a form control). **`uiSwipe.swallow(el)`**: the click that ends a drag. **`uiFiles`**
+(`shared/js/files.js`: size wording and `accept`/size/count validity for Dropzone and FileInput) and
+**`uiFormat.fill(text, values)`** (every `{key}` label filler: own keys only, an unknown `{key}` stays). The bundle went
+from 165,116 to 160,419 B gzip (−2.8%). Optional chaining on the kit's own `ui*` helpers is gone (they are always in the
+bundle); it stays on `window.rapid`. What it taught:
+
+- **Only the bundle's gzip counts.** A file's own gzip misleads: gzip already compresses repetition across the whole
+  bundle, so a rewrite that shrinks a file by 4% saved 0.1–0.3% of the bundle and some made it bigger. Removing real
+  duplication (a shared helper) is what pays. Measure a change in `dist/ui.js`, never alone.
+- **Event names and `data-*` names stay literal in the source.** The reference docs list them by reading the script
+  text, so `` `${kind}:refresh` `` silently dropped `datepicker:refresh` from the reference. Run `deno task docs` after
+  a script change and read `git diff --stat docs`.
+- Real bugs fell out: a collapsible row could not close under reduced motion (a `const` read before its line ran), a
+  cancelled form reset still repainted the slider, and a malformed CSRF cookie threw in the editor and combobox.
+- A sanitiser's whitelist lookup must be `Object.hasOwn`, not `in`: `<constructor title>` passed `tag in ALLOWED` and
+  crashed the editor's paste.
+
 ## Layouts (`layouts/`, 2026-09-15)
 
 A layout is a **frame**: the page chrome and its slots, never content. Eight ship, each

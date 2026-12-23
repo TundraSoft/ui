@@ -23,20 +23,20 @@
     setPressed(button, button.getAttribute("aria-pressed") !== "true");
   });
 
+  const STEPS = { ArrowRight: 1, ArrowDown: 1, ArrowLeft: -1, ArrowUp: -1, Home: "home", End: "end" };
+
   document.addEventListener("keydown", (event) => {
-    const keys = ["ArrowLeft", "ArrowRight", "ArrowUp", "ArrowDown", "Home", "End"];
-    if (!keys.includes(event.key)) return;
+    const step = STEPS[event.key];
+    if (step === undefined) return;
     const button = event.target.closest?.("[data-toggle-group] > [data-toggle-button]");
     if (!button) return;
     const all = [...button.parentElement.querySelectorAll(":scope > [data-toggle-button]:not(:disabled)")];
     const i = all.indexOf(button);
     if (i < 0) return;
-    let next;
-    if (event.key === "Home") next = all[0];
-    else if (event.key === "End") next = all[all.length - 1];
-    else if (event.key === "ArrowRight" || event.key === "ArrowDown") next = all[(i + 1) % all.length];
-    else next = all[(i - 1 + all.length) % all.length];
+    const n = all.length;
+    // Home and End go to the ends; the arrows wrap around.
+    const next = step === "home" ? 0 : step === "end" ? n - 1 : (i + step + n) % n;
     event.preventDefault();
-    next.focus();
+    all[next].focus();
   });
 })();

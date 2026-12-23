@@ -155,10 +155,7 @@
     const max = Number(control.getAttribute("maxlength")) || 0;
     const length = control.value.length;
     const values = { n: length, max };
-    counter.textContent = (counter.getAttribute("data-label-counter") || "{n} / {max}").replace(
-      /\{(\w+)\}/g,
-      (all, key) => (Object.hasOwn(values, key) ? String(values[key]) : all),
-    );
+    counter.textContent = globalThis.uiFormat.fill(counter.getAttribute("data-label-counter") || "{n} / {max}", values);
     const near = max > 0 && length >= max * 0.9;
     counter.classList.toggle("input__counter--near", near);
     // Polite only near the limit: "250 / 280" matters, "3 / 280" does not.

@@ -52,7 +52,7 @@
   const labelsOf = (root) => [...root.querySelectorAll(":scope > .segmented__item > .segmented__label")];
 
   function clip(root, label) {
-    if (!root.classList.contains("segmented--clip") || !globalThis.uiClip) return;
+    if (!root.classList.contains("segmented--clip")) return;
     const labels = labelsOf(root);
     const copy = globalThis.uiClip.sync(root, labels, {
       copyClass: "segmented__clip",
@@ -73,13 +73,12 @@
     else if (l.right > r.right - pad) root.scrollLeft += l.right - (r.right - pad);
   }
 
-  const watched = new WeakSet();
   const observer = new ResizeObserver((entries) =>
     // A frame later (a write inside the delivery is WebKit's "loop"
     // error), and still: a resize is no gesture.
     requestAnimationFrame(() =>
       entries.forEach((e) => {
-        globalThis.uiClip?.instant(e.target);
+        globalThis.uiClip.instant(e.target);
         place(e.target);
       })
     )
@@ -87,15 +86,12 @@
   globalThis.uiInit("[data-segmented]", (root) => {
     reveal(root);
     place(root);
-    if (!watched.has(root)) {
-      watched.add(root);
-      observer.observe(root);
-    }
+    observer.observe(root); // uiInit sets a control up once
   });
   const placeAll = () =>
     document.querySelectorAll("[data-segmented]").forEach((root) => {
       reveal(root);
-      globalThis.uiClip?.instant(root);
+      globalThis.uiClip.instant(root);
       place(root);
     });
   // An arrow key (or Space) moves the check: that change jumps, it never slides.
@@ -103,7 +99,7 @@
   document.addEventListener("keydown", (event) => {
     if (!KEYS.includes(event.key)) return;
     const root = event.target.closest?.(".segmented--clip");
-    if (root && event.target.matches(".segmented__input")) globalThis.uiClip?.instant(root);
+    if (root && event.target.matches(".segmented__input")) globalThis.uiClip.instant(root);
   }, true);
   // Scrolling the control (a swipe, a scrolled-in checked option) moves the fades.
   globalThis.uiScroll.track("[data-segmented]");

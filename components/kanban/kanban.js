@@ -78,7 +78,7 @@
     countLimit: ["data-label-count-limit", "Cards: {count} of {limit}"],
   };
   const wording = (board, key) => board.getAttribute(LABELS[key][0]) || LABELS[key][1];
-  const fill = (template, values) => template.replace(/\{(\w+)\}/g, (whole, name) => values[name] ?? whole);
+  const { fill } = globalThis.uiFormat;
 
   // In the dialog when the board is in one: everything outside a modal is inert.
   function status(board) {

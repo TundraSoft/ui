@@ -73,7 +73,7 @@
     if (!m) memory.set(frame, m = { started: 0, dust: null, token: 0 });
     return m;
   };
-  const reduced = () => globalThis.uiMotion?.reduced?.() ?? matchMedia("(prefers-reduced-motion: reduce)").matches;
+  const reduced = () => globalThis.uiMotion.reduced();
   const words = (frame, key) => frame.getAttribute(`data-label-${key}`) || ENGLISH[key];
   const wait = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
 
@@ -88,7 +88,7 @@
 
   /** What the opening (or any state change) set moving, finished. */
   function settled(frame) {
-    if (reduced() || typeof frame.getAnimations !== "function") return Promise.resolve();
+    if (reduced()) return Promise.resolve();
     getComputedStyle(frame).opacity;
     const running = frame.getAnimations({ subtree: true }).filter((a) =>
       Number.isFinite(a.effect?.getComputedTiming?.().endTime)
@@ -100,11 +100,8 @@
   /** The seal's way to the middle of the frame's visible part (doors only). */
   function lift(frame) {
     const seal = frame.querySelector(".unlock__seal");
-    if (!seal || reduced() || frame.getAttribute("data-unlock-effect") !== "doors") {
-      frame.style.removeProperty("--unlock-lift");
-      return;
-    }
     frame.style.removeProperty("--unlock-lift");
+    if (!seal || reduced() || frame.getAttribute("data-unlock-effect") !== "doors") return;
     const box = frame.getBoundingClientRect();
     const top = Math.max(box.top, 0);
     const bottom = Math.min(box.bottom, innerHeight);
@@ -133,12 +130,13 @@
 
   function disintegrate(frame) {
     const card = frame.querySelector(".unlock__card");
-    if (!card || reduced() || typeof card.animate !== "function") return;
+    if (!card || reduced()) return;
     clearDust(frame);
     const box = card.getBoundingClientRect();
     const host = frame.getBoundingClientRect();
     if (box.width < 8 || box.height < 8) return;
-    const rtl = getComputedStyle(frame).direction === "rtl";
+    const style = getComputedStyle(frame);
+    const rtl = style.direction === "rtl";
     const cols = Math.min(14, Math.max(6, Math.round(box.width / 36)));
     const rows = Math.min(10, Math.max(4, Math.round(box.height / 36)));
     const w = box.width / cols;
@@ -152,8 +150,8 @@
     layer.style.width = `${box.width}px`;
     layer.style.height = `${box.height}px`;
     const model = strip(card.cloneNode(true));
-    const ease = getComputedStyle(frame).getPropertyValue("--ease-out").trim() || "ease-out";
-    const beat = parseFloat(getComputedStyle(frame).getPropertyValue("--unlock-beat")) || 280;
+    const ease = style.getPropertyValue("--ease-out").trim() || "ease-out";
+    const beat = parseFloat(style.getPropertyValue("--unlock-beat")) || 280;
     const grains = [];
     for (let r = 0; r < rows; r++) {
       for (let c = 0; c < cols; c++) {
@@ -246,9 +244,8 @@
     // The alert's words are in the markup (labels.failed).
     if (alert && failed) alert.hidden = false;
     set(frame, "error");
-    const shaker = frame.querySelector(".unlock__mark") ?? frame.querySelector(".unlock__card");
-    globalThis.uiMotion?.beat(shaker, "is-shaking");
     const card = frame.querySelector(".unlock__card");
+    globalThis.uiMotion.beat(frame.querySelector(".unlock__mark") ?? card, "is-shaking");
     const field = card?.querySelector('[aria-invalid="true"]') ??
       card?.querySelector('input[type="password"], input[autocomplete="one-time-code"]') ??
       card?.querySelector(FIELDS);

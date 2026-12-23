@@ -17,7 +17,6 @@
  */
 (() => {
   const { open, close, manage } = globalThis.uiDialog;
-  const swipe = globalThis.uiSwipe;
   manage("dialog[data-sheet]", { name: "sheet" });
 
   document.addEventListener("click", (event) => {
@@ -51,7 +50,7 @@
     const dialog = grip?.closest("dialog[data-sheet]");
     if (!dialog?.open || event.target.closest(SKIP) || !bottom(dialog)) return;
     const panel = dialog.querySelector(".sheet__panel");
-    if (!panel || globalThis.uiMotion?.isExiting(dialog)) return;
+    if (!panel || globalThis.uiMotion.isExiting(dialog)) return;
     drag = { dialog, panel, id: event.pointerId, x: event.clientX, y: event.clientY, moved: false, dy: 0, samples: [] };
   });
 
@@ -77,7 +76,7 @@
     const offset = dy >= 0 ? dy : -Math.sqrt(-dy) * 2;
     drag.dy = dy;
     drag.panel.style.translate = `0 ${offset}px`;
-    swipe.track(drag.samples, dy);
+    globalThis.uiSwipe.track(drag.samples, dy);
   });
 
   function release(event) {
@@ -85,10 +84,10 @@
     const { dialog, panel, moved, dy, height, samples } = drag;
     drag = null;
     if (!moved) return;
-    swipe.swallow(panel); // the click that ends a drag is not a click on what is under it
+    globalThis.uiSwipe.swallow(panel); // the click that ends a drag is not a click on what is under it
     panel.classList.remove("is-dragging");
-    const v = swipe.speed(samples);
-    if (event.type !== "pointercancel" && (dy > height / 4 || (v > swipe.FLICK && dy > 16))) {
+    const v = globalThis.uiSwipe.speed(samples);
+    if (event.type !== "pointercancel" && (dy > height / 4 || (v > globalThis.uiSwipe.FLICK && dy > 16))) {
       close(dialog);
       return;
     }

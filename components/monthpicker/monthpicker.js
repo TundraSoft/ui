@@ -100,8 +100,7 @@
   /* ------------------------------------------------------------ names */
   // What the server rendered, kept from before the first repaint.
   const rendered = new WeakMap();
-  const fill = (text, values) =>
-    text.replace(/\{(\w+)\}/g, (all, key) => (Object.hasOwn(values, key) ? String(values[key]) : all));
+  const { fill } = globalThis.uiFormat;
   /** How a month is written with its year: the template's order, else the English one. */
   const orderOf = (root) => root.getAttribute("data-label-month") || "{month} {year}";
   function remember(root) {

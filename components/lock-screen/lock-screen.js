@@ -35,24 +35,10 @@
   const anyLocked = () => [...document.querySelectorAll(SEL)].some(isLocked);
   const frameOf = (dialog) => dialog.querySelector("[data-unlock]");
 
-  function cookie(name) {
-    const match = document.cookie.match(new RegExp(`(?:^|; )${name.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}=([^;]*)`));
-    if (!match) return undefined;
-    try {
-      return decodeURIComponent(match[1]);
-    } catch {
-      return match[1];
-    }
-  }
-
   function tellServer(dialog) {
     const url = dialog.getAttribute("data-lock-action");
-    if (!url || typeof fetch !== "function") return;
-    const cfg = document.body?.dataset ?? {};
-    const headers = { "content-type": "application/x-www-form-urlencoded" };
-    const token = cookie(cfg.csrfCookie || "csrf");
-    if (token) headers[cfg.csrfHeader || "x-csrf-token"] = token;
-    fetch(url, { method: "POST", headers, body: "", credentials: "same-origin" }).catch(() => {});
+    // A plain POST, not a swap: the reply is not a fragment.
+    if (url) globalThis.uiNet.post(url, "", { swap: false }).catch(() => {});
   }
 
   function share(type) {
@@ -69,14 +55,13 @@
     const form = dialog.querySelector("template[data-lock-form]");
     if (slot && form && (reason !== "server" || !slot.firstElementChild)) {
       slot.replaceChildren(form.content.cloneNode(true));
-      globalThis.uiInit?.scan?.(slot);
+      globalThis.uiInit.scan(slot);
     }
     const frame = frameOf(dialog);
     globalThis.uiUnlock?.reset(frame);
     // Rendered open (no JS fallback) is not modal: reopen it as a modal.
     if (dialog.open && !dialog.matches(":modal")) dialog.close();
-    if (globalThis.uiDialog) globalThis.uiDialog.open(dialog);
-    else if (!dialog.open) dialog.showModal();
+    globalThis.uiDialog.open(dialog);
     if (reason !== "server") globalThis.uiUnlock?.arrive(frame);
     (slot?.querySelector("[autofocus]") ?? slot?.querySelector(FIELDS))?.focus({ preventScroll: true });
     dialog.dispatchEvent(new CustomEvent("lock:locked", { bubbles: true, detail: { reason } }));
@@ -90,17 +75,11 @@
     if (!(dialog instanceof HTMLDialogElement) || !isLocked(dialog)) return;
     dialog.removeAttribute("data-lock-locked");
     last = Date.now();
-    const done = () => {
+    globalThis.uiDialog.close(dialog, { force: true });
+    dialog.addEventListener("close", () => {
       dialog.querySelector("[data-lock-slot]")?.replaceChildren();
       globalThis.uiUnlock?.reset(frameOf(dialog));
-    };
-    if (globalThis.uiDialog) {
-      globalThis.uiDialog.close(dialog, { force: true });
-      dialog.addEventListener("close", done, { once: true });
-    } else {
-      dialog.close();
-      done();
-    }
+    }, { once: true });
     dialog.dispatchEvent(new CustomEvent("lock:unlocked", { bubbles: true, detail: { reason } }));
     if (reason !== "tab") share("unlock");
     schedule();
@@ -149,10 +128,10 @@
   });
 
   // Escape and close requests never close a locked one.
-  globalThis.uiInit?.ready(() => {
+  globalThis.uiInit.ready(() => {
     addEventListener("keydown", (event) => {
       if (event.key !== "Escape" || event.defaultPrevented) return;
-      const top = globalThis.uiDialog?.top?.() ?? document.querySelector("dialog:modal");
+      const top = globalThis.uiDialog.top();
       if (top?.matches(SEL) && isLocked(top)) event.preventDefault();
     });
   });
@@ -172,7 +151,7 @@
     if (!trigger) return;
     event.preventDefault();
     const named = trigger.getAttribute("data-lock-now");
-    const dialog = (named && globalThis.uiFind?.(named)) || document.querySelector(SEL);
+    const dialog = (named && globalThis.uiFind(named)) || document.querySelector(SEL);
     if (dialog) lock(dialog, "demand");
   });
 
@@ -182,7 +161,7 @@
     unlock(dialog, "demand");
   });
 
-  globalThis.uiInit?.(SEL, (dialog) => {
+  globalThis.uiInit(SEL, (dialog) => {
     if (dialog.hasAttribute("data-lock-sync") && !channel && typeof BroadcastChannel === "function") {
       channel = new BroadcastChannel("ui-lock-screen");
       channel.addEventListener("message", (event) => {

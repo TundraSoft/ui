@@ -9,23 +9,20 @@
  */
 (() => {
   const buttons = () => document.querySelectorAll("[data-back-to-top][data-back-to-top-threshold]");
-  const reduced = () => globalThis.uiMotion.reduced(); // shared/js/motion.js
 
   function sync(button) {
     const threshold = Number(button.getAttribute("data-back-to-top-threshold")) || 600;
     const show = scrollY > threshold;
     if (show) {
-      if (!button.hidden && !globalThis.uiMotion?.isExiting(button)) return;
-      globalThis.uiMotion?.cancelExit(button);
+      if (!button.hidden && !globalThis.uiMotion.isExiting(button)) return;
+      globalThis.uiMotion.cancelExit(button);
       button.hidden = false;
       return;
     }
-    if (button.hidden || globalThis.uiMotion?.isExiting(button)) return;
-    const hide = () => {
+    if (button.hidden || globalThis.uiMotion.isExiting(button)) return;
+    globalThis.uiMotion.exit(button, () => {
       button.hidden = true;
-    };
-    if (globalThis.uiMotion) globalThis.uiMotion.exit(button, hide);
-    else hide();
+    });
   }
 
   const syncAll = () => buttons().forEach(sync);
@@ -43,7 +40,7 @@
   document.addEventListener("click", (event) => {
     const button = event.target.closest?.("[data-back-to-top]");
     if (!button) return;
-    scrollTo({ top: 0, left: 0, behavior: reduced() ? "auto" : "smooth" });
+    scrollTo({ top: 0, left: 0, behavior: globalThis.uiMotion.reduced() ? "auto" : "smooth" });
     const target = document.getElementById("main-content") ?? document.querySelector("main") ??
       document.querySelector("a[href], button, input, select, textarea");
     if (!target) return;

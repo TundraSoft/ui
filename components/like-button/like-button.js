@@ -11,7 +11,7 @@
     const button = event.target.closest?.("[data-like]");
     if (!button || button.disabled || button.getAttribute("aria-disabled") === "true") return;
     const pressed = button.getAttribute("aria-pressed") !== "true";
-    if (!globalThis.uiMotion?.reduced()) button.setAttribute("data-like-live", "");
+    if (!globalThis.uiMotion.reduced()) button.setAttribute("data-like-live", "");
     button.setAttribute("aria-pressed", String(pressed));
     const number = button.querySelector("[data-rolling-number]");
     if (number) globalThis.uiRolling?.set(number, (Number(number.dataset.value) || 0) + (pressed ? 1 : -1));

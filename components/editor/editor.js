@@ -33,8 +33,7 @@
   /** A label the template rendered on the root, else the English fallback. */
   const say = (root, name, fallback) => root?.getAttribute?.(name) || fallback;
   /** `{key}` placeholders of a label replaced by their values. */
-  const fill = (text, values) =>
-    text.replace(/\{(\w+)\}/g, (all, key) => Object.hasOwn(values, key) ? String(values[key]) : all);
+  const { fill } = globalThis.uiFormat;
   const isHtml = (root) => root.getAttribute("data-editor-mode") === "html";
   const sourceOf = (root) => root.querySelector("textarea.editor__source");
   const surfaceOf = (root) => root.querySelector("[data-editor-surface]");

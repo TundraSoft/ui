@@ -55,7 +55,6 @@
     all.forEach((day, i) => day.style.setProperty("--i", String(i)));
     root.style.setProperty("--uptime-count", String(all.length));
     root.classList.add("uptime--rise");
-    if (!("IntersectionObserver" in globalThis)) return root.classList.add("is-in");
     const io = new IntersectionObserver((entries) => {
       if (!entries.some((entry) => entry.isIntersecting)) return;
       root.classList.add("is-in");

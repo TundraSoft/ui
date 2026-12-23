@@ -47,7 +47,7 @@
 
   const { uiMotion, uiSwipe } = globalThis;
   const word = (root, attr, fallback) => root.getAttribute(attr) ?? fallback;
-  const fill = (text, values) => text.replace(/\{(\w+)\}/g, (all, key) => (key in values ? values[key] : all));
+  const { fill } = globalThis.uiFormat;
   const position = (root, n, total) =>
     fill(word(root, "data-label-position", "Card {n} of {total}"), { n: String(n), total: String(total) });
 

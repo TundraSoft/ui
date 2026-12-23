@@ -110,10 +110,7 @@
     const template = labelFor(root, key);
     const all = itemsOf(item);
     const values = { item: labelOf(item), position: String(all.indexOf(item) + 1), total: String(all.length) };
-    holderOf(root).querySelector("[data-sortable-status]").textContent = template.replace(
-      /\{(\w+)\}/g,
-      (whole, name) => values[name] ?? whole,
-    );
+    holderOf(root).querySelector("[data-sortable-status]").textContent = globalThis.uiFormat.fill(template, values);
   }
 
   /** The id of the element that holds the container's instructions (created once). */

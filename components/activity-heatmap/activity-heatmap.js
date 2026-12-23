@@ -60,7 +60,6 @@
     if (box.top < innerHeight && box.bottom > 0) return;
     days().forEach((day, i) => day.style.setProperty("--w", String(Math.floor(i / 7))));
     root.classList.add("heatmap--rise");
-    if (!("IntersectionObserver" in globalThis)) return root.classList.add("is-in");
     const io = new IntersectionObserver((entries) => {
       if (!entries.some((entry) => entry.isIntersecting)) return;
       root.classList.add("is-in");

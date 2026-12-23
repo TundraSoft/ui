@@ -34,6 +34,7 @@
     const i = ((index % items.length) + items.length) % items.length;
     indices.set(dialog, i);
     const item = items[i];
+    const count = (text) => text.replace("{n}", String(i + 1)).replace("{total}", String(items.length));
     const img = dialog.querySelector("[data-lightbox-image]");
     const caption = dialog.querySelector("[data-lightbox-caption]");
     const counter = dialog.querySelector("[data-lightbox-counter]");
@@ -72,24 +73,21 @@
       } else caption.textContent = item.caption || "";
     }
     if (counter) {
-      const text = dialog.getAttribute("data-label-counter") || "{n} / {total}";
-      counter.textContent = text.replace("{n}", String(i + 1)).replace("{total}", String(items.length));
+      counter.textContent = count(dialog.getAttribute("data-label-counter") || "{n} / {total}");
     }
     // A step is announced (opening is not: the dialog's name and focus say enough).
     const status = dialog.querySelector("[data-lightbox-status]");
     if (status && fade) {
-      const text = dialog.getAttribute("data-label-announce") || "Image {n} of {total}: {alt}";
-      status.textContent = text.replace("{n}", String(i + 1)).replace("{total}", String(items.length))
+      status.textContent = count(dialog.getAttribute("data-label-announce") || "Image {n} of {total}: {alt}")
         .replace("{alt}", () => item.alt || "");
     }
-    const prev = dialog.querySelector("[data-lightbox-prev]");
-    const next = dialog.querySelector("[data-lightbox-next]");
-    if (prev) prev.hidden = items.length < 2;
-    if (next) next.hidden = items.length < 2;
+    dialog.querySelectorAll("[data-lightbox-prev], [data-lightbox-next]").forEach((button) => {
+      button.hidden = items.length < 2;
+    });
   }
 
   function open(dialog, index, opener) {
-    if (!(dialog instanceof HTMLDialogElement) || typeof dialog.showModal !== "function") return false;
+    if (!(dialog instanceof HTMLDialogElement)) return false;
     show(dialog, index, { fade: false });
     globalThis.uiDialog.open(dialog, opener);
     dialog.classList.toggle("lightbox--zoomed", zoomed());
@@ -98,6 +96,9 @@
   }
 
   const step = (dialog, delta) => show(dialog, (indices.get(dialog) ?? 0) + delta);
+  /** One image on, in reading order: the next one sits to the left in a right-to-left page. */
+  const turn = (dialog, rightwards) =>
+    step(dialog, rightwards !== (getComputedStyle(dialog).direction === "rtl") ? 1 : -1);
 
   // load / error do not bubble: listen in the capture phase.
   document.addEventListener("load", (event) => {
@@ -142,10 +143,7 @@
     const dy = event.clientY - swipe.y;
     const { dialog } = swipe;
     swipe = null;
-    if (Math.abs(dx) > 40 && Math.abs(dx) > Math.abs(dy) * 1.5) {
-      const rtl = getComputedStyle(dialog).direction === "rtl";
-      step(dialog, (dx < 0) !== rtl ? 1 : -1);
-    }
+    if (Math.abs(dx) > 40 && Math.abs(dx) > Math.abs(dy) * 1.5) turn(dialog, dx < 0);
   });
 
   document.addEventListener("click", (event) => {
@@ -169,8 +167,7 @@
     if (!dialog || !dialog.open) return;
     if (event.key === "ArrowLeft" || event.key === "ArrowRight") {
       event.preventDefault();
-      const rtl = getComputedStyle(dialog).direction === "rtl";
-      step(dialog, (event.key === "ArrowRight") !== rtl ? 1 : -1);
+      turn(dialog, event.key === "ArrowRight");
     }
   });
 })();

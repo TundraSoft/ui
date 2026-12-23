@@ -80,7 +80,7 @@
   function ask(trigger, opener = trigger) {
     const question = trigger.getAttribute("data-confirm") || "";
     const dialog = document.querySelector("dialog[data-confirm-dialog]");
-    if (!(dialog instanceof HTMLDialogElement) || typeof dialog.showModal !== "function") {
+    if (!(dialog instanceof HTMLDialogElement)) {
       return Promise.resolve(globalThis.confirm(question));
     }
     const text = dialog.querySelector("[data-confirm-text]");

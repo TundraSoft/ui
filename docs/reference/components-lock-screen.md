@@ -205,4 +205,4 @@ Classes defined by `components/lock-screen/lock-screen.css` — structural, toke
 
 Attributes it reads or writes: `data-lock-action`, `data-lock-form`, `data-lock-idle`, `data-lock-locked`, `data-lock-now`, `data-lock-open`, `data-lock-screen`, `data-lock-slot`, `data-lock-sync`, `data-unlock`.
 
-Events: `dialog:modal`, `lock:locked`, `lock:unlocked`, `unlock:open`.
+Events: `lock:locked`, `lock:unlocked`, `unlock:open`.

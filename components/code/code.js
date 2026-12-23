@@ -155,7 +155,7 @@
     if (state.block) {
       const [, close, cls] = state.block;
       const end = line.indexOf(close);
-      if (end < 0) return { html: tok(cls, line), state };
+      if (end < 0) return tok(cls, line);
       out += tok(cls, line.slice(0, end + close.length));
       i = end + close.length;
       state.block = null;
@@ -194,20 +194,18 @@
       i += hit[1].length;
     }
     flushPlain();
-    return { html: out, state };
+    return out;
   }
 
   function highlight(code) {
-    const lang = ALIAS[code.getAttribute("data-highlight")] ?? code.getAttribute("data-highlight");
+    const name = code.getAttribute("data-highlight");
+    const lang = ALIAS[name] ?? name;
     if (!RULES[lang] || code.hasAttribute("data-highlighted")) return;
     const lines = code.querySelectorAll(".code__line");
     if (!lines.length || code.querySelector(".code__line > span")) return;
-    let state = { block: null };
-    lines.forEach((line) => {
-      const r = colour(lang, line.textContent, state);
-      state = r.state;
-      line.innerHTML = r.html;
-    });
+    // What stays open from one line to the next (colour() updates it).
+    const state = { block: null };
+    lines.forEach((line) => (line.innerHTML = colour(lang, line.textContent, state)));
     code.setAttribute("data-highlighted", "");
   }
 

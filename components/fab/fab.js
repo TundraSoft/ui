@@ -46,7 +46,7 @@
   const itemsOf = (dial) => [...(menuOf(dial)?.querySelectorAll('[role="menuitem"]') ?? [])];
   const isOpen = (dial) => dial.classList.contains("is-open");
 
-  globalThis.uiInit?.(DIAL, (dial) => {
+  globalThis.uiInit(DIAL, (dial) => {
     itemsOf(dial).forEach((item) => (item.tabIndex = -1));
   });
 
@@ -54,12 +54,12 @@
     const menu = menuOf(dial);
     const trigger = triggerOf(dial);
     if (!menu || !trigger || isOpen(dial)) return;
-    globalThis.uiMotion?.cancelExit(menu);
+    globalThis.uiMotion.cancelExit(menu);
     menu.hidden = false;
     dial.classList.add("is-open");
     dial.classList.remove("fab--hidden");
     trigger.setAttribute("aria-expanded", "true");
-    globalThis.uiLayer?.open(menu, { trigger, inside: [dial], close: () => close(dial) });
+    globalThis.uiLayer.open(menu, { trigger, inside: [dial], close: () => close(dial) });
     itemsOf(dial)[0]?.focus({ preventScroll: true });
   }
 
@@ -67,12 +67,10 @@
     const menu = menuOf(dial);
     const trigger = triggerOf(dial);
     if (!menu || !isOpen(dial)) return;
-    globalThis.uiLayer?.closed(menu);
+    globalThis.uiLayer.closed(menu);
     dial.classList.remove("is-open");
     trigger?.setAttribute("aria-expanded", "false");
-    const hide = () => (menu.hidden = true);
-    if (globalThis.uiMotion) globalThis.uiMotion.exit(menu, hide);
-    else hide();
+    globalThis.uiMotion.exit(menu, () => (menu.hidden = true));
     if (refocus) trigger?.focus({ preventScroll: true });
   }
 
@@ -114,19 +112,17 @@
       close(dial);
       return;
     }
-    const items = itemsOf(dial);
-    const i = items.indexOf(item);
-    let next = null;
-    // The list runs bottom to top: ↑ is the next action, ↓ the one before.
-    if (event.key === "ArrowUp") next = items[(i + 1) % items.length];
-    else if (event.key === "ArrowDown") next = items[(i - 1 + items.length) % items.length];
-    else if (event.key === "Home") next = items[0];
-    else if (event.key === "End") next = items[items.length - 1];
-    else if (event.key === " " && item.matches("a")) {
+    if (event.key === " " && item.matches("a")) {
       event.preventDefault();
       item.click();
       return;
     }
+    const items = itemsOf(dial);
+    const count = items.length;
+    const i = items.indexOf(item);
+    // The list runs bottom to top: ↑ is the next action, ↓ the one before.
+    const next =
+      items[{ ArrowUp: (i + 1) % count, ArrowDown: (i - 1 + count) % count, Home: 0, End: count - 1 }[event.key]];
     if (!next) return;
     event.preventDefault();
     next.focus({ preventScroll: true });

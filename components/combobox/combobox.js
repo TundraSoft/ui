@@ -146,7 +146,7 @@
   // so these helpers are always there.
   const { uiListbox: listbox, uiPicker, uiFloat, uiLayer, uiMotion, uiInit, uiNet, uiKeys, uiPointer } = globalThis;
 
-  const fill = (text, vars) => text.replace(/\{(\w+)\}/g, (whole, key) => (key in vars ? String(vars[key]) : whole));
+  const { fill } = globalThis.uiFormat;
   /** How text is compared with options and tokens: trimmed, case ignored. */
   const fold = (text) => String(text ?? "").normalize("NFC").trim().toLowerCase();
   const labelOf = (root, key) => root.getAttribute(LABELS[key][0]) ?? LABELS[key][1];

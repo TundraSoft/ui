@@ -22,7 +22,7 @@
     gauge.setAttribute("aria-valuenow", String(v));
     if (gauge.dataset.valueText === undefined) gauge.setAttribute("aria-valuetext", `${Math.round(fraction * 100)}%`);
     const svg = gauge.querySelector("[data-liquid]");
-    if (animate) globalThis.uiLiquid?.level(svg, fraction);
+    if (animate) globalThis.uiLiquid.level(svg, fraction);
     const number = gauge.querySelector("[data-rolling-number]");
     if (number) globalThis.uiRolling?.set(number, fraction);
     if (gauge.id) last.set(gauge.id, v);
@@ -37,12 +37,11 @@
     const max = Number(gauge.dataset.max) || 100;
     const value = Number(gauge.dataset.value) || 0;
     const from = gauge.id ? last.get(gauge.id) : undefined;
-    if (from !== undefined && from !== value) {
-      // Swapped in with a new value: start at the old level, then pour.
-      globalThis.uiLiquid?.level(svg, max > 0 ? from / max : 0);
-      requestAnimationFrame(() => set(gauge, value));
-    } else {
-      globalThis.uiLiquid?.level(svg, max > 0 ? value / max : 0);
+    const swapped = from !== undefined && from !== value;
+    // Swapped in with a new value: start at the old level, then pour.
+    globalThis.uiLiquid.level(svg, max > 0 ? (swapped ? from : value) / max : 0);
+    if (swapped) requestAnimationFrame(() => set(gauge, value));
+    else {
       gauge.dataset.shown = String(value);
       if (gauge.id) last.set(gauge.id, value);
     }
@@ -51,7 +50,7 @@
         set(gauge, gauge.dataset.value);
       }
     }).observe(gauge, { attributes: true, attributeFilter: ["data-value"] });
-    if (gauge.dataset.liveChannel) globalThis.uiLive?.connect(gauge.dataset.liveChannel);
+    if (gauge.dataset.liveChannel) globalThis.uiLive.connect(gauge.dataset.liveChannel);
   });
 
   document.addEventListener("rapid:push", (event) => {
