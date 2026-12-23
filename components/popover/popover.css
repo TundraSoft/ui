@@ -24,11 +24,6 @@
   z-index: var(--z-popover);
   width: max-content;
   max-width: min(18rem, calc(100vw - 2 * var(--space-4)));
-  @mixin float-surface;
-}
-
-.popover__panel[hidden] {
-  display: none;
 }
 
 .popover__panel.is-closing {

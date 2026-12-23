@@ -289,6 +289,11 @@ export const COMPONENTS: Record<string, ComponentInfo> = {
     blurb: "Search-to-act: a ⌘K palette, local or server-filtered.",
   },
   scrollspy: { label: "Scroll spy", icon: "eye", blurb: "Highlights the link for the section being read." },
+  "theme-toggle": {
+    label: "Theme toggle",
+    icon: "moon",
+    blurb: "The dark-mode switch: a moon or a sun, kept in step with the page's mode.",
+  },
   "back-to-top": {
     label: "Back to top",
     icon: "arrowUp",
@@ -376,6 +381,16 @@ export const COMPONENTS: Record<string, ComponentInfo> = {
     label: "Inbox",
     icon: "mail",
     blurb: "Notifications under a bell: unread tabs, mark read, live arrivals.",
+  },
+  unlock: {
+    label: "Unlock sequence",
+    icon: "lockOpen",
+    blurb: "Doors, vanish, disintegrate or fold around a sign-in form's post and reply.",
+  },
+  "lock-screen": {
+    label: "Lock screen",
+    icon: "lock",
+    blurb: "Covers the app in place after a quiet spell until the person unlocks.",
   },
   "status-mark": {
     label: "Status mark",
@@ -546,7 +561,10 @@ export const COMPONENT_TREE: readonly {
     icon: "list",
     blurb: "Bars, menus and ways to find your place.",
     sections: [
-      { label: "Bars & menus", items: ["navbar", "sidebar", "menubar", "menu", "breadcrumb", "list-group", "tree"] },
+      {
+        label: "Bars & menus",
+        items: ["navbar", "sidebar", "menubar", "menu", "breadcrumb", "list-group", "tree", "theme-toggle"],
+      },
       { label: "Wayfinding", items: ["command", "shortcuts", "scrollspy", "back-to-top", "load-more"] },
     ],
   },
@@ -572,6 +590,7 @@ export const COMPONENT_TREE: readonly {
         items: ["alert", "toast", "banner", "consent", "notification-bell", "inbox", "status-island", "status-mark"],
       },
       { label: "Dialogs & guides", items: ["modal", "sheet", "tour"] },
+      { label: "Sign-in & locking", items: ["unlock", "lock-screen"] },
       { label: "Connection & loading", items: ["live-status", "loading-bar", "streaming-text"] },
     ],
   },
@@ -625,7 +644,7 @@ export const FOUNDATIONS: readonly SitePage[] = [
     path: "foundations/utilities.html",
     label: "Grid & utilities",
     icon: "dashboard",
-    blurb: "The twelve-column grid per breakpoint and the token-driven utility classes.",
+    blurb: "The twelve-column grid per breakpoint and the ten layout helpers.",
   },
   {
     path: "foundations/motion.html",

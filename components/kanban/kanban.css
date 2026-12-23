@@ -209,7 +209,6 @@ a.kanban__card-title {
   }
 
   &:focus-visible {
-    @mixin focus-ring var(--ring-offset);
     border-radius: var(--radius-sm);
   }
 }
@@ -297,10 +296,6 @@ html.is-kanban-dragging {
   &::-webkit-details-marker {
     display: none;
   }
-
-  &:focus-visible {
-    @mixin focus-ring var(--ring-offset);
-  }
 }
 
 .kanban__move[open] .kanban__move-toggle svg {
@@ -323,10 +318,6 @@ html.is-kanban-dragging {
   color: var(--color-text);
   font: inherit;
   cursor: pointer;
-
-  &:focus-visible {
-    @mixin focus-ring var(--ring-offset);
-  }
 }
 
 /* The script moves cards by drag and keyboard: the menu steps aside. */

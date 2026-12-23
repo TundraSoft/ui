@@ -56,6 +56,11 @@ export type UptimeBarProps = {
   detail?: UptimeDetail;
   /** What the detail line says while no day is picked. */
   idle?: string;
+  /**
+   * `false` keeps the bars still: no rise when a list below the fold comes
+   * into view, no incident rings (`data-uptime-still`). @default true
+   */
+  entrance?: boolean;
   /** Built-in text; see `UptimeBarLabels`. */
   labels?: Partial<UptimeBarLabels>;
   attrs?: Attrs;
@@ -68,7 +73,7 @@ export type UptimeBarProps = {
  * a tooltip (uptime-bar.js; the bars are one Tab stop, the arrow keys walk
  * them). Bars below the fold rise left to right the first time they come
  * into view and incident days ring twice; nothing moves under reduced
- * motion. On a phone only the newest half shows.
+ * motion or with `entrance: false`. On a phone only the newest half shows.
  */
 export function UptimeBar(props: UptimeBarProps): Html {
   const l = resolveLabels(UPTIME_BAR_LABELS, props.labels);
@@ -114,7 +119,12 @@ export function UptimeBar(props: UptimeBarProps): Html {
   return html`<div${
     classAttrs(
       "uptime",
-      mergeAttrs(props.attrs, { id: props.id, "data-uptime": "", "data-uptime-idle": props.idle }),
+      mergeAttrs(props.attrs, {
+        id: props.id,
+        "data-uptime": "",
+        "data-uptime-idle": props.idle,
+        "data-uptime-still": props.entrance === false ? "" : undefined,
+      }),
     )
   }>${head}<ol class="uptime__bars" aria-label="${
     props.ariaLabel ?? l.list.replace("{n}", String(n))

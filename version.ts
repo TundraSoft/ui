@@ -20,20 +20,20 @@ export const CDN_BASE: string = "https://cdn.jsdelivr.net/npm/@tundralibs/ui@0.4
 export const UI_CSS: UiAsset = {
   file: "ui.css",
   url: "https://cdn.jsdelivr.net/npm/@tundralibs/ui@0.40.0/dist/ui.css", // x-release-please-version
-  integrity: "sha384-nxyH3ie+QqatOJU8d6UsiG0diV8+CFKCaQmOY550Ozf7eeQ1sC4IjFOZUIq/5kLA",
+  integrity: "sha384-FcjnRTa2hJkQNji7/BuoChtPIJkCnMgN3x/tASjkrAe5Mjw0gi8Wwp54WJKhOwRj",
 };
 
 export const UI_JS: UiAsset = {
   file: "ui.js",
   url: "https://cdn.jsdelivr.net/npm/@tundralibs/ui@0.40.0/dist/ui.js", // x-release-please-version
-  integrity: "sha384-11O7FOt8qhdVNii7loNVbFdtN63Gj/u0uasSl6sUJZJvwprDFasMJDolcRB7lFTU",
+  integrity: "sha384-hXaDwLxsBcRAKiXuapL5NaWiNCxkViVgsQRU1Msx5557nvxyLXdkICw1fWkX+fSc",
 };
 
 /** The icon set as an SVG sprite (`<use href="…/icons.svg#icon-<name>">`, same-origin only). */
 export const UI_ICONS: UiAsset = {
   file: "icons.svg",
   url: "https://cdn.jsdelivr.net/npm/@tundralibs/ui@0.40.0/dist/icons.svg", // x-release-please-version
-  integrity: "sha384-nbEcxaYEgIuHqaTmtm9MDRy2e+xVqAILzXbI1uxlTfXIJvbWrM959rw9nWM+LxrG",
+  integrity: "sha384-Qe1g4+FzPpdBWh5xea8+uN9lK20ASVUhSX2t/z4xiyUY37XkF4WpO+3TUOPiYC+J",
 };
 
 /** Every distributable, in load order. */

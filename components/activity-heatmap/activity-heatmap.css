@@ -131,7 +131,7 @@
   position: relative;
 
   &:focus-visible {
-    @mixin focus-ring var(--border-width);
+    outline-offset: var(--border-width);
     z-index: 1;
   }
 }
@@ -216,7 +216,7 @@
  * starts off screen, --w on each day — its week — and .is-in once it is in
  * view): the weeks grow in from the oldest. A grid on screen at load stands.
  */
-@media (prefers-reduced-motion: no-preference) {
+@media screen and (prefers-reduced-motion: no-preference) {
   .heatmap--rise:not(.is-in) .heatmap__day {
     opacity: 0;
     scale: 0.4;

@@ -8,7 +8,8 @@
   gap: var(--space-3);
   padding: var(--space-3) var(--space-4);
   border-radius: var(--radius-md);
-  border-inline-start: var(--border-width-thick) solid var(--color-border-strong);
+  /* The coloured side edge; a theme sets --alert-edge-width: 0 to drop it. */
+  border-inline-start: var(--alert-edge-width, var(--border-width-thick)) solid var(--color-border-strong);
   background: var(--color-surface-sunken);
   color: var(--color-text);
 }
@@ -30,6 +31,7 @@
 .alert__text {
   font-size: var(--font-size-sm);
   line-height: var(--line-height-base);
+  text-wrap-style: pretty;
 }
 
 /* Renders straight from RapidFormError.fields — one <li> per field. */
@@ -58,7 +60,6 @@
    clears 4.5:1 on its ground): a faded one fell under 3:1. Hover lays a
    tint of that colour behind it. */
 .alert__close {
-  @mixin close-button;
   color: inherit;
 
   &:hover:where(:not(:disabled, [aria-disabled="true"])) {
@@ -66,10 +67,6 @@
     @supports (color: color-mix(in oklab, red, blue)) {
       background: color-mix(in oklab, currentColor 12%, transparent);
     }
-  }
-
-  &:focus-visible {
-    @mixin focus-ring var(--ring-offset);
   }
 }
 
@@ -162,10 +159,6 @@ p.alert__text {
  * the server did not know stays empty until the script finds it in the
  * form, and an empty one takes no room.
  */
-.alert[data-form-errors]:focus-visible {
-  @mixin focus-ring var(--ring-offset);
-}
-
 .form-errors__list {
   gap: var(--space-1);
 }
@@ -180,7 +173,7 @@ p.alert__text {
 }
 
 .form-errors__link:focus-visible {
-  @mixin focus-ring 2px;
+  outline-offset: 2px;
 }
 
 .alert__field-name.form-errors__name {

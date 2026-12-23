@@ -67,6 +67,7 @@ One day's count. Days missing from the list count as zero.
 | `total` | `string | Html` |  | The total line's text. @default `labels.total` with the sum |
 | `idle` | `string` |  | What the detail line says while no day is hovered or focused. |
 | `weekStart` | `"0" | "1"` |  | The first day of each column: 0 Sunday, 1 Monday. @default 0 |
+| `entrance` | `boolean` |  | `false` keeps the squares still: a grid below the fold does not grow in when it comes into view (`data-heatmap-still`). @default true |
 | `labels` | `Partial` |  | Built-in text; see `ActivityHeatmapLabels`. |
 | `attrs` | `Attrs` |  |  |
 
@@ -1623,4 +1624,4 @@ Classes defined by `components/activity-heatmap/activity-heatmap.css` — struct
 
 `components/activity-heatmap/activity-heatmap.js` ships in `ui.js` (delegated on `document`, re-initialised after a rAPId swap).
 
-Attributes it reads or writes: `data-heatmap`, `data-heatmap-detail`, `data-heatmap-idle`.
+Attributes it reads or writes: `data-heatmap`, `data-heatmap-detail`, `data-heatmap-idle`, `data-heatmap-still`.

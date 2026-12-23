@@ -48,6 +48,7 @@
       to.focus();
     });
 
+    if (root.hasAttribute("data-uptime-still")) return;
     const box = list.getBoundingClientRect();
     if (box.top < innerHeight && box.bottom > 0) return;
     const all = days();

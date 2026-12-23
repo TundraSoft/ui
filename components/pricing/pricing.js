@@ -11,7 +11,9 @@
  * field inside `[data-pricing-seats]` multiplies the plan's current amount
  * by the count and rolls `[data-pricing-total]` on every `input`. The
  * saving badge (`[data-pricing-save]`) pops in while yearly is picked and
- * leaves through `uiMotion.exit`.
+ * leaves through `uiMotion.exit`. A plan's `[data-pricing-billed]` line
+ * (what the year costs) follows its seat count; the stylesheet shows it
+ * only while yearly is picked.
  */
 (() => {
   const SEAT = "[data-pricing-seats] input:not([type=hidden])";
@@ -59,6 +61,12 @@
     if (seats !== null) {
       roll(plan.querySelector("[data-pricing-total] [data-rolling-number]"), Math.round(amount * seats * 100) / 100);
     }
+    // What the year costs (toggle.billedYearly): the yearly monthly figure
+    // × 12, × the seats. CSS shows it only while Yearly is picked.
+    const billed = plan.querySelector("[data-pricing-billed] [data-rolling-number]");
+    const yearly = Number(plan.dataset.amountYearly);
+    const count = plan.querySelector(SEAT) ? seats : 1;
+    if (billed && Number.isFinite(yearly) && count !== null) roll(billed, Math.round(yearly * 12 * count * 100) / 100);
   }
 
   function showSave(save, show, { animate }) {

@@ -15,6 +15,17 @@
  * (`detail: { theme }`) on <html> — the hook an app uses to save the
  * choice to the person's profile, so every device follows.
  *
+ * Every `[data-theme-toggle]` shows the mode the page is in: on load, when
+ * one arrives, and whenever the mode changes (a toggle, `theme:change`, a
+ * script writing `data-theme`, the system setting), it carries
+ * `data-theme-current="dark|light"`, and a plain button also
+ * `aria-pressed` — pressed means dark mode is on. A child marked
+ * `data-theme-when="light"` shows only while the page is light,
+ * `data-theme-when="dark"` only while it is dark (theme-toggle.css): a
+ * moon and a sun, or the words for what a click does next — such a toggle
+ * says `data-theme-toggle="next"` and gets no aria-pressed, since its name
+ * changes instead. `ThemeToggle()` renders both kinds.
+ *
  * `data-theme-transition="wipe"` on the toggle (or on <html>, for every
  * toggle) swaps the cross-fade for a circle of the new palette growing
  * from the toggle over the page (a View Transition, `--theme-wipe-duration`,
@@ -41,16 +52,51 @@
     // prefers-color-scheme only, which is a fine default.
   }
 
+  const system = matchMedia("(prefers-color-scheme: dark)");
+  // The mode the page shows: the explicit choice, else the site's default, else the system's.
+  const mode = () =>
+    valid(root.dataset.theme)
+      ? root.dataset.theme
+      : valid(root.dataset.themeDefault)
+      ? root.dataset.themeDefault
+      : system.matches
+      ? "dark"
+      : "light";
+
+  // A plain button (no role of its own) is a two-state toggle: pressed
+  // means dark mode is on. A menu item or a palette option keeps its role
+  // (aria-pressed is not allowed there), and a toggle whose words say what
+  // comes next (`data-theme-toggle="next"`) changes its name instead.
+  const pressable = (el) =>
+    el.getAttribute("data-theme-toggle") !== "next" &&
+    (el.localName === "button"
+      ? !el.hasAttribute("role") || el.getAttribute("role") === "button"
+      : el.getAttribute("role") === "button");
+
+  function reflect(el, current = mode()) {
+    el.setAttribute("data-theme-current", current);
+    if (pressable(el)) el.setAttribute("aria-pressed", String(current === "dark"));
+  }
+  const reflectAll = () => {
+    const current = mode();
+    document.querySelectorAll("[data-theme-toggle]").forEach((el) => reflect(el, current));
+  };
+
+  globalThis.uiInit("[data-theme-toggle]", (el) => reflect(el));
+  // However the mode changes: a toggle, theme:change, a script writing
+  // data-theme, or the system's setting while nothing was chosen.
+  new MutationObserver(reflectAll).observe(root, {
+    attributes: true,
+    attributeFilter: ["data-theme", "data-theme-default"],
+  });
+  root.addEventListener("theme:change", reflectAll);
+  system.addEventListener("change", reflectAll);
+
   document.addEventListener("click", (event) => {
     const trigger = event.target.closest("[data-theme-toggle]");
     if (!trigger) return;
 
-    const fallback = valid(root.dataset.themeDefault)
-      ? root.dataset.themeDefault
-      : matchMedia("(prefers-color-scheme: dark)").matches
-      ? "dark"
-      : "light";
-    const current = valid(root.dataset.theme) ? root.dataset.theme : fallback;
+    const current = mode();
     const next = current === "dark" ? "light" : "dark";
 
     const apply = () => {

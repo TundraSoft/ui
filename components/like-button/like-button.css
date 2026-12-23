@@ -56,10 +56,6 @@
   }
 }
 
-.like:focus-visible {
-  @mixin focus-ring var(--ring-offset);
-}
-
 .like:active:where(:not(:disabled, [aria-disabled="true"])) .like__mark {
   scale: 0.88;
 }

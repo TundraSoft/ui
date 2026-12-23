@@ -111,7 +111,7 @@ FormField({
 
 ```html
 <div class="form-field">
-  <label class="form-field__label" for="contract">Signed contract</label>
+  <label class="form-field__label" for="contract" id="contract-label">Signed contract</label>
   <div class="file-input" id="contract-field" data-file-input="" data-label-empty="No file chosen" data-label-files="{n} files" data-label-size-bytes="{n} B" data-label-size-kb="{n} KB" data-label-size-mb="{n} MB">
     <input type="file" class="file-input__input" id="contract" name="contract" accept=".pdf" required="" aria-describedby="contract-help" data-max-size="5242880" data-msg-max-size="{name} is larger than {max}." data-msg-accept="{name} is not an accepted file type.">
     <span class="file-input__face js-only" aria-hidden="true">

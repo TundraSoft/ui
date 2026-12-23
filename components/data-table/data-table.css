@@ -39,6 +39,9 @@
   border: var(--border-width) solid var(--color-border);
   border-radius: var(--radius-lg);
   background: var(--color-surface);
+  /* A theme's frame shadow (the card look on tables): set
+     --data-table-shadow anywhere above, e.g. var(--shadow-sm). */
+  box-shadow: var(--data-table-shadow, none);
   /* No overflow:hidden — it clipped row-action dropdowns. Corners are
      rounded on the first/last child instead. */
 }
@@ -89,6 +92,7 @@
   border: 0;
   border-radius: 0;
   background: transparent;
+  box-shadow: none;
 }
 
 .card__body--flush > .data-table {
@@ -157,10 +161,6 @@
   font-size: var(--font-size-sm);
 }
 
-.data-table__bulk[hidden] {
-  display: none;
-}
-
 .data-table__bulk-count {
   flex: none;
   font-weight: var(--font-weight-medium);
@@ -186,10 +186,6 @@
   cursor: pointer;
 }
 
-.data-table__bulk-all-button[hidden] {
-  display: none;
-}
-
 .data-table__bulk-all-button:focus-visible {
   outline: var(--ring-width) solid currentColor;
   outline-offset: 1px;
@@ -205,31 +201,12 @@
   }
 }
 
+/* The bar's buttons take the ink-bar look from styles/shared.css. */
 .data-table__bulk .btn {
   flex: none;
   height: 26px;
   padding-inline: var(--space-2);
   font-size: var(--font-size-xs);
-  background: transparent;
-  border-color: var(--color-text-muted);
-  @supports (color: color-mix(in oklab, red, blue)) {
-    border-color: color-mix(in oklab, var(--color-text-inverse) 22%, transparent);
-  }
-  color: var(--color-text-inverse);
-  box-shadow: none;
-}
-
-.data-table__bulk .btn:hover {
-  background: rgb(128 128 128 / 0.25);
-  @supports (color: color-mix(in oklab, red, blue)) {
-    background: color-mix(in oklab, var(--color-text-inverse) 10%, transparent);
-  }
-}
-
-.data-table__bulk .btn--danger {
-  background: var(--color-danger);
-  border-color: var(--color-danger);
-  color: var(--color-danger-contrast);
 }
 
 .data-table__scroll {
@@ -260,7 +237,7 @@
 
 /* A capped box is a named, focusable group (the keyboard can scroll it). */
 .data-table__scroll[tabindex]:focus-visible {
-  @mixin focus-ring calc(-1 * var(--ring-width));
+  outline-offset: calc(-1 * var(--ring-width));
 }
 
 .data-table__table {
@@ -304,6 +281,21 @@
   background: var(--color-surface);
 }
 
+/* A fill column (`fill`): from 768px it takes the row's spare width and
+   cuts its text short. max-width: 0 gives the column no min-content of
+   its own, so the other columns size first and it gets what is left;
+   its floor keeps a few words in view on a narrow table. Inline content
+   (text, a link, a badge) ellipsizes with it. */
+@media screen and (min-width: 768px) {
+  .data-table__table td.data-table__cell--fill {
+    width: 100%;
+    max-width: 0;
+    min-width: var(--data-table-fill-min-width, 8rem);
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+}
+
 /* Not a detail row: its one cell keeps its own ground, and whatever it
    holds (a nested table) is not this table's row. :where() keeps the
    selector's weight what it always was. */
@@ -312,8 +304,10 @@
 }
 
 /* Selected rows get a tint derived from the accent so it reads as
-   "acted on" rather than just "hovered". */
-.data-table__row--selected td {
+   "acted on" rather than just "hovered". The table class lifts it over
+   the sticky select, pinned and actions cells' own ground, so the whole
+   row takes the tint. The row hover above is heavier and still wins. */
+.data-table__table .data-table__row--selected td {
   background: var(--color-surface-sunken);
   @supports (color: color-mix(in oklab, red, blue)) {
     background: color-mix(in oklab, var(--color-accent) 5%, var(--color-surface));
@@ -370,6 +364,12 @@ th.data-table__cell--pinned {
   font-variant-numeric: tabular-nums;
 }
 
+/* A numeric column's heading lines up with its figures (the th rule above
+   would otherwise keep it at the start). */
+.data-table__table th.data-table__num {
+  text-align: end;
+}
+
 /* Native checkboxes at a usable size. The label around each fills the
    cell's height and reaches back over the cell's start padding, so a tap
    anywhere in the cell ticks it: the target is at least 24px each way
@@ -399,10 +399,6 @@ th.data-table__cell--pinned {
    (below); the input is named by its own aria-label. */
 .data-table__select-all-text {
   @mixin visually-hidden;
-}
-
-.data-table__select input:focus-visible {
-  @mixin focus-ring var(--ring-offset);
 }
 
 .data-table__actions {
@@ -494,7 +490,10 @@ td.data-table__cell--pinned {
   box-shadow: var(--space-3) 0 var(--space-3) calc(-1 * var(--space-2)) rgb(var(--shadow-color) / 0.3);
 }
 
-[dir="rtl"] .data-table__scroll[data-more-start] :is(td, th).data-table__cell--pinned,
+[dir="rtl"] .data-table__scroll[data-more-start] :is(td, th).data-table__cell--pinned {
+  box-shadow: calc(-1 * var(--space-3)) 0 var(--space-3) calc(-1 * var(--space-2)) rgb(var(--shadow-color) / 0.3);
+}
+
 [dir="rtl"] .data-table__scroll[data-more-start]:not(:has(.data-table__cell--pinned)) :is(td, th).data-table__select {
   box-shadow: calc(-1 * var(--space-3)) 0 var(--space-3) calc(-1 * var(--space-2)) rgb(var(--shadow-color) / 0.3);
 }
@@ -563,23 +562,6 @@ td.data-table__cell--pinned {
 
 .data-table__table td:has(.float-escaped) {
   z-index: 7;
-}
-
-/* A panel out of its scroll box: uiFloat.escape() (shared/js/float.js) places
-   it through the CSSOM. Doubled class, because each panel's own rule sets the
-   position, inset and translate this replaces. Its arrow no longer lines up. */
-.js .float-escaped.float-escaped {
-  position: fixed;
-  inset: auto;
-  translate: none;
-  margin: 0;
-  width: max-content;
-  max-width: calc(100vw - 2 * var(--space-4));
-  z-index: var(--z-popover);
-}
-
-.float-escaped > .popover__arrow {
-  display: none;
 }
 
 .data-table__row-actions {
@@ -676,34 +658,15 @@ td.data-table__cell--pinned {
   display: contents;
 }
 
+/* The strip's buttons take the ink-bar look from styles/shared.css. */
 .data-table__row-actions .btn {
   flex: none;
   height: 26px;
   padding-inline: var(--space-2);
   font-size: var(--font-size-xs);
-  background: transparent;
-  border-color: var(--color-text-muted);
-  @supports (color: color-mix(in oklab, red, blue)) {
-    border-color: color-mix(in oklab, var(--color-text-inverse) 22%, transparent);
-  }
-  color: var(--color-text-inverse);
-  box-shadow: none;
 }
 
-.data-table__row-actions .btn:hover {
-  background: var(--color-surface-alt);
-  @supports (color: color-mix(in oklab, red, blue)) {
-    background: color-mix(in oklab, var(--color-text-inverse) 12%, transparent);
-  }
-}
-
-.data-table__row-actions .btn--danger {
-  border-color: var(--color-danger);
-  background: var(--color-danger);
-  color: var(--color-danger-contrast);
-}
-
-.data-table__row-actions .btn--icon {
+.data-table__row-actions .btn.btn--icon {
   border-color: transparent;
 }
 
@@ -711,35 +674,27 @@ td.data-table__cell--pinned {
    end towards the start, so the buttons emerge in place — a clip, not a
    transform, because a transformed box inside the scroll container would
    grow its scrollable overflow for the length of the animation. Closing
-   plays it backwards (`.is-closing`, data-table.js hides on animationend). */
-@keyframes data-table-row-actions-in {
-  from {
-    clip-path: inset(0 0 0 100%);
-  }
-
-  to {
-    clip-path: inset(0);
-  }
-}
-
-@keyframes data-table-row-actions-out {
-  from {
-    clip-path: inset(0);
-  }
-
-  to {
-    clip-path: inset(0 0 0 100%);
-  }
-}
-
+   plays it backwards on the exit curve (`.is-closing`, data-table.js hides
+   on animationend). The keyframes are the shared ui-sweep-* ones
+   (styles/motion.css). */
 .data-table__row-actions:not([hidden]) {
-  animation: data-table-row-actions-in var(--transition-base);
+  animation: ui-sweep-in var(--duration-base) var(--ease-out);
 }
 
 .data-table__row-actions.is-closing {
-  animation-name: data-table-row-actions-out;
-  animation-fill-mode: forwards;
-  pointer-events: none;
+  animation: ui-sweep-out var(--duration-exit) var(--ease-exit) forwards;
+}
+
+/* In a right-to-left row the end is on the left. Not under reduced motion,
+   where the rule below turns the animation off. */
+@media (prefers-reduced-motion: no-preference) {
+  [dir="rtl"] .data-table__row-actions:not([hidden]) {
+    animation-name: ui-sweep-in-rtl;
+  }
+
+  [dir="rtl"] .data-table__row-actions.is-closing {
+    animation-name: ui-sweep-out-rtl;
+  }
 }
 
 @media (prefers-reduced-motion: reduce) {
@@ -828,10 +783,6 @@ th[aria-sort] .data-table__sort {
   text-underline-offset: 0.15em;
 }
 
-.data-table__row-link:focus-visible {
-  @mixin focus-ring var(--ring-offset);
-}
-
 /* A swap of the table that failed (rapid:error): the message and a retry,
    above the rows, in the danger tone. */
 .data-table__error {
@@ -844,10 +795,6 @@ th[aria-sort] .data-table__sort {
   background: var(--color-danger-soft);
   color: var(--color-danger-soft-text);
   font-size: var(--font-size-sm);
-}
-
-.data-table__retry[hidden] {
-  display: none;
 }
 
 /* totals: the table's own foot, the subtotal's look with a firmer rule;
@@ -863,10 +810,6 @@ th[aria-sort] .data-table__sort {
 
 .data-table__table tfoot .data-table__totals > :is(td, th).data-table__cell--pinned {
   z-index: 3;
-}
-
-.data-table__sort:focus-visible {
-  @mixin focus-ring var(--ring-offset);
 }
 
 .data-table__empty {
@@ -911,11 +854,36 @@ th[aria-sort] .data-table__sort {
  * covers the whole card while open. Nothing here needs a script.
  */
 @media screen and (max-width: 767.98px) {
+  /* The cards stand on the page: no frame around them (a box in a box).
+     A transparent border, not none, so nothing moves by a pixel. */
+  .data-table--cards {
+    border-color: transparent;
+    border-radius: 0;
+    background: transparent;
+    box-shadow: none;
+  }
+
   .data-table--cards .data-table__scroll {
     overflow: visible;
     max-height: none;
+    background-color: transparent;
     background-image: none;
     padding: var(--space-3);
+  }
+
+  /* With no frame to stand off from, the cards line up with the column
+     (the block padding stays, as the gap to a toolbar or footer), and the
+     toolbar and footer are plain rows in line with them. Not where
+     something else frames the table (a flush table, a flush Card body, an
+     Explorer): there everything keeps its inset from that frame. */
+  .data-table--cards:where(:not(.data-table--flush, .card__body--flush > *, .explorer:not(.explorer--flat) *)) .data-table__scroll {
+    padding-inline: 0;
+  }
+
+  .data-table--cards:where(:not(.data-table--flush, .card__body--flush > *, .explorer:not(.explorer--flat) *)) > :is(.data-table__toolbar, .data-table__footer) {
+    padding-inline: 0;
+    border-block-width: 0;
+    background: transparent;
   }
 
   .data-table--cards .data-table__table,
@@ -1290,10 +1258,6 @@ th[aria-sort] .data-table__sort {
   color: var(--color-text);
 }
 
-.data-table__expand-toggle:focus-visible {
-  @mixin focus-ring var(--ring-offset);
-}
-
 /* The chevron points along the reading direction and turns down when open. */
 .data-table__expand-toggle svg {
   transition: rotate var(--transition-fast);
@@ -1431,10 +1395,6 @@ th[aria-sort] .data-table__sort {
 
 .data-table__detail-link:hover {
   color: var(--color-accent-strong);
-}
-
-.data-table__detail-link:focus-visible {
-  @mixin focus-ring var(--ring-offset);
 }
 
 [data-detail-inert] > .data-table__detail-skeleton {
@@ -1732,6 +1692,20 @@ th[aria-sort] .data-table__sort {
     border: 0;
   }
 
+  /* A selectable table keeps that row in sight for its select-all (the
+     cards block above): hidden here, it would be a 1px tab stop. Its
+     heading cells stay hidden by the selectable rule. */
+  .data-table--cards.data-table--filters.data-table--selectable .data-table__table thead > tr:first-child {
+    position: static;
+    display: flex;
+    width: auto;
+    height: auto;
+    margin: 0 0 var(--space-3);
+    overflow: visible;
+    clip: auto;
+    white-space: normal;
+  }
+
   .data-table--cards.data-table--filters .data-table__filters {
     display: flex;
     flex-wrap: wrap;
@@ -1788,10 +1762,6 @@ th[aria-sort] .data-table__sort {
   color: inherit;
   text-align: start;
   cursor: pointer;
-}
-
-.data-table__group-toggle:focus-visible {
-  @mixin focus-ring var(--ring-offset);
 }
 
 .data-table__group-toggle svg {

@@ -154,7 +154,7 @@ export function entry(routes: DemoRoutes, _state: CatalogueState): CatalogueEntr
             ${Chat({
               id: "cat-chat-form",
               fill: true,
-              attrs: { class: "flex-1" },
+              attrs: { class: "cat-frame-fill" },
               list: ChatList({
                 id: "cat-chat-form-log",
                 ariaLabel: "Conversation with the assistant",

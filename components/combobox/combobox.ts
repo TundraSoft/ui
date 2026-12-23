@@ -295,6 +295,11 @@ export type ComboboxProps = {
   /** The field is in error (`aria-invalid` and the danger border). Implied by `error`. */
   invalid?: boolean;
   /**
+   * Id(s) of the text that describes the field (a `FormField`'s help or
+   * error, which passes it): added to the input's `aria-describedby`.
+   */
+  describedBy?: string;
+  /**
    * An error message under the field — `RapidFormError.fields[name]`. It
    * sits in the slot form.js reports into, so inside `Form({ validate })`
    * it goes when the field is edited.
@@ -690,7 +695,11 @@ export function Combobox(props: ComboboxProps): Html {
           // own labelledBy goes on it.
           "aria-labelledby": props.labelledBy,
           "aria-invalid": invalid ? "true" : undefined,
-          "aria-describedby": ids(props.error && `${props.id}-error`, props.multi && `${props.id}-selected`),
+          "aria-describedby": ids(
+            props.describedBy,
+            props.error && `${props.id}-error`,
+            props.multi && `${props.id}-selected`,
+          ),
           "data-combobox-action": props.action,
           "data-combobox-load-on-focus": props.action && props.loadOnFocus && !typeOnly ? "" : undefined,
           "data-combobox-open-on": typeOnly ? "type" : undefined,
@@ -879,7 +888,12 @@ function tagField(props: ComboboxProps): Html {
           "aria-required": props.required ? "true" : undefined,
           "aria-invalid": invalid ? "true" : undefined,
           // (The help text stands aside for an error, and is not read with it.)
-          "aria-describedby": ids(props.error && `${props.id}-error`, `${props.id}-selected`, !props.error && hintId),
+          "aria-describedby": ids(
+            props.describedBy,
+            props.error && `${props.id}-error`,
+            `${props.id}-selected`,
+            !props.error && hintId,
+          ),
           "data-combobox-action": hasList ? props.action : undefined,
           "data-combobox-target": hasList && props.action ? `#${listId}` : undefined,
           "data-combobox-open-on": hasList && typeOnly ? "type" : undefined,

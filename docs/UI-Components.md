@@ -148,7 +148,10 @@ Select({
 ```
 
 Looks and behaves like the combobox (field, caret, list, arrow keys) minus free typing. A native `<select>` carries the
-name and is what submits — and what a no-JS page shows. Give it an `id` or `name`.
+name and is what submits — and what a no-JS page shows. Give it an `id` or `name`. Inside a `FormField`, spread the
+field's props (`control: (a) => Select({ ...a, name, options })`): `describedBy` goes on the button and the native
+select as `aria-describedby`, and `labelId` names the native select (`aria-labelledby`) for a page without the script,
+where the label's `for` reaches only the hidden button.
 
 A page script that changes the native control itself — sets its `value` or `disabled`, or **refills its `<option>`s** (a
 list that depends on another field) — dispatches `select:refresh` on it afterwards. The closed field shows the label for
@@ -217,6 +220,12 @@ else the first match, so Enter takes it (arrows move the highlight); a creatable
 matches highlights nothing, so Enter creates. `required` asks for a pick — one option, or at least one token with
 `multi`; typed text that picks nothing does not count — reported by the browser in a plain form and inline by
 `Form({ validate: true })`, worded by `requiredMessage`.
+
+Typed text that picks nothing does not stay behind once focus leaves the field (Tab, a click elsewhere) or the create
+form is cancelled. A multi field empties its text box. A single field takes the option whose label is exactly the text;
+otherwise it goes back to the pick it held before the typing, or empties when it held none, so it never shows text while
+it submits nothing. A tag field turns the text into a tag instead (`tags.addOnBlur`). Inside a `FormField`,
+`describedBy` adds the field's help or error to the input's `aria-describedby`.
 
 A multi combobox leaves its picks out of the list each time it opens or is searched (`hideSelected: false` keeps them,
 ticked); a pick made while the list is open keeps its row until then, so nothing moves under the pointer, and a search
@@ -956,6 +965,10 @@ the form is kept while it is hidden, so it never moves anything when it appears.
 announced politely once; focus stays where it is. Without JS nothing can tell the form is unsaved, so the bar stays up
 with its buttons and without the text.
 
+An edit page that has somewhere to go back to passes `saveBar: { cancelHref: "/settings" }`: a Cancel link
+(`labels.cancel`) takes Discard's place. Following it does not ask about the unsaved edits, since leaving them is what
+it is for.
+
 ```ts
 Form({
   id: "workspace",
@@ -974,8 +987,10 @@ depend on it. A script with its own check calls `uiMotion.shake(control)` for th
 
 **The one field contract.** Every field control takes the same four things, the same way: `invalid` (the danger frame),
 `describedBy` (ids for `aria-describedby`), `required` (+ `requiredMessage`) and `messages` (per-rule text for the
-validator) — Input, Textarea, NumberInput, Otp, Dropzone, Editor and the pickers. `FormField`'s `control` callback
-receives `{ id, describedBy, invalid, required }`; spread it:
+validator) — Input, Textarea, NumberInput, Select, Combobox, Otp, Dropzone, Editor and the pickers. `FormField`'s
+`control` callback receives `{ id, describedBy, invalid, required, labelId }`; spread it. `labelId` is the id of the
+field's `<label>` (`<id>-label`): a Select, a TimePicker and the date, month, date-time and colour pickers put it on the
+native field a page without the script shows, which the label's `for` does not reach.
 
 ```ts
 FormField({
@@ -1007,6 +1022,27 @@ description, content, error, required })` is the `<fieldset>` for a group that o
 cannot name — a set of radios, an address block — with the same error wiring as a field. `FormGrid` is a 12-column grid
 that reads its own width (a container query): narrower than 36rem every field takes the row, whatever the viewport.
 `FormActions` is the button row; it wraps.
+
+**Show a part of a form by value** (`data-show-when`, shared/js/show-when.js): a panel follows another control and is
+shown only while that control holds one of the listed values. The control is a selector, looked up in the panel's form
+first: an id, or `[name=…]` for a radio group. `data-show-value` lists the values, separated by spaces; without it the
+panel shows while the control holds anything (a checked box or switch, a picked radio, a non-empty field).
+
+```ts
+html`${Radio({ name: "pay", value: "card", label: "Card" })}${
+  Radio({ name: "pay", value: "invoice", label: "Invoice" })
+}
+<div data-show-when="[name=pay]" data-show-value="card">${cardFields}</div>
+${Switch({ id: "remind", name: "remind", label: "Send a reminder" })}
+<div data-show-when="#remind">${reminderFields}</div>`;
+```
+
+Radios count their checked value, checkboxes and switches the value of each checked box, a select its value — a kit
+Select fires `change` on its native control, so follow `#<select id>-native`. A hidden panel is `hidden` and every
+control in it is disabled while it is, so it is neither validated nor posted (a control the page disabled itself stays
+disabled). Panels are applied on load, in swapped markup, on every change and after a reset; nothing is announced, since
+the panel appears beside the control that was changed. Without the script every panel shows and posts, so the server
+ignores the fields that do not apply.
 
 `Form` lays its children out as a column of fields (`.form`). A form that is not a column turns that off with
 `layout: false` and brings its own class in `attrs`: a filter bar (`attrs: { class: "d-flex gap-2" }`, or your toolbar's
@@ -1186,6 +1222,16 @@ table and push history — make them point at the page route
 ([why](./UI-Rapid.md#a-pushable-regions-url-is-the-page-route)). Add `data-filter-scope` around it and
 `[data-table-search]` / `[data-table-filter]` controls for client-side filtering with no backend.
 
+The same scope filters anything that is not a table: mark each entry `data-filter-item`. Wrap a set of entries and their
+heading (an FAQ section) in `data-filter-group`: the group is hidden while none of its entries matches and comes back as
+soon as one does. The announced count is still the number of entries.
+
+**Long text.** Cells do not wrap, so one long value (a URL, a description) widens the whole table. Mark that column
+`fill: true`: from 768px it takes the row's spare width and cuts its text short with an ellipsis, and a plain string
+value carries the whole text as the cell's `title` (with `render`, pass a `title` through `cellAttrs`). Use one fill
+column per table. Below 768px it is a plain column again (the table scrolls sideways or turns into cards). A theme puts
+a shadow on the frame with `--data-table-shadow` (default `none`).
+
 **Named, announced, recoverable.** A `title` names the `<table>` (`aria-labelledby`), `ariaLabel` overrides it. Every
 sort link carries `id="<id>-sort-<key>"`, so focus comes back to it after the sort swap; an unsorted sortable heading
 shows a faint pair of chevrons. Selection counts and client-side filter results are announced politely
@@ -1208,9 +1254,11 @@ DataTable<Invoice>({
 
 **On a phone.** With `responsive: "cards"` a selectable table keeps a visible "Select all rows" above the cards, every
 checkbox has a 40px touch target, a selected card is tinted, values start at the same line, and a card without a
-checkbox starts its title where the labels do. In scroll mode below 576px the pinned column scrolls with the rest and
-the actions cell keeps just the kebab, so the window between the sticky cells is wide enough to read; the sticky cells
-cast a shadow while there is more to scroll on their side.
+checkbox starts its title where the labels do. The table's own frame goes, so the cards are not a box inside a box: they
+line up with the column, and the toolbar and footer are plain rows. A flush table, a table in a flush `Card` body and a
+table in an `Explorer` keep their inset, because there something else is the frame. In scroll mode below 576px the
+pinned column scrolls with the rest and the actions cell keeps just the kebab, so the window between the sticky cells is
+wide enough to read; the sticky cells cast a shadow while there is more to scroll on their side.
 
 **The bulk bar overlays the header row** while rows are selected (sticky, inside the scroll box, the select-all cell
 kept above it), so starting or clearing a selection never moves the rows. The trade-off is deliberate: while a selection
@@ -1763,7 +1811,8 @@ a screen reader reads for it. Hovering or focusing a bar dims the others and sho
 the bars (`detail: "tip"` uses the kit's tooltip instead). The bars are one Tab stop: ←/→ step and Home/End jump. Bars
 that start below the fold rise left to right the first time they come into view, and incident days ring twice. Bars
 already on screen at load stay put, and nothing moves under reduced motion. On a phone only the newest half shows, so
-give `phoneStart` as that caption.
+give `phoneStart` as that caption. `entrance: false` keeps the bars still everywhere. Bars printed before they were
+scrolled to print whole either way.
 
 ### [ActivityHeatmap](./reference/components-activity-heatmap.md)
 
@@ -1786,7 +1835,8 @@ through `labels`, month names from the shared list). The grid is one Tab stop: �
 to the first and last day, and the hovered or focused day's words show in the detail line. On a narrow screen the grid
 scrolls sideways and starts at the newest week, with or without script, and the weekday labels stay at the start edge
 while the weeks pass under them (on `--heatmap-ground`, the card colour by default). In forced colours the levels become
-a square of the highlight colour growing from the middle of each box.
+a square of the highlight colour growing from the middle of each box. A grid that starts below the fold grows in, week
+by week, when it comes into view; `entrance: false` keeps it still.
 
 ### [Timeline](./reference/components-timeline.md), [Empty](./reference/components-empty.md), [Skeleton](./reference/components-skeleton.md), [Progress](./reference/components-progress.md)
 
@@ -1819,6 +1869,10 @@ Spinner({ ariaLabel: "Loading rows" });
 A `status` on a timeline item is said as well as drawn ("Done:", "Current step:", "Upcoming:" before the title, `labels`
 words them) and the current step is `aria-current="step"`; leave `status` unset in an activity feed. `tone` changes only
 the marker's colour.
+
+An `Empty`'s title is a `<span>` by default: an empty state inside a list or a table is rarely a section of its own.
+When it stands for a region (a page, a card's whole body), give `headingLevel` (2–6) and the title becomes that heading,
+with the same look, so heading navigation finds it.
 
 `SkeletonTable` and `SkeletonCard` are a polite `role="status"` that says "Loading…" (`labels.loading`).
 
@@ -2193,11 +2247,11 @@ A number span applies from 768px (`col-N`); an object is mobile first — `xs` a
 768px, `lg` from 992px, `xl` from 1200px and `xxl` from 1400px (`col-xs-6 col-md-4 col-xl-3`). `gap` is `sm`, `md` or
 `lg`. `minItem` (`sm` / `md` / `lg` = 12 / 16 / 20rem) needs no spans at all: the grid fits as many columns as hold an
 item that wide. PageHeader, Toolbar and Separator carry **no outer margin**: the parent's gap (a `.stack`, a card body,
-a layout column) or a margin utility spaces them, so they sit flush in a toolbar, a card or a dialog. PageHeader's title
-is an `<h1>` unless `headingLevel` says otherwise (`2`–`6` also tighten it, for a section inside a page). A search field
-in a Toolbar — with its clear button, an icon or a group — sizes like any other field (12–20rem). For the layout classes
-that go with it (`d-flex`, `gap-3`, `mt-4`, `text-truncate`, `hide-md` …) see the utilities layer in
-[Getting Started](./UI-Getting-Started.md#the-grid-and-the-utilities).
+a layout column) or a margin in your own stylesheet spaces them, so they sit flush in a toolbar, a card or a dialog.
+PageHeader's title is an `<h1>` unless `headingLevel` says otherwise (`2`–`6` also tighten it, for a section inside a
+page). A search field in a Toolbar — with its clear button, an icon or a group — sizes like any other field (12–20rem).
+For the ten layout helpers that go with it (`stack`, `cluster`, `text-truncate`, `hide-md` …), and how to write anything
+else with the tokens, see [Getting Started](./UI-Getting-Started.md#the-grid-and-the-utilities).
 
 ### [Tabs](./reference/components-tabs.md), [Collapsible](./reference/components-collapsible.md), [Wizard](./reference/components-wizard.md)
 
@@ -2224,16 +2278,19 @@ Wizard({
 ```
 
 Tabs have roving tabindex, Home/End, and a `#tab-<id>` deep link that activates the tab on load (blurring it, so a
-sidebar link does not paint a focus ring). A collapsible row is a native `<details>` whose `<summary>` is the trigger,
-so it opens and closes with no script at all; an accordion's rows share a `name` (the accordion's id), which browsers
-that support it make exclusive natively. The script adds the height animation, animated exclusivity and deep links. The
-`<h3>` inside the summary is for heading navigation only: the row reads in the surrounding text's type (an FAQ row, not
-a heading), so set the size on the container if a row should be larger. A row's `id` is on its root, so `/faq#plans`
-lands on it (and Chromium opens a closed row for a fragment inside it, even without the script); with the script, a hash
-naming a row (or anything inside one) opens it on arrival — before first paint, with no transition — and on hashchange,
-closing the rest of its accordion. `headingLevel` (2–6, default 3; on an Accordion for every row) fits the row's heading
-to the page's outline without changing its size, `meta` puts a count, a badge or a short value between the title and the
-mark, and `Accordion({ multiple: true })` drops the shared name so any number of rows stay open.
+sidebar link does not paint a focus ring). A horizontal strip longer than its box scrolls sideways with no scrollbar,
+and the end that hides more tabs fades out (`data-more-start` / `data-more-end` on `.tabs__list`), so a mouse user can
+see there is more; `TabLinks` does the same, and a vertical list never fades. On a touch screen (`pointer: coarse`)
+every tab is at least 44px tall. A collapsible row is a native `<details>` whose `<summary>` is the trigger, so it opens
+and closes with no script at all; an accordion's rows share a `name` (the accordion's id), which browsers that support
+it make exclusive natively. The script adds the height animation, animated exclusivity and deep links. The `<h3>` inside
+the summary is for heading navigation only: the row reads in the surrounding text's type (an FAQ row, not a heading), so
+set the size on the container if a row should be larger. A row's `id` is on its root, so `/faq#plans` lands on it (and
+Chromium opens a closed row for a fragment inside it, even without the script); with the script, a hash naming a row (or
+anything inside one) opens it on arrival — before first paint, with no transition — and on hashchange, closing the rest
+of its accordion. `headingLevel` (2–6, default 3; on an Accordion for every row) fits the row's heading to the page's
+outline without changing its size, `meta` puts a count, a badge or a short value between the title and the mark, and
+`Accordion({ multiple: true })` drops the shared name so any number of rows stay open.
 
 A wizard marks the current step `aria-current="step"`, a done one with a check and an `error` one with a "!", each state
 also in words for a screen reader. A done or error step with `href` is a link back to its page; the current and coming
@@ -2329,9 +2386,9 @@ Figure({ media: html`<img src="…" alt="" />`, caption: "The old pier at dawn."
 ```
 
 A separator is a rule with an optional centred label (`role="separator"` named by its label, or `ariaLabel` when the
-label is markup; or decorative). It has no margin of its own: the parent's gap or a margin utility (`.my-4`) spaces it.
-`beam: true` sends a soft light along a horizontal rule from the reading start every few seconds, and the label's words
-light up as it passes (a masked, `aria-hidden` lit copy over the rule; `--separator-beam-color`,
+label is markup; or decorative). It has no margin of its own: the parent's gap or a margin in your own stylesheet spaces
+it. `beam: true` sends a soft light along a horizontal rule from the reading start every few seconds, and the label's
+words light up as it passes (a masked, `aria-hidden` lit copy over the rule; `--separator-beam-color`,
 `--separator-beam-text`, `--separator-beam-duration`); it is off under reduced motion, in forced colours and on paper. A
 ratio box keeps an `<iframe>`, `<video>` or image at `16x9`, `4x3`, `1x1`, `21x9`, `3x4` or `9x16`; a figure is media
 with a caption at `start`, `center`, `end` or `wide` (bleeds to the container) in three size steps, its media clipped to
@@ -2381,6 +2438,19 @@ Menu({
 });
 Breadcrumb({ items: [{ label: "Home", href: "/" }, { label: "Settings", href: "/settings" }, { label: "Profile" }] });
 ```
+
+The phone-menu button sits right after the brand. `toggle: "end"` moves it to the bar's trailing edge (it stays right
+before its menu in the Tab order), and `toggle: false` renders no button: the links and `menuActions` are then not shown
+below 768px at all, for a page that offers its navigation another way there (a DocsLayout drawer, a tab bar). A
+DocsLayout's drawer button takes `drawerIcon` so the two buttons do not look alike (`Icon("columns", { size: 20 })`).
+
+On a touch screen (`pointer: coarse`) the kit's navigation controls are 44px targets: the Navbar and SidebarToggle
+buttons (with a negative margin, so the bar keeps its height), the sidebar's close and collapse buttons, menu rows,
+breadcrumb links, pagination links and SiteFooter links.
+
+A Dropdown in a Sidebar's `head` or `foot` lifts the sidebar above the content while it is open (`sidebar--panel-open`),
+so its panel never paints under the page beside it. In the drawer, Escape closes whatever is open inside it first (a
+Dropdown, a Popover, a Select's list, a date picker) and the drawer on the next press.
 
 A `MenuItem.badge` (a count, a short status, or any `Html`) sits after the label, outside `.menu__link-label`, so the
 collapsed sidebar's tooltips and flyout titles read the label alone. The rail hides badges; a `danger` one (or
@@ -2668,7 +2738,10 @@ A list group is a real list of links, buttons or text rows with an active row, s
 right-aligned meta; `size` is `sm`, `md` or `lg`. **ListGroup or Menu?** A list group is content: rows to pick one of
 (settings sections, search results, a mailbox list), its `active` row `aria-current="true"`. The site's navigation is a
 `Menu` (or a `Sidebar`, which is one), whose current link is `aria-current="page"` and which follows a rAPId push; use
-it for anything that moves between pages of the app. Both draw the current row the same way. `dismissible: true` (or per
+it for anything that moves between pages of the app. Both draw the current row the same way. A link or button row can
+carry `actions` (a `Button`, a `CopyButton`, a `Dropdown`) at its end: the label becomes the link, stretched over the
+whole row, so the row keeps its hit area and hover while the actions above it take their own clicks — nothing
+interactive sits inside the link. An item's `icon` takes an icon name as well as markup. `dismissible: true` (or per
 row) lets rows be swiped away: drag or flick a row sideways and a layer behind it fills in from the side it uncovers,
 turning the danger colour with "Release to dismiss" once a third of the row is past; let go there and it flies off and
 folds away. With a mouse a × shows on hover, and Delete (or Backspace) on the focused row does the same, focus moving to
@@ -2743,6 +2816,11 @@ hovers to `--color-danger-strong` (a theme that sets `--color-danger` sets it to
 Any button can be a swap:
 `attrs: { "data-action": "/fragments/toast",
 "data-target": "#toast-region", "data-swap": "append" }`.
+
+**A print button** is `[data-print-page]`: a click opens the browser's print dialog, and the button itself is left off
+paper. It needs the script, so render it `js-only`:
+`Button({ label: "Print", attrs: { "data-print-page": "", class: "js-only" } })`. It is not the same hook as
+`data-print="hide"`, which leaves any element off paper ([print](./UI-Getting-Started.md)).
 
 ```ts
 Button({ label: "Delete project", variant: "danger", hold: true }); // hold for 1.2 s to confirm
@@ -3324,6 +3402,62 @@ scripts the bundle inserts. The page's nonce is not copied onto the loaders: the
 would let injected markup load a trusted script. In a rAPId app pass the props to `createCoreTemplate({ consent })` and
 every page carries it.
 
+### [UnlockSequence](./reference/components-unlock.md), [LockScreen](./reference/components-lock-screen.md)
+
+```ts
+AuthLayout({
+  brand: html`<strong>Acme</strong>`,
+  sequence: { effect: "doors", arrive: true }, // or "vanish" | "disintegrate" | "fold"
+  content: Card({
+    title: "Sign in",
+    body: Form({
+      attrs: { id: "unlock-form", ...unlockFormAttrs({ action: "/auth/unlock", target: "#unlock-form" }) },
+      content: passwordField,
+    }),
+  }),
+});
+// The route answers a right password with 200 + UnlockOpen({ next: "/dashboard" }),
+// a wrong one with 422 + the form again (its field error set).
+```
+
+The sign-in card plays a short sequence around the post: the card goes away while the server checks, the seal (a padlock
+by default, `mark` for your own SVG; strokes with `pathLength="1"` draw themselves on `arrive`) waits with a pill saying
+"Verifying…", then the frame opens or refuses. `effect` picks how the card goes: `doors` (two panels meet behind the
+card, the card folds into the seal, the seal moves to the middle; on success the panels slide apart), `vanish` (shrink,
+blur, fade), `disintegrate` (the card breaks into tiles that drift up and towards the line's end, from its start edge —
+tiles are `aria-hidden`, `inert` copies with ids and names stripped, clipped through the CSSOM) and `fold` (the card
+folds back on its top edge). A refusal brings the card back, shakes the seal and puts focus on the invalid field, the
+password, or the first field; a request that fails without a reply also shows the frame's alert (`labels.failed`). The
+pill is a polite status region worded by `labels` (`locked`, `verifying`, `unlocked`, `error`). Reduced motion keeps the
+states and the words and moves nothing; without the script or the runtime the form simply posts. `UnlockSequence` is the
+frame on its own; `unlockFormAttrs()` gives the form its plain `method="post"` and rAPId hooks
+(`data-swap-status="422"`). `unlock:state` and the cancelable `unlock:open` (`detail.next`) bubble from the frame. The
+contract with the server is in [the rAPId guide](./UI-Rapid.md#signing-in-with-the-unlock-sequence).
+
+```ts
+createCoreTemplate({
+  lockScreen: (data, view) =>
+    session(view) && {
+      user: { name: "Ada Lovelace", detail: "ada@example.com" },
+      idle: 15, // minutes without input
+      lockAction: "/session/lock", // told on every lock (POST)
+      sync: true, // lock and unlock every tab of this site together
+      signOut: { action: "/sign-out", csrfToken },
+      content: unlockForm, // a Form posting to the unlock route, as above
+    },
+});
+html`<button data-lock-now>Lock</button>`; // anywhere
+```
+
+`LockScreen` covers the app in place, so nothing typed on the page is lost: a modal dialog that Escape, the backdrop and
+a close request never dismiss. It locks after `idle` minutes with no input (wall time, so a hidden tab locks when it is
+shown again), on a `[data-lock-now]` click, or at once when the server renders it `locked`. Each lock starts a fresh
+copy of the unlock form (kept in a `<template>`) and plays the frame's arrival; an unlock reply without `next` closes it
+and focus goes back where it was. Sign out is a POST with the CSRF field. `lock:locked` and `lock:unlocked` bubble from
+the dialog with `detail.reason` (`idle`, `demand`, `server`, `tab`); `uiLockScreen.lock()` / `.unlock()` for scripts.
+The server must refuse every request while the session is locked: the lock screen is the face of that rule, not the
+rule.
+
 ### [LiveStatus](./reference/components-live-status.md), [LoadingBar](./reference/components-loading-bar.md)
 
 ```ts
@@ -3566,6 +3700,16 @@ html`<form method="post" action="/checkout">${
 Without the script both prices show, the seat field still posts and the per-seat price line stands in for the total,
 which is hidden (`@media (scripting: none)`). Under reduced motion the digits change without rolling and the badge only
 fades.
+
+`amountYearly` is a monthly figure, so on Yearly a plan reads "$47 a month" and nothing yet says what the year costs.
+`toggle.billedYearly: true` adds a line under each such plan's price, shown only while Yearly is picked: "$564 billed
+yearly" (`labels.billedYearly`, `{amount}` is the figure), which is `amountYearly` × 12, times the seat count on a plan
+with `seats` (kept current as the count changes), in the table's currency and locale. Without the script it shows under
+the two prices.
+
+Side by side, the plans share their rows (CSS subgrid): every price starts at the same height and every action sits on
+the same line, however the names and descriptions wrap. A browser without subgrid stacks each plan as a column; set
+`--pricing-head-min-height` there to give every head one height.
 
 ### [Section](./reference/components-section.md)
 

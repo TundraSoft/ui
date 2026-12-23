@@ -57,6 +57,14 @@ export type ColorPickerProps = {
   inline?: boolean;
   /** Accessible name of the trigger and the panel. @default `labels.label`, "Colour" */
   ariaLabel?: string;
+  /**
+   * Id of the visible label that names the field (FormField passes it as
+   * `labelId`): the trigger and the no-script native input take it as
+   * `aria-labelledby`, which wins over `ariaLabel`.
+   */
+  labelId?: string;
+  /** Id(s) of the text that describes the field (a `FormField`'s help or error): `aria-describedby` on the trigger and the native input. */
+  describedBy?: string;
   /** Built-in text, any subset replaced (see {@link ColorPickerLabels}). */
   labels?: Partial<ColorPickerLabels>;
   disabled?: boolean;
@@ -106,6 +114,8 @@ export function ColorPicker(props: ColorPickerProps): Html {
       value: value.startsWith("#") && value.length === 7 ? value : undefined,
       disabled: props.disabled ? "" : undefined,
       "aria-label": label,
+      "aria-labelledby": props.labelId,
+      "aria-describedby": props.describedBy,
     })
   }>`;
   const trigger = props.inline ? "" : html`
@@ -117,6 +127,8 @@ export function ColorPicker(props: ColorPickerProps): Html {
         "aria-expanded": "false",
         "aria-controls": `${id}-panel`,
         "aria-label": label,
+        "aria-labelledby": props.labelId,
+        "aria-describedby": props.describedBy,
         disabled: props.disabled ? "" : undefined,
       })}><span class="color-picker__swatch" aria-hidden="true"></span><span class="color-picker__text" data-color-picker-text>${value}</span></button>
   `;

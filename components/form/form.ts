@@ -12,6 +12,8 @@ export type FormLabels = {
   unsaved: string;
   /** The save bar's reset button. @default "Discard" */
   discard: string;
+  /** The save bar's Cancel link, in place of Discard (`saveBar: { cancelHref }`). @default "Cancel" */
+  cancel: string;
   /** The save bar's submit button. @default "Save" */
   save: string;
 };
@@ -21,7 +23,18 @@ export const FORM_LABELS: FormLabels = {
   mismatch: "Does not match",
   unsaved: "Unsaved changes",
   discard: "Discard",
+  cancel: "Cancel",
   save: "Save",
+};
+
+/** Options of `Form({ saveBar })` beyond `true`. */
+export type FormSaveBar = {
+  /**
+   * Render a Cancel link to this URL (`labels.cancel`) in place of the
+   * Discard reset button: the way out of an edit page. Following it does
+   * not ask about the unsaved edits — leaving them is what it is for.
+   */
+  cancelHref?: string;
 };
 
 export type FormProps = {
@@ -75,9 +88,11 @@ export type FormProps = {
    * above the safe area and a `RailLayout` phone tab bar
    * (`--layout-tabbar-height`); its room at the form's end is kept while it
    * is hidden, so showing it moves nothing. Without JS it stays up, buttons
-   * only, since nothing can tell the form is unsaved. @default false
+   * only, since nothing can tell the form is unsaved. An object turns it
+   * on with options: `{ cancelHref }` puts a Cancel link where Discard
+   * was. @default false
    */
-  saveBar?: boolean;
+  saveBar?: boolean | FormSaveBar;
   /**
    * The kit's form layout: the `.form` class, a column of fields with a gap
    * between them. `false` renders no class of the kit's own, so the
@@ -119,12 +134,20 @@ export function CsrfField(props: { token?: string; name?: string }): Html {
 }
 
 /** The save bar `Form({ saveBar })` renders as the form's last child; form.js shows it while the form is unsaved. */
-function SaveBar(l: FormLabels): Html {
+function SaveBar(l: FormLabels, opts: FormSaveBar): Html {
   return html`
     <div class="form-savebar" role="region" aria-label="${l.unsaved}"
       data-form-savebar><span class="form-savebar__text">${l
         .unsaved}</span><span class="sr-only" aria-live="polite" data-form-savebar-live></span><span class="form-savebar__actions">${Button(
-          { label: l.discard, variant: "ghost", size: "sm", type: "reset" },
+          opts.cancelHref
+            ? {
+              label: l.cancel,
+              variant: "ghost",
+              size: "sm",
+              href: opts.cancelHref,
+              attrs: { "data-form-savebar-cancel": "" },
+            }
+            : { label: l.discard, variant: "ghost", size: "sm", type: "reset" },
         )}${Button({
           label: l.save,
           variant: "primary",
@@ -137,7 +160,8 @@ function SaveBar(l: FormLabels): Html {
 
 export function Form(props: FormProps): Html {
   const l = resolveLabels(FORM_LABELS, props.labels);
-  const saveBar = props.saveBar === true && !props.autosubmit;
+  const saveBar = Boolean(props.saveBar) && !props.autosubmit;
+  const saveBarOpts: FormSaveBar = typeof props.saveBar === "object" ? props.saveBar : {};
   const guard = props.guard || saveBar;
   const attrs: Attrs = mergeAttrs(props.attrs, {
     id: props.id,
@@ -157,6 +181,6 @@ export function Form(props: FormProps): Html {
       name: props.csrfField,
     })}${props
       .error && FormErrorAlert(props.error, { labels: props.fieldLabels, ids: props.fieldIds })}${props
-      .content}${saveBar && SaveBar(l)}</form>
+      .content}${saveBar && SaveBar(l, saveBarOpts)}</form>
   `;
 }

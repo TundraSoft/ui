@@ -70,6 +70,8 @@ bar), which it passes on to the `ComboboxList` it renders.
 | `placeholder` | `string` |  |  |
 | `options` | `SelectOption[]` | yes |  |
 | `ariaLabel` | `string` |  | Accessible name when no `<label for>` points at the control — a toolbar filter. It names the visible button and the native select. |
+| `describedBy` | `string` |  | Id(s) of the help or error text that describes the field (FormField passes it): `aria-describedby` on the visible button and on the native select. |
+| `labelId` | `string` |  | Id of the visible label that names the field (FormField passes it as `labelId`). Its `<label for>` reaches the button; this names the native select a page without the script shows (`aria-labelledby`). |
 | `disabled` | `boolean` |  |  |
 | `required` | `boolean` |  |  |
 | `requiredMessage` | `string` |  | The message for a missing required value (`data-msg-required`). Shown on the visible field — by form.js in a `Form({ validate })`, and in a plain form too, where the browser cannot show its own bubble on a hidden native control. @default the browser's text |

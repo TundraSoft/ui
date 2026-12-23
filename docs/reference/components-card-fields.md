@@ -97,7 +97,7 @@ CardFields({
 <div class="card-fields" data-card-fields data-luhn="" data-label-luhn="Check the card number." data-label-expired="This card has expired." data-label-expiry-format="Enter MM/YY" data-label-amex="Amex" data-label-visa="Visa" data-label-mastercard="Mastercard" data-label-discover="Discover" data-label-diners="Diners" data-label-jcb="JCB">
   <div class="form-grid">
     <div class="form-field">
-      <label class="form-field__label" for="card-number">
+      <label class="form-field__label" for="card-number" id="card-number-label">
         Card number
         <span class="form-field__required" aria-hidden="true">*</span>
       </label>
@@ -107,21 +107,21 @@ CardFields({
       </div>
     </div>
     <div class="form-field form-grid__col-6">
-      <label class="form-field__label" for="card-expiry">
+      <label class="form-field__label" for="card-expiry" id="card-expiry-label">
         Expiry
         <span class="form-field__required" aria-hidden="true">*</span>
       </label>
       <input type="text" class="input" inputmode="numeric" data-card-expiry="" id="card-expiry" name="card-expiry" placeholder="MM/YY" required="" maxlength="5" pattern="(0[1-9]|1[0-2])/[0-9]{2}" autocomplete="cc-exp">
     </div>
     <div class="form-field">
-      <label class="form-field__label" for="card-name">
+      <label class="form-field__label" for="card-name" id="card-name-label">
         Name on card
         <span class="form-field__required" aria-hidden="true">*</span>
       </label>
       <input type="text" class="input" data-card-name="" id="card-name" name="card-name" required="" autocomplete="cc-name">
     </div>
     <div class="form-field form-grid__col-6">
-      <label class="form-field__label" for="card-cvc">
+      <label class="form-field__label" for="card-cvc" id="card-cvc-label">
         CVC
         <span class="form-field__required" aria-hidden="true">*</span>
       </label>
@@ -143,7 +143,7 @@ CardFields({ name: "stored", fields: ["number", "expiry"] })
 <div class="card-fields" data-card-fields data-label-luhn="Check the card number" data-label-expired="This card has expired" data-label-expiry-format="Enter MM/YY" data-label-amex="Amex" data-label-visa="Visa" data-label-mastercard="Mastercard" data-label-discover="Discover" data-label-diners="Diners" data-label-jcb="JCB">
   <div class="form-grid">
     <div class="form-field">
-      <label class="form-field__label" for="stored-number">
+      <label class="form-field__label" for="stored-number" id="stored-number-label">
         Card number
         <span class="form-field__required" aria-hidden="true">*</span>
       </label>
@@ -153,7 +153,7 @@ CardFields({ name: "stored", fields: ["number", "expiry"] })
       </div>
     </div>
     <div class="form-field form-grid__col-6">
-      <label class="form-field__label" for="stored-expiry">
+      <label class="form-field__label" for="stored-expiry" id="stored-expiry-label">
         Expiry
         <span class="form-field__required" aria-hidden="true">*</span>
       </label>

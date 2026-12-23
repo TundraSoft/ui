@@ -23,7 +23,8 @@ export type StackedLayoutProps = {
    * gutter (and, from 1400px, capped at `--layout-max-width`); `boxed` caps
    * and centres the column; `bleed` drops the column's padding and gap so
    * each section spans the viewport and sets its own inner width — a
-   * marketing page of full-width bands.
+   * marketing page of full-width bands. The footer loses its padding and
+   * top rule the same way, so a footer band spans the viewport too.
    */
   width?: StackedLayoutWidth;
   /** @default "full" */

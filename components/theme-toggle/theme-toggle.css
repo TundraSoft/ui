@@ -1,0 +1,18 @@
+/*
+ * Theme toggle faces (shared/js/theme-toggle.js keeps
+ * `data-theme-current` on every `[data-theme-toggle]`): a child marked
+ * `data-theme-when="light"` shows only while the page is light, one marked
+ * `"dark"` only while it is dark. Before the script has run there is no
+ * `data-theme-current`, and the light face shows. Works on any toggle, not
+ * only `ThemeToggle()`'s.
+ */
+[data-theme-toggle]:not([data-theme-current="dark"]) [data-theme-when="dark"],
+[data-theme-toggle][data-theme-current="dark"] [data-theme-when="light"] {
+  display: none;
+}
+
+.theme-toggle__face {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+}

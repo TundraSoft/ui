@@ -134,13 +134,13 @@ import { PageHeader } from "@tundralibs/ui/page-header";
 
 const Projects = template<{ items: { name: string; owner: string }[] }>(
   (data) =>
-    html`${PageHeader({ title: "Projects", attrs: { class: "mb-6" } })}${
+    html`<div class="stack stack--lg">${PageHeader({ title: "Projects" })}${
       Grid({
         items: data.items.map((p) =>
           GridCol({ span: 4, content: Card({ title: p.name, subtitle: p.owner, href: `/projects/${p.name}` }) })
         ),
       })
-    }`,
+    }</div>`,
   "Projects",
 );
 
@@ -263,6 +263,36 @@ text, or an empty body when fine — the example app's route is three lines.
 
 `Input({ type: "date" })` renders the `DatePicker` (its hidden input carries the name and ISO value); `Otp` submits one
 `autocomplete="one-time-code"` field; `Editor` submits Markdown or HTML through its textarea.
+
+---
+
+## Signing in with the unlock sequence
+
+`AuthLayout({ sequence })`, an `UnlockSequence` and the `LockScreen` all speak to the server the same way:
+
+- The form carries `unlockFormAttrs({ action, target })`: `method="post"` and `action` (no-JS posts), plus
+  `data-action`, `data-target` (the form's own id), `data-swap="outer"` and `data-swap-status="422"`, so the runtime
+  swaps a refusal in instead of treating it as an error.
+- When the runtime's `rapid:request` says the post left, the frame goes `verifying`; it stays there at least
+  `data-unlock-min` ms (560 by default, none under reduced motion) so the effect reads, even on a fast reply.
+- **200 with `UnlockOpen({ next })`**: the frame plays `open`, then loads `next` (same origin only). Without `next` it
+  fires `unlock:open` and stays open (a LockScreen closes). Cancel `unlock:open` to take over the navigation.
+- **422 with the form again** (field errors set, §6): the frame refuses, the card comes back, focus goes to the field.
+- **Any other failure** (`rapid:error`: a 5xx, a network error): the frame refuses and shows its alert.
+- **A redirect** (`rapid-redirect`) is the runtime's: the browser leaves at once, with no opening played.
+- **No script or no runtime**: a normal post. Answer a right password with a redirect (PRG) and a wrong one with the
+  whole page rendered with `sequence: { state: "error" }`, which reads "Still locked" without any script.
+
+```ts
+app.post("/auth/unlock", { template: SignInPage }, async (ctx) => {
+  const ok = await verify(ctx);
+  if (!ctx.isSwap) return ok ? { redirect: "/dashboard" } : { status: 422, content: { error: true } };
+  return ok ? { content: { reply: "open" } } : { status: 422, content: { reply: "form", error: true } };
+});
+```
+
+The example app's `/auth/unlock` is this route in full (`examples/app/app.ts`), and `/fragments/lock` is the lock action
+a `LockScreen` posts to.
 
 ---
 

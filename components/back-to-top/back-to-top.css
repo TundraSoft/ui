@@ -29,10 +29,6 @@
   transform: scale(0.96);
 }
 
-.back-to-top:focus-visible {
-  @mixin focus-ring var(--ring-offset);
-}
-
 .back-to-top.is-closing {
   animation: ui-sink-out var(--duration-exit) var(--ease-exit) forwards;
 }

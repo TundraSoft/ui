@@ -80,23 +80,9 @@
   animation: ui-fade-out var(--duration-exit) var(--ease-exit) forwards;
 }
 
-.modal__header {
-  flex: 0 0 auto;
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: var(--space-3);
-  padding: var(--space-4);
-  border-bottom: var(--border-width) solid var(--color-border);
-}
-
-.modal__title {
-  font-size: var(--font-size-lg);
-  font-weight: var(--font-weight-semibold);
-}
-
+/* The header, title, body and footer are the dialog shell, and the × the
+   close button, in styles/shared.css (shared with the sheet). */
 .modal__close {
-  @mixin close-button;
   color: var(--color-text-muted);
   font-size: var(--font-size-xl);
   line-height: 1;
@@ -104,27 +90,6 @@
 
 .modal__close:hover:where(:not(:disabled, [aria-disabled="true"])) {
   color: var(--color-text);
-}
-
-.modal__close:focus-visible {
-  @mixin focus-ring var(--ring-offset);
-}
-
-.modal__body {
-  flex: 1 1 auto;
-  min-height: 0;
-  overflow-y: auto;
-  overscroll-behavior: contain;
-  padding: var(--space-4);
-}
-
-.modal__footer {
-  flex: 0 0 auto;
-  display: flex;
-  justify-content: flex-end;
-  gap: var(--space-2);
-  padding: var(--space-4);
-  border-top: var(--border-width) solid var(--color-border);
 }
 
 /* ConfirmModal: a question and two buttons, nothing to scroll. */
@@ -193,12 +158,4 @@
   gap: var(--space-2);
   margin-top: var(--space-3);
   font-size: var(--font-size-sm);
-}
-
-.modal__type[hidden] {
-  display: none;
-}
-
-.modal__text[hidden] {
-  display: none;
 }

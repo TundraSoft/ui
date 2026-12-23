@@ -14,7 +14,7 @@ that plug straight into `Application.initialize`.
   type, pinned, on the library's tokens), and a marketing set — hero, feature grid, pricing, testimonials, carousel,
   lightbox, scroll reveal, count-up, pinned scroll steps — all moving on one set of motion tokens, with opt-in effects
   (ripple, magnetic pull, tilt, spotlight, confetti, a gliding focus ring, shared-element morphs), plus a 12-column grid
-  with spans per breakpoint and a small utilities layer.
+  with spans per breakpoint and ten layout helpers (`stack`, `cluster`, `text-truncate`, `hide-*`).
 - **Layouts** (8): stacked, sidebar, rail, split, article, docs, auth, focus — each defined at every viewport band from
   phones to ultrawide.
 - **Themes**: tokens only. A theme is one stylesheet loaded after the bundle; dark mode is built in.

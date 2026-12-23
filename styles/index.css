@@ -20,6 +20,7 @@
 @import "../layouts/auth/auth.css" layer(layouts);
 @import "../layouts/focus/focus.css" layer(layouts);
 
+@import "./shared.css" layer(components);
 @import "../components/card/card.css" layer(components);
 @import "../components/card-grid/card-grid.css" layer(components);
 @import "../components/button/button.css" layer(components);
@@ -37,6 +38,7 @@
 @import "../components/sidebar/sidebar.css" layer(components);
 @import "../components/grid/grid.css" layer(components);
 @import "../components/tabs/tabs.css" layer(components);
+@import "../components/theme-toggle/theme-toggle.css" layer(components);
 @import "../components/collapsible/collapsible.css" layer(components);
 @import "../components/dropdown/dropdown.css" layer(components);
 @import "../components/wizard/wizard.css" layer(components);
@@ -161,3 +163,5 @@
    overflow and a hold fill's clip win over a component's own rules. */
 @import "../components/effects/effects.css" layer(components);
 @import "../components/uptime-bar/uptime-bar.css" layer(components);
+@import "../components/unlock/unlock.css" layer(components);
+@import "../components/lock-screen/lock-screen.css" layer(components);

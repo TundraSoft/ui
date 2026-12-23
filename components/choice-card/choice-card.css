@@ -101,8 +101,7 @@
   text-align: end;
 }
 
-.choice-card--sm .choice-card__label,
-.choice-card--sm .choice-card__aside {
+.choice-card--sm .choice-card__label {
   font-size: var(--font-size-sm);
 }
 

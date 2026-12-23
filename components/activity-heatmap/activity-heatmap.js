@@ -55,6 +55,7 @@
       to.focus();
     });
 
+    if (root.hasAttribute("data-heatmap-still")) return;
     const box = grid.getBoundingClientRect();
     if (box.top < innerHeight && box.bottom > 0) return;
     days().forEach((day, i) => day.style.setProperty("--w", String(Math.floor(i / 7))));

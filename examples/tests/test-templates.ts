@@ -9,6 +9,7 @@
 import { type Html, html, render } from "@tundralibs/rapid/ui";
 import { pathExists, readTextFile } from "@tundralibs/compat/file";
 import { exit } from "@tundralibs/compat/runtime";
+import postcss from "postcss";
 import { Button } from "../../components/button/button.ts";
 import { Combobox, ComboboxList } from "../../components/combobox/combobox.ts";
 import { DataTable, DataTableCellEditor, DataTableRows, RowActions } from "../../components/data-table/data-table.ts";
@@ -2647,6 +2648,7 @@ if (await pathExists("dist/ui.js") && await pathExists("dist/ui.css")) {
   const { ALERT_LABELS, Alert } = await import("../../components/alert/alert.ts");
   const { AVATAR_LABELS, Avatar } = await import("../../components/avatar/avatar.ts");
   const { BACK_TO_TOP_LABELS, BackToTop } = await import("../../components/back-to-top/back-to-top.ts");
+  const { THEME_TOGGLE_LABELS, ThemeToggle } = await import("../../components/theme-toggle/theme-toggle.ts");
   const { CHIP_LABELS, Chip } = await import("../../components/badge/badge.ts");
   const { BANNER_LABELS, Banner } = await import("../../components/banner/banner.ts");
   const { BREADCRUMB_LABELS, Breadcrumb } = await import("../../components/breadcrumb/breadcrumb.ts");
@@ -2767,6 +2769,14 @@ if (await pathExists("dist/ui.js") && await pathExists("dist/ui.css")) {
     BACK_TO_TOP_LABELS,
     out(BackToTop({ labels: marked(BACK_TO_TOP_LABELS) })),
   );
+  {
+    const l = marked(THEME_TOGGLE_LABELS);
+    await translated(
+      "ThemeToggle",
+      THEME_TOGGLE_LABELS,
+      out(html`${ThemeToggle({ labels: l })}${ThemeToggle({ text: true, labels: l })}`),
+    );
+  }
   await translated("Chip", CHIP_LABELS, out(Chip({ label: "1", removable: true, labels: marked(CHIP_LABELS) })));
   await translated(
     "Banner",
@@ -3021,7 +3031,8 @@ if (await pathExists("dist/ui.js") && await pathExists("dist/ui.css")) {
   await translated(
     "Form",
     FORM_LABELS,
-    out(PlainForm({ validate: true, saveBar: true, content: html``, labels: marked(FORM_LABELS) })),
+    out(PlainForm({ validate: true, saveBar: true, content: html``, labels: marked(FORM_LABELS) })) +
+      out(PlainForm({ saveBar: { cancelHref: "/" }, content: html``, labels: marked(FORM_LABELS) })),
     { script: "components/form/form.js" },
   );
   {
@@ -4328,7 +4339,7 @@ if (await pathExists("dist/ui.js") && await pathExists("dist/ui.css")) {
   );
   labelled("PricingTable", PRICING_LABELS, (labels) =>
     PricingTable({
-      toggle: { monthly: "1", yearly: "2", save: true },
+      toggle: { monthly: "1", yearly: "2", save: true, billedYearly: true },
       plans: [
         {
           name: "1",
@@ -6197,8 +6208,35 @@ if (await pathExists("dist/ui.js") && await pathExists("dist/ui.css")) {
   const utils = await read("styles/utilities.css");
   check(/min-width: 1200px\)\s*\{\s*\.grid > \.col-xl-1/.test(grid), "grid.css: col-xl-* starts at 1200px");
   check(/min-width: 1400px\)\s*\{\s*\.grid > \.col-xxl-1/.test(grid), "grid.css: col-xxl-* starts at 1400px");
-  check(/min-width: 1200px\)\s*\{\s*\.d-xl-none/.test(utils), "utilities.css: d-xl-* starts at 1200px");
-  check(/\.d-xxl-none/.test(utils), "utilities.css: d-xxl-* exists");
+  // The utilities layer is closed: ten helpers, each doing more than one thing. Anything else (a margin, a gap,
+  // an alignment, a surface) belongs in the page's or the theme's own stylesheet, written with the tokens.
+  {
+    const kept = [
+      "cluster",
+      "hide-lg",
+      "hide-lg-up",
+      "hide-md",
+      "hide-md-up",
+      "hide-sm",
+      "stack",
+      "stack--lg",
+      "stack--sm",
+      "text-truncate",
+    ];
+    const selectors = utils.replace(/\/\*[\s\S]*?\*\//g, "").match(/[^{}]+(?=\{)/g) ?? [];
+    const declared = [
+      ...new Set(
+        selectors.filter((sel) => !sel.trim().startsWith("@"))
+          .flatMap((sel) => [...sel.matchAll(/\.(-?[_a-zA-Z][\w-]*)/g)].map((m) => m[1]!)),
+      ),
+    ].sort();
+    check(
+      JSON.stringify(declared) === JSON.stringify(kept),
+      `utilities.css declares exactly the ten kept helpers and no other class — the layer is deliberately closed; write any other spacing or alignment in the page's own stylesheet with the tokens (declared: ${
+        declared.join(", ")
+      })`,
+    );
+  }
   for (
     const path of [
       "components/grid/grid.css",
@@ -6773,6 +6811,647 @@ if (await pathExists("dist/ui.js") && await pathExists("dist/ui.css")) {
   ) {
     check((await read(path)).includes("uiPicker"), `pickers: ${path} opens through uiPicker`);
   }
+}
+
+/* ------------------------------------- the CSS rules (2026-12-21, rules 6–10) */
+// CLAUDE.md "CSS rules: one definition, add-ons, no utilities": the checks
+// that keep the consolidation round's mistakes from coming back, plus the
+// round's two static bug checks (B02, B06). Each names the rule it holds.
+{
+  const { readDir } = await import("@tundralibs/compat/file");
+  /** Every stylesheet a component or layout owns (components/<name>/*.css, layouts/*.css, layouts/<name>/*.css). */
+  const ownCss: string[] = [];
+  for (const dir of ["components", "layouts"]) {
+    for await (const file of readDir(dir, { includeDirs: false, exts: [".css"] })) ownCss.push(`${dir}/${file.name}`);
+    for await (const sub of readDir(dir, { includeFiles: false })) {
+      for await (const file of readDir(`${dir}/${sub.name}`, { includeDirs: false, exts: [".css"] })) {
+        ownCss.push(`${dir}/${sub.name}/${file.name}`);
+      }
+    }
+  }
+  ownCss.sort();
+  const sources = new Map<string, string>();
+  for (const path of ownCss) sources.set(path, (await readTextFile(path)).replace(/\/\*[\s\S]*?\*\//g, ""));
+  /** A selector with every `:name(…)` group of the given names cut out (nesting respected). */
+  const dropGroups = (selector: string, names: string[]) => {
+    let out = "";
+    for (let i = 0; i < selector.length; i++) {
+      const name = names.find((n) => selector.startsWith(`:${n}(`, i));
+      if (!name) {
+        out += selector[i];
+        continue;
+      }
+      let depth = 0;
+      let j = i + name.length + 2;
+      for (; j < selector.length; j++) {
+        if (selector[j] === "(") depth++;
+        else if (selector[j] === ")" && depth-- === 0) break;
+      }
+      i = j;
+    }
+    return out;
+  };
+  /** The innermost rule a node sits in (a declaration may sit in an @supports or @media inside it). */
+  const ruleOf = (node: postcss.Node): postcss.Rule | undefined => {
+    let p = node.parent;
+    while (p && p.type !== "rule") p = p.parent;
+    return p as postcss.Rule | undefined;
+  };
+  const bundlePresent = await pathExists("dist/ui.css");
+  const bundleCss = bundlePresent ? await readTextFile("dist/ui.css") : "";
+  const bundle = bundlePresent ? postcss.parse(bundleCss) : undefined;
+
+  if (bundle) {
+    // Rule 9 (bug B02): a browser without :has() (Firefox 108–120) drops a
+    // whole selector list over one :has() member, plain members included.
+    // A :has() inside :is()/:where() is forgiven, so it does not count.
+    const mixed: string[] = [];
+    bundle.walkRules((rule) => {
+      const has = rule.selectors.map((s) => dropGroups(s, ["is", "where"]).includes(":has("));
+      if (has.includes(true) && has.includes(false)) mixed.push(rule.selector);
+    });
+    check(
+      mixed.length === 0,
+      `dist/ui.css: ${mixed.length} selector list(s) mix a :has() member with plain ones — a browser without :has() drops the whole rule, plain members included; write two rules with the same body (CLAUDE.md CSS rule 9): ${
+        mixed.slice(0, 5).join(" || ")
+      }`,
+    );
+
+    // Rule 8: the reset's `[hidden] { display: none !important }` covers
+    // every element, so a rule that only hides a [hidden] subject is dead.
+    const deadHidden: string[] = [];
+    bundle.walkRules((rule) => {
+      const decls = rule.nodes.filter((n) => n.type === "decl") as postcss.Declaration[];
+      if (rule.nodes.length !== 1 || decls.length !== 1) return;
+      const [d] = decls;
+      if (d.prop !== "display" || d.value !== "none" || d.important) return;
+      const subjects = rule.selectors.map((s) => {
+        const compounds = dropGroups(s, ["not", "is", "where", "has"]).trim().split(/\s*[>+~]\s*|\s+/);
+        return compounds[compounds.length - 1] ?? "";
+      });
+      if (subjects.some((s) => s.includes("[hidden]"))) deadHidden.push(rule.selector);
+    });
+    check(
+      deadHidden.length === 0,
+      `dist/ui.css: ${deadHidden.length} rule(s) only hide a [hidden] element — the reset's [hidden] { display: none !important } already does; delete them (CLAUDE.md CSS rule 8): ${
+        deadHidden.join(" || ")
+      }`,
+    );
+
+    // A size ceiling, so growth is a decision rather than a drift. When a
+    // feature needs the room, raise it deliberately in the same change.
+    const CSS_BUNDLE_CEILING = 565_248; // bytes: 563,452 after round 5 (Brevily UI-04 … UI-41, LockScreen, UnlockSequence, ThemeToggle), rounded up to the next 2 KB
+    const bytes = new TextEncoder().encode(bundleCss).length;
+    check(
+      bytes <= CSS_BUNDLE_CEILING,
+      `dist/ui.css is ${bytes} bytes, over the ${CSS_BUNDLE_CEILING}-byte ceiling — first look for a look written twice (CLAUDE.md CSS rules 1, 2 and 6); if the feature really needs the room, raise CSS_BUNDLE_CEILING in test-templates.ts deliberately`,
+    );
+  }
+
+  // Rule 7: the focus ring is defined once, base.css's zero-specificity
+  // default. Whether a component's own `@mixin focus-ring` is one the
+  // default could draw is not something a parser can tell, so this is a
+  // ratchet: the count is exact, in both directions.
+  const FOCUS_RING_MIXINS = 42;
+  const rings = [...sources.values()].reduce((n, css) => n + (css.match(/@mixin\s+focus-ring\b/g) ?? []).length, 0);
+  check(
+    rings <= FOCUS_RING_MIXINS,
+    `components/ and layouts/ call @mixin focus-ring ${rings} times, over the ${FOCUS_RING_MIXINS} allowed — read CLAUDE.md CSS rule 7: where the default ring would do, write outline-offset alone; raise FOCUS_RING_MIXINS only for a ring the default cannot draw (the element sets outline at rest or outline: none on :focus, gets its tabindex from a script, or is a wrapper drawing a control's ring)`,
+  );
+  check(
+    rings >= FOCUS_RING_MIXINS,
+    `components/ and layouts/ call @mixin focus-ring ${rings} times, fewer than FOCUS_RING_MIXINS (${FOCUS_RING_MIXINS}) — good: lower the constant in test-templates.ts to ${rings} so the ratchet holds (CLAUDE.md CSS rule 7)`,
+  );
+
+  // Rule 6: a look several components share lives in styles/shared.css,
+  // joined by selector list. Its mixins are not called anywhere else; the
+  // one exception is the drawn checkbox and radio, whose only border the
+  // field frame is.
+  const sharedMixin = /@mixin\s+(control-frame|float-surface|close-button|field-clear)\b/g;
+  const SHARED_MIXIN_USES = [
+    "components/choice/choice.css control-frame", // the drawn checkbox and radio: the frame is their only border
+  ];
+  const mixinUses = [...sources].flatMap(([path, css]) => [...css.matchAll(sharedMixin)].map((m) => `${path} ${m[1]}`));
+  check(
+    JSON.stringify(mixinUses) === JSON.stringify(SHARED_MIXIN_USES),
+    `the shared looks' mixins (control-frame, float-surface, close-button, field-clear) are called only in styles/shared.css — join its selector list instead of copying the look (CLAUDE.md CSS rule 6); found: ${
+      mixinUses.join(", ")
+    }`,
+  );
+  const shared = postcss.parse(await readTextFile("styles/shared.css"));
+  const unsafe: string[] = [];
+  shared.walkRules((rule) => {
+    if (/:has\(|::-webkit-|::-moz-|:popover-open/.test(rule.selector)) unsafe.push(rule.selector);
+  });
+  check(
+    unsafe.length === 0,
+    `styles/shared.css: a shared list holds no :has(), vendor pseudo-element or :popover-open — a browser that does not know one drops the whole list, every member with it; give that member its own rule in its component (CLAUDE.md CSS rule 6): ${
+      unsafe.join(" || ")
+    }`,
+  );
+  // B06: the escaped floating panel is shared (picker.js and popover.js use
+  // it in any clipping box), so a custom build without the data table keeps
+  // it. data-table.css only lifts the row and cell that hold one.
+  const dataTable = postcss.parse(await readTextFile("components/data-table/data-table.css"));
+  const escapedInTable: string[] = [];
+  dataTable.walkRules((rule) => {
+    if (rule.selectors.some((s) => dropGroups(s, ["has"]).includes(".float-escaped"))) {
+      escapedInTable.push(rule.selector);
+    }
+  });
+  const escapedShared: string[] = [];
+  shared.walkRules((rule) => {
+    if (rule.selector.includes(".float-escaped")) escapedShared.push(rule.selector);
+  });
+  check(
+    escapedInTable.length === 0 && escapedShared.some((s) => s.includes(".float-escaped.float-escaped")) &&
+      escapedShared.some((s) => s.includes(".float-escaped > .popover__arrow")),
+    `.float-escaped is styled in styles/shared.css, not in data-table.css (CLAUDE.md CSS rule 6; data-table.css: ${
+      escapedInTable.join(" || ") || "none"
+    }; shared.css: ${escapedShared.join(" || ") || "none"})`,
+  );
+
+  // No literal colour in a component's or layout's stylesheet (the styling
+  // rule: only tokens, so a theme file is enough). System colours are
+  // keywords and pass; the shadow's `rgb(var(--shadow-color) / a)` reads a
+  // token. The exceptions, each a colour no theme should change:
+  const LITERAL_COLOUR_FILES = new Set([
+    "components/color-picker/color-picker.css", // colour science: white/black fades, the hue spectrum, the checkerboard
+  ]);
+  // One rule that may keep a literal: "<path> <selector>", with the reason beside it. None today.
+  const LITERAL_COLOUR_RULES = new Set<string>();
+  const literals: string[] = [];
+  for (const path of ownCss) {
+    if (LITERAL_COLOUR_FILES.has(path)) continue;
+    postcss.parse(sources.get(path)!).walkDecls((d) => {
+      // A mask paints nothing: its colour is read only for its alpha.
+      if (/^(-webkit-)?mask/.test(d.prop)) return;
+      const value = d.value.replace(/rgba?\(\s*var\(--shadow-color\)/g, "");
+      if (!/#[0-9a-f]{3,8}\b|\b(rgba?|hsla?)\(/i.test(value)) return;
+      const selector = ruleOf(d)?.selector ?? "";
+      // ::backdrop cannot read custom properties in older browsers: the reset's literal fallback, repeated.
+      if (selector.includes("::backdrop") && /var\(--[\w-]+,\s*(rgb|#)/.test(d.value)) return;
+      if (LITERAL_COLOUR_RULES.has(`${path} ${selector}`)) return;
+      literals.push(`${path}: ${selector} { ${d.prop}: ${d.value} }`);
+    });
+  }
+  check(
+    literals.length === 0,
+    `a component or layout stylesheet holds a literal colour — use a token (CLAUDE.md "Styling approach"): ${
+      literals.join(" || ")
+    }`,
+  );
+
+  // Rule 2: a variant declares only what differs. A single-member `.x--mod`
+  // rule that sets a property to the very value `.x` gives it, in the same
+  // file and the same @media/@supports context, restates its base. (A
+  // shorthand earlier in the variant, `font: inherit` before `font-weight`,
+  // resets the longhand, so restating it there is needed and not counted.)
+  // The exception is a rule between the two that sets the property: the
+  // variant then restores the base's value on purpose. Each is listed here
+  // as "<path> <selector> <property>", with the rule it answers.
+  const RESTATED = new Set([
+    // Answers nav-current's `color: var(--nav-current-color, …)` on .menu__link--active just above it: a
+    // parent that is both keeps the text colour.
+    "components/menu/menu.css .menu__link--current-parent color",
+  ]);
+  const restated: string[] = [];
+  for (const path of ownCss) {
+    const blocks = new Map<string, { selector: string; decls: postcss.Declaration[] }>();
+    postcss.parse(sources.get(path)!).walkRules((rule) => {
+      if (!/^\.[a-z][\w-]*$/.test(rule.selector.trim())) return;
+      const context: string[] = [];
+      for (let p = rule.parent; p && p.type !== "root"; p = p.parent) {
+        context.unshift(
+          p.type === "atrule"
+            ? `@${(p as postcss.AtRule).name} ${(p as postcss.AtRule).params}`
+            : (p as postcss.Rule).selector,
+        );
+      }
+      const key = `${context.join(" / ")}|${rule.selector.trim()}`;
+      const block = blocks.get(key) ?? { selector: rule.selector.trim(), decls: [] };
+      block.decls.push(...rule.nodes.filter((n) => n.type === "decl") as postcss.Declaration[]);
+      blocks.set(key, block);
+    });
+    for (const [key, variant] of blocks) {
+      const base = variant.selector.match(/^(\.[a-z][\w-]*?)--[\w-]+$/)?.[1];
+      if (!base) continue;
+      const own = blocks.get(`${key.split("|")[0]}|${base}`);
+      if (!own) continue;
+      const value = (d: postcss.Declaration) => `${d.value}${d.important ? " !important" : ""}`;
+      variant.decls.forEach((d, i) => {
+        if (variant.decls.slice(0, i).some((s) => d.prop.startsWith(`${s.prop}-`))) return;
+        const same = own.decls.findLast((b) => b.prop === d.prop);
+        if (!same || value(same) !== value(d) || RESTATED.has(`${path} ${variant.selector} ${d.prop}`)) return;
+        restated.push(`${path}: ${variant.selector} { ${d.prop}: ${value(d)} } restates ${base}`);
+      });
+    }
+  }
+  check(
+    restated.length === 0,
+    `a variant restates its base's declaration — a variant declares only what differs (CLAUDE.md CSS rule 2); if a rule between the two sets the property and the variant restores it on purpose, list it in RESTATED with that rule: ${
+      restated.join(" || ")
+    }`,
+  );
+
+  // The reference and the demo site credit a shared.css class to the
+  // component whose name is the longest prefix of its block
+  // (examples/docs/css-hooks.ts); were that mapping to break, the dialog
+  // shell's classes would vanish from Modal's page.
+  const modalDoc = await readTextFile("docs/reference/components-modal.md");
+  const hooks = modalDoc.match(/## CSS hooks\n([\s\S]*?)(?:\n## |$)/)?.[1] ?? "";
+  check(
+    hooks.includes("`.modal__header`"),
+    "docs/reference/components-modal.md: the CSS hooks no longer list .modal__header — examples/docs/css-hooks.ts must credit styles/shared.css classes to their component (CLAUDE.md CSS rule 6)",
+  );
+}
+
+/* ------------------------------------- round 5: navigation, layouts, theme */
+{
+  const { DocsLayout } = await import("../../layouts/docs/docs.ts");
+  const { ThemeToggle } = await import("../../components/theme-toggle/theme-toggle.ts");
+  const { Icon } = await import("../../shared/icons.ts");
+  const links = [{ href: "/a", label: "A" }, { href: "/b", label: "B" }];
+
+  // UI-16 / UI-17: the toggle at the trailing edge, or none at all.
+  const plain = out(Navbar({ brand: "X", links }));
+  const end = out(Navbar({ brand: "X", links, toggle: "end" }));
+  const none = out(Navbar({ brand: "X", links, toggle: false }));
+  check(!/navbar--toggle-end|navbar--no-toggle/.test(plain), "Navbar: a default bar carries no toggle class");
+  check(
+    /class="navbar navbar--toggle-end"/.test(end) && end.includes("navbar__toggle"),
+    `Navbar toggle "end" (${end})`,
+  );
+  check(
+    /class="navbar navbar--no-toggle"/.test(none) && !none.includes("navbar__toggle") &&
+      none.includes('class="navbar__nav" id="navbar-nav"'),
+    `Navbar toggle false renders the links and no toggle (${none})`,
+  );
+  check(!out(Navbar({ brand: "X", toggle: false })).includes("navbar--no-toggle"), "Navbar toggle false without links");
+
+  const docs = (extra = {}) => out(DocsLayout({ nav: html`n`, navId: "nv", content: html`c`, ...extra }));
+  const list = out(Icon("columns", { size: 20 }));
+  const drawer = docs({ drawerIcon: Icon("columns", { size: 20 }) });
+  check(!docs().includes(list), "DocsLayout: the default drawer button keeps the menu icon");
+  check(
+    drawer.includes(`<span class="navbar__toggle-icon" aria-hidden="true">${list}`),
+    `DocsLayout drawerIcon replaces the drawer button's glyph and keeps the x (${drawer})`,
+  );
+
+  // UI-21: both faces in the markup, a two-state button.
+  const icon = out(ThemeToggle({ id: "t" }));
+  const text = out(ThemeToggle({ text: true, transition: "wipe", size: "sm" }));
+  check(
+    /^<button class="theme-toggle btn btn--ghost js-only btn--icon"/.test(icon) &&
+      icon.includes('aria-pressed="false"') &&
+      icon.includes('aria-label="Dark mode"') && icon.includes('data-theme-when="light"') &&
+      icon.includes('data-theme-when="dark"') && icon.includes('type="button"'),
+    `ThemeToggle icon (${icon})`,
+  );
+  check(
+    text.includes('data-theme-toggle="next"') && !text.includes("aria-pressed") && !text.includes("aria-label") &&
+      text.includes('data-theme-transition="wipe"') && text.includes("btn--sm") && text.includes("Light mode"),
+    `ThemeToggle text (${text})`,
+  );
+
+  const css = await readTextFile("dist/ui.css");
+  check(
+    /\[data-theme-fade\],\.theme-fade,body/.test(css.replace(/\s+/g, "")),
+    "UI-06: data-theme-fade joins the cross-fade",
+  );
+  check(
+    /\.layout--bleed \.layout__footer\{--layout-footer-padding: ?0;border-top:none\}/.test(css),
+    "UI-18: bleed reaches the footer",
+  );
+  check(/var\(--layout-footer-padding,/.test(css), "UI-18: the footer reads --layout-footer-padding");
+  check(/\.sidebar\.sidebar--panel-open/.test(css), "UI-32: a head/foot dropdown raises the sidebar");
+  for (const sel of [".navbar__toggle", ".tabs>.tabs__list>.tabs__tab", ".site-footer__link", ".sidebar__close"]) {
+    const coarse = [...css.matchAll(/@media ?\(pointer: ?coarse\)\{([\s\S]*?)\}\}/g)].map((m) => m[1]).join(" ");
+    check(coarse.includes(sel), `UI-38: ${sel} has a 44px target at a coarse pointer`);
+  }
+}
+
+// Round 5, forms (Brevily UI-12, UI-22, UI-24, UI-34, UI-37): FormField names
+// the label it renders and hands its id on (labelId), the controls whose
+// no-script field is another element name it with that label and take
+// describedBy, the save bar's Cancel link, and the yearly total line.
+{
+  const { FormField: Field } = await import("../../components/form-field/form-field.ts");
+  const { Select: Sel } = await import("../../components/select/select.ts");
+  const { Combobox: Combo } = await import("../../components/combobox/combobox.ts");
+  const { TimePicker: Time } = await import("../../components/timepicker/timepicker.ts");
+  const { DatePicker: DateP } = await import("../../components/datepicker/datepicker.ts");
+  const { MonthPicker: Month } = await import("../../components/monthpicker/monthpicker.ts");
+  const { DateTimePicker: DateTime } = await import("../../components/datetimepicker/datetimepicker.ts");
+  const { ColorPicker: Colour } = await import("../../components/color-picker/color-picker.ts");
+  const { Input: In } = await import("../../components/input/input.ts");
+  const { Form: F } = await import("../../components/form/form.ts");
+  const { PricingTable: Pricing } = await import("../../components/pricing/pricing.ts");
+  const tag = (markup: string, re: RegExp) => markup.match(re)?.[0] ?? "";
+  const opts = [{ value: "a", label: "A" }, { value: "b", label: "B" }];
+
+  let seen: Record<string, unknown> = {};
+  const field = out(Field({ id: "loc", label: "Location", help: "Where.", control: (a) => ((seen = a), html``) }));
+  check(
+    /<label class="form-field__label"\s+for="loc" id="loc-label">/.test(field) && seen.labelId === "loc-label",
+    `FormField: the label should carry id="<id>-label" and the control get labelId (${field}; ${JSON.stringify(seen)})`,
+  );
+  out(Field({ id: "x", control: (a) => ((seen = a), html``) }));
+  check(seen.labelId === undefined, "FormField without a label should pass no labelId");
+
+  const sel = out(
+    Field({ id: "loc", label: "Location", help: "Where.", control: (a) => Sel({ ...a, name: "loc", options: opts }) }),
+  );
+  const native = tag(sel, /<select[^>]*>/);
+  const button = tag(sel, /<button[^>]*role="combobox"[^>]*>/);
+  check(
+    native.includes('aria-labelledby="loc-label"') && native.includes('aria-describedby="loc-help"'),
+    `Select (UI-12/34): the native select should be named by the field's label and described by its help (${native})`,
+  );
+  check(
+    button.includes('aria-describedby="loc-help"'),
+    `Select (UI-34): the button should carry describedBy (${button})`,
+  );
+  const bare = out(Sel({ id: "s", name: "s", options: opts }));
+  check(
+    !/aria-labelledby|aria-describedby/.test(bare),
+    `Select without the props should render neither attribute (${bare})`,
+  );
+
+  const combo = out(Combo({ id: "c", name: "c", options: opts, describedBy: "c-help", multi: true }));
+  check(
+    tag(combo, /<input[^>]*role="combobox"[^>]*>/).includes('aria-describedby="c-help c-selected"'),
+    `Combobox (UI-34): describedBy should lead the input's aria-describedby (${
+      tag(combo, /<input[^>]*role="combobox"[^>]*>/)
+    })`,
+  );
+  const tags = out(
+    Combo({ id: "t", name: "t", options: [], tags: true, multi: true, creatable: true, describedBy: "t-help" }),
+  );
+  check(/aria-describedby="t-help /.test(tags), "Combobox tags (UI-34): describedBy should reach the tag input");
+
+  const time = tag(
+    out(Time({ id: "tm", name: "tm", labelId: "tm-label", describedBy: "tm-help" })),
+    /<input[^>]*timepicker__native[^>]*>/,
+  );
+  check(
+    time.includes('aria-labelledby="tm-label"') && time.includes('aria-describedby="tm-help"'),
+    `TimePicker (UI-12): the native time field should be named and described (${time})`,
+  );
+  const date = out(DateP({ id: "d", name: "d", labelId: "d-label", describedBy: "d-help" }));
+  check(
+    tag(date, /<input[^>]*datepicker__native[^>]*>/).includes('aria-labelledby="d-label"'),
+    `DatePicker (UI-12): the native date field should be named by the label (${
+      tag(date, /<input[^>]*datepicker__native[^>]*>/)
+    })`,
+  );
+  const range = out(DateP({ id: "r", name: "r", range: true, labelId: "r-label" }));
+  check(
+    range.includes('aria-labelledby="r-label r-value"') && range.includes('aria-labelledby="r-label r-value-end"'),
+    "DatePicker range (UI-12): each native field should read the label, then which end it is",
+  );
+  const month = out(Month({ id: "m", name: "m", range: true, labelId: "m-label" }));
+  check(
+    month.includes('aria-labelledby="m-label m-value"') && month.includes('aria-labelledby="m-label m-value-end"'),
+    `MonthPicker range (UI-12): each native field should read the label, then which end it is`,
+  );
+  const dt = out(DateTime({ id: "dt", name: "dt", labelId: "dt-label", describedBy: "dt-help" }));
+  check(
+    (dt.match(/aria-labelledby="dt-label"/g) ?? []).length >= 2 && dt.includes('aria-describedby="dt-help"'),
+    "DateTimePicker (UI-12/34): both no-script fields should be named by the label, and describedBy should reach the halves",
+  );
+  const colour = out(Colour({ id: "co", labelId: "co-label", describedBy: "co-help" }));
+  check(
+    (colour.match(/aria-labelledby="co-label"/g) ?? []).length === 2,
+    "ColorPicker (UI-12): the trigger and the native input should be named by the field's label",
+  );
+  const viaInput = out(In({ id: "di", name: "di", type: "date", labelId: "di-label" }));
+  check(
+    viaInput.includes('aria-labelledby="di-label"'),
+    "Input({ type: date }) should forward labelId to the DatePicker",
+  );
+
+  const cancel = out(F({ saveBar: { cancelHref: "/settings" }, content: html`` }));
+  check(
+    /<a[^>]*data-form-savebar-cancel[^>]*href="\/settings"/.test(cancel) && !cancel.includes('type="reset"'),
+    `Form saveBar.cancelHref (UI-24): a Cancel link should replace Discard (${cancel})`,
+  );
+  check(out(F({ saveBar: true, content: html`` })).includes('type="reset"'), "Form saveBar: true keeps Discard");
+
+  const priced = out(Pricing({
+    toggle: { monthly: "M", yearly: "Y", billedYearly: true },
+    plans: [
+      { name: "Pro", amount: 59, amountYearly: 47, features: [], action: html`` },
+      { name: "Team", amount: 10, amountYearly: 8, seats: { id: "s", max: 9, value: 3 }, features: [], action: html`` },
+      { name: "Free", price: "$0", features: [], action: html`` },
+    ],
+  }));
+  check(
+    /data-pricing-billed[^>]*>.*?\$564.*? billed yearly<\/p>/.test(priced) && priced.includes("$288"),
+    `PricingTable billedYearly (UI-37): amountYearly × 12 (× seats) under the price (${priced.slice(0, 600)})`,
+  );
+  check(
+    (priced.match(/data-pricing-billed/g) ?? []).length === 2,
+    "PricingTable billedYearly: only plans with amountYearly get the line",
+  );
+  const off = out(Pricing({
+    toggle: { monthly: "M", yearly: "Y" },
+    plans: [{ name: "Pro", amount: 59, amountYearly: 47, features: [], action: html`` }],
+  }));
+  check(!off.includes("data-pricing-billed"), "PricingTable: no yearly line without toggle.billedYearly");
+}
+
+/* ------------------------------------------ round 5: sign-in and locking */
+{
+  const { AuthLayout } = await import("../../layouts/auth/auth.ts");
+  const { UnlockSequence, UnlockOpen, unlockFormAttrs } = await import("../../components/unlock/unlock.ts");
+  const { LockScreen } = await import("../../components/lock-screen/lock-screen.ts");
+  const { createCoreTemplate } = await import("../../templates/core.ts");
+  const out = (h: Html) => render(h);
+  const sha = async (s: string) =>
+    [...new Uint8Array(await crypto.subtle.digest("SHA-256", new TextEncoder().encode(s)))]
+      .map((b) => b.toString(16).padStart(2, "0")).join("").slice(0, 16);
+
+  // An AuthLayout without `sequence` renders what it rendered before it.
+  const plain = await sha(out(AuthLayout({ content: html`<p>x</p>` })));
+  const split = await sha(
+    out(AuthLayout({ brand: html`<b>B</b>`, content: html`<p>x</p>`, narrative: html`<p>n</p>`, split: true })),
+  );
+  check(
+    plain === "3d26e6750ccc610c" && split === "a33d781d5ca44034",
+    `AuthLayout without sequence changed its markup (${plain}, ${split})`,
+  );
+  const seq = out(
+    AuthLayout({ brand: html`<b>B</b>`, content: html`<p>x</p>`, sequence: { id: "s", effect: "fold" } }),
+  );
+  check(
+    seq.includes("layout--auth-sequence") && seq.includes('data-unlock="locked"') &&
+      seq.includes('data-unlock-effect="fold"') &&
+      seq.includes('<div class="unlock__brand"><div class="layout__auth-brand"><b>B</b>'),
+    "AuthLayout({ sequence }) must wrap the form in an UnlockSequence with the brand inside it",
+  );
+
+  // The frame: doors only for the doors, the pill is a polite status, the
+  // state word follows `state`, no inline style anywhere.
+  const doors = out(UnlockSequence({ id: "u", content: html`<form></form>`, brand: html`B`, foot: html`F` }));
+  const vanish = out(UnlockSequence({ id: "v", effect: "vanish", state: "error", content: html`x` }));
+  check(
+    (doors.match(/unlock__door /g) ?? []).length === 2 && !vanish.includes("unlock__door") &&
+      /id="u-status"[^>]*role="status"|role="status"[^>]*id="u-status"/.test(doors) &&
+      doors.includes('data-ground="inverse"') && !vanish.includes("data-ground") &&
+      vanish.includes(">Still locked<") && !doors.includes("data-unlock-min") &&
+      !doors.includes("style=") && !vanish.includes("style="),
+    "UnlockSequence: doors only for the doors effect, a status pill, the state word, no inline style",
+  );
+  const open = out(UnlockOpen({ next: "/home" }));
+  check(
+    open.includes("data-unlock-open") && open.includes('data-unlock-next="/home"'),
+    "UnlockOpen must carry data-unlock-open and data-unlock-next",
+  );
+  const form = unlockFormAttrs({ action: "/unlock", target: "#u" });
+  check(
+    form.method === "post" && form.action === "/unlock" && form["data-action"] === "/unlock" &&
+      form["data-swap-status"] === "422" && form["data-target"] === "#u",
+    `unlockFormAttrs must post plainly without the runtime and swap a 422 with it (${JSON.stringify(form)})`,
+  );
+
+  // LockScreen: closed and empty unless the server says locked; sign out
+  // is a POST with the CSRF field; the form waits in a template.
+  const lock = (locked: boolean) =>
+    out(LockScreen({
+      user: { name: "Ada Lovelace" },
+      content: html`<form id="pw"></form>`,
+      signOut: { action: "/out", csrfToken: "t" },
+      idle: 5,
+      locked,
+    }));
+  const shut = lock(false);
+  const on = lock(true);
+  check(
+    !/<dialog[^>]* open/.test(shut) && /<dialog[^>]* open/.test(on) && shut.includes('data-lock-idle="5"') &&
+      /\[data-lock-slot\]|data-lock-slot><\/div>/.test(shut) && on.includes('<form id="pw">') &&
+      /<template data-lock-form>\s*<form id="pw">/.test(shut) &&
+      /method="post"[^>]*action="\/out"|action="\/out"[^>]*method="post"/.test(shut) &&
+      shut.includes('value="t"') && shut.includes(">AL<"),
+    "LockScreen: closed unless locked, the form in a template, a POST sign-out with CSRF, initials from the name",
+  );
+
+  // createCoreTemplate({ lockScreen }) is off by default; a function may opt a request out.
+  const view = { requestId: "1", runtimePath: "/x.js", path: "/", asset: (p: string) => p, query: {} };
+  const page = (options: Parameters<typeof createCoreTemplate>[0]) =>
+    out(createCoreTemplate(options).render({ body: html`1`, title: "2" }, view) as Html);
+  const props = { user: { name: "A" }, content: html`<form></form>` };
+  check(
+    !page({}).includes("data-lock-screen") && page({ lockScreen: props }).includes("data-lock-screen") &&
+      !page({ lockScreen: () => undefined }).includes("data-lock-screen"),
+    "createCoreTemplate({ lockScreen }): off by default, on with props, off when the function returns undefined",
+  );
+}
+
+// Brevily round 5, display rows: entrances off, the fill column, Empty
+// headings, ListGroup actions, the icon registry.
+{
+  const { UptimeBar } = await import("../../components/uptime-bar/uptime-bar.ts");
+  const { ActivityHeatmap } = await import("../../components/activity-heatmap/activity-heatmap.ts");
+  const { Empty } = await import("../../components/empty/empty.ts");
+  const { ListGroup } = await import("../../components/list-group/list-group.ts");
+  const { Menu } = await import("../../components/menu/menu.ts");
+  const icons = await import("../../shared/icons.ts");
+  const days = [{ label: "Today" }];
+
+  // UI-11
+  const still = render(UptimeBar({ id: "u", days, entrance: false }));
+  check(still.includes("data-uptime-still"), "UptimeBar entrance: false must render data-uptime-still");
+  check(!render(UptimeBar({ id: "u", days })).includes("still"), "UptimeBar: the default render gained a still mark");
+  const heat = (entrance?: boolean) =>
+    render(ActivityHeatmap({ id: "h", label: "Reviews", days: [], end: "2026-12-18", weeks: 2, entrance }));
+  check(heat(false).includes("data-heatmap-still") && !heat().includes("still"), "ActivityHeatmap entrance: false");
+
+  // UI-14
+  type R = Record<string, unknown>;
+  const table = (fill: boolean, withRender = false) =>
+    render(DataTable<R>({
+      id: "t",
+      columns: [{ key: "u", label: "URL", fill, render: withRender ? (r: R) => String(r.u) : undefined }],
+      rows: [{ id: "1", u: "https://example.com/a/long/path" }],
+      rowKey: (r) => String(r.id),
+    }));
+  check(
+    table(true).includes("data-table__cell--fill") && table(true).includes('title="https://example.com/a/long/path"'),
+    "DataTable fill: the cell carries data-table__cell--fill and the whole value as its title",
+  );
+  check(!table(true, true).includes("title="), "DataTable fill with render: no title of the kit's own");
+  check(!table(false).includes("fill") && !table(false).includes("title="), "DataTable: a column without fill changed");
+
+  // UI-23
+  const empty = (headingLevel?: 2 | 3 | 4 | 5 | 6, variant?: "inline") =>
+    render(Empty({ title: "Nothing", headingLevel, variant }));
+  check(empty().includes('<span class="empty__title">Nothing</span>'), "Empty: the default title is no longer a span");
+  check(empty(2).includes('<h2 class="empty__title">Nothing</h2>'), "Empty headingLevel 2 must render an <h2>");
+  check(
+    empty(4, "inline").includes('<div class="empty__body"><h4 class="empty__title">'),
+    "Empty inline with a heading: the body must be a <div> (a heading cannot sit in a <span>)",
+  );
+  check(empty(undefined, "inline").includes('<span class="empty__body">'), "Empty inline: the default body changed");
+
+  // UI-25
+  const list = render(ListGroup({
+    items: [
+      { label: "Row", href: "/row", actions: Button({ label: "Copy" }) },
+      { label: "Plain", href: "/plain" },
+    ],
+  }));
+  const link = list.match(/<a class="list-group__link"[^>]*>([\s\S]*?)<\/a>/);
+  check(link && !/<(a|button)\b/.test(link[1]), "ListGroup actions: the row link must hold nothing interactive");
+  check(
+    /list-group__item--stretched[\s\S]*list-group__actions"><button/.test(list),
+    "ListGroup actions: the actions sit beside the link in the stretched row",
+  );
+  check(/<a class="list-group__item" href="\/plain">/.test(list), "ListGroup: a row without actions changed");
+
+  // UI-20
+  for (const name of ["circle", "smartphone", "qrCode", "key", "passkey"] as const) {
+    const svg = render(icons.Icon(name));
+    check(
+      svg.includes("<svg") && !/ [cCsSqQtT][\d.-]/.test(svg),
+      `Icon ${name}: missing, or drawn with curves other than arcs`,
+    );
+  }
+  icons.registerIcons({ r5brand: '<rect x="4" y="4" width="16" height="16"/>' });
+  // deno-lint-ignore no-explicit-any
+  const brand = "r5brand" as any;
+  check(
+    render(icons.Icon(brand)).includes('<rect x="4" y="4" width="16" height="16"/>'),
+    "registerIcons: Icon() ignores a registered name",
+  );
+  check(
+    render(Button({ label: "Go", iconStart: brand })).includes('width="16" height="16" viewBox'),
+    "Button iconStart: a registered name must draw the icon at 16px",
+  );
+  check(
+    render(Button({ label: "Go", iconStart: "plus" })).includes("<svg"),
+    "Button iconStart: a built-in name must draw it",
+  );
+  const menu = render(
+    Menu({ id: "m", items: [{ label: "A", href: "#", icon: brand }, { label: "B", href: "#", icon: "★" }] }),
+  );
+  check(
+    menu.includes('<rect x="4" y="4"') && menu.includes("★"),
+    "Menu icon: a registered name draws, other text stays text",
+  );
+  check(render(icons.IconSprite()).includes('id="icon-r5brand"'), "IconSprite: a registered icon is missing");
+  let threw = 0;
+  try {
+    icons.registerIcons({ plus: "<line/>" });
+  } catch {
+    threw++;
+  }
+  try {
+    icons.Icon("nope" as never);
+  } catch {
+    threw++;
+  }
+  check(threw === 2, "registerIcons must refuse a built-in name and Icon() an unknown one");
 }
 
 console.log(`\n${issues.length} issue(s) in the template and bundle rules.`);

@@ -65,6 +65,7 @@ Every exported function, type and constant, one page per module. Guides: [Gettin
 - [live-status](reference/components-live-status.md) — `LiveStatus`
 - [load-more](reference/components-load-more.md) — `LoadMore`
 - [loading-bar](reference/components-loading-bar.md) — `LoadingBar`
+- [lock-screen](reference/components-lock-screen.md) — `LockScreen`
 - [logo-cloud](reference/components-logo-cloud.md) — `LogoCloud`
 - [menu](reference/components-menu.md) — `Menu`
 - [menubar](reference/components-menubar.md) — `Menubar`
@@ -110,6 +111,7 @@ Every exported function, type and constant, one page per module. Guides: [Gettin
 - [tabs](reference/components-tabs.md) — `Tabs`, `TabLinks`
 - [testimonial](reference/components-testimonial.md) — `Testimonial`, `TestimonialGrid`
 - [textarea](reference/components-textarea.md) — `Textarea`
+- [theme-toggle](reference/components-theme-toggle.md) — `ThemeToggle`
 - [timeline](reference/components-timeline.md) — `Timeline`
 - [timepicker](reference/components-timepicker.md) — `timeToMinutes`, `minutesToTime`, `timeSlots`, `formatTime12`, `TimePicker`
 - [toast](reference/components-toast.md) — `Toast`, `UndoToast`, `undoAttrs`, `ToastTemplate`, `ToastRegion`
@@ -119,6 +121,7 @@ Every exported function, type and constant, one page per module. Guides: [Gettin
 - [tour](reference/components-tour.md) — `Tour`
 - [transfer](reference/components-transfer.md) — `Transfer`
 - [tree](reference/components-tree.md) — `Tree`, `TreeBranch`
+- [unlock](reference/components-unlock.md) — `UnlockSequence`, `UnlockOpen`, `unlockFormAttrs`
 - [uptime-bar](reference/components-uptime-bar.md) — `UptimeBar`
 - [wizard](reference/components-wizard.md) — `Wizard`
 
@@ -145,6 +148,6 @@ Every exported function, type and constant, one page per module. Guides: [Gettin
 - [shared-attrs](reference/package-shared-attrs.md) — `mergeAttrs`, `renderAttrs`, `classAttrs`
 - [shared-classnames](reference/package-shared-classnames.md) — `cx`
 - [shared-compose](reference/package-shared-compose.md) — `emailFrom`, `telFrom`, `urlFrom`, `dateTimeFrom`, `rowsFrom`, `rowOpFrom`, `applyRowOp`, `tagsFrom`, `picksFrom`
-- [shared-icons](reference/package-shared-icons.md) — `IconSprite`, `spriteSvg`, `Icon`
+- [shared-icons](reference/package-shared-icons.md) — `registerIcons`, `isIconName`, `iconOf`, `IconSprite`, `spriteSvg`, `Icon`
 - [shared-labels](reference/package-shared-labels.md) — `resolveLabels`, `labelAttrs`, `withLabels`
 - [version](reference/package-version.md)

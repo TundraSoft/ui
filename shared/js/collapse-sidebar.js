@@ -44,6 +44,9 @@
  * follows a finger or a mouse dragged towards its edge and closes past a
  * third of its width or on a flick (uiSwipe), else springs back; a link
  * picked in it (or a `[data-action]`) closes it, since the page may stay.
+ *
+ * A Dropdown open in the head or the foot puts `sidebar--panel-open` on
+ * the sidebar while it shows, which lifts it above the content beside it.
  */
 (() => {
   const KEY = "ui-sidebar-collapsed";
@@ -494,4 +497,30 @@
   document.addEventListener("pointercancel", endDrag);
 
   globalThis.uiInit(".sidebar", setup);
+
+  // A Dropdown open in the head or the foot raises the sidebar the way a
+  // flyout does (`sidebar--panel-open`, sidebar.css): its fixed panel stays
+  // inside the sticky sidebar's stacking context, and the part past the
+  // sidebar's edge painted under positioned content beside it. The panel
+  // is shown until its exit animation ends (`hidden` comes last), so the
+  // class follows `hidden`, whichever script opened or closed it.
+  const PANEL = ".sidebar__head .dropdown__panel, .sidebar__foot .dropdown__panel";
+  const raise = (sidebar) =>
+    sidebar.classList.toggle(
+      "sidebar--panel-open",
+      [...sidebar.querySelectorAll(PANEL)].some((panel) => !panel.hidden),
+    );
+  const panels = new MutationObserver((records) => {
+    const seen = new Set();
+    for (const { target } of records) {
+      const sidebar = target.closest?.(".sidebar");
+      if (!sidebar || seen.has(sidebar)) continue;
+      seen.add(sidebar);
+      raise(sidebar);
+    }
+  });
+  globalThis.uiInit(".sidebar", (sidebar) => {
+    panels.observe(sidebar, { subtree: true, attributes: true, attributeFilter: ["hidden"] });
+    raise(sidebar);
+  });
 })();

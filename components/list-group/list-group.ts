@@ -1,6 +1,7 @@
 import { type Html, html } from "@tundralibs/rapid/ui";
 import { type Attrs, classAttrs, mergeAttrs } from "../../shared/attrs.ts";
 import { cx } from "../../shared/classnames.ts";
+import { type IconName, iconOf } from "../../shared/icons.ts";
 import { type SwipeLabels, SwipeRow } from "../effects/effects.ts";
 
 /** `flush` drops the outer border and radius — for a list inside a card. */
@@ -24,13 +25,22 @@ export type ListGroupItem = {
   active?: boolean;
   /** Muted and inert (`aria-disabled`; a link loses its href). */
   disabled?: boolean;
-  /** Leading icon. */
-  icon?: Html;
+  /** Leading icon: markup, or an icon by name (built in or registered, drawn at 16px). */
+  icon?: Html | IconName;
   /** Trailing badge (a `Badge`, a count). */
   badge?: Html;
   /** Small muted text at the end of the row — a time, a size. */
   meta?: string | Html;
-  /** Extra attributes on the row's link/button (or the `<li>` for a plain row). */
+  /**
+   * Controls at the row's end, beside a whole-row link or button (`href`
+   * or `action`): a `Button`, a `Dropdown`, a `CopyButton`. The row then
+   * renders as a stretched link: the label is the `<a>` (or `<button>`)
+   * and its hit area covers the whole row, hover included, while the
+   * actions sit above it and take their own clicks. Nothing interactive
+   * is nested inside the link.
+   */
+  actions?: Html;
+  /** Extra attributes on the row's link/button (or the `<li>` for a plain row). With `actions`, on the label's link/button. */
   attrs?: Attrs;
   /** This row can be dismissed (see `ListGroupProps.dismissible`); overrides the list's setting. */
   dismissible?: boolean;
@@ -66,9 +76,36 @@ export type ListGroupProps = {
   attrs?: Attrs;
 };
 
+/** A link or button row with `actions`: the label is the control, stretched over the row (CSS). */
+function stretched(item: ListGroupItem, cls: string, state: Attrs): Html {
+  const label = item.href
+    ? html`<a${
+      classAttrs(
+        "list-group__link",
+        mergeAttrs(item.attrs, { ...state, href: item.disabled ? undefined : item.href }),
+      )
+    }>${item.label}</a>`
+    : html`
+      <button type="button" ${classAttrs(
+        "list-group__link",
+        mergeAttrs(item.attrs, { ...state, disabled: item.disabled ? "" : undefined }),
+      )}>${item.label}</button>
+    `;
+  return html`
+    <div
+      class="${cx(cls, "list-group__item--stretched")}">${item.icon
+        ? html`<span class="list-group__icon" aria-hidden="true">${iconOf(item.icon, 16)}</span>`
+        : ""}<span class="list-group__body"><span class="list-group__label">${label}</span>${item.text
+        ? html`<span class="list-group__text">${item.text}</span>`
+        : ""}</span>${item.meta ? html`<span class="list-group__meta">${item.meta}</span>` : ""}${item.badge
+        ? html`<span class="list-group__badge">${item.badge}</span>`
+        : ""}<span class="list-group__actions">${item.actions}</span></div>
+  `;
+}
+
 function row(item: ListGroupItem, list: ListGroupProps): Html {
   const body = html`
-    ${item.icon && html`<span class="list-group__icon" aria-hidden="true">${item.icon}</span>`}<span
+    ${item.icon && html`<span class="list-group__icon" aria-hidden="true">${iconOf(item.icon, 16)}</span>`}<span
       class="list-group__body"><span class="list-group__label">${item.label}</span>${item.text &&
         html`<span class="list-group__text">${item.text}</span>`}</span>${item.meta &&
         html`<span class="list-group__meta">${item.meta}</span>`}${item.badge &&
@@ -83,10 +120,13 @@ function row(item: ListGroupItem, list: ListGroupProps): Html {
     "aria-current": item.active ? "true" : undefined,
     "aria-disabled": item.disabled ? "true" : undefined,
   };
+  const withActions = item.actions !== undefined && (item.href !== undefined || item.action === true);
   if (item.dismissible ?? list.dismissible) {
     // The row's own element moves inside the swipe row: a link or a
     // button keeps the focus (and Delete), a plain row is focused itself.
-    const content = item.href
+    const content = withActions
+      ? stretched(item, cls, state)
+      : item.href
       ? html`<a${
         classAttrs(cls, mergeAttrs(item.attrs, { ...state, href: item.disabled ? undefined : item.href }))
       }>${body}</a>`
@@ -108,6 +148,7 @@ function row(item: ListGroupItem, list: ListGroupProps): Html {
       labels: list.labels,
     });
   }
+  if (withActions) return html`<li>${stretched(item, cls, state)}</li>`;
   if (item.href) {
     return html`
       <li>

@@ -14,16 +14,10 @@
 .otp__value {
   height: var(--control-height-lg);
   padding-inline: var(--space-3);
-  @mixin control-frame;
   font-family: var(--font-family-mono);
   font-size: var(--font-size-xl);
   letter-spacing: 0.3em;
   color: var(--color-text);
-}
-
-.otp__value:focus-visible {
-  @mixin focus-ring 1px;
-  border-color: var(--color-primary);
 }
 
 .otp__cells {
@@ -57,7 +51,6 @@
   width: var(--control-height-lg);
   height: calc(var(--control-height-lg) + 4px);
   padding: 0;
-  @mixin control-frame;
   text-align: center;
   font-family: var(--font-family-mono);
   font-size: var(--font-size-xl);
@@ -78,10 +71,13 @@
   background: var(--color-surface-alt);
 }
 
+/* The shared disabled field's look (styles/shared.css), written here
+   because it must follow [data-filled] above. */
 .otp__cell:disabled {
-  background: var(--color-disabled);
+  background: var(--color-surface-sunken);
+  border-color: var(--color-border);
   color: var(--color-disabled-text);
-  cursor: not-allowed;
+  box-shadow: none;
 }
 
 .otp__sep {
@@ -92,14 +88,21 @@
 }
 
 /* Invalid from the server (the class) or the validator (aria-invalid on
-   the first cell, which reports for the code). */
+   the first cell, which reports for the code). The :has() forms are rules
+   of their own: a browser without :has() drops a whole list holding it. */
 .otp--invalid .otp__cell,
-.otp--invalid .otp__value,
+.otp--invalid .otp__value {
+  border-color: var(--color-danger);
+}
+
 .otp:has(.otp__cell[aria-invalid="true"]) .otp__cell {
   border-color: var(--color-danger);
 }
 
-.otp--invalid .otp__cell:focus-visible,
+.otp--invalid .otp__cell:focus-visible {
+  outline-color: var(--color-danger);
+}
+
 .otp:has(.otp__cell[aria-invalid="true"]) .otp__cell:focus-visible {
   outline-color: var(--color-danger);
 }

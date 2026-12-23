@@ -76,10 +76,6 @@
   color: inherit;
 }
 
-.logo-cloud__link:focus-visible {
-  @mixin focus-ring var(--ring-offset);
-}
-
 .logo-cloud__image {
   display: block;
   width: auto;

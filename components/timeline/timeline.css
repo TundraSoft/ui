@@ -1,5 +1,12 @@
 /* Vertical event log. The horizontal numbered stepper lives in wizard. */
 .timeline {
+  /* The quiet marker's disc: a faint tint of the text colour, so it shows
+     on any ground whether the theme's sunken surface steps up or down at
+     night (the sunken surface where color-mix() is missing). */
+  --timeline-marker-ground: var(--color-surface-sunken);
+  @supports (color: color-mix(in oklab, red, blue)) {
+    --timeline-marker-ground: color-mix(in oklab, var(--color-text) 8%, transparent);
+  }
   display: flex;
   flex-direction: column;
   list-style: none;
@@ -26,7 +33,7 @@
   width: 22px;
   height: 22px;
   border-radius: var(--radius-full);
-  background: var(--color-surface-sunken);
+  background: var(--timeline-marker-ground);
   color: var(--color-text-muted);
 }
 
@@ -73,7 +80,6 @@
 }
 
 .timeline__item--pending .timeline__marker {
-  background: var(--color-surface-sunken);
   border: 1.5px dashed var(--color-border-strong);
 }
 
@@ -91,12 +97,13 @@
   font-size: var(--font-size-sm);
   line-height: var(--line-height-base);
   color: var(--color-text-muted);
+  text-wrap-style: pretty;
 }
 
 /* Tones: the marker's colour over the status's (an icon decides the glyph). */
 .timeline__item--neutral .timeline__marker {
   border: none;
-  background: var(--color-surface-sunken);
+  background: var(--timeline-marker-ground);
   color: var(--color-text-muted);
 }
 

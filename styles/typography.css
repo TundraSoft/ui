@@ -63,6 +63,21 @@ h6 {
   margin-block-end: 0;
 }
 
+/* Even line endings: no paragraph ends on one short word. The longhand,
+   so a paragraph inside a nowrap box keeps that box's mode; a browser
+   without it ignores the line. */
+p {
+  text-wrap-style: pretty;
+}
+
+.text-xl {
+  font-size: var(--font-size-xl);
+}
+
+.text-lg {
+  font-size: var(--font-size-lg);
+}
+
 small,
 .text-sm {
   font-size: var(--font-size-sm);
@@ -111,10 +126,6 @@ a:not([class]) {
   &:hover {
     color: var(--color-accent-strong);
   }
-
-  &:focus-visible {
-    @mixin focus-ring var(--ring-offset);
-  }
 }
 
 .link {
@@ -125,10 +136,6 @@ a:not([class]) {
   &:hover {
     text-decoration: underline;
     text-underline-offset: 0.2em;
-  }
-
-  &:focus-visible {
-    @mixin focus-ring var(--ring-offset);
   }
 }
 

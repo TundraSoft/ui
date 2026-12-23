@@ -32,10 +32,6 @@
     color: var(--color-text);
   }
 
-  &:focus-visible {
-    @mixin focus-ring var(--ring-offset);
-  }
-
   &:active:not(:disabled) {
     transform: scale(0.97);
   }
@@ -79,7 +75,6 @@
   height: var(--control-height-sm);
   padding-inline: var(--space-3);
   border-radius: var(--radius-sm);
-  font-size: var(--font-size-sm);
 }
 
 .toggle--lg {

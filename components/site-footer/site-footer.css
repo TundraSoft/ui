@@ -101,7 +101,6 @@
 
 .site-footer__link:focus-visible,
 .site-footer__social-link:focus-visible {
-  @mixin focus-ring var(--ring-offset);
   border-radius: var(--radius-sm);
 }
 
@@ -145,5 +144,19 @@
   .site-footer__top {
     grid-template-columns: minmax(0, 2fr) minmax(0, 3fr);
     gap: var(--space-10);
+  }
+}
+
+/* A touch screen: each link is a 44px row (--control-height-lg-base); the
+   rows' own height replaces the gap between them. */
+@media (pointer: coarse) {
+  .site-footer__links {
+    gap: 0;
+  }
+
+  .site-footer__link {
+    display: inline-flex;
+    align-items: center;
+    min-height: var(--control-height-lg-base);
   }
 }

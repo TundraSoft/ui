@@ -1,7 +1,7 @@
 import { type Html, html } from "@tundralibs/rapid/ui";
 import { type Attrs, classAttrs, mergeAttrs, renderAttrs } from "../../shared/attrs.ts";
 import { cx } from "../../shared/classnames.ts";
-import { Icon } from "../../shared/icons.ts";
+import { Icon, isIconName } from "../../shared/icons.ts";
 import { resolveLabels } from "../../shared/labels.ts";
 import { type ActionConfirm, confirmAttrs } from "../action-strip/action-strip.ts";
 import { Badge, type BadgeTone } from "../badge/badge.ts";
@@ -36,6 +36,10 @@ export type MenuItem = ActionConfirm & {
   id?: string;
   label: string | Html;
   href?: string;
+  /**
+   * Before the label: markup, or an icon by name (built in or added with
+   * `registerIcons()`, drawn at 16px). Any other string is shown as text.
+   */
   icon?: string | Html;
   /** The current page (`aria-current="page"`). */
   active?: boolean;
@@ -187,7 +191,8 @@ function shortcutOf(item: MenuItem): { attrs: Attrs; keys: Html | "" } {
 }
 
 function inner(item: MenuItem, shortcutKeys: Html | "", check = false): Html {
-  const icon = item.icon && html`<span class="menu__icon">${item.icon}</span>`;
+  const glyph = typeof item.icon === "string" && isIconName(item.icon) ? Icon(item.icon, { size: 16 }) : item.icon;
+  const icon = glyph && html`<span class="menu__icon">${glyph}</span>`;
   const mark = check ? html`<span class="menu__check" aria-hidden="true"></span>` : "";
   return html`${mark}${icon}<span class="menu__link-label">${item.label}</span>${renderBadge(item)}${shortcutKeys}`;
 }

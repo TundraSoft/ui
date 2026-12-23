@@ -21,11 +21,7 @@
 
 .command__esc:focus-visible,
 .command__item:focus-visible {
-  @mixin focus-ring -2px;
-}
-
-.command[hidden] {
-  display: none;
+  outline-offset: -2px;
 }
 
 /* No open or close animation: the palette is a keyboard tool (⌘K) opened
@@ -176,13 +172,16 @@
   display: inline-flex;
 }
 
+/* On the active row's ink ground a keycap is a tint of the row's text
+   colour; where color-mix() is missing it is an outline in that colour. */
 .command__item[data-active] .command__shortcut .kbd__key {
-  border-color: transparent;
-  background: rgb(128 128 128 / 0.3);
+  border-color: var(--color-primary-contrast);
+  background: transparent;
+  color: var(--color-primary-contrast);
   @supports (color: color-mix(in oklab, red, blue)) {
+    border-color: transparent;
     background: color-mix(in oklab, var(--color-primary-contrast) 16%, transparent);
   }
-  color: var(--color-primary-contrast);
 }
 
 .command__item[data-active] .command__shortcut .kbd__plus {
@@ -192,7 +191,6 @@
 /* Dismiss: the esc keycap where there is a keyboard, an × on a touch
    screen; named "Close" either way, never smaller than 24px. */
 .command__esc {
-  @mixin close-button;
   margin: 0;
   border: var(--border-width) solid transparent;
   color: var(--color-text-muted);

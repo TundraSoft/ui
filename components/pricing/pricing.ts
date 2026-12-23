@@ -37,6 +37,11 @@ export type PricingLabels = {
   recommended: string;
   /** Name of a feature's help button; `{feature}` is its label. Default "About {feature}". */
   hint: string;
+  /**
+   * The line under a plan's price while Yearly is picked (`toggle.billedYearly`);
+   * `{amount}` is what the year costs. Default "{amount} billed yearly".
+   */
+  billedYearly: string;
 };
 
 /** English defaults of `PricingLabels`. */
@@ -50,6 +55,7 @@ export const PRICING_LABELS: PricingLabels = {
   excluded: "Not included",
   recommended: "Recommended",
   hint: "About {feature}",
+  billedYearly: "{amount} billed yearly",
 };
 
 /** A billing period of the monthly / yearly switch. */
@@ -168,6 +174,15 @@ export type PricingToggle = {
    * recommended plan's, else the largest). Without the script it shows.
    */
   save?: string | true;
+  /**
+   * A line under the price of each plan with `amount` and an `amountYearly` above zero,
+   * shown only while Yearly is picked: what is charged once a year,
+   * `amountYearly` × 12 (× the seat count of a plan with `seats`, kept
+   * current as it changes), in the table's currency and locale and worded
+   * by `labels.billedYearly`. Without the script, where both prices show,
+   * it shows under them. @default false
+   */
+  billedYearly?: boolean;
 };
 
 export type PricingTableProps = {
@@ -237,6 +252,12 @@ function savingPercent(plans: PricingPlan[]): number | undefined {
   if (recommended) return saving(recommended);
   const all = plans.map(saving).filter((n): n is number => n !== undefined);
   return all.length ? Math.max(...all) : undefined;
+}
+
+/** A sentence around `{amount}`: the words before it and after it. */
+function splitAmount(sentence: string): [string, string] {
+  const at = sentence.indexOf("{amount}");
+  return at < 0 ? [`${sentence} `, ""] : [sentence.slice(0, at), sentence.slice(at + "{amount}".length)];
 }
 
 type FeatureContext = { l: PricingLabels; base: string; plan: number };
@@ -309,6 +330,7 @@ type PlanContext = {
   base: string;
   index: number;
   numberLabels?: Partial<NumberInputLabels>;
+  billedYearly: boolean;
 };
 
 function plan(p: PricingPlan, ctx: PlanContext): Html {
@@ -330,6 +352,17 @@ function plan(p: PricingPlan, ctx: PlanContext): Html {
     const current = period === "yearly" ? amountYearly : p.amount;
     // With a switch and two amounts, the two static prices are what a page
     // without the script shows (pricing.css), the rolling one what it hides.
+    // What the year costs, under the price while Yearly is picked.
+    const seatCount = p.seats
+      ? Math.min(p.seats.max, Math.max(p.seats.min ?? 1, p.seats.value ?? p.seats.min ?? 1))
+      : 1;
+    const [before, after] = splitAmount(l.billedYearly);
+    // A free plan has no yearly bill to state.
+    const billed = yearly && ctx.billedYearly && p.amountYearly !== undefined && p.amountYearly > 0
+      ? html`<p class="pricing__billed" data-pricing-billed aria-atomic="true">${before}${
+        RollingNumber({ value: totalOf(p.amountYearly * 12, seatCount), format, locale: m.locale })
+      }${after}</p>`
+      : "";
     const statics = yearly && p.amountYearly !== undefined
       ? html`
         <span class="pricing__price pricing__price--static" data-period="monthly">${money(
@@ -353,7 +386,8 @@ function plan(p: PricingPlan, ctx: PlanContext): Html {
             value: current,
             format,
             locale: m.locale,
-          })}</span>${statics}${p.period && html`<span class="pricing__period">${p.period}</span>`}</div>${p.seats
+          })}</span>${statics}${p.period &&
+            html`<span class="pricing__period">${p.period}</span>`}</div>${billed}${p.seats
             ? seatsBlock(p.seats, current, format, m, l, numberLabels)
             : ""}${features}<div class="pricing__action">${p.action}</div></div>
     `;
@@ -442,6 +476,17 @@ export function PricingTable(props: PricingTableProps): Html {
     <div${classAttrs(cls, mergeAttrs(attrs, { id: props.id }))}>${toggle}<div class="pricing__plans">${props.plans.map((
       p,
       index,
-    ) => plan(p, { period, l, m, level, base, index, numberLabels: props.numberLabels }))}</div></div>
+    ) =>
+      plan(p, {
+        period,
+        l,
+        m,
+        level,
+        base,
+        index,
+        numberLabels: props.numberLabels,
+        billedYearly: props.toggle?.billedYearly === true,
+      })
+    )}</div></div>
   `;
 }

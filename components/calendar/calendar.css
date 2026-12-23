@@ -102,7 +102,7 @@ a.calendar__day-number:hover {
 }
 
 a.calendar__day-number:focus-visible {
-  @mixin focus-ring 1px;
+  outline-offset: 1px;
 }
 
 .calendar__day--today .calendar__day-number {
@@ -145,7 +145,7 @@ a.calendar__event:hover {
 }
 
 a.calendar__event:focus-visible {
-  @mixin focus-ring 1px;
+  outline-offset: 1px;
 }
 
 .calendar__time {
@@ -164,7 +164,7 @@ a.calendar__event:focus-visible {
 
 .calendar__event--accent {
   border-inline-start-color: var(--color-accent);
-  background: var(--color-surface-sunken);
+  /* Without color-mix the ground is .calendar__event's own sunken one. */
   @supports (color: color-mix(in oklab, red, blue)) {
     background: color-mix(in oklab, var(--color-accent) 14%, var(--color-surface));
   }
@@ -214,7 +214,7 @@ a.calendar__event:focus-visible {
 }
 
 .calendar__more:focus-visible {
-  @mixin focus-ring -2px;
+  outline-offset: -2px;
 }
 
 /* Past maxEvents a chip is folded until "+N more" (calendar.js drops the
