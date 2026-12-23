@@ -30,6 +30,11 @@
  * `data-filter-skip` (a DataTable section's heading or subtotal) is no
  * item at all: never matched, counted or hidden.
  *
+ * A `[data-filter-group]` wrapper inside the scope (an FAQ section with
+ * its heading, a card grid's category) is hidden while none of the items
+ * inside it is visible, and shown again as soon as one is. A group holding
+ * no item at all is left alone. Groups change nothing in the count.
+ *
  * After every pass the scope fires `filter:applied` (bubbling,
  * `detail: { visible, total }`) — a DataTable unticks the rows it hid.
  * When a person typed or picked, the count is announced politely once
@@ -151,6 +156,12 @@
         next.hidden = !matches;
       }
       if (matches) visible++;
+    });
+
+    // A group (an FAQ section and its heading) goes with its last visible item.
+    scope.querySelectorAll("[data-filter-group]").forEach((group) => {
+      const inside = getItems(group);
+      if (inside.length) group.hidden = !inside.some((item) => !item.hidden);
     });
 
     const empty = scope.querySelector("[data-filter-empty]");

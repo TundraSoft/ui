@@ -101,7 +101,7 @@ FormField({
 
 ```html
 <div class="form-field">
-  <label class="form-field__label" for="seats">Seats</label>
+  <label class="form-field__label" for="seats" id="seats-label">Seats</label>
   <div class="number-input" data-number-input>
     <button type="button" class="number-input__step" data-number-step="down" aria-label="Decrease" tabindex="-1">
       <svg width="14" height="14" width="2" …>…</svg>

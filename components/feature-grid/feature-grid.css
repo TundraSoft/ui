@@ -78,15 +78,12 @@
   z-index: 1;
 }
 
-.feature-grid__link:focus-visible {
-  @mixin focus-ring var(--ring-offset);
-}
-
 .feature-grid__text {
   margin: 0;
   font-size: var(--font-size-base);
   line-height: var(--line-height-base);
   color: var(--color-text-muted);
+  text-wrap-style: pretty;
 }
 
 .feature-grid--cards .feature-grid__item {

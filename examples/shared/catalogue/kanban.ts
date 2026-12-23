@@ -78,10 +78,10 @@ export const serverBoard = (
 export function entry(routes: DemoRoutes, state: CatalogueState): CatalogueEntryInput {
   const echo = routes.kanbanTarget
     ? html`
-      <p class="text-sm text-muted mt-2" id="cat-kanban-posted" aria-live="polite">Nothing posted yet.</p>
+      <p class="text-sm text-muted cat-followup" id="cat-kanban-posted" aria-live="polite">Nothing posted yet.</p>
       <template
         data-demo-fragment="${routes.kanbanMove}" data-demo-delay="150">
-        <p class="text-sm text-muted mt-2" id="cat-kanban-posted"
+        <p class="text-sm text-muted cat-followup" id="cat-kanban-posted"
           aria-live="polite">Posted card=<code data-demo-field="card"></code> from=<code data-demo-field="from"></code>
                 column=<code data-demo-field="column"></code> index=<code data-demo-field="index"></code></p>
       </template>

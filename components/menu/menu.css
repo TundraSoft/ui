@@ -176,7 +176,7 @@
 }
 
 .menu__disclosure:focus-visible {
-  @mixin focus-ring -2px;
+  outline-offset: -2px;
 }
 
 /* A rule between groups. */
@@ -250,5 +250,13 @@
   .menu__link--check[data-menu-check="radio"] .menu__check::before {
     forced-color-adjust: none;
     background: CanvasText;
+  }
+}
+
+/* A touch screen: every menu row, at any size, is at least 44px tall
+   (--control-height-lg-base). */
+@media (pointer: coarse) {
+  .menu__list .menu__link {
+    min-height: var(--control-height-lg-base);
   }
 }

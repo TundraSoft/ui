@@ -1,6 +1,7 @@
 /** Catalogue cases for components/list-group — see examples/shared/catalogue.ts. */
 import { html } from "@tundralibs/rapid/ui";
 import { Badge } from "../../../components/badge/badge.ts";
+import { Button } from "../../../components/button/button.ts";
 import { ListGroup, type ListGroupSize, type ListGroupVariant } from "../../../components/list-group/list-group.ts";
 import { Icon } from "../../../shared/icons.ts";
 import { caseOf, type CatalogueEntryInput, type CatalogueState } from "../catalogue.ts";
@@ -74,6 +75,42 @@ export function entry(routes: DemoRoutes, _state: CatalogueState): CatalogueEntr
             { label: "Connect your repository", action: true, attrs: { "data-step": "1" } },
             { label: "Pick a plan", action: true, active: true, attrs: { "data-step": "2" } },
             { label: "Invite your team", action: true, attrs: { "data-step": "3" } },
+          ],
+        }),
+      ),
+      caseOf(
+        "actions — a whole-row link with buttons beside it: the row is the link's hit area and hover, the buttons take their own clicks; a button row too (#cat-lg-actions)",
+        ListGroup({
+          id: "cat-lg-actions",
+          items: [
+            {
+              label: "brv.ly/spring",
+              text: "example.com/campaigns/spring-launch",
+              href: "#link-spring",
+              icon: "link",
+              meta: "1,240 clicks",
+              actions: html`${
+                Button({ label: "Copy", size: "sm", variant: "outline", attrs: { "data-lg-copy": "" } })
+              }${Button({ label: "Edit", size: "sm", variant: "ghost", iconOnly: true, iconStart: "edit" })}`,
+            },
+            {
+              label: "brv.ly/docs",
+              href: "#link-docs",
+              active: true,
+              actions: Button({ label: "Copy", size: "sm", variant: "outline" }),
+            },
+            {
+              label: "Open the QR code",
+              action: true,
+              icon: "qrCode",
+              actions: Button({
+                label: "Download",
+                size: "sm",
+                variant: "ghost",
+                iconOnly: true,
+                iconStart: "download",
+              }),
+            },
           ],
         }),
       ),

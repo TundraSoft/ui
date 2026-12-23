@@ -14,9 +14,19 @@ Shown on its demo page (`deno task build:demos`, then `demo/layouts/auth.html`).
 AuthLayout(props: AuthLayoutProps): Html
 ```
 
-Centred auth card, optionally split with a narrative panel.
+Centred auth card, optionally split with a narrative panel, optionally inside an unlock sequence.
 
 ## Types
+
+### `AuthSequence`
+
+`AuthLayout({ sequence })`: the unlock sequence around the card — every
+`UnlockSequence` prop but `content` (the layout's card) and `brand` (the
+layout's own).
+
+```ts
+type AuthSequence = Omit
+```
 
 ### `AuthLayoutProps`
 
@@ -26,6 +36,7 @@ Centred auth card, optionally split with a narrative panel.
 | `content` | `Html` | yes | The card / form. |
 | `narrative` | `Html` |  | Marketing copy, testimonial, checklist — shown beside the form on laptop+ when `split` is set; hidden on smaller screens. |
 | `split` | `boolean` |  |  |
+| `sequence` | `AuthSequence` |  | Play an unlock sequence around the card (`UnlockSequence`): doors, vanish, disintegrate or fold, driven by the form's rAPId post and its reply. The frame fills the content region (the form half with `split`); the brand sits above it. Off by default: the card stands still. |
 | `contentId` | `string` |  |  |
 | `attrs` | `Attrs` |  |  |
 
@@ -68,7 +79,7 @@ AuthLayout({
       <div class="layout__auth-brand">Acme</div>
       <form class="form" id="signin" action="/signin" method="post">
         <div class="form-field">
-          <label class="form-field__label" for="email">Email</label>
+          <label class="form-field__label" for="email" id="email-label">Email</label>
           <input type="email" class="input" id="email" name="email">
         </div>
         <div class="form-actions">
@@ -84,4 +95,4 @@ AuthLayout({
 
 Classes defined by `layouts/auth/auth.css` — structural, token-driven; override from an unlayered stylesheet (see [Theming](../UI-Theming.md)):
 
-`.layout--auth`, `.layout--auth-split`, `.layout__auth-brand`, `.layout__auth-form`, `.layout__auth-narrative`, `.layout__auth-panel`
+`.layout--auth`, `.layout--auth-sequence`, `.layout--auth-split`, `.layout__auth-brand`, `.layout__auth-form`, `.layout__auth-narrative`, `.layout__auth-panel`

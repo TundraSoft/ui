@@ -446,7 +446,7 @@ html`${
       <input type="hidden" name="_csrf" value="token-from-view">
       <div class="card__fields">
         <div class="form-field">
-          <label class="form-field__label" for="org-name">Name</label>
+          <label class="form-field__label" for="org-name" id="org-name-label">Name</label>
           <input type="text" class="input" id="org-name" name="name" value="Acme Inc.">
         </div>
       </div>

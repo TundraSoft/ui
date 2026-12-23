@@ -297,6 +297,15 @@ export type DataTableColumn<T> = {
   mono?: boolean;
   /** Sticky first column. Only set this on one column. */
   pinned?: boolean;
+  /**
+   * From 768px, the column takes the row's spare width and cuts its text
+   * short with an ellipsis instead of widening the table (a long URL, a
+   * description). A plain string value carries the whole text as the
+   * cell's `title`; with `render`, pass a `title` (or `tipAttrs()` on an
+   * element inside) through `cellAttrs`. One fill column per table; the
+   * phone layouts (sideways scroll, `cards`) are unchanged.
+   */
+  fill?: boolean;
   render?: (row: T) => Html | string;
   /**
    * Extra attributes on this column's header cell (`data-*`, `title`…);
@@ -349,7 +358,11 @@ export type DataTableSelectAll = {
  * scrolls it sideways, edge fades showing there is more; `cards` re-lays
  * every row out as a card below 768px — each cell labelled with its column
  * heading (`data-label`, CSS only), the first column as the card's title,
- * numbers right-aligned, the checkbox and the actions at the corners.
+ * numbers right-aligned, the checkbox and the actions at the corners. The
+ * table's own frame goes, so the cards are not a box inside a box: they
+ * line up with the column and the toolbar and footer are plain rows. A
+ * flush table, a table in a flush `Card` body and a table in an `Explorer`
+ * keep their inset from that frame.
  */
 export type DataTableResponsive = "scroll" | "cards";
 
@@ -920,14 +933,22 @@ function cellOf<T extends Record<string, unknown>>(
 ): Html {
   const own = typeof col.cellAttrs === "function" ? col.cellAttrs(row) : col.cellAttrs ?? {};
   const { class: extraClass, ...extra } = own;
+  const value = row[col.key];
+  const title =
+    col.fill && !col.render && content === undefined && (typeof value === "string" || typeof value === "number")
+      ? String(value)
+      : undefined;
   return html`
     <td class="${cx(
       col.pinned && "data-table__cell--pinned",
       col.mono && "data-table__mono",
       col.numeric && "data-table__num",
+      col.fill && "data-table__cell--fill",
       ownClass,
       extraClass,
-    )}" ${renderAttrs(mergeAttrs({ "data-label": labelled ? col.label : undefined, ...extra }, colAttrs))}>${content ??
+    )}" ${renderAttrs(
+      mergeAttrs({ "data-label": labelled ? col.label : undefined, title, ...extra }, colAttrs),
+    )}>${content ??
       (col.render ? col.render(row) : cell(row[col.key]))}</td>
   `;
 }

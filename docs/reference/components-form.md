@@ -38,7 +38,16 @@ The words a validated `Form` prints of its own (form.js; every other message is 
 | `mismatch` | `string` | yes | Reported on a confirm field (`match`) that differs, when the field has no `messages.match`. @default "Does not match" |
 | `unsaved` | `string` | yes | The save bar's text and its region's name (`saveBar`). @default "Unsaved changes" |
 | `discard` | `string` | yes | The save bar's reset button. @default "Discard" |
+| `cancel` | `string` | yes | The save bar's Cancel link, in place of Discard (`saveBar: { cancelHref }`). @default "Cancel" |
 | `save` | `string` | yes | The save bar's submit button. @default "Save" |
+
+### `FormSaveBar`
+
+Options of `Form({ saveBar })` beyond `true`.
+
+| Prop | Type | Required | Description |
+| --- | --- | --- | --- |
+| `cancelHref` | `string` |  | Render a Cancel link to this URL (`labels.cancel`) in place of the Discard reset button: the way out of an edit page. Following it does not ask about the unsaved edits — leaving them is what it is for. |
 
 ### `FormProps`
 
@@ -53,7 +62,7 @@ The words a validated `Form` prints of its own (form.js; every other message is 
 | `validate` | `boolean` |  | Client-side validation (form.js): the browser's own constraint checks (`required`, `type`, `minLength`, `pattern`, `min`/`max`, `match`) are shown inline in each field's error slot on blur and on submit, with the submit blocked and the first invalid field focused. Without JS the browser validates natively; the server must validate regardless. |
 | `guard` | `boolean` |  | Warn before leaving the page with unsaved edits (form.js): once any field changes, navigating away asks for confirmation until the form submits (or is swapped out by its own reply). A guarded form rendered with an `error` starts unsaved, and a swap that fails (`rapid:error`) puts the mark back. |
 | `autosubmit` | `boolean` |  | Submit on every change of a choice — a select, a radio, a checkbox, a combobox pick — but not on typing: Enter still submits a search box (shared/js/autosubmit.js). For a filter bar: give it `method: "get"`, `layout: false` with the bar's own row class in `attrs` (the kit's layout is a column), and, for an in-place swap, `data-action` / `data-target` / `data-swap` / `data-push` in `attrs`. |
-| `saveBar` | `boolean` |  | A bar pinned to the bottom of the screen while the form holds unsaved edits: "Unsaved changes", Discard (a reset — every kit control goes back to the value it was rendered with) and Save (a submit, which shows the button's loading state while rAPId's request runs). It turns `guard` on, which is what tracks the edits; a form with `autosubmit` saves as it goes and never shows one. The bar is the form's last child, sticky above the safe area and a `RailLayout` phone tab bar (`--layout-tabbar-height`); its room at the form's end is kept while it is hidden, so showing it moves nothing. Without JS it stays up, buttons only, since nothing can tell the form is unsaved. @default false |
+| `saveBar` | `boolean | FormSaveBar` |  | A bar pinned to the bottom of the screen while the form holds unsaved edits: "Unsaved changes", Discard (a reset — every kit control goes back to the value it was rendered with) and Save (a submit, which shows the button's loading state while rAPId's request runs). It turns `guard` on, which is what tracks the edits; a form with `autosubmit` saves as it goes and never shows one. The bar is the form's last child, sticky above the safe area and a `RailLayout` phone tab bar (`--layout-tabbar-height`); its room at the form's end is kept while it is hidden, so showing it moves nothing. Without JS it stays up, buttons only, since nothing can tell the form is unsaved. An object turns it on with options: `{ cancelHref }` puts a Cancel link where Discard was. @default false |
 | `layout` | `boolean` |  | The kit's form layout: the `.form` class, a column of fields with a gap between them. `false` renders no class of the kit's own, so the `<form>` takes the layout of whatever class `attrs` gives it, or none: a filter bar laid out as a row, a one-button form in a table row, a menu or a sentence (sign out, pause, delete), where a flex column would stretch the button to the form's width. Everything else stays as it is with the layout: the CSRF field, the error banner, and the `data-validate` / `data-guard` / `data-dirty` / `data-autosubmit` hooks the scripts read. @default true |
 | `csrfToken` | `string` |  | `view.csrfToken`: rendered as the hidden field rAPId's `csrf()` middleware checks when a POST arrives without the header (a no-JS submit). Pass it on every POST form. |
 | `csrfField` | `string` |  | The field's name. @default "_csrf" |
@@ -82,7 +91,7 @@ html`
     autosubmit: true,
     layout: false,
     attrs: {
-      class: "d-flex gap-2",
+      class: "cluster",
       "data-action": "/links",
       "data-target": "#links",
       "data-swap": "outer",
@@ -110,7 +119,7 @@ html`
 ```
 
 ```html
-<form class="d-flex gap-2" data-action="/links" data-target="#links" data-swap="outer" data-push="" id="filters" action="/links" method="get" data-autosubmit="">
+<form class="cluster" data-action="/links" data-target="#links" data-swap="outer" data-push="" id="filters" action="/links" method="get" data-autosubmit="">
   <span class="input-clear" data-input-clear>
     <input type="search" class="input" aria-label="Search links" id="q" name="q">
     <button type="button" class="input-clear__button js-only" data-input-clear-button aria-controls="q" aria-label="Clear" hidden>
@@ -193,7 +202,7 @@ Form({
 <form class="form form--savebar" data-action="/settings/workspace" data-target="#workspace" data-swap="outer" id="workspace" action="/settings/workspace" method="post" data-guard="">
   <input type="hidden" name="_csrf" value="masked-token">
   <div class="form-field">
-    <label class="form-field__label" for="workspace-name">Workspace name</label>
+    <label class="form-field__label" for="workspace-name" id="workspace-name-label">Workspace name</label>
     <input type="text" class="input" id="workspace-name" name="name" value="Acme">
   </div>
   <div class="form-savebar" role="region" aria-label="Unsaved changes" data-form-savebar>
@@ -263,14 +272,14 @@ Form({
 <form class="form" data-action="/team/invite" data-target="#invite" data-swap="outer" id="invite" action="/team/invite" method="post" data-validate="" data-guard="" data-label-mismatch="Does not match">
   <div class="form-grid">
     <div class="form-field">
-      <label class="form-field__label" for="invite-email">
+      <label class="form-field__label" for="invite-email" id="invite-email-label">
         Email
         <span class="form-field__required" aria-hidden="true">*</span>
       </label>
       <input type="email" class="input" data-msg-required="An email address is required." data-msg-type="That does not look like an email address." id="invite-email" name="email" required="">
     </div>
     <div class="form-field">
-      <label class="form-field__label" for="invite-handle">Handle</label>
+      <label class="form-field__label" for="invite-handle" id="invite-handle-label">Handle</label>
       <input type="text" class="input" data-msg-pattern="Lowercase letters, digits and dashes only." aria-describedby="invite-handle-help" id="invite-handle" name="handle" minlength="3" maxlength="20" pattern="[a-z0-9\-]+" data-validate-action="/fragments/check-handle">
       <p class="form-field__help" id="invite-handle-help">3–20 letters, digits or dashes.</p>
     </div>
@@ -309,7 +318,7 @@ Form({
 <form class="form" data-action="/profile" data-target="#profile" data-swap="outer" id="profile" action="/profile" method="post">
   <div class="form-grid">
     <div class="form-field">
-      <label class="form-field__label" for="name">
+      <label class="form-field__label" for="name" id="name-label">
         Name
         <span class="form-field__required" aria-hidden="true">*</span>
       </label>
@@ -332,6 +341,6 @@ Classes defined by `components/form/form.css` — structural, token-driven; over
 
 `components/form/form.js` ships in `ui.js` (delegated on `document`, re-initialised after a rAPId swap).
 
-Attributes it reads or writes: `data-action`, `data-combobox`, `data-datepicker`, `data-dirty`, `data-editor`, `data-editor-surface`, `data-field`, `data-field-control`, `data-for`, `data-form-errors`, `data-form-savebar`, `data-form-savebar-live`, `data-form-savebar-save`, `data-guard`, `data-label-mismatch`, `data-match`, `data-msg`, `data-msg-`, `data-msg-match`, `data-msg-valid`, `data-saving`, `data-target`, `data-validate`, `data-validate-action`, `data-validate-field`, `data-validate-group`, `data-validate-proxy`, `data-validate-skip`.
+Attributes it reads or writes: `data-action`, `data-combobox`, `data-datepicker`, `data-dirty`, `data-editor`, `data-editor-surface`, `data-field`, `data-field-control`, `data-for`, `data-form-errors`, `data-form-savebar`, `data-form-savebar-cancel`, `data-form-savebar-live`, `data-form-savebar-save`, `data-guard`, `data-label-mismatch`, `data-match`, `data-msg`, `data-msg-`, `data-msg-match`, `data-msg-valid`, `data-saving`, `data-target`, `data-validate`, `data-validate-action`, `data-validate-field`, `data-validate-group`, `data-validate-proxy`, `data-validate-skip`.
 
 Events: `rapid:error`, `rapid:request`, `rapid:swapped`.

@@ -37,7 +37,7 @@
 }
 
 .collapsible__trigger:focus-visible {
-  @mixin focus-ring -2px;
+  outline-offset: -2px;
 }
 
 .collapsible__icon {

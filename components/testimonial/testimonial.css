@@ -121,7 +121,6 @@ a.testimonial__source:hover {
 }
 
 a.testimonial__source:focus-visible {
-  @mixin focus-ring var(--ring-offset);
   border-radius: var(--radius-sm);
 }
 

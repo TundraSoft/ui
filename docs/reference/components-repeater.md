@@ -147,11 +147,11 @@ Form({
         <div class="repeater__fields" data-repeater-fields>
           <div class="form-grid">
             <div class="form-field form-grid__col-6">
-              <label class="form-field__label" for="lines-0-desc">Description</label>
+              <label class="form-field__label" for="lines-0-desc" id="lines-0-desc-label">Description</label>
               <input type="text" class="input" id="lines-0-desc" name="lines-0-desc" value="Design sprint">
             </div>
             <div class="form-field form-grid__col-6">
-              <label class="form-field__label" for="lines-0-qty">Qty</label>
+              <label class="form-field__label" for="lines-0-qty" id="lines-0-qty-label">Qty</label>
               <div class="number-input" data-number-input>
                 <button type="button" class="number-input__step" data-number-step="down" aria-label="Decrease" tabindex="-1">
                   <svg width="14" height="14" width="2" …>…</svg>
@@ -176,11 +176,11 @@ Form({
         <div class="repeater__fields" data-repeater-fields>
           <div class="form-grid">
             <div class="form-field form-grid__col-6">
-              <label class="form-field__label" for="lines-__i__-desc">Description</label>
+              <label class="form-field__label" for="lines-__i__-desc" id="lines-__i__-desc-label">Description</label>
               <input type="text" class="input" id="lines-__i__-desc" name="lines-__i__-desc">
             </div>
             <div class="form-field form-grid__col-6">
-              <label class="form-field__label" for="lines-__i__-qty">Qty</label>
+              <label class="form-field__label" for="lines-__i__-qty" id="lines-__i__-qty-label">Qty</label>
               <div class="number-input" data-number-input>
                 <button type="button" class="number-input__step" data-number-step="down" aria-label="Decrease" tabindex="-1">
                   <svg width="14" height="14" width="2" …>…</svg>

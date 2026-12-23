@@ -12,7 +12,6 @@
   max-height: var(--dropdown-max-height);
   overflow-y: auto;
   padding: var(--space-2);
-  @mixin float-surface;
   /* The point it was opened at (context-menu.js), so it grows from the
      click even when it was flipped or pushed back from an edge. */
   transform-origin: var(--context-menu-origin, top left);

@@ -131,7 +131,7 @@
 }
 
 .sidebar__collapse-toggle:focus-visible {
-  @mixin focus-ring -2px;
+  outline-offset: -2px;
 }
 
 .sidebar__foot ~ .sidebar__collapse-toggle {
@@ -157,12 +157,15 @@
     width: var(--layout-rail-width);
   }
 
+  /* A Dropdown's panel in the head or foot floats beside the rail, so the
+     rail rules leave what is inside it alone (`:where()` adds no weight):
+     its menu keeps its labels, badges and carets when it opens. */
   .sidebar--collapsed .sidebar__brand-label,
-  .sidebar--collapsed .menu__badge,
-  .sidebar--collapsed .menu__caret,
-  .sidebar--collapsed .menu__shortcut,
-  .sidebar--collapsed .menu__disclosure,
-  .sidebar--collapsed .menu__sublist,
+  .sidebar--collapsed .menu__badge:where(:not(.dropdown__panel *)),
+  .sidebar--collapsed .menu__caret:where(:not(.dropdown__panel *)),
+  .sidebar--collapsed .menu__shortcut:where(:not(.dropdown__panel *)),
+  .sidebar--collapsed .menu__disclosure:where(:not(.dropdown__panel *)),
+  .sidebar--collapsed .menu__sublist:where(:not(.dropdown__panel *)),
   .sidebar--collapsed .sidebar__collapse-label,
   .sidebar--collapsed .sidebar__section-label,
   .sidebar--collapsed .sidebar__foot {
@@ -172,8 +175,8 @@
   /* A link's or a head control's label is hidden from sight only: it
      still names its link, and collapse-sidebar.js shows it as the kit
      tooltip (data-tip) on hover and keyboard focus. */
-  .sidebar--collapsed .menu__link-label,
-  .sidebar--collapsed .sidebar__label {
+  .sidebar--collapsed .menu__link-label:where(:not(.dropdown__panel *)),
+  .sidebar--collapsed .sidebar__label:where(:not(.dropdown__panel *)) {
     position: absolute;
     width: 1px;
     height: 1px;
@@ -185,13 +188,20 @@
     border: 0;
   }
 
-  /* A head control folds to its icon, centred in the rail. */
+  /* A head control folds to its icon, centred in the rail (a Dropdown's
+     panel excepted, as above). */
   .sidebar--collapsed .sidebar__head {
     align-items: center;
   }
 
-  .sidebar--collapsed .sidebar__head :is(.btn, a, button) {
+  .sidebar--collapsed .sidebar__head :is(.btn, a, button):where(:not(.dropdown__panel *)) {
     justify-content: center;
+  }
+
+  /* A button's own side padding would squeeze its icon in the rail (an
+     icon button has none to give up). */
+  .sidebar--collapsed .sidebar__head .btn:where(:not(.btn--icon, .dropdown__panel *)) {
+    padding-inline: var(--space-2);
   }
 
   /* Groups part with a rule once their labels are gone. */
@@ -201,36 +211,24 @@
     border-top: var(--border-width) solid var(--color-border);
   }
 
-  /* The edge toggle: a small round button straddling the sidebar's end
-     border beside the brand. The sidebar stops being the scroll box (it
-     would clip the button); the nav scrolls between head and foot. */
-  .sidebar--toggle-edge {
-    overflow: visible;
-  }
-
-  /* Positioned only where nothing else positions the sidebar — a layout
-     makes it sticky, and that already anchors the button. */
-  .sidebar--toggle-edge:not(.layout__body > .sidebar) {
-    position: relative;
-  }
-
-  .sidebar--toggle-edge .sidebar__nav {
-    flex: 1 1 auto;
-    min-height: 0;
-    overflow-y: auto;
-  }
-
-  /* A resizable sidebar: the handle straddles the end border, so the
-     sidebar stops being the scroll box (it would clip and scroll the
-     handle away) and the nav scrolls instead, as with the edge toggle. */
+  /* The edge toggle (a small round button straddling the sidebar's end
+     border beside the brand) and a resizable sidebar's handle (which
+     straddles the end border too): the sidebar stops being the scroll box
+     (it would clip the button, or clip and scroll the handle away); the
+     nav scrolls between head and foot instead. */
+  .sidebar--toggle-edge,
   .sidebar--resizable {
     overflow: visible;
   }
 
+  /* Positioned only where nothing else positions the sidebar — a layout
+     makes it sticky, and that already anchors the button or handle. */
+  .sidebar--toggle-edge:not(.layout__body > .sidebar),
   .sidebar--resizable:not(.layout__body > .sidebar) {
     position: relative;
   }
 
+  .sidebar--toggle-edge .sidebar__nav,
   .sidebar--resizable .sidebar__nav {
     flex: 1 1 auto;
     min-height: 0;
@@ -266,7 +264,7 @@
   }
 
   .sidebar__resize:focus-visible {
-    @mixin focus-ring 0;
+    outline-offset: 0;
   }
 
   .sidebar__resize:focus-visible::before,
@@ -303,11 +301,11 @@
     display: none;
   }
 
-  .sidebar--collapsed .menu__link {
+  .sidebar--collapsed .menu__link:where(:not(.dropdown__panel *)) {
     justify-content: center;
   }
 
-  .sidebar--collapsed .menu__link--current-parent {
+  .sidebar--collapsed .menu__link--current-parent:where(:not(.dropdown__panel *)) {
     background: var(--color-surface-alt);
     font-weight: var(--font-weight-medium);
   }
@@ -319,8 +317,10 @@
   /* While a flyout is open the sidebar itself steps above the content.
      Sticky positioning makes the sidebar a stacking context, so the
      flyout's own z-index never reaches the page: a later `position:
-     relative` card painted over it. collapse-sidebar.js sets the class. */
-  .sidebar.sidebar--flyout-open {
+     relative` card painted over it. collapse-sidebar.js sets the class,
+     and `--panel-open` while a Dropdown in the head or foot is open. */
+  .sidebar.sidebar--flyout-open,
+  .sidebar.sidebar--panel-open {
     z-index: var(--z-popover);
   }
 
@@ -364,13 +364,13 @@
   }
 
   /* A parent that is also a link: in the rail, the link alone. */
-  .sidebar--collapsed .menu__item--split {
+  .sidebar--collapsed .menu__item--split:where(:not(.dropdown__panel *)) {
     display: block;
   }
 
   /* The badge is hidden on the rail; an alerting item keeps a dot on its
      icon instead (MenuItem.alert, on by default for a danger badge). */
-  .sidebar--collapsed .menu__link--alert > .menu__icon::after {
+  .sidebar--collapsed .menu__link--alert:where(:not(.dropdown__panel *)) > .menu__icon::after {
     content: "";
     position: absolute;
     inset-block-start: calc(var(--sidebar-alert-dot-size) / -3);
@@ -486,5 +486,29 @@
   .sidebar__resize::before {
     forced-color-adjust: none;
     background: Highlight;
+  }
+}
+
+/* A touch screen: the drawer's close button and the collapse toggle take a
+   44px target (--control-height-lg-base). The edge toggle keeps its small
+   round face and gets the target as an invisible hit area around it. */
+@media (pointer: coarse) {
+  .sidebar__close {
+    min-width: var(--control-height-lg-base);
+    min-height: var(--control-height-lg-base);
+  }
+
+  .js .sidebar--has-close > .sidebar__brand {
+    padding-inline-end: calc(var(--control-height-lg-base) + var(--space-2));
+  }
+
+  .sidebar__collapse-toggle {
+    min-height: var(--control-height-lg-base);
+  }
+
+  .sidebar__collapse-toggle--edge::after {
+    content: "";
+    position: absolute;
+    inset: calc((var(--sidebar-edge-toggle-size) - var(--control-height-lg-base)) / 2);
   }
 }

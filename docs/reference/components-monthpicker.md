@@ -116,7 +116,8 @@ The props `MonthPicker` and `YearPicker` share.
 | `required` | `boolean` |  | A value must be picked. The native field carries `required`, so a page without the script enforces it; enhanced, the field stays in the page (hidden by CSS) and reports through the trigger — `Form({ validate: true })` shows the message in the field's error slot, a plain form blocks the submit and shows it the same way. The server must check it either way. |
 | `requiredMessage` | `string` |  | Text shown when `required` fails, instead of the browser's wording. |
 | `invalid` | `boolean` |  | Paint the error state on the trigger (a server-side `RapidFormError` for this field). |
-| `describedBy` | `string` |  | Id of the text that describes the control (a `FormField`'s help or error) → the trigger's `aria-describedby`. |
+| `describedBy` | `string` |  | Id of the text that describes the control (a `FormField`'s help or error) → the trigger's `aria-describedby` (and the no-script fields'). |
+| `labelId` | `string` |  | Id of the visible label that names the field (FormField passes it as `labelId`): the native field a page without the script shows takes it as `aria-labelledby`. |
 | `ariaLabel` | `string` |  | Accessible name for the control when no visible text names it (a filter in a toolbar): the root becomes a named group and the no-script field takes the same name. |
 | `attrs` | `Attrs` |  | Extra attributes for the root (a caller's `class` is merged). |
 
@@ -183,7 +184,7 @@ FormField({
 
 ```html
 <div class="form-field">
-  <label class="form-field__label" for="billing">
+  <label class="form-field__label" for="billing" id="billing-label">
     Billing month
     <span class="form-field__required" aria-hidden="true">*</span>
   </label>

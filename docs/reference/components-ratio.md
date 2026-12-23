@@ -85,4 +85,4 @@ Ratio({
 
 Classes defined by `components/ratio/ratio.css` — structural, token-driven; override from an unlayered stylesheet (see [Theming](../UI-Theming.md)):
 
-`.ratio`, `.ratio--16x9`, `.ratio--1x1`, `.ratio--21x9`, `.ratio--3x4`, `.ratio--4x3`, `.ratio--9x16`, `.ratio__placeholder`
+`.ratio`, `.ratio--1x1`, `.ratio--21x9`, `.ratio--3x4`, `.ratio--4x3`, `.ratio--9x16`, `.ratio__placeholder`

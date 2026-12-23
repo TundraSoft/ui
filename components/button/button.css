@@ -36,10 +36,6 @@
     transform: scale(0.97);
   }
 
-  &:focus-visible {
-    @mixin focus-ring var(--ring-offset);
-  }
-
   /* Every variant's :hover excludes a disabled button through :where()
      (no added specificity): a variant's hover rule ties with this one and
      comes later, so without the exclusion a disabled ghost lit up and a
@@ -150,14 +146,23 @@
   border-color: var(--color-border-subtle);
 }
 
-.btn--sm {
+/* Sizes. ButtonGroup({ size }) sizes every button in the group the same
+   way (their own size classes are overridden). */
+.btn--sm,
+.btn-group--sm > .btn,
+.btn-group--sm > .dropdown > .btn {
   height: var(--control-height-sm);
   padding-inline: var(--space-3);
-  border-radius: var(--radius-sm);
   font-size: var(--font-size-sm);
 }
 
-.btn--lg {
+.btn--sm {
+  border-radius: var(--radius-sm);
+}
+
+.btn--lg,
+.btn-group--lg > .btn,
+.btn-group--lg > .dropdown > .btn {
   height: var(--control-height-lg);
   padding-inline: var(--space-5);
   font-size: var(--font-size-base);
@@ -250,25 +255,11 @@
   }
 }
 
-/* ButtonGroup({ size }): every button in the group at one size. */
-.btn-group--sm > .btn,
-.btn-group--sm > .dropdown > .btn {
-  height: var(--control-height-sm);
-  padding-inline: var(--space-3);
-  font-size: var(--font-size-sm);
-}
-
+/* A sized group's icon buttons. */
 .btn-group--sm > .btn--icon,
 .btn-group--sm > .dropdown > .btn--icon {
   width: var(--control-height-sm);
   padding-inline: 0;
-}
-
-.btn-group--lg > .btn,
-.btn-group--lg > .dropdown > .btn {
-  height: var(--control-height-lg);
-  padding-inline: var(--space-5);
-  font-size: var(--font-size-base);
 }
 
 .btn-group--lg > .btn--icon,

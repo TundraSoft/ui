@@ -50,7 +50,7 @@ export type ScrollAreaProps = {
  * keyboard can reach and scroll it even when it holds nothing focusable;
  * an area that fits is no stop. The kit's other scroll boxes (CodeBlock,
  * DiffView, Prose code) follow the same rule. For a box a person must
- * scroll, use this rather than the `.overflow-auto` utility.
+ * scroll, use this rather than a bare `overflow: auto`.
  */
 export function ScrollArea(props: ScrollAreaProps): Html {
   const l = resolveLabels(SCROLL_AREA_LABELS, props.labels);

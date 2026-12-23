@@ -234,7 +234,7 @@ html`<form method="post" action="/dashboard/order">${
 
 Classes defined by `components/card-grid/card-grid.css` — structural, token-driven; override from an unlayered stylesheet (see [Theming](../UI-Theming.md)):
 
-`.btn`, `.btn--danger`, `.btn--ghost`, `.card`, `.card-grid`, `.card-grid--gap-lg`, `.card-grid--gap-sm`, `.card-grid__actions`, `.card-grid__all`, `.card-grid__bar`, `.card-grid__clear`, `.card-grid__count`, `.card-grid__form`, `.card-grid__item`, `.card-grid__items`, `.is-active`
+`.btn`, `.btn--ghost`, `.card`, `.card-grid`, `.card-grid--gap-lg`, `.card-grid--gap-sm`, `.card-grid__actions`, `.card-grid__bar`, `.card-grid__clear`, `.card-grid__count`, `.card-grid__form`, `.card-grid__item`, `.card-grid__items`, `.is-active`
 
 ## Behaviour
 

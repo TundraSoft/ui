@@ -52,10 +52,6 @@
   background: var(--color-surface-sunken);
 }
 
-.monthpicker__cell:focus-visible {
-  @mixin focus-ring var(--ring-offset);
-}
-
 /* This month, this year: an outline, so it reads without the fill a pick has. */
 .monthpicker__cell[aria-current] {
   border-color: var(--color-accent);

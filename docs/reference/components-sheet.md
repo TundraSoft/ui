@@ -123,7 +123,7 @@ html`
     <div class="sheet__body" data-dropdown-clip>
       <form id="edit-member-form" method="post" action="/members/42" data-action="/members/42" data-target="#members">
         <div class="form-field">
-          <label class="form-field__label" for="name">Name</label>
+          <label class="form-field__label" for="name" id="name-label">Name</label>
           <input type="text" class="input" id="name" name="name" value="Ada Lovelace">
         </div>
       </form>
@@ -168,7 +168,7 @@ Sheet({
     </div>
     <div class="sheet__body" data-dropdown-clip>
       <div class="form-field">
-        <label class="form-field__label" for="email">Email</label>
+        <label class="form-field__label" for="email" id="email-label">Email</label>
         <input type="email" class="input input--invalid" id="email" name="email" value="grace@acme.com" aria-invalid="true">
         <p class="form-field__error" id="email-error" role="alert">That address is already a member.</p>
       </div>
@@ -182,7 +182,7 @@ Sheet({
 
 ## CSS hooks
 
-Classes defined by `components/sheet/sheet.css` — structural, token-driven; override from an unlayered stylesheet (see [Theming](../UI-Theming.md)):
+Classes defined by `components/sheet/sheet.css` and, for the looks it shares with other components, `styles/shared.css` — structural, token-driven; override from an unlayered stylesheet (see [Theming](../UI-Theming.md)):
 
 `.combobox--creating`, `.float-escaped`, `.sheet`, `.sheet--bottom`, `.sheet--end`, `.sheet--lg`, `.sheet--sm`, `.sheet--start`, `.sheet__body`, `.sheet__close`, `.sheet__footer`, `.sheet__handle`, `.sheet__header`, `.sheet__panel`, `.sheet__title`
 

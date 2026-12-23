@@ -148,17 +148,6 @@
   animation-direction: reverse;
 }
 
-/* A 40% piece from just off one end to just off the other. */
-@keyframes progress-travel {
-  from {
-    background-position: -66.67% 0;
-  }
-
-  to {
-    background-position: 166.67% 0;
-  }
-}
-
 /* reset.css stills every element, but not these pseudo-elements. */
 @media (prefers-reduced-motion: reduce) {
   .progress::-webkit-progress-value {

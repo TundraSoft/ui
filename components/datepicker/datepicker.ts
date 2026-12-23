@@ -159,8 +159,14 @@ export type DatePickerProps = {
   incompleteMessage?: string;
   /** Paint the error state on the trigger (a server-side `RapidFormError` for this field). */
   invalid?: boolean;
-  /** Id of the text that describes the control (a `FormField`'s help or error) → the trigger's `aria-describedby`. */
+  /** Id of the text that describes the control (a `FormField`'s help or error) → the trigger's `aria-describedby` (and the no-script date fields'). */
   describedBy?: string;
+  /**
+   * Id of the visible label that names the field (FormField passes it as
+   * `labelId`): the native field a page without the script shows takes it
+   * as `aria-labelledby`.
+   */
+  labelId?: string;
   /**
    * Client mode only: pick a whole ISO 8601 week instead of a day. The
    * calendar gains a week-number column, a day lights up its whole row,
@@ -624,6 +630,11 @@ export function DatePicker(props: DatePickerProps): Html {
           disabled: props.disabled ? "" : undefined,
           required: required ? "" : undefined,
           "aria-label": label,
+          // The field's own label first, then (a range) which end this is.
+          "aria-labelledby": props.labelId
+            ? (range ? `${props.labelId} ${reports ? `${props.id}-value` : `${props.id}-value-end`}` : props.labelId)
+            : undefined,
+          "aria-describedby": props.describedBy,
           // The one field that reports for the picker: datepicker.js leaves
           // it a date input so the browser still checks it, and the
           // validator shows its message on the trigger.

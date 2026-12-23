@@ -190,8 +190,12 @@
   });
 
   // Escape closes an open class-only panel (the mobile drawer) and
-  // returns focus to whatever opened it.
-  document.addEventListener("keydown", (event) => {
+  // returns focus to whatever opened it — last of all: on `window`, after
+  // every document listener and after uiLayer's (layer.js registers
+  // earlier), so a Dropdown, Popover, picker or Select list open inside
+  // the drawer takes the first Escape (and consumes it) and the drawer
+  // closes on the second.
+  addEventListener("keydown", (event) => {
     if (event.key !== "Escape" || event.defaultPrevented) return;
     document.querySelectorAll("[data-toggle-class][aria-expanded='true']").forEach((trigger) => {
       const target = globalThis.uiFind(trigger.getAttribute("data-toggle"));

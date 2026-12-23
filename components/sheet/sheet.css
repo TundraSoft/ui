@@ -202,50 +202,17 @@
   }
 }
 
-.sheet__header {
-  flex: 0 0 auto;
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: var(--space-3);
-  padding: var(--space-4);
-  border-bottom: var(--border-width) solid var(--color-border);
-}
-
-.sheet__title {
-  margin: 0;
-  font-size: var(--font-size-lg);
-  font-weight: var(--font-weight-semibold);
-}
-
+/* The header, title, body and footer are the dialog shell, and the × the
+   close button, in styles/shared.css (shared with the modal). */
 .sheet__close {
-  @mixin close-button;
   color: var(--color-text-muted);
 
   &:hover:where(:not(:disabled, [aria-disabled="true"])) {
     color: var(--color-text);
   }
-
-  &:focus-visible {
-    @mixin focus-ring var(--ring-offset);
-  }
-}
-
-.sheet__body {
-  flex: 1 1 auto;
-  min-height: 0;
-  overflow-y: auto;
-  overscroll-behavior: contain;
-  padding: var(--space-4);
 }
 
 .sheet__footer {
-  flex: 0 0 auto;
-  display: flex;
-  justify-content: flex-end;
-  gap: var(--space-2);
-  padding: var(--space-4);
-  border-top: var(--border-width) solid var(--color-border);
   background: var(--color-surface);
 }
 

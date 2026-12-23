@@ -100,10 +100,6 @@
   align-items: center;
 }
 
-.inbox__count [hidden] {
-  display: none;
-}
-
 /* No count with nothing unread (data-unread is the server's figure, then inbox.js's). */
 .inbox[data-unread="0"] .inbox__tabs .tabs__count {
   display: none;
@@ -160,7 +156,7 @@
 }
 
 .inbox__link:focus-visible {
-  @mixin focus-ring calc(var(--ring-offset) * -1);
+  outline-offset: calc(var(--ring-offset) * -1);
 }
 
 @media (hover: hover) and (pointer: fine) {
@@ -287,7 +283,7 @@
 }
 
 .inbox__empty:focus-visible {
-  @mixin focus-ring calc(var(--ring-offset) * -1);
+  outline-offset: calc(var(--ring-offset) * -1);
 }
 
 .inbox__empty > .empty--inline {

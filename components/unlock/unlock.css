@@ -1,0 +1,303 @@
+/* UnlockSequence: a frame around a sign-in or unlock form whose state is
+   data-unlock = locked | verifying | open | error (unlock.js moves it on a
+   submit and its reply). The effect is a class (unlock--doors, --vanish,
+   --disintegrate, --fold); every effect shares the seal (mark + pill), the
+   alert and the card. Movement is transitions between states, plus the
+   arrival keyframes; reduced motion zeroes them (reset.css), and the seal
+   never travels there. */
+.unlock {
+  /* One beat: every step of the sequence. */
+  --unlock-beat: calc(var(--duration-base) * 1.4);
+  --unlock-ease: var(--ease-out);
+  --unlock-ground: var(--color-canvas);
+  --unlock-door-ground: var(--color-surface-inverse);
+  --unlock-door-edge: var(--color-border-strong);
+  --unlock-seal-size: 4.5rem;
+  --unlock-seal-ground: var(--color-surface);
+  --unlock-seal-scale: 1.5;
+  --unlock-card-width: 24rem;
+  --unlock-vanish-blur: var(--space-2);
+  position: relative;
+  isolation: isolate;
+  display: grid;
+  place-items: center;
+  min-height: var(--unlock-min-height, 100vh);
+  overflow: hidden;
+  background: var(--unlock-ground);
+  color: var(--color-text);
+
+  @supports (height: 100svh) {
+    min-height: var(--unlock-min-height, 100svh);
+  }
+}
+
+/* The doors: the band the brand's inverse ground reads from (styles/mixins.css). */
+.unlock--doors {
+  --inverse-ground: var(--unlock-door-ground);
+  @mixin inverse-band;
+  /* The closed doors are the cover; what is behind the frame (the page
+     under a LockScreen) shows as they part. */
+  background: none;
+}
+
+.unlock__door {
+  --unlock-door-away: -100%;
+  position: absolute;
+  inset-block: 0;
+  inset-inline-start: 0;
+  z-index: -1;
+  width: 50%;
+  background: var(--unlock-door-ground);
+  border-inline-end: var(--border-width) solid var(--unlock-door-edge);
+  transition: transform var(--unlock-beat) var(--unlock-ease), opacity var(--unlock-beat) var(--unlock-ease);
+}
+
+.unlock__door--end {
+  --unlock-door-away: 100%;
+  inset-inline: auto 0;
+  border-inline-end: 0;
+  border-inline-start: var(--border-width) solid var(--unlock-door-edge);
+}
+
+[dir="rtl"] .unlock__door--start {
+  --unlock-door-away: 100%;
+}
+
+[dir="rtl"] .unlock__door--end {
+  --unlock-door-away: -100%;
+}
+
+.unlock[data-unlock="open"] .unlock__door {
+  transform: translateX(var(--unlock-door-away));
+}
+
+.unlock__brand {
+  position: absolute;
+  inset-block-start: var(--space-6);
+  inset-inline: 0;
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  gap: var(--space-2);
+  font-size: var(--font-size-lg);
+  font-weight: var(--font-weight-semibold);
+  color: var(--color-text);
+}
+
+.unlock__stage {
+  position: relative;
+  color: var(--color-text);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: var(--space-5);
+  width: 100%;
+  max-width: calc(var(--unlock-card-width) + 2 * var(--layout-gutter));
+  padding: var(--space-16) var(--layout-gutter) var(--space-10);
+}
+
+.unlock__seal {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: var(--space-3);
+  transition: transform var(--unlock-beat) var(--unlock-ease), opacity var(--unlock-beat) var(--unlock-ease);
+}
+
+/* Focus waits here while the card is gone (unlock.js): a place to stand,
+   not a control, so it draws no ring; the pill says what is happening. */
+.unlock__seal:focus {
+  outline: none;
+}
+
+.unlock__mark {
+  display: grid;
+  place-items: center;
+  width: var(--unlock-seal-size);
+  height: var(--unlock-seal-size);
+  border: var(--border-width) solid var(--color-border);
+  border-radius: var(--radius-full);
+  background: var(--unlock-seal-ground);
+  box-shadow: var(--shadow-lg);
+  color: var(--color-text);
+}
+
+.unlock__mark svg {
+  max-width: 70%;
+  height: auto;
+}
+
+.unlock__glyph {
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 3;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.unlock__shackle {
+  transition: transform var(--unlock-beat) var(--unlock-ease);
+}
+
+.unlock[data-unlock="open"] .unlock__shackle {
+  transform: translateY(calc(var(--space-1) * -1.5));
+}
+
+/* The pill is a Badge (lg, with its dot); the dot takes the state's colour. */
+.unlock[data-unlock="verifying"] .unlock__pill .badge__dot {
+  background: var(--color-accent);
+}
+
+.unlock[data-unlock="open"] .unlock__pill .badge__dot {
+  background: var(--color-success);
+}
+
+.unlock[data-unlock="error"] .unlock__pill .badge__dot {
+  background: var(--color-danger);
+}
+
+.unlock__alert,
+.unlock__card {
+  width: 100%;
+}
+
+.unlock__card {
+  transform-origin: 50% 0;
+  transition:
+    transform var(--unlock-beat) var(--unlock-ease),
+    opacity var(--unlock-beat) var(--unlock-ease),
+    filter var(--unlock-beat) var(--unlock-ease),
+    visibility 0s linear;
+}
+
+.unlock__foot {
+  font-size: var(--font-size-sm);
+  color: var(--color-text-muted);
+  text-align: center;
+}
+
+/* The card goes while the reply is awaited, and stays gone once open; a
+   refusal brings it back (data-unlock="error"). visibility follows at the
+   end of the fade, so nothing in it keeps focus or takes a click. */
+.unlock:is([data-unlock="verifying"], [data-unlock="open"]) .unlock__card {
+  opacity: 0;
+  visibility: hidden;
+  pointer-events: none;
+  transition-delay: 0s, 0s, 0s, var(--unlock-beat);
+}
+
+.unlock--doors:is([data-unlock="verifying"], [data-unlock="open"]) .unlock__card {
+  transform: scale(0.92);
+}
+
+.unlock--vanish:is([data-unlock="verifying"], [data-unlock="open"]) .unlock__card {
+  transform: scale(0.9);
+  filter: blur(var(--unlock-vanish-blur));
+}
+
+.unlock--fold .unlock__card {
+  transition-duration: calc(var(--unlock-beat) * 1.4), calc(var(--unlock-beat) * 1.4), 0s, 0s;
+}
+
+.unlock--fold:is([data-unlock="verifying"], [data-unlock="open"]) .unlock__card {
+  transform: perspective(60rem) rotateX(-88deg) scaleY(0.6);
+  transition-delay: 0s, 0s, 0s, calc(var(--unlock-beat) * 1.4);
+}
+
+/* Disintegrate: the clones carry the motion (unlock.js); the card itself
+   is hidden at once while they play, and shown again on a refusal. */
+.unlock--disintegrate:is([data-unlock="verifying"], [data-unlock="open"]) .unlock__card {
+  transition: none;
+}
+
+.unlock__dust {
+  position: absolute;
+  z-index: 1;
+  pointer-events: none;
+}
+
+.unlock__dust > * {
+  position: absolute;
+  inset: 0;
+  margin: 0;
+}
+
+/* Doors: the seal travels to the middle of the frame (--unlock-lift,
+   written by unlock.js) and grows, then fades as the doors part. */
+.unlock--doors[data-unlock="verifying"] .unlock__seal {
+  transform: translateY(var(--unlock-lift, 0)) scale(var(--unlock-seal-scale));
+}
+
+.unlock--doors[data-unlock="open"] .unlock__seal {
+  transform: translateY(var(--unlock-lift, 0)) scale(calc(var(--unlock-seal-scale) * 1.15));
+  opacity: 0;
+}
+
+/* The other effects: the seal stays, and pops as it opens. */
+.unlock[data-unlock="open"]:not(.unlock--doors) .unlock__mark {
+  animation: ui-pop var(--duration-slow) var(--ease-spring);
+}
+
+/* Arrival: the doors close in, the mark draws itself, the card rises.
+   .is-arriving replays it (a LockScreen locking). */
+.unlock--arrive .unlock__door,
+.unlock.is-arriving .unlock__door {
+  animation: unlock-door-close var(--unlock-beat) var(--unlock-ease) both;
+}
+
+.unlock--arrive .unlock__mark [pathLength="1"],
+.unlock.is-arriving .unlock__mark [pathLength="1"] {
+  stroke-dasharray: 1;
+  animation: unlock-draw calc(var(--unlock-beat) * 2) var(--unlock-ease) both;
+}
+
+.unlock--arrive .unlock__card,
+.unlock.is-arriving .unlock__card {
+  animation: ui-rise-in var(--unlock-beat) var(--unlock-ease) both;
+  animation-delay: calc(var(--unlock-beat) * 0.5);
+}
+
+@keyframes unlock-door-close {
+  from {
+    transform: translateX(var(--unlock-door-away));
+  }
+}
+
+@keyframes unlock-draw {
+  from {
+    stroke-dashoffset: 1;
+  }
+
+  to {
+    stroke-dashoffset: 0;
+  }
+}
+
+/* A refusal: the seal (or, without one, the card) shakes once (unlock.js
+   plays the shared .is-shaking beat). */
+
+/* Reduced motion: every transition is already instant (reset.css); the
+   seal stays where it is. */
+@media (prefers-reduced-motion: reduce) {
+  .unlock[data-unlock] .unlock__seal {
+    transform: none;
+  }
+}
+
+/* The swap that lands while the frame is verifying should not cross-fade
+   the whole page (rAPId runs every swap in a View Transition): the frame
+   is already moving. A rule of its own: :has() drops a list. */
+html:has(.unlock[data-unlock="verifying"])::view-transition-old(root),
+html:has(.unlock[data-unlock="verifying"])::view-transition-new(root) {
+  animation: none;
+}
+
+@media (forced-colors: active) {
+  .unlock__door {
+    border-color: CanvasText;
+  }
+
+  .unlock__mark {
+    border-color: CanvasText;
+  }
+}

@@ -113,10 +113,6 @@ html:not(.js) .inline-edit__cancel {
   background: var(--color-surface-sunken);
 }
 
-.inline-edit__text:focus-visible {
-  @mixin focus-ring var(--ring-offset);
-}
-
 .inline-edit__text:disabled {
   cursor: default;
 }

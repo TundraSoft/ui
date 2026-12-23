@@ -80,6 +80,11 @@ export type ActivityHeatmapProps = {
   idle?: string;
   /** The first day of each column: 0 Sunday, 1 Monday. @default 0 */
   weekStart?: 0 | 1;
+  /**
+   * `false` keeps the squares still: a grid below the fold does not grow in
+   * when it comes into view (`data-heatmap-still`). @default true
+   */
+  entrance?: boolean;
   /** Built-in text; see `ActivityHeatmapLabels`. */
   labels?: Partial<ActivityHeatmapLabels>;
   attrs?: Attrs;
@@ -195,7 +200,12 @@ export function ActivityHeatmap(props: ActivityHeatmapProps): Html {
   return html`
     <div${classAttrs(
       "heatmap",
-      mergeAttrs(props.attrs, { id: props.id, "data-heatmap": "", "data-heatmap-idle": props.idle }),
+      mergeAttrs(props.attrs, {
+        id: props.id,
+        "data-heatmap": "",
+        "data-heatmap-idle": props.idle,
+        "data-heatmap-still": props.entrance === false ? "" : undefined,
+      }),
       weekStart === 1 && "heatmap--monday",
     )}>
       <div

@@ -134,7 +134,7 @@ export function entry(_routes: DemoRoutes, _state: CatalogueState): CatalogueEnt
           items: [
             ...pictures.slice(0, 3),
             html`
-              <figure class="m-0">${pictures[3]}<figcaption class="sr-only">The fourth screen</figcaption></figure>
+              <figure>${pictures[3]}<figcaption class="sr-only">The fourth screen</figcaption></figure>
             `,
           ],
           controls: "sides",

@@ -26,11 +26,22 @@ An empty state's tone: `neutral` (nothing here yet) or `danger` (something faile
 - `"neutral"`
 - `"danger"`
 
+### `EmptyHeadingLevel`
+
+The heading level an empty state's title can take.
+
+- `"2"`
+- `"3"`
+- `"4"`
+- `"5"`
+- `"6"`
+
 ### `EmptyProps`
 
 | Prop | Type | Required | Description |
 | --- | --- | --- | --- |
 | `title` | `string` | yes |  |
+| `headingLevel` | `EmptyHeadingLevel` |  | Render the title as `<h2>`…`<h6>` so heading navigation finds the empty state and it sits in the page outline (pick the level under the region's own heading). Without it the title is a `<span>`: an empty state inside a list or a table is rarely a section of its own, and a default heading would add one to every page that shows one. |
 | `text` | `string | Html` |  |  |
 | `details` | `Html` |  | Between the text and the actions: a plan line, a note, a small list. |
 | `icon` | `IconName | Html` |  | One of the library's icons by name, or your own markup (another icon set). |

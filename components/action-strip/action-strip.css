@@ -144,31 +144,8 @@
    while each icon slides out from behind the ⋮, the nearest first, a few
    ms apart (--action-strip-k is an item's place counted from the ⋮,
    --action-strip-in / -out its delays; action-strip.js writes them).
-   The fold plays it back, faster, on the exit curve. */
-@keyframes action-strip-reveal {
-  from {
-    clip-path: inset(0 0 0 100%);
-  }
-}
-
-@keyframes action-strip-unreveal {
-  to {
-    clip-path: inset(0 0 0 100%);
-  }
-}
-
-@keyframes action-strip-reveal-rtl {
-  from {
-    clip-path: inset(0 100% 0 0);
-  }
-}
-
-@keyframes action-strip-unreveal-rtl {
-  to {
-    clip-path: inset(0 100% 0 0);
-  }
-}
-
+   The fold plays it back, faster, on the exit curve. The ground's sweep
+   is the shared ui-sweep-* keyframes (styles/motion.css). */
 @keyframes action-strip-item-in {
   from {
     opacity: 0;
@@ -192,7 +169,7 @@
 }
 
 .action-strip--collapse.is-opening > .action-strip__items {
-  animation: action-strip-reveal var(--duration-base) var(--ease-out);
+  animation: ui-sweep-in var(--duration-base) var(--ease-out);
 
   & :is(.action-strip__item, .action-strip__sep) {
     animation: action-strip-item-in var(--duration-base) var(--ease-out) var(--action-strip-in, 0ms) both;
@@ -200,8 +177,7 @@
 }
 
 .action-strip--collapse.is-closing > .action-strip__items {
-  pointer-events: none;
-  animation: action-strip-unreveal var(--duration-exit) var(--ease-exit) forwards;
+  animation: ui-sweep-out var(--duration-exit) var(--ease-exit) forwards;
 
   & :is(.action-strip__item, .action-strip__sep) {
     animation: action-strip-item-out var(--duration-fast) var(--ease-exit) var(--action-strip-out, 0ms)
@@ -209,12 +185,16 @@
   }
 }
 
-[dir="rtl"] .action-strip--collapse.is-opening > .action-strip__items {
-  animation-name: action-strip-reveal-rtl;
-}
+/* Right to left the sweep runs the other way. Only where motion is wanted:
+   these rules outweigh the reduced-motion fade below. */
+@media (prefers-reduced-motion: no-preference) {
+  [dir="rtl"] .action-strip--collapse.is-opening > .action-strip__items {
+    animation-name: ui-sweep-in-rtl;
+  }
 
-[dir="rtl"] .action-strip--collapse.is-closing > .action-strip__items {
-  animation-name: action-strip-unreveal-rtl;
+  [dir="rtl"] .action-strip--collapse.is-closing > .action-strip__items {
+    animation-name: ui-sweep-out-rtl;
+  }
 }
 
 /* Reduced motion: the strip fades in and out as one, nothing slides
@@ -267,7 +247,7 @@
   @mixin press 0.99;
 
   &:focus-visible {
-    @mixin focus-ring calc(var(--ring-offset) * -1);
+    outline-offset: calc(var(--ring-offset) * -1);
   }
 }
 

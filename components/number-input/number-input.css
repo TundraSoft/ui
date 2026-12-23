@@ -10,8 +10,6 @@
   align-items: stretch;
   width: 100%;
   height: var(--control-height-md);
-  @mixin control-frame;
-  box-shadow: inset 0 1px 2px rgb(var(--shadow-color) / 0.04);
   transition: border-color var(--transition-fast), box-shadow var(--transition-fast);
 }
 
@@ -20,13 +18,6 @@
 .number-input:has(:focus-visible) {
   @mixin focus-ring 1px;
   border-color: var(--color-primary);
-}
-
-@supports not selector(:has(*)) {
-  .number-input:focus-within {
-    @mixin focus-ring 1px;
-    border-color: var(--color-primary);
-  }
 }
 
 .number-input--sm {
@@ -39,8 +30,12 @@
 }
 
 /* Invalid from the server (the class) or from the validator (aria-invalid
-   on the field): the frame is what turns red, focused or not. */
-.number-input--invalid,
+   on the field): the frame is what turns red, focused or not. Two rules:
+   a browser without :has() drops a whole list holding it. */
+.number-input--invalid {
+  border-color: var(--color-danger);
+}
+
 .number-input:has(> .number-input__field[aria-invalid="true"]) {
   border-color: var(--color-danger);
 }
@@ -51,18 +46,25 @@
   outline-color: var(--color-danger);
 }
 
-/* Read-only: a sunken ground, no inset shadow; the text keeps its contrast. */
-.number-input--readonly,
+/* Read-only: a sunken ground, no inset shadow; the text keeps its contrast.
+   (Two rules: a browser without :has() drops a whole list holding it.) */
+.number-input--readonly {
+  background: var(--color-surface-sunken);
+  border-color: var(--color-border);
+  box-shadow: none;
+}
+
 .number-input:has(> .number-input__field[readonly]) {
   background: var(--color-surface-sunken);
   border-color: var(--color-border);
   box-shadow: none;
 }
 
+/* Disabled is the shared disabled field (styles/shared.css). The border
+   is restated here only so disabled keeps winning over --invalid above,
+   which comes after the shared rule at the same weight. */
 .number-input--disabled {
-  background: var(--color-surface-sunken);
   border-color: var(--color-border);
-  box-shadow: none;
 }
 
 .number-input > .number-input__field {
@@ -136,7 +138,7 @@
 }
 
 .number-input__step:focus-visible {
-  @mixin focus-ring -2px;
+  outline-offset: -2px;
 }
 
 .number-input__step:disabled,

@@ -8,10 +8,6 @@
  * collapsible to an icon rail (collapse-sidebar.js) · wide: sidebar
  * keeps its token width, content grows (or is capped when boxed).
  */
-.layout--sidebar .layout__body > .sidebar {
-  width: var(--layout-sidebar-width);
-}
-
 .layout--sidebar-end .layout__body {
   flex-direction: row-reverse;
 }

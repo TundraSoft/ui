@@ -66,6 +66,17 @@ export function entry(_routes: DemoRoutes, _state: CatalogueState): CatalogueEnt
           total: "Nothing yet",
         }),
       ),
+      caseOf(
+        "entrance: false — the squares never grow in, even below the fold (#cat-heatmap-still)",
+        ActivityHeatmap({
+          id: "cat-heatmap-still",
+          label: "Reviews",
+          days: [],
+          end: "2026-12-18",
+          weeks: 12,
+          entrance: false,
+        }),
+      ),
     ],
   };
 }

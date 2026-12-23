@@ -115,6 +115,13 @@ export type InputProps = {
    */
   describedBy?: string;
   /**
+   * Id of the visible label that names the field (`control: (a) => Input({ ...a })`
+   * passes it as `labelId`). Used by the types that render a picker
+   * (`date`, `week`, `month`, `time`, `color`): it names the native field a page
+   * without the script shows. Other types ignore it.
+   */
+  labelId?: string;
+  /**
    * `type: "number"`: `false` renders the bare native number field instead
    * of the NumberInput with its − / + steppers. @default true
    */
@@ -521,6 +528,7 @@ function DateInput(props: InputProps): Html {
     requiredMessage: props.messages?.required,
     invalid: props.invalid,
     describedBy: joinIds(props.describedBy, props.attrs?.["aria-describedby"]),
+    labelId: props.labelId,
     labels: props.pickerLabels as Partial<DatePickerLabels> | undefined,
   });
 }
@@ -543,6 +551,7 @@ function MonthInput(props: InputProps): Html {
     requiredMessage: props.messages?.required,
     invalid: props.invalid,
     describedBy: joinIds(props.describedBy, props.attrs?.["aria-describedby"]),
+    labelId: props.labelId,
     labels: props.pickerLabels as Partial<MonthPickerLabels> | undefined,
   });
 }
@@ -566,6 +575,7 @@ function WeekInput(props: InputProps): Html {
     requiredMessage: props.messages?.required,
     invalid: props.invalid,
     describedBy: joinIds(props.describedBy, props.attrs?.["aria-describedby"]),
+    labelId: props.labelId,
     labels: props.pickerLabels as Partial<DatePickerLabels> | undefined,
   });
 }
@@ -590,6 +600,7 @@ function TimeInput(props: InputProps): Html {
     disabled: props.disabled,
     invalid: props.invalid,
     describedBy: joinIds(props.describedBy, props.attrs?.["aria-describedby"]),
+    labelId: props.labelId,
     messages: props.messages
       ? { required: props.messages.required, min: props.messages.min, max: props.messages.max }
       : undefined,
@@ -664,6 +675,8 @@ function ColorField(props: InputProps): Html {
     value: props.value,
     disabled: props.disabled,
     ariaLabel: props.attrs?.["aria-label"],
+    labelId: props.labelId,
+    describedBy: joinIds(props.describedBy, props.attrs?.["aria-describedby"]),
   });
 }
 

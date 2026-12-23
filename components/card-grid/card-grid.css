@@ -96,39 +96,9 @@
   margin-inline-start: auto;
 }
 
-.card-grid__all[hidden] {
-  display: none;
-}
-
-.card-grid__bar.is-active .btn {
-  background: transparent;
-  border-color: var(--color-text-muted);
-  @supports (color: color-mix(in oklab, red, blue)) {
-    border-color: color-mix(in oklab, var(--color-text-inverse) 22%, transparent);
-  }
-  color: var(--color-text-inverse);
-  box-shadow: none;
-}
-
+/* The bar's buttons take the ink-bar look from styles/shared.css. */
 .card-grid__bar.is-active .btn--ghost {
   border-color: transparent;
-}
-
-.card-grid__bar.is-active .btn--danger {
-  background: var(--color-danger);
-  border-color: var(--color-danger);
-  color: var(--color-danger-contrast);
-}
-
-@media (hover: hover) and (pointer: fine) {
-  .card-grid__bar.is-active .btn:hover:where(:not(:disabled, .btn--danger)) {
-    background: var(--color-surface-sunken);
-    color: var(--color-text);
-    @supports (color: color-mix(in oklab, red, blue)) {
-      background: color-mix(in oklab, var(--color-text-inverse) 12%, transparent);
-      color: var(--color-text-inverse);
-    }
-  }
 }
 
 .card-grid__bar.is-active .btn:focus-visible {

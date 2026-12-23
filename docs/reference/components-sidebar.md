@@ -183,11 +183,13 @@ Sidebar({
     items: [{ label: "Domains", href: "/domains", icon: Icon("globe", { size: 18 }) }],
   }],
   foot: html`
-    <div
-      class="card p-3 stack stack--sm"><p class="text-sm">1,240 of 2,000 links</p>${Progress({
-        value: 62,
-        attrs: { "aria-label": "Links used" },
-      })}<a class="text-sm" href="/billing">Upgrade</a></div>
+    <div class="card">
+      <div
+        class="card__body stack stack--sm"><p class="text-sm">1,240 of 2,000 links</p>${Progress({
+          value: 62,
+          attrs: { "aria-label": "Links used" },
+        })}<a class="text-sm" href="/billing">Upgrade</a></div>
+    </div>
   `,
   labels: { nav: "Console" },
   collapsible: { position: "edge" },
@@ -253,10 +255,12 @@ Sidebar({
     </div>
   </nav>
   <div class="sidebar__foot" data-dropdown-clip>
-    <div class="card p-3 stack stack--sm">
-      <p class="text-sm">1,240 of 2,000 links</p>
-      <progress class="progress" aria-label="Links used" value="62" max="100">62%</progress>
-      <a class="text-sm" href="/billing">Upgrade</a>
+    <div class="card">
+      <div class="card__body stack stack--sm">
+        <p class="text-sm">1,240 of 2,000 links</p>
+        <progress class="progress" aria-label="Links used" value="62" max="100">62%</progress>
+        <a class="text-sm" href="/billing">Upgrade</a>
+      </div>
     </div>
   </div>
 </aside>
@@ -332,4 +336,4 @@ Sidebar({
 
 Classes defined by `components/sidebar/sidebar.css` — structural, token-driven; override from an unlayered stylesheet (see [Theming](../UI-Theming.md)):
 
-`.btn`, `.is-closing`, `.is-open`, `.js`, `.layout__body`, `.menu__badge`, `.menu__caret`, `.menu__disclosure`, `.menu__flyout-title`, `.menu__icon`, `.menu__item--split`, `.menu__link`, `.menu__link--alert`, `.menu__link--current-parent`, `.menu__link-label`, `.menu__list`, `.menu__shortcut`, `.menu__sublist`, `.menu__sublist--flyout`, `.sidebar`, `.sidebar--collapsed`, `.sidebar--has-close`, `.sidebar--resizable`, `.sidebar--toggle-edge`, `.sidebar__brand`, `.sidebar__brand-label`, `.sidebar__brand-mark`, `.sidebar__close`, `.sidebar__close--flow`, `.sidebar__collapse-icon`, `.sidebar__collapse-label`, `.sidebar__collapse-toggle`, `.sidebar__collapse-toggle--edge`, `.sidebar__foot`, `.sidebar__head`, `.sidebar__label`, `.sidebar__nav`, `.sidebar__resize`, `.sidebar__section`, `.sidebar__section-label`
+`.btn`, `.btn--icon`, `.dropdown__panel`, `.is-closing`, `.is-open`, `.js`, `.layout__body`, `.menu__badge`, `.menu__caret`, `.menu__disclosure`, `.menu__flyout-title`, `.menu__icon`, `.menu__item--split`, `.menu__link`, `.menu__link--alert`, `.menu__link--current-parent`, `.menu__link-label`, `.menu__list`, `.menu__shortcut`, `.menu__sublist`, `.menu__sublist--flyout`, `.sidebar`, `.sidebar--collapsed`, `.sidebar--has-close`, `.sidebar--resizable`, `.sidebar--toggle-edge`, `.sidebar__brand`, `.sidebar__brand-label`, `.sidebar__brand-mark`, `.sidebar__close`, `.sidebar__close--flow`, `.sidebar__collapse-icon`, `.sidebar__collapse-label`, `.sidebar__collapse-toggle`, `.sidebar__collapse-toggle--edge`, `.sidebar__foot`, `.sidebar__head`, `.sidebar__label`, `.sidebar__nav`, `.sidebar__resize`, `.sidebar__section`, `.sidebar__section-label`

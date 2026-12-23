@@ -68,6 +68,18 @@ export type SelectProps = {
    * toolbar filter. It names the visible button and the native select.
    */
   ariaLabel?: string;
+  /**
+   * Id(s) of the help or error text that describes the field (FormField
+   * passes it): `aria-describedby` on the visible button and on the native
+   * select.
+   */
+  describedBy?: string;
+  /**
+   * Id of the visible label that names the field (FormField passes it as
+   * `labelId`). Its `<label for>` reaches the button; this names the native
+   * select a page without the script shows (`aria-labelledby`).
+   */
+  labelId?: string;
   disabled?: boolean;
   required?: boolean;
   /**
@@ -167,6 +179,8 @@ export function Select(props: SelectProps): Html {
     // Hidden behind the UI, so its errors are reported on the button.
     "data-validate-proxy": `#${base}`,
     "aria-label": props.ariaLabel,
+    "aria-labelledby": props.labelId,
+    "aria-describedby": props.describedBy,
   });
 
   const placeholderOption = props.placeholder
@@ -237,6 +251,7 @@ export function Select(props: SelectProps): Html {
             // A label given through attrs names the visible control too.
             "aria-label": props.ariaLabel ?? props.attrs?.["aria-label"],
             "aria-labelledby": props.attrs?.["aria-labelledby"],
+            "aria-describedby": props.describedBy,
             "data-placeholder": props.placeholder,
           },
         )}><span class="${cx("select__text", !current && "select__text--placeholder")}" data-select-text>${current

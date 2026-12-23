@@ -22,6 +22,7 @@
 .page-header__subtitle {
   margin-top: var(--space-1);
   color: var(--color-text-muted);
+  text-wrap-style: pretty;
 }
 
 .page-header__actions {

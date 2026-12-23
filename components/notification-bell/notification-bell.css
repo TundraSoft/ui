@@ -65,10 +65,6 @@
   pointer-events: none;
 }
 
-.bell__badge[hidden] {
-  display: none;
-}
-
 .bell__badge:not([hidden]) {
   animation: ui-scale-in var(--duration-base) var(--ease-spring);
 }

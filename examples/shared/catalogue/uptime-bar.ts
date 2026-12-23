@@ -59,6 +59,15 @@ export function entry(_routes: DemoRoutes, _state: CatalogueState): CatalogueEnt
           ariaLabel: "Dashboard, last 60 days",
         }),
       ),
+      caseOf(
+        "entrance: false — the bars never rise or ring, even below the fold (#cat-uptime-still)",
+        UptimeBar({
+          id: "cat-uptime-still",
+          title: "Webhooks",
+          days: uptimeDays(30),
+          entrance: false,
+        }),
+      ),
     ],
   };
 }

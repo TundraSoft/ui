@@ -43,7 +43,7 @@ const BrokenPart = template<Record<string, never>>(() => html`<p>Never drawn.</p
 const ComposedPageView = template<ComposedPage>((d) =>
   html`${
     PageHeader({
-      attrs: { class: "mb-6" },
+      attrs: { class: "app-page-header" },
       title: d.title,
       subtitle: "One request; each tile is its own route and template.",
     })

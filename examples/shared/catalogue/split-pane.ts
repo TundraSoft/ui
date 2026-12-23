@@ -61,7 +61,7 @@ export function entry(_routes: DemoRoutes, _state: CatalogueState): CatalogueEnt
               padded: true,
               start: pane("Start"),
               end: pane("End"),
-              attrs: { class: "mt-2" },
+              attrs: { class: "cat-split-sample" },
             })
           )}
         `,

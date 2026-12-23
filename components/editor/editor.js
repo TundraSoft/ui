@@ -529,7 +529,8 @@
           child.remove();
           continue;
         }
-        if (!(tag in ALLOWED) || (tag === "input" && child.getAttribute("type") !== "checkbox")) {
+        // Own keys only: `in` would let `constructor`, `toString`… through as allowed tags.
+        if (!Object.hasOwn(ALLOWED, tag) || (tag === "input" && child.getAttribute("type") !== "checkbox")) {
           walk(child);
           child.replaceWith(...child.childNodes);
           continue;

@@ -15,6 +15,7 @@ import { Tabs } from "../../../components/tabs/tabs.ts";
 import type { CatalogueEntry } from "../../shared/catalogue.ts";
 import type { UsageExample } from "../../docs/usage.ts";
 import { prettyHtml } from "../../docs/pretty-html.ts";
+import { cssHooks, sharedHooks } from "../../docs/css-hooks.ts";
 import { COMPONENTS } from "./nav.ts";
 
 /** A section with an anchored heading — the building block of every page. */
@@ -44,14 +45,6 @@ async function exportedFunctions(file: string): Promise<Fn[]> {
     out.push({ name: m[2]!, doc });
   }
   return out;
-}
-
-async function cssHooks(path: string): Promise<string[]> {
-  if (!(await pathExists(path))) return [];
-  const css = await readTextFile(path);
-  const out = new Set<string>();
-  for (const m of css.matchAll(/(?:^|[\s,>+~(])\.([a-z][a-z0-9_-]*)/gm)) out.add(`.${m[1]}`);
-  return [...out].sort();
 }
 
 async function jsHooks(path: string): Promise<{ attrs: string[]; events: string[] }> {
@@ -121,7 +114,10 @@ function usageHtml(name: string, examples: UsageExample[], snippets: string[]): 
 async function apiHtml(name: string): Promise<Html> {
   const dir = `components/${name}`;
   const fns = await exportedFunctions(`${dir}/${name}.ts`);
-  const css = await cssHooks(`${dir}/${name}.css`);
+  // Its own stylesheet's classes, and the ones styles/shared.css draws for it.
+  const css = [...new Set([...await cssHooks(`${dir}/${name}.css`), ...await sharedHooks(name)])]
+    .sort()
+    .map((cls) => `.${cls}`);
   const js = await jsHooks(`${dir}/${name}.js`);
   const items = [
     ...fns.map((f) => ({ term: html`<code>${f.name}()</code>`, description: f.doc || "Template function." })),
@@ -148,7 +144,6 @@ export async function componentPage(
   const importLine = `import { ${fns.join(", ")} } from "@tundralibs/ui/${entry.name}";`;
   return html`${
     PageHeader({
-      attrs: { class: "mb-6" },
       title: info.label,
       subtitle: info.blurb,
       badge: Badge({ label: context.group, tone: "neutral" }),
