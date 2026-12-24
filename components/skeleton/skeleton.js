@@ -16,7 +16,7 @@
     lazy.delete(el); // loads once: a later swap into it is an ordinary one
     if (fromLazy || el.matches("[data-part]")) {
       // Children animate; the class goes once the last has.
-      if (globalThis.uiMotion?.reduced()) return;
+      if (globalThis.uiMotion.reduced()) return;
       el.classList.add("is-arriving");
       setTimeout(() => el.classList.remove("is-arriving"), 700);
     }

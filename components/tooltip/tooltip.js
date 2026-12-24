@@ -28,7 +28,7 @@
  *
  * While shown the bubble is position: fixed, placed by shared/js/float.js
  * (flipped when there is no room, kept a --space-4 gutter off the viewport
- * edge, re-placed on scroll/resize) and leaves through uiMotion.exit. Where
+ * edge, re-placed on scroll/resize) and leaves through globalThis.uiMotion.exit. Where
  * the browser has the Popover API it shows in the top layer, because a
  * fixed element still paints inside its stacking context (under a sticky
  * table header, say).
@@ -105,20 +105,16 @@
     clearTimeout(showTimer);
     clearTimeout(hideTimer);
     pending = null;
-    if (session?.root === el || !globalThis.uiFloat) return;
+    if (session?.root === el) return;
     const instant = warm();
     if (session) close(true);
     const s = describe(el);
     if (!s) return;
-    globalThis.uiMotion?.cancelExit(s.bubble);
+    globalThis.uiMotion.cancelExit(s.bubble);
     s.bubble.classList.toggle("is-instant", instant);
     s.bubble.classList.add("is-open");
     raise(s.bubble);
-    s.stop = globalThis.uiFloat.follow(s.anchor, s.bubble, {
-      side: s.side,
-      align: "center",
-      offset: 6,
-    });
+    s.stop = globalThis.uiFloat.follow(s.anchor, s.bubble, { side: s.side, align: "center", offset: 6 });
     session = s;
   }
 
@@ -130,14 +126,14 @@
     if (!s) return;
     session = null;
     cooledAt = performance.now(); // the warm window runs from the moment it starts to go
-    s.stop?.();
+    s.stop();
     const done = () => {
-      globalThis.uiMotion?.cancelExit(s.bubble);
+      globalThis.uiMotion.cancelExit(s.bubble);
       lower(s.bubble);
       s.bubble.classList.remove("is-open");
-      globalThis.uiFloat?.clear(s.bubble);
+      globalThis.uiFloat.clear(s.bubble);
     };
-    if (now || !globalThis.uiMotion) done();
+    if (now) done();
     else globalThis.uiMotion.exit(s.bubble, done);
   }
 
@@ -210,8 +206,7 @@
     // Any pointer's click toggles; a click from the keyboard or a script
     // does not. (uiPointer: a click carries no pointerType in Safari, where
     // a tap therefore never showed the bubble.)
-    const pointer = globalThis.uiPointer ? globalThis.uiPointer.type(event) : event.pointerType;
-    if (!pointer && !(event.sourceCapabilities?.firesTouchEvents)) return;
+    if (!globalThis.uiPointer.type(event) && !(event.sourceCapabilities?.firesTouchEvents)) return;
     const wasOpen = openAtPress.has(root) ? openAtPress.get(root) : session?.root === root;
     openAtPress.delete(root);
     if (wasOpen) close();
@@ -228,7 +223,7 @@
   });
 
   // [data-tip-adopt]: the browser's own titles become data-tips.
-  globalThis.uiInit?.("[data-tip-adopt] [title], [data-tip-adopt] title", (node) => {
+  globalThis.uiInit("[data-tip-adopt] [title], [data-tip-adopt] title", (node) => {
     if (node.namespaceURI === "http://www.w3.org/2000/svg" && node.localName === "title") {
       const host = node.parentElement;
       const text = node.textContent.trim();

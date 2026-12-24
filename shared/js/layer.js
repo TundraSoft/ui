@@ -56,8 +56,7 @@
 
   function open(panel, { close, trigger = null, inside = [], dismiss = "click" } = {}) {
     if (!panel || typeof close !== "function") return;
-    const i = indexOf(panel);
-    if (i >= 0) stack.splice(i, 1);
+    closed(panel);
     stack.push({ panel, close, trigger, inside, dismiss });
   }
 

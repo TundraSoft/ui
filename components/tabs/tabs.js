@@ -55,7 +55,7 @@
     }
     event.preventDefault();
     // A keyboard action never animates: the clip copy jumps.
-    if (next.getAttribute("aria-selected") !== "true") globalThis.uiClip?.instant(next.parentElement);
+    if (next.getAttribute("aria-selected") !== "true") globalThis.uiClip.instant(next.parentElement);
     // preventScroll: activate() scrolls the strip itself; the page stays put.
     next.focus({ preventScroll: true });
     // Arrow keys walk the tabs fast and often: the panel swaps at once.
@@ -97,7 +97,7 @@
     const all = [...tabs.querySelectorAll(":scope > .tabs__list > .tabs__tab")];
     const from = all.findIndex((t) => t.getAttribute("aria-selected") === "true");
     const dir = from < 0 ? 0 : Math.sign(all.indexOf(tab) - from);
-    tabs.querySelectorAll(":scope > .tabs__list > .tabs__tab").forEach((candidate) => {
+    all.forEach((candidate) => {
       const selected = candidate === tab;
       candidate.setAttribute("aria-selected", String(selected));
       candidate.setAttribute("tabindex", selected ? "0" : "-1");
@@ -108,9 +108,9 @@
       panel.toggleAttribute("hidden", !mine);
       if (mine) shown = panel;
     });
-    if (changed && dir && shown && !still && !globalThis.uiMotion?.reduced()) {
+    if (changed && dir && shown && !still && !globalThis.uiMotion.reduced()) {
       shown.style.setProperty("--tabs-dir", String(dir));
-      globalThis.uiMotion?.beat(shown, "is-entering");
+      globalThis.uiMotion.beat(shown, "is-entering");
     }
     reveal(tab.parentElement);
     place(tab.parentElement);
@@ -157,14 +157,14 @@
    * standing vertical (from 768px) never scrolls sideways: no fade.
    */
   function edges(list) {
-    if (!vertical(list)) return globalThis.uiScroll?.edges(list);
+    if (!vertical(list)) return globalThis.uiScroll.edges(list);
     list.removeAttribute("data-more-start");
     list.removeAttribute("data-more-end");
   }
 
   /** The clip copy (`.tabs--clip`): built from the real tabs, clipped to the selected one. */
   function clip(list, tab) {
-    if (!list.parentElement?.classList.contains("tabs--clip") || !globalThis.uiClip) return;
+    if (!list.parentElement?.classList.contains("tabs--clip")) return;
     const tabs = [...list.querySelectorAll(":scope > .tabs__tab")];
     const copy = globalThis.uiClip.sync(list, tabs, {
       copyClass: "tabs__clip",
@@ -186,15 +186,14 @@
   }
 
   // Scrolling the strip moves the fade with it.
-  globalThis.uiScroll?.track(".tabs__list", { min: 64 });
+  globalThis.uiScroll.track(".tabs__list", { min: 64 });
 
-  const watched = new WeakSet();
   const observer = new ResizeObserver((entries) =>
     // A frame later, never inside the observer's own delivery (WebKit
     // reports a write there as a loop); and still — a resize is no gesture.
     requestAnimationFrame(() =>
       entries.forEach((e) => {
-        globalThis.uiClip?.instant(e.target);
+        globalThis.uiClip.instant(e.target);
         place(e.target);
       })
     )
@@ -205,10 +204,7 @@
   globalThis.uiInit(".tabs__list", (list) => {
     reveal(list);
     place(list);
-    if (observer && !watched.has(list)) {
-      watched.add(list);
-      observer.observe(list);
-    }
+    observer.observe(list); // uiInit sets a strip up once
   });
   // `within`: true scrolls every strip, an element only the strips inside
   // it (what a swap brought — new strips are already set up above, this
@@ -216,7 +212,7 @@
   const placeAll = (within) =>
     document.querySelectorAll(".tabs__list").forEach((list) => {
       if (within === true || (within instanceof Element && within.contains(list))) reveal(list);
-      globalThis.uiClip?.instant(list);
+      globalThis.uiClip.instant(list);
       place(list);
     });
   addEventListener("load", () => placeAll(true));

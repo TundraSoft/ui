@@ -64,7 +64,7 @@
     if (!box?.matches?.("input[type=checkbox]")) return;
     box.removeAttribute("data-indeterminate");
     // The pop answers a person's change, never a box rendered checked.
-    if (box.checked && box.matches(".choice__input")) globalThis.uiMotion?.beat(box, "is-popping");
+    if (box.checked && box.matches(".choice__input")) globalThis.uiMotion.beat(box, "is-popping");
     if (box.matches(PARENT)) {
       const boxes = childrenOf(box);
       boxes.forEach((child) => {

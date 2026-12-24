@@ -50,10 +50,9 @@
     if (!on) return;
     void label.offsetWidth;
     label.classList.add(name);
-    const key = `${name}`;
     const all = timers.get(label) ?? {};
-    clearTimeout(all[key]);
-    all[key] = setTimeout(() => label.classList.remove(name), 2600 + delay);
+    clearTimeout(all[name]);
+    all[name] = setTimeout(() => label.classList.remove(name), 2600 + delay);
     timers.set(label, all);
   }
 
@@ -61,7 +60,7 @@
     const effect = Object.keys(STEP).find((name) => group.classList.contains(`rating--${name}`));
     const prev = Number(group.dataset.ratingValue) || 0;
     group.dataset.ratingValue = String(next);
-    if (!effect || globalThis.uiMotion?.reduced()) return;
+    if (!effect || globalThis.uiMotion.reduced()) return;
     group.dataset.ratingLive = "";
     const step = STEP[effect];
     group.querySelectorAll(".rating__input").forEach((input) => {
@@ -80,10 +79,9 @@
     const input = event.target;
     if (!(input instanceof HTMLInputElement) || !input.classList.contains("rating__input")) return;
     const group = input.closest("[data-rating]");
-    const picked = group?.querySelector(".rating__input:checked");
-    if (group) stagger(group, picked ? Number(picked.value) : 0);
-    group?.dispatchEvent(
-      new CustomEvent("rating:change", { bubbles: true, detail: { value: picked ? Number(picked.value) : 0 } }),
-    );
+    if (!group) return;
+    const value = Number(group.querySelector(".rating__input:checked")?.value ?? 0);
+    stagger(group, value);
+    group.dispatchEvent(new CustomEvent("rating:change", { bubbles: true, detail: { value } }));
   });
 })();

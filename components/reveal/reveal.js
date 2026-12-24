@@ -45,8 +45,7 @@
  */
 (() => {
   const reduced = () => globalThis.uiMotion.reduced(); // shared/js/motion.js
-  const coarse = () => typeof matchMedia === "function" && matchMedia("(pointer: coarse)").matches;
-  const hasIO = typeof IntersectionObserver === "function";
+  const coarse = () => matchMedia("(pointer: coarse)").matches;
 
   /* ------------------------------------------------------------ reveal */
   function reveal(el) {
@@ -60,7 +59,7 @@
     reveal(el);
     if (el.hasAttribute("data-reveal-repeat")) return;
     pending.delete(el);
-    revealObserver?.unobserve(el);
+    revealObserver.unobserve(el);
   }
 
   // A jump (an anchor link, Home, a scrollbar drag) can carry a block from
@@ -78,15 +77,13 @@
     }
   }
 
-  const revealObserver = hasIO
-    ? new IntersectionObserver((entries) => {
-      for (const e of entries) {
-        if (e.isIntersecting) revealed(e.target);
-        else if (e.target.hasAttribute("data-reveal-repeat")) e.target.classList.remove("is-revealed");
-      }
-      sweep();
-    }, { rootMargin: "0px 0px -10% 0px", threshold: 0.05 })
-    : null;
+  const revealObserver = new IntersectionObserver((entries) => {
+    for (const e of entries) {
+      if (e.isIntersecting) revealed(e.target);
+      else if (e.target.hasAttribute("data-reveal-repeat")) e.target.classList.remove("is-revealed");
+    }
+    sweep();
+  }, { rootMargin: "0px 0px -10% 0px", threshold: 0.05 });
 
   let sweepTimer = 0;
   const scheduleSweep = () => {
@@ -94,20 +91,15 @@
     clearTimeout(sweepTimer);
     sweepTimer = setTimeout(sweep, 100);
   };
-  if (revealObserver) {
-    addEventListener("scroll", scheduleSweep, { passive: true });
-    addEventListener("hashchange", () => requestAnimationFrame(sweep));
-  }
+  addEventListener("hashchange", () => requestAnimationFrame(sweep));
 
-  const watched = new WeakSet();
+  // uiInit sets each element up once, so no setup below guards against a second call.
   function initStagger(group) {
     Array.from(group.children).forEach((child, i) => child.style.setProperty("--reveal-index", String(i)));
   }
 
   function initReveal(el) {
-    if (watched.has(el)) return;
-    watched.add(el);
-    if (!revealObserver || reduced()) {
+    if (reduced()) {
       reveal(el);
       return;
     }
@@ -162,29 +154,21 @@
     if (!frame && active.size) frame = requestAnimationFrame(paint);
   };
 
-  const parallaxObserver = hasIO
-    ? new IntersectionObserver((entries) => {
-      for (const e of entries) {
-        if (e.isIntersecting) active.add(e.target);
-        else {
-          active.delete(e.target);
-          offsets.delete(e.target);
-          e.target.style.removeProperty("transform");
-        }
+  const parallaxObserver = new IntersectionObserver((entries) => {
+    for (const e of entries) {
+      if (e.isIntersecting) active.add(e.target);
+      else {
+        active.delete(e.target);
+        offsets.delete(e.target);
+        e.target.style.removeProperty("transform");
       }
-      schedule();
-    }, { rootMargin: "20% 0px" })
-    : null;
+    }
+    schedule();
+  }, { rootMargin: "20% 0px" });
 
-  const parallaxed = new WeakSet();
   function initParallax(el) {
-    if (!parallaxObserver || reduced() || coarse() || parallaxed.has(el)) return;
-    parallaxed.add(el);
-    parallaxObserver.observe(el);
+    if (!reduced() && !coarse()) parallaxObserver.observe(el);
   }
-
-  addEventListener("scroll", schedule, { passive: true });
-  addEventListener("resize", schedule, { passive: true });
 
   /* ------------------------------------------------------ lazy sections */
   const lazyObservers = new Map(); // rootMargin → observer
@@ -202,14 +186,8 @@
     });
   }
 
-  const lazied = new WeakSet();
   function initLazy(section) {
-    if (lazied.has(section) || section.hasAttribute("data-lazy-inert")) return;
-    lazied.add(section);
-    if (!hasIO) {
-      load(section);
-      return;
-    }
+    if (section.hasAttribute("data-lazy-inert")) return;
     const margin = section.getAttribute("data-lazy-margin") || "200px 0px";
     let observer = lazyObservers.get(margin);
     if (!observer) {
@@ -227,7 +205,7 @@
 
   /* --------------------------------------------------- scroll progress */
   const progressBars = new Set();
-  const cssProgress = typeof CSS !== "undefined" && CSS.supports?.("animation-timeline: scroll()");
+  const cssProgress = CSS.supports("animation-timeline: scroll()");
 
   function paintProgress() {
     const doc = document.documentElement;
@@ -271,20 +249,15 @@
     paintProgress();
   }
 
-  addEventListener("scroll", scheduleProgress, { passive: true });
-  addEventListener("resize", scheduleProgress, { passive: true });
-
   /* ---------------------------------------------------------- count-up */
   // The format vocabulary is a Chart's (shared/js/format.js): a name, or
   // JSON `{ intl, prefix, suffix }`.
-  function formatter(el, decimals) {
-    const format = globalThis.uiFormat.number(el.getAttribute("data-count-format") || "number", {
+  const formatter = (el, decimals) =>
+    globalThis.uiFormat.number(el.getAttribute("data-count-format") || "number", {
       locale: el.getAttribute("data-count-locale") || document.documentElement.lang || "en",
       decimals,
       name: "count-up",
     });
-    return { format };
-  }
 
   // A figure that is counting shows the running number in an aria-hidden
   // span and keeps the final one, visually hidden, for a screen reader;
@@ -313,7 +286,7 @@
       ms: parseInt(el.getAttribute("data-count-duration"), 10) || 1200,
       fmt: formatter(el, decimals),
     };
-    shown.textContent = c.fmt.format(c.from);
+    shown.textContent = c.fmt(c.from);
     el.replaceChildren(sr, shown);
     counts.set(el, c);
     return c;
@@ -337,7 +310,7 @@
       const t = Math.min(1, (now - start) / c.ms);
       const eased = 1 - Math.pow(1 - t, 3);
       if (t < 1) {
-        c.shown.textContent = c.fmt.format(c.from + (c.to - c.from) * eased);
+        c.shown.textContent = c.fmt(c.from + (c.to - c.from) * eased);
         requestAnimationFrame(tick);
       } else finish(el);
     };
@@ -346,23 +319,16 @@
 
   // Counts on its first pixel in view: it already stands at `from`, so a
   // reader never sees the final figure first.
-  const countObserver = hasIO
-    ? new IntersectionObserver((entries) => {
-      for (const e of entries) {
-        if (!e.isIntersecting) continue;
-        countObserver.unobserve(e.target);
-        countUp(e.target);
-      }
-    }, { threshold: 0 })
-    : null;
+  const countObserver = new IntersectionObserver((entries) => {
+    for (const e of entries) {
+      if (!e.isIntersecting) continue;
+      countObserver.unobserve(e.target);
+      countUp(e.target);
+    }
+  }, { threshold: 0 });
 
-  const counted = new WeakSet();
   function initCountUp(el) {
-    if (counted.has(el)) return;
-    counted.add(el);
-    if (!countObserver || reduced()) return;
-    if (!prepare(el)) return;
-    countObserver.observe(el);
+    if (!reduced() && prepare(el)) countObserver.observe(el);
   }
 
   // Paper gets the final figures, whatever was scrolled to.
@@ -447,33 +413,32 @@
       }
     });
   }
-  const stepObserver = hasIO
-    ? new IntersectionObserver((entries) => {
-      for (const e of entries) {
-        if (e.isIntersecting) visibleSteps.add(e.target);
-        else visibleSteps.delete(e.target);
-      }
-      scheduleSteps();
-    })
-    : null;
-  if (stepObserver) {
-    addEventListener("scroll", scheduleSteps, { passive: true });
-    addEventListener("resize", scheduleSteps);
-  }
-
-  const stepped = new WeakSet();
-  function initSteps(section) {
-    if (!stepObserver || stepped.has(section)) return;
-    stepped.add(section);
-    stepObserver.observe(section);
-  }
+  const stepObserver = new IntersectionObserver((entries) => {
+    for (const e of entries) {
+      if (e.isIntersecting) visibleSteps.add(e.target);
+      else visibleSteps.delete(e.target);
+    }
+    scheduleSteps();
+  });
 
   /* -------------------------------------------------------------- init */
+  // One scroll and one resize listener for all of the above, in that order.
+  addEventListener("scroll", () => {
+    scheduleSweep();
+    schedule();
+    scheduleProgress();
+    scheduleSteps();
+  }, { passive: true });
+  addEventListener("resize", () => {
+    schedule();
+    scheduleProgress();
+    scheduleSteps();
+  }, { passive: true });
   globalThis.uiInit("[data-reveal-stagger]", initStagger);
   globalThis.uiInit("[data-reveal]", initReveal);
   globalThis.uiInit("[data-parallax]", initParallax);
   globalThis.uiInit("[data-lazy-section][data-action]", initLazy);
   globalThis.uiInit("[data-scroll-progress]", initProgress);
   globalThis.uiInit("[data-count-up]", initCountUp);
-  globalThis.uiInit("[data-scroll-steps]", initSteps);
+  globalThis.uiInit("[data-scroll-steps]", (section) => stepObserver.observe(section));
 })();

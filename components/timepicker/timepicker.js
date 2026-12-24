@@ -340,19 +340,19 @@
       const active = root.querySelector(".timepicker__slot[data-active]");
       const i = all.indexOf(active);
       const page = Math.max(1, Math.floor(list.clientHeight / (all[0]?.offsetHeight || 1)) - 1);
-      const to = globalThis.uiPicker?.step(Math.max(i, 0), all.length, event.key, page) ??
-        (event.key === "ArrowDown"
-          ? Math.min(all.length - 1, i + 1)
-          : event.key === "ArrowUp"
-          ? Math.max(0, i - 1)
-          : undefined);
-      if (to !== undefined && !(event.altKey && event.key === "ArrowUp")) {
-        event.preventDefault();
-        setActive(root, all[i < 0 && /Arrow/.test(event.key) ? 0 : to]);
-      } else if (event.altKey && event.key === "ArrowUp") {
+      // An empty list (every slot outside min–max) still takes the arrows.
+      const to = all.length
+        ? globalThis.uiPicker.step(Math.max(i, 0), all.length, event.key, page)
+        : /^Arrow(Up|Down)$/.test(event.key)
+        ? 0
+        : undefined;
+      if (event.altKey && event.key === "ArrowUp") {
         // Alt+↑ closes the list, as the APG's combobox does.
         event.preventDefault();
         close(root, true);
+      } else if (to !== undefined) {
+        event.preventDefault();
+        setActive(root, all[i < 0 && /Arrow/.test(event.key) ? 0 : to]);
       } else if (event.key === "Enter" || event.key === " ") {
         event.preventDefault();
         if (active) pick(root, active);
@@ -453,7 +453,7 @@
     if (!root || root.contains(event.relatedTarget)) return;
     // Safari: a press on the picker's own toggle or list leaves focus
     // nowhere; that is not leaving the control.
-    if (!event.relatedTarget && globalThis.uiPointer?.pressedIn(root)) return;
+    if (!event.relatedTarget && globalThis.uiPointer.pressedIn(root)) return;
     padSegments(root);
     if (isOpen(root)) close(root, false);
     const { hour } = parts(root);
@@ -513,27 +513,13 @@
 
   // A form reset. The browser does not put a hidden input back (its value
   // is its attribute), so the picker restores what it rendered with.
-  document.addEventListener("reset", (event) => {
-    const form = event.target;
-    if (!(form instanceof HTMLFormElement)) return;
-    setTimeout(() => {
-      if (event.defaultPrevented) return;
-      const seen = new Set();
-      for (const control of form.elements) {
-        const picker = control.closest?.("[data-timepicker]");
-        // Inside a DateTimePicker the wrapper restores both halves.
-        if (!picker || seen.has(picker) || picker.closest("[data-datetimepicker]")) continue;
-        seen.add(picker);
-        const { carrier } = parts(picker);
-        if (!carrier?.hasAttribute("data-initial")) continue;
-        picker.dispatchEvent(
-          new CustomEvent("timepicker:refresh", {
-            bubbles: true,
-            detail: { value: carrier.getAttribute("data-initial") },
-          }),
-        );
-      }
-    }, 0);
+  globalThis.uiReset("[data-timepicker]", (picker) => {
+    const { carrier } = parts(picker);
+    // Inside a DateTimePicker the wrapper restores both halves.
+    if (!carrier?.hasAttribute("data-initial") || picker.closest("[data-datetimepicker]")) return;
+    picker.dispatchEvent(
+      new CustomEvent("timepicker:refresh", { bubbles: true, detail: { value: carrier.getAttribute("data-initial") } }),
+    );
   });
 
   function init(root) {

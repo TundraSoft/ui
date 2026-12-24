@@ -33,16 +33,43 @@
   /** A label the template rendered on the root, else the English fallback. */
   const say = (root, name, fallback) => root?.getAttribute?.(name) || fallback;
   /** `{key}` placeholders of a label replaced by their values. */
-  const fill = (text, values) =>
-    text.replace(/\{(\w+)\}/g, (all, key) => Object.hasOwn(values, key) ? String(values[key]) : all);
+  const { fill } = globalThis.uiFormat;
   const isHtml = (root) => root.getAttribute("data-editor-mode") === "html";
   const sourceOf = (root) => root.querySelector("textarea.editor__source");
   const surfaceOf = (root) => root.querySelector("[data-editor-surface]");
   const rootOf = (el) => el?.closest?.(SEL);
-  const motion = () => globalThis.uiMotion;
+  /** The element an event happened on, if it lies in `selector`. */
+  const hit = (ev, selector) => ev.target instanceof Element ? ev.target.closest(selector) : null;
+  // Shared scripts load before every component script (scripts/build-js.ts),
+  // so these helpers are always there.
+  const { uiMotion, uiLayer, uiFloat, uiLive, uiSuggest, uiNet } = globalThis;
+  /** Hide with the exit animation. */
+  const hide = (el) =>
+    uiMotion.exit(el, () => {
+      el.hidden = true;
+    });
+  /** Custom properties in px, rounded (CSSOM: no inline style attribute). */
+  const setPx = (el, values) => {
+    for (const [name, v] of Object.entries(values)) el?.style.setProperty(name, `${Math.round(v)}px`);
+  };
   const editable = (root) => {
     const ta = sourceOf(root);
     return !!ta && !ta.disabled;
+  };
+  /** The text the person edits: the surface in html mode, the textarea in markdown. */
+  const textOf = (root) => isHtml(root) ? surfaceOf(root) : sourceOf(root);
+  /** Which view button reads as pressed. */
+  const pressView = (root, view) => {
+    root.querySelectorAll("[data-editor-view]").forEach((b) => {
+      b.setAttribute("aria-pressed", String(b.getAttribute("data-editor-view") === view));
+    });
+  };
+  const DIALOG_CMDS = new Set(["codeblock", "image", "link"]);
+  const ROW_KEYS = ["ArrowLeft", "ArrowRight", "Home", "End"];
+  /** Where an arrow key moves in a row of tools (mirrored in RTL); Home and End go to its ends. */
+  const rowStep = (ev, items, i, row) => {
+    const step = (ev.key === "ArrowRight") !== (getComputedStyle(row).direction === "rtl") ? 1 : -1;
+    return ev.key === "Home" ? 0 : ev.key === "End" ? items.length - 1 : (i + step + items.length) % items.length;
   };
 
   /* -------------------------------------------------------- markdown */
@@ -108,7 +135,8 @@
     const v = ta.value;
     const s = ta.selectionStart;
     const e = ta.selectionEnd;
-    const pre = s > 0 && v[s - 1] !== "\n" ? "\n\n" : s > 0 && v.slice(0, s).endsWith("\n\n") ? "" : s > 0 ? "\n" : "";
+    let pre = "";
+    if (s > 0) pre = v[s - 1] !== "\n" ? "\n\n" : v.slice(0, s).endsWith("\n\n") ? "" : "\n";
     const post = e < v.length && v[e] !== "\n" ? "\n\n" : "";
     replace(ta, s, e, pre + text + post, pre.length + selStart, pre.length + selEnd);
   }
@@ -120,8 +148,13 @@
     history(root).at = 0;
   }
 
-  function markdown(root, ta, cmd) {
-    step(root, ta, () => command(root, ta, cmd));
+  /** A toolbar command or shortcut in markdown mode. */
+  function runMarkdown(root, cmd) {
+    const ta = sourceOf(root);
+    if (!ta) return;
+    if (cmd === "undo" || cmd === "redo") travel(root, ta, cmd === "undo");
+    else step(root, ta, () => command(root, ta, cmd));
+    reflect(root);
   }
 
   function command(root, ta, cmd) {
@@ -155,18 +188,13 @@
     const h = history(root);
     const now = Date.now();
     const top = h.undo[h.undo.length - 1];
-    if (top && top.v === ta.value) {
-      h.at = now;
-      return;
-    }
-    if (!force && h.undo.length && now - h.at < 700) {
-      h.at = now;
-      return;
-    }
+    // Nothing changed, or still the same burst of typing: only the clock moves.
+    const skip = (top && top.v === ta.value) || (!force && h.undo.length && now - h.at < 700);
+    h.at = now;
+    if (skip) return;
     h.undo.push(snap(ta));
     if (h.undo.length > 200) h.undo.shift();
     h.redo.length = 0;
-    h.at = now;
   }
 
   function travel(root, ta, back) {
@@ -231,9 +259,7 @@
     const panel = root.querySelector("[data-editor-preview-panel]");
     const ta = sourceOf(root);
     if (splitOn(root)) leaveSplit(root);
-    root.querySelectorAll("[data-editor-view]").forEach((b) => {
-      b.setAttribute("aria-pressed", String(b.getAttribute("data-editor-view") === (on ? "preview" : "write")));
-    });
+    pressView(root, on ? "preview" : "write");
     if (!on) {
       root.removeAttribute("data-editor-view");
       if (panel) panel.hidden = true;
@@ -274,11 +300,16 @@
   function load(root, markup) {
     const surface = surfaceOf(root);
     if (!surface) return;
+    fillSurface(root, surface, markup);
+    sync(root);
+    count(root);
+  }
+
+  /** Markup into the surface, its checkboxes and mention chips made editable units. */
+  function fillSurface(root, surface, markup) {
     surface.innerHTML = markup;
     surface.querySelectorAll('input[type="checkbox"]').forEach((box) => markBox(box, root));
     markMentions(surface);
-    sync(root);
-    count(root);
   }
 
   const inSource = (root) => root.getAttribute("data-editor-view") === "source";
@@ -287,9 +318,7 @@
   function showSource(root, on) {
     if (on) root.setAttribute("data-editor-view", "source");
     else root.removeAttribute("data-editor-view");
-    root.querySelectorAll("[data-editor-view]").forEach((b) => {
-      b.setAttribute("aria-pressed", String(b.getAttribute("data-editor-view") === (on ? "source" : "visual")));
-    });
+    pressView(root, on ? "source" : "visual");
     root.querySelectorAll(".editor__toolbar :is([data-editor-cmd], [data-editor-level])").forEach((tool) => {
       // Remember what was already disabled, so leaving the view only frees the rest.
       if (on) {
@@ -333,16 +362,13 @@
     const el = ev.target instanceof Element ? ev.target : null;
     const bar = el?.closest(".editor__toolbar");
     if (!bar || !el.matches("button") || el.closest(".combobox__list")) return;
-    if (!["ArrowLeft", "ArrowRight", "Home", "End"].includes(ev.key) || ev.altKey || ev.ctrlKey || ev.metaKey) return;
+    if (!ROW_KEYS.includes(ev.key) || ev.altKey || ev.ctrlKey || ev.metaKey) return;
     if (el.getAttribute("aria-expanded") === "true") return; // an open Select keeps its keys
     const items = barItems(bar);
     const i = items.indexOf(el);
     if (i < 0) return;
-    const rtl = getComputedStyle(bar).direction === "rtl";
-    const step = (ev.key === "ArrowRight") !== rtl ? 1 : -1;
-    const next = ev.key === "Home" ? 0 : ev.key === "End" ? items.length - 1 : (i + step + items.length) % items.length;
     ev.preventDefault();
-    items[next].focus();
+    items[rowStep(ev, items, i, bar)].focus();
   });
 
   /**
@@ -357,24 +383,10 @@
     const action = root.getAttribute("data-editor-sanitize");
     let markup;
     if (action) {
-      const cfg = document.body?.dataset ?? {};
-      const headers = {
-        "content-type": "application/x-www-form-urlencoded",
-        [cfg.swapHeader || "rapid-swap"]: "1",
-      };
-      const token = cookie(cfg.csrfCookie || "csrf");
-      if (token) headers[cfg.csrfHeader || "x-csrf-token"] = decodeURIComponent(token);
       root.setAttribute("aria-busy", "true");
       message(root, say(root, "data-label-sanitizing", "Checking the HTML…"));
       try {
-        const res = await fetch(action, {
-          method: "POST",
-          headers,
-          body: new URLSearchParams({ html: raw }).toString(),
-          credentials: "same-origin",
-          // A redirect (an expired session's sign-in page) is not an answer.
-          redirect: "error",
-        });
+        const res = await post(action, { html: raw });
         if (!res.ok) throw new Error(String(res.status));
         markup = await res.text();
       } catch {
@@ -427,20 +439,23 @@
     });
   }
 
+  /** An image that came in loses its fade (and an empty class attribute). */
+  const arrived = (el) => {
+    el.classList.remove("is-arriving");
+    if (!el.classList.length) el.removeAttribute("class");
+  };
+
   function sync(root) {
     const ta = sourceOf(root);
     const surface = surfaceOf(root);
     // In the HTML view the textarea is what the person is editing: nothing overwrites it.
-    if (ta && surface && root.getAttribute("data-editor-view") !== "source") {
+    if (ta && surface && !inSource(root)) {
       clean(surface);
       // Task-list checkboxes carry contenteditable="false" while editing; the submitted HTML does not need it.
       const copy = surface.cloneNode(true);
       // An upload's placeholder is never part of the text; an image that just arrived loses its fade.
       copy.querySelectorAll(".editor__upload").forEach((el) => el.remove());
-      copy.querySelectorAll(".is-arriving").forEach((el) => {
-        el.classList.remove("is-arriving");
-        if (!el.classList.length) el.removeAttribute("class");
-      });
+      copy.querySelectorAll(".is-arriving").forEach(arrived);
       copy.querySelectorAll("[contenteditable]").forEach((el) => el.removeAttribute("contenteditable"));
       // Empty paragraphs and line breaks are no text: a required editor
       // that holds only them is empty, as its textarea must say.
@@ -451,16 +466,25 @@
   }
 
   const blockOf = () => String(document.queryCommandValue("formatBlock") || "").toLowerCase().replace(/[<>]/g, "");
-  const INLINE = { bold: "bold", italic: "italic", underline: "underline", strike: "strikeThrough" };
-  const LIST = { ul: "insertUnorderedList", ol: "insertOrderedList" };
-  const BLOCK = { heading: "h2", quote: "blockquote", code: "pre" };
-  const LAYOUT = {
+  /** Tools that are one execCommand each; the first eight also show its state. */
+  const EXEC = {
+    bold: "bold",
+    italic: "italic",
+    underline: "underline",
+    strike: "strikeThrough",
+    ol: "insertOrderedList",
     alignLeft: "justifyLeft",
     alignCenter: "justifyCenter",
     alignRight: "justifyRight",
+    ul: "insertUnorderedList",
     indent: "indent",
     outdent: "outdent",
+    undo: "undo",
+    redo: "redo",
+    hr: "insertHorizontalRule",
   };
+  const STATEFUL = Object.keys(EXEC).slice(0, 8);
+  const BLOCK = { heading: "h2", quote: "blockquote", code: "pre" };
 
   function selectionNode() {
     const sel = document.getSelection();
@@ -513,6 +537,15 @@
   const MENTION_ID = /^[\w.:@+-]{1,128}$/;
   const DROP = new Set(["script", "style", "iframe", "object", "embed", "template", "noscript", "svg", "math"]);
   const safeUrl = (u) => /^(https?:|mailto:|tel:|\/|\.\/|\.\.\/|#)/i.test(u.trim()) && !/^\s*javascript:/i.test(u);
+  /** What an allowed attribute's value must be; one not listed here may hold anything. */
+  const VALUES = {
+    href: safeUrl,
+    src: safeUrl,
+    type: (v) => v === "checkbox",
+    align: (v) => /^(left|center|right|justify)$/i.test(v),
+    class: (v) => /^(task-list|language-[\w-]+|mention)$/.test(v),
+    "data-mention-id": (v) => MENTION_ID.test(v),
+  };
 
   /** Keep only the markup the toolbar itself could have produced. */
   function sanitise(html, root) {
@@ -536,12 +569,7 @@
           continue;
         }
         for (const a of [...child.attributes]) {
-          const keep = ALLOWED[tag].includes(a.name) &&
-            (!/^(href|src)$/.test(a.name) || safeUrl(a.value)) &&
-            (a.name !== "type" || a.value === "checkbox") &&
-            (a.name !== "align" || /^(left|center|right|justify)$/i.test(a.value)) &&
-            (a.name !== "class" || /^(task-list|language-[\w-]+|mention)$/.test(a.value)) &&
-            (a.name !== "data-mention-id" || MENTION_ID.test(a.value));
+          const keep = ALLOWED[tag].includes(a.name) && (VALUES[a.name]?.(a.value) ?? true);
           if (!keep) child.removeAttribute(a.name);
         }
         if (tag === "input") markBox(child, root);
@@ -577,11 +605,7 @@
     const index = [...row.children].indexOf(cell);
     if (op === "row-add") {
       const copy = document.createElement("tr");
-      for (let i = 0; i < row.children.length; i++) {
-        const td = document.createElement("td");
-        td.innerHTML = "<br>";
-        copy.append(td);
-      }
+      copy.innerHTML = "<td><br></td>".repeat(row.children.length);
       if (row.parentElement.tagName === "THEAD") {
         const tbody = table.tBodies[0] ?? table.appendChild(document.createElement("tbody"));
         tbody.insertBefore(copy, tbody.firstChild);
@@ -649,22 +673,16 @@
     const surface = surfaceOf(root);
     if (!surface || surface.getAttribute("contenteditable") !== "true") return;
     surface.focus();
-    if (INLINE[cmd]) document.execCommand(INLINE[cmd]);
-    else if (LIST[cmd]) document.execCommand(LIST[cmd]);
-    else if (LAYOUT[cmd]) document.execCommand(LAYOUT[cmd]);
+    if (EXEC[cmd]) document.execCommand(EXEC[cmd]);
     else if (BLOCK[cmd]) {
       // Toggle: the same block format again returns to a paragraph.
       document.execCommand("formatBlock", false, blockOf() === BLOCK[cmd] ? "<p>" : `<${BLOCK[cmd]}>`);
     } else if (cmd === "level") {
       document.execCommand("formatBlock", false, `<${arg}>`);
-    } else if (cmd === "undo" || cmd === "redo") {
-      document.execCommand(cmd);
     } else if (cmd === "task") {
       taskList(root);
     } else if (cmd === "table") {
       insertHtml(tableHtml(3, 2));
-    } else if (cmd === "hr") {
-      document.execCommand("insertHorizontalRule");
     } else if (cmd === "clear") {
       document.execCommand("removeFormat");
       document.execCommand("unlink");
@@ -706,19 +724,11 @@
       const inside = !!within(root, "*");
       const block = inside ? blockOf() : "";
       const state = (c) => inside && document.queryCommandState(c);
-      press("bold", state("bold"));
-      press("italic", state("italic"));
-      press("underline", state("underline"));
-      press("strike", state("strikeThrough"));
-      press("ul", state("insertUnorderedList") && !within(root, "ul.task-list"));
-      press("ol", state("insertOrderedList"));
-      press("task", !!within(root, "ul.task-list"));
-      press("alignLeft", state("justifyLeft"));
-      press("alignCenter", state("justifyCenter"));
-      press("alignRight", state("justifyRight"));
-      press("heading", block === "h2");
-      press("quote", block === "blockquote");
-      press("code", block === "pre");
+      const task = !!within(root, "ul.task-list");
+      for (const cmd of STATEFUL) press(cmd, state(EXEC[cmd]));
+      press("ul", state(EXEC.ul) && !task);
+      press("task", task);
+      for (const cmd in BLOCK) press(cmd, block === BLOCK[cmd]);
       setChoice(level, /^h[1-3]$/.test(block) ? block : "p");
       const tools = root.querySelector("[data-editor-table-tools]");
       if (tools) tools.hidden = !within(root, "td, th");
@@ -756,7 +766,7 @@
   function openDialog(root, cmd, trigger) {
     const pop = root.querySelector("[data-editor-popover]");
     if (!pop) return;
-    motion()?.cancelExit?.(pop);
+    uiMotion.cancelExit(pop);
     const html = isHtml(root);
     const ta = sourceOf(root);
     const labels = LABELS[cmd];
@@ -793,8 +803,7 @@
     const tb = trigger?.getBoundingClientRect() ?? rb;
     pop.hidden = false;
     const x = Math.max(8, Math.min(tb.left - rb.left, root.clientWidth - pop.offsetWidth - 8));
-    pop.style.setProperty("--editor-popover-x", `${Math.round(x)}px`);
-    pop.style.setProperty("--editor-popover-top", `${(toolbar?.offsetHeight ?? 36) + 4}px`);
+    setPx(pop, { "--editor-popover-x": x, "--editor-popover-top": (toolbar?.offsetHeight ?? 36) + 4 });
     focusTarget(cmd === "codeblock" ? fields.lang : fields.url)?.focus();
   }
 
@@ -803,12 +812,7 @@
     const state = root._edDialog;
     root._edDialog = null;
     if (!pop || pop.hidden) return;
-    const done = () => {
-      pop.hidden = true;
-    };
-    const m = motion();
-    if (m?.exit) m.exit(pop, done);
-    else done();
+    hide(pop);
     if (refocus) (state?.trigger ?? sourceOf(root))?.focus();
   }
 
@@ -826,12 +830,7 @@
       return;
     }
     root._edDialog = null;
-    const m = motion();
-    const done = () => {
-      pop.hidden = true;
-    };
-    if (m?.exit) m.exit(pop, done);
-    else done();
+    hide(pop);
 
     if (isHtml(root)) {
       const surface = surfaceOf(root);
@@ -885,12 +884,6 @@
   }
 
   /* ---------------------------------------------------------- upload */
-  // The value is everything after the first "=" (a token may hold more).
-  const cookie = (name) => {
-    const found = document.cookie.split("; ").find((c) => c.startsWith(`${name}=`));
-    return found ? found.slice(name.length + 1) : "";
-  };
-
   function message(root, text) {
     const slot = root.querySelector("[data-editor-message]");
     if (slot) slot.textContent = text || "";
@@ -953,10 +946,7 @@
         img.src = url;
         img.alt = name;
         img.className = "is-arriving";
-        img.addEventListener("animationend", () => {
-          img.classList.remove("is-arriving");
-          if (!img.classList.length) img.removeAttribute("class");
-        }, { once: true });
+        img.addEventListener("animationend", () => arrived(img), { once: true });
         if (holder?.isConnected) holder.replaceWith(img);
         else if (!holder) insertHtml(img.outerHTML);
         else return; // its placeholder was deleted meanwhile: so is the image
@@ -985,7 +975,7 @@
     const xhr = new XMLHttpRequest();
     xhr.open("POST", action);
     // The swap header asks a rAPId route for the bare reply, not a whole document.
-    for (const [key, value] of Object.entries(requestHeaders())) xhr.setRequestHeader(key, value);
+    for (const [key, value] of Object.entries(uiNet.headers())) xhr.setRequestHeader(key, value);
     const bar = holder?.querySelector("[data-editor-upload-bar]");
     const line = holder?.querySelector("[data-editor-upload-name]");
     xhr.upload.addEventListener("progress", (event) => {
@@ -1007,9 +997,7 @@
       else settle(url);
     });
     const broken = () => fail(say(root, "data-label-upload-failed", "Upload failed"));
-    xhr.addEventListener("error", broken);
-    xhr.addEventListener("abort", broken);
-    xhr.addEventListener("timeout", broken);
+    for (const type of ["error", "abort", "timeout"]) xhr.addEventListener(type, broken);
     xhr.send(body);
     return true;
   }
@@ -1095,7 +1083,7 @@
         : say(root, "data-label-fullscreen", "Full screen"),
     );
     if (!next) btn?.focus();
-    else (isHtml(root) ? surfaceOf(root) : sourceOf(root))?.focus();
+    else textOf(root)?.focus();
   }
 
   /* ------------------------------------------------------ suggestions */
@@ -1115,7 +1103,6 @@
    *       the chip)
    *   :   the emoji character
    */
-  const DIALOG_CMDS = new Set(["codeblock", "image", "link"]);
   const SLASH_PREFIX = { h1: "# ", h2: "## ", h3: "### ", quote: "> ", ul: "- ", ol: "1. ", task: "- [ ] " };
 
   /** A mention chip is one unit in the editing surface, not text to edit. */
@@ -1125,12 +1112,9 @@
 
   /** The current line's block prefix replaced by `prefix`; the caret at the line's end. */
   function linePrefix(ta, prefix) {
-    const v = ta.value;
-    const s = ta.selectionStart;
-    const ls = v.lastIndexOf("\n", s - 1) + 1;
-    let le = v.indexOf("\n", s);
-    if (le === -1) le = v.length;
-    const out = prefix + v.slice(ls, le).replace(STRIP_LINE, "$1");
+    // The token was just taken out, so the caret is collapsed.
+    const [ls, le] = lineRange(ta);
+    const out = prefix + ta.value.slice(ls, le).replace(STRIP_LINE, "$1");
     replace(ta, ls, le, out, out.length, out.length);
   }
 
@@ -1154,7 +1138,7 @@
 
   function suggestHtml(root, d) {
     const surface = surfaceOf(root);
-    const range = globalThis.uiSuggest?.range(d);
+    const range = uiSuggest.range(d);
     if (!surface || !range) return;
     surface.focus();
     const sel = document.getSelection();
@@ -1226,32 +1210,12 @@
    * editor that shows other people's.
    * ================================================================== */
 
-  /** The swap and CSRF headers every request of the editor's own carries (read from `<body data-*>`). */
-  function requestHeaders(extra) {
-    const cfg = document.body?.dataset ?? {};
-    const headers = { [cfg.swapHeader || "rapid-swap"]: "1", ...extra };
-    const token = cookie(cfg.csrfCookie || "csrf");
-    if (token) {
-      try {
-        headers[cfg.csrfHeader || "x-csrf-token"] = decodeURIComponent(token);
-      } catch {
-        headers[cfg.csrfHeader || "x-csrf-token"] = token;
-      }
-    }
-    return headers;
-  }
-
-  /** A urlencoded POST of `fields` to `action`; resolves to the Response, throws on a network error or a redirect. */
-  function post(action, fields) {
-    return fetch(action, {
-      method: "POST",
-      headers: requestHeaders({ "content-type": "application/x-www-form-urlencoded" }),
-      body: new URLSearchParams(fields).toString(),
-      credentials: "same-origin",
-      // A redirect (an expired session's sign-in page) is not an answer.
-      redirect: "error",
-    });
-  }
+  /**
+   * A urlencoded POST of `fields` to `action`, with the swap and CSRF
+   * headers (uiNet); resolves to the Response, throws on a network error or
+   * a redirect — an expired session's sign-in page is not an answer.
+   */
+  const post = (action, fields) => uiNet.post(action, new URLSearchParams(fields).toString(), { redirect: "error" });
 
   /* --- textarea geometry: where a character of the value is drawn */
   const MIRRORED = [
@@ -1347,9 +1311,7 @@
     if (!box || !ta || !panel || splitOn(root)) return;
     const from = ta.scrollTop;
     root.setAttribute("data-editor-view", "split");
-    root.querySelectorAll("[data-editor-view]").forEach((b) => {
-      b.setAttribute("aria-pressed", String(b.getAttribute("data-editor-view") === "split"));
-    });
+    pressView(root, "split");
     panel.hidden = false;
     const state = { anchors: [[0, 0]], lead: 0, seq: 0, timer: 0, frame: 0, observer: null };
     splits.set(root, state);
@@ -1438,7 +1400,7 @@
     if (srcMax > last[0] || outMax > last[1]) anchors.push([Math.max(srcMax, last[0]), Math.max(outMax, last[1])]);
     state.anchors = anchors;
     state.lead = srcMax >= outMax ? 0 : 1;
-    box.style.setProperty("--editor-split-extra", `${Math.round(Math.max(srcMax, outMax))}px`);
+    setPx(box, { "--editor-split-extra": Math.max(srcMax, outMax) });
   }
 
   function remeasure(root) {
@@ -1557,7 +1519,7 @@
       if (!bar.contains(document.activeElement)) hideBubble(root);
       return;
     }
-    globalThis.uiFloat?.place({ getBoundingClientRect: () => rect }, bar, { side: "top", align: "center", offset: 8 });
+    uiFloat.place({ getBoundingClientRect: () => rect }, bar, { side: "top", align: "center", offset: 8 });
   }
 
   function showBubble(root) {
@@ -1569,12 +1531,9 @@
       return;
     }
     if (bar.hidden) {
-      motion()?.cancelExit?.(bar);
+      uiMotion.cancelExit(bar);
       bar.hidden = false;
-      globalThis.uiLayer?.open(bar, {
-        close: () => hideBubble(root, true),
-        inside: [isHtml(root) ? surfaceOf(root) : sourceOf(root)],
-      });
+      uiLayer.open(bar, { close: () => hideBubble(root, true), inside: [textOf(root)] });
       const update = () => placeBubble(root);
       addEventListener("scroll", update, { capture: true, passive: true });
       addEventListener("resize", update, { passive: true });
@@ -1589,15 +1548,10 @@
   function hideBubble(root, fromLayer) {
     const bar = bubbleOf(root);
     if (!bar || bar.hidden) return;
-    if (!fromLayer) globalThis.uiLayer?.closed(bar);
+    if (!fromLayer) uiLayer.closed(bar);
     bubbles.get(root)?.();
     bubbles.delete(root);
-    const done = () => {
-      bar.hidden = true;
-    };
-    const m = motion();
-    if (m?.exit) m.exit(bar, done);
-    else done();
+    hide(bar);
   }
 
   let bubbleFrame = 0;
@@ -1635,7 +1589,7 @@
   }, true);
 
   document.addEventListener("click", (ev) => {
-    const tool = ev.target instanceof Element ? ev.target.closest("[data-editor-bubble] [data-editor-cmd]") : null;
+    const tool = hit(ev, "[data-editor-bubble] [data-editor-cmd]");
     if (!tool) return;
     const root = rootOf(tool);
     if (!root) return;
@@ -1657,26 +1611,17 @@
       return;
     }
     if (!inBar) return;
-    const text = isHtml(root) ? surfaceOf(root) : sourceOf(root);
     if (ev.key === "Escape") {
       ev.preventDefault();
       ev.stopPropagation();
       hideBubble(root);
-      text?.focus({ preventScroll: true });
+      textOf(root)?.focus({ preventScroll: true });
       return;
     }
-    if (ev.key === "ArrowRight" || ev.key === "ArrowLeft" || ev.key === "Home" || ev.key === "End") {
+    if (ROW_KEYS.includes(ev.key)) {
       const buttons = [...bar.querySelectorAll("button:not(:disabled)")];
-      const i = buttons.indexOf(target.closest("button"));
-      const rtl = getComputedStyle(bar).direction === "rtl";
-      const step = (ev.key === "ArrowRight") !== rtl ? 1 : -1;
-      const next = ev.key === "Home"
-        ? 0
-        : ev.key === "End"
-        ? buttons.length - 1
-        : (i + step + buttons.length) % buttons.length;
       ev.preventDefault();
-      buttons[next]?.focus();
+      buttons[rowStep(ev, buttons, buttons.indexOf(target.closest("button")), bar)]?.focus();
     }
   }, true);
 
@@ -1754,19 +1699,19 @@
     st.inflight = true;
     saveState(root, "saving");
     let status = 0;
+    let ok = false;
     try {
       const res = await post(action, { [ta.name || "text"]: value });
       status = res.status;
-      if (!res.ok) throw new Error(String(res.status));
-    } catch {
-      st.inflight = false;
-      if (saves.get(root) !== st) return;
+      ok = res.ok;
+    } catch { /* a network error: status stays 0 */ }
+    st.inflight = false;
+    if (saves.get(root) !== st) return;
+    if (!ok) {
       saveState(root, "error");
       root.dispatchEvent(new CustomEvent("editor:save-error", { bubbles: true, detail: { status } }));
       return;
     }
-    st.inflight = false;
-    if (saves.get(root) !== st) return;
     st.saved = value;
     root.dispatchEvent(new CustomEvent("editor:saved", { bubbles: true, detail: { value } }));
     if (st.again || ta.value !== value) {
@@ -1776,7 +1721,7 @@
   }
 
   document.addEventListener("click", (ev) => {
-    const retry = ev.target instanceof Element ? ev.target.closest("[data-editor-save-retry]") : null;
+    const retry = hit(ev, "[data-editor-save-retry]");
     if (!retry) return;
     ev.preventDefault();
     const root = rootOf(retry);
@@ -1785,19 +1730,16 @@
 
   /* --- an upload that failed: its placeholder goes on request */
   document.addEventListener("click", (ev) => {
-    const remove = ev.target instanceof Element ? ev.target.closest("[data-editor-upload-remove]") : null;
+    const remove = hit(ev, "[data-editor-upload-remove]");
     if (!remove) return;
     ev.preventDefault();
     const holder = remove.closest(".editor__upload");
     const root = rootOf(remove);
-    const done = () => {
+    uiMotion.exit(holder, () => {
       holder?.remove();
       if (root && isHtml(root)) sync(root);
-    };
-    const m = motion();
-    if (m?.exit) m.exit(holder, done);
-    else done();
-    (root && (isHtml(root) ? surfaceOf(root) : sourceOf(root)))?.focus({ preventScroll: true });
+    });
+    (root && textOf(root))?.focus({ preventScroll: true });
   });
 
   /* --- other people's cursors */
@@ -1898,22 +1840,22 @@
     const map = peers.get(root);
     const layer = root.querySelector("[data-editor-cursors-layer]");
     if (!map || !layer) return;
-    const text = isHtml(root) ? surfaceOf(root) : sourceOf(root);
+    const text = textOf(root);
     if (!text) return;
     // The layer covers the text's padding box, so a marker scrolled out of it is clipped.
-    layer.style.setProperty("--editor-cursors-top", `${text.offsetTop + text.clientTop}px`);
-    layer.style.setProperty("--editor-cursors-left", `${text.offsetLeft + text.clientLeft}px`);
-    layer.style.setProperty("--editor-cursors-width", `${text.clientWidth}px`);
-    layer.style.setProperty("--editor-cursors-height", `${text.clientHeight}px`);
+    setPx(layer, {
+      "--editor-cursors-top": text.offsetTop + text.clientTop,
+      "--editor-cursors-left": text.offsetLeft + text.clientLeft,
+      "--editor-cursors-width": text.clientWidth,
+      "--editor-cursors-height": text.clientHeight,
+    });
     const length = isHtml(root) ? textNodes(text).reduce((n, t) => n + t.length, 0) : text.value.length;
     for (const peer of map.values()) {
       const start = Math.min(length, peer.start);
       const boxes = peerBoxes(root, layer, start, Math.min(length, peer.end));
       if (!boxes) continue;
       const caret = peer.el.querySelector("[data-editor-cursor-caret]");
-      caret?.style.setProperty("--cursor-x", `${Math.round(boxes.caret.x)}px`);
-      caret?.style.setProperty("--cursor-y", `${Math.round(boxes.caret.y)}px`);
-      caret?.style.setProperty("--cursor-h", `${Math.round(boxes.caret.h)}px`);
+      setPx(caret, { "--cursor-x": boxes.caret.x, "--cursor-y": boxes.caret.y, "--cursor-h": boxes.caret.h });
       // Too near the top for the name above: it hangs below.
       peer.el.classList.toggle("editor__cursor--low", boxes.caret.y < boxes.caret.h);
       const proto = peer.el.querySelector("[data-editor-cursor-sel]");
@@ -1926,10 +1868,7 @@
           el.setAttribute("data-editor-cursor-sel-copy", "");
           proto.parentNode.insertBefore(el, caret);
         }
-        el.style.setProperty("--sel-x", `${Math.round(r.x)}px`);
-        el.style.setProperty("--sel-y", `${Math.round(r.y)}px`);
-        el.style.setProperty("--sel-w", `${Math.max(1, Math.round(r.w))}px`);
-        el.style.setProperty("--sel-h", `${Math.round(r.h)}px`);
+        setPx(el, { "--sel-x": r.x, "--sel-y": r.y, "--sel-w": Math.max(1, Math.round(r.w)), "--sel-h": r.h });
       });
     }
   }
@@ -1945,15 +1884,14 @@
 
   /** One push: a cursor (or a list of them) to add, move or drop. */
   function applyPeers(root, data) {
-    const live = globalThis.uiLive;
     const tpl = root.querySelector("template[data-editor-cursor-template]");
     const layer = root.querySelector("[data-editor-cursors-layer]");
-    if (!tpl || !layer || !live) return;
+    if (!tpl || !layer) return;
     let map = peers.get(root);
     if (!map) peers.set(root, map = new Map());
     const list = Array.isArray(data) ? data : Array.isArray(data?.cursors) ? data.cursors : [data];
     for (const c of list) {
-      const id = live.value(c, "id");
+      const id = uiLive.value(c, "id");
       if (!id) continue;
       const known = map.get(id);
       if (c.gone === true) {
@@ -1966,7 +1904,7 @@
       const end = Number.isFinite(Number(c.end)) ? Math.max(start, Number(c.end)) : start;
       const el = known?.el ?? tpl.content.firstElementChild?.cloneNode(true);
       if (!el) continue;
-      live.fill(el, c);
+      uiLive.fill(el, c);
       const t = Number(c.tone);
       for (let i = 2; i <= 6; i++) el.classList.remove(`editor__cursor--${i}`);
       const n = Number.isInteger(t) && t >= 1 && t <= 6 ? t : tone(id);
@@ -2014,17 +1952,8 @@
     carets.set(root, [start, end]);
     root.dispatchEvent(new CustomEvent("editor:caret", { bubbles: true, detail: { start, end } }));
   }
-  document.addEventListener("selectionchange", () => {
-    const root = rootOf(document.activeElement);
-    if (root?.hasAttribute("data-editor-cursors")) reportCaret(root);
-  });
-
-  /* --- what typing sets off */
-  document.addEventListener("input", (ev) => {
-    const el = ev.target;
-    if (!(el instanceof Element) || !el.matches(".editor__source")) return;
-    const root = rootOf(el);
-    if (!root) return;
+  /* --- what typing in the textarea sets off */
+  function typed(root) {
     if (root.hasAttribute("data-editor-autosave")) scheduleSave(root);
     const state = splits.get(root);
     if (state && splitOn(root)) {
@@ -2033,46 +1962,20 @@
       state.timer = setTimeout(() => renderPreview(root), PREVIEW_DELAY);
     }
     if (root.hasAttribute("data-editor-cursors")) placeAllPeers();
-  });
-
-  // A form reset puts the text back as rendered: that is the saved state now,
-  // and the preview follows it.
-  document.addEventListener("reset", (event) => {
-    const form = event.target;
-    if (!(form instanceof HTMLFormElement)) return;
-    setTimeout(() => {
-      if (event.defaultPrevented) return;
-      form.querySelectorAll(SEL).forEach((root) => {
-        const st = saves.get(root);
-        if (st) {
-          clearTimeout(st.timer);
-          saves.delete(root);
-          saveState(root, "idle");
-        }
-        if (splitOn(root)) renderPreview(root);
-        if (bubbleOf(root)) hideBubble(root);
-        placePeers(root);
-      });
-    }, 0);
-  });
-
-  /** Set up what this section needs on an editor: its live channel. */
-  function initExtras(root) {
-    const channel = root.getAttribute("data-editor-cursors");
-    if (channel) globalThis.uiLive?.connect(channel);
-    if (root.hasAttribute("data-editor-autosave")) saveOf(root);
   }
 
   /* ------------------------------------------------------------- init */
   function init(root) {
+    // What the section above needs: its live channel, the saved state.
+    const channel = root.getAttribute("data-editor-cursors");
+    if (channel) uiLive.connect(channel);
+    if (root.hasAttribute("data-editor-autosave")) saveOf(root);
     if (root.hasAttribute("data-editor-ready")) return;
     root.setAttribute("data-editor-ready", "");
     const ta = sourceOf(root);
     const surface = surfaceOf(root);
     if (isHtml(root) && surface && ta) {
-      surface.innerHTML = ta.value;
-      surface.querySelectorAll('input[type="checkbox"]').forEach((box) => markBox(box, root));
-      markMentions(surface);
+      fillSurface(root, surface, ta.value);
       surface.setAttribute("contenteditable", ta.disabled ? "false" : "true");
       if (ta.disabled) surface.setAttribute("aria-disabled", "true");
       try {
@@ -2087,15 +1990,27 @@
     if (bar) rove(bar);
   }
 
-  // A form reset puts the textarea back to what the server rendered: the
-  // html surface shows that again (trusted as the initial value is), in
-  // the Visual view.
+  // A form reset puts the text back as rendered. That is the saved state
+  // now, and the preview follows it; the html surface shows it again
+  // (trusted as the initial value is), in the Visual view.
   document.addEventListener("reset", (event) => {
     const form = event.target;
     if (!(form instanceof HTMLFormElement)) return;
     setTimeout(() => {
       if (event.defaultPrevented) return;
-      form.querySelectorAll(SEL).forEach((root) => {
+      const roots = form.querySelectorAll(SEL);
+      roots.forEach((root) => {
+        const st = saves.get(root);
+        if (st) {
+          clearTimeout(st.timer);
+          saves.delete(root);
+          saveState(root, "idle");
+        }
+        if (splitOn(root)) renderPreview(root);
+        if (bubbleOf(root)) hideBubble(root);
+        placePeers(root);
+      });
+      roots.forEach((root) => {
         const ta = sourceOf(root);
         if (!ta) return;
         if (isHtml(root)) {
@@ -2107,31 +2022,23 @@
   });
 
   /* ----------------------------------------------------------- events */
+  /** Buttons that do one thing to their editor. */
+  const BUTTONS = [
+    ["[data-editor-table]", (root, el) => tableOp(root, el.getAttribute("data-editor-table"))],
+    ["[data-editor-dialog-cancel]", (root) => closeDialog(root, true)],
+    ["[data-editor-fullscreen]", (root) => fullscreen(root)],
+  ];
+
   document.addEventListener("click", (ev) => {
     const target = ev.target;
     if (!(target instanceof Element)) return;
 
-    const tableBtn = target.closest("[data-editor-table]");
-    if (tableBtn) {
+    for (const [selector, run] of BUTTONS) {
+      const el = target.closest(selector);
+      if (!el) continue;
       ev.preventDefault();
-      const root = rootOf(tableBtn);
-      if (root) tableOp(root, tableBtn.getAttribute("data-editor-table"));
-      return;
-    }
-
-    const cancel = target.closest("[data-editor-dialog-cancel]");
-    if (cancel) {
-      ev.preventDefault();
-      const root = rootOf(cancel);
-      if (root) closeDialog(root, true);
-      return;
-    }
-
-    const fs = target.closest("[data-editor-fullscreen]");
-    if (fs) {
-      ev.preventDefault();
-      const root = rootOf(fs);
-      if (root) fullscreen(root);
+      const root = rootOf(el);
+      if (root) run(root, el);
       return;
     }
 
@@ -2142,18 +2049,9 @@
       if (!root || !editable(root) || tool.disabled) return;
       const cmd = tool.getAttribute("data-editor-cmd");
       if (root._edDialog) closeDialog(root, false);
-      if (cmd === "link" || cmd === "image" || cmd === "codeblock") {
-        openDialog(root, cmd, tool);
-        return;
-      }
-      if (isHtml(root)) execute(root, cmd);
-      else {
-        const ta = sourceOf(root);
-        if (!ta) return;
-        if (cmd === "undo" || cmd === "redo") travel(root, ta, cmd === "undo");
-        else markdown(root, ta, cmd);
-        reflect(root);
-      }
+      if (DIALOG_CMDS.has(cmd)) openDialog(root, cmd, tool);
+      else if (isHtml(root)) execute(root, cmd);
+      else runMarkdown(root, cmd);
       return;
     }
 
@@ -2162,10 +2060,11 @@
       ev.preventDefault();
       const root = rootOf(view);
       if (root) {
+        const name = view.getAttribute("data-editor-view");
         if (root._edDialog) closeDialog(root, false);
-        if (isHtml(root)) sourceView(root, view.getAttribute("data-editor-view") === "source");
-        else if (view.getAttribute("data-editor-view") === "split") split(root);
-        else preview(root, view.getAttribute("data-editor-view") === "preview");
+        if (isHtml(root)) sourceView(root, name === "source");
+        else if (name === "split") split(root);
+        else preview(root, name === "preview");
       }
       return;
     }
@@ -2175,9 +2074,7 @@
     if (box) {
       const root = rootOf(box);
       if (!root || !editable(root)) return;
-      if (box.hasAttribute("checked")) box.removeAttribute("checked");
-      else box.setAttribute("checked", "");
-      box.checked = box.hasAttribute("checked");
+      box.checked = box.toggleAttribute("checked");
       sync(root);
       return;
     }
@@ -2189,7 +2086,7 @@
   });
 
   document.addEventListener("click", (ev) => {
-    const ok = ev.target instanceof Element ? ev.target.closest("[data-editor-dialog-ok]") : null;
+    const ok = hit(ev, "[data-editor-dialog-ok]");
     if (!ok) return;
     ev.preventDefault();
     const root = rootOf(ok);
@@ -2222,15 +2119,22 @@
     if (!(el instanceof Element)) return;
     const root = rootOf(el);
     if (!root) return;
-    if (el.matches("[data-editor-surface]")) sync(root);
-    if (el.matches("[data-editor-surface], .editor__source")) count(root);
+    const source = el.matches(".editor__source");
+    const surface = el.matches("[data-editor-surface]");
+    if (source) typed(root);
+    if (surface) sync(root);
+    if (source || surface) count(root);
   });
 
   document.addEventListener("selectionchange", () => {
     const active = document.activeElement;
     const root = rootOf(active);
-    if (root && (active?.matches("[data-editor-surface], .editor__source"))) reflect(root);
+    if (!root) return;
+    if (root.hasAttribute("data-editor-cursors")) reportCaret(root);
+    if (active.matches("[data-editor-surface], .editor__source")) reflect(root);
   });
+
+  const SHORTCUTS = { b: "bold", i: "italic", k: "link" };
 
   document.addEventListener("keydown", (ev) => {
     const target = ev.target;
@@ -2276,7 +2180,7 @@
     }
     if (mod && !ev.altKey) {
       const k = ev.key.toLowerCase();
-      let cmd = k === "b" ? "bold" : k === "i" ? "italic" : k === "k" ? "link" : "";
+      let cmd = SHORTCUTS[k] ?? "";
       if (k === "u" && inSurface) cmd = "underline";
       if (!isHtml(root)) {
         if (k === "z") cmd = ev.shiftKey ? "redo" : "undo";
@@ -2284,16 +2188,9 @@
       }
       if (cmd) {
         ev.preventDefault();
-        if (cmd === "link") {
-          openDialog(root, "link", root.querySelector('[data-editor-cmd="link"]'));
-        } else if (inSurface) execute(root, cmd);
-        else {
-          const ta = sourceOf(root);
-          if (!ta) return;
-          if (cmd === "undo" || cmd === "redo") travel(root, ta, cmd === "undo");
-          else markdown(root, ta, cmd);
-          reflect(root);
-        }
+        if (cmd === "link") openDialog(root, "link", root.querySelector('[data-editor-cmd="link"]'));
+        else if (inSurface) execute(root, cmd);
+        else runMarkdown(root, cmd);
         return;
       }
     }
@@ -2354,5 +2251,4 @@
   });
 
   globalThis.uiInit(SEL, init);
-  globalThis.uiInit(SEL, initExtras);
 })();

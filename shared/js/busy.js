@@ -18,11 +18,10 @@
   const TIMEOUT = 15000;
   const timers = new WeakMap();
 
-  function targetOf(el) {
+  const targetOf = (el) => {
     const sel = el.getAttribute("data-target");
-    if (!sel) return el;
-    return globalThis.uiFind(sel);
-  }
+    return sel ? globalThis.uiFind(sel) : el;
+  };
 
   const watching = new WeakMap();
 
@@ -50,13 +49,11 @@
     if (scrolls(region)) region.dataset.busyScroll = "";
     region.dataset.busy = "";
     // The runtime clears its aria-busy however the request ends.
-    if (typeof MutationObserver === "function") {
-      const observer = new MutationObserver(() => {
-        if (region.getAttribute("aria-busy") !== "true") clear(region);
-      });
-      observer.observe(region, { attributes: true, attributeFilter: ["aria-busy"] });
-      watching.set(region, observer);
-    }
+    const observer = new MutationObserver(() => {
+      if (region.getAttribute("aria-busy") !== "true") clear(region);
+    });
+    observer.observe(region, { attributes: true, attributeFilter: ["aria-busy"] });
+    watching.set(region, observer);
     // Never leave a veil behind if no reply ever comes.
     timers.set(region, setTimeout(() => clear(region), TIMEOUT));
   }

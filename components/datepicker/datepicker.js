@@ -51,8 +51,17 @@
 (() => {
   const pad = (n) => String(n).padStart(2, "0");
   const iso = (y, m, d) => `${y}-${pad(m + 1)}-${pad(d)}`;
-  const fill = (text, values) =>
-    text.replace(/\{(\w+)\}/g, (all, key) => (Object.hasOwn(values, key) ? String(values[key]) : all));
+  /** A day (yyyy-mm-dd), `days` later, as a UTC date. */
+  const dateOf = (key, days = 0) => {
+    const [y, m, d] = key.split("-").map(Number);
+    return new Date(Date.UTC(y, m - 1, d + days));
+  };
+  const keyOf = (at) => iso(at.getUTCFullYear(), at.getUTCMonth(), at.getUTCDate());
+  /** A day's [year, month] (month from 0). */
+  const monthOf = (key) => [Number(key.slice(0, 4)), Number(key.slice(5, 7)) - 1];
+  /** "2026-8" (a view, a nav button's data-month) as [year, month]. */
+  const viewOf = (text) => text.split("-").map(Number);
+  const { fill } = globalThis.uiFormat;
   /** A label the template rendered on the picker; the English is for markup that left it out. */
   const label = (dp, name, fallback) => dp.getAttribute(name) || fallback;
 
@@ -141,32 +150,19 @@
   const WEEK = /^(\d{4})-W(\d{2})$/;
   /** The week a day (yyyy-mm-dd) is in. Its Thursday names the year: 2027-01-01 is in 2026-W53. */
   function weekOf(key) {
-    const [y, m, d] = key.split("-").map(Number);
-    const at = new Date(Date.UTC(y, m - 1, d));
+    const at = dateOf(key);
     at.setUTCDate(at.getUTCDate() - ((at.getUTCDay() + 6) % 7) + 3);
     const year = at.getUTCFullYear();
     const week = Math.floor((at.getTime() - Date.UTC(year, 0, 1)) / (7 * DAY)) + 1;
     return `${String(year).padStart(4, "0")}-W${pad(week)}`;
   }
-  /** The month a week is shown in — its Thursday's — as [year, month]; null for anything that is not a week. */
-  function weekMonth(week) {
-    const m = WEEK.exec(week ?? "");
-    if (!m) return null;
-    const jan4 = Date.UTC(Number(m[1]), 0, 4); // always in week 1
-    const monday = jan4 - ((new Date(jan4).getUTCDay() + 6) % 7) * DAY + (Number(m[2]) - 1) * 7 * DAY;
-    const thursday = new Date(monday + 3 * DAY);
-    return [thursday.getUTCFullYear(), thursday.getUTCMonth()];
-  }
   /** The seven days (yyyy-mm-dd, Monday first) of a week; null for anything that is not one. */
   function weekDays(week) {
     const m = WEEK.exec(week ?? "");
     if (!m) return null;
-    const jan4 = Date.UTC(Number(m[1]), 0, 4);
+    const jan4 = Date.UTC(Number(m[1]), 0, 4); // always in week 1
     const monday = jan4 - ((new Date(jan4).getUTCDay() + 6) % 7) * DAY + (Number(m[2]) - 1) * 7 * DAY;
-    return Array.from({ length: 7 }, (_, i) => {
-      const at = new Date(monday + i * DAY);
-      return iso(at.getUTCFullYear(), at.getUTCMonth(), at.getUTCDate());
-    });
+    return Array.from({ length: 7 }, (_, i) => keyOf(new Date(monday + i * DAY)));
   }
 
   /** "2026-W49" as the template words it ("Week 49, 2026"); the value itself where no wording was rendered. */
@@ -237,8 +233,7 @@
       return !((s.min && week < s.min) || (s.max && week > s.max));
     }
     if ((s.min && key < s.min) || (s.max && key > s.max) || s.off.has(key)) return false;
-    const [y, m, d] = key.split("-").map(Number);
-    return !s.offDays.has(String(new Date(Date.UTC(y, m - 1, d)).getUTCDay()));
+    return !s.offDays.has(String(dateOf(key).getUTCDay()));
   }
 
   /** An empty day cell: the one the template rendered, else built here (hand-written markup). */
@@ -281,7 +276,6 @@
     const len = new Date(year, month + 1, 0).getDate();
     const first = new Date(year, month, 1).getDay();
     const lead = s.sunday ? first : (first + 6) % 7;
-    const prevLen = new Date(year, month, 0).getDate();
     const cells = Math.ceil((lead + len) / 7) * 7;
 
     // The tab stop: the day that had focus, else the pick, else today, else the first day that can be taken.
@@ -291,39 +285,27 @@
     const stop = [focused, pickDay, s.today, firstOpen].find(mine) ?? firstOpen;
     let row = days;
     for (let i = 0; i < cells; i++) {
-      const offset = i - lead + 1;
-      let y = year, m = month, d = offset;
-      if (offset < 1) {
-        m = month - 1;
-        d = prevLen + offset;
-        if (m < 0) {
-          m = 11;
-          y--;
-        }
-      } else if (offset > len) {
-        m = month + 1;
-        d = offset - len;
-        if (m > 11) {
-          m = 0;
-          y++;
-        }
-      }
+      // Days before the 1st and after the last belong to the months around it.
+      const at = new Date(Date.UTC(year, month, i - lead + 1));
+      const y = at.getUTCFullYear(), m = at.getUTCMonth(), d = at.getUTCDate();
       const key = iso(y, m, d);
       const btn = cell.cloneNode(true);
-      if (offset < 1 || offset > len) btn.classList.add("datepicker__day--outside");
+      if (m !== month) btn.classList.add("datepicker__day--outside");
       if (key === s.today) {
         btn.classList.add("datepicker__day--today");
         btn.setAttribute("aria-current", "date");
       }
+      // (Week mode: `allowed` is the week's bounds.)
+      const open = allowed(s, key);
+      let name = words.day(y, m, d);
       if (s.week) {
         // A row per week, its number first; the picked row is drawn as a
         // Monday-to-Sunday range.
         const week = weekOf(key);
-        const off = Boolean((s.min && week < s.min) || (s.max && week > s.max));
         if (i % 7 === 0) {
           row = weekRow.cloneNode(true);
           row.classList.toggle("datepicker__week--selected", week === s.start);
-          row.classList.toggle("datepicker__week--disabled", off);
+          row.classList.toggle("datepicker__week--disabled", !open);
           row.setAttribute("data-week", week);
           const number = row.querySelector(".datepicker__weeknumber");
           if (number) number.textContent = String(Number(week.slice(6)));
@@ -333,24 +315,19 @@
           btn.classList.add(`datepicker__day--${i % 7 === 0 ? "start" : i % 7 === 6 ? "end" : "in-range"}`);
           btn.setAttribute("aria-pressed", "true");
         }
-        if (off) btn.disabled = true;
-        btn.tabIndex = key === stop ? 0 : -1;
-        btn.setAttribute("data-day", key);
-        btn.setAttribute("aria-label", fill(inWeek, { day: words.day(y, m, d), week: fmtWeek(dp, week) }));
-        btn.textContent = String(d);
-        row.append(btn);
-        continue;
+        name = fill(inWeek, { day: name, week: fmtWeek(dp, week) });
+      } else {
+        if (s.start && s.end && key > s.start && key < s.end) btn.classList.add("datepicker__day--in-range");
+        if (key === s.start) btn.classList.add("datepicker__day--start");
+        if (key === s.end) btn.classList.add("datepicker__day--end");
+        if (key === s.start || key === s.end) btn.setAttribute("aria-pressed", "true");
       }
-      if (s.start && s.end && key > s.start && key < s.end) btn.classList.add("datepicker__day--in-range");
-      if (key === s.start) btn.classList.add("datepicker__day--start");
-      if (key === s.end) btn.classList.add("datepicker__day--end");
-      if (key === s.start || key === s.end) btn.setAttribute("aria-pressed", "true");
-      if (!allowed(s, key)) btn.disabled = true;
+      if (!open) btn.disabled = true;
       btn.tabIndex = key === stop ? 0 : -1;
       btn.setAttribute("data-day", key);
-      btn.setAttribute("aria-label", words.day(y, m, d));
+      btn.setAttribute("aria-label", name);
       btn.textContent = String(d);
-      days.append(btn);
+      row.append(btn);
     }
     // The buttons are new: the day that had focus gets it back.
     if (focused) {
@@ -358,7 +335,7 @@
       (again.find((btn) => btn.getAttribute("data-day") === focused) ?? again[0])?.focus({ preventScroll: true });
     }
     // Six weeks take more room than five: the panel is placed again (it may now need to open above).
-    if (dp.classList.contains("datepicker--open")) globalThis.uiPicker?.place(dp);
+    if (dp.classList.contains("datepicker--open")) globalThis.uiPicker.place(dp);
   }
 
   /* Every nav button's target moves with the view. */
@@ -375,19 +352,19 @@
     });
   }
 
+  /** Show a month and move the nav buttons with it. */
+  function turn(dp, y, m) {
+    renderDays(dp, y, m);
+    retarget(dp, y, m);
+  }
+
   function currentView(dp) {
     const v = dp.getAttribute("data-datepicker-view");
-    if (v) {
-      const [y, m] = v.split("-").map(Number);
-      return [y, m];
-    }
+    if (v) return viewOf(v);
     const s = state(dp);
-    if (s.week) {
-      const at = weekMonth(s.start);
-      if (at) return at;
-    }
-    const anchor = (!s.week && s.start) || s.today;
-    return [Number(anchor.slice(0, 4)), Number(anchor.slice(5, 7)) - 1];
+    // Week mode: the month the picked week is shown in, its Thursday's.
+    const thursday = s.week ? weekDays(s.start)?.[3] : s.start;
+    return monthOf(thursday || s.today);
   }
 
   // A required range with a start and no end is not an answer: the
@@ -395,7 +372,7 @@
   function completeness(dp) {
     const input = dp.querySelector("[data-datepicker-start][data-validate-proxy]");
     const end = dp.querySelector("[data-datepicker-end]");
-    if (!input || !end || typeof input.setCustomValidity !== "function") return;
+    if (!input || !end) return;
     const half = Boolean(input.value) && !end.value;
     input.setCustomValidity(
       half
@@ -425,33 +402,10 @@
     else trigger.setAttribute("aria-label", placeholder);
   }
 
-  /** Clearable: back to nothing picked (a range: both ends), and `change` for whoever listens. */
-  function clearValue(dp) {
+  /** Write the value, say so (`change` for whoever listens) and repaint the month shown. */
+  function commit(dp, start, end) {
     const startInput = dp.querySelector("[data-datepicker-start]");
     const endInput = dp.querySelector("[data-datepicker-end]");
-    if (startInput) startInput.value = "";
-    if (endInput) endInput.value = "";
-    relabel(dp);
-    completeness(dp);
-    startInput?.dispatchEvent(new Event("change", { bubbles: true }));
-    const [y, m] = currentView(dp);
-    renderDays(dp, y, m);
-    setOpen(dp, false);
-    dp.querySelector("[data-datepicker-trigger]")?.focus({ preventScroll: true });
-  }
-
-  function pick(dp, key) {
-    const s = state(dp);
-    const startInput = dp.querySelector("[data-datepicker-start]");
-    const endInput = dp.querySelector("[data-datepicker-end]");
-    let start = key, end = "";
-    if (s.week) start = weekOf(key);
-    else if (s.range) {
-      if (s.start && !s.end && key >= s.start) {
-        start = s.start;
-        end = key;
-      }
-    }
     if (startInput) startInput.value = start;
     if (endInput) endInput.value = end;
     relabel(dp);
@@ -459,6 +413,24 @@
     startInput?.dispatchEvent(new Event("change", { bubbles: true }));
     const [y, m] = currentView(dp);
     renderDays(dp, y, m);
+  }
+
+  /** Clearable: back to nothing picked (a range: both ends). */
+  function clearValue(dp) {
+    commit(dp, "", "");
+    setOpen(dp, false);
+    dp.querySelector("[data-datepicker-trigger]")?.focus({ preventScroll: true });
+  }
+
+  function pick(dp, key) {
+    const s = state(dp);
+    let start = key, end = "";
+    if (s.week) start = weekOf(key);
+    else if (s.range && s.start && !s.end && key >= s.start) {
+      start = s.start;
+      end = key;
+    }
+    commit(dp, start, end);
     if (!s.range || end) setOpen(dp, false, true);
   }
 
@@ -496,9 +468,8 @@
       }
       const nav = event.target.closest("button[data-month]");
       if (nav) {
-        const [y, m] = nav.getAttribute("data-month").split("-").map(Number);
-        renderDays(dp, y, m);
-        retarget(dp, y, m);
+        const [y, m] = viewOf(nav.getAttribute("data-month"));
+        turn(dp, y, m);
         return;
       }
     }
@@ -517,8 +488,7 @@
     }
     const [y, m] = currentView(dp);
     headWeekdays(dp);
-    renderDays(dp, y, m);
-    retarget(dp, y, m);
+    turn(dp, y, m);
     relabel(dp);
   });
 
@@ -528,7 +498,7 @@
       ? null
       : dp.querySelector('button[data-nav="next"][data-month]')?.getAttribute("data-month");
     if (!next) return currentView(dp);
-    const [y, m] = next.split("-").map(Number);
+    const [y, m] = viewOf(next);
     return m === 0 ? [y - 1, 11] : [y, m - 1];
   }
 
@@ -566,25 +536,15 @@
   // native field with min/max could block a submit with nothing to show.
   // A form reset. The browser does not put a hidden input back (its value
   // is its attribute), so the picker restores what it rendered with.
-  document.addEventListener("reset", (event) => {
-    const form = event.target;
-    if (!(form instanceof HTMLFormElement)) return;
-    setTimeout(() => {
-      if (event.defaultPrevented) return;
-      const seen = new Set();
-      for (const control of form.elements) {
-        const dp = control.closest?.("[data-datepicker]:not([data-datepicker-server])");
-        // Inside a DateTimePicker the wrapper restores both halves.
-        if (!dp || seen.has(dp) || dp.closest("[data-datetimepicker]")) continue;
-        seen.add(dp);
-        dp.querySelectorAll("[data-datepicker-start], [data-datepicker-end]").forEach((input) => {
-          if (input.hasAttribute("data-initial")) input.value = input.getAttribute("data-initial");
-        });
-        dp.removeAttribute("data-datepicker-view");
-        completeness(dp);
-        dp.dispatchEvent(new CustomEvent("datepicker:refresh", { bubbles: true }));
-      }
-    }, 0);
+  globalThis.uiReset("[data-datepicker]:not([data-datepicker-server])", (dp) => {
+    // Inside a DateTimePicker the wrapper restores both halves.
+    if (dp.closest("[data-datetimepicker]")) return;
+    dp.querySelectorAll("[data-datepicker-start], [data-datepicker-end]").forEach((input) => {
+      if (input.hasAttribute("data-initial")) input.value = input.getAttribute("data-initial");
+    });
+    dp.removeAttribute("data-datepicker-view");
+    completeness(dp);
+    dp.dispatchEvent(new CustomEvent("datepicker:refresh", { bubbles: true }));
   });
 
   const CLIENT = "[data-datepicker]:not([data-datepicker-server])";
@@ -632,35 +592,19 @@
    */
   const STEPS = new Map([["ArrowLeft", -1], ["ArrowRight", 1], ["ArrowUp", -7], ["ArrowDown", 7]]);
   const GRID_KEYS = new Set([...STEPS.keys(), "Home", "End", "PageUp", "PageDown"]);
-  const shiftKey = (key, days) => {
-    const [y, m, d] = key.split("-").map(Number);
-    const at = new Date(Date.UTC(y, m - 1, d + days));
-    return iso(at.getUTCFullYear(), at.getUTCMonth(), at.getUTCDate());
-  };
-  const shiftMonths = (key, months) => {
-    const [y, m, d] = key.split("-").map(Number);
-    const first = new Date(Date.UTC(y, m - 1 + months, 1));
-    const len = new Date(Date.UTC(first.getUTCFullYear(), first.getUTCMonth() + 1, 0)).getUTCDate();
-    return iso(first.getUTCFullYear(), first.getUTCMonth(), Math.min(d, len));
-  };
-
-  /** Move the grid's one tab stop to `day` (and focus it). */
+  /** Make `day` the grid's one tab stop. */
   function rove(dp, day) {
     dp.querySelectorAll(".datepicker__days [data-day][tabindex='0']").forEach((el) => {
       if (el !== day) el.tabIndex = -1;
     });
     day.tabIndex = 0;
-    day.focus({ preventScroll: true });
   }
 
   // A click on a day (or focus by any other means) makes it the tab stop.
   document.addEventListener("focusin", (event) => {
     const day = event.target.closest?.(".datepicker__days [data-day]");
     const dp = day?.closest("[data-datepicker]");
-    if (dp && day.tabIndex !== 0) {
-      dp.querySelectorAll(".datepicker__days [data-day][tabindex='0']").forEach((el) => (el.tabIndex = -1));
-      day.tabIndex = 0;
-    }
+    if (dp && day.tabIndex !== 0) rove(dp, day);
   });
 
   document.addEventListener("keydown", (event) => {
@@ -697,7 +641,7 @@
       // Step over what cannot be taken, a year at most, and never past the bounds.
       let key = from;
       for (let n = 0; n < 53; n++) {
-        key = shiftKey(key, step);
+        key = keyOf(dateOf(key, step));
         if (s && ((s.min && !s.week && key < s.min) || (s.max && !s.week && key > s.max))) break;
         if (can(key)) {
           target = key;
@@ -706,35 +650,36 @@
         if (!client && !dp.querySelector(`.datepicker__days [data-day="${key}"]`)) break;
       }
     } else if (event.key === "Home" || event.key === "End") {
+      const weekRow = day.parentElement?.matches("[data-week]");
       const cells = [
-        ...(day.parentElement?.matches("[data-week]") ? day.parentElement : dp.querySelector(".datepicker__days"))
-          .querySelectorAll("[data-day]"),
+        ...(weekRow ? day.parentElement : dp.querySelector(".datepicker__days")).querySelectorAll("[data-day]"),
       ];
       const i = cells.indexOf(day);
-      const row = day.parentElement?.matches("[data-week]") ? cells : cells.slice(i - (i % 7), i - (i % 7) + 7);
+      const row = weekRow ? cells : cells.slice(i - (i % 7), i - (i % 7) + 7);
       const order = event.key === "Home" ? row : [...row].reverse();
       target = order.map((el) => el.getAttribute("data-day")).find(can) ?? null;
     } else if (client) {
       const months = (event.key === "PageUp" ? -1 : 1) * (event.shiftKey ? 12 : 1);
-      const key = shiftMonths(from, months);
-      const len = new Date(Date.UTC(Number(key.slice(0, 4)), Number(key.slice(5, 7)), 0)).getUTCDate();
-      const inMonth = Array.from({ length: len }, (_, i) => `${key.slice(0, 8)}${String(i + 1).padStart(2, "0")}`);
-      // The same day if it can be taken, else the nearest one in that month that can.
-      target = [key, ...inMonth.slice(Number(key.slice(8))), ...inMonth.slice(0, Number(key.slice(8)) - 1).reverse()]
-        .find(can) ?? null;
+      const [y, m, d] = from.split("-").map(Number);
+      const first = new Date(Date.UTC(y, m - 1 + months, 1));
+      const len = new Date(Date.UTC(first.getUTCFullYear(), first.getUTCMonth() + 1, 0)).getUTCDate();
+      const inMonth = Array.from({ length: len }, (_, i) => iso(first.getUTCFullYear(), first.getUTCMonth(), i + 1));
+      const same = Math.min(d, len);
+      // The same day if it can be taken, else the nearest later one in that month, else the nearest earlier one.
+      target = [...inMonth.slice(same - 1), ...inMonth.slice(0, same - 1).reverse()].find(can) ?? null;
     }
     if (!target || target === from) return;
     const find = () => dp.querySelector(`.datepicker__days [data-day="${target}"]`);
-    const view = `${Number(target.slice(0, 4))}-${Number(target.slice(5, 7)) - 1}`;
+    const [y, m] = monthOf(target);
+    const shown = find();
     if (
-      client && (!find() || find().classList.contains("datepicker__day--outside")) &&
-      dp.getAttribute("data-datepicker-view") !== view
-    ) {
-      const y = Number(target.slice(0, 4)), m = Number(target.slice(5, 7)) - 1;
-      renderDays(dp, y, m);
-      retarget(dp, y, m);
-    }
+      client && (!shown || shown.classList.contains("datepicker__day--outside")) &&
+      dp.getAttribute("data-datepicker-view") !== `${y}-${m}`
+    ) turn(dp, y, m);
     const el = find();
-    if (el) rove(dp, el);
+    if (el) {
+      rove(dp, el);
+      el.focus({ preventScroll: true });
+    }
   });
 })();

@@ -14,8 +14,7 @@
  */
 (() => {
   const roots = () => document.querySelectorAll("[data-scrollspy]");
-  const holds = new WeakMap();
-  const held = new Set();
+  const held = new Set(); // roots a click marked, until the person scrolls
 
   function offsetOf(root) {
     const own = Number(root.getAttribute("data-scrollspy-offset"));
@@ -66,7 +65,7 @@
   }
 
   function update(root) {
-    if (holds.has(root)) return;
+    if (held.has(root)) return;
     const list = pairs(root);
     if (!list.length) return;
     const line = offsetOf(root) + 16;
@@ -99,14 +98,12 @@
     if (!link) return;
     const root = link.closest("[data-scrollspy]");
     held.add(root);
-    holds.set(root, true);
     mark(root, link);
   });
 
   // A hold lasts until the person scrolls themselves (not the page's own
   // smooth scroll to the clicked section).
   const release = () => {
-    for (const root of held) holds.delete(root);
     held.clear();
     schedule();
   };

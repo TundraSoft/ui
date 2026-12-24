@@ -26,8 +26,8 @@
         : bell.getAttribute("data-label-name") ?? "Notifications";
     }
     if (ring) {
-      globalThis.uiMotion?.beat(bell, "is-ringing");
-      if (name && bell.getAttribute("data-bell-announce") !== "false") globalThis.uiLive?.announce(name.textContent);
+      globalThis.uiMotion.beat(bell, "is-ringing");
+      if (name && bell.getAttribute("data-bell-announce") !== "false") globalThis.uiLive.announce(name.textContent);
     }
     if (bell.id) last.set(bell.id, count);
   }
@@ -40,12 +40,12 @@
   }
 
   globalThis.uiInit("[data-bell]", (bell) => {
-    if (bell.getAttribute("data-bell-announce") !== "false") globalThis.uiLive?.announcer();
+    if (bell.getAttribute("data-bell-announce") !== "false") globalThis.uiLive.announcer();
     const count = Number(bell.dataset.count) || 0;
     const from = bell.id ? last.get(bell.id) : undefined;
     if (from !== undefined && count > from) requestAnimationFrame(() => paint(bell, count, { ring: true }));
     else if (bell.id) last.set(bell.id, count);
-    if (bell.dataset.liveChannel) globalThis.uiLive?.connect(bell.dataset.liveChannel);
+    if (bell.dataset.liveChannel) globalThis.uiLive.connect(bell.dataset.liveChannel);
   });
 
   document.addEventListener("rapid:push", (event) => {

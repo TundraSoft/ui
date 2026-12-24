@@ -16,10 +16,15 @@
   const items = (list) => [...list.querySelectorAll(".transfer__item")];
   const visible = (list) => items(list).filter((li) => !li.hidden);
   const movable = (li) => li.getAttribute("aria-disabled") !== "true";
-  const sideOf = (list) => list.getAttribute("data-transfer-list");
-  const otherList = (root, side) =>
-    root.querySelector(`[data-transfer-list="${side === "source" ? "target" : "source"}"]`);
+  const isMarked = (li) => li.getAttribute("aria-selected") === "true";
+  const listAt = (root, side) => root.querySelector(`[data-transfer-list="${side}"]`);
   const ul = (list) => list.querySelector(".transfer__items");
+  const off = (root) => root.hasAttribute("data-transfer-disabled");
+  /** What a `[data-transfer-move]` button moves: the marked items, or every visible one. */
+  const fromOf = (root, kind) => listAt(root, kind.endsWith("to-target") ? "source" : "target");
+  const poolOf = (list, kind) => kind.startsWith("all") ? visible(list).filter(movable) : marked(list);
+  const marked = (list) => visible(list).filter((li) => isMarked(li) && movable(li));
+  const toggleMark = (li) => li.setAttribute("aria-selected", String(!isMarked(li)));
 
   function insertOrdered(target, li) {
     const idx = Number(li.getAttribute("data-index"));
@@ -47,21 +52,15 @@
   }
 
   function updateButtons(root) {
-    const disabled = root.hasAttribute("data-transfer-disabled");
     root.querySelectorAll("[data-transfer-move]").forEach((btn) => {
-      const move = btn.getAttribute("data-transfer-move");
-      const side = move.endsWith("to-target") ? "source" : "target";
-      const list = root.querySelector(`[data-transfer-list="${side}"]`);
-      const pool = move.startsWith("all")
-        ? visible(list).filter(movable)
-        : visible(list).filter((li) => li.getAttribute("aria-selected") === "true" && movable(li));
-      btn.disabled = disabled || pool.length === 0;
+      const kind = btn.getAttribute("data-transfer-move");
+      btn.disabled = off(root) || poolOf(fromOf(root, kind), kind).length === 0;
     });
   }
 
   function sync(root) {
     const native = root.querySelector(".transfer__native");
-    const target = root.querySelector('[data-transfer-list="target"]');
+    const target = listAt(root, "target");
     if (!native || !target) return;
     const chosen = new Set(items(target).map((li) => li.getAttribute("data-value")));
     for (const opt of native.options) opt.selected = chosen.has(opt.value);
@@ -71,7 +70,7 @@
 
   function move(root, from, lis) {
     if (!lis.length) return;
-    const to = otherList(root, sideOf(from));
+    const to = listAt(root, from.getAttribute("data-transfer-list") === "source" ? "target" : "source");
     const box = ul(to);
     lis.forEach((li) => {
       li.setAttribute("aria-selected", "false");
@@ -83,10 +82,6 @@
     updateList(to);
     updateButtons(root);
     sync(root);
-  }
-
-  function marked(list) {
-    return visible(list).filter((li) => li.getAttribute("aria-selected") === "true" && movable(li));
   }
 
   function applySearch(list) {
@@ -110,22 +105,22 @@
       const root = rootOf(btn);
       if (!root || btn.disabled) return;
       const kind = btn.getAttribute("data-transfer-move");
-      const from = root.querySelector(`[data-transfer-list="${kind.endsWith("to-target") ? "source" : "target"}"]`);
-      move(root, from, kind.startsWith("all") ? visible(from).filter(movable) : marked(from));
+      const from = fromOf(root, kind);
+      move(root, from, poolOf(from, kind));
       return;
     }
     const li = event.target.closest?.(".transfer__item");
-    if (!li || !rootOf(li) || rootOf(li).hasAttribute("data-transfer-disabled")) return;
-    if (!movable(li)) return;
-    li.setAttribute("aria-selected", li.getAttribute("aria-selected") === "true" ? "false" : "true");
+    const root = rootOf(li);
+    if (!root || off(root) || !movable(li)) return;
+    toggleMark(li);
     focusItem(li);
-    updateButtons(rootOf(li));
+    updateButtons(root);
   });
 
   document.addEventListener("dblclick", (event) => {
     const li = event.target.closest?.(".transfer__item");
     const root = rootOf(li);
-    if (!li || !root || root.hasAttribute("data-transfer-disabled") || !movable(li)) return;
+    if (!root || off(root) || !movable(li)) return;
     move(root, listOf(li), [li]);
   });
 
@@ -133,7 +128,7 @@
     const li = event.target.closest?.(".transfer__item");
     const box = event.target.closest?.(".transfer__items");
     const root = rootOf(li ?? box);
-    if (!root || root.hasAttribute("data-transfer-disabled")) return;
+    if (!root || off(root)) return;
     const list = listOf(li ?? box);
     const shown = visible(list);
     const at = li ? shown.indexOf(li) : -1;
@@ -141,27 +136,17 @@
       const next = shown[Math.max(0, Math.min(shown.length - 1, i))];
       if (next) focusItem(next);
     };
+    const walk = { ArrowDown: at + 1, ArrowUp: at < 0 ? 0 : at - 1, Home: 0, End: shown.length - 1 }[event.key];
+    if (walk !== undefined) {
+      event.preventDefault();
+      go(walk);
+      return;
+    }
     switch (event.key) {
-      case "ArrowDown":
-        event.preventDefault();
-        go(at + 1);
-        break;
-      case "ArrowUp":
-        event.preventDefault();
-        go(at < 0 ? 0 : at - 1);
-        break;
-      case "Home":
-        event.preventDefault();
-        go(0);
-        break;
-      case "End":
-        event.preventDefault();
-        go(shown.length - 1);
-        break;
       case " ":
         if (!li || !movable(li)) return;
         event.preventDefault();
-        li.setAttribute("aria-selected", li.getAttribute("aria-selected") === "true" ? "false" : "true");
+        toggleMark(li);
         updateButtons(root);
         break;
       case "Enter": {
@@ -203,8 +188,8 @@
   function fromNative(root) {
     const native = root.querySelector(".transfer__native");
     if (!native) return;
-    const source = ul(root.querySelector('[data-transfer-list="source"]'));
-    const target = ul(root.querySelector('[data-transfer-list="target"]'));
+    const source = ul(listAt(root, "source"));
+    const target = ul(listAt(root, "target"));
     for (const opt of native.options) {
       const li = root.querySelector(`.transfer__item[data-value="${CSS.escape(opt.value)}"]`);
       if (!li) continue;

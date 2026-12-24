@@ -100,8 +100,7 @@
   /* ------------------------------------------------------------ names */
   // What the server rendered, kept from before the first repaint.
   const rendered = new WeakMap();
-  const fill = (text, values) =>
-    text.replace(/\{(\w+)\}/g, (all, key) => (Object.hasOwn(values, key) ? String(values[key]) : all));
+  const { fill } = globalThis.uiFormat;
   /** How a month is written with its year: the template's order, else the English one. */
   const orderOf = (root) => root.getAttribute("data-label-month") || "{month} {year}";
   function remember(root) {
@@ -289,9 +288,21 @@
   function completeness(root) {
     const { start, end } = parts(root);
     if (!start || !end || !start.hasAttribute("data-validate-proxy")) return;
-    if (typeof start.setCustomValidity !== "function") return;
     const half = Boolean(start.value) && !end.value;
     start.setCustomValidity(half ? start.getAttribute("data-msg-incomplete") || "Pick an end month." : "");
+  }
+
+  /** Write the field (and a range's end; null empties), repaint `page` and say so. */
+  function commit(root, s, start, end, page, stopAt) {
+    const { p } = s;
+    p.start.value = start === null ? "" : fromN(s.unit, start);
+    if (p.end) p.end.value = end === null ? "" : fromN(s.unit, end);
+    completeness(root);
+    relabel(root, paint(root, page, stopAt));
+    p.start.dispatchEvent(new Event("change", { bubbles: true }));
+    root.dispatchEvent(
+      new CustomEvent("monthpicker:change", { bubbles: true, detail: { value: p.start.value, end: p.end?.value } }),
+    );
   }
 
   function pick(root, n) {
@@ -303,17 +314,7 @@
       start = s.start;
       end = n;
     }
-    s.p.start.value = fromN(s.unit, start);
-    if (s.p.end) s.p.end.value = end === null ? "" : fromN(s.unit, end);
-    completeness(root);
-    relabel(root, paint(root, pageOf(n), n));
-    s.p.start.dispatchEvent(new Event("change", { bubbles: true }));
-    root.dispatchEvent(
-      new CustomEvent("monthpicker:change", {
-        bubbles: true,
-        detail: { value: s.p.start.value, end: s.p.end ? s.p.end.value : undefined },
-      }),
-    );
+    commit(root, s, start, end, pageOf(n), n);
     if ((!s.range || end !== null) && floating(root)) setOpen(root, false, true);
     else s.p.cells.find((cell) => cell.tabIndex === 0)?.focus({ preventScroll: true });
   }
@@ -322,14 +323,7 @@
   function clear(root) {
     const s = state(root);
     if (s.off || !s.p.start) return;
-    s.p.start.value = "";
-    if (s.p.end) s.p.end.value = "";
-    completeness(root);
-    relabel(root, paint(root, viewOf(root, s)));
-    s.p.start.dispatchEvent(new Event("change", { bubbles: true }));
-    root.dispatchEvent(
-      new CustomEvent("monthpicker:change", { bubbles: true, detail: { value: "", end: s.p.end ? "" : undefined } }),
-    );
+    commit(root, s, null, null, viewOf(root, s));
     setOpen(root, false);
     s.p.trigger?.focus({ preventScroll: true });
   }
@@ -388,35 +382,19 @@
     if (n === null) return;
     const column = n % COLUMNS; // a page is four whole rows, so the column is the same on every page
     const forward = getComputedStyle(root).direction === "rtl" ? -1 : 1;
-    let to;
-    switch (event.key) {
-      case "ArrowRight":
-        to = n + forward;
-        break;
-      case "ArrowLeft":
-        to = n - forward;
-        break;
-      case "ArrowDown":
-        to = n + COLUMNS;
-        break;
-      case "ArrowUp":
-        to = n - COLUMNS;
-        break;
-      case "Home":
-        to = event.ctrlKey ? pageOf(n) * PAGE : n - column;
-        break;
-      case "End":
-        to = event.ctrlKey ? pageOf(n) * PAGE + PAGE - 1 : n - column + COLUMNS - 1;
-        break;
-      case "PageUp":
-        to = n - PAGE;
-        break;
-      case "PageDown":
-        to = n + PAGE;
-        break;
-      default:
-        return;
-    }
+    // With Ctrl, Home and End go to the page's ends rather than the row's.
+    const [first, width] = event.ctrlKey ? [pageOf(n) * PAGE, PAGE] : [n - column, COLUMNS];
+    let to = {
+      ArrowRight: n + forward,
+      ArrowLeft: n - forward,
+      ArrowDown: n + COLUMNS,
+      ArrowUp: n - COLUMNS,
+      Home: first,
+      End: first + width - 1,
+      PageUp: n - PAGE,
+      PageDown: n + PAGE,
+    }[event.key];
+    if (to === undefined) return;
     event.preventDefault();
     to = Math.min(s.hi, Math.max(s.lo, to));
     if (to === n) return;
@@ -450,23 +428,12 @@
 
   // A form reset. The browser does not put a hidden input back (its value
   // is its attribute), so the picker restores what it rendered with.
-  document.addEventListener("reset", (event) => {
-    const form = event.target;
-    if (!(form instanceof HTMLFormElement)) return;
-    setTimeout(() => {
-      if (event.defaultPrevented) return;
-      const seen = new Set();
-      for (const control of form.elements) {
-        const picker = control.closest?.(ROOT);
-        if (!picker || seen.has(picker)) continue;
-        seen.add(picker);
-        const p = parts(picker);
-        [p.start, p.end].forEach((input) => {
-          if (input?.hasAttribute("data-initial")) input.value = input.getAttribute("data-initial");
-        });
-        picker.dispatchEvent(new CustomEvent("monthpicker:refresh", { bubbles: true }));
-      }
-    }, 0);
+  globalThis.uiReset(ROOT, (picker) => {
+    const p = parts(picker);
+    [p.start, p.end].forEach((input) => {
+      if (input?.hasAttribute("data-initial")) input.value = input.getAttribute("data-initial");
+    });
+    picker.dispatchEvent(new CustomEvent("monthpicker:refresh", { bubbles: true }));
   });
 
   function init(root) {
@@ -475,8 +442,6 @@
     [p.start, p.end].forEach((input) => {
       // What a form reset goes back to.
       if (input && !input.hasAttribute("data-initial")) input.setAttribute("data-initial", input.value);
-    });
-    [p.start, p.end].forEach((input) => {
       // From here on the panel sets the value, so the native field becomes
       // a hidden input — a hidden month field with min/max could block a
       // submit with nothing to show. A required picker's reporting field

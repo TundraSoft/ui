@@ -17,10 +17,21 @@
  * uiEffects.ripple(el, x, y) and uiEffects.burst(el).
  */
 (() => {
-  const reduced = () => globalThis.uiMotion?.reduced() ?? false;
-  const forced = () => typeof matchMedia === "function" && matchMedia("(forced-colors: active)").matches;
+  const reduced = () => globalThis.uiMotion.reduced();
+  const forced = () => matchMedia("(forced-colors: active)").matches;
   const still = () => reduced() || forced();
-  const touch = (event) => globalThis.uiPointer?.touch(event) ?? event.pointerType === "touch";
+  const touch = (event) => globalThis.uiPointer.touch(event);
+
+  /** The `selector` items inside a host, else its children. */
+  const itemsOf = (host, selector) => {
+    const marked = host.querySelectorAll(selector);
+    return [...(marked.length ? marked : host.children)];
+  };
+
+  /** A decoration placed inside `el` needs it positioned. */
+  const position = (el) => {
+    if (getComputedStyle(el).position === "static") el.classList.add("effect-positioned");
+  };
 
   const span = (className) => {
     const el = document.createElement("span");
@@ -50,7 +61,7 @@
     dot.style.setProperty("--ripple-x", `${rtl ? box.width - x : x}px`);
     dot.style.setProperty("--ripple-y", `${y}px`);
     dot.style.setProperty("--ripple-size", `${size}px`);
-    if (getComputedStyle(host).position === "static") host.classList.add("effect-positioned");
+    position(host);
     host.classList.add("has-ripple");
     const end = () => {
       dot.remove();
@@ -92,12 +103,12 @@
     return (v.endsWith("ms") ? n : n * 1000) * k;
   };
   function moveTo(el, x, y, near) {
-    const to = `${x}px ${y}px`;
+    const to = x || y ? `${x}px ${y}px` : "";
     const from = getComputedStyle(el).translate;
-    el.style.translate = x || y ? to : "";
-    if (from === (x || y ? to : "none")) return;
+    el.style.translate = to;
+    if (from === (to || "none")) return;
     const cs = getComputedStyle(el);
-    el.animate([{ translate: from === "none" ? "0px 0px" : from }, { translate: x || y ? to : "0px 0px" }], {
+    el.animate([{ translate: from === "none" ? "0px 0px" : from }, { translate: to || "0px 0px" }], {
       duration: near ? ms(el, "--duration-fast") : ms(el, "--duration-slow", 1.4),
       easing: (near ? cs.getPropertyValue("--ease-out") : cs.getPropertyValue("--ease-spring")).trim() || "ease-out",
     });
@@ -149,9 +160,8 @@
   // The tilt answers the pointer's speed, springs towards it and decays, so
   // a still pointer leaves the surface level; the shine follows the pointer.
   function tilt(el) {
-    const shine = span("effect-shine");
-    if (getComputedStyle(el).position === "static") el.classList.add("effect-positioned");
-    el.append(shine);
+    position(el);
+    el.append(span("effect-shine"));
     let last = null;
     let rx = 0;
     let ry = 0;
@@ -194,13 +204,9 @@
 
   /* ------------------------------------------------------------ spotlight */
   function spotlight(group) {
-    const items = () => {
-      const marked = group.querySelectorAll("[data-spotlight-item]");
-      return marked.length ? [...marked] : [...group.children];
-    };
     const prepare = (item) => {
       if (item.querySelector(":scope > .effect-spotlight")) return;
-      if (getComputedStyle(item).position === "static") item.classList.add("effect-positioned");
+      position(item);
       item.prepend(span("effect-spotlight"));
     };
     let raf = 0;
@@ -208,7 +214,7 @@
     const paint = () => {
       raf = 0;
       if (!at) return;
-      for (const item of items()) {
+      for (const item of itemsOf(group, "[data-spotlight-item]")) {
         prepare(item);
         const box = item.getBoundingClientRect();
         const glow = item.querySelector(":scope > .effect-spotlight");
@@ -254,28 +260,31 @@
     setTimeout(() => layer.remove(), 3000);
   }
 
+  /** The `selector` element a form[data-action] submit belongs to: the submitter's, else the form. */
+  const submitted = (event, selector) => {
+    const form = event.target;
+    if (!form?.matches?.("form[data-action]")) return null;
+    return event.submitter?.closest?.(selector) ?? (form.matches(selector) ? form : null);
+  };
+
   // "click": every click. "swap": when the request the element started
   // succeeds — at the element's place as it was, since the reply may
   // replace it.
+  function burstOnSuccess(el, trigger, form) {
+    const box = el.getBoundingClientRect();
+    globalThis.uiRequests.watch(trigger, form).done = (ok) => ok && burst(el.isConnected ? el : box);
+  }
   document.addEventListener("click", (event) => {
     const el = event.target.closest?.("[data-burst]");
     if (!el || el.matches(":disabled")) return;
-    if (el.getAttribute("data-burst") === "click") {
-      burst(el);
-      return;
-    }
-    if (!el.hasAttribute("data-action") || el.matches("form")) return;
-    const box = el.getBoundingClientRect();
-    globalThis.uiRequests.watch(el).done = (ok) => ok && burst(el.isConnected ? el : box);
+    if (el.getAttribute("data-burst") === "click") burst(el);
+    else if (el.hasAttribute("data-action") && !el.matches("form")) burstOnSuccess(el, el);
   });
   document.addEventListener("submit", (event) => {
-    const form = event.target;
-    if (!form?.matches?.("form[data-action]")) return;
-    const el = event.submitter?.closest?.("[data-burst]") ??
-      (form.matches("[data-burst]") ? form : null);
-    if (!el || el.getAttribute("data-burst") === "click") return;
-    const box = el.getBoundingClientRect();
-    globalThis.uiRequests.watch(event.submitter ?? form, form).done = (ok) => ok && burst(el.isConnected ? el : box);
+    const el = submitted(event, "[data-burst]");
+    if (el && el.getAttribute("data-burst") !== "click") {
+      burstOnSuccess(el, event.submitter ?? event.target, event.target);
+    }
   });
 
   /* ---------------------------------------------------------- focus glide */
@@ -347,7 +356,7 @@
     region.addEventListener("transitionend", follow, true);
     region.addEventListener("animationend", follow, true);
     const sizes = new ResizeObserver(follow);
-    sizes?.observe(region);
+    sizes.observe(region);
     let watched = null;
     let until = 0;
     const settle = () => {
@@ -358,16 +367,16 @@
     region.addEventListener("focusin", () => {
       const frame = current && (current.closest(FRAMES) ?? current);
       if (frame !== watched) {
-        if (watched) sizes?.unobserve(watched);
+        if (watched) sizes.unobserve(watched);
         watched = frame;
-        if (frame) sizes?.observe(frame);
+        if (frame) sizes.observe(frame);
       }
       until = performance.now() + 500;
       requestAnimationFrame(settle);
     });
     region.addEventListener("focusout", (event) => {
       if (region.contains(event.relatedTarget) || !watched) return;
-      sizes?.unobserve(watched);
+      sizes.unobserve(watched);
       watched = null;
     });
   }
@@ -396,7 +405,7 @@
   // support as @property) or mask-composite is missing nothing is added
   // and the border stays accent-coloured ([data-beam]:not(.has-beam)).
   const beamable = (() => {
-    if (typeof CSS === "undefined" || typeof CSS.registerProperty !== "function") return false;
+    if (typeof CSS.registerProperty !== "function") return false;
     if (!CSS.supports("mask-composite", "exclude") && !CSS.supports("-webkit-mask-composite", "xor")) return false;
     try {
       CSS.registerProperty({ name: "--beam-angle", syntax: "<angle>", inherits: false, initialValue: "0deg" });
@@ -407,7 +416,7 @@
   })();
   globalThis.uiInit("[data-beam]", (host) => {
     if (!beamable || host.querySelector(":scope > .effect-beam")) return;
-    if (getComputedStyle(host).position === "static") host.classList.add("effect-positioned");
+    position(host);
     host.append(span("effect-beam"));
     host.classList.add("has-beam");
   });
@@ -418,21 +427,17 @@
   // as transforms: `scale` from the bottom edge, `translate` along the row.
   // Measured at rest (offsetLeft ignores transforms), so the growth never
   // feeds back into itself.
-  const fine = typeof matchMedia === "function" ? matchMedia("(hover: hover) and (pointer: fine)") : null;
+  const fine = matchMedia("(hover: hover) and (pointer: fine)");
   const DOCK_MAX = 1.75;
   function dock(host) {
     const max = Math.max(1, parseFloat(host.getAttribute("data-dock")) || DOCK_MAX);
-    if (getComputedStyle(host).position === "static") host.classList.add("effect-positioned");
+    position(host);
     host.classList.add("effect-dock");
-    const items = () => {
-      const marked = [...host.querySelectorAll("[data-dock-item]")];
-      return marked.length ? marked : [...host.children];
-    };
     let rest = null;
     let x = 0;
     let frame = 0;
     let timer = 0;
-    const can = (event) => event.pointerType === "mouse" && (fine?.matches ?? false) && !still();
+    const can = (event) => event.pointerType === "mouse" && fine.matches && !still();
     const phase = (name, ms) => {
       host.classList.remove("is-dock-entering", "is-dock-settling");
       clearTimeout(timer);
@@ -448,7 +453,7 @@
       const item = rest?.find((r) => r.el.matches(":hover"))?.el;
       const anchor = item?.matches("[data-tip]") ? item : item?.querySelector("[data-tip]");
       if (!tip?.classList.contains("is-open") || !anchor) return;
-      globalThis.uiFloat?.place(anchor, tip, { side: "top", align: "center", offset: 6 });
+      globalThis.uiFloat.place(anchor, tip, { side: "top", align: "center", offset: 6 });
     };
     const apply = () => {
       frame = 0;
@@ -485,7 +490,7 @@
     };
     host.addEventListener("pointerenter", (event) => {
       if (!can(event)) return;
-      rest = items().map((el) => {
+      rest = itemsOf(host, "[data-dock-item]").map((el) => {
         el.classList.add("effect-dock-item");
         return { el, left: el.offsetLeft, width: el.offsetWidth };
       }).sort((a, b) => a.left - b.left);
@@ -561,17 +566,15 @@
     run.frame = requestAnimationFrame(tick);
   }
 
-  const seen = typeof IntersectionObserver === "function"
-    ? new IntersectionObserver((entries) => {
-      for (const entry of entries) {
-        if (!entry.isIntersecting) continue;
-        seen.unobserve(entry.target);
-        decode(entry.target);
-      }
-    }, { threshold: 0.6 })
-    : null;
+  const seen = new IntersectionObserver((entries) => {
+    for (const entry of entries) {
+      if (!entry.isIntersecting) continue;
+      seen.unobserve(entry.target);
+      decode(entry.target);
+    }
+  }, { threshold: 0.6 });
   globalThis.uiInit("[data-decode]", (el) => {
-    seen?.observe(el);
+    seen.observe(el);
     if (el.getAttribute("data-decode") === "hover") {
       el.addEventListener("pointerenter", (event) => {
         if (!touch(event)) decode(el);
@@ -610,10 +613,8 @@
     if (el && !el.matches(":disabled") && !el.form) watchFold(el, el);
   });
   document.addEventListener("submit", (event) => {
-    const form = event.target;
-    if (!form?.matches?.("form[data-action]")) return;
-    const el = event.submitter?.closest?.("[data-fold]") ?? (form.matches("[data-fold]") ? form : null);
-    if (el) watchFold(el, event.submitter ?? form, form);
+    const el = submitted(event, "[data-fold]");
+    if (el) watchFold(el, event.submitter ?? event.target, event.target);
   });
 
   globalThis.uiEffects = { ripple, burst, decode };
